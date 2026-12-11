@@ -5,11 +5,15 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
 
 - **`pnpm test` holds the laws of the main thread** (`scripts/laws.mjs`, whose header says how a law is
   written): the scene's modules without the DOM, run against the numbers physics gives, with no browser or
-  card: a law in seconds, the whole run 18 to 20 minutes (11.12.2026). Start it right after the rebase and
-  fast-forward the moment it holds: master moves under a run that long. A number `advance` hands the renderer (a frame's `composite`, its `step`) is read on a
-  stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as `waiting` prints at
-  every run. A law's points reach as far as its knob's slider does: the law of Ray Image's images sampled
-  15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point was drawn 6.7% off.
+  card. The run shares the laws among three processes below normal priority and runs every one, a broken one
+  too; each law's line carries its seconds, and the run ends with its time, the ten laws that took longest
+  and every broken law by name. The whole run takes four and a half minutes beside other agents' checks
+  (270 s, 769 s of the processor, 11.12.2026; 1 239 s in one process before), a law by its words under a
+  second (`node scripts/laws.mjs "<words>"`). A number `advance` hands the renderer (a frame's `composite`,
+  its `step`) is read on a stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as
+  `waiting` prints at every run. A law's points reach as far as its knob's slider does: the law of Ray
+  Image's images sampled 15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point was
+  drawn 6.7% off.
 - **`pnpm test` holds the mirrors too**: a law written in GLSL and again in TypeScript, or in two shaders, is
   a row of `scripts/mirrors/rows.mjs` (its header gives a row's shape, its tolerance and `waits`), the GLSL
   function named, never a line, and worked out in Node by `scripts/mirrors/glsl_run.mjs`, a model of the card.
@@ -54,8 +58,8 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   of its own at that commit (`git worktree add --detach <path> <commit>`, `pnpm install --offline
   --frozen-lockfile`, `node scripts/screen.mjs dev` for a page of it), dropped after with
   `node scripts/worktree.mjs drop`.
-- **A check at below-normal priority**, when the machine is loaded: `$p = Start-Process -FilePath node
-  -ArgumentList 'scripts/laws.mjs','"<words>"' -NoNewWindow -PassThru -RedirectStandardOutput <log>`, then
-  `$p.PriorityClass = 'BelowNormal'`, `$p.WaitForExit()` and `$p.ExitCode`; cmd's `start /belownormal /wait`
-  hands back its own status, 0 when the check failed. pnpm is a script shim: its `-FilePath` is `$env:ComSpec`,
-  `-ArgumentList '/c','pnpm','<script>'`.
+- **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
+  `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
+  `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself.
+  PowerShell's `>` and `2>` hand a running check's output to the file in blocks, its stderr at its end: a run
+  to be followed is redirected in Git Bash, or by `Start-Process -RedirectStandardOutput`.

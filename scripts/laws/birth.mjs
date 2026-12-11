@@ -784,11 +784,9 @@ export default function birth ({ law, waiting }, m) {
     return { steps, most }
   }
 
-  law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', t => {
-    for (const settings of [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }]) {
-      const { steps, most } = againstOlder(settings, 3000)
-      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
-    }
+  law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }], (t, settings) => {
+    const { steps, most } = againstOlder(settings, 3000)
+    t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
   })
 
   // The newborn's past at `settings` over the defaults as the scene works it out

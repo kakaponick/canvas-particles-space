@@ -7,7 +7,8 @@
 //   name       what the checks call it
 //   law        what the two sides both say, in a line
 //   sides      two of them: glsl(shader, function, { run, gives, uniforms }) or ts(module, function, run)
-//   inputs     the cases, each an object of named numbers; both sides get them rounded to a float
+//   inputs     the cases, each an object of named numbers; both sides get them rounded to a float. Cases
+//              that take seconds to lay stand in `later(() => cases)`, laid when the row is first run
 //   tolerance  how far apart the sides may be on a card, in the measure below, with what sets it
 //   said       how far apart in doubles, for a row whose GLSL side reads a table (below); SAID otherwise
 //   waits      the package of docs/physics_plan.md that repairs a row a card does not hold today
@@ -65,6 +66,20 @@ function each (lists) {
     cases = cases.flatMap(one => values.map(value => ({ ...one, [name]: value })))
   }
   return cases
+}
+
+// A row's inputs that take seconds to lay, a reference followed finely for each, are worked out when they are
+// first read, and once: `later(() => inputs)` in their place. So a run that reads no such row (a law by its
+// words, each process of `pnpm test`) pays nothing for them: laid with the rows they cost every start 6.4 s
+const later = make => ({ later: make })
+function laid (rows) {
+  for (const row of rows) {
+    const make = row.inputs.later
+    if (!make) continue
+    let made = null
+    Object.defineProperty(row, 'inputs', { enumerable: true, get: () => (made ??= make()) })
+  }
+  return rows
 }
 
 // Distances from a well as shares of its throat: inside it, on its edge, and out to a thousand
@@ -489,7 +504,7 @@ export function mirrorRows (m) {
     return uniforms
   }
 
-  return [
+  return laid([
     {
       name: 'jetHolds',
       law: 'whether the jets\' field holds matter where it stands, and the speed it moves it at: the table\'s gas speed where sigma is above 1, or below it where the table\'s gas is unbound and moving out, read between cells, snapshots and spins, and past the table\'s reach its own speed along a line of the jet\'s shape, never past the loading\'s Lorentz factor',
@@ -611,11 +626,11 @@ export function mirrorRows (m) {
       // r_s, the sheet 190 radii behind, the grain 48 000 and 30 000 r_s out at a grazing angle), where a card's
       // rounding of the pixel moves the grain more than any stepping and the reference's own even steps part from
       // themselves
-      inputs: [
+      inputs: later(() => [
         ...each({ u: [1 / 28.87, 1 / 76.98, 1 / 769.8], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII), off: [1.05, 1.1, 1.15, 1.18, 1.19, 1.2, 1.25, 1.3, 1.5, 1.75, 2, 2.2, 2.4, 2.6, 2.8, 3, 3.5, 4, 4.4, 5, 6, 8, 9.5, 9.8, 10, 12, 16, 24] })
           .map(({ u, depth, off }) => ({ u, depth, slope: Math.tan(off * shadowAngle(u)) })),
         ...each({ u: [1 / 28870], depth: [-190, -5, 0, 5].map(radii => radii * SHADOW_RADII * 1000), slope: [0.025, 0.1, 0.4, 1] })
-      ].filter(({ slope }) => slope > 0 && slope < 1.2).filter(echoSteady),
+      ].filter(({ slope }) => slope > 0 && slope < 1.2).filter(echoSteady)),
       // The grain's place as its direction round the blast, its offset across the line of sight over its distance:
       // the picture is angles, and a grain near the axis behind the hole is a small offset of a far grain, which
       // its steps miss by 0.07 r_s at the Einstein ring of the sheet 190 radii behind from 770 r_s, 0.09 of a
@@ -645,7 +660,7 @@ export function mirrorRows (m) {
       // angle moves the grain by more than a thousandth (a ray bent near a right angle meets a sheet just behind
       // the hole thousands of radii out, at a grazing angle): there a card's rounding of the pixel moves the grain
       // more than any stepping does
-      inputs: echoKerrInputs(),
+      inputs: later(echoKerrInputs),
       // The grain's place as its direction round the blast, its offset over its distance (where the light it gets
       // and when are set by the distance and tau alone), and its seen time, to 2% (F11's bar) on a card; in doubles
       // its 48 steps of at most 0.3 rad hold within 1.4% of the reference
@@ -696,11 +711,11 @@ export function mirrorRows (m) {
       // the sheet 5 radii behind the blast, at it and 5 in front, and 190 behind round the default pair; pixels
       // on the pair's axis and off it, beside each hole, behind it, between the two and toward the frame's
       // edge. A grain inside a photon sphere is left to a finer table (the photon sphere's own band)
-      inputs: ECHO_PAIRS.flatMap(pair => [-5, 0, 5].concat(pair.wide ? [-190] : []).flatMap(depth =>
+      inputs: later(() => ECHO_PAIRS.flatMap(pair => [-5, 0, 5].concat(pair.wide ? [-190] : []).flatMap(depth =>
         [[-1.2, 0], [-0.9, 0.1], [-0.7, 0], [-0.4, 0.05], [-0.1, 0], [0.1, 0.02], [0.4, 0], [0.7, 0.1], [0.9, 0], [1.2, 0.05], [0, 0.4], [-0.6, 0.3], [0.6, 0.3]]
           .map(([ex, ey]) => ({ ...pair, depth, ex, ey }))))
         .map(input => ({ ...input, ...echoPairLook(input) }))
-        .filter(input => echoPairSeen(input) !== null),
+        .filter(input => echoPairSeen(input) !== null)),
       // Places in r_s and tau to 2% (F13's bar) on a card: in doubles the march's 32 steps of 0.3 of the
       // distance to the nearer horizon and the table's reads hold within 0.6% outside the photon spheres
       said: 0.02,
@@ -1471,7 +1486,7 @@ export function mirrorRows (m) {
       // Speeds up to some 0.5 c, a float's four secant rounds from a guess within a few percent
       tolerance: 0.0001
     }
-  ]
+  ])
 }
 
 // The field's knobs of gravity the bodyPull row runs at: nature's, and two sets away from it, one pushing

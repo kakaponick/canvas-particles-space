@@ -377,7 +377,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
 
   const isVector = value => value instanceof Float64Array
-  const kept = value => (isVector(value) ? Float64Array.from(value) : Array.isArray(value) ? value.map(kept) : value)
+  const kept = value => (isVector(value) ? value.slice() : Array.isArray(value) ? value.map(kept) : value)
   const empty = type => (type === 'float' ? 0 : type === 'int' || type === 'uint' ? new Int(0) : type === 'bool' ? false : new Float64Array(SIZES[type]))
   const float = (value, what) => {
     if (typeof value !== 'number') throw new Error(`${what} takes a float`)
@@ -386,9 +386,12 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   // One function over a float or over each part of a vector, and two over a pair of which either may be a float
   const each = fn => value => (isVector(value) ? value.map(part => round(fn(part))) : round(fn(float(value, 'a built-in function'))))
   const both = fn => (a, b) => {
-    if (!isVector(a) && !isVector(b)) return round(fn(float(a, 'a built-in function'), float(b, 'a built-in function')))
-    const size = isVector(a) ? a.length : b.length
-    return Float64Array.from({ length: size }, (_, i) => round(fn(isVector(a) ? a[i] : a, isVector(b) ? b[i] : b)))
+    const wide = isVector(a)
+    const other = isVector(b)
+    if (!wide && !other) return round(fn(float(a, 'a built-in function'), float(b, 'a built-in function')))
+    const out = new Float64Array(wide ? a.length : b.length)
+    for (let i = 0; i < out.length; i++) out[i] = round(fn(wide ? a[i] : a, other ? b[i] : b))
+    return out
   }
   const sum = (a, b) => {
     let total = 0
@@ -424,15 +427,22 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
   for (const [type, size] of Object.entries(SIZES)) {
     BUILT[type] = (...parts) => {
-      const flat = parts.flatMap(part => (isVector(part) ? [...part] : [BUILT.float(part)]))
+      const flat = []
+      for (const part of parts) {
+        if (isVector(part)) for (let i = 0; i < part.length; i++) flat.push(part[i])
+        else flat.push(BUILT.float(part))
+      }
       if (flat.length === 1) return new Float64Array(size).fill(flat[0])
       if (flat.length < size) throw new Error(`${type}() is given ${flat.length} numbers`)
-      return Float64Array.from(flat.slice(0, size))
+      const made = new Float64Array(size)
+      for (let i = 0; i < size; i++) made[i] = flat[i]
+      return made
     }
   }
 
   // The four signs between two values: ints stay ints, a float beside a vector goes to each part
   function arithmetic (mark, a, b) {
+    if (typeof a === 'number' && typeof b === 'number') return round(mark === '+' ? a + b : mark === '-' ? a - b : mark === '*' ? a * b : a / b)
     if (a instanceof Int && b instanceof Int) {
       const value = mark === '+' ? a.value + b.value : mark === '-' ? a.value - b.value : mark === '*' ? a.value * b.value : mark === '/' ? Math.trunc(a.value / b.value) : a.value % b.value
       return new Int(value)
@@ -442,13 +452,26 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
   const plain = value => (value instanceof Int ? value.value : value)
   const compared = (mark, a, b) => {
-    const [x, y] = [plain(a), plain(b)]
+    const x = plain(a)
+    const y = plain(b)
     return mark === '<' ? x < y : mark === '>' ? x > y : mark === '<=' ? x <= y : mark === '>=' ? x >= y : mark === '==' ? x === y : x !== y
   }
 
-  // A name's box in the innermost scope that has it
-  const box = (scopes, name) => {
-    for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name)
+  // A name's box in the innermost scope that has it. A name of the text stands at one depth of blocks and means
+  // the variable of one of them, the same each time it is read (GLSL declares before it reads, and a block's scope
+  // is new each time the block runs), so the scope it was found in is kept on its tree and read first: a constant
+  // or a uniform, the outermost, was looked for in every scope inside it at each read
+  const box = (scopes, name, tree) => {
+    if (tree !== undefined && tree.level < scopes.length) {
+      const held = scopes[tree.level].get(name)
+      if (held !== undefined) return held
+    }
+    for (let i = scopes.length - 1; i >= 0; i--) {
+      const held = scopes[i].get(name)
+      if (held === undefined) continue
+      if (tree !== undefined) tree.level = i
+      return held
+    }
     throw new Error(`the text names "${name}", which nothing it holds declares`)
   }
   const places = name => {
@@ -460,12 +483,12 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   // Where a value is kept, as what reads it and what writes it: a name, a part of a vector, a place of an array
   function place (tree, scopes) {
     if (tree.kind === 'name') {
-      const held = box(scopes, tree.name)
+      const held = box(scopes, tree.name, tree)
       return { get: () => held.value, set: value => { held.value = kept(value) } }
     }
     if (tree.kind === 'part') {
       const of = place(tree.of, scopes)
-      const at = places(tree.name)
+      const at = tree.at ?? (tree.at = places(tree.name))
       return {
         get: () => (at.length === 1 ? of.get()[at[0]] : Float64Array.from(at, i => of.get()[i])),
         set: value => at.forEach((i, n) => { of.get()[i] = at.length === 1 ? value : value[n] })
@@ -480,33 +503,40 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
 
   function call (tree, scopes) {
-    const made = functions.get(`${tree.name}/${tree.args.length}`)
+    // The function a call names is found once and kept on its tree
+    if (tree.made === undefined) tree.made = functions.get(`${tree.name}/${tree.args.length}`) ?? null
+    const made = tree.made
+    const args = tree.args
     if (!made) {
       const built = BUILT[tree.name]
       if (!built) throw new Error(`the text calls "${tree.name}", which it does not hold and the reader does not have`)
-      return built(...tree.args.map(arg => value(arg, scopes)))
+      if (args.length === 1) return built(value(args[0], scopes))
+      if (args.length === 2) return built(value(args[0], scopes), value(args[1], scopes))
+      if (args.length === 3) return built(value(args[0], scopes), value(args[1], scopes), value(args[2], scopes))
+      return built(...args.map(arg => value(arg, scopes)))
     }
     const own = new Map()
-    made.params.forEach((param, i) => {
-      // An `out` parameter starts from what the caller's variable holds, which costs nothing and breaks nothing
-      own.set(param.name, { value: kept(value(tree.args[i], scopes)) })
-    })
-    const inner = [scopes[0], own]
-    const ended = run(made.body, inner)
-    made.params.forEach((param, i) => {
-      if (param.out) place(tree.args[i], scopes).set(own.get(param.name).value)
-    })
+    const params = made.params
+    // An `out` parameter starts from what the caller's variable holds, which costs nothing and breaks nothing
+    for (let i = 0; i < params.length; i++) own.set(params[i].name, { value: kept(value(args[i], scopes)) })
+    const ended = run(made.body, [scopes[0], own])
+    for (let i = 0; i < params.length; i++) {
+      if (params[i].out) place(args[i], scopes).set(own.get(params[i].name).value)
+    }
     return ended && ended.returned !== undefined ? ended.returned : undefined
   }
 
   function value (tree, scopes) {
     switch (tree.kind) {
       case 'number': return typeof tree.value === 'number' ? round(tree.value) : tree.value
-      case 'name': return box(scopes, tree.name).value
+      case 'name': return box(scopes, tree.name, tree).value
       case 'part': {
         const of = value(tree.of, scopes)
-        const at = places(tree.name)
-        return at.length === 1 ? of[at[0]] : Float64Array.from(at, i => of[i])
+        const at = tree.at ?? (tree.at = places(tree.name))
+        if (at.length === 1) return of[at[0]]
+        const parts = new Float64Array(at.length)
+        for (let i = 0; i < at.length; i++) parts[i] = of[at[i]]
+        return parts
       }
       case 'index': return value(tree.of, scopes)[plain(value(tree.index, scopes))]
       case 'call': return call(tree, scopes)
@@ -519,7 +549,8 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       case 'binary': {
         if (tree.mark === '&&') return value(tree.left, scopes) && value(tree.right, scopes)
         if (tree.mark === '||') return value(tree.left, scopes) || value(tree.right, scopes)
-        const [a, b] = [value(tree.left, scopes), value(tree.right, scopes)]
+        const a = value(tree.left, scopes)
+        const b = value(tree.right, scopes)
         return BINARY[tree.mark] <= 4 ? compared(tree.mark, a, b) : arithmetic(tree.mark, a, b)
       }
       case 'assign': {
@@ -549,14 +580,22 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     }
   }
 
-  // Runs statements in a scope of their own; returns { returned }, 'break' or 'continue' when one ends them
+  // Runs statements in a scope of their own, laid on `scopes` while they run and taken off as they end (a
+  // text that stops the reader leaves its scopes behind with the run); returns { returned }, 'break' or
+  // 'continue' when one ends them
   function run (body, scopes) {
-    const inner = [...scopes, new Map()]
-    for (const tree of body) {
-      const ended = step(tree, inner)
-      if (ended) return ended
-    }
-    return null
+    scopes.push(new Map())
+    let ended = null
+    for (let i = 0; i < body.length && !ended; i++) ended = step(body[i], scopes) || null
+    scopes.pop()
+    return ended
+  }
+  // One statement in a scope of its own
+  function within (tree, scopes) {
+    scopes.push(new Map())
+    const ended = step(tree, scopes)
+    scopes.pop()
+    return ended
   }
 
   function step (tree, scopes) {
@@ -566,20 +605,25 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       case 'do': return void value(tree.tree, scopes)
       case 'if': {
         const taken = value(tree.test, scopes) ? tree.yes : tree.no
-        return taken ? step(taken, [...scopes, new Map()]) : null
+        return taken ? within(taken, scopes) : null
       }
       case 'for': {
-        const inner = [...scopes, new Map()]
-        if (tree.first) step(tree.first, inner)
+        scopes.push(new Map())
+        if (tree.first) step(tree.first, scopes)
+        let left = null
         // A loop that does not end is a text misread: the scene's loops are short and bounded
-        for (let turns = 0; tree.test === null || value(tree.test, inner); turns++) {
+        for (let turns = 0; tree.test === null || value(tree.test, scopes); turns++) {
           if (turns > 100000) throw new Error('a loop of the text ran a hundred thousand times')
-          const ended = step(tree.body, [...inner, new Map()])
+          const ended = within(tree.body, scopes)
           if (ended === 'break') break
-          if (ended && ended !== 'continue') return ended
-          if (tree.each) value(tree.each, inner)
+          if (ended && ended !== 'continue') {
+            left = ended
+            break
+          }
+          if (tree.each) value(tree.each, scopes)
         }
-        return null
+        scopes.pop()
+        return left
       }
       case 'return': return { returned: tree.value ? kept(value(tree.value, scopes)) : null }
       case 'break': return 'break'

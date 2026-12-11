@@ -196,10 +196,13 @@ export default function rays ({ law }, m) {
       const psi = degrees * DEGREE
       return { D, r, degrees, x: r * Math.sin(psi), z: D - r * Math.cos(psi) }
     })).filter(({ x, z }) => z > x / Math.tan(55 * DEGREE))
-  const imaged = IMAGED.map(point => ({ ...point, direct: directImages(point.D, point.x, point.z) }))
+  // Each point's images by the rays followed directly, worked out by the first law that reads them (half a
+  // second, which no start of the runner pays)
+  let followed = null
+  const imaged = () => (followed ??= IMAGED.map(point => ({ ...point, direct: directImages(point.D, point.x, point.z) })))
 
   law('Ray Image draws a point\'s second image where the rays followed directly from the camera show it, and its primary moved as they move it, to 0.05% of the image\'s distance from the hole\'s centre, from the default camera and from one moved in to 12 r_s', t => {
-    for (const { D, r, degrees, x, z, direct } of imaged) {
+    for (const { D, r, degrees, x, z, direct } of imaged()) {
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
       // The secant's six steps leave 0.032% at most, as a card rounds it
       const share = 5e-4
@@ -213,7 +216,7 @@ export default function rays ({ law }, m) {
   })
 
   law('Each image of a point of the field carries the light its area holds, as the rays followed directly give it, to 1% of the point\'s own', t => {
-    for (const { D, r, degrees, x, z, direct } of imaged) {
+    for (const { D, r, degrees, x, z, direct } of imaged()) {
       const [, , one, two] = shaderImages('card', D, x, z)
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
       t.near(`${where}: the primary image's light, a multiple of the point's`, one, direct[2], 0.01)

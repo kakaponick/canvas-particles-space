@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 // The laws of the main thread, each a number this script tests: `pnpm test`.
 //
-//   node scripts/laws.mjs            every law; exits 1 on the first that fails
-//   node scripts/laws.mjs <words>    the laws whose name holds the words, as "pair" or "shadow at spin 0"
+//   node scripts/laws.mjs                  every law
+//   node scripts/laws.mjs <words>          the laws whose name holds the words, as "pair" or "shadow at spin 0"
+//   node scripts/laws.mjs --jobs 1 <words> in this process alone, for a profiler or a debugger
 //
-// The run stops at the first law that fails: after a change that may break several, run the words of each
-// law after it alone, or a broken one reads as holding until the first is fixed.
+// Every law the words name is run, a broken one too: each is printed with its own time in the order the
+// subjects enter them, and the run ends with how long it took, the laws that took longest, and every broken
+// law by name, exiting 1 when one broke. The laws are shared out among JOBS_MOST processes, each handed the
+// next law as it ends one, and the run lowers its own priority below normal (it needs no scripts/low.mjs), so
+// the machine stays the operator's while it runs. A law still running after a minute is named on stderr, each
+// minute. A law's seconds are the clock's: beside other work it reads longer than it worked, and the run's
+// last line gives the processor's seconds beside them.
 //
 // A law is a number physics gives and the number the engine gives for it, within what the law says. The
 // engine's modules without the DOM (MODULES below) are bundled with the esbuild Vite carries, as audit.mjs
@@ -25,6 +31,11 @@
 //                                                        of docs/physics_plan.md that will make it keep it:
 //                                                        printed at every run with its numbers, failing
 //                                                        nothing. The package's change enters it as a law
+//   law('what holds', cases, (t, one) => { ... })        one law over a list of cases (scenes, say), for cases
+//                                                        that take seconds each: each is run on its own, in
+//                                                        any process of the run, and the law reads as its cases
+//                                                        run in their order would, the first that breaks ending
+//                                                        it. `waiting` takes cases the same way
 //
 // and inside one, each number is a line of the output:
 //
@@ -50,12 +61,25 @@
 // - A paper a law is held to is read with curl, the web-fetch agent being refused arxiv.org and iopscience:
 //   `curl -s -A "Mozilla/5.0" https://export.arxiv.org/abs/<id>`, and `https://arxiv.org/html/<id>v<n>` for
 //   the text, into a folder of their own.
-// - Every law a change moved, at once: a throwaway copy of this runner whose laws' tallies go on
-//   (createTally(true)), since a run stops at the first that fails.
+// - A law stands alone, and a case of a law over cases: it runs in any process of the run, after any other
+//   law or none. What a law before it worked out reaches it only through a function that works it out again
+//   when it is missing (a table kept in the subject's closure, made on its first read), and its random draws
+//   come from a stream it begins itself (drawsFrom in laws/merger.mjs): two laws of one stream drew other
+//   numbers by the words they were run by.
+// - What takes over a tenth of a second is worked out inside a law, on its first read, never while the subject
+//   enters its laws: every process of a run, and every run of one law by its words, enters them all (the
+//   mirrors' rows laid their slowest inputs there, 6 s of every start; `later` in mirrors/rows.mjs).
+// - A law that runs many spans of a past fixes its span on the scene it was written for (fastestOver in
+//   laws/flight.mjs: the past with no swirl), so a change of the past leaves the law's length alone; one
+//   counted in spans of a past that grew ran for hours.
+// - The run's end names the laws that took longest. One that joins them is looked at before it lands: a law
+//   over scenes is entered over cases, and a scene far slower a particle's step than the rest has a cost of
+//   its own (a moving pair laid anew for every asking took 25 times one hole's, half of the whole run).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { fork } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import stars from './laws/stars.mjs'
@@ -98,23 +122,65 @@ const MODULES = [
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'
 
+// The processes a run shares its laws among, at most: several agents run the laws on one machine at once, and
+// the operator works on it meanwhile
+const JOBS_MOST = 3
+// The laws named at a run's end as its slowest, at most, each over SLOW_FROM seconds
+const SLOWEST = 10
+const SLOW_FROM = 1
+// A law still running is named on stderr after this long, and each time it has run as long again
+const STILL_MS = 60000
+// A run's bundle lives in a folder of the temporary one, named so, until the run ends; a run that was killed
+// leaves it, and the next run takes away those older than this, which no run lasts
+const BUNDLES = 'space-laws-'
+const LEFT_MS = 24 * 3600 * 1000
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-async function loadModules () {
+// The modules bundled once a run into a file of a temporary folder, which every process of the run reads:
+// the folder, for the run to take away at its end
+async function bundleModules () {
+  for (const name of fs.readdirSync(os.tmpdir())) {
+    if (!name.startsWith(BUNDLES)) continue
+    const left = path.join(os.tmpdir(), name)
+    try {
+      if (Date.now() - fs.statSync(left).mtimeMs > LEFT_MS) fs.rmSync(left, { recursive: true, force: true })
+    } catch {
+      // Another run took it away first
+    }
+  }
   const source = (name, folder = 'lib') => JSON.stringify(path.join(root, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   const entry = [...MODULES.map(name => `export * as ${name} from ${source(name)}`), `export * as ${STORE} from ${source(STORE, 'store')}`].join('\n')
   const fromRoot = createRequire(path.join(root, 'package.json'))
   const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'space-laws-')), 'modules.mjs')
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), BUNDLES))
   try {
     await esbuild.build({
       stdin: { contents: entry, resolveDir: root, loader: 'ts' },
-      bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent'
+      bundle: true, format: 'esm', platform: 'node', outfile: path.join(folder, 'modules.mjs'), logLevel: 'silent'
     })
-    return await import(pathToFileURL(out).href)
-  } finally {
-    fs.rmSync(path.dirname(out), { recursive: true, force: true })
+  } catch (error) {
+    fs.rmSync(folder, { recursive: true, force: true })
+    throw error
   }
+  return folder
+}
+
+// The laws the subjects enter over the bundle in `folder`, in their order: the same list in every process
+async function enterLaws (folder) {
+  const modules = await import(pathToFileURL(path.join(folder, 'modules.mjs')).href)
+  const entries = []
+  const enter = (name, waits, cases, work) => {
+    if (work === undefined) return entries.push({ name, waits, cases: null, work: cases })
+    if (!Array.isArray(cases) || cases.length === 0) throw new Error(`the law "${name}" is entered over no cases`)
+    entries.push({ name, waits, cases, work })
+  }
+  const words = {
+    law: (name, cases, work) => enter(name, null, cases, work),
+    waiting: (waits, name, cases, work) => enter(name, waits, cases, work)
+  }
+  for (const subject of SUBJECTS) subject(words, modules)
+  return entries
 }
 
 // A number as the output shows it: six significant digits, an exponent only where it is needed
@@ -162,53 +228,218 @@ function createTally (goesOn) {
   return tally
 }
 
-const entries = []
-const words = {
-  law: (name, work) => entries.push({ name, work, waits: null }),
-  waiting: (waits, name, work) => entries.push({ name, work, waits })
-}
-
-const filter = process.argv.slice(2).join(' ').toLowerCase()
-const started = performance.now()
-const modules = await loadModules()
-for (const subject of SUBJECTS) subject(words, modules)
-
-let held = 0
-let waited = 0
-for (const entry of entries) {
-  if (filter && !entry.name.toLowerCase().includes(filter)) continue
+// Runs one law, or its case `part`: how it ended ('ok', 'BROKEN', or for one that waits 'waits' and 'holds
+// now'), the seconds it took, by the clock and of the processor, and its numbers' lines, as any process of the
+// run hands them back
+function runLaw (entry, part) {
   const tally = createTally(entry.waits !== null)
   const began = performance.now()
+  const worked = process.cpuUsage()
   let fault = null
   try {
-    entry.work(tally)
+    if (entry.cases) entry.work(tally, entry.cases[part])
+    else entry.work(tally)
   } catch (error) {
     fault = error
   }
-  const took = `${((performance.now() - began) / 1000).toFixed(2)} s`
-  const detail = tally.lines.join('\n')
-  if (fault && !(fault instanceof Broken)) {
-    console.log(`BROKEN  ${entry.name}\n${detail ? detail + '\n' : ''}       the law could not be run: ${fault.stack ?? fault}`)
-    process.exit(1)
-  }
-  if (entry.waits) {
-    waited++
-    console.log(tally.out > 0
-      ? `waits for ${entry.waits}  ${entry.name}\n${detail}`
-      : `holds now, and waited for ${entry.waits}: enter it as a law  ${entry.name}\n${detail}`)
-    continue
-  }
-  if (fault) {
-    console.log(`BROKEN  ${entry.name}\n${detail}`)
-    process.exit(1)
-  }
-  held++
-  console.log(`ok  ${took}  ${entry.name}\n${detail}`)
+  const seconds = (performance.now() - began) / 1000
+  const { user, system } = process.cpuUsage(worked)
+  if (fault && !(fault instanceof Broken)) tally.lines.push(`       the law could not be run: ${fault.stack ?? fault}`)
+  const ended = fault ? 'BROKEN' : entry.waits === null ? 'ok' : tally.out > 0 ? 'waits' : 'holds now'
+  return { ended, seconds, processor: (user + system) / 1e6, detail: tally.lines.join('\n') }
 }
 
-const seconds = ((performance.now() - started) / 1000).toFixed(1)
-if (held + waited === 0) {
-  console.log(filter ? `No law's name holds "${filter}"` : 'No law to run')
-  process.exit(1)
+// A law over cases from its cases' ends, in their order: the first case that broke ends it, as the first number
+// out ends a law, so it reads as its cases run one after another in one process would
+function joined (entry, parts) {
+  const broke = parts.findIndex(part => part.ended === 'BROKEN')
+  const read = broke < 0 ? parts : parts.slice(0, broke + 1)
+  const ended = broke >= 0 ? 'BROKEN' : entry.waits === null ? 'ok' : read.some(part => part.ended === 'waits') ? 'waits' : 'holds now'
+  const summed = key => parts.reduce((sum, part) => sum + part[key], 0)
+  return { ended, seconds: summed('seconds'), processor: summed('processor'), detail: read.map(part => part.detail).filter(lines => lines !== '').join('\n') }
 }
-console.log(`\n${held} law${held === 1 ? ' holds' : 's hold'}${waited ? `, ${waited} waiting` : ''}, in ${seconds} s`)
+
+// The run lowers its own priority, and the processes it starts are born with it (Windows hands a class below
+// normal on to a child; elsewhere a child inherits its parent's niceness)
+function lowerPriority () {
+  try {
+    os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)
+  } catch {
+    // A system that refuses runs the laws at the priority it has
+  }
+}
+
+// One of a run's processes: it enters the laws from the run's bundle, runs each it is handed by its place in
+// the list (and its case), and ends when the run does or is gone
+async function work (folder) {
+  lowerPriority()
+  const entries = await enterLaws(folder)
+  process.on('message', ({ index, part }) => process.send({ result: runLaw(entries[index], part) }))
+  process.on('disconnect', () => process.exit(0))
+  process.send({ entered: entries.length })
+}
+
+// Runs the `shares` (a law by its place in `order`, and its case) in `jobs` processes over the bundle in
+// `folder`, each handed the next share as it ends one, and tells `settle` each share and how it ended as it
+// ends, in any order
+function shareOut (entries, order, shares, jobs, folder, settle) {
+  return new Promise((resolve, reject) => {
+    const running = new Set()
+    let next = 0
+    let left = shares.length
+    const stop = () => {
+      clearInterval(beat)
+      for (const child of running) child.kill()
+    }
+    const fail = error => {
+      stop()
+      reject(error)
+    }
+    const hand = child => {
+      if (next >= shares.length) return
+      child.law = { share: shares[next++], since: performance.now(), told: 0 }
+      child.send({ index: order[child.law.share.place], part: child.law.share.part })
+    }
+    const ended = (child, result) => {
+      const { share } = child.law
+      child.law = null
+      settle(share, result)
+      if (--left > 0) return true
+      stop()
+      resolve()
+      return false
+    }
+    const start = () => {
+      const child = fork(fileURLToPath(import.meta.url), ['--worker', folder])
+      child.law = null
+      child.entered = false
+      running.add(child)
+      child.on('message', message => {
+        if (message.entered !== undefined) {
+          if (message.entered !== entries.length) return fail(new Error(`a process of the run entered ${message.entered} laws, the run ${entries.length}`))
+          child.entered = true
+          return hand(child)
+        }
+        if (ended(child, message.result)) hand(child)
+      })
+      child.on('error', fail)
+      child.on('exit', (status, signal) => {
+        running.delete(child)
+        if (left === 0) return
+        const how = signal ? `signal ${signal}` : `status ${status}`
+        // A process that never entered the laws would fail again; one that ended under a law breaks that law
+        // alone, and another takes its place for the laws left
+        if (!child.entered) return fail(new Error(`a process of the run ended before it had entered the laws (${how})`))
+        if (!child.law) return
+        const took = (performance.now() - child.law.since) / 1000
+        if (ended(child, { ended: 'BROKEN', seconds: took, processor: 0, detail: `       the law could not be run: its process ended under it (${how})` }) && next < shares.length) start()
+      })
+    }
+    const beat = setInterval(() => {
+      for (const child of running) {
+        if (!child.law) continue
+        const spans = Math.floor((performance.now() - child.law.since) / STILL_MS)
+        if (spans <= child.law.told) continue
+        child.law.told = spans
+        const entry = entries[order[child.law.share.place]]
+        console.error(`still running after ${spans * STILL_MS / 60000} min${entry.cases ? `, case ${child.law.share.part + 1} of ${entry.cases.length}` : ''}: ${entry.name}`)
+      }
+    }, 1000)
+    for (let job = 0; job < jobs; job++) start()
+  })
+}
+
+// What stands before a law's words on the command line: --jobs <n>
+function asked (given) {
+  let jobs = JOBS_MOST
+  let at = 0
+  for (; at < given.length && given[at].startsWith('--'); at++) {
+    const count = Number(given[at + 1])
+    if (given[at] !== '--jobs' || !Number.isInteger(count) || count < 1) {
+      console.error(`node scripts/laws.mjs [--jobs <1 to ${JOBS_MOST}>] [<words of a law's name>]`)
+      process.exit(2)
+    }
+    jobs = Math.min(count, JOBS_MOST)
+    at++
+  }
+  return { jobs, filter: given.slice(at).join(' ').toLowerCase() }
+}
+
+async function run () {
+  const { jobs: most, filter } = asked(process.argv.slice(2))
+  const started = performance.now()
+  lowerPriority()
+  const folder = await bundleModules()
+  const results = []
+  let entries
+  let order
+  let jobs
+  try {
+    entries = await enterLaws(folder)
+    order = entries.map((_, index) => index).filter(index => !filter || entries[index].name.toLowerCase().includes(filter))
+    if (order.length === 0) {
+      console.log(filter ? `No law's name holds "${filter}"` : 'No law to run')
+      process.exitCode = 1
+      return
+    }
+    // What the processes are handed: a law, or each case of a law over cases
+    const shares = order.flatMap((index, place) => (entries[index].cases ?? [null]).map((_, part) => ({ place, part })))
+    jobs = Math.min(most, shares.length)
+    // Each law is printed once every law before it has been: the output reads the same however they were shared out
+    let printed = 0
+    const print = (place, parts) => {
+      results[place] = entries[order[place]].cases ? joined(entries[order[place]], parts) : parts[0]
+      for (; printed < order.length && results[printed]; printed++) {
+        const entry = entries[order[printed]]
+        const { ended, seconds, detail } = results[printed]
+        const head = ended === 'waits' ? `waits for ${entry.waits}` : ended === 'holds now' ? `holds now, and waited for ${entry.waits}: enter it as a law` : ended
+        console.log(`${head}  ${seconds.toFixed(2)} s  ${entry.name}\n${detail}`)
+      }
+    }
+    if (jobs === 1) {
+      order.forEach((index, place) => {
+        const parts = []
+        const cases = entries[index].cases?.length ?? 1
+        for (let part = 0; part < cases && parts.at(-1)?.ended !== 'BROKEN'; part++) parts.push(runLaw(entries[index], part))
+        print(place, parts)
+      })
+    } else {
+      const ends = order.map(() => [])
+      let ended = 0
+      await shareOut(entries, order, shares, jobs, folder, ({ place, part }, result) => {
+        ends[place][part] = result
+        ended++
+        if (ends[place].length === (entries[order[place]].cases?.length ?? 1) && !ends[place].includes(undefined)) print(place, ends[place])
+      })
+      if (ended !== shares.length) throw new Error(`${shares.length - ended} of the run's laws never ended`)
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+
+  const named = place => entries[order[place]].name
+  const ending = how => results.filter(result => how.includes(result.ended)).length
+  const broken = results.flatMap((result, place) => (result.ended === 'BROKEN' ? [named(place)] : []))
+  const held = ending(['ok'])
+  const waited = ending(['waits', 'holds now'])
+  const summed = key => results.reduce((sum, result) => sum + result[key], 0).toFixed(1)
+  const seconds = ((performance.now() - started) / 1000).toFixed(1)
+  // The laws' seconds are the clock's, and the processor's beside them: on a machine other work loads a law
+  // waits its turn, and reads longer than it worked
+  console.log(`\n${broken.length > 0 ? `${broken.length} BROKEN, ` : ''}${held} law${held === 1 ? ' holds' : 's hold'}${waited ? `, ${waited} waiting` : ''}, in ${seconds} s` +
+    `: ${summed('seconds')} s of laws${jobs > 1 ? ` in ${jobs} processes` : ''}, ${summed('processor')} s of the processor`)
+  const slowest = results.map((result, place) => ({ seconds: result.seconds, name: named(place) })).filter(law => law.seconds >= SLOW_FROM)
+    .sort((a, b) => b.seconds - a.seconds).slice(0, SLOWEST)
+  if (slowest.length > 0 && order.length > 1) {
+    console.log(`The slowest${slowest.length === SLOWEST ? ` ${SLOWEST}` : ', each over a second'}:`)
+    for (const law of slowest) console.log(`${law.seconds.toFixed(2).padStart(8)} s  ${law.name.length > 120 ? `${law.name.slice(0, 117)}...` : law.name}`)
+  }
+  if (broken.length > 0) {
+    console.log(`BROKEN, ${broken.length} law${broken.length === 1 ? '' : 's'}:`)
+    for (const name of broken) console.log(`  ${name}`)
+    process.exitCode = 1
+  }
+}
+
+if (process.argv[2] === '--worker') await work(process.argv[3])
+else await run()

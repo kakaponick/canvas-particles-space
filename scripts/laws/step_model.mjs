@@ -139,8 +139,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const holeSpeeds = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
   const pairMoves = holes.length === 2
   const midPair = { ...pair, first: [0, 0, 0], second: [0, 0, 0] }
+  // Where the pair stands a time before a frame's end, and its row, are the same whichever particle or round
+  // asks: a piece's start and its clock's first round ask at one moment, its two later rounds at another, and
+  // every particle whose step is one piece at the frame's start, its middle and its end. So each moment of a
+  // frame's length is laid once and kept, PLACED_MOST of them: laid anew for each asking, a pair's field took
+  // 57 microseconds a particle's step, 25 times one hole's, and one law of birth.mjs half of `pnpm test`
+  const PLACED_MOST = 512
+  const placedAt = new Map()
+  let placedScale = NaN
   function placePair (into, scale, before) {
-    const placed = m.pair_metric.pairAt(hole, second, holeSpeeds[0], holeSpeeds[1], [holes[0].shadow, holes[1].shadow], scale, before)
+    if (scale !== placedScale) {
+      placedAt.clear()
+      placedScale = scale
+    }
+    const kept = placedAt.get(before)
+    const placed = kept ?? m.pair_metric.pairAt(hole, second, holeSpeeds[0], holeSpeeds[1], [holes[0].shadow, holes[1].shadow], scale, before)
     for (let c = 0; c < 3; c++) {
       into.first[c] = placed.first[c]
       into.second[c] = placed.second[c]
@@ -148,7 +161,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     into.speeds = placed.speeds
     into.falls = placed.falls
     into.jerks = placed.jerks
-    into.row = m.pair_metric.pairRow(into, light)
+    if (!kept) {
+      placed.row = m.pair_metric.pairRow(into, light)
+      if (placedAt.size >= PLACED_MOST) placedAt.clear()
+      placedAt.set(before, placed)
+    }
+    into.row = placed.row
   }
   // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
   // and the distance past which it is made anew (Jet Length)
@@ -175,7 +193,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across
   const pullAt = (dist, shadow) => {
     const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
-    return edge * unit * (radius / shadow) * Math.pow(ratioSq, 0.5 * n)
+    // At Pull Falloff 2 the power is 1, and x to the power 1 is x itself, bit for bit (Math.pow's own rule)
+    return edge * unit * (radius / shadow) * (n === 2 ? ratioSq : Math.pow(ratioSq, 0.5 * n))
   }
   const wellPull = (momentumSq, dist) => step.relativity <= 0 || light <= 0 ? 1 : 1 + 3 * step.relativity * momentumSq / Math.max(light * light * dist * dist, 1e-6)
   function ownClock (ox, oy, oz, dist, vx, vy, vz, shadow) {

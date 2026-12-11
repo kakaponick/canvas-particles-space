@@ -135,13 +135,17 @@ export default function field ({ law }, m) {
   const depth = 0.5 * (magnetosphere.dMin + (magnetosphere.dMax - magnetosphere.dMin) * 5 / (magnetosphere.depths - 1)) +
     0.5 * (magnetosphere.dMin + (magnetosphere.dMax - magnetosphere.dMin) * 6 / (magnetosphere.depths - 1))
   const twist = 0.6
+  // The solver's family for that star, a law's own (ownFamily): a family solves a p from the nearest field it
+  // has solved, so one kept from law to law gave a later law other last digits by the laws run before it
   let solved = null
   const solvedAt = p => {
     if (!solved) solved = createFamily(depth, { cells: 480 })
     return solved.at(p)
   }
+  const ownFamily = () => { solved = null }
 
   law('The magnetosphere\'s table holds the field the solver gives between its nodes, twisted as Field Twist asks and out to the largest twist the star holds', t => {
+    ownFamily()
     M.fillTwisted(field, magnetosphere, depth, twist)
     const chi = solvedAt(field.p)
     const parts = new Float64Array(3)
@@ -168,6 +172,7 @@ export default function field ({ law }, m) {
   })
 
   law('A loop laid from the table is its field\'s line followed directly through the solved field: its place, its turn round the axis and its field', t => {
+    ownFamily()
     M.fillTwisted(field, magnetosphere, depth, twist)
     const chi = solvedAt(field.p)
     const { p, C } = solved.solver.P
@@ -244,6 +249,7 @@ export default function field ({ law }, m) {
   })
 
   law('A twisted star\'s caps are as hot as its twisted field stands at its surface: between the table\'s nodes, the angle the heat is read by is the solver\'s', t => {
+    ownFamily()
     // The field a static observer measures at the surface (u = 1), from the solver's flux and its slopes:
     // B_r = -d_mu Psi, B_theta = alpha d_u Psi / sin(theta), B_phi = I(Psi) / (alpha sin(theta)); its angle to
     // the normal against the one the heat reads, tan Theta = sqrt(L) tan(theta) / 2, L read from the star's

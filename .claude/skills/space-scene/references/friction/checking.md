@@ -2,13 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
-### `pnpm test` owed again by each rebase while master moved under it (2026-12-11)
-- Wanted / got: B6 landed after five rebases in an afternoon (D4, F1, E18, F5, E26); each owed the whole `pnpm test` again,
-  1 045 to 1 181 s of one process, and master moved during each run.
-- Missing: a run of the laws a rebase's incoming files can move (the subjects whose bundled modules changed), so a
-  rebase that brings files no law of the change reads owes minutes, not the whole suite.
-- Where: `SUBJECTS` and `MODULES` in `scripts/laws.mjs`, CLAUDE.md's "After a rebase on a master that moved"; the
-  habit in `docs/checks.md` ("`pnpm test` holds the laws of the main thread").
+### The laws' run still takes four and a half minutes (2026-12-11)
+- Wanted / got: `pnpm test` in a minute or two; from 1 239 s in one process it came to 270 s in three, 769 s of
+  the processor: 281 s of them one law's five scenes on the step's model (its scene round a pair 125 s alone),
+  88 s Orbital Force's law of `flight.mjs`.
+- Cause: the step's model takes 1 to 2.4 microseconds a particle's step round one hole and 12 round a moving
+  pair. Its flight (`stepFlight`) makes closures a call and a piece, and a pair's row is a new Float64Array a
+  moment; three other changes were open in that function that day, so it was left as it stood.
+- Missing: `stepFlight` making no closure and no array a piece; `pairRow` laying into a row it is handed; the
+  reader of GLSL compiled once a text (it walks the tree a call: the sheet's laws, 22 s).
+- Where: `scripts/laws/step_model.mjs`, `pairRow` in `src/lib/pair_metric.ts`, `scripts/mirrors/glsl_run.mjs`;
+  the run's last lines name its slowest laws.
 
 ### A ring's two sides compared on a still (2026-12-11)
 - Wanted / got: F5's bar, the traced disc's ring brighter on its approaching side; at the Traced Disc preset the
@@ -42,12 +46,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: the reader reading the bitwise operators and the built-ins' int overloads (its header names them
   among what it does not read, and how to write around them meanwhile).
 - Where: `scripts/mirrors/glsl_run.mjs`, `starCube` and `debrisOffset` in `src/lib/step_birth.ts`.
-
-### A law run that stops at the first broken law hid the next one (2026-12-10)
-- Wanted / got: every law F12's change to the sheet's fall broke; `node scripts/laws.mjs sheet` printed the
-  first broken law and stopped, and a later one, a plunge's energy, read as holding until the first was fixed.
-- Missing: a word of `scripts/laws.mjs` that runs every law the words name and lists each broken one.
-- Where: `scripts/laws.mjs` (its header gives the habit meanwhile: run the words of each later law alone).
 
 ### A mirror row's run that read a step number by its name (2026-12-10)
 - Wanted / got: E6's row `bodyPull`, the step's pull with Drag Falloff's push written `(1.0 + s_dragFalloff /
@@ -133,12 +131,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `space.mjs` printing the time of the `dist/` it draws, and saying so when `src/` is newer.
 - Where: `preview`, `still` in `.claude/skills/space-scene/scripts/space.mjs`.
 
-### Every law a change of units moved, seen one a run (2026-12-09)
-- Wanted / got: the laws a change of Base Speed's unit moved, to convert in one pass; `pnpm test` stops at
-  the first BROKEN.
-- Missing: `node scripts/laws.mjs --all`, every law run and the broken listed at the end.
-- Where: `scripts/laws.mjs`.
-
 ### A circle's rate on the card read off one line in twenty (2026-12-09)
 - Wanted / got: Kerr's circle on the sheet from `lab.mjs step --sheet --records ... --every 20`; the angles
   read eight to sixteen times short.
@@ -207,11 +199,3 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a check of `pnpm lint` refusing the numbers of `units.ts`, in those forms, elsewhere in
   `src/lib`.
 - Where: `src/lib/units.ts` (its header gives the grep meanwhile).
-
-### A law counted in spans of the newborn's past grew with the past and ran for hours (2026-12-10)
-- Wanted / got: `pnpm test` after a longer past under Orbital Force (E13h); E21's law ran 128 spans of it,
-  now 1 024 falls each with no flight, and the suite hit a 90-minute timeout with no word of which law.
-- Habit: a law that runs many spans fixes its span on the scene it was written for (here the past with no
-  swirl), so a change of the past leaves its length alone.
-- Missing: `scripts/laws.mjs` naming the law it is in while a law runs past a minute.
-- Where: `scripts/laws.mjs`; `fastestOver` in `scripts/laws/flight.mjs`.

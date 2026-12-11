@@ -28,6 +28,9 @@ export default function merger ({ law, waiting }, m) {
   const unit = a => { const n = Math.hypot(...a); return a.map(x => x / n) }
   let seed = 11
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
+  // One stream once ran through the laws in their order. Each law that draws begins its own where that one stood
+  // as the law began, so its draws are the same alone, after any other law and in any process of the run
+  const drawsFrom = state => { seed = state }
   const randomUnit = () => unit([random() - 0.5, random() - 0.5, random() - 0.5])
   const frameOf = ring => [[...ring.frame.slice(0, 3)], [...ring.frame.slice(3, 6)], [...ring.frame.slice(6, 9)]]
 
@@ -195,6 +198,7 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law('The hole two leave rings as SEOBNRv5HM rings: its wave from the peak to 50 M after is the model\'s own at 40 points of the plane, about a spin along their orbit\'s axis mode by mode, (5,5) from its start 10 M before the peak, and about a spin against it as the stretch along any direction', t => {
+    drawsFrom(877356698)
     // The model's whole modes, turned to the frame where (2,2) stands at pi and to the scene's sign and scale,
     // against the ringing built from the fits, the model's own phases at each point and the remnant's spin it
     // takes. They part by what the model's inspiral holds at t_match against its fits, which its
@@ -261,6 +265,7 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law('Where the remnant\'s spin leans from their orbit\'s axis, the strain about the spin is Wigner\'s rotation of the strain about the orbit at each mode\'s start: the stretch along any direction reads the same in either frame', t => {
+    drawsFrom(1689737823)
     const fits = createMergerFits()
     const tilted = createMergerRing()
     const aligned = createMergerRing()
@@ -327,6 +332,7 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law('What a frame keeps of the hole two leave, a plane\'s weights and its shape\'s modes at a moment, is what is worked out afresh: after another hole, another plane or moment, and the same hole built again', t => {
+    drawsFrom(1884141634)
     const { mergerShape } = m.merger_ring
     const fits = createMergerFits()
     const buildInto = (ring, q, chi1, chi2, spin, leaning) => {
@@ -380,6 +386,7 @@ export default function merger ({ law, waiting }, m) {
   })
 
   law('The table the shaders read holds the merger\'s wave: the eleven harmonics of its samples joined by the cubic give the slide worked out at the time, along any direction of a plane, to 1e-4 of the unit oval\'s', t => {
+    drawsFrom(2135603493)
     // Catmull-Rom's cubic holds a tone whose radians a sample stay below 0.5 to 0.1% of its amplitude
     // (merger_ring.ts, MERGER_SAMPLES)
     const fits = createMergerFits()

@@ -404,20 +404,17 @@ export default function flight ({ law }, m) {
     return { fastest, settle: frame.fieldSettle, falls: settleFalls() }
   }
 
-  law('Orbital Force\'s medium gives no body an energy without end: the stream the flight\'s matter falls in, turning round the hole, draws a body toward its own speed and does work on it only while it is slower, so on the step\'s model over 128 spans of the newborn\'s past with no swirl (the crossings, or the falls with no flight; its past under Orbital Force is longer, E13h) the field\'s fastest, by its own clock, stays under twice what the same field reaches with no swirl, at Orbital Force 5 to 1 000, Relativity 0 and 1, with a flight and with none (E21: a push, it ran that speed to 2e16 c)', t => {
+  law('Orbital Force\'s medium gives no body an energy without end: the stream the flight\'s matter falls in, turning round the hole, draws a body toward its own speed and does work on it only while it is slower, so on the step\'s model over 128 spans of the newborn\'s past with no swirl (the crossings, or the falls with no flight; its past under Orbital Force is longer, E13h) the field\'s fastest, by its own clock, stays under twice what the same field reaches with no swirl, at Orbital Force 5 to 1 000, Relativity 0 and 1, with a flight and with none (E21: a push, it ran that speed to 2e16 c)', [
+    ...[5, 40, 200, 1000].flatMap(orbitalStrength => [0, 1].map(gravityRelativity => ({ orbitalStrength, gravityRelativity, baseSpeed: 1 }))),
+    { orbitalStrength: 40, gravityRelativity: 1, baseSpeed: 0 }, { orbitalStrength: -1000, gravityRelativity: 0, baseSpeed: 0 }
+  ], (t, settings) => {
     const particles = 100
-    const scenes = [
-      ...[5, 40, 200, 1000].flatMap(orbitalStrength => [0, 1].map(gravityRelativity => ({ orbitalStrength, gravityRelativity, baseSpeed: 1 }))),
-      { orbitalStrength: 40, gravityRelativity: 1, baseSpeed: 0 }, { orbitalStrength: -1000, gravityRelativity: 0, baseSpeed: 0 }
-    ]
-    for (const settings of scenes) {
-      // The past with no swirl: the crossings or the falls, and the falls where newborns are placed falling
-      const { settle, falls } = fastestOver({ ...settings, orbitalStrength: 0 }, 1, 1, 1)
-      const span = Math.max(settle || falls, 1)
-      const swirled = fastestOver(settings, span, 128, particles).fastest
-      const still = fastestOver({ ...settings, orbitalStrength: 0 }, span, 128, particles).fastest
-      const most = Math.max(...still)
-      t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
-    }
+    // The past with no swirl: the crossings or the falls, and the falls where newborns are placed falling
+    const { settle, falls } = fastestOver({ ...settings, orbitalStrength: 0 }, 1, 1, 1)
+    const span = Math.max(settle || falls, 1)
+    const swirled = fastestOver(settings, span, 128, particles).fastest
+    const still = fastestOver({ ...settings, orbitalStrength: 0 }, span, 128, particles).fastest
+    const most = Math.max(...still)
+    t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
   })
 }

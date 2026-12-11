@@ -49,21 +49,32 @@ export const PAIR_SPIN = 35
  * The row of `holes` with light's speed `light`, a body's place and velocity counted from a frame moving at
  * `frameSpeed` with acceleration `frameFall` (none by default)
  */
-export function pairRow (holes: PairHoles, light: number, frameSpeed: ArrayLike<number> = [0, 0, 0], frameFall: ArrayLike<number> = [0, 0, 0]) {
+export function pairRow (holes: PairHoles, light: number, frameSpeed?: ArrayLike<number>, frameFall?: ArrayLike<number>) {
   const row = new Float64Array(PAIR_ROW)
-  const still: [Vec3, Vec3] = [[0, 0, 0], [0, 0, 0]]
-  const lay = (at: number, pair: [Vec3, Vec3]) => { row.set(pair[0], at); row.set(pair[1], at + 3) }
-  lay(PAIR_PLACES, [holes.first, holes.second])
-  lay(PAIR_SPEEDS, holes.speeds ?? still)
-  lay(PAIR_FALLS, holes.falls ?? still)
-  lay(PAIR_JERKS, holes.jerks ?? still)
-  row.set(holes.sizes, PAIR_SIZES)
-  row.set(holes.floors, PAIR_FLOORS)
+  layTwo(row, PAIR_PLACES, holes.first, holes.second)
+  if (holes.speeds) layTwo(row, PAIR_SPEEDS, holes.speeds[0], holes.speeds[1])
+  if (holes.falls) layTwo(row, PAIR_FALLS, holes.falls[0], holes.falls[1])
+  if (holes.jerks) layTwo(row, PAIR_JERKS, holes.jerks[0], holes.jerks[1])
+  row[PAIR_SIZES] = holes.sizes[0]
+  row[PAIR_SIZES + 1] = holes.sizes[1]
+  row[PAIR_FLOORS] = holes.floors[0]
+  row[PAIR_FLOORS + 1] = holes.floors[1]
   row[PAIR_LIGHT] = light
-  row.set(Array.from(frameSpeed), PAIR_FRAME_SPEED)
-  row.set(Array.from(frameFall), PAIR_FRAME_FALL)
-  lay(PAIR_SPIN, holes.spins ?? still)
+  for (let c = 0; c < 3; c++) {
+    if (frameSpeed) row[PAIR_FRAME_SPEED + c] = frameSpeed[c]
+    if (frameFall) row[PAIR_FRAME_FALL + c] = frameFall[c]
+  }
+  if (holes.spins) layTwo(row, PAIR_SPIN, holes.spins[0], holes.spins[1])
   return row
+}
+
+// Two vectors into a row, one after the other from `at`. With pairAt and its parts below it is written to make
+// nothing but what it hands back: the step's model lays a moving pair twice a piece of a particle's step
+function layTwo (row: Float64Array, at: number, one: ArrayLike<number>, two: ArrayLike<number>) {
+  for (let c = 0; c < 3; c++) {
+    row[at + c] = one[c]
+    row[at + 3 + c] = two[c]
+  }
 }
 
 // What a point of the field is (pointOf): per hole the unit n from it, the distance r (no nearer than its floor),
@@ -843,11 +854,12 @@ const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Vec3 => [a[1] * b[2]
  * holes having moved at `firstSpeed` and `secondSpeed` on the average over it (pairTurned of step_pair.ts).
  */
 export function pairTurned (first: ArrayLike<number>, second: ArrayLike<number>, firstSpeed: ArrayLike<number>, secondSpeed: ArrayLike<number>, frame: number) {
-  const apart = [0, 1, 2].map(c => second[c] - first[c])
-  const was = [0, 1, 2].map(c => apart[c] - (secondSpeed[c] - firstSpeed[c]) * frame)
+  const apart = [second[0] - first[0], second[1] - first[1], second[2] - first[2]]
+  const was = [apart[0] - (secondSpeed[0] - firstSpeed[0]) * frame, apart[1] - (secondSpeed[1] - firstSpeed[1]) * frame, apart[2] - (secondSpeed[2] - firstSpeed[2]) * frame]
   const normal = cross(was, apart)
   const sine = Math.hypot(normal[0], normal[1], normal[2])
-  return [...(sine > 0 ? normal.map(c => c / sine) : [0, 0, 0]), frame > 0 ? Math.atan2(sine, dot(was, apart)) / frame : 0]
+  const rate = frame > 0 ? Math.atan2(sine, dot(was, apart)) / frame : 0
+  return sine > 0 ? [normal[0] / sine, normal[1] / sine, normal[2] / sine, rate] : [0, 0, 0, rate]
 }
 
 /**
@@ -865,10 +877,13 @@ export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, ap
   const sin = Math.sin(angle)
   const across = cross(axis, apart)
   const along = dot(axis, apart) * (1 - cos)
-  const line = [0, 1, 2].map(c => apart[c] * cos + across[c] * sin + axis[c] * along)
-  const round = cross(axis, line).map(c => c * rate)
-  const fall = cross(axis, round).map(c => c * rate * share)
-  const jerk = cross(axis, fall).map(c => c * rate)
+  const line = [apart[0] * cos + across[0] * sin + axis[0] * along, apart[1] * cos + across[1] * sin + axis[1] * along, apart[2] * cos + across[2] * sin + axis[2] * along]
+  const round = cross(axis, line)
+  for (let c = 0; c < 3; c++) round[c] = round[c] * rate
+  const fall = cross(axis, round)
+  for (let c = 0; c < 3; c++) fall[c] = fall[c] * rate * share
+  const jerk = cross(axis, fall)
+  for (let c = 0; c < 3; c++) jerk[c] = jerk[c] * rate
   for (let c = 0; c < 3; c++) {
     out[c] = own[c] - drift[c] * before + share * (line[c] - apart[c])
     out[3 + c] = drift[c] + share * round[c]
@@ -887,14 +902,14 @@ export function pairHoleAt (own: ArrayLike<number>, drift: ArrayLike<number>, ap
 export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed: Vec3, masses: [number, number], frame: number, before: number): PairMoving {
   const mass = Math.max(masses[0] + masses[1], 0.000001)
   const shares = [masses[0] / mass, masses[1] / mass]
-  const drift = [0, 1, 2].map(c => shares[0] * firstSpeed[c] + shares[1] * secondSpeed[c])
-  const apart = [0, 1, 2].map(c => second[c] - first[c])
+  const drift = [shares[0] * firstSpeed[0] + shares[1] * secondSpeed[0], shares[0] * firstSpeed[1] + shares[1] * secondSpeed[1], shares[0] * firstSpeed[2] + shares[1] * secondSpeed[2]]
+  const apart = [second[0] - first[0], second[1] - first[1], second[2] - first[2]]
   const turned = pairTurned(first, second, firstSpeed, secondSpeed, frame)
-  const one = new Array(12)
-  const two = new Array(12)
+  const one = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  const two = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   pairHoleAt(first, drift, apart, turned, -shares[1], before, one)
   pairHoleAt(second, drift, apart, turned, shares[0], before, two)
-  const part = (of: number[], from: number) => of.slice(from, from + 3) as Vec3
+  const part = (of: number[], from: number): Vec3 => [of[from], of[from + 1], of[from + 2]]
   return {
     first: part(one, 0),
     second: part(two, 0),
