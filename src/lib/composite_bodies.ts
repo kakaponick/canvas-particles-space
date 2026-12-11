@@ -63,8 +63,9 @@ export const BODIES_ROWS = {
   // The second hole's own spin a/M (0 = none) and the turn of its axis on screen from up toward the left
   companionSpin: ['a', 'turn'],
   // The second hole's ring: Doppler contrast (0 = none), the angle of the bright side, the light of what falls in (0 =
-  // none)
-  companionRing: ['doppler', 'side', 'feed']
+  // none), the light it has with nothing falling in (Base Light; the main ring's gives way to the traced disc,
+  // which crosses round the main hole alone)
+  companionRing: ['doppler', 'side', 'feed', 'base']
 } as const satisfies UniformRows
 
 // A neutron star's packed uniforms, declared in the programs built for it alone (NEUTRON_STAR)
@@ -415,7 +416,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           line += u_ringGlow * dot(u_ringGlowShape_share, exp(-spread * spread));
         }
         float companionAngle = atan(fromCompanion.y, fromCompanion.x);
-        float lit = u_ringBase;
+        float lit = u_companionRing_base;
         if (u_companionRing_feed > 0.0) {
           float turn = (companionAngle - u_ringPhase) / (2.0 * PI);
           float bin = 1.0 / ${RING_BINS}.0;
@@ -435,7 +436,9 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       }
 
       // Photon ring: light that circled the hole before escaping, a hair-thin line hugging the shadow, along
-      // its outline when the hole spins
+      // its outline when the hole spins. Under the traced disc the ring is the disc's own later crossings
+      // (discLight), so the line's base light (u_ringBase) gives way to the disc's share and what is left of it
+      // is the captures' glow, a look
       if (u_ring > 0.0 && dist < shadowEdge * u_ringLine_reach) {
         // Added to a floor rather than clamped to it, so every step of Thickness shows
         float ringLine = u_ringLine_floor * px + u_ringWidth * u_horizon;

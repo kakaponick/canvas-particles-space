@@ -18,23 +18,6 @@ Sources: light 2.9.
 - **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
   GM / c³ within 10%, in the scene's own light (`world.light`).
 
-### F5. The photon ring is the light of what shines
-
-Sources: light 2.11.
-
-- **Now.** The ring is a line drawn at the shadow's edge. Its light is `u_ringBase` plus what 256 bins hold of
-  the captures round the hole (`ring_energy.ts`), fading over Afterglow and turned at Flow Speed; its Doppler
-  is `((1 + 0.5 D side) / (1 + 0.5 D))^3` at a free angle, Ring Side. Under the traced lens the sky's own
-  higher images are already drawn by the sweep.
-- **Law.** The ring is the second and later images of whatever shines round the hole, each half a turn
-  farther round, brighter on the side the gas comes toward the camera.
-- **Target.** With Traced Disc on, the ring is the disc's later crossings, which `discRadii` already finds;
-  the drawn ring's base light is then 0 and what remains of it (the captures' glow) is a look with
-  `real: 'none'`. Its side follows the spin (`ringSpinFollow`, its default by Q1) and its shift goes through
-  `SHIFT_GLSL` (`shift_light.ts`), as every shifted light's does.
-- **Done when.** Traced Disc on and Ring off: a still shows a ring at the shadow's edge from the disc's light
-  alone, brighter on the approaching side.
-
 ### F7. A disc's heat is Novikov and Thorne's, with the spin's inner edge
 
 Sources: light 2.7, 2.8; step 2.8.

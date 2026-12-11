@@ -3,7 +3,10 @@
 Its light is `ringBase` plus what falls in. A dark ring means nothing is falling in: raise `ringBase` for a
 steady glow, or feed it, with `ringFeedEnabled` on and matter captured or skimming past (raise
 `gravityStrength` for infall, a flow falling inside the horizon, a star the horizon takes). 3D captures fewer
-particles, so its infall light is fainter there.
+particles, so its infall light is fainter there. Under the traced disc (`flowTrace`) the ring at the shadow's
+edge is the disc's own later images, brighter on its approaching side; `ringBase` gives way to the disc's
+share and the line keeps only what falls in: with `ringFeedEnabled` off it goes dark and the disc's
+ring stands alone.
 
 | What | Keys |
 |---|---|

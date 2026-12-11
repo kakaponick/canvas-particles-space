@@ -83,7 +83,8 @@ numbers or on a still.
   sheet count a delay. [inferred]
 - **2.11 The photon ring is drawn**, a line at the shadow's edge (the right place) lit from the captures, its
   Doppler at a free angle (F5's Now). Nature: the n ≥ 1 images of the matter that shines, the azimuth moved
-  by nπ, brighter where the gas comes on.
+  by nπ, brighter where the gas comes on. Under the traced disc, since F5, the ring is the disc's own second and
+  third crossings and the line keeps only the captures' glow.
 - **2.15 Light Front, Photons, Light Path.** The index `(1 + q)^3 / (1 - q)`, q = r_s / 4ρ, is exactly
   isotropic, and the Shapiro delay exact as ∫n dl. The fast march (192 × 112, second order) gives the first
   arrival alone; neither the spin nor the second hole bends this light. `tracePhotons` is handed neither

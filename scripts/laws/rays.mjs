@@ -335,4 +335,54 @@ export default function rays ({ law }, m) {
       t.below(`r_s / r of the ray at ${name}, its farthest from the direct ray's over ${there} angles`, worst, 1e-6)
     }
   })
+
+  // F5: the photon ring is the second and later images of what shines. Under the traced disc they are the
+  // disc's own crossings past its first, so the line drawn at the shadow's edge keeps no light of its own
+  law('Under the traced disc the photon ring is the disc\'s own: its third crossing lies within 2.5% of the shadow\'s edge all round at any tilt, its second within 14% face on, brighter where the gas comes on, and advance hands the drawn ring no light of its own', t => {
+    const { discCrossings, discShift } = m.disc_trace
+    const { LAST_ORBIT } = m.units
+    // A disc from the last stable orbit to 20 r_s; rays from the shadow's edge to 1.3 of it, every 5 degrees
+    // round the hole, seen from the face on to a degree off the edge
+    const DISC_OUT = 20
+    for (const tilt of [0, 30, 60, 80, 89]) {
+      const widest = [0, 0]
+      const missed = [0, 0]
+      for (let round = 0; round < 360; round += 5) {
+        const met = [false, false]
+        for (let k = 0; k <= 3000; k++) {
+          const share = 1 + 0.3 * k / 3000 + 1e-7
+          const theta = Math.asin(share * CRITICAL_IMPACT * CAMERA * Math.sqrt(1 - CAMERA))
+          const crossings = discCrossings(Math.tan(theta / 2), CAMERA, Math.sin(tilt * DEGREE) * Math.cos(round * DEGREE), Math.cos(tilt * DEGREE))
+          for (const i of [1, 2]) {
+            const r = crossings[i].radius
+            if (r < LAST_ORBIT || r > DISC_OUT) continue
+            met[i - 1] = true
+            widest[i - 1] = Math.max(widest[i - 1], share)
+          }
+        }
+        for (const i of [0, 1]) if (!met[i]) missed[i]++
+      }
+      t.is(`directions round the hole, of 72, where no third crossing meets the disc at tilt ${tilt}`, missed[1], 0)
+      t.below(`the farthest the third crossing meets it, in the shadow's radii, at tilt ${tilt}`, widest[1], 1.025)
+      t.is(`directions where no second crossing meets it at tilt ${tilt}`, missed[0], 0)
+      if (tilt === 0) t.below('the farthest the second crossing meets it face on, in the shadow\'s radii', widest[0], 1.14)
+    }
+    // A ring pixel's ray has an angular momentum of b sin(tilt) about the axis, + on the side the gas comes
+    // toward the camera; its light goes as g^4
+    const b = CRITICAL_IMPACT
+    for (const r of [LAST_ORBIT, 6, DISC_OUT]) {
+      const sides = (discShift(r, b * Math.sin(80 * DEGREE)) / discShift(r, -b * Math.sin(80 * DEGREE))) ** 4
+      t.above(`the ring's light on the approaching side over the receding at ${r} r_s, seen 10 degrees above the disc`, sides, 1)
+    }
+    // The scene: the Traced Disc preset's flow, drawn into the map, and the drawn ring's light with nothing
+    // falling in at Traced Disc 0, a half and 1
+    const DISC = { fieldEnabled: false, cameraYaw: 0, cameraPitch: -80, flowA: 1, flowACount: 3000, flowAFrom: 4.5, flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowAThick: 0 }
+    const base = m.particle_store.useParticleStore.getState().ringBase
+    for (const share of [0, 0.5, 1]) {
+      const composite = frameOf(m, { ...DISC, flowTrace: share }).composite
+      t.is(`the disc's share at Traced Disc ${share}`, composite.discShare, share)
+      t.near(`the drawn ring's light with nothing falling in at Traced Disc ${share}`, composite.ringBase, base * (1 - share), 1e-12)
+      t.is(`the second hole's ring's at Traced Disc ${share}, which no crossing goes round`, composite.companionRingBase, base)
+    }
+  })
 }

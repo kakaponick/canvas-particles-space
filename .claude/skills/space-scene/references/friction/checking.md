@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A ring's two sides compared on a still (2026-12-11)
+- Wanted / got: F5's bar, the traced disc's ring brighter on its approaching side; at the Traced Disc preset the
+  disc and the ring are white to the eye, so the still was redrawn at Grade Exposure -2 and its pixels scanned
+  row by row in PowerShell (left limb 45.7, right 38.1 of 255); `ffmpeg` is on no PATH here.
+- Missing: `space.mjs still` printing the light of boxes it is handed, mirrored about the hole, in linear light.
+- Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: the film server's ffmpeg,
+  `crop` before `signalstats`).
+
 ### The step on the card held against its model in Node by a comparer written for it (2026-12-11)
 - Wanted / got: E23's stream's turn on the card against `step_model.mjs`; `lab.mjs step --records` prints the
   card's records alone, so a throwaway law laying the lab's settings into the model was written, and it found the

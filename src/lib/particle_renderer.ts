@@ -366,6 +366,8 @@ export interface CompositeSettings {
   companionRingDoppler: number
   companionRingSide: number
   companionRingFeed: number
+  // Its light with nothing falling in: Base Light, which the main ring's (ringBase) gives up under the traced disc
+  companionRingBase: number
   // The pair's spiral gravitational wave, which the sheet draws: its reach, as the ringing's (0 = off), its
   // source's size, the orbit of the farther of the two (CSS pixels), and how far its arms turn per pixel of
   // distance
@@ -2334,10 +2336,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put2(gl, u.companion, 'radius', settings.companionRadius * ratio, 'einstein', settings.companionEinstein * ratio)
     put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), '', 0)
     put2(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis)
-    put3(gl, u.companionRing,
+    put4(gl, u.companionRing,
       'doppler', settings.companionRingDoppler,
       'side', settings.companionRingSide,
-      'feed', ringLit ? settings.companionRingFeed : 0)
+      'feed', ringLit ? settings.companionRingFeed : 0,
+      'base', settings.companionRingBase)
     put3(gl, u.pairDepth, 'throughSecond', settings.pairLensMain, 'throughMain', settings.pairLensCompanion, 'nearer', settings.pairNearer)
     setUniform3f(gl, u.turnRight, settings.turn[0], settings.turn[1], settings.turn[2])
     setUniform3f(gl, u.turnDown, settings.turn[3], settings.turn[4], settings.turn[5])

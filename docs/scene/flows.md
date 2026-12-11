@@ -18,6 +18,7 @@ Read along the lens's rays, never drawn on the screen. With Traced Disc (`flowTr
 
 - The composite's `discLight` (gated by `u_disc_share`) follows the pixel's ray to its equator crossings (`discRadii` in `disc_glsl.ts`, closed form in Jacobi's functions), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor; with Disc Heat the gas is a black body at a thin disc's heat at that radius (`discHeat`), seen at that heat times g (docs/scene/light.md, "One shift of light").
 - It reads the map in uniform control flow, every pixel and crossing alike, so the level of detail holds; a missing crossing is masked after the read.
+- Its photon ring is its own later crossings: the second and third images of the disc, each half a turn farther round, crowd at the shadow's edge, brighter where the gas comes toward the camera by the same shift. The drawn ring's light with nothing falling in (Base Light, `u_ringBase`) gives way to the disc's share (`ringBase` in `scene.ts`), so what the line keeps is the captures' glow, a look; the second hole's ring, which no crossing goes round, keeps its own (`u_companionRing_base`).
 - The disc's composite is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC`), built the first time the disc is traced: carried in the one program, gated or not, it cost the default scene a third of its frame rate.
 
 Changes with it:

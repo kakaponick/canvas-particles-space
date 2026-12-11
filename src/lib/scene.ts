@@ -730,6 +730,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       companionRingDoppler: 0,
       companionRingSide: 0,
       companionRingFeed: 0,
+      companionRingBase: 1,
       turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       skyCenter: 0,
       skyVanishX: 0,
@@ -2590,7 +2591,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.companionRingDoppler = secondDoppler
     composite.companionRingSide = secondSide
     composite.ringPhase = ringEnergy.phase
-    composite.ringBase = ringFed ? state.ringBase : 1
+    // The ring is the second and later images of what shines round the hole. The traced disc draws its own
+    // (discLight follows each ray through DISC_CROSSINGS crossings, the later ones at the shadow's edge), so
+    // the line's light with nothing falling in gives way to the disc's share, and what is left is the
+    // captures' glow, a look. The second hole's ring, which the disc does not cross round, keeps it
+    const ringBase = ringFed ? state.ringBase : 1
+    composite.ringBase = ringBase * (1 - composite.discShare)
+    composite.companionRingBase = ringBase
     composite.ringFeed = ringFed ? state.ringFeed : 0
     composite.companionRingFeed = ringFed ? state.ringFeed * state.companionRingFeed : 0
     composite.ringLineMin = state.ringWidthMin

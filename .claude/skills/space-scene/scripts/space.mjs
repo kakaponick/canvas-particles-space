@@ -35,7 +35,9 @@
 // blocks move whole for a level's difference. A render is read without looking by ffmpeg: the mean
 // brightness of every second (`-vf fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG`; a stretch
 // at 16 is black), the largest step between two frames (a flash), and `blend=all_mode=difference` of two
-// seconds (whether what should move moved).
+// seconds (whether what should move moved). A still's part is read the same way, `crop=w:h:x:y` before
+// signalstats (two sides of a ring in boxes mirrored about its middle); ffmpeg is the film server's
+// (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH.
 //
 // A zoom into the Mandelbrot set takes the same commands with "fractal-" before them (fractal-guide,
 // fractal-check, fractal-preview, fractal-render) and a fractal film, a .json file or a .js script.

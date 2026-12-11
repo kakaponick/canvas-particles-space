@@ -243,7 +243,9 @@ On 10.12.2026 (F3 on `fd7e4313`, a comment of its text alone), RTX: the default 
 master's 343 to 470 over two runs, and read back with 60 Hz strokes 416 to 453 against 446 to 470, within the noise.
 On 11.12.2026 (F1 on `0911cd5c`, two runs each, alternated): the default scene 356.4 and 297.6 (master 340.5 and
 294.3); the Traced Disc preset at Disc Heat 1, its gas a black body worked out in light, 585.2 and 595.7 (559.4 and
-541.6), 1.05 to 1.07 of it.
+541.6), 1.05 to 1.07 of it. F5 on `8248b81e` (the ring's base light a row's fourth number, two runs each,
+alternated): the default scene 370.2 and 332.1 (master 337.4 and 342.4), the Traced Disc preset 539.7 and 604.6
+(559.4 and 560.0), a second hole of Size 0.7, 381.5 and 327.6 (342.1 and 338.2), each within the card's noise.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
