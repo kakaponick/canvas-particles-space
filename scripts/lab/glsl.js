@@ -90,6 +90,11 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
     for (let index = 0; index < passes.length; index++) {
       gl.uniform1i(pass, index)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      // A draw WebGL refuses writes nothing and the pixel reads 0: a sampler of the cut text that was handed
+      // no table reads unit 0, where the target itself is bound, and a draw that reads its own target is
+      // refused
+      const refused = gl.getError()
+      if (refused !== gl.NO_ERROR) throw new Error(`${name}, cut out, was not drawn (WebGL's error ${refused}): hand every sampler its text declares a table`)
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, pixel)
       for (let i = 0; i < 4 && index * 4 + i < gives.length; i++) numbers[index * 4 + i] = pixel[i]
     }

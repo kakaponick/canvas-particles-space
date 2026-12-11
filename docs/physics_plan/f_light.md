@@ -124,25 +124,6 @@ Sources: F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
 - **Done when.** A law reads a ring's pixel over a lit sky off the composite's text: its light the sum of the
   ring's and the sky's, within the card's rounding; a still of the defaults beside master in the commit.
 
-### F23. An image's stretch along the line from the centre, taken about the point
-
-Sources: F19's law (11.12.2026, `scripts/laws/rays.mjs`, waiting); `docs/scene/front.md`, "The image".
-
-- **Now.** `imageGain` (`BEHIND_GLSL`) takes an image's stretch along the line from the hole's centre one way,
-  from the point to a place a twentieth of the shadow's radius farther out (`IMAGE_NUDGE`; a smaller step falls
-  within a row of Ray Image's table), and F3's law holds it against the rays' images of those two places. Where
-  the stretch changes within that step, close to a hole and nearly straight behind it, the light is off the
-  rays' own stretch about the point: 1.32 of the point's light against 1.10 at 1.8 r_s and 170 degrees round
-  from the default camera, 2.81 against 2.72 at 4 r_s and 170 degrees from a camera 12 r_s off, over 0.01 of
-  the point's light at 23 of the law's 94 images. The lines' map of a piece (`pieceImage`) takes the same
-  step.
-- **Law.** An image's light is its area over the point's: db / db0 at the point itself.
-- **Target.** The stretch taken either side of the point (one more solve an image: a particle's six become
-  eight, a line's corner's three four), or read off the table's own slopes where its rows are fine enough; the
-  step's microseconds before and after in `docs/step_cost.md`, the lines' in `docs/frame_cost.md`.
-- **Done when.** The waiting law holds: each image of a point within 0.01 of the point's own light of what
-  the rays' stretch about it gives.
-
 ### F24. A line that sweeps round a hole's ring is drawn along its arc
 
 Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.2026); `docs/scene/front.md`,

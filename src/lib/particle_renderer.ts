@@ -53,7 +53,7 @@ import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
-import { RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
+import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
 import {
@@ -1355,12 +1355,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flashTexture = createLinearTexture(TEXTURE_UNITS.flashDelay)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, 0, gl.RED, gl.FLOAT, null)
   // Ray Image's table (ray_image.ts): a texel stands in until matter is first drawn where a hole's rays show
-  // it, so the samplers always read a whole texture; then 32-bit floats, read between the table's points
-  // (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the image barely
-  // moves as the place goes round, was found 0.013 off its place on the RTX 3070 (the mirror neutronSeen). Its
-  // sums (some 20 ms, once a page) are done before the first frame, so the frame in which a hole first stands
-  // in 3D does not wait for them: by the scene while the driver compiles (build in scene.ts), and here only
-  // for a renderer made without that wait (a film's render, a restored context)
+  // it, so the samplers always read a whole texture; then 32-bit floats, three a point, read between the
+  // table's points (OES_texture_float_linear): in half floats a neutron star's face near its rim, where the
+  // image barely moves as the place goes round, was found 0.013 off its place on the RTX 3070 (the mirror
+  // neutronSeen). Its sums (some 28 ms, once a page) are done before the first frame, so the frame in which a
+  // hole first stands in 3D does not wait for them: by the scene while the driver compiles (build in
+  // scene.ts), and here only for a renderer made without that wait (a film's render, a restored context)
   const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
   let raySent = false
   rayImageTable()
@@ -2105,7 +2105,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (raySent || !wanted) return
     raySent = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.rayImage)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, 0, gl.RG, gl.FLOAT, rayImageTable())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, 0, gl.RGB, gl.FLOAT, rayImageTable())
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 

@@ -5,7 +5,7 @@
 
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
-import { RAY_IMAGE_SIDE } from './ray_image'
+import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
 import { LEAN_CELLS } from './star_surface'
 import type { UniformRows } from './uniform_rows'
 
@@ -100,13 +100,14 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
   // the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
   // its radius): the ray seen b from the middle left the sphere where a point of it is seen b from the
   // centre, b(R, psi), the law Ray Image draws matter by, read from its table (ray_image.ts: what the lens
-  // adds to R sin(psi), as a multiple of the weak field's), so matter that lands on the star is drawn where
-  // its surface is. The rim's ray grazes the surface u_neutronBend_edge round the star, past the quarter turn
-  // a flat ball ends at, and from the middle to there b only grows, so the angle is found by halving
+  // adds to R sin(psi), as a multiple of the weak field's, the primary image's block of its rows), so matter
+  // that lands on the star is drawn where its surface is. The rim's ray grazes the surface
+  // u_neutronBend_edge round the star, past the quarter turn a flat ball ends at, and from the middle to
+  // there b only grows, so the angle is found by halving
   vec2 neutronSeen (float share) {
     float u = u_neutronBend_depth;
     float seen = share / (u * sqrt(1.0 - u));
-    float row = (sqrt(u) * RAY_LAST + 0.5) / RAY_SIDE;
+    float row = (sqrt(u) * RAY_LAST + 0.5) / RAY_ROWS;
     float low = 0.0;
     float high = u_neutronBend_edge;
     for (int i = 0; i < NEUTRON_HALVINGS; i++) {
@@ -185,6 +186,7 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
 #endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
   .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
+  .replace(/RAY_ROWS/g, `${RAY_IMAGE_ROWS}.0`)
   .replace(/LEAN_CELLS/g, `${LEAN_CELLS}.0`)
 
 export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of

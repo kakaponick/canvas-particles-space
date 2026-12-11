@@ -81,4 +81,6 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   20 times as long); 4 096 photons 171 to 189 ms against the medium's 192 to 227; Light Path 0.7 to 1.1 ms against
   3.0 to 3.8. A solve or a trace is timed with the medium's beside it in one process, medians of five, and the ratio
   given: on a machine other agents fill, one read 100 ms at one minute and 600 at another.
-- Ray Image's table, 20.6 ms of sums once a page, is summed while the driver compiles.
+- Ray Image's table is summed while the driver compiles, once a page: 20.6 ms for its multiples alone, and with
+  their slopes (F23, 11.12.2026) 1.35 of that: 66.4 ms against 49.2 in Node below normal priority, cold, medians
+  of seven in turn, four sweeps more an image.

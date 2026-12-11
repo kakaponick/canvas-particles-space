@@ -5,6 +5,9 @@
 //   node scripts/laws.mjs <words>          the laws whose name holds the words, as "pair" or "shadow at spin 0"
 //   node scripts/laws.mjs --jobs 1 <words> in this process alone, for a profiler or a debugger
 //
+// The words name a law in any subject whose sentence holds them: "piece" names the lines' two laws and
+// twenty-three of the step's model and the pair, eight minutes of the processor. Take words that are the
+// law's alone ("A line's piece is drawn").
 // Every law the words name is run, a broken one too: each is printed with its own time in the order the
 // subjects enter them, and the run ends with how long it took, the laws that took longest, and every broken
 // law by name, exiting 1 when one broke. The laws are shared out among JOBS_MOST processes, each handed the

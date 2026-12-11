@@ -94,9 +94,10 @@ equator (F12), the rings' radii laid on the main thread: 24 rings at Well Shape 
 halving its ring), and at Well Shape 1, 15.4 (146.2); Spin 0, Well Shape 0, 11.1 (15.9 by the closed form at each
 vertex); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9 before F12). The integrated card, read back: the sheet at 0.35 with Light
 Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 096 on a trail of 6, 359 to 363.
-The lines' two images (F19, 11.12.2026), before to after: the Traced Disc preset's flow as strokes, 1 634
-and 1 649 to 2 746 and 2 720 (Ray Image 0: 1 545, 1 567 to 1 560 twice); 128 stars' traces, Trail 10, 289 and
-280 to 580 and 555.
+The lines' two images, an end's stretch off its own solve (F23, 11.12.2026, against master `e7d2349e`, two runs
+each, alternated): the Traced Disc preset's flow as strokes 2 648 and 2 659 (master 2 761 and 2 737), 0.96 of it
+(at Ray Image 0, one draw, 1 560 twice, F19); 128 stars' traces, Trail 10, 554 and 537 (579 and 542), within
+master's spread.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -117,7 +118,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
-- **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces.
+- **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces. A corner
+  solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
+  was 0.04 of a flow's pass.
 
 **Open.** The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
 RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
@@ -199,3 +202,5 @@ steps the frames whose light the trails still hold, from a copy through the view
 - The frame's layer of strokes: 4 bytes a pixel at the scene's size twice, 16.6 MB at 1080p and 36 MB at the pixel
   budget; no copy of the scene carries it.
 - A film's copies to seek to: 420 MB at `three_d`'s 20 s.
+- Ray Image's table: 96 KB on the card, 64 by 128 points of three 32-bit floats, each image's multiple and its two
+  slopes (32 KB before the slopes, F23).

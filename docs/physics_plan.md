@@ -71,7 +71,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F20 | The orbiting stars and the flows drawn as strokes take the shift | | `orbiters.ts`, `line_shaders.ts` |
 | F21 | The shift of a particle's light along the ray that reaches the eye | | `step_light.ts`, `ray_image.ts` |
 | F22 | What the composite draws adds in light | | `composite_shader.ts`, `composite_bodies.ts`, `composite_sky.ts` |
-| F23 | An image's stretch along the line from the centre, taken about the point | | `behind_glsl.ts`, `step_stroke.ts`, `line_shaders.ts` |
 | F24 | A line that sweeps round a hole's ring is drawn along its arc | | `line_shaders.ts`, `flows.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |

@@ -1,6 +1,6 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { CLOSEST_CAMERA } from './lens_trace'
-import { RAY_IMAGE_SIDE } from './ray_image'
+import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
 import { SHADOW_RADII } from './units'
 
 // In 3D what lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
@@ -20,13 +20,13 @@ import { SHADOW_RADII } from './units'
 // ring; and a particle's second image, on the far side of the centre. The field's step and the line
 // shaders read this one text
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
-  uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and its second image's b, as a multiple of sqrt(b2w^2 + b_c^2) (ray_image.ts): rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
+  uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and under it its second image's b, as a multiple of sqrt(b2w^2 + b_c^2), each with its two slopes (ray_image.ts): two blocks of rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
 
   // The angle, 0 to pi, whose sine and cosine are "sine" and "cosine" times one length, "sine" never below 0:
   // the arctangent by arithmetic alone. A card's own atan of two arguments is a polynomial its compiler writes
   // out, good to 0.000012 of a radian and to 0.00013 of a small angle (Direct3D, read off the RTX 3070 on
   // 11.12.2026): the pair's rate read through it stood that far from the law's (pairTurned of step_pair.ts),
-  // and the light of an image of a point 10 000 r_s off, a difference of two such angles, 1.4% (imageShift).
+  // and the light of an image of a point 10 000 r_s off, then a difference of two such angles, 1.4% (imageShift).
   // The lesser of the two over the greater is a tangent of 1 at most; past tan(pi / 8) it is taken as the
   // tangent of what the angle is past pi / 4, so the arctangent's series is summed below 0.4143, where its
   // nine terms leave out under 3e-9. The turns are pi / 4, pi / 2 and pi
@@ -103,6 +103,13 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return lens / max(2.0 * (straight + sqrt(straight * straight + lens)), 0.000001);
   }
 
+  // Where Ray Image's table holds a point "far" from the hole, at "angle" round it from the camera's way: a
+  // block's rows are 1 / sqrt(far) from 0 to 1, the primary image's block and under it the second's
+  // ("other"); a read between a block's points never reaches the other block
+  vec2 rayTexel (float far, float angle, bool other) {
+    return vec2((angle / 3.14159265 * RAY_LAST + 0.5) / RAY_SIDE, (inversesqrt(far) * RAY_LAST + (other ? RAY_SIDE + 0.5 : 0.5)) / RAY_ROWS);
+  }
+
   // The impact parameter of the ray from a far camera that sweeps "sweep" round the hole, 0 to 2 pi, to a
   // point "far" from it: within half a turn the primary image's, the table's first number a multiple of the
   // weak field's; past it the ray that goes the other way round, the second image's, the table's second
@@ -114,10 +121,40 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     float angle = clamp(other ? 6.2831853 - sweep : sweep, 0.0, 3.14159265);
     float sine = sin(angle);
     float weak = weakAdds(far, sine, cos(angle));
-    vec2 multiples = texture(u_rayImage, (vec2(angle / 3.14159265, inversesqrt(far)) * RAY_LAST + 0.5) / RAY_SIDE).rg;
-    if (!other) return far * sine + multiples.x * weak;
-    float b = multiples.y * sqrt(weak * weak + SHADOW_RADII * SHADOW_RADII);
+    float multiple = texture(u_rayImage, rayTexel(far, angle, other)).r;
+    if (!other) return far * sine + multiple * weak;
+    float b = multiple * sqrt(weak * weak + SHADOW_RADII * SHADOW_RADII);
     return sweep > 6.2831853 ? SHADOW_RADII + (b - SHADOW_RADII) * exp(6.2831853 - sweep) : b;
+  }
+
+  // The slopes of sweptImpact, by "far" (x) and by the sweep (y), where the image's stretch at the point
+  // itself comes from (imageShift): the closed form's own slopes with the table's multiple, and the
+  // multiple's slopes times the closed form, which the table holds beside it (rayMultiple in ray_image.ts):
+  // along the row, by the angle over pi, and down the rows, by 1 / sqrt(far). The weak field's adding w is
+  // (root - straight) / 2 with root = sqrt(straight^2 + lens), so its slope by far is (turn^2 - 2 sine w) /
+  // (2 root) and by the angle far (turn sine - cosine w) / root
+  vec2 sweptSlopes (float far, float sweep) {
+    bool other = sweep > 3.14159265;
+    float angle = clamp(other ? 6.2831853 - sweep : sweep, 0.0, 3.14159265);
+    float sine = sin(angle);
+    float cosine = cos(angle);
+    float straight = far * sine;
+    float turn = cosine > 0.0 ? sine * sine / (1.0 + cosine) : 1.0 - cosine;
+    float lens = 2.0 * far * turn * turn;
+    float root = sqrt(straight * straight + lens);
+    float weak = lens / max(2.0 * (straight + root), 0.000001);
+    float weakFar = (turn * turn - 2.0 * sine * weak) / max(2.0 * root, 0.000001);
+    float weakTurn = far * (turn * sine - cosine * weak) / max(root, 0.000001);
+    vec3 held = texture(u_rayImage, rayTexel(far, angle, other)).rgb;
+    float rowFar = -0.5 * inversesqrt(far) / far;
+    if (!other) return vec2(sine + held.x * weakFar + held.z * rowFar * weak, far * cosine + held.x * weakTurn + held.y * weak / 3.14159265);
+    // The second image's closed form, sqrt(w^2 + b_c^2), whose angle falls as the sweep grows
+    float both = sqrt(weak * weak + SHADOW_RADII * SHADOW_RADII);
+    vec2 slopes = vec2(held.x * weak * weakFar / both + held.z * rowFar * both, -held.x * weak * weakTurn / both - held.y * both / 3.14159265);
+    if (sweep <= 6.2831853) return slopes;
+    // Past a whole turn b - b_c falls as e^-sweep from the ray of the whole turn, straight in front
+    float wound = exp(6.2831853 - sweep);
+    return vec2(slopes.x, SHADOW_RADII - held.x * both) * wound;
   }
 
   // How far round a hole a ray of the impact parameter b sweeps from a camera "camera" from the hole, on its
@@ -134,6 +171,21 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     vec4 c = cos(t);
     vec4 f = inversesqrt(1.0 + b * b * u * u * u / max(c * c, vec4(0.000001)));
     return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451));
+  }
+
+  // cameraLeg (x) with its slope by b, the camera held (y): the integrand's own slope, f^3 b^2 u^3 / (2 b
+  // cos^2 t), summed at the same four points, and the sum's end moving out with b, 1 / sqrt(camera^2 - b^2
+  // (1 - 1 / camera)); within 0.0001% of the slope of the sum taken finely, at every image of the laws
+  vec2 cameraLegSlope (float b, float camera) {
+    float middle = 0.5 * asin(min(b / camera, 1.0));
+    vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
+    vec4 u = sin(t) / b;
+    vec4 c = cos(t);
+    vec4 bent = b * b * u * u * u / max(c * c, vec4(0.000001));
+    vec4 f = inversesqrt(1.0 + bent);
+    vec4 weights = vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451);
+    float sine = min(b * sqrt(1.0 - 1.0 / camera) / camera, 0.999);
+    return vec2(middle * dot(f, weights), 0.5 * middle * dot(f * f * f * bent, weights) / b + inversesqrt(1.0 - sine * sine) / camera);
   }
 
   // The impact parameter of the image of a point "far" from a hole whose ray sweeps "sweep" round it from a
@@ -170,6 +222,14 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return sine * inversesqrt(1.0 - sine * sine);
   }
 
+  // seenTan's slope by b
+  float seenTanSlope (float b, float camera) {
+    float scale = sqrt(1.0 - 1.0 / camera) / camera;
+    float sine = min(b * scale, 0.999);
+    float root = inversesqrt(1.0 - sine * sine);
+    return scale * root * root * root;
+  }
+
   // From a hole's centre to a point seen at "at" on the picture, "away" from the camera, in the measure of
   // "away" (hole: its centre on the picture, its shadow's radius there, its distance from the camera; eye:
   // the vanishing point on the picture and the focal length there). w is the shadow's radius in that measure
@@ -185,17 +245,27 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   // of the hole stays where it is, and far from it the move is the weak lens's. The second ("other") stands
   // on the far side of the centre, where the camera sees its ray: the shadow's edge, the ray of b_c, is where
   // the lens draws it. A spinning hole's outline toward the image stretches both
-  // "seed" is the b of a place beside it already solved (0: none), and comes back this image's
-  vec2 imageShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin, bool other, inout float seed) {
+  // "seed" is the b of a place beside it already solved (0: none), and comes back this image's.
+  // With "stretched", "stretch" comes back the image's stretch along that line at the point itself: how far
+  // the image moves along it for a step of the point outward along it, at its depth, below 0 for the second
+  // image, which moves the other way. It is the slope of the solve, not a second solve a step away: the
+  // step moves the point's distance from the hole and its angle round it, b = sweptImpact(far, sweep +
+  // cameraLeg(b)) moves by sweptSlopes of those over 1 less the sweep's slope times the leg's, and the
+  // image by seenTan's slope of that (the primary's less the straight line's own, which the scene draws)
+  vec2 imageShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin, bool other, inout float seed, bool stretched, out float stretch) {
     vec4 from = fromHole(at, away, hole, eye);
     vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
     vec3 centre = point - from.xyz;
     float unit = from.w / SHADOW_RADII;
     // No nearer than the horizon, where the table ends, and the camera no nearer than the lens holds it
-    float far = max(length(from.xyz) / unit, 1.0);
+    float size = length(from.xyz);
+    float far = max(size / unit, 1.0);
     float apart = length(centre);
     float camera = max(apart / unit, CLOSEST_CAMERA);
-    float psi = angleOf(length(cross(from.xyz, centre)), -dot(from.xyz, centre));
+    vec3 axis = cross(from.xyz, centre);
+    float sideways = length(axis);
+    float ahead = -dot(from.xyz, centre);
+    float psi = angleOf(sideways, ahead);
     // The thin lens's two images of the point, from its straight line's b and its depth behind the hole's
     // plane: where the secant starts
     float straight = camera * length(cross(point, centre)) / (length(point) * apart);
@@ -208,36 +278,39 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     vec2 across = at - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
-    if (other) return -outward * (shadowToward(-outward, eye.z, spin) * seenTan(b, camera)) - across;
-    return outward * (shadowToward(outward, eye.z, spin) * (seenTan(b, camera) - seenTan(straight, camera)));
+    float reach = shadowToward(other ? -outward : outward, eye.z, spin);
+    stretch = 1.0;
+    if (stretched) {
+      // A pixel's step of the point outward along the line, at its depth: by how much its distance from the
+      // hole moves for it, its angle round the hole (psi is the arctangent of "sideways" over "ahead"; on
+      // the line through the centre itself a step outward is a step sideways) and the straight line's b
+      vec3 pace = vec3(outward * (away / eye.z), 0.0);
+      vec3 paceAxis = cross(pace, centre);
+      float sidewaysPace = sideways > 0.000001 * size * apart ? dot(axis, paceAxis) / sideways : length(paceAxis);
+      float farPace = dot(from.xyz, pace) / (max(size, 0.000001) * unit);
+      float psiPace = (ahead * sidewaysPace + sideways * dot(pace, centre)) / max(size * size * apart * apart, 0.000001);
+      float sight = length(point);
+      float straightPace = camera * (sidewaysPace - sideways * dot(point, pace) / (sight * sight)) / (sight * apart);
+      vec2 leg = cameraLegSlope(max(b, 0.000001), camera);
+      vec2 slopes = sweptSlopes(far, (other ? 6.2831853 - psi : psi) + leg.x);
+      float impactPace = (slopes.x * farPace + slopes.y * (other ? -psiPace : psiPace)) / max(1.0 - slopes.y * leg.y, 0.000001);
+      float seenPace = reach * seenTanSlope(b, camera) * impactPace;
+      stretch = other ? -seenPace : 1.0 + seenPace - reach * seenTanSlope(straight, camera) * straightPace;
+    }
+    if (other) return -outward * (reach * seenTan(b, camera)) - across;
+    return outward * (reach * (seenTan(b, camera) - seenTan(straight, camera)));
   }
-
-  // The primary image's move
-  vec2 rayShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin) {
-    float seed = 0.0;
-    return imageShift(at, away, hole, eye, spin, false, seed);
-  }
-
-  // The step outward on the picture, in a hole's shadow radii, by which an image's stretch along the line
-  // from the centre is taken (imageGain): against rays followed directly the light is right to 0.7% of the
-  // point's from 1.8 r_s out (scripts/laws/rays.mjs), where a step of a fiftieth falls within a row of the
-  // table
-  const float IMAGE_NUDGE = 0.05;
 
   // The light a hole's image of a point "across" from the hole's centre on the picture carries, as a multiple
   // of the point's own: the image's area over the area the point would cover unbent, since light keeps its
   // brightness along a ray (I / nu^3, the shift aside): its stretch across the line from the centre, b / b0,
-  // times its stretch along it, db / db0, from "moved", the image's move of the point (imageShift), and
-  // "movedBeyond", its move of the point "nudge" farther out along that line. A particle is no point but a
-  // disc, twice "least" in radius on the picture: straight behind the hole a point's images would carry light
-  // without end, a disc's two carry 2 b / radius of it (the mean of a point's over the disc), which b0 taken
-  // no nearer the centre than "least" gives, each image half of it
-  float imageGain (vec2 across, vec2 moved, vec2 movedBeyond, float nudge, float least) {
-    float offset = length(across);
-    vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
-    float seen = length(across + moved);
-    float seenBeyond = length(across + outward * nudge + movedBeyond);
-    return seen / max(offset, least) * abs(seenBeyond - seen) / nudge;
+  // from "moved", the image's move of the point, times its stretch along it, db / db0 at the point itself
+  // ("stretch"; both imageShift's). A particle is no point but a disc, twice "least" in radius on the
+  // picture: straight behind the hole a point's images would carry light without end, a disc's two carry
+  // 2 b / radius of it (the mean of a point's over the disc), which b0 taken no nearer the centre than
+  // "least" gives, each image half of it
+  float imageGain (vec2 across, vec2 moved, float stretch, float least) {
+    return length(across + moved) / max(length(across), least) * abs(stretch);
   }
 
   // The hole whose image a point seen at "at", "away" from the camera, is (0 the main hole, 1 the second):
@@ -255,22 +328,6 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return main.z > 0.0 || second.z > 0.0 ? image : 0.0;
   }
 
-  // Ray Image for an end seen at "at", "away" from the camera: the way the holes' rays move it to its primary
-  // image on the picture, and in z the share of it that is the image's (rayNear, of Ray Image's "image").
-  // Each hole moves it, each in its own Schwarzschild radius: the table has no far edge. The field's step
-  // finds its moves in one loop of its own (stroke)
-  vec3 rayMove (vec2 at, float away, vec4 main, vec4 second, vec3 eye, float image, vec2 spin) {
-    float near = rayNear(main, second, image);
-    if (near <= 0.0) return vec3(0.0);
-    vec2 moved = vec2(0.0);
-    int holes = second.z > 0.0 ? 2 : 1;
-    for (int i = 0; i < holes; i++) {
-      vec4 hole = i == 0 ? main : second;
-      if (hole.z > 0.0) moved += rayShift(at, away, hole, eye, i == 0 ? spin : vec2(0.0));
-    }
-    return vec3(moved * near, near);
-  }
-
   // A stroke whose two ends the rays move apart round a hole: what passes straight behind a hole is seen
   // sweeping round its ring, and a straight stroke between two places far apart on that ring would cross
   // the shadow. True when the two moves ("from", "to") stand more than a sixth of a turn apart and both are
@@ -286,5 +343,6 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
 `.replace('HALF_SAMPLE', (0.5 / SHADOW_SAMPLES).toFixed(8))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
   .replace(/RAY_SIDE/g, `${RAY_IMAGE_SIDE}.0`)
+  .replace(/RAY_ROWS/g, `${RAY_IMAGE_ROWS}.0`)
   .replace(/CLOSEST_CAMERA/g, CLOSEST_CAMERA.toFixed(1))
   .replace(/SHADOW_RADII/g, SHADOW_RADII.toFixed(8))

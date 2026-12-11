@@ -135,11 +135,11 @@ ${BEHIND_GLSL}
   // this corner of its quad stands at ("own": 0 the first, 1 the last): where a step of one pixel along the
   // picture's x from that end is seen (xy), and one along its y (zw). The map is the image's two stretches,
   // whose product is the light the image holds as a multiple of the line's own (imageGain): along the line
-  // from the hole's centre, how far the image moves for a step of the end outward (IMAGE_NUDGE), and across
-  // it, the image's distance from the centre over the end's, which grows without end as the end nears the
-  // centre: held to the image's distance over "least", and to 1 where that is under 1 (a line wider than its
-  // image stands from the centre keeps its width). The second image stands on the far side of the centre, so
-  // its map turns the picture round.
+  // from the hole's centre, how far the image moves for a step of the end outward, at the end itself
+  // (imageShift's stretch), and across it, the image's distance from the centre over the end's, which grows
+  // without end as the end nears the centre: held to the image's distance over "least", and to 1 where that
+  // is under 1 (a line wider than its image stands from the centre keeps its width). The second image stands
+  // on the far side of the centre, so its map turns the picture round.
   // The primary image is moved by every hole, Ray Image's share "image" of the way, its map that share of the
   // way from none. The second ("other") is the ray the other way round the hole the piece's last end stands
   // nearer in that hole's own radii (imagedBy), as a particle's is (stroke in step_stroke.ts). Comes back the
@@ -147,9 +147,9 @@ ${BEHIND_GLSL}
   // not drawn: a piece the rays tear (rayTorn, the second image's from the centre as it is seen there), a
   // second image where Ray Image draws none.
   // Every solve is one call in one loop, so the card's compiler writes imageShift out once
-  // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, then the
-  // place a step beyond this corner's end, from that end's own b (imageImpact's seed). The ends are solved
-  // with no seed, so two pieces of a line meet at one place
+  // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, this
+  // corner's end by the hole whose image it is with its stretch. The ends are solved with no seed, so two
+  // pieces of a line meet at one place
   float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape) {
     moved = vec4(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
@@ -162,32 +162,28 @@ ${BEHIND_GLSL}
     vec2 across = end - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
-    float nudge = IMAGE_NUDGE * hole.z;
-    vec2 beyond = end + outward * nudge;
     int holes = other || second.z <= 0.0 ? 1 : 2;
+    int solves = 2 * holes;
     vec2 ownMove = vec2(0.0);
-    vec2 beyondMove = vec2(0.0);
-    float ownSeed = 0.0;
-    for (int k = 0; k <= 2 * holes; k++) {
-      bool past = k == 2 * holes;
-      int by = past || other ? which : k / 2;
-      bool atLast = past ? last : k != 2 * (k / 2);
-      float seed = past ? ownSeed : 0.0;
-      vec2 move = imageShift(past ? beyond : atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed);
-      if (past) beyondMove = move;
-      else {
-        if (atLast) moved.zw += move;
-        else moved.xy += move;
-        if (by == which && atLast == last) {
-          ownMove = move;
-          ownSeed = seed;
-        }
+    float ownStretch = 1.0;
+    for (int k = 0; k < solves; k++) {
+      int by = other ? which : k / 2;
+      bool atLast = k != 2 * (k / 2);
+      bool mapped = by == which && atLast == last;
+      float seed = 0.0;
+      float stretch;
+      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed, mapped, stretch);
+      if (atLast) moved.zw += move;
+      else moved.xy += move;
+      if (mapped) {
+        ownMove = move;
+        ownStretch = stretch;
       }
     }
-    // A step outward goes where the place beyond is seen from where the end is; a step across the line from
-    // the centre turns round it with the image, by no more than carries "least" as far as the image stands
-    // from the centre, or than the line's own where that is the more
-    vec2 radial = outward + (beyondMove - ownMove) / nudge;
+    // A step outward goes along the line from the centre by the image's stretch there; a step across the
+    // line from the centre turns round it with the image, by no more than carries "least" as far as the
+    // image stands from the centre, or than the line's own where that is the more
+    vec2 radial = outward * ownStretch;
     float reach = dot(across + ownMove, outward);
     float most = max(abs(reach) / least, 1.0);
     float turned = clamp(reach / max(offset, 0.0001), -most, most);

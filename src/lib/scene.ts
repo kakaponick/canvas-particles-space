@@ -1104,7 +1104,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A lost context reports every program done and none linked: the restored context builds its own
     if (!programs || gl.isContextLost()) return false
     if (!wait && !rendererProgramsDone(gl, programs)) {
-      // While the driver compiles, nothing is drawn: Ray Image's table, some 20 ms of sums, is worked out in
+      // While the driver compiles, nothing is drawn: Ray Image's table, some 28 ms of sums, is worked out in
       // that wait (once a page), not in the task that makes the renderer and draws the first frame
       rayImageTable()
       return false

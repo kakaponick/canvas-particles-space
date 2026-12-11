@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A subject's laws run by a word other subjects share (2026-12-11)
+- Wanted / got: the lines' laws of `rays.mjs` after F23's change, by the word "piece"; the run took in
+  twenty-three laws of the step's model and the pair as well, eight minutes of the processor beside other
+  agents' checks.
+- Cause: `laws.mjs <words>` names a law by any words of its sentence, in every subject.
+- Missing: a subject's laws alone (`node scripts/laws.mjs --subject rays`), and the run saying how many laws
+  its words name before the first runs.
+- Where: `scripts/laws.mjs` (the habit, in its header).
+
 ### A GLSL law for the mirrors written with a struct and a reserved word (2026-12-11)
 - Wanted / got: F27, the pair's clock handed to the echo's functions as a struct; the Node reader of the mirrors
   stops at a struct and a matrix (its header says so), so the clock became ten plain vec4s, a rewrite of every

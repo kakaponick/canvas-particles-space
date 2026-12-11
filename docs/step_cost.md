@@ -13,9 +13,9 @@ twice these.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 107.4 and 108.4 (103.4 and 103.1), 1.04 of it | E22, the passes of a past round a tilted spin in the text, the frame's step running none, 11.12.2026, against `e7d2349e`, alternated; the same bytes; 32.8 to 45.5 on a quiet card (`e80a0e8`) |
-| The defaults at 200 000, in flight | 470.1 and 471.5 (440.7 and 442.6), 1.07 of it | the same |
-| A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 452.6 and 462.1 (504.4 and 448.1) | F1, 11.12.2026, against `0911cd5c`, alternated |
+| The defaults, 24 000 particles | 98.0 and 96.6 (106.0 and 102.0), 0.94 of it | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e`, alternated, without E22's passes, which read 1.04 of that master here and 1.07 at 200 000 (107.4 and 108.4; 470.1 and 471.5); 32.8 to 45.5 on a quiet card (`e80a0e8`) |
+| The defaults at 200 000, in flight | 399.3 and 402.7 (438.3 and 440.6), 0.91 of it | the same |
+| A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | the same |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |
 | Expansion 1 and −1, Hubble's drag on | 45.8 to 47.2 (44.9 to 46.4); Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2) | Hubble's drag, 10.12.2026 |
 | Orbital Force 40 with no flight | 98.7 and 107.6 (118.6 and 92.9); at 200 000 in flight, 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it | E23, 11.12.2026, against `c9b2bc77`, alternated |
@@ -93,12 +93,16 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   images' arithmetic itself, on the new record, 0.98 to 1.03 of master's text (`step_pair.mjs same`, a control
   of master with the two varyings written 0). The images' code is one call of `imageShift` in one loop of a
   count the compiler is not told, and a place beside one solved starts from its b: neither moved the step.
-- **The camera's leg is the images' arithmetic** (F3): every particle the images take solves six images, each a
-  secant of seven steps, each step the sweep past the camera (`cameraLeg`, Gauss-Legendre's four points); the
-  imaged lie all through the buffer, so nearly every group of the card's threads runs it, and the flight costs
-  what the disc does. At 200 000 the step read 276 with the line's sweep, asin(b / D), 307 with a term of
-  arithmetic added to it, and 383 to 403 with four or six points, vectors or a loop: 0.6 ns a particle for the
-  law where the line's put a point beside the camera 13% off.
+- **The camera's leg is the images' arithmetic** (F3): every particle the images take solves four images, each a
+  secant of seven steps, five from its neighbour's b, each step the sweep past the camera (`cameraLeg`,
+  Gauss-Legendre's four points); the imaged lie all through the buffer, so nearly every group of the card's
+  threads runs it, and the flight costs what the disc does. At 200 000 the step read 276 with the line's sweep,
+  asin(b / D), 307 with a term of arithmetic added to it, and 383 to 403 with four or six points, vectors or a
+  loop: 0.6 ns a particle for the law where the line's put a point beside the camera 13% off.
+- **An image's stretch comes off its own solve** (F23): the end's two images read their stretch at the point
+  from the solve's slopes, one more read of the table and one more sum of the leg each (`sweptSlopes`,
+  `cameraLegSlope`). The two solves a step away they took the place of were 0.09 of the step at 200 000, 38
+  µs, and 0.06 at 24 000; the stamp reads the same (333 to 338 against 332 to 341 at 200 000).
 - **A pass of its own over the field costs what the registers did** (F3, RTX, 200 000, against master
   `bd295b4c`'s step of 232 to 276 µs in flight and 237 to 256 for a disc). The step took 141 to 190 without the
   images' code, and the pass: points into a texture, a particle the images take its texel, 214 to 282, since
@@ -118,7 +122,7 @@ The step is among the programs the first frame waits for; the past's program (`d
 
 | What is compiled | Seconds | Measured |
 |---|---|---|
-| The step, `step_pair.mjs compile` on RTX, `--together`, three rounds | 24.9 to 27.1 (19.8 to 21.4), 1.24 to 1.28 of it | E18's spinning pair's field, 11.12.2026, against `f292879d` |
+| The step, `step_pair.mjs compile` on RTX, `--together`, three rounds | 18.7 to 20.4 (18.2 to 19.7), 1.01 to 1.03 of it, within the rounds' scatter | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e` |
 | The past's program, the same command | 27.3 to 28.9, median 27.6 | E13c, 10.12.2026, beside the step's 8.2 to 11.0 (median 9.8) of that day |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | the integrated card |
 
@@ -150,8 +154,9 @@ and a loop of a count it knows out again for each pass.
   count the compiler is not told: written out for each hole the step compiled at 1.41 to 1.43 of master's, in the
   loops at 1.24 to 1.28. Left as written: `pairSpunHeld` carries the space twice (its own Gamma and its rate), and
   the clock works each hole's Kerr terms out again.
-- **Ray Image's images** (F3) took 1.06 to 1.11 of the compile, and **a piece turning with the stream** (E23) 1.12 to
-  1.19, median 1.15: `streamKick` is written out at its three calls.
+- **Ray Image's images** (F3) took 1.06 to 1.11 of the compile, their stretch off the solve's slopes (F23) 1.01 to
+  1.03, within the rounds' scatter, and **a piece turning with the stream** (E23) 1.12 to 1.19, median 1.15:
+  `streamKick` is written out at its three calls.
 - **The step in parts.** A struct a loop returns doubled the compile (17 rounds of 18) and was dropped; a struct a
   loop is handed costs some 0.5 s, 7%.
 - **Matter on the sheet keeps nature's speed, and the flight's push is worked out once.** The push written in each

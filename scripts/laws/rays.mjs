@@ -8,10 +8,10 @@ import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 
 const DEGREE = Math.PI / 180
 
-export default function rays ({ law, waiting }, m) {
+export default function rays ({ law }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, ringRatio, shadowSeen, cameraAt } = m.lens_trace
-  const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS } = m.ray_image
+  const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
 
@@ -50,10 +50,11 @@ export default function rays ({ law, waiting }, m) {
     const step = 2 ** (Math.floor(Math.log2(Math.abs(value))) - 10)
     return Math.round(value / step) * step
   }
-  // The table as the card reads it (rayMultiples in behind_glsl.ts): sqrt(r_s / r) down the
-  // rows and the angle along them, read between the four texels round the place, the image's number of each
-  const tableRead = (table, side, channel) => (u, psi) => {
-    const texel = (row, column) => half(table[(row * side + column) * RAY_IMAGE_CHANNELS + channel])
+  // The table as the card reads it (rayTexel in behind_glsl.ts): sqrt(r_s / r) down the rows of an image's
+  // block (0 the primary's, 1 the second's) and the angle along them, read between the four texels round the
+  // place, the number `channel` of each (0 the image's multiple, 1 and 2 its slopes)
+  const tableRead = (table, side, block, channel = 0) => (u, psi) => {
+    const texel = (row, column) => half(table[((block * side + row) * side + column) * RAY_IMAGE_CHANNELS + channel])
     const y = Math.sqrt(u) * (side - 1)
     const x = psi / Math.PI * (side - 1)
     const row = Math.min(Math.floor(y), side - 2)
@@ -95,7 +96,7 @@ export default function rays ({ law, waiting }, m) {
       const u = (row / (RAY_IMAGE_SIDE - 1)) ** 2
       for (let column = 0; column < RAY_IMAGE_SIDE; column++) {
         const psi = Math.PI * column / (RAY_IMAGE_SIDE - 1)
-        const b = table[(row * RAY_IMAGE_SIDE + column) * RAY_IMAGE_CHANNELS + 1] * Math.hypot(column > 0 ? weakDelta(u, psi) : 0, CRITICAL_IMPACT)
+        const b = table[((RAY_IMAGE_SIDE + row) * RAY_IMAGE_SIDE + column) * RAY_IMAGE_CHANNELS] * Math.hypot(column > 0 ? weakDelta(u, psi) : 0, CRITICAL_IMPACT)
         if (u < 1 / 1.61) outside = Math.min(outside, b / CRITICAL_IMPACT)
         else if (u > 2 / 3) inside = Math.max(inside, b / CRITICAL_IMPACT)
       }
@@ -126,7 +127,7 @@ export default function rays ({ law, waiting }, m) {
     t.below(`the farthest the table's b is from the sum's, as a share of it (at ${worstAt})`, worst, 5e-4)
     // The table's two ends: the weak field itself infinitely far away, and the most at the horizon straight
     // behind the hole, its last entry
-    const primary = table.filter((_, at) => at % RAY_IMAGE_CHANNELS === 0)
+    const primary = table.subarray(0, side * side * RAY_IMAGE_CHANNELS).filter((_, at) => at % RAY_IMAGE_CHANNELS === 0)
     const most = Math.max(...primary)
     t.is('the lens\'s share of the weak field\'s infinitely far away', primary[side - 1], 1)
     t.near('the most the lens adds, as a multiple of the weak field\'s', most, 1.58, 0.005)
@@ -138,8 +139,8 @@ export default function rays ({ law, waiting }, m) {
   // way, against the rays followed directly from that camera: the image's angle there, tan of it over the
   // focal length, as the lens draws the shadow (a static camera's angle, slopeFrom)
   const FOCAL = 1000
-  const imageText = cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageGain', ['imageShift', 'IMAGE_NUDGE']).text
-  const imageTable = { u_rayImage: glslTable(RAY_IMAGE_SIDE, RAY_IMAGE_SIDE, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }) }
+  const imageText = cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageGain', ['imageShift']).text
+  const imageTable = { u_rayImage: glslTable(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }) }
   const imageRuns = { exact: readGlsl(imageText, { uniforms: imageTable }), card: readGlsl(imageText, { ...CARD, uniforms: imageTable }) }
   // The camera's angle to the ray that sweeps `sweep` round the hole to 1 / r: a ray nearer the hole stands
   // nearer it at every angle, so it is found by halving
@@ -155,36 +156,47 @@ export default function rays ({ law, waiting }, m) {
   }
   // The shader's images of the point (x, z) of the camera's plane through the hole, in px from the hole's
   // centre along the line through the point: the primary's, the second's (on the far side, below 0), and
-  // each one's light as a multiple of the point's (imageGain, a particle no wider than a point)
+  // each one's light as a multiple of the point's (imageGain, a particle no wider than a point), from the
+  // stretch its own solve hands back
   const shaderImages = (how, D, x, z) => {
     const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
-    // The place beyond is solved from the point's own b, as the stroke solves it (imageImpact's seed)
-    const call = (at, other, seed) => `imageShift(vec2(${at}, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), ${other}, ${seed})`
-    const run = `float nudge = IMAGE_NUDGE * hz; float seedA = 0.0; float seedB = 0.0; vec2 a = ${call('ax', 'false', 'seedA')}; vec2 b = ${call('ax', 'true', 'seedB')}; vec2 aBeyond = ${call('ax + nudge', 'false', 'seedA')}; vec2 bBeyond = ${call('ax + nudge', 'true', 'seedB')};`
-    const gain = (moved, beyond) => `imageGain(vec2(ax, 0.0), ${moved}, ${beyond}, nudge, 0.0)`
-    const [one, two, gainOne, gainTwo] = imageRuns[how](inputs, run, ['a.x', 'b.x', gain('a', 'aBeyond'), gain('b', 'bBeyond')])
+    const call = (other, stretch) => `imageShift(vec2(ax, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), ${other}, seed, true, ${stretch})`
+    const run = `float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec2 a = ${call('false', 'stretchA')}; seed = 0.0; vec2 b = ${call('true', 'stretchB')};`
+    const gain = (moved, stretch) => `imageGain(vec2(ax, 0.0), ${moved}, ${stretch}, 0.0)`
+    const [one, two, gainOne, gainTwo] = imageRuns[how](inputs, run, ['a.x', 'b.x', gain('a', 'stretchA'), gain('b', 'stretchB')])
     return [inputs.ax + one, inputs.ax + two, gainOne, gainTwo]
   }
-  // The same by the rays followed directly. The second image stands where the camera sees its ray; the
+  // Where the rays followed directly show a place of the picture `away` from the camera, by either image: on
+  // its own line from the hole's centre, the second on the far side, where the camera sees its ray; the
   // primary where the straight line is drawn, moved by the turn of its ray from that line's (both seen by a
-  // static camera), so what stands in front of the hole stays where the scene draws it. The light is the
-  // image's area over the point's: the stretch across, its place over the point's, times the stretch along,
-  // the image of the point a twentieth of the shadow farther out on the picture, as the shader takes it
-  const directImages = (D, x, z) => {
+  // static camera), so what stands in front of the hole stays where the scene draws it
+  const directPlace = (D, x, y, away, other) => {
+    const offset = Math.hypot(x, y)
+    const lateral = offset * away / FOCAL
+    const r = Math.hypot(lateral, D - away)
+    const psi = Math.atan2(lateral, D - away)
     const camera = 1 / D
-    const static_ = Math.sqrt(1 - camera)
-    const place = (px, pz) => {
-      const r = Math.hypot(px, D - pz)
-      const psi = Math.atan2(px, D - pz)
-      const straight = FOCAL * px / pz
-      const unbent = Math.asin(Math.min(D * Math.sin(Math.atan2(px, pz)) * camera * static_, 1))
-      return [straight + FOCAL * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent)), -FOCAL * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))]
-    }
-    const nudge = 0.05 * FOCAL * CRITICAL_IMPACT / D
+    const unbent = Math.asin(Math.min(D * Math.sin(Math.atan2(lateral, away)) * camera * Math.sqrt(1 - camera), 1))
+    const seen = other
+      ? -FOCAL * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))
+      : offset + FOCAL * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent))
+    return [x / offset * seen, y / offset * seen]
+  }
+  // The step either side of a place, px, by which the rays followed directly give an image's stretch about it
+  const ABOUT = 0.01
+  // The light of an image the rays followed directly give at a place of the picture, as a multiple of the
+  // place's own: the image's area over the place's, its stretch across the line from the centre, the image's
+  // distance from it over the place's, times its stretch along it, how far the image moves for a step of the
+  // place outward, taken about the place itself
+  const directStretch = (D, x, y, away, other) => {
+    const offset = Math.hypot(x, y)
+    const seen = scale => Math.hypot(...directPlace(D, x * scale, y * scale, away, other))
+    return seen(1) / offset * Math.abs(seen(1 + ABOUT / offset) - seen(1 - ABOUT / offset)) / (2 * ABOUT)
+  }
+  // The same point by the rays followed directly: its two images' places, and the light of each
+  const directImages = (D, x, z) => {
     const offset = FOCAL * x / z
-    const [one, two] = place(x, z)
-    const [oneOut, twoOut] = place(x + nudge * z / FOCAL, z)
-    return [one, two, Math.abs(one) / offset * Math.abs(oneOut - one) / nudge, Math.abs(two) / offset * Math.abs(twoOut - two) / nudge]
+    return [directPlace(D, offset, 0, z, false)[0], directPlace(D, offset, 0, z, true)[0], directStretch(D, offset, 0, z, false), directStretch(D, offset, 0, z, true)]
   }
   // Points of the field round the hole: from beside the photon sphere to 10 000 r_s, in front of the hole,
   // beside it and behind it, and beside the camera, seen from the default camera's 29 r_s and from 12 r_s,
@@ -196,7 +208,7 @@ export default function rays ({ law, waiting }, m) {
       const psi = degrees * DEGREE
       return { D, r, degrees, x: r * Math.sin(psi), z: D - r * Math.cos(psi) }
     })).filter(({ x, z }) => z > x / Math.tan(55 * DEGREE))
-  // Each point's images by the rays followed directly, worked out by the first law that reads them (half a
+  // Each point's images by the rays followed directly, worked out by the first law that reads them (a
   // second, which no start of the runner pays)
   let followed = null
   const imaged = () => (followed ??= IMAGED.map(point => ({ ...point, direct: directImages(point.D, point.x, point.z) })))
@@ -215,12 +227,37 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
-  law('Each image of a point of the field carries the light its area holds, as the rays followed directly give it, to 1% of the point\'s own', t => {
+  law('Each image of a point of the field carries the light its area holds, the rays\' stretch about the point itself as they are followed directly, to 1% of the point\'s own', t => {
     for (const { D, r, degrees, x, z, direct } of imaged()) {
       const [, , one, two] = shaderImages('card', D, x, z)
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
       t.near(`${where}: the primary image's light, a multiple of the point's`, one, direct[2], 0.01)
       t.near('the second image\'s', two, direct[3], 0.01)
+    }
+  })
+
+  law('The sweep of a ray past the camera moves with its impact parameter as the sweep summed finely does: its slope at Gauss-Legendre\'s four points, as a card rounds it, to 0.002% of it, from cameras 12, 29 and 770 r_s off', t => {
+    // The integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / D (cameraLeg), at 4 000 middles of u =
+    // sin(t) / b, and its slope a ten-thousandth of b either side
+    const leg = (b, D) => {
+      const end = Math.asin(b / D)
+      let sum = 0
+      for (let i = 0; i < 4000; i++) {
+        const turn = (i + 0.5) * end / 4000
+        const u = Math.sin(turn) / b
+        sum += 1 / Math.sqrt(1 + b * b * u * u * u / Math.cos(turn) ** 2)
+      }
+      return sum * end / 4000
+    }
+    const run = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL, 'cameraLegSlope').text, CARD)
+    // Rays from beside the hole's centre to 0.9 of the camera's distance, 64 degrees from the hole's way
+    for (const D of [12, 29, 770]) {
+      for (const share of [0.01, 0.1, 0.4, 0.8, 0.9]) {
+        const b = share * D
+        const [swept, slope] = run({ b, D }, 'vec2 leg = cameraLegSlope(b, D);', ['leg.x', 'leg.y'])
+        t.within(`a ray of b ${b} r_s from a camera ${D} r_s off: the slope of its sweep past the camera, radians a r_s`, slope, (leg(b * 1.0001, D) - leg(b * 0.9999, D)) / (0.0002 * b), 2e-5)
+        t.near('and the sweep itself, radians, which the image\'s solve takes', swept, leg(b, D), 1e-4)
+      }
     }
   })
 
@@ -240,43 +277,18 @@ export default function rays ({ law, waiting }, m) {
     // The two corners of a piece solve its ends alike (apart)
     return { lit: Math.min(litA, litB), from: [fromX, fromY], to: [toX, toY], apart, maps: [maps.slice(0, 4), maps.slice(4)] }
   }
-  // Where the rays followed directly show a place of the picture `away` from the camera, by either image: on
-  // its own line from the hole's centre, the second on the far side
-  const directPlace = (D, x, y, away, other) => {
-    const offset = Math.hypot(x, y)
-    const lateral = offset * away / FOCAL
-    const r = Math.hypot(lateral, D - away)
-    const psi = Math.atan2(lateral, D - away)
-    const camera = 1 / D
-    const unbent = Math.asin(Math.min(D * Math.sin(Math.atan2(lateral, away)) * camera * Math.sqrt(1 - camera), 1))
-    const seen = other
-      ? -FOCAL * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))
-      : offset + FOCAL * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent))
-    return [x / offset * seen, y / offset * seen]
-  }
-  // The stretch of an image the rays followed directly give at a place of the picture: across the line from
-  // the centre, the image's distance from it over the place's, times along it, how far the image moves for a
-  // step of the place outward, `step` px on from the place as imageGain takes it, or with `about` that far
-  // either side of it
-  const directStretch = (D, x, y, away, other, step, about = false) => {
-    const offset = Math.hypot(x, y)
-    const seen = scale => Math.hypot(...directPlace(D, x * scale, y * scale, away, other))
-    const here = seen(1)
-    const moved = about ? 0.5 * (seen(1 + step / offset) - seen(1 - step / offset)) : seen(1 + step / offset) - here
-    return here / offset * Math.abs(moved) / step
-  }
   // The rays' map of the picture beside a place, as pieceImage gives it: where a step of a pixel along the
   // picture's x is seen, and along its y, from where a step outward along the line from the centre goes
-  // (taken over the step imageGain takes it by, a twentieth of the shadow's radius) and a step across it,
-  // which turns round the centre with the image
+  // (taken about the place itself, as the light's stretch is) and a step across it, which turns round the
+  // centre with the image
   const directMap = (D, x, y, away, other) => {
-    const step = 0.05 * FOCAL * CRITICAL_IMPACT / D
     const offset = Math.hypot(x, y)
     const out = [x / offset, y / offset]
     const beside = [-out[1], out[0]]
     const here = directPlace(D, x, y, away, other)
-    const beyond = directPlace(D, x + out[0] * step, y + out[1] * step, away, other)
-    const radial = [(beyond[0] - here[0]) / step, (beyond[1] - here[1]) / step]
+    const beyond = directPlace(D, x + out[0] * ABOUT, y + out[1] * ABOUT, away, other)
+    const before = directPlace(D, x - out[0] * ABOUT, y - out[1] * ABOUT, away, other)
+    const radial = [(beyond[0] - before[0]) / (2 * ABOUT), (beyond[1] - before[1]) / (2 * ABOUT)]
     const turned = (here[0] * out[0] + here[1] * out[1]) / offset
     return [
       radial[0] * out[0] + turned * beside[0] * beside[0], radial[1] * out[0] + turned * beside[1] * beside[0],
@@ -394,20 +406,6 @@ export default function rays ({ law, waiting }, m) {
           t.within(`what the fragment shader is handed past its ${which} end at the tip, px`, -(end === 0 ? right[2] : right[3]) * share, half, 1e-9)
         }
       }
-    }
-  })
-
-  // imageGain takes an image's stretch along the line from the centre one way, from the point to a place a
-  // twentieth of the shadow's radius farther out, and the two laws above hold it against the rays' own
-  // images of those two places. The stretch about the point itself, the rays' images of places a hundredth
-  // of a pixel either side of it, is another number where the stretch changes within that step: close to a
-  // hole and nearly straight behind it
-  waiting('F23', 'Each image of a point of the field carries the light the rays\' stretch about the point itself gives it, to 1% of the point\'s own', t => {
-    for (const { D, r, degrees, x, z } of IMAGED) {
-      const [, , one, two] = shaderImages('card', D, x, z)
-      const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
-      t.near(`${where}: the primary image's light, a multiple of the point's`, one, directStretch(D, FOCAL * x / z, 0, z, false, 0.01, true), 0.01)
-      t.near('the second image\'s', two, directStretch(D, FOCAL * x / z, 0, z, true, 0.01, true), 0.01)
     }
   })
 

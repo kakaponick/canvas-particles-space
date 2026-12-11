@@ -86,7 +86,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // bend: the light is written below 0 when the start is in front, and a stroke whose two ends are on two
   // sides crosses to the other layer where the boundary passes between them. With Ray Image every end is
   // drawn in front whatever its depth, where the holes' rays show it: its primary
-  // image (rayMove in BEHIND_GLSL; ray_image.ts holds the law), and a particle's second image as a stroke
+  // image (imageShift in BEHIND_GLSL; ray_image.ts holds the law), and a particle's second image as a stroke
   // of its own (secondStroke, secondLight), each with the light its area holds. What a shape holds is laid
   // on the screen where the shape has it, and what lives on the sheet on a diagram's surface: the rays move
   // neither
@@ -185,53 +185,46 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // The share of each end's place that is the image's (rayNear), Ray Image's own for both
       vec2 near = vec2(0.0);
       if (imaged) near = vec2(rayNear(mainHole, secondHole, s_rayImage));
-      // The hole whose second image the particle has, and the place a step farther out from its centre at
-      // which the images' stretch is taken (imageGain)
+      // The hole whose second image the particle has
       int which = imagedBy(end, away.y, mainHole, secondHole, eye);
       vec4 hole = which == 0 ? mainHole : secondHole;
       vec2 across = end - hole.xy;
-      float nudge = IMAGE_NUDGE * hole.z;
-      vec2 beyond = end + (length(across) > 0.0001 ? normalize(across) : vec2(1.0, 0.0)) * nudge;
       // Every move of an end the images take, in one loop, so the card's compiler writes imageShift out once
       // (docs/step_cost.md, "Kerr's law written out once"): the primary image of each end by each hole, then,
-      // while the end is the image's, that hole's second image of the end, of the start and of the place
-      // beyond, and its primary image of the place beyond. A place is solved from the end's b by the same
-      // image and hole (imageImpact's seed), the end first
+      // while the end is the image's, that hole's second image of the end and of the start. The start is
+      // solved from the end's b by the same image and hole (imageImpact's seed), the end first; the end's
+      // two images by the hole whose image it is come with their stretch along the line from its centre
+      // (imageGain)
       int holes = secondHole.z > 0.0 ? 2 : 1;
       int pairs = near.x > 0.0 || near.y > 0.0 ? 2 * holes : 0;
-      int jobs = pairs + (near.y > 0.0 ? 4 : 0);
+      int jobs = pairs + (near.y > 0.0 ? 2 : 0);
       vec2 primaryTo = vec2(0.0);
-      vec2 primaryBeyond = vec2(0.0);
       vec2 secondFrom = vec2(0.0);
       vec2 secondTo = vec2(0.0);
-      vec2 secondBeyond = vec2(0.0);
+      float primaryStretch = 1.0;
+      float secondStretch = 1.0;
       float seed = 0.0;
-      float primarySeed = 0.0;
-      float secondSeed = 0.0;
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
-        int job = k - pairs;
         int by = primary ? k / 2 : which;
-        bool fromStart = primary ? k != 2 * by : job == 1;
-        vec2 at = fromStart ? start : primary || job == 0 ? end : beyond;
-        // The end's own b seeds the start's and the place beyond's
-        seed = primary ? (fromStart ? seed : 0.0) : job == 0 ? 0.0 : job == 3 ? primarySeed : secondSeed;
-        vec2 move = imageShift(at, fromStart ? away.x : away.y, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary && job < 3, seed);
+        bool fromStart = primary ? k != 2 * by : k != pairs;
+        // The end's own b seeds the start's
+        if (!fromStart) seed = 0.0;
+        float stretch;
+        vec2 move = imageShift(fromStart ? start : end, fromStart ? away.x : away.y, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch);
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;
           if (!fromStart && by == which) {
             primaryTo = move;
-            primarySeed = seed;
+            primaryStretch = stretch;
           }
         }
-        else if (job == 0) {
+        else if (fromStart) secondFrom = move;
+        else {
           secondTo = move;
-          secondSeed = seed;
+          secondStretch = stretch;
         }
-        else if (job == 1) secondFrom = move;
-        else if (job == 2) secondBeyond = move;
-        else primaryBeyond = move;
       }
       shifted *= near.xxyy;
       for (int i = 0; i < 2; i++) {
@@ -254,9 +247,9 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
           secondStroke = vec4(start + secondFrom, end + secondTo);
-          secondLight = opacity * near.y * imageGain(across, secondTo, secondBeyond, nudge, least);
+          secondLight = opacity * near.y * imageGain(across, secondTo, secondStretch, least);
         }
-        gain = mix(1.0, imageGain(across, primaryTo, primaryBeyond, nudge, least), near.y);
+        gain = mix(1.0, imageGain(across, primaryTo, primaryStretch, least), near.y);
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
       if (imaged && rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;
