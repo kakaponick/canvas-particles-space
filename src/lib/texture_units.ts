@@ -79,7 +79,11 @@ export const TEXTURE_UNITS = {
   // The same round a pair that moves or spins, over the dust's sheet, traced when the pair as it stood at the
   // blast or the sheet moves in the sheet's own frame (the sheet's table in blast_echo_moving.ts), which the
   // composite's echo reads
-  echoSheet: 30
+  echoSheet: 30,
+  // The pair's clock as the blast's light keeps it (pair_clock.ts): the line between the two holes and their spins
+  // over the light's span, the composite's laid each frame and the sheet table's with each trace, which the
+  // composite's echo and the sheet table's pass read
+  clockTable: 31
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

@@ -200,3 +200,24 @@ it").
   it as F22 settles.
 - **Done when.** A law: a particle at rest far from the hole seen from cameras 3, 12 and 29 r_s off is shifted
   by 1 / sqrt(1 - r_s / D) within 1% in the step, the lines and the traced disc.
+
+### F30. A spinning pair's echo costs the composite what a turning pair's did
+
+Sources: F27 and its table (12.12.2026: `pair_clock.ts`, `clockTable`; `blast_echo_moving.ts`, the march and the
+leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A composite variant's cold compile".
+
+- **Now.** Round a pair whose main hole spins (Spin 0.9, the plane turned by precession) the composite reads 16.9
+  to 17.1 ms on the RTX against 12.1 to 12.5 for the same pair before F27, and the frame 20.8 to 21.0 ms, past a
+  60 Hz frame; at Inspiral 1, 10.8 against 6.6 to 6.8. Reading the clock is not it: read at the line's place only
+  (6 texels of 18) or without the spins' Hermite, the composite reads the same; a stub that lays the holes amiss
+  reads 4.8 to 7.0. Unexplained beside it: the leg's mirror (`echoMovingLeg, round a turning pair`) on the card
+  grew from 1.6e-4 to 9.8e-4 (bar 0.02) with the table, the most at the closest pair at Inspiral 1 and Precession
+  1, place (5, 3, 1).
+- **Law.** The light's own: no term leaves the march; the frame's time is what it costs.
+- **Target.** First from the compiled code, ANGLE's HLSL of the variant through `fxc /T ps_5_0 /O3`: the march's
+  steps a pixel round a spinning pair against the turning pair's before F27 (whether the pair as it moves makes
+  each ray's march longer, its stride or `swift`), the slots of a stage, the temporaries the loop holds; then one
+  bench round per hypothesis. The leg's mirror read on the card against Node's model of it, place by place.
+- **Done when.** Round the pair at Spin 0.9 with the second hole at Spin 0.7 the frame's draws read under 16.7 ms
+  (`bench.mjs passes --rate 60`, a Blast Clock held), every law and mirror holding; the leg's growth explained or
+  undone.

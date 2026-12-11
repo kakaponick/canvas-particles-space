@@ -68,6 +68,17 @@ hole at Spin 0.7 too, 18 106 and 18 155 (12 130, 12 410), the table 3 640 (2 322
 plane, 1 377 to 1 386 µs (576 to 726): the blast's own shot to the camera keeps the clock at each of its steps. The
 step's text and inputs are master's; it read 1 024 to 1 087 (406 to 424) only where a frame's draws ran past
 16.7 ms. With the Blast Clock running, the table is traced once in 60 frames for each of those pairs.
+With the clock read from its table (F27's table, 12.12.2026, taken on `4385cf82` against master `ebf34ac1`, the
+clock worked out on the card, in brackets; `--rate 60`, a Blast Clock held, two runs each, alternated): the pair
+of Size 0.7 that turns, the composite 7 531 and 7 582 (7 449, 7 490), its sheet table 1 816 and 1 818 (1 867,
+1 863), a frame's draws 10 000 and 10 004 (9 955, 9 946); round a main hole of Spin 0.9, 17 023 and 16 871
+(17 893, 18 348), the table 3 394 and 3 389 (3 701, 3 709), the draws 20 918 and 20 771 (22 095, 22 563); with the
+second hole at Spin 0.7 too, 17 115 and 16 991 (18 132, 17 814), the table 3 374 and 3 399 (3 665, 3 643), the
+draws 21 001 and 20 909 (22 312, 21 969); at Inspiral 1, 10 831 (13 204, 13 331), the table 2 707 (3 364, 3 359),
+the draws 14 179 (17 144, 17 586). Round a spinning pair the composite still reads some 4.5 ms over the turning
+pair before F27 (12.1 to 12.5 ms), and the frame 21 ms: F30. Reading the table is not it: the clock's read cut to
+the line's place (6 texels of 18), or without the spins' Hermite, read the same, 15.9 to 17.4 ms against 15.9 to
+16.6; a read of two texels that lays the holes amiss read 4.8 to 7.0, its rays meeting another pair.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
@@ -106,10 +117,11 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   blast's own shot to the camera too, 0.45 ms (`sheetHere`), and reads 3% longer on the card where the texels
   behind a hole, whose shots are many, lie across the table's seam: its angles start a quarter turn before the
   main hole's side.
-- The pair's clock (F27) lays the holes at each step of the march from Peters' closing, Kepler's phase and the
-  precession's angle, a five-point quadrature, with their speeds, falls and jerks exact: a turning pair's
-  composite reads a tenth dearer, one whose spin turns the plane two fifths to a half, one the waves close
-  (Inspiral 1) four fifths to near double, where master laid such a pair as it stood.
+- The pair's clock (F27) is read at each stage of the march from its table (`clockTable`, the texture on
+  `clockTable`'s unit): 18 texels and Hermite's quintic, the gap the closed form's. Its arithmetic worked out on
+  the card, the precession's five-point quadrature and the exact rates, read 0.9 to 2.5 ms dearer a frame. A
+  spinning pair's composite still reads some two fifths over a turning pair's before F27, which the table's read
+  does not explain (F30).
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
@@ -133,6 +145,11 @@ for `prepare`; the sheet table's program 3.6 s, the still table's 1.0. With the 
 160 against master's 24 to 32), and the sheet table's program in some 35 s against 3.6: `prepare` starts them in
 its second stage, so on a cold cache a blast round a moving pair shows its echo's light straight until the
 driver has them (docs/render.md, "The page never waits for a shader").
+Read from its table (12.12.2026, on `ebf34ac1`), they compile in 26.5 s, with the star 24.4, the traced disc 33.0,
+both 34.7, the same without it 18.1, 17.9, 27.3 and 27.9 in that run, and the sheet table's program in 4.5 s. What
+had held them was one branch: the line's rates turned from the gap's to the moment's under `if`, inside the march's
+loop, compiled the sheet table's program in 25.7 s, written with no branch 3.5 s (a probe of that program alone in
+a Chrome, five texts in turn: without the turns of frame 23.0 s, the spins' Hermite 25.3, the merged hole 23.4).
 
 **The traced disc's variant** (11.12.2026, on `cd2c9748`): `lab.mjs shaders` read it 23.0 s, the star's 13.3 (0.58
 of it, 0.80 to 0.83 before F7's Kerr ray), with every program `prepare` starts at once; with only the three

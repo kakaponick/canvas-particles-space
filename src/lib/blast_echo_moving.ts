@@ -51,7 +51,10 @@ import {
   PAIR_FALLS, PAIR_FLOORS, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMetric, pairMotion
 } from './pair_metric'
 import { TURN_GLSL } from './step_laws'
-import { CLOCK_HOLES, CLOCK_VECTORS, PAIR_CLOCK, PAIR_CLOCK_GLSL, clockArgs, clockHoles, clockParams, clockLine, clockMerger, clockMoved, clockOn, clockTurn, clockTurned } from './pair_clock'
+import {
+  CLOCK_HOLES, CLOCK_ON_GLSL, CLOCK_TABLE, CLOCK_VECTORS, PAIR_CLOCK, PAIR_CLOCK_GLSL, clockArgs, clockHoles, clockParams, clockLine, clockMerger, clockMoved, clockOn,
+  clockTable, clockTurn, clockTurned
+} from './pair_clock'
 import { PAIR_HOLE_GLSL, PAIR_PULL_GLSL } from './step_pair'
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
 import { CRITICAL_IMPACT, PHOTON_SPHERE, horizonRadius } from './units'
@@ -1494,7 +1497,7 @@ ${PAIR_CLOCK_GLSL}
   void echoMovingHoles (float after, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned, vec3 firstSpin, vec3 secondSpin,
     ${clockParams()}, out vec3 at1, out vec3 at2, out vec3 speed1, out vec3 speed2, out vec3 fall1, out vec3 fall2, out vec3 jerk1, out vec3 jerk2,
     out vec3 spin1, out vec3 spin2, out vec4 held) {
-    if (clockTotal.w > 0.0) {
+    if (${CLOCK_ON_GLSL()}) {
       vec2 masses;
       clockHoles(${clockArgs()}, centre, sizes.xy, after, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, spin1, spin2, masses);
       held = vec4(masses, ${HORIZON_MET * 0.5} * masses * (1.0 + sqrt(max(1.0 - vec2(dot(spin1, spin1), dot(spin2, spin2)), 0.0))));
@@ -1698,11 +1701,12 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     legTurned = vec4(dot(turned.xyz, ex), dot(turned.xyz, ey), dot(turned.xyz, ez), turned.w);
     legSpin1 = vec3(dot(firstSpin, ex), dot(firstSpin, ey), dot(firstSpin, ez));
     legSpin2 = vec3(dot(secondSpin, ex), dot(secondSpin, ey), dot(secondSpin, ez));
-    // The clock's vectors in the frame
-    legClockLaw = clockLaw;
-    legClockRates = clockRates;
-    ${['Total', 'Base', 'Line', 'First', 'Second', 'Merged', 'MergedAt', 'Kick'].map(name =>
-    `legClock${name} = vec4(dot(clock${name}.xyz, ex), dot(clock${name}.xyz, ey), dot(clock${name}.xyz, ez), clock${name}.w);`).join('\n    ')}
+    // The clock's frame turned into the leg's
+    legClockX = vec4(ex.x * clockX.xyz + ex.y * clockY.xyz + ex.z * clockZ.xyz, clockX.w);
+    legClockY = vec4(ey.x * clockX.xyz + ey.y * clockY.xyz + ey.z * clockZ.xyz, clockY.w);
+    legClockZ = vec4(ez.x * clockX.xyz + ez.y * clockY.xyz + ez.z * clockZ.xyz, clockZ.w);
+    legClockA = clockA;
+    legClockB = clockB;
     aimed = vec3(px, py, dist);
   }
 
@@ -1721,7 +1725,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     // over the hole's distance (the two as they last stood where they merge before)
     float far1 = max(length(first - centre), 0.000000001);
     float far2 = max(length(second - centre), 0.000000001);
-    float merger = clockTotal.w > 0.0 && clockMerged.w > 0.0 ? ${MERGER_SHY} * clockLaw.w : 1.0e30;
+    float merger = clockY.w < 1.0e29 ? ${MERGER_SHY} * clockY.w : 1.0e30;
     vec3 at1;
     vec3 at2;
     vec3 speed1;
@@ -1982,43 +1986,29 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     return started && goodOff * goodOff + goodOut * goodOut < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? late : ${ECHO_NONE.toFixed(1)};
   }`
 
-// The pair's clock as the card is sent it (PairClock of pair_clock.ts), ten rows of four: Kepler's k, C, the floor
-// and the merger (1e30 for none); the gap, P, the lean and psi; S, and 1 where the clock is on; m0; the line; each
-// hole's spin; the hole the two leave, its spin and size; its place from the centre; its kick
-export const SHEET_CLOCK_UNIFORMS = ['sheetClockLaw', 'sheetClockRates', 'sheetClockTotal', 'sheetClockBase', 'sheetClockLine', 'sheetClockFirst',
-  'sheetClockSecond', 'sheetClockMerged', 'sheetClockMergedAt', 'sheetClockKick'] as const
+// The pair's clock as the sheet table's pass is sent it, the five rows of four of its table (clockTableRows of
+// pair_clock.ts)
+export const SHEET_CLOCK_UNIFORMS = ['sheetClockX', 'sheetClockY', 'sheetClockZ', 'sheetClockA', 'sheetClockB'] as const
 
-/** The clock in `clock` from `at` as the card's ten rows of four, into `out` (40 numbers). Allocates nothing. */
-export function clockRows (clock: ArrayLike<number>, at: number, out: Float64Array | number[]) {
-  const C = PAIR_CLOCK
-  const merger = clock[at + C.merger]
-  out[0] = clock[at + C.kepler]
-  out[1] = clock[at + C.closing]
-  out[2] = clock[at + C.floor]
-  out[3] = Number.isFinite(merger) ? merger : 1e30
-  out[4] = clock[at + C.gap]
-  out[5] = clock[at + C.precess]
-  out[6] = clock[at + C.lean]
-  out[7] = clock[at + C.turned]
-  for (let c = 0; c < 3; c++) {
-    out[8 + c] = clock[at + C.total + c]
-    out[12 + c] = clock[at + C.base + c]
-    out[16 + c] = clock[at + C.line + c]
-    out[20 + c] = clock[at + C.spins + c]
-    out[24 + c] = clock[at + C.spins + 3 + c]
-    out[28 + c] = clock[at + C.mergedSpin + c]
-    out[32 + c] = clock[at + C.mergedAt + c]
-    out[36 + c] = clock[at + C.kick + c]
-  }
-  out[11] = clockOn(clock, at) ? 1 : 0
-  out[15] = 0
-  out[19] = 0
-  out[23] = 0
-  out[27] = 0
-  out[31] = clock[at + C.mergedSize]
-  out[35] = 0
-  out[39] = 0
-  return out
+/**
+ * The composite's table of the frame's clock (clockTable of pair_clock.ts), into `data` and `span`: over the light
+ * the camera's rays follow back, from the blast, `since` before the frame, which no grain is lit before, to the
+ * camera's moment, the blast's own light-time to it on. The columns it fills. Allocates nothing.
+ */
+export function frameClockTable (frame: ArrayLike<number>, since: number, data: Float32Array, span: Float64Array) {
+  const F = ECHO_PAIR_FRAME
+  return clockTable(frame, F.clock, -since, frame[F.slow] * (frame[F.blast + 3] + frame[F.here]), 0, data, span)
+}
+
+/**
+ * The sheet table's own table of the clock its shape holds at the blast, its rows after the composite's, into
+ * `data` and `span`: from the blast to twice its light's run to the farthest texel, past which no light the
+ * table keeps lands. The columns it fills. Allocates nothing.
+ */
+export function sheetClockTable (shape: ArrayLike<number>, data: Float32Array, span: Float64Array) {
+  const S = ECHO_SHEET
+  const far = Math.hypot(shape[S.r0] * Math.expm1(shape[S.span]), shape[S.depth])
+  return clockTable(shape, S.clock, 0, 2 * shape[S.slow] * far, CLOCK_TABLE.rows, data, span)
 }
 
 // The sheet table's pass: a texel an angle and a distance round the foot of the blast on the dust's sheet
@@ -2037,7 +2027,7 @@ export const echoSheetFragmentShaderSource = `
   uniform vec4 u_sheetSecondSpin;
   uniform vec4 u_sheetNormal;
   uniform vec4 u_sheetAxis;
-  // The pair's clock at the blast (pair_clock.ts), by clockRows' rows
+  // The pair's clock at the blast, its table's rows (sheetClockTable)
 ${SHEET_CLOCK_UNIFORMS.map(name => `  uniform vec4 u_${name};`).join('\n')}
 
 ${ECHO_PAIR_GLSL}
@@ -2112,10 +2102,8 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
       vec4(u_echoFirst_size, u_echoSecond_size, u_echoMoving_firstFloor, u_echoMoving_secondFloor),
       vec4(u_echoTurn_x, u_echoTurn_y, u_echoTurn_z, u_echoTurn_rate), u_echoMoving_slow,
       vec3(u_echoFirstSpin_x, u_echoFirstSpin_y, u_echoFirstSpin_z), vec3(u_echoSecondSpin_x, u_echoSecondSpin_y, u_echoSecondSpin_z),
-      vec4(u_echoClockLaw_kepler, u_echoClockLaw_closing, u_echoClockLaw_floor, u_echoClockLaw_merger),
-      vec4(u_echoClockRates_gap, u_echoClockRates_precess, u_echoClockRates_lean, u_echoClockRates_turned), vec4(u_echoClockTotal_spin, u_echoClockTotal_on),
-      vec4(u_echoClockBase_way, 0.0), vec4(u_echoClockLine_way, 0.0), vec4(u_echoClockFirst_spin, 0.0), vec4(u_echoClockSecond_spin, 0.0),
-      vec4(u_echoClockMerged_spin, u_echoClockMerged_size), vec4(u_echoClockMergedAt_place, 0.0), vec4(u_echoClockKick_speed, 0.0),
+      vec4(u_echoClockX_way, u_echoClockX_closing), vec4(u_echoClockY_way, u_echoClockY_merger), vec4(u_echoClockZ_way, u_echoClockZ_gap),
+      vec4(u_echoClockA_start, u_echoClockA_per, u_echoClockA_count, u_echoClockA_split), vec4(u_echoClockB_start, u_echoClockB_per, u_echoClockB_count, u_echoClockB_row),
       grain, heading, time, clock) <= 0.0) return vec3(0.0, -1.0, 0.0);
     float there = echoSheetAt(grain - blast);
     if (there < 0.0) return vec3(0.0, -1.0, 0.0);

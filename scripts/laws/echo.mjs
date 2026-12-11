@@ -10,6 +10,8 @@
 // mirrors (mirrors/rows.mjs: echoMovingLeg, echoMovingGrain), against the same light followed finely.
 import { christoffel, FOUR } from './pair.mjs'
 import { sceneOf } from './stand_in.mjs'
+import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
+import { cutFunction } from '../mirrors/cut.mjs'
 
 export default function echo ({ law, waiting }, m) {
   const E = m.blast_echo_moving
@@ -329,8 +331,12 @@ export default function echo ({ law, waiting }, m) {
     const owed = 8 + E.SHEET_CLOCK_UNIFORMS.length
     t.is('the uniforms the pass\'s text names', named.length, owed)
     t.is('of them, those sent by their names', named.filter(name => sent.has(name)).length, owed)
-    // A pair that neither closes nor turns its plane is laid by its turn alone, its clock sent off
-    t.is('the clock\'s rows sent, numbers not 0', [...sent].filter(([name, row]) => name.startsWith('u_sheetClock') && row.some(x => x !== 0)).length, 0)
+    // A pair that neither closes nor turns its plane is laid by its turn alone, its clock sent off: no moments in
+    // its table and no merger
+    const A = sent.get('u_sheetClockA') ?? [1, 1, 1, 1]
+    const B = sent.get('u_sheetClockB') ?? [1, 1, 1, 1]
+    t.is('the moments of the clock\'s table sent', A[2] + B[2], 0)
+    t.near('the merger sent', (sent.get('u_sheetClockY') ?? [0, 0, 0, 0])[3], 1e30, 1e-6)
     const rate = Math.hypot(seen.echoTurnX, seen.echoTurnY, seen.echoTurnZ)
     const first = sent.get('u_sheetFirst') ?? [0, 0, 0, 0]
     const second = sent.get('u_sheetSecond') ?? [0, 0, 0, 0]
@@ -531,6 +537,78 @@ export default function echo ({ law, waiting }, m) {
     t.below(`${name}: the velocity off its places' rate, of its largest`, worst[0] / scale[0], 1e-6)
     t.below(`${name}: the acceleration off the velocity's rate, of its largest`, worst[1] / scale[1], 1e-5)
     t.below(`${name}: the acceleration's rate off its rate, of its largest`, worst[2] / scale[2], 1e-4)
+  })
+
+  // The clock's table (clockTable of pair_clock.ts), which the card reads where it would work the clock out: its
+  // text read by the GLSL model in doubles, the table's own error, and as a card under Direct3D, with a card's
+  // floats, against the clock in doubles. The clocks: the scenes the composite is timed in (docs/composite_cost.md;
+  // the turning pair's clock is off, its holes on their circle), each over the light its composite's rays follow
+  // back, and the stepped pairs above over a run to half an r_s / c before their merger, closer than which a
+  // card's float of t_c - t holds the gap's rates to no better than the clock worked out on the card did. Each
+  // number of a hole against its largest over the run. Read in doubles the table held the place, the velocity and
+  // the acceleration within one of a float's roundings, 2^-24 of themselves, the acceleration's rate within two
+  // and the spins within 1.6 (bars of two and four); a card's floats make 1.6 to 144 times that of it (F27,
+  // 11.12.2026)
+  const CLOCK_SCENES = [
+    ['the pair round a main hole of Spin 0.9', { blackHoleSpin: 0.9 }],
+    ['that pair with the second hole at Spin 0.7 too', { blackHoleSpin: 0.9, companionOwnSpin: 0.7 }],
+    ['the pair at Inspiral 1', { companionInspiral: 1 }]
+  ]
+  const tableCases = () => [
+    ...CLOCK_SCENES.map(([name, settings]) => {
+      const { scene, input } = sceneOf(m, { companionSize: 0.7, blast: 3, ...settings })
+      for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+      const c = scene.frame.composite
+      return [name, { clock: Float64Array.from(c.echoClock), size: 0.7, from: -c.echoSince, to: c.echoSlow * c.echoSince + 100 }]
+    }),
+    ...CLOCK_PAIRS.map(([name, pair]) => [name, { clock: steppedPair({ ...pair, frames: 0 }).clock, size: pair.size, from: -30, to: 400 }])
+  ]
+  law('The clock\'s table lays the holes where the pair\'s clock does: read between its moments by Hermite\'s quintic, a hole\'s place, velocity and acceleration within two of a float\'s roundings of their own, that one\'s rate and the spins within four, each under what a card\'s floats make of the table', t => {
+    const { CLOCK_HOLES: H, CLOCK_SPAN, CLOCK_TABLE, PAIR_CLOCK_GLSL, clockHoles, clockTable, clockTableRows } = m.pair_clock
+    const text = ['X', 'Y', 'Z', 'A', 'B'].map(name => `uniform vec4 u_clock${name};`).join('\n') + '\n' + cutFunction(PAIR_CLOCK_GLSL, 'clockHoles').text
+    const readers = [['read in doubles', readGlsl(text)], ['in a card\'s floats', readGlsl(text, CARD)]]
+    const run = 'vec3 p1; vec3 p2; vec3 v1; vec3 v2; vec3 w1; vec3 w2; vec3 j1; vec3 j2; vec3 s1; vec3 s2; vec2 sizes; ' +
+      'clockHoles(u_clockX, u_clockY, u_clockZ, u_clockA, u_clockB, vec3(0.0), vec2(1.0, size), tau, p1, p2, v1, v2, w1, w2, j1, j2, s1, s2, sizes);'
+    const gives = ['p1', 'p2', 'v1', 'v2', 'w1', 'w2', 'j1', 'j2', 's1', 's2'].flatMap(name => ['x', 'y', 'z'].map(c => `${name}.${c}`))
+    const groups = [['place', H.places], ['velocity', H.speeds], ['acceleration', H.falls], ['acceleration\'s rate', H.jerks], ['spin', H.spins]]
+    const block = new Float32Array(CLOCK_TABLE.rows * CLOCK_TABLE.columns * 4)
+    const span = new Float64Array(CLOCK_SPAN.length)
+    const worst = readers.map(() => groups.map(() => 0))
+    let columns = 0
+    for (const [name, { clock, size, from, to }] of tableCases()) {
+      const used = clockTable(clock, 0, from, to, 0, block, span)
+      columns = Math.max(columns, used)
+      const whole = new Float32Array(CLOCK_TABLE.tables * block.length)
+      whole.set(block)
+      const sent = clockTableRows(span, new Float64Array(20))
+      const uniforms = Object.fromEntries(['X', 'Y', 'Z', 'A', 'B'].map((part, k) => [`u_clock${part}`, Array.from(sent.subarray(4 * k, 4 * k + 4))]))
+      uniforms.u_clockTable = glslTable(CLOCK_TABLE.columns, CLOCK_TABLE.rows * CLOCK_TABLE.tables, whole, { channels: 4 })
+      const merger = span[CLOCK_SPAN.merger]
+      const end = Math.min(to, merger - 0.5)
+      const taus = Array.from({ length: 160 }, (_, i) => from + (end - from) * (i + 0.37) / 160)
+      const want = taus.map(tau => Array.from(clockHoles(clock, 0, 0, 0, 0, 1, size, tau, new Float64Array(H.length))))
+      const largest = groups.map(([, at]) => Math.max(...want.flatMap(one => one.slice(at, at + 6).map(Math.abs))))
+      readers.forEach(([, read], r) => {
+        taus.forEach((tau, i) => {
+          const got = read({ size, tau }, run, gives, uniforms)
+          groups.forEach(([, at], g) => {
+            for (let c = 0; c < 6; c++) {
+              const off = Math.abs(got[at + c] - want[i][at + c])
+              worst[r][g] = Math.max(worst[r][g], largest[g] > 0 ? off / largest[g] : 0)
+            }
+          })
+        })
+      })
+      t.above(`${name}: the table's columns`, used, 1)
+    }
+    // A float's rounding of a number, 2^-24 of it
+    const rounding = 2 ** -24
+    groups.forEach(([group], g) => {
+      t.below(`read in doubles: a hole's ${group} off the clock's, of its largest over the run`, worst[0][g], (g < 3 ? 2 : 4) * rounding)
+      t.below(`in a card's floats: a hole's ${group} off the clock's, of its largest over the run`, worst[1][g], [1e-6, 6e-6, 1.3e-5, 2e-5, 7e-7][g])
+      t.above(`in a card's floats against read in doubles: the ${group}'s error, how many times over`, worst[1][g] / worst[0][g], 1)
+    })
+    t.below('the columns the longest table took', columns, CLOCK_TABLE.columns)
   })
 
   function cross (a, b) {

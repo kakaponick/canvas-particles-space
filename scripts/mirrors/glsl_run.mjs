@@ -12,7 +12,7 @@
 // under a second (laws/sheet_matter.mjs).
 // So a new law of the step is written as such a function from the first, a struct only the loop's glue
 // (`pairPull` and `pairHoleAt` of step_pair.ts, which `pairClosed` and `pairAt` hand a `Pair`); a state of many
-// numbers goes as plain vectors (the pair's clock, ten vec4s: clockParams of pair_clock.ts). It takes any name,
+// numbers goes as plain vectors (the pair's clock, five vec4s: clockParams of pair_clock.ts). It takes any name,
 // and the driver refuses those GLSL ES reserves (flat, smooth, layout, sample, input, output, filter): a local
 // so named passes here and fails `node scripts/lab.mjs shaders`.
 //

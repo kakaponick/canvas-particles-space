@@ -271,7 +271,7 @@ export function mirrorRows (m) {
   // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
-    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, clockRows, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine,
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, lightFloor, movingLegFine,
     sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
   const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
@@ -301,10 +301,30 @@ export function mirrorRows (m) {
     clock.set(normal.map(c => 0.69 * c), PAIR_CLOCK.mergedSpin)
     return clock
   }
-  // The clock as the sheet table's pass is sent it, by name
-  const sheetClockUniforms = clock => {
-    const rows = clockRows(clock, 0, new Float64Array(40))
-    return Object.fromEntries(SHEET_CLOCK_UNIFORMS.map((name, k) => [`u_${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4))]))
+  // The clock's table (clockTable of pair_clock.ts) as the card holds it, a table laid from its first row `row`
+  // over the moments `from` to `to`, the rest of the texture empty; and its five rows of four
+  const { CLOCK_SPAN, CLOCK_TABLE, clockTable, clockTableRows } = m.pair_clock
+  const clockTexture = lay => {
+    const block = new Float32Array(CLOCK_TABLE.rows * CLOCK_TABLE.columns * 4)
+    const span = new Float64Array(CLOCK_SPAN.length)
+    const row = lay(block, span)
+    const whole = new Float32Array(CLOCK_TABLE.tables * block.length)
+    whole.set(block, row * CLOCK_TABLE.columns * 4)
+    return { texture: table(CLOCK_TABLE.columns, CLOCK_TABLE.rows * CLOCK_TABLE.tables, whole, { channels: 4 }), rows: clockTableRows(span, new Float64Array(20)) }
+  }
+  const clockTextures = new Map()
+  // The clock as the sheet table's pass is sent it, by name, its table over the moments `from` to `to` as
+  // sheetClockTable lays it, after the composite's
+  const sheetClockUniforms = (clock, from, to) => {
+    const key = JSON.stringify([Array.from(clock), from, to])
+    if (!clockTextures.has(key)) {
+      clockTextures.set(key, clockTexture((block, span) => {
+        clockTable(clock, 0, from, to, CLOCK_TABLE.rows, block, span)
+        return CLOCK_TABLE.rows
+      }))
+    }
+    const { texture, rows } = clockTextures.get(key)
+    return { ...Object.fromEntries(SHEET_CLOCK_UNIFORMS.map((name, k) => [`u_${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4))])), u_clockTable: texture }
   }
   const SHEET_CLOCK = m.pair_clock.clockArgs('u_sheetClock')
   // The pair as the echo's march lays it for a stage (echoMovingPull): the main hole of r_s 1 and a second of
@@ -425,11 +445,16 @@ export function mirrorRows (m) {
       u_echoSecondSpin: three(F.secondSpin),
       u_echoSheetAxis: three(F.axis),
       u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data),
-      ...Object.fromEntries(['Law', 'Rates', 'Total', 'Base', 'Line', 'First', 'Second', 'Merged', 'MergedAt', 'Kick'].map((name, k) => {
-        const rows = clockRows(frame, F.clock, new Float64Array(40))
-        return [`u_echoClock${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4)).slice(0, [4, 4, 4, 3, 3, 3, 3, 4, 3, 3][k])]
-      }))
+      ...clockOfFrame(frame, input.since)
     }
+  }
+  // The frame's clock as the composite is sent it: its table as frameClockTable lays it and its rows
+  const clockOfFrame = (frame, since) => {
+    const { texture, rows } = clockTexture((block, span) => {
+      frameClockTable(frame, since, block, span)
+      return 0
+    })
+    return { ...Object.fromEntries(['X', 'Y', 'Z', 'A', 'B'].map((name, k) => [`u_echoClock${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4))])), u_clockTable: texture }
   }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
   const { flightKick, hubbleDrag } = m.base_speed
@@ -1138,7 +1163,7 @@ export function mirrorRows (m) {
         glsl('echo sheet table', 'clockHoles', {
           run: 'vec3 p1; vec3 p2; vec3 v1; vec3 v2; vec3 w1; vec3 w2; vec3 j1; vec3 j2; vec3 s1; vec3 s2; vec2 sizes; clockHoles(' + SHEET_CLOCK + ', vec3(0.0), vec2(1.0, size), tau, p1, p2, v1, v2, w1, w2, j1, j2, s1, s2, sizes);',
           gives: ['p1.x', 'p1.y', 'p1.z', 'p2.x', 'p2.y', 'v1.x', 'v1.y', 'v1.z', '10.0 * w1.x', '10.0 * w1.y', '10.0 * w1.z', '100.0 * j1.x', '100.0 * j1.y', '100.0 * j1.z', 's1.x', 's1.y', 's1.z', 'sizes.x', 'sizes.y'],
-          uniforms: input => sheetClockUniforms(clockOf(input))
+          uniforms: input => sheetClockUniforms(clockOf(input), -30, 90)
         }),
         ts('pair_clock.ts', 'clockHoles', input => {
           const out = clockHoles(clockOf(input), 0, 0, 0, 0, 1, input.size, input.tau, new Float64Array(CLOCK_HOLES.length))
@@ -1165,7 +1190,7 @@ export function mirrorRows (m) {
         glsl('echo sheet table', 'echoMovingLeg', {
           run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
           gives: ['length(vec3(tx, ty, tz)) + late'],
-          uniforms: input => sheetClockUniforms(clockOf(input))
+          uniforms: input => sheetClockUniforms(clockOf(input), 0, 2 * input.slow * Math.hypot(400, 60, -40))
         }),
         ts('blast_echo_moving.ts', 'movingLegFine', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLegSeen(input)])
       ],

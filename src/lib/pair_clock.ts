@@ -166,47 +166,35 @@ function crossInto (to: number, a: number, b: number) {
 }
 const dotOf = (a: number, b: number) => v[a] * v[b] + v[a + 1] * v[b + 1] + v[a + 2] * v[b + 2]
 
-/**
- * The pair a clock (laid in `clock` from `at`, PAIR_CLOCK) holds `tau` after its reference, its centre (cx, cy,
- * cz), the main hole's size `size1` and the second's `size2` before they merge: each hole's place, velocity,
- * acceleration, that one's rate, spin and size, into `out` (CLOCK_HOLES). Allocates nothing.
- */
-export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy: number, cz: number, size1: number, size2: number, tau: number,
-  out: Float64Array) {
+// The spin of the hole the two leave, laid as the spins are, before precession, turned as the plane stood as they
+// met, into `out` from `to`
+function mergedSpin (clock: ArrayLike<number>, at: number, out: Float64Array, to: number) {
   const C = PAIR_CLOCK
-  const H = CLOCK_HOLES
   const merger = clockMerger(clock, at)
-  if (tau >= merger) {
-    // One hole, of the mass and spin the two leave, carried by the kick
-    for (let c = 0; c < 3; c++) {
-      const kick = clock[at + C.kick + c]
-      const place = (c === 0 ? cx : c === 1 ? cy : cz) + clock[at + C.mergedAt + c] + kick * tau
-      out[H.places + c] = place
-      out[H.places + 3 + c] = place
-      out[H.speeds + c] = kick
-      out[H.speeds + 3 + c] = kick
-      out[H.falls + c] = 0
-      out[H.falls + 3 + c] = 0
-      out[H.jerks + c] = 0
-      out[H.jerks + 3 + c] = 0
-      out[H.spins + 3 + c] = 0
-    }
-    // Its spin, laid as the spins are, before precession, turned as the plane stood as they met
-    const held = clock[at + C.floor]
-    const lean = clock[at + C.lean] * Math.sqrt(held)
-    let jx = lean * clock[at + C.base] + clock[at + C.total]
-    let jy = lean * clock[at + C.base + 1] + clock[at + C.total + 1]
-    let jz = lean * clock[at + C.base + 2] + clock[at + C.total + 2]
-    const n = Math.sqrt(jx * jx + jy * jy + jz * jz)
-    jx /= n
-    jy /= n
-    jz /= n
-    const psi = clock[at + C.turned] + clockSwept(clock, at, Math.min(0, merger), merger, 1)
-    turnInto(out, H.spins, jx, jy, jz, psi, clock[at + C.mergedSpin], clock[at + C.mergedSpin + 1], clock[at + C.mergedSpin + 2])
-    out[H.sizes] = clock[at + C.mergedSize]
-    out[H.sizes + 1] = 0
-    return out
-  }
+  const held = clock[at + C.floor]
+  const lean = clock[at + C.lean] * Math.sqrt(held)
+  let jx = lean * clock[at + C.base] + clock[at + C.total]
+  let jy = lean * clock[at + C.base + 1] + clock[at + C.total + 1]
+  let jz = lean * clock[at + C.base + 2] + clock[at + C.total + 2]
+  const n = Math.sqrt(jx * jx + jy * jy + jz * jz)
+  jx /= n
+  jy /= n
+  jz /= n
+  const psi = clock[at + C.turned] + clockSwept(clock, at, Math.min(0, merger), merger, 1)
+  turnInto(out, to, jx, jy, jz, psi, clock[at + C.mergedSpin], clock[at + C.mergedSpin + 1], clock[at + C.mergedSpin + 2])
+}
+
+// What layLine leaves beside the line: the gap and its three rates, and how far the plane has turned and that
+// angle's rate
+const gapRates = new Float64Array(4)
+const turnRates = new Float64Array(2)
+
+// The line from the main hole to the second that a clock holds `tau` after its reference, before the merger, and
+// its three rates into v from U, J's direction and its rates into v from J, the gap and its rates into gapRates,
+// psi and its rate into turnRates
+function layLine (clock: ArrayLike<number>, at: number, tau: number) {
+  const C = PAIR_CLOCK
+  const merger = clockMerger(clock, at)
   const rate = clock[at + C.closing]
   const F = clock[at + C.floor]
   // The gap and its rates
@@ -323,6 +311,50 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
   crossInto(TMP, OM + 3, U + 3)
   crossInto(TMP2, OM, U + 6)
   for (let c = 0; c < 3; c++) v[U + 9 + c] += 2 * v[TMP + c] + v[TMP2 + c]
+  gapRates[0] = a
+  gapRates[1] = da
+  gapRates[2] = dda
+  gapRates[3] = ddda
+  turnRates[0] = psi
+  turnRates[1] = psi1
+}
+
+/**
+ * The pair a clock (laid in `clock` from `at`, PAIR_CLOCK) holds `tau` after its reference, its centre (cx, cy,
+ * cz), the main hole's size `size1` and the second's `size2` before they merge: each hole's place, velocity,
+ * acceleration, that one's rate, spin and size, into `out` (CLOCK_HOLES). Allocates nothing.
+ */
+export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy: number, cz: number, size1: number, size2: number, tau: number,
+  out: Float64Array) {
+  const C = PAIR_CLOCK
+  const H = CLOCK_HOLES
+  const merger = clockMerger(clock, at)
+  if (tau >= merger) {
+    // One hole, of the mass and spin the two leave, carried by the kick
+    for (let c = 0; c < 3; c++) {
+      const kick = clock[at + C.kick + c]
+      const place = (c === 0 ? cx : c === 1 ? cy : cz) + clock[at + C.mergedAt + c] + kick * tau
+      out[H.places + c] = place
+      out[H.places + 3 + c] = place
+      out[H.speeds + c] = kick
+      out[H.speeds + 3 + c] = kick
+      out[H.falls + c] = 0
+      out[H.falls + 3 + c] = 0
+      out[H.jerks + c] = 0
+      out[H.jerks + 3 + c] = 0
+      out[H.spins + 3 + c] = 0
+    }
+    mergedSpin(clock, at, out, H.spins)
+    out[H.sizes] = clock[at + C.mergedSize]
+    out[H.sizes + 1] = 0
+    return out
+  }
+  layLine(clock, at, tau)
+  const a = gapRates[0]
+  const da = gapRates[1]
+  const dda = gapRates[2]
+  const ddda = gapRates[3]
+  const psi = turnRates[0]
   // Each hole along the line by its share of the mass, the main one back along it
   const mass = size1 + size2
   for (let h = 0; h < 2; h++) {
@@ -344,6 +376,283 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
   }
   out[H.sizes] = size1
   out[H.sizes + 1] = size2
+  return out
+}
+
+// What clockLineAt hands back: the unit line from the main hole to the second and its three rates, and each hole's
+// spin
+export const CLOCK_LINE = { line: 0, spins: 12, length: 18 } as const
+
+/**
+ * The line a clock holds `tau` after its reference, before the merger: the unit line from the main hole to the
+ * second and its three rates, and each hole's spin, into `out` (CLOCK_LINE). Allocates nothing.
+ */
+export function clockLineAt (clock: ArrayLike<number>, at: number, tau: number, out: Float64Array) {
+  const C = PAIR_CLOCK
+  layLine(clock, at, tau)
+  for (let k = 0; k < 12; k++) out[CLOCK_LINE.line + k] = v[U + k]
+  for (let h = 0; h < 2; h++) {
+    const spin = at + C.spins + 3 * h
+    turnInto(out, CLOCK_LINE.spins + 3 * h, v[J], v[J + 1], v[J + 2], turnRates[0], clock[spin], clock[spin + 1], clock[spin + 2])
+  }
+  return out
+}
+
+// The clock's table, which the card reads where it would work the clock out (F27): the line from the main hole to
+// the second and each hole's spin at moments a step apart over the span the light asks the pair at, each with its
+// rates, from which the card lays them at any moment between by Hermite's quintic: the line from its value and its
+// first two rates, its rate from its first three, and so to its third from its third, fourth and fifth, each spin
+// from its value and two rates. The gap is the closed form's own, a(t)^4 = C (t_c - t), on the card. A column a
+// moment, each rate times the step to its power: rows 0 to 5 the line and its five rates in xyz, the main hole's
+// spin in the w of 0 to 2 and the second's in that of 3 to 5; rows 6 and 7 the main hole's spin's rate and second
+// rate, the second's rate in the w of 6 to 8, and its second rate in row 8. A table's moments in two runs, one
+// above the Orbit Floor and one below it, where the orbit's rate stops changing and its rates step, each run's ends
+// taken on its own side; the hole the two leave in the column after the last, its place from the centre at the
+// clock's reference and its size, its kick and its spin. Two tables, the composite's and the sheet's, one above the
+// other.
+//
+// The step: a run's step turns the line or a spin by CLOCK_TURN at most, judged from its rates at CLOCK_PROBES
+// moments of the run; the line's fourth and fifth rates and the spins' two are the exact rates' differences over a
+// fiftieth of the step, in doubles. Over the scenes the composite is timed in and the stepped pairs of the clock's
+// laws (scripts/laws/echo.mjs, 11.12.2026), the table read in doubles held a hole's place, velocity and
+// acceleration within one of a float's roundings of themselves, 2^-24, the acceleration's rate within two and the
+// spins within 1.6, at 0.15 rad a step (0.25: the rate 8 and the spins 6.6); a card's floats add 1.6 to 144 times
+// that reading it, so the table is a float's reach of the clock, no law left out. A table needing more moments than
+// its columns takes a longer step, its error growing as the step's sixth power: the longest of those took 59.
+export const CLOCK_TABLE = { rows: 9, columns: 1024, tables: 2 } as const
+const CLOCK_TURN = 0.15
+const CLOCK_DELTA = 0.02
+// How many moments a run is judged at for its step
+const CLOCK_PROBES = 17
+
+// What the card is sent of a table, five rows of four: the frame it is read in (its three rows, the clock's frame
+// turned to the reader's) with the closing's rate C, the merger, and the gap where the pair does not close; the run
+// above the floor (where it starts, the steps a unit, below 0 where it is laid by the gap, its moments, and when the
+// floor is reached, or +-1e30 where one run holds the span), and the run below (its first moment, the steps a unit
+// of time, its moments, and the table's first row)
+export const CLOCK_SPAN = {
+  closing: 0, merger: 1, gap: 2, start: 3, per: 4, count: 5, split: 6, startBelow: 7, perBelow: 8, countBelow: 9, row: 10, length: 11
+} as const
+
+// The rates and spins at the moments a sample's differences are taken at, by their place in the stencil
+const stencil = Array.from({ length: 4 }, () => new Float64Array(CLOCK_LINE.length))
+
+// What a run is laid by: the moment; or, above the floor, the gap, as x = -a, which the line and the spins run
+// smoothly in however fast the gap closes as the floor nears, and which a run takes where it needs fewer moments
+// so (the moment keeps a card's floats where the gap closes little over the run: a float's t_c - t moves the gap's
+// x by more than the moment's). The clock's merger and closing's rate while a table is laid
+let layMerger = 0
+let layClosing = 0
+const runByGap = [false, false]
+
+// The line and the spins at `x` of a run laid by the gap (`byGap`) or by the moment into `out` (CLOCK_LINE), the
+// line's rates taken by x: by the gap the moment t_c - x^4 / C, and the rates by t's of x, dt/dx = -4 x^3 / C and
+// its two
+function lineIn (clock: ArrayLike<number>, at: number, byGap: boolean, x: number, out: Float64Array) {
+  if (!byGap) return clockLineAt(clock, at, x, out)
+  clockLineAt(clock, at, layMerger - x * x * x * x / layClosing, out)
+  const t1 = -4 * x * x * x / layClosing
+  const t2 = -12 * x * x / layClosing
+  const t3 = -24 * x / layClosing
+  const L = CLOCK_LINE.line
+  for (let c = 0; c < 3; c++) {
+    const u1 = out[L + 3 + c]
+    const u2 = out[L + 6 + c]
+    const u3 = out[L + 9 + c]
+    out[L + 3 + c] = u1 * t1
+    out[L + 6 + c] = u2 * t1 * t1 + u1 * t2
+    out[L + 9 + c] = u3 * t1 * t1 * t1 + 3 * u2 * t1 * t2 + u1 * t3
+  }
+  return out
+}
+
+// How fast the line and the spins turn at `x` of a run laid by the gap or the moment, a unit of x: the line's rate
+// and the share each rate gives the next, and the plane's turn and its axis's
+function turnRate (clock: ArrayLike<number>, at: number, byGap: boolean, x: number) {
+  const out = lineIn(clock, at, byGap, x, stencil[0])
+  const L = CLOCK_LINE.line
+  const n1 = Math.hypot(out[L + 3], out[L + 4], out[L + 5])
+  const n2 = Math.hypot(out[L + 6], out[L + 7], out[L + 8])
+  const n3 = Math.hypot(out[L + 9], out[L + 10], out[L + 11])
+  const pace = byGap ? 4 * Math.abs(x * x * x) / layClosing : 1
+  let rate = Math.max(n1, (Math.abs(turnRates[1]) + Math.sqrt(dotOf(J + 3, J + 3))) * pace)
+  if (n1 > 0) rate = Math.max(rate, n2 / n1)
+  if (n2 > 0) rate = Math.max(rate, n3 / n2)
+  return rate
+}
+
+// The number at `k` of the stencil's moments: its first rate by their differences, along the run (`side` 0),
+// forward from its first moment (1) or back from its last (-1), the moments `e` apart; and its second
+function firstRate (k: number, side: number, e: number) {
+  const s0 = stencil[0]
+  const s1 = stencil[1]
+  const s2 = stencil[2]
+  return side === 0 ? (s1[k] - s2[k]) / (2 * e) : side * (-3 * s0[k] + 4 * s1[k] - s2[k]) / (2 * e)
+}
+function secondRate (k: number, side: number, e: number) {
+  const s0 = stencil[0]
+  const s1 = stencil[1]
+  const s2 = stencil[2]
+  const s3 = stencil[3]
+  return side === 0 ? (s1[k] - 2 * s0[k] + s2[k]) / (e * e) : (2 * s0[k] - 5 * s1[k] + 4 * s2[k] - s3[k]) / (e * e)
+}
+
+// A number into a table's `data` (rows of CLOCK_TABLE.columns columns of four)
+function put (data: Float32Array, row: number, column: number, part: number, value: number) {
+  data[(row * CLOCK_TABLE.columns + column) * 4 + part] = value
+}
+
+// One column of the table: `x` of a run laid by the gap or the moment, its step `h`, the differences taken along
+// the run (`side` 0), forward from its first moment (1) or back from its last (-1); into `data` at `column`
+function clockSample (clock: ArrayLike<number>, at: number, byGap: boolean, x: number, h: number, side: number, data: Float32Array, column: number) {
+  const e = CLOCK_DELTA * h
+  const L = CLOCK_LINE
+  lineIn(clock, at, byGap, x, stencil[0])
+  if (side === 0) {
+    lineIn(clock, at, byGap, x + e, stencil[1])
+    lineIn(clock, at, byGap, x - e, stencil[2])
+  } else {
+    for (let k = 1; k < 4; k++) lineIn(clock, at, byGap, x + k * side * e, stencil[k])
+  }
+  const s0 = stencil[0]
+  for (let c = 0; c < 3; c++) {
+    let scale = 1
+    for (let r = 0; r < 4; r++) {
+      put(data, r, column, c, s0[L.line + 3 * r + c] * scale)
+      scale *= h
+    }
+    put(data, 4, column, c, firstRate(L.line + 9 + c, side, e) * scale)
+    put(data, 5, column, c, secondRate(L.line + 9 + c, side, e) * scale * h)
+    const one = L.spins + c
+    const two = L.spins + 3 + c
+    put(data, c, column, 3, s0[one])
+    put(data, 3 + c, column, 3, s0[two])
+    put(data, 6, column, c, firstRate(one, side, e) * h)
+    put(data, 7, column, c, secondRate(one, side, e) * h * h)
+    put(data, 6 + c, column, 3, firstRate(two, side, e) * h)
+    put(data, 8, column, c, secondRate(two, side, e) * h * h)
+  }
+}
+
+// How many moments a run of x from `from` to `to` laid by the gap or the moment takes: as many as turn the line
+// and the spins CLOCK_TURN a step at most, judged at CLOCK_PROBES moments of it
+function runMoments (clock: ArrayLike<number>, at: number, byGap: boolean, from: number, to: number) {
+  let fastest = 0
+  const inset = 1e-9 * Math.max(Math.abs(from), Math.abs(to), 1)
+  for (let k = 0; k < CLOCK_PROBES; k++) {
+    const x = Math.min(Math.max(from + (to - from) * k / (CLOCK_PROBES - 1), from + inset), to - inset)
+    fastest = Math.max(fastest, turnRate(clock, at, byGap, x))
+  }
+  return Math.max(2, Math.ceil((to - from) * fastest / CLOCK_TURN) + 1)
+}
+
+// The table's two runs, above the floor and below it: their ends, whether each is laid, and their moments
+const runFrom = new Float64Array(2)
+const runTo = new Float64Array(2)
+const runOn = [false, false]
+const runCount = new Float64Array(2)
+const holdMerged = new Float64Array(3)
+
+/**
+ * The table of the clock in `clock` from `at` over the moments `from` to `to` of its time, its first row `row`,
+ * into `data` (CLOCK_TABLE.rows rows of CLOCK_TABLE.columns columns of four, the clock's own frame) and what the
+ * card is sent of it into `span` (CLOCK_SPAN): the columns it fills, 0 where the clock is off. Allocates nothing.
+ */
+export function clockTable (clock: ArrayLike<number>, at: number, from: number, to: number, row: number, data: Float32Array, span: Float64Array) {
+  const C = PAIR_CLOCK
+  const S = CLOCK_SPAN
+  span.fill(0)
+  span[S.row] = row
+  span[S.merger] = 1e30
+  if (!clockOn(clock, at) || !(to > from)) return 0
+  const merger = clockMerger(clock, at)
+  const rate = clock[at + C.closing]
+  const F = clock[at + C.floor]
+  span[S.closing] = rate > 0 ? rate : 0
+  span[S.gap] = clock[at + C.gap]
+  span[S.merger] = Number.isFinite(merger) ? merger : 1e30
+  layMerger = merger
+  layClosing = rate
+  // The runs: above the floor to where it is reached, below it on to the merger or the span's end
+  const end = Math.min(to, merger)
+  const floorAt = rate > 0 ? merger - F * F * F * F / rate : -Infinity
+  runOn[0] = from < Math.min(floorAt, end)
+  runOn[1] = Math.max(floorAt, from) < end
+  runFrom[0] = from
+  runTo[0] = Math.min(floorAt, end)
+  runFrom[1] = Math.max(floorAt, from)
+  runTo[1] = end
+  span[S.split] = runOn[0] && runOn[1] ? floorAt : runOn[0] ? 1e30 : -1e30
+  // Each run's moments, from how fast the line and the spins turn over it; above the floor by the gap where that
+  // needs fewer
+  for (let g = 0; g < 2; g++) {
+    runCount[g] = 0
+    runByGap[g] = false
+    if (!runOn[g]) continue
+    runCount[g] = runMoments(clock, at, false, runFrom[g], runTo[g])
+    if (g === 1) continue
+    const gapFrom = -Math.sqrt(Math.sqrt(rate * (merger - runFrom[g])))
+    const gapTo = -Math.sqrt(Math.sqrt(rate * (merger - runTo[g])))
+    const byGap = runMoments(clock, at, true, gapFrom, gapTo)
+    if (byGap < runCount[g]) {
+      runCount[g] = byGap
+      runByGap[g] = true
+      runFrom[g] = gapFrom
+      runTo[g] = gapTo
+    }
+  }
+  // A span longer than the columns: longer steps
+  const room = CLOCK_TABLE.columns - 1
+  if (runCount[0] + runCount[1] > room) {
+    const share = (room - 4) / (runCount[0] + runCount[1])
+    for (let g = 0; g < 2; g++) if (runOn[g]) runCount[g] = Math.max(2, Math.floor(runCount[g] * share))
+  }
+  let column = 0
+  for (let g = 0; g < 2; g++) {
+    if (!runOn[g]) continue
+    const n = runCount[g]
+    const h = (runTo[g] - runFrom[g]) / (n - 1)
+    const inset = 1e-9 * Math.max(Math.abs(runFrom[g]), Math.abs(runTo[g]), 1)
+    span[g === 0 ? S.start : S.startBelow] = runFrom[g]
+    span[g === 0 ? S.per : S.perBelow] = (runByGap[g] ? -1 : 1) / h
+    span[g === 0 ? S.count : S.countBelow] = n
+    for (let i = 0; i < n; i++) {
+      const side = i === 0 ? 1 : i === n - 1 ? -1 : 0
+      clockSample(clock, at, runByGap[g], runFrom[g] + i * h + side * inset, h, side, data, column + i)
+    }
+    column += n
+  }
+  // The hole the two leave: its place from the centre at the reference and its size, its kick, its spin
+  holdMerged.fill(0)
+  if (Number.isFinite(merger)) mergedSpin(clock, at, holdMerged, 0)
+  for (let c = 0; c < 3; c++) {
+    put(data, 0, column, c, clock[at + C.mergedAt + c])
+    put(data, 1, column, c, clock[at + C.kick + c])
+    put(data, 2, column, c, holdMerged[c])
+  }
+  put(data, 0, column, 3, clock[at + C.mergedSize])
+  put(data, 1, column, 3, 0)
+  put(data, 2, column, 3, 0)
+  return column + 1
+}
+
+/**
+ * The five rows of four the card is sent of a table (CLOCK_SPAN), its frame the clock's own, into `out`.
+ */
+export function clockTableRows (span: ArrayLike<number>, out: Float64Array | number[]) {
+  const S = CLOCK_SPAN
+  for (let k = 0; k < 12; k++) out[k] = k % 5 === 0 ? 1 : 0
+  out[3] = span[S.closing]
+  out[7] = span[S.merger]
+  out[11] = span[S.gap]
+  out[12] = span[S.start]
+  out[13] = span[S.per]
+  out[14] = span[S.count]
+  out[15] = span[S.split]
+  out[16] = span[S.startBelow]
+  out[17] = span[S.perBelow]
+  out[18] = span[S.countBelow]
+  out[19] = span[S.row]
   return out
 }
 
@@ -428,204 +737,150 @@ export function clockTurned (clock: ArrayLike<number>, at: number, ax: number, a
   return out
 }
 
-// (1 - (1 - x)^p) / (p x) for the card: its series where x is small, which a float's pow loses there
-function keptGlsl (name: string, p: number) {
-  let coefficient = 1
-  const terms: string[] = []
-  for (let n = 1; n <= 5; n++) {
-    coefficient *= (n - p) / (n + 1)
-    terms.push(coefficient.toExponential(9))
-  }
-  const series = terms.reduceRight((inner, term) => `${term} + x * (${inner})`, '0.0')
-  return `  float ${name} (float x) {
-    return abs(x) < 0.05 ? 1.0 + x * (${series}) : (1.0 - pow(1.0 - x, ${p.toFixed(3)})) / (${p.toFixed(3)} * x);
-  }`
-}
-
-// The clock as the card's functions take it, ten numbers of four (clockRows of blast_echo_moving.ts): Kepler's k,
-// C, the floor and the merger; the gap, P, the lean and psi; S, and 1 where the clock moves the pair as a circle
-// would not (clockOn); m0; the line; each hole's spin; the hole the two leave, its spin and size; its place from the
-// centre; its kick. Plain vectors and no struct, which the laws' reader of GLSL does not read (glsl_run.mjs)
-export const CLOCK_NAMES = ['Law', 'Rates', 'Total', 'Base', 'Line', 'First', 'Second', 'Merged', 'MergedAt', 'Kick'] as const
-/** The clock's ten parameters of a GLSL function, by `prefix`, and the same names as its arguments. */
+// The clock as the card's functions take it, five rows of four (clockTableRows; CLOCK_SPAN): the rows of the turn from
+// the table's frame to the reader's, with C, the merger and the gap; the run above the floor and the run below.
+// Plain vectors and no struct, which the laws' reader of GLSL does not read (glsl_run.mjs)
+export const CLOCK_NAMES = ['X', 'Y', 'Z', 'A', 'B'] as const
+/** The clock's five parameters of a GLSL function, by `prefix`, and the same names as its arguments. */
 export const clockParams = (prefix = 'clock', out = '') => CLOCK_NAMES.map(name => `${out}vec4 ${prefix}${name}`).join(', ')
 export const clockArgs = (prefix = 'clock') => CLOCK_NAMES.map(name => `${prefix}${name}`).join(', ')
 const CLOCK_PARAMS = clockParams()
-const CLOCK_ARGS = clockArgs()
+const CLOCK_WIDTH = CLOCK_TABLE.columns.toFixed(1)
+const CLOCK_HEIGHT = (CLOCK_TABLE.rows * CLOCK_TABLE.tables).toFixed(1)
 
-export const PAIR_CLOCK_GLSL = `${keptGlsl('clockKept8', 0.125)}
+/** Whether a clock the card is sent moves the pair as a circle would not (clockOn): it has a table or a merger. */
+export const CLOCK_ON_GLSL = (prefix = 'clock') => `(${prefix}A.z + ${prefix}B.z > 0.0 || ${prefix}Y.w < 1.0e29)`
 
-${keptGlsl('clockKept58', 0.625)}
+export const PAIR_CLOCK_GLSL = `  uniform sampler2D u_clockTable;
 
-  // |J| at a gap whose root is s, S along m0 "along"
-  float clockMomentum (${CLOCK_PARAMS}, float s, float along) {
-    return sqrt(max(clockRates.z * clockRates.z * s * s + 2.0 * clockRates.z * s * along + dot(clockTotal.xyz, clockTotal.xyz), 0.0));
+  // A texel of the clock's table, by its column and its row
+  vec4 clockRead (float column, float row) {
+    return texture2D(u_clockTable, vec2((column + 0.5) / ${CLOCK_WIDTH}, (row + 0.5) / ${CLOCK_HEIGHT}));
   }
 
-  // clockSwept of pair_clock.ts for both turns in one pass: how far the orbit ("phase") and its plane ("psi") have
-  // turned between two moments before the merger
-  void clockTurns (${CLOCK_PARAMS}, float from, float to, out float phase, out float psi) {
-    phase = 0.0;
-    psi = 0.0;
-    float sign = to > from ? 1.0 : -1.0;
-    float lo = min(from, to);
-    float hi = max(from, to);
-    float rate = clockLaw.y;
-    float F = clockLaw.z;
-    float along = dot(clockBase.xyz, clockTotal.xyz);
-    float merger = clockMerged.w > 0.0 ? clockLaw.w : 1.0e30;
-    // Above the floor until the gap's fourth power falls to F's; at the gap with no closing
-    float floorAt = rate > 0.0 ? merger - F * F * F * F / rate : -1.0e30;
-    float top = min(hi, floorAt);
-    if (lo < top) {
-      float start = rate * (merger - lo);
-      float span = top - lo;
-      float x = rate * span / start;
-      float a = sqrt(sqrt(start));
-      phase += clockLaw.x / (a * sqrt(a)) * span * clockKept58(x);
-      float s0 = sqrt(a);
-      float width = s0 * x / 8.0 * clockKept8(x);
-      float sum = 0.0;
-      for (int node = 0; node < 5; node++) {
-        float t = node == 0 ? ${-0.906179845938664} : node == 1 ? ${-0.5384693101056831} : node == 2 ? 0.0 : node == 3 ? ${0.5384693101056831} : ${0.906179845938664};
-        float s = s0 - 0.5 * width + t * 0.5 * width;
-        sum += (node == 0 || node == 4 ? ${0.2369268850561891} : node == 2 ? ${0.5688888888888889} : ${0.4786286704993665}) * s * clockMomentum(${CLOCK_ARGS}, s, along);
-      }
-      psi += clockRates.y * s0 * span / start * clockKept8(x) * sum / 2.0;
-    }
-    float held = rate > 0.0 ? F : max(clockRates.x, F);
-    float level = hi - max(lo, floorAt);
-    if (level > 0.0) {
-      phase += clockLaw.x / (held * sqrt(held)) * level;
-      psi += clockRates.y * clockMomentum(${CLOCK_ARGS}, sqrt(held), along) / (held * held * held) * level;
-    }
-    phase *= sign;
-    psi *= sign;
+  // A vector of the table's frame in the reader's
+  vec3 clockFrame (${CLOCK_PARAMS}, vec3 x) {
+    return vec3(dot(clockX.xyz, x), dot(clockY.xyz, x), dot(clockZ.xyz, x));
   }
 
-  // clockHoles of pair_clock.ts: the pair the clock holds "tau" after its reference, its centre "centre" and the
-  // holes' sizes before they merge "masses": each hole's place, velocity, acceleration, that one's rate and spin,
-  // and their sizes (the second's 0 once the two are one)
+  // clockHoles of pair_clock.ts read from the clock's table (clockTable): the pair the clock holds "tau" after its
+  // reference, its centre "centre" and the holes' sizes before they merge "masses": each hole's place, velocity,
+  // acceleration, that one's rate and spin, and their sizes (the second's 0 once the two are one). The line and
+  // the spins by Hermite's quintic between the two moments of the run "tau" falls in, held at a run's ends outside
+  // it; the gap the closed form's
   void clockHoles (${CLOCK_PARAMS}, vec3 centre, vec2 masses, float tau, out vec3 p1, out vec3 p2, out vec3 v1, out vec3 v2, out vec3 w1,
     out vec3 w2, out vec3 j1, out vec3 j2, out vec3 s1, out vec3 s2, out vec2 sizes) {
-    float merger = clockMerged.w > 0.0 ? clockLaw.w : 1.0e30;
-    // How far the orbit and its plane have turned since the clock's own moment, the reference or the merger, up to
-    // this one or the merger
-    float phase;
-    float psi;
-    clockTurns(${CLOCK_ARGS}, min(0.0, merger), min(tau, merger), phase, psi);
-    psi += clockRates.w;
-    if (tau >= merger) {
-      p1 = centre + clockMergedAt.xyz + clockKick.xyz * tau;
+    float merger = clockY.w;
+    float count = clockA.z + clockB.z;
+    float row = clockB.w;
+    if (tau >= merger || count < 2.0) {
+      // One hole, of the mass and spin the two leave, carried by the kick
+      vec4 left = clockRead(count, row);
+      vec3 kick = clockRead(count, row + 1.0).xyz;
+      p1 = centre + clockFrame(${clockArgs()}, left.xyz + kick * tau);
       p2 = p1;
-      v1 = clockKick.xyz;
-      v2 = clockKick.xyz;
+      v1 = clockFrame(${clockArgs()}, kick);
+      v2 = v1;
       w1 = vec3(0.0);
       w2 = vec3(0.0);
       j1 = vec3(0.0);
       j2 = vec3(0.0);
-      vec3 J = clockRates.z * sqrt(clockLaw.z) * clockBase.xyz + clockTotal.xyz;
-      s1 = turnAbout(clockMerged.xyz, normalize(J), psi);
+      s1 = clockFrame(${clockArgs()}, clockRead(count, row + 2.0).xyz);
       s2 = vec3(0.0);
-      sizes = vec2(clockMerged.w, 0.0);
+      sizes = vec2(left.w, 0.0);
       return;
     }
-    float rate = clockLaw.y;
-    float F = clockLaw.z;
-    // The gap and its rates; the orbit's rate and its rates
-    float a = clockRates.x;
+    // The gap and its rates: Peters' closing, or the gap held
+    float a = clockZ.w;
     float da = 0.0;
     float dda = 0.0;
     float ddda = 0.0;
-    if (rate > 0.0) {
-      float left = merger - tau;
-      a = sqrt(sqrt(rate * left));
-      da = -a / (4.0 * left);
-      dda = -3.0 * a / (16.0 * left * left);
-      ddda = -21.0 * a / (64.0 * left * left * left);
+    if (clockX.w > 0.0) {
+      float later = merger - tau;
+      a = sqrt(sqrt(clockX.w * later));
+      da = -a / (4.0 * later);
+      dda = -3.0 * a / (16.0 * later * later);
+      ddda = -21.0 * a / (64.0 * later * later * later);
     }
-    bool above = rate > 0.0 && a > F;
-    float held = max(a, F);
-    float omega = clockLaw.x / (held * sqrt(held));
-    float dOmega = above ? -1.5 * omega * da / a : 0.0;
-    float ddOmega = above ? -1.5 * (dOmega * da + omega * dda - omega * da * da / a) / a : 0.0;
-    // L along m0 and its rates; J's length, its direction and their rates
-    float P = clockRates.y;
-    float lean = clockRates.z;
-    float root = sqrt(held);
-    float L1 = above ? lean * da / (2.0 * root) : 0.0;
-    float L2 = above ? lean * (dda / (2.0 * root) - da * da / (4.0 * a * root)) : 0.0;
-    float L3 = above ? lean * (ddda / (2.0 * root) - 3.0 * da * dda / (4.0 * a * root) + 3.0 * da * da * da / (8.0 * a * a * root)) : 0.0;
-    vec3 B = clockBase.xyz;
-    vec3 J0 = lean * root * B + clockTotal.xyz;
-    float n = length(J0);
-    J0 /= n;
-    float q0 = dot(J0, B);
-    float n1 = L1 * q0;
-    vec3 J1 = (L1 * B - J0 * n1) / n;
-    float q1 = dot(J1, B);
-    float n2 = L1 * q1 + L2 * q0;
-    vec3 J2 = (L2 * B - 2.0 * J1 * n1 - J0 * n2) / n;
-    float q2 = dot(J2, B);
-    float n3 = L1 * q2 + 2.0 * L2 * q1 + L3 * q0;
-    vec3 J3 = (L3 * B - 3.0 * J2 * n1 - 3.0 * J1 * n2 - J0 * n3) / n;
-    float q3 = dot(J3, B);
-    float a3 = held * held * held;
-    float psi1 = P * n / a3;
-    float psi2 = above ? P * (n1 - 3.0 * n * da / a) / a3 : 0.0;
-    float psi3 = above ? P * (n2 - 6.0 * n1 * da / a - 3.0 * n * dda / a + 12.0 * n * da * da / (a * a)) / a3 : 0.0;
-    // m and its rates
-    float co = cos(psi);
-    float si = sin(psi);
-    float c1 = -si * psi1;
-    float c2 = -co * psi1 * psi1 - si * psi2;
-    float c3 = si * psi1 * psi1 * psi1 - 3.0 * co * psi1 * psi2 - si * psi3;
-    float sn1 = co * psi1;
-    float sn2 = -si * psi1 * psi1 + co * psi2;
-    float sn3 = -co * psi1 * psi1 * psi1 - 3.0 * si * psi1 * psi2 + co * psi3;
-    float g0 = q0 * (1.0 - co);
-    float g1 = q1 * (1.0 - co) - q0 * c1;
-    float g2 = q2 * (1.0 - co) - 2.0 * q1 * c1 - q0 * c2;
-    float g3 = q3 * (1.0 - co) - 3.0 * q2 * c1 - 3.0 * q1 * c2 - q0 * c3;
-    vec3 x0 = cross(J0, B);
-    vec3 x1 = cross(J1, B);
-    vec3 x2 = cross(J2, B);
-    vec3 x3 = cross(J3, B);
-    vec3 m0 = B * co + x0 * si + J0 * g0;
-    vec3 m1 = B * c1 + x0 * sn1 + x1 * si + J0 * g1 + J1 * g0;
-    vec3 m2 = B * c2 + x0 * sn2 + 2.0 * x1 * sn1 + x2 * si + J0 * g2 + 2.0 * J1 * g1 + J2 * g0;
-    vec3 m3 = B * c3 + x0 * sn3 + 3.0 * x1 * sn2 + 3.0 * x2 * sn1 + x3 * si + J0 * g3 + 3.0 * J1 * g2 + 3.0 * J2 * g1 + J3 * g0;
-    // The shortest turn onto m and its own turn, with their rates; Omega and its rates
-    vec3 K0 = cross(B, m0);
-    vec3 K1 = cross(B, m1);
-    float meet = 1.0 / max(1.0 + dot(B, m0), 0.000001);
-    float bm1 = dot(B, m1);
-    float twist = -dot(K0, m1) * meet;
-    float turning = dot(K0, m2) + twist * bm1;
-    float twist1 = -turning * meet;
-    float twist2 = meet * meet * bm1 * turning - meet * (dot(K1, m2) + dot(K0, m3) + twist1 * bm1 + twist * dot(B, m2));
-    vec3 om0 = omega * m0 + cross(m0, m1) + twist * m0;
-    vec3 om1 = dOmega * m0 + omega * m1 + cross(m0, m2) + twist1 * m0 + twist * m1;
-    vec3 om2 = ddOmega * m0 + 2.0 * dOmega * m1 + omega * m2 + cross(m1, m2) + cross(m0, m3) + twist2 * m0 + 2.0 * twist1 * m1 + twist * m2;
-    // The line and its rates
-    vec3 e = turnAbout(clockLine.xyz, B, phase);
-    vec3 u0 = dot(B, m0) * e + cross(K0, e) + K0 * (dot(K0, e) * meet);
-    vec3 u1 = cross(om0, u0);
-    vec3 u2 = cross(om1, u0) + cross(om0, u1);
-    vec3 u3 = cross(om2, u0) + 2.0 * cross(om1, u1) + cross(om0, u2);
+    // The run and the two columns round "tau", and where between them it falls: by the moment, or above the floor
+    // by -a where its steps are sent below 0
+    bool above = tau < clockA.w;
+    bool byGap = above && clockA.y < 0.0;
+    float start = above ? clockA.x : clockB.x;
+    float per = abs(above ? clockA.y : clockB.y);
+    float n = above ? clockA.z : clockB.z;
+    float x = clamp(((byGap ? -a : tau) - start) * per, 0.0, n - 1.0);
+    float i = min(floor(x), n - 2.0);
+    float f = x - i;
+    float c0 = (above ? 0.0 : clockA.z) + i;
+    float c1 = c0 + 1.0;
+    // Hermite's quintic on 0 to 1: the weights of the first moment's value, rate and second rate, the second's
+    // second rate, rate and value
+    float f2 = f * f;
+    float f3 = f2 * f;
+    float f4 = f3 * f;
+    float f5 = f4 * f;
+    float q0 = 1.0 - 10.0 * f3 + 15.0 * f4 - 6.0 * f5;
+    float q1 = f - 6.0 * f3 + 8.0 * f4 - 3.0 * f5;
+    float q2 = 0.5 * (f2 - 3.0 * f3 + 3.0 * f4 - f5);
+    float q3 = 0.5 * (f3 - 2.0 * f4 + f5);
+    float q4 = -4.0 * f3 + 7.0 * f4 - 3.0 * f5;
+    float q5 = 10.0 * f3 - 15.0 * f4 + 6.0 * f5;
+    vec4 a0 = clockRead(c0, row);
+    vec4 a1 = clockRead(c0, row + 1.0);
+    vec4 a2 = clockRead(c0, row + 2.0);
+    vec4 a3 = clockRead(c0, row + 3.0);
+    vec4 a4 = clockRead(c0, row + 4.0);
+    vec4 a5 = clockRead(c0, row + 5.0);
+    vec4 a6 = clockRead(c0, row + 6.0);
+    vec4 a7 = clockRead(c0, row + 7.0);
+    vec4 a8 = clockRead(c0, row + 8.0);
+    vec4 b0 = clockRead(c1, row);
+    vec4 b1 = clockRead(c1, row + 1.0);
+    vec4 b2 = clockRead(c1, row + 2.0);
+    vec4 b3 = clockRead(c1, row + 3.0);
+    vec4 b4 = clockRead(c1, row + 4.0);
+    vec4 b5 = clockRead(c1, row + 5.0);
+    vec4 b6 = clockRead(c1, row + 6.0);
+    vec4 b7 = clockRead(c1, row + 7.0);
+    vec4 b8 = clockRead(c1, row + 8.0);
+    // The line and its three rates, each from itself and its next two, the step taken out
+    vec3 u0 = q0 * a0.xyz + q1 * a1.xyz + q2 * a2.xyz + q3 * b2.xyz + q4 * b1.xyz + q5 * b0.xyz;
+    vec3 u1 = (q0 * a1.xyz + q1 * a2.xyz + q2 * a3.xyz + q3 * b3.xyz + q4 * b2.xyz + q5 * b1.xyz) * per;
+    vec3 u2 = (q0 * a2.xyz + q1 * a3.xyz + q2 * a4.xyz + q3 * b4.xyz + q4 * b3.xyz + q5 * b2.xyz) * (per * per);
+    vec3 u3 = (q0 * a3.xyz + q1 * a4.xyz + q2 * a5.xyz + q3 * b5.xyz + q4 * b4.xyz + q5 * b3.xyz) * (per * per * per);
+    // Each spin from itself and its two rates
+    vec3 one = q0 * vec3(a0.w, a1.w, a2.w) + q1 * a6.xyz + q2 * a7.xyz + q3 * b7.xyz + q4 * b6.xyz + q5 * vec3(b0.w, b1.w, b2.w);
+    vec3 two = q0 * vec3(a3.w, a4.w, a5.w) + q1 * vec3(a6.w, a7.w, a8.w) + q2 * a8.xyz + q3 * b8.xyz + q4 * vec3(b6.w, b7.w, b8.w) +
+      q5 * vec3(b3.w, b4.w, b5.w);
+    // The line's rates by the moment from those by its run's x, -a or the moment itself: x's rates, and the chain
+    // rule. Written with no branch: a branch rewriting the rates compiled the sheet table's program 7 times as long
+    // (11.12.2026)
+    float x1 = byGap ? -da : 1.0;
+    float x2 = byGap ? -dda : 0.0;
+    float x3 = byGap ? -ddda : 0.0;
+    vec3 r1 = u1;
+    vec3 r2 = u2;
+    u1 = x1 * r1;
+    u2 = x1 * x1 * r2 + x2 * r1;
+    u3 = x1 * x1 * x1 * u3 + 3.0 * x1 * x2 * r2 + x3 * r1;
+    vec3 d0 = clockFrame(${clockArgs()}, a * u0);
+    vec3 d1 = clockFrame(${clockArgs()}, da * u0 + a * u1);
+    vec3 d2 = clockFrame(${clockArgs()}, dda * u0 + 2.0 * da * u1 + a * u2);
+    vec3 d3 = clockFrame(${clockArgs()}, ddda * u0 + 3.0 * dda * u1 + 3.0 * da * u2 + a * u3);
     // Each hole along it by its share of the mass
     float share1 = -masses.y / (masses.x + masses.y);
     float share2 = masses.x / (masses.x + masses.y);
-    p1 = centre + share1 * a * u0;
-    p2 = centre + share2 * a * u0;
-    v1 = share1 * (da * u0 + a * u1);
-    v2 = share2 * (da * u0 + a * u1);
-    w1 = share1 * (dda * u0 + 2.0 * da * u1 + a * u2);
-    w2 = share2 * (dda * u0 + 2.0 * da * u1 + a * u2);
-    j1 = share1 * (ddda * u0 + 3.0 * dda * u1 + 3.0 * da * u2 + a * u3);
-    j2 = share2 * (ddda * u0 + 3.0 * dda * u1 + 3.0 * da * u2 + a * u3);
-    s1 = turnAbout(clockFirst.xyz, J0, psi);
-    s2 = turnAbout(clockSecond.xyz, J0, psi);
+    p1 = centre + share1 * d0;
+    p2 = centre + share2 * d0;
+    v1 = share1 * d1;
+    v2 = share2 * d1;
+    w1 = share1 * d2;
+    w2 = share2 * d2;
+    j1 = share1 * d3;
+    j2 = share2 * d3;
+    s1 = clockFrame(${clockArgs()}, one);
+    s2 = clockFrame(${clockArgs()}, two);
     sizes = masses;
   }`
 
