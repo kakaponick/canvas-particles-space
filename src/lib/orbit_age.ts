@@ -86,10 +86,10 @@ let span = 0
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.orbitShare > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
-  // A second hole, the gas and the jets' field each move it by a law the step alone holds, and so does a spin
-  // off nature's knobs; at them Kerr's integrals place it (E13e)
+  // A second hole, the gas, the jets' field and a growing space (the growth's push and carry, E40) each move it by a
+  // law the step alone holds, and so does a spin off nature's knobs; at them Kerr's integrals place it (E13e)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0) return ORBIT_WHOLE
+  if (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
   if (spinning && !kerrExact(step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
     step.relativity, step.farClock, step.captureRadius, step.jetLength, step.orbitRadius, step.orbitSpread, step.orbitThick,
@@ -1127,10 +1127,10 @@ let sheetSpanWas = 0
  */
 export function sheetKind (step: StepSettings, work = Infinity) {
   if (!(step.ride > 0) || !(step.holeRadius > 0) || !(step.gravityStrength > 0)) return ORBIT_NONE
-  // A second hole's pull moves it too; round a spin's part along its normal, Kerr's law at nature's knobs alone
-  // has the integrals that place it (E13e)
+  // A second hole's pull moves it too, and a growing space's push (E40); round a spin's part along its normal,
+  // Kerr's law at nature's knobs alone has the integrals that place it (E13e)
   const spin = sheetSpinOf(step)
-  if (step.companionRadius > 0 || (spin !== 0 && !kerrExact(step))) return ORBIT_WHOLE
+  if (step.companionRadius > 0 || step.holeLift > 0 || (spin !== 0 && !kerrExact(step))) return ORBIT_WHOLE
   const now = [step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light, step.relativity, step.farClock,
     step.sheet.throat, step.sheet.star, step.sheetReach, step.sheetLastOrbit, step.sheetOrbit, step.orbitScatter, step.orbitSense,
     step.ride, step.viscosity, edgePull(step), spin, step.frameDrag, step.dragFalloff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

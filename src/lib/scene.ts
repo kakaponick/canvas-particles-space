@@ -47,7 +47,7 @@ import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, LAST_ORBIT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, grownRoom, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, grownRoom, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -1655,6 +1655,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.holeLift = turnaroundLift(mainGrowth)
     settings.holeGrownHorizon = mainGrowth > 0 ? grownHorizon(mainGrowth) : 0
     settings.holeGrownRoom = mainGrowth > 0 ? grownRoom(mainGrowth) : 0
+    settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
+    settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
+    // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
+    const starPush = mainGrowth > 0 ? (mainGrowth / stepMass(massShare)) ** 2 : 0
     settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
     settings.holeRadius = horizon
     settings.captureRadius = horizon * mainTaken / SHADOW_RADII
@@ -2304,7 +2308,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
         shadowRadius, mainTaken * holeGrowth, massShare * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
-        state.gravityFarClock, state.gravityRedshift, starSecond, settings.holeLift
+        state.gravityFarClock, state.gravityRedshift, starSecond, settings.holeLift, starPush
       )
       // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {

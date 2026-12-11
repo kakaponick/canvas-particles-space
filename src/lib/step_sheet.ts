@@ -207,8 +207,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         at = centre + swept.xy;
         speed = turnAbout(vec3(speed, 0.0), axis, angle).xy;
       }
-      // What the holes do to it where it stands: a hole that does not spin pulls by Schwarzschild's term,
-      // the same at both kicks; one that spins by Kerr's, with the constants the piece opened with, which closes
+      // What the holes do to it where it stands: a hole that does not spin pulls by Schwarzschild's term, and in a
+      // growing space the growth pushes out by H^2 r (E40), the same at both kicks; one that spins by Kerr's, with the constants the piece opened with, which closes
       // it, and with it the push its turning space gives what goes round with the turn or against it
       vec2 force = vec2(0.0);
       vec2 closeForce = vec2(0.0);
@@ -223,7 +223,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         near = min(near, length(from));
         room = min(room, spun == 0.0 ? length(from) : max(length(from) - mass / SHADOW_RADII * kerrHorizon(abs(spun)), SHEET_ROOM * length(from)));
         if (spun == 0.0) {
-          force += holePull(from, speed, mass, light);
+          force += holePull(from, speed, mass, light) + (s_holeLift > 0.0 ? s_expansion * s_expansion : 0.0) * from;
         } else if (opened) {
           float away = max(length(from), 0.000001);
           closeForce += spunPull(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass / SHADOW_RADII, dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;

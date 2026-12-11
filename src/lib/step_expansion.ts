@@ -24,6 +24,44 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     return wellOf(length(from), shadow, lift);
   }
 
+  // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
+  // speed beside the hole and the growth pushes it out by H^2 r (stepSpace), where space's carry and Hubble's drag
+  // are the flat space's beyond. Which frame a record's kept speed is in rides the sign of its alpha (drift.w): below
+  // 0 the hole's, -1 - alpha. The alpha itself
+  float alphaOf (float w) {
+    return w < 0.0 ? -1.0 - w : w;
+  }
+
+  // A kept speed "u" handed over between the two frames, "toStill" into the hole's, at "from" the hole whose shadow
+  // is "shadow" across, its well's "lift", where space carries a place "carry" a 60 Hz frame, with light's speed
+  // "light" (the same unit). Both move a body by the scene's one clock, at the pace its speed and Far Clock give
+  // (ownClock, energySq: the far clock's share f of the well over the energy), so the hand-over keeps the move by
+  // that clock: the carry joins it into the hole's frame and is left out of it into the growth's, and the speed
+  // kept is k times the move that gives it at the pace there: k (1 - f) + f k F / sqrt(k^2 A + F) = 1, F the well
+  // and A the move's square as the energy reads it. That rises in k and bends down, so Newton's steps close on it,
+  // from the root at f = 1, sqrt(F / (F^2 - A)), past which it never stands (a move at light's pace there or past
+  // it, which has none, is held at A = 0.9999 F^2). A body a frame's step carried across
+  // the turnaround radius has been moved at the pace its place gives, which the hand-over reads on both sides
+  vec3 handOver (vec3 u, vec3 from, vec3 carry, float shadow, float lift, float light, bool toStill) {
+    float dist = max(length(from), 0.000001);
+    vec3 n = from / dist;
+    float well = max(wellOf(dist, shadow, lift), 0.000001);
+    float top = wellTop(dist, shadow, lift);
+    vec3 v = u / light;
+    float along = dot(v, n);
+    float clock = well / sqrt(along * along / top + well * (1.0 + dot(v, v) - along * along));
+    vec3 move = v * mix(1.0, clock, s_farClock) + (toStill ? carry : -carry) / light;
+    along = dot(move, n);
+    float square = along * along / top + well * (dot(move, move) - along * along);
+    float most = sqrt(well / max(well * well - square, 0.0001 * well * well));
+    float k = mix(1.0, most, s_farClock);
+    for (int round = 0; round < 6; round++) {
+      float root = sqrt(k * k * square + well);
+      k = min(k - (k * (1.0 - s_farClock) + s_farClock * k * well / root - 1.0) / (1.0 - s_farClock + s_farClock * well * well / (root * root * root)), most);
+    }
+    return move * light * k;
+  }
+
   // Hubble's drag: as space grows a body's own momentum against it falls as 1 / a, a the share every distance
   // grew by, e^(Expansion t). The speed the step keeps is by the body's own clock, u = gamma v, its momentum
   // over its mass, so that speed beside its flight falls as e^-(Expansion t) whole, at any speed: taken into

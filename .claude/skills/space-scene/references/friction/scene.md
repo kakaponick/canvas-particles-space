@@ -2,32 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
-### Which frame a quantity of the step is in under Expansion (2026-12-11)
-- Wanted / got: E32, Kottler's g_tt in the climb, the far clock and the capture; the well put in all three
-  holds the capture's light, but the step's fall from 2 r_s missed Kottler's geodesic by 3 frames at Expansion 5,
-  and the first hours went to finding which frame each number is in: the carry and Hubble's drag are flat space's
-  (de Sitter's push, comoving), a body's kept speed is beside the carry, while its climb and clock are taken as a
-  body's at rest beside the hole, Kottler's static frame, whose space parts from flat space along the radius.
-- Cause: nothing said it; the step's comments named each law by its own frame alone (docs/scene/flight.md says it
-  now).
-- Missing: E40 of `docs/physics_plan.md`, the body's speed kept in the hole's static frame within its turnaround
-  radius, so the step's numbers near a hole are in one frame.
-- Where: `docs/scene/flight.md`, "Each number is in its frame" (the habit: a law that crosses Expansion near a
-  hole is checked against a scratch model of the fall in Kottler's static frame before the step changes);
-  `step_expansion.ts`.
-
-### A carry that dies at a horizon slower than the fall does (2026-12-11)
-- Wanted / got: E14, a horizon taking a body at 1.001 of its radius; under Expansion a body the far camera's
-  clock had slowed was carried out as fast as it fell and stood above the horizon, lit, for good (19 of 1 500
-  first particles at Expansion 1). Slowed as the place's clock is, sqrt(1 - r_s / R), the carry still beat the
-  fall, which dies as 1 - r_s / R, on the side of a hole off the field's middle.
-- Cause: a displacement laid on a body each frame is no motion of its own, and nothing bounds it by light's
-  pace along the radius unless its law does.
-- Missing: Expansion as a speed and a pull of the body's own (a geodesic of a mass in a growing space), which
-  the far clock would slow with the rest: E40 of `docs/physics_plan.md` (E32 settled the horizon's part).
-- Where: `expanded` and `shellPace` in `src/lib/step_expansion.ts` (the habit: whatever moves a body near a
-  horizon is slowed as light is along the radius); `scripts/laws/birth.mjs`, "No body stands above a horizon".
-
 ### A spin along the line of flight read with exact zeros (2026-12-11)
 - Wanted / got: E22, the stream's own state round a spin whose axis is the line of flight; at Spin Tilt 180 the
   step held Spin Up 1.1e-16 and the swirl's y -1.4e-16, and a test of exact zeros refused the scene.

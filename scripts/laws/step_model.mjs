@@ -103,6 +103,7 @@ function sheetNumber (m, name) {
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
   const { SHADOW_RADII } = m.units
   const { FIELD_STEPS, fieldRoom, pieceSpan } = m.step_laws
+  const { handOver } = m.base_speed
   const { RESPAWN_TRIES } = m.step_birth
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // matter in orbit and the flight's matter round one hole by the step's spinning branch (stepOrbitKerr, and
@@ -247,6 +248,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { NEAREST_BIRTH } = m.step_birth
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
+  const handed = new Float64Array(3)
   // The column's farthest place from the hole, past which what goes away leaves
   const edgeSq = (Math.hypot(hole[0], hole[1]) + spawnRadius) ** 2 + Math.max(hole[2], farZ - hole[2]) ** 2
 
@@ -270,7 +272,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       along = (ux * ox + uy * oy + uz * oz) / Math.max(dist, 1e-6)
       aroundSq = Math.max(ux * ux + uy * uy + uz * uz - along * along, 0)
     }
-    return lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
+    // Within a growing space's turnaround radius the radial term over g_tt's top (wellTop, E40)
+    const turn = m.units.PHOTON_SPHERE + lift
+    const top = lift > 0 && SHADOW_RADII * dist < turn * shadow ? lift / turn : 1
+    return lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along / top, 1e-6))
   }
   // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): each hole's that pulls the
   // piece (`by`, a flag to a hole), taken no nearer than the sphere that takes what reaches it, and the speed's
@@ -708,17 +713,33 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let fromY = y
     let fromZ = z
     // Expansion carries it and drags its speed beside its flight before the loop (expand of step_laws.ts), whose
-    // first round asks whether that carry crossed a horizon
+    // first round asks whether that carry crossed a horizon: at the pace of light along each hole's radius there
+    // (shellPace), Far Clock's share of it, the holes where the frame stands them
     let carriedOut = false
-    if (expansion !== 0 && !orbiting) {
-      // at the pace of light along each hole's radius there (shellPace), Far Clock's share of it, the holes where the frame
-      // stands them
-      let pace = 1
-      for (const [k, h] of (hasHole ? holes : []).entries()) {
-        const at = k === 0 ? hole : second
-        pace *= wellOf(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
-      }
-      const grow = Math.exp(expansion * scale * (1 - step.farClock + pace * step.farClock))
+    let pace = 1
+    for (const [k, h] of (hasHole && expansion !== 0 ? holes : []).entries()) {
+      const at = k === 0 ? hole : second
+      pace *= wellOf(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
+    }
+    const shells = 1 - step.farClock + pace * step.farClock
+    // Within a lone still hole's turnaround radius its static frame holds what keeps its speed (stepSpace, E40):
+    // no carry, the growth's push H^2 r, the speed handed over as it crosses, the frame on alpha's sign
+    const lift = holes[0].lift
+    const still = lift > 0 && step.gravityStrength > 0 && inertial && Math.hypot(x - hole[0], y - hole[1], z - hole[2]) < (m.units.PHOTON_SPHERE + lift) * heavy / SHADOW_RADII
+    const pushed = still ? expansion * expansion : 0
+    if (lift > 0 && inertial && still !== (records[o + 7] < 0)) {
+      const rs = heavy / SHADOW_RADII
+      handOver([kx / light, ky / light, kz / light], [(x - hole[0]) / rs, (y - hole[1]) / rs, (z - hole[2]) / rs],
+        [expansion * shells * x / light, expansion * shells * y / light, expansion * shells * (z - step.holeDepth) / light],
+        lift, step.farClock, still, handed)
+      kx = handed[0] * light
+      ky = handed[1] * light
+      kz = handed[2] * light
+      const alpha = records[o + 7] < 0 ? -1 - records[o + 7] : records[o + 7]
+      records[o + 7] = still ? -1 - alpha : alpha
+    }
+    if (expansion !== 0 && !still && (!orbiting || lift > 0)) {
+      const grow = Math.exp(expansion * scale * shells)
       x *= grow
       y *= grow
       z = step.holeDepth + (z - step.holeDepth) * grow
@@ -731,8 +752,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         kz = dragged[2]
       }
       const side = z > farZ || x * x + y * y > (EXPANSE_SIDE * spawnRadius) ** 2
-      if (expansion > 0) carriedOut = side
-      else carriedOut = x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0)
+      if (expansion > 0) carriedOut = side && !orbiting
+      else carriedOut = !orbiting && (x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0))
     }
     // No piece is open before the first: its closing kick leaves the speed as it is
     let closeSpan = -1
@@ -853,9 +874,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           }
           continue
         }
-        fx -= ox * pull
-        fy -= oy * pull
-        fz -= oz * pull
+        fx -= ox * (pull - pushed)
+        fy -= oy * (pull - pushed)
+        fz -= oz * (pull - pushed)
       }
       // What is no pull of a spinning hole is counted in s, per its own time
       rate *= sPace
@@ -1222,8 +1243,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       return drawn(word)
     }
     let bornZ = flight < 0 ? Math.max(chance() * -flight * 6, 1) : farZ
+    const endZ = bornZ
     if (expansion !== 0) bornZ = NEAREST_BIRTH + (farZ - NEAREST_BIRTH) * chance()
-    const deep = bornZ - centre[2]
+    // Within a still hole's turnaround radius space carries nothing (E40): one drawn there comes from the far end
+    const turn = expansion !== 0 && holes[0].lift > 0 && step.gravityStrength > 0 ? (m.units.PHOTON_SPHERE + holes[0].lift) * heavy / SHADOW_RADII : 0
+    let deep = bornZ - centre[2]
     let ax = 0
     let ay = 0
     let placed = false
@@ -1232,6 +1256,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const r = spawnRadius * Math.sqrt(chance())
       ax = Math.cos(angle) * r
       ay = Math.sin(angle) * r
+      if (turn > 0 && Math.hypot(ax - hole[0], ay - hole[1], bornZ - hole[2]) < turn) {
+        bornZ = endZ
+        deep = bornZ - centre[2]
+      }
       if (how < 2 || (ax - centre[0]) ** 2 + (ay - centre[1]) ** 2 + deep * deep >= capture * capture) {
         placed = true
         break
@@ -1320,7 +1348,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     records[o + 4] = rx * speed + step.holeVelX
     records[o + 5] = ry * speed + step.holeVelY
     records[o + 6] = rz * speed + step.holeVelZ
-    records[o + 7] = alpha
+    // Its speed is beside the hole: in a growing space kept so, in the hole's static frame (E40)
+    records[o + 7] = step.holeLift > 0 ? -1 - alpha : alpha
   }
 
   // Matter on the sheet (stepSheet and sheetFall of step_sheet.ts) round one hole that does not spin: its place
@@ -1483,8 +1512,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const r = Math.max(Math.hypot(x, y), 1e-6)
       const momentum = x * vy - y * vx
       const pull = sheetPull(r) * (step.relativity <= 0 || sheetLight <= 0 ? 1 : 1 + 3 * step.relativity * momentum * momentum / Math.max(sheetLight * sheetLight * r * r, 1e-6)) / r
-      const fx = -x * pull
-      const fy = -y * pull
+      // and in a growing space the growth's push, H^2 r, a 60 Hz frame (stepSheet, E40)
+      const sheetPush = step.holeLift > 0 ? expansion * expansion : 0
+      const fx = -x * (pull - sheetPush)
+      const fy = -y * (pull - sheetPush)
       vx += fx * closing
       vy += fy * closing
       if (left <= 0) break

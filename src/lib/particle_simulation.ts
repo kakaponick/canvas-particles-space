@@ -247,6 +247,11 @@ export interface StepSettings {
   holeLift: number
   holeGrownHorizon: number
   holeGrownRoom: number
+  // Its static frame's (E40): the turnaround radius in its Schwarzschild radii (0 with no growth), and how much
+  // longer Kottler's static space is along the radius within it, over the root squared: the radius over the lift
+  // (1 with no growth), so the step's energy multiplies by it and divides by nothing
+  holeTurn: number
+  holeStretch: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
@@ -1241,6 +1246,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeLift: 0,
     holeGrownHorizon: 0,
     holeGrownRoom: 0,
+    holeTurn: 0,
+    holeStretch: 1,
     farRedshift: 0,
     jet: createJetStep(),
     jetField: null,

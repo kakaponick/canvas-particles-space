@@ -41,7 +41,7 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
 const STEP_KEYS = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'holeMass', 'captureRadius',
   'spinRight', 'spinUp', 'spinToward', 'lastOrbit', 'frameDrag', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionLastOrbit', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'holeLift', 'holeGrownHorizon', 'holeGrownRoom', 'jetLength',
+  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionLastOrbit', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'holeLift', 'holeGrownHorizon', 'holeGrownRoom', 'holeTurn', 'holeStretch', 'jetLength',
   'lineWidth', 'minLineWidth', 'gravityStrength', 'light', 'orbitalStrength', 'swirlSpeed', 'gravityFalloff', 'dragFalloff', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
   'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'revealRadius', 'revealX',
   'revealY', 'revealFeather', 'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',

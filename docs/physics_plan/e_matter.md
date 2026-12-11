@@ -306,36 +306,6 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
   lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
   the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
 
-### E40. Near a hole in a growing space a body moves on Kottler's geodesic
-
-Sources: E32 (11.12.2026): the law waiting for this in `scripts/laws/birth.mjs`, "In a growing space a fall into a
-still hole takes the far camera's time of Kottler's geodesic"; `expand`, `shellPace` and `hubbleDrag` in
-`step_expansion.ts`; the friction log's entry "A carry that dies at a horizon slower than the fall does"
-(`.claude/skills/space-scene/references/friction/scene.md`).
-
-- **Now.** Space's carry from the field's middle and Hubble's drag on a body's speed beside it are de Sitter's
-  push in flat space, Newton's law of it exactly. Within a hole's turnaround radius the carry is slowed by the
-  hole's well (`shellPace`) and the drag is not, while the body's clock and light are taken as those of a body at
-  rest beside the hole: on the step's model a body let go with no speed of its own 2 r_s from the default hole is
-  made anew in the frame Kottler's geodesic ends in at Expansion 1.2 (18 against 17.5) and 3 (19 against 18.6),
-  3 frames late at 5 (31 against 27.8). Matter in orbit, on the sheet, in a shape or a jet and the orbiting stars feel
-  no push at all: in nature nothing stays bound past the turnaround radius, 8.1 r_s round the default hole at
-  Expansion 1.2 and 3.1 at 5, where the scene's discs and stars orbit on.
-- **Law.** Within the turnaround radius the hole's static frame is Kottler's: a body's speed beside the hole w =
-  dR / dtau moves by Schwarzschild's pull and the growth's push H^2 R along the radius (their terms in the angular
-  momentum cancel), and its clock against one at rest at the turnaround radius is g / (E sqrt(g_0)), E^2 = w_r^2 +
-  g (1 + w_t^2), g = g_tt and g_0 its top: in the well's own share F = g / g_0, F / sqrt(w_r^2 / g_0 + F (1 +
-  w_t^2)). A scratch model of that law, stepped so, ends the falls above within 0.01 of a frame of the geodesic.
-  Kottler's static space parts from flat space along the radius by the root of g_0 at the turnaround radius, where
-  the hand-over to the carry stands.
-- **Target.** Within a lone still hole's turnaround radius the step keeps a body's speed beside the hole and
-  pushes it by H^2 R, by the clock above, bound matter and the stars too; across that radius its speed is handed
-  over by the carry there, a mark of the record saying which frame it is kept in, so a radius that moves with
-  Expansion, Size or the hole hands it over too. Estimated: a few operations a piece within the radius, and a mark.
-- **Done when.** The law waiting for this holds; a circle round the default hole beyond its turnaround radius at
-  Expansion 1.2 is not held, one within it is, on the step's model; "No body stands above a horizon in a space
-  that grows or shrinks" still holds.
-
 ### E41. The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns
 
 Sources: F27 (11.12.2026, `pair_clock.ts`, which lays the light's pair by these laws as the scene keeps them);

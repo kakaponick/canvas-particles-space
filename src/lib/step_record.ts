@@ -94,7 +94,7 @@ export const KINDS_GLSL = `  // The speed share that marks a particle living on 
 // The record in the step's shader: what it reads, what the feedback writes, the particle as the step works
 // on it, and what a loop hands on
 export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the particle's own share of the flight speed
-  in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha
+  in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha (-1 - alpha: that speed in a still hole's static frame, alphaOf)
   in vec3 a_look;    // pulse phase, the shape's claim on it (CLAIMED plus its rank, 0 the field's), its colour's bytes
   out vec4 v_place;
   out vec4 v_drift;

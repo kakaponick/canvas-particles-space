@@ -60,7 +60,23 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     float lifts[2] = float[2](s_holeLift, 0.0);
     vec2 grown[2] = vec2[2](vec2(s_holeGrownHorizon, s_holeGrownRoom), vec2(0.0));
     float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock);
-    if (s_expansion != 0.0 && !orbiting) outside = expand(at, drift.xyz, s_speed * max(place.w, 0.0), shells);
+    // Within its turnaround radius a lone still hole that pulls holds what keeps its speed in its static frame, which the growth pushes
+    // out by H^2 r and does not carry (E40), handed over as it crosses (handOver, the frame on alpha's sign); past it space carries
+    // matter in orbit too. A hole that pushes (Gravity 0 or below) has no turnaround radius and holds nothing: space carries all round it
+    bool still = false;
+    float pushed = 0.0;
+    if (s_holeLift > 0.0 && inertial) {
+      still = s_gravityStrength > 0.0 && length(at - hole) < (PHOTON_SPHERE + s_holeLift) * heavy / SHADOW_RADII;
+      pushed = still ? s_expansion * s_expansion : 0.0;
+      if (still != (drift.w < 0.0)) {
+        drift.xyz = handOver(drift.xyz, at - hole, s_expansion * shells * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, s_holeLift, lightIn(worldPerPixel), still);
+        drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
+      }
+    }
+    if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
+      bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0), shells);
+      outside = left && !orbiting;
+    }
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
     float secondReach = orbiting ? 1.0e18 : reach * s_companionRadius / max(s_holeRadius, 0.000001);
@@ -266,7 +282,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
           sPace *= 1.0 + s_relativity * lean * lean;
           float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_dragFalloff / 3.0) : 0.0;
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
-        } else if (!paired) force -= from * pull;
+        } else if (!paired) force -= from * (pull - pushed);
       }
       swirlRate *= sPace;
       swirlAim *= sPace;

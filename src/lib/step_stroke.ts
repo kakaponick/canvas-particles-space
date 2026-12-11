@@ -148,7 +148,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     // are dim, as clumps of matter differ
     float spread = 3.0 * s_lightSpread;
     float lit = spread > 0.0 ? (spread + 1.0) * pow(ownLight(), spread) : 1.0;
-    float own = drift.w * pulse * s_baseBrightness * lit;
+    float own = alphaOf(drift.w) * pulse * s_baseBrightness * lit;
     // The share of its light it lays: the share of its move seen in front of the camera, as its loop shows it
     float laid = s_opacityScale * shown * did.kept;
 

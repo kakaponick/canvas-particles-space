@@ -61,7 +61,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth | E36 | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
-| E40 | Near a hole in a growing space a body moves on Kottler's geodesic | E35 | `step_expansion.ts`, `step_space.ts`, `step_record.ts`, `orbiters.ts` |
 | E41 | The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns | | `companion.ts`, `scene.ts`, `pair_clock.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |

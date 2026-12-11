@@ -85,8 +85,9 @@
 // Reading step: an angle read off a place is the angle modulo a turn, so a rate is read from a line every
 // step, or each line's angle unwrapped by the rate the law expects (circleRun in scripts/laws/sheet_matter.mjs).
 // A particle the step takes is made anew in its own slot and printed as the same particle: a fall read off
-// --records ends at the first record whose alpha (drift.w) is not the one handed. The edge of a ring spread
-// by collisions is ragged by a cell or two of the gas's map, the particles' grain, which the shear draws into
+// --records ends at the first record whose alpha is not the one handed: drift.w, or -1 - drift.w where it is
+// below 0, the speed kept in a growing space's hole's static frame (alphaOf in step_expansion.ts). The edge of
+// a ring spread by collisions is ragged by a cell or two of the gas's map, the particles' grain, which the shear draws into
 // a spiral: compare it by 64ths of a turn with a Node copy of the step before blaming the card (a map turned
 // by a whole number of cells draws the same to the pixel, which proves its seam alone).
 // --records against the step's model (scripts/laws/step_model.mjs): the model takes the step settings this lab

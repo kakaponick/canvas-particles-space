@@ -95,12 +95,22 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
     return holeWell(SHADOW_RADII * max(dist, 0.000001) / shadow, lift);
   }
 
+  // What the radial term of a body's energy is counted against "dist" from that hole: within its turnaround radius
+  // the top of Kottler's g_tt, lift over the radius, Kottler's static space being as much shorter along the radius
+  // there, against the turnaround radius's clock, as the scene's (E40); 1 past it and at no growth
+  float wellTop (float dist, float shadow, float lift) {
+    if (lift <= 0.0) return 1.0;
+    float turn = PHOTON_SPHERE + lift;
+    return SHADOW_RADII * dist < turn * shadow ? lift / turn : 1.0;
+  }
+
   // The energy per mass of a body "from" a hole whose shadow is "shadow" across, its well's "lift", "dist" away,
   // moving at "velocity" by its own clock beside space as it turns there, with light's speed "light", squared, as
   // one who turns with space counts it: alpha gamma, the lapse times its Lorentz factor, which round a hole that
   // does not spin is all of it. On a Schwarzschild hole's geodesic (alpha gamma)^2 = (1 - r_s / r)
   // (1 + u_t^2) + u_r^2, u_t its speed round the hole and u_r along the radius, in the speed of light, and in a
-  // growing space the well (wellOf) stands for 1 - r_s / r; held at 0 inside the horizon
+  // growing space the well (wellOf) stands for 1 - r_s / r and u_r^2 is over the well's top (wellTop), Kottler's
+  // static frame against the turnaround radius's clock; held at 0 inside the horizon
   float energySq (vec3 from, float dist, float shadow, vec3 velocity, float light, float lift) {
     float lapse = wellOf(dist, shadow, lift);
     float along = 0.0;
@@ -110,7 +120,10 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
       along = dot(u, from) / max(dist, 0.000001);
       aroundSq = max(dot(u, u) - along * along, 0.0);
     }
-    return lapse * (1.0 + aroundSq) + along * along;
+    // Over the well's top within the turnaround radius (wellTop), its inverse worked out a frame at a time
+    // (s_holeStretch, s_holeTurn, 0 with no growth, which only a lone still hole takes): Direct3D flattens a
+    // branch here, so it divides by nothing and asks one comparison
+    return lapse * (1.0 + aroundSq) + along * along * (SHADOW_RADII * dist < s_holeTurn * shadow ? s_holeStretch : 1.0);
   }
 
   // ---- Kerr's law: matter round a hole that spins (kerr_orbit.ts is its twin, word for word) ----

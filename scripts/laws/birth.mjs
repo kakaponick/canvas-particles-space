@@ -753,10 +753,10 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', t => {
+  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past but what is bound to a still hole within its turnaround radius (Kottler\'s energy under the barrier its well and angular momentum raise on its way out, which nothing carries off), on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', t => {
     for (const settings of EXPANDING) {
-      const { last, left, span } = firstGone(settings, {}, 1500, 1)
-      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+      const { last, left, bound, span } = firstGone(settings, {}, 1500, 1)
+      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps but those bound within the turnaround radius, ${bound}`, left - bound, 0)
       t.below('the share of the span at which the last was made anew', last / span, 1)
     }
   })
@@ -938,9 +938,69 @@ export default function birth ({ law, waiting }, m) {
     return { model: fall.frames, geodesic: far * frame, h }
   }
 
-  waiting('E40', 'In a growing space a fall into a still hole takes the far camera\'s time of Kottler\'s geodesic: on the step\'s model a body let go with no speed of its own 2 r_s from the default hole, where space carries it, is made anew in the frame the geodesic from there ends in at the sphere the step takes at, within a frame, at Expansion 1.2, 3 and 5 (a shrinking space makes anew what stands within EXPANSE_MIDDLE of Field Depth of the middle, where the hole is)', [{ expansion: 1.2 }, { expansion: 3 }, { expansion: 5 }], (t, settings) => {
+  law('In a growing or shrinking space a fall into a still hole takes the far camera\'s time of Kottler\'s geodesic: on the step\'s model a body let go with no speed of its own 2 r_s from the default hole, where space carries it, is made anew in the frame the geodesic from there ends in at the sphere the step takes at, within a frame, at Expansion 1.2, 3, 5, -1.2 and -5: inside the turnaround radius it keeps its speed in the hole\'s static frame, handed over from the carry, and the growth pushes it out by H^2 r', [{ expansion: 1.2 }, { expansion: 3 }, { expansion: 5 }, { expansion: -1.2 }, { expansion: -5 }], (t, settings) => {
     const { model, geodesic, h } = kottlerFall(settings, 2)
     t.near(`${JSON.stringify(settings)} (H r_s / c ${h.toFixed(4)}): the frame the step's model makes it anew in, against the geodesic's far time in frames, ${geodesic.toFixed(2)}`, model, Math.ceil(geodesic), 1)
+  })
+
+  // E40: a body of the flight on the circle `r` Schwarzschild radii from the default hole at `settings`, in the
+  // hole's static frame, going round at `across` light's speed by its own clock: the most it strays from the
+  // circle over 400 frames on the step's model, a share of r, and the turns it took
+  function circleOnModel (settings, r, across) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const rs = step.holeRadius * step.holeMass / SHADOW_RADII * unit
+    const record = new Float64Array(RECORD)
+    record.set([r * rs, 0, step.holeDepth, 1, 0, across * light, 0, step.holeLift > 0 ? -2 : 1])
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    let strays = 0
+    let turned = 0
+    let angle = 0
+    for (let f = 0; f < 400; f++) {
+      let born = false
+      model.run(record, 1, 1, 1, f, { born: () => { born = true } })
+      if (born) return { strays: Infinity, turns: turned / (2 * Math.PI), h: growthIn(step) }
+      strays = Math.max(strays, Math.abs(Math.hypot(record[0], record[1], record[2] - step.holeDepth) / (r * rs) - 1))
+      const next = Math.atan2(record[1], record[0])
+      turned += next - angle - 2 * Math.PI * Math.round((next - angle) / (2 * Math.PI))
+      angle = next
+    }
+    return { strays, turns: turned / (2 * Math.PI), h: growthIn(step) }
+  }
+
+  law('In a growing or shrinking space matter keeps Kottler\'s circles round a still hole: on the step\'s model a body of the flight on the circle 6 r_s from the default hole at Expansion 0.3, 0.6 and -0.6, at its speed by its own clock sqrt((1/2 - (H r_s / c)^2 r^3) / (r - 3/2)), stays within 0.3% of it over 400 frames, some two turns, as the circle of no growth does within 0.1%, where a body at that circle\'s speed strays by over 5%, and so does one past the turnaround radius (stable circles stand only up to H r_s / c 0.0205, Expansion 0.8 round the default hole: stars.mjs)', t => {
+    const still = circleOnModel({}, 6, Math.sqrt(0.5 / 4.5))
+    t.below('Expansion 0: the most the circle strays, a share of 6 r_s', still.strays, 0.001)
+    for (const expansion of [0.3, 0.6, -0.6]) {
+      const { h } = circleOnModel({ expansion }, 6, 0)
+      const kept = circleOnModel({ expansion }, 6, Math.sqrt((0.5 - h * h * 216) / 4.5))
+      t.below(`Expansion ${expansion} (H r_s / c ${h.toFixed(4)}): the most Kottler's circle strays, a share of 6 r_s, in ${kept.turns.toFixed(2)} turns`, kept.strays, 0.003)
+      t.above(`Expansion ${expansion}: the most a body at the speed of the circle of no growth strays, a share of 6 r_s`, circleOnModel({ expansion }, 6, Math.sqrt(0.5 / 4.5)).strays, 0.05)
+    }
+    // Past the turnaround radius, 12.8 r_s at Expansion 0.6, no circle stands: the push outruns the pull
+    const past = 1.2 * (m.units.PHOTON_SPHERE + m.units.turnaroundLift(circleOnModel({ expansion: 0.6 }, 6, 0).h))
+    t.above(`Expansion 0.6: the most a body at the speed of the circle of no growth ${past.toFixed(1)} r_s out, past the turnaround radius, strays, a share of it`, circleOnModel({ expansion: 0.6 }, past, Math.sqrt(0.5 / (past - 1.5))).strays, 0.05)
+  })
+
+  law('A kept speed handed into a still hole\'s static frame and back is the speed it was, to rounding: inside the turnaround radius and past it, along the radius and across it, with space carrying it out and in, at Far Clock 0, 0.5 and 1 (handOver of base_speed.ts, the step\'s twin)', t => {
+    const { handOver } = m.base_speed
+    const lift = 3.2
+    const there = [0, 0, 0]
+    const back = [0, 0, 0]
+    for (const from of [[2.4, 0.3, -0.5], [0.1, -4.6, 0.4]]) {
+      for (const u of [[0.2, -0.1, 0.05], [-0.4, 0.3, 0.6], [0, 0, 0]]) {
+        for (const [sign, farClock] of [[1, 0], [-1, 0], [1, 0.5], [-1, 0.5], [1, 1], [-1, 1]]) {
+          const carry = from.map(value => sign * 0.05 * value)
+          handOver(u, from, carry, lift, farClock, true, there)
+          handOver(there, from, carry, lift, farClock, false, back)
+          t.below(`from ${from}, speed ${u}, carry ${sign > 0 ? 'out' : 'in'}, Far Clock ${farClock}: how far the speed back is from the speed, light's`, Math.hypot(back[0] - u[0], back[1] - u[1], back[2] - u[2]), 1e-12)
+        }
+      }
+    }
   })
 
   // The newborn's past at `settings` over the defaults as the scene works it out
@@ -1763,7 +1823,36 @@ export default function birth ({ law, waiting }, m) {
         }
       })
     }
-    return { last, left, span: frame.fieldSettle }
+    // Of those left, the ones bound to a lone still hole within its turnaround radius in a growing space, kept in
+    // its static frame with Kottler's energy, E^2 / g_0 = F (1 + w_t^2) + w_r^2 / g_0, under the barrier its
+    // angular momentum L = r w_t and the well raise on its way out, F (1 + L^2 / r^2) at its highest out to that
+    // radius, F the well (E40): they never reach the radius past which space would carry them
+    let bound = 0
+    const lift = step.holeLift
+    if (lift > 0) {
+      const unit = step.holeDepth / step.focal
+      const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
+      const light = fieldLight(step) * unit
+      const turn = m.units.PHOTON_SPHERE + lift
+      for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+        if (!first[i] || !(records[o + 7] < 0)) continue
+        const x = (records[o] - step.holeWorldX) / rs
+        const y = (records[o + 1] - step.holeWorldY) / rs
+        const z = (records[o + 2] - step.holeWorldZ) / rs
+        const r = Math.hypot(x, y, z)
+        const w = [records[o + 4] / light, records[o + 5] / light, records[o + 6] / light]
+        const along = (x * w[0] + y * w[1] + z * w[2]) / r
+        const well = m.units.holeWell(r, lift)
+        const acrossSq = w[0] ** 2 + w[1] ** 2 + w[2] ** 2 - along * along
+        let barrier = 0
+        for (let k = 0; k <= 400; k++) {
+          const out = r + (turn - r) * k / 400
+          barrier = Math.max(barrier, m.units.holeWell(out, lift) * (1 + r * r * acrossSq / (out * out)))
+        }
+        if (r < turn && well * (1 + acrossSq) + along * along * turn / lift < barrier) bound++
+      }
+    }
+    return { last, left, bound, span: frame.fieldSettle }
   }
 
   // Two holes where the step keeps the energy, at Relativity 0 and neither spinning: a second hole beside the

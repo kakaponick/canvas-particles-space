@@ -8,7 +8,7 @@ const GM = 0.5
 
 export default function stars ({ law }, m) {
   const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
-  const { LIGHT_SPEED, PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, leastCapture, noReturn } = m.units
+  const { LIGHT_SPEED, PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, leastCapture, noReturn, turnaroundLift } = m.units
   // The nearest a horizon takes round a hole that does not spin, in its r_s
   const LEAST = leastCapture(0)
   const { createRandom, nextRandom } = m.random
@@ -25,9 +25,10 @@ export default function stars ({ law }, m) {
   // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
   // (a planet's own); `capture` the surface the main body takes it at, none by default; `second` what differs of
   // the second hole (none by default, StarSecond); `knobs` what differs of the field's knobs (OrbitTuning), which
-  // a law may change between frames (star.tuning); `spin` the main hole's, chi along its axis.
+  // a law may change between frames (star.tuning); `spin` the main hole's, chi along its axis; `growth` H r_s / c
+  // of a growing space round the main hole (none by default).
   // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
-  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0] } = {}) {
+  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0], growth = 0 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, ...knobs }
     const pair = { ...createStarSecond(), ...second }
@@ -35,7 +36,7 @@ export default function stars ({ law }, m) {
       fly (seconds) {
         stepOrbiters(
           orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, spin[0], spin[1], spin[2], EQUATOR, 1,
-          1, 1, palette, null, tuning, TURN, farClock, 0, pair
+          1, 1, palette, null, tuning, TURN, farClock, 0, pair, turnaroundLift(growth), growth * growth
         )
       },
       // Puts it at a place with a velocity, both in the orbit's plane
@@ -231,6 +232,31 @@ export default function stars ({ law }, m) {
       nearest = Math.min(nearest, outer.r)
     }
     t.above('the nearest the circle of 4 r_s comes in 50 turns, r_s', nearest, 3.3)
+  })
+
+  // E40: round a still hole in a growing space a star moves in its static frame, Kottler's, where the growth pushes
+  // it out by H^2 r: a circle's speed by the star's own clock is then sqrt((GM - (H r_s / c)^2 r^3) / (r - 3/2)),
+  // and stable circles stand only while Lambda M^2 < 16 / 15^4 (Stuchlik and Hledik), (H r_s / c)^2 < 4 (2 / 15)^4:
+  // H r_s / c 0.0154 is Expansion 0.6 round the default hole
+  law('In a growing space a star keeps Kottler\'s circle round a still hole: at H r_s / c 0.0154 one on the circle of 6 r_s at its speed stays within 0.1% of it for 20 turns, by its own clock and a far camera\'s, where one at the speed of the circle of no growth leaves it by over 5%; and one let go at rest 1.2 times the turnaround radius out is pushed away', t => {
+    const growth = 0.0154
+    const turnAtGrown = r => 2 * Math.PI * r / Math.sqrt((GM - growth * growth * r ** 3) / (r - 1.5))
+    for (const [farClock, speed, holds] of [[0, Math.sqrt((GM - growth * growth * 216) / 4.5), true], [1, Math.sqrt((GM - growth * growth * 216) / 4.5), true], [0, Math.sqrt(GM / 4.5), false]]) {
+      const star = createStar({ farClock, growth })
+      star.put(6, 0, 0, speed)
+      let farthest = 0
+      for (let flown = 0; flown < 20 * turnAtGrown(6); flown += FRAME) {
+        star.fly(FRAME)
+        farthest = Math.max(farthest, Math.abs(star.r / 6 - 1))
+      }
+      if (holds) t.below(`Far Clock ${farClock}: the most the circle's star strays from 6 r_s, a share of it`, farthest, 0.001)
+      else t.above('the most a star at the speed of the circle of no growth strays from 6 r_s, a share of it', farthest, 0.05)
+    }
+    const out = 1.2 * (m.units.PHOTON_SPHERE + turnaroundLift(growth))
+    const star = createStar({ growth })
+    star.put(out, 0, 0, 0)
+    for (let flown = 0; flown < 100; flown += FRAME) star.fly(FRAME)
+    t.above('where a star let go at rest 1.2 times the turnaround radius out stands after 100 r_s / c, over where it started', star.r / out, 1.05)
   })
 
   // How far from its place a star of the default orbit is after a thousand frames forward and a thousand back

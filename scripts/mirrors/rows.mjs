@@ -2002,6 +2002,39 @@ export function mirrorRows (m) {
       tolerance: 0.000005
     },
     {
+      name: 'handOver',
+      law: 'a kept speed handed over between space\'s carry and a lone still hole\'s static frame as a body crosses its turnaround radius: the move by the scene\'s clock kept, the carry joined into the hole\'s frame and left out of the growth\'s, the speed what gives that move at the pace there, at any Far Clock',
+      sides: [
+        glsl('step', 'handOver', {
+          gives: ['handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).x', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).y', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).z'],
+          uniforms: ({ farClock }) => {
+            const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+            numbers[m.field_step.STEP_SLOTS.farClock] = farClock
+            return { u_step: numbers }
+          }
+        }),
+        ts('base_speed.ts', 'handOver', ({ ux, uy, uz, fx, fy, fz, cx, cy, cz, lift, farClock, still }) => [...m.base_speed.handOver([ux, uy, uz], [fx, fy, fz], [cx, cy, cz], lift, farClock, still > 0.5, [0, 0, 0])])
+      ],
+      // Inside the turnaround radius and just past it, outside the sphere the hole takes at, at Expansion 1.2 and 10
+      // round the default hole and the most growth, at rest, along the radius and across it, space carrying out and in, each way, by a body's own clock,
+      // half the far one's and the far one's
+      inputs: [0.0308, 0.2568, 0.375].flatMap(growth => each({
+        place: [[1.6, 0.4, -0.3], [0, 0.98, 0.98], [0.3, -0.2, 1]],
+        u: [[0, 0, 0], [0.15, -0.05, 0.1], [-0.2, 0.25, 0]],
+        carry: [0.04, -0.04],
+        still: [0, 1],
+        farClock: [0, 0.5, 1]
+      }).map(({ place, u: [ux, uy, uz], carry, still, farClock }) => {
+        const turn = m.units.PHOTON_SPHERE + turnaroundLift(growth)
+        // No nearer than a tenth past the sphere the hole takes at, where a body is handed over before the horizon takes it
+        const r = Math.max(turn * (place[2] === 1 ? 1.02 : place[0] === 0 ? 0.6 : 0.9), 1.1 * m.units.grownCapture(growth))
+        const [fx, fy, fz] = place.map(value => value * r / Math.hypot(...place))
+        return { ux, uy, uz, fx, fy, fz, cx: carry * fx, cy: carry * fy, cz: carry * fz, lift: turnaroundLift(growth), still, farClock }
+      })),
+      // Speeds of a fifth of light's: a float's last digits of the clock's square root and the well, read whole
+      tolerance: 0.00002
+    },
+    {
       name: 'leastRoom',
       law: 'how far the nearest a horizon takes stands outside the horizon, in Schwarzschild radii: the room of a piece of the step where Kerr\'s terms are held',
       sides: [

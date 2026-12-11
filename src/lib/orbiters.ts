@@ -36,7 +36,7 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
+import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
 import { tidalRadius } from './tidal_debris'
 import {
@@ -503,9 +503,10 @@ const tried = new Float64Array(6)
 const beside = new Float64Array(6)
 // The frame's numbers the flight's helpers read: Far Clock, the shares of the frame at a substep's two ends, 1
 // where the stars move on the pair's own metric, the share where a whirled piece's move is halfway, how much finer
-// than the step's its pieces are (OrbitTuning's fine), and for whirlStar the frame's time, the most pieces it takes
-// and Escape
-const flight = new Float64Array(9)
+// than the step's its pieces are (OrbitTuning's fine), for whirlStar the frame's time, the most pieces it takes
+// and Escape, and the push a growing space gives a star round the main hole that does not spin, (H r_s / c)^2
+// times its distance in the stars' units (0 with no growth)
+const flight = new Float64Array(10)
 const FAR_CLOCK = 0
 const FROM = 1
 const TO = 2
@@ -515,6 +516,7 @@ const FINE = 5
 const ELAPSED = 6
 const WHIRL_MOST = 7
 const ESCAPE = 8
+const GROWTH_PUSH = 9
 // What the bodies' laws are worked out in: a pull, Kerr's turn and clocks
 const pulled = new Float64Array(3)
 const turned = new Float64Array(2)
@@ -839,7 +841,10 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
           const along = (fx * wx + fy * wy + fz * wz) / placed
           const alongSq = along * along
           const acrossSq = Math.max(wx * wx + wy * wy + wz * wz - alongSq, 0)
-          own = ownPace(climb, alongSq, acrossSq)
+          // Inside the turnaround radius Kottler's static space stretches the radius by 1 / sqrt(f0), f0 the well's
+          // top (wellTop in step_laws.ts): the speed along it counts that much more
+          const turn = (PHOTON_SPHERE + bodyLift[k]) * law[1]
+          own = ownPace(climb, bodyLift[k] > 0 && placed < turn ? alongSq * turn / (bodyLift[k] * law[1]) : alongSq, acrossSq)
         }
       }
       pace *= 1 + farClock * (own - 1)
@@ -1256,7 +1261,9 @@ export function clearOrbiters (orbiters: Orbiters) {
  * `mass` is the mass of what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the
  * unit of length stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
  * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
- * of the well. `second` is the second hole (StarSecond). Returns the number of stars.
+ * of the well. `second` is the second hole (StarSecond). In a growing space round a main hole that does not
+ * spin, `lift` is its well's (turnaroundLift in units.ts) and `push` is (H r_s / c)^2, the stars kept in its
+ * static frame and pushed out by H^2 r. Returns the number of stars.
  */
 export function stepOrbiters (
   orbiters: Orbiters,
@@ -1282,7 +1289,8 @@ export function stepOrbiters (
   farClock: number,
   redshift: number,
   second: StarSecond,
-  lift = 0
+  lift = 0,
+  push = 0
 ): number {
   const count = Math.min(Math.max(Math.floor(requested), 0), MAX_ORBITERS)
   orbiters.torn = false
@@ -1357,6 +1365,7 @@ export function stepOrbiters (
   main[5] = az
   bodyTaken[0] = taken
   bodyLift[0] = spun ? 0 : lift
+  flight[GROWTH_PUSH] = spun || !(lift > 0) ? 0 : push
   for (let c = 0; c < 3; c++) {
     bodyFrom[c] = 0
     bodyMove[c] = 0
@@ -1635,6 +1644,11 @@ export function stepOrbiters (
               let mx = -frameFall * (bodyAt[3] - pairTurn[0] * along) * pace
               let my = -frameFall * (bodyAt[4] - pairTurn[1] * along) * pace
               let mz = -frameFall * (bodyAt[5] - pairTurn[2] * along) * pace
+              // A growing space's push away from the main hole, H^2 r per the star's own time (Kottler's static frame)
+              const push = flight[GROWTH_PUSH] * pace
+              mx += push * (px - bodyAt[0])
+              my += push * (py - bodyAt[1])
+              mz += push * (pz - bodyAt[2])
               if (split) {
                 for (let k = 0; k < bodies; k++) {
                   const law = bodyLaw[k]
