@@ -50,6 +50,8 @@ export const shaderTexts = m => ({
   'composite with the neutron star': m.webgl_shaders.compositeStarFragmentShaderSource,
   'composite with the blast echo': m.webgl_shaders.compositeEchoFragmentShaderSource,
   'echo table': m.blast_echo.echoTableFragmentShaderSource,
+  'composite with the moving echo': m.webgl_shaders.compositeMovingEchoFragmentShaderSource,
+  'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -233,6 +235,119 @@ export function mirrorRows (m) {
       u_echoLookY: Array.from(frame.subarray(F.look + 3, F.look + 6)),
       u_echoLookZ: Array.from(frame.subarray(F.look + 6, F.look + 9)),
       u_echoTable: echoTables.get(key)
+    }
+  }
+  // The echo round a pair that moves or spins (F16, blast_echo_moving.ts). A pair as its light meets it, in the
+  // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
+  // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
+  const {
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine, sheetCell, sheetHere, sheetTexel
+  } = m.blast_echo_moving
+  const movingRate = ({ size, gap }) => Math.sqrt((1 + size) / 2) / gap ** 1.5
+  const movingPairOf = input => {
+    const pair = new Float64Array(LIGHT_PAIR.length)
+    pair[LIGHT_PAIR.first] = -input.gap * input.size / (1 + input.size)
+    pair[LIGHT_PAIR.second] = input.gap / (1 + input.size)
+    pair[LIGHT_PAIR.sizes] = 1
+    pair[LIGHT_PAIR.sizes + 1] = input.size
+    pair[LIGHT_PAIR.turn + 2] = movingRate(input)
+    pair[LIGHT_PAIR.slow] = input.slow
+    pair.set([input.c1x, input.c1y, input.c1z], LIGHT_PAIR.spins)
+    pair.set([input.c2x, input.c2y, input.c2z], LIGHT_PAIR.spins + 3)
+    return pair
+  }
+  // The closest pair the scene turns, two holes of Size 1 at Orbit Floor, a fifth of light's speed each; one of
+  // unequal holes; the closest with both holes spinning off the orbit's axis; and the default Distance 8 round
+  // light three times slower than the world's
+  const MOVING_PAIRS = [
+    { size: 1, gap: 5.7, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 },
+    { size: 0.5, gap: 6, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 },
+    { size: 1, gap: 5.7, slow: 1, c1x: 0.3, c1y: 0.2, c1z: 0.8, c2x: 0, c2y: -0.6, c2z: 0.5 },
+    { size: 0.7, gap: 20.8, slow: 3, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 }
+  ]
+  // The reference's light-time to a place, worked out once an input
+  const movingLegs = new Map()
+  const movingLegSeen = input => {
+    const key = JSON.stringify(input)
+    if (!movingLegs.has(key)) movingLegs.set(key, movingLegFine(movingPairOf(input), input.tx, input.ty, input.tz))
+    return movingLegs.get(key)
+  }
+  // The frame of a pixel of the echo round such a pair: the blast `far` r_s ahead of the camera, the holes either
+  // side of it along x, the pair turning about the camera's line of sight (`edge` 0, seen face on) or about the
+  // picture's y (`edge` 1, seen edge on), the blast `since` r_s / c old, the sheet `depth` r_s toward the camera;
+  // with the shape its table wants and the blast's own light-time to the camera, as the renderer lays them
+  const movingFrames = new Map()
+  const movingFrameOf = input => {
+    const key = JSON.stringify([input.size, input.gap, input.slow, input.c1x, input.c1y, input.c1z, input.c2x, input.c2y, input.c2z, input.far, input.edge, input.since, input.depth])
+    if (!movingFrames.has(key)) {
+      const first = [-input.gap * input.size / (1 + input.size), 0, input.far]
+      const second = [input.gap / (1 + input.size), 0, input.far]
+      const l1 = Math.hypot(...first)
+      const l2 = Math.hypot(...second)
+      const frame = new Float64Array(ECHO_PAIR_FRAME.length)
+      echoPairFrame(frame, first[0] / l1, first[1] / l1, first[2] / l1, l1, 1, second[0] / l2, second[1] / l2, second[2] / l2, l2, input.size, input.depth)
+      const rate = movingRate(input)
+      const lay = here => echoMovingFrame(frame, 0, input.edge > 0 ? rate : 0, input.edge > 0 ? 0 : rate, input.slow, input.c1x, input.c1y, input.c1z,
+        input.c2x, input.c2y, input.c2z, here)
+      lay(0)
+      const shape = echoSheetShape(new Float64Array(ECHO_SHEET.length), frame, input.depth, input.since)
+      const here = sheetHere(shape)
+      lay(here)
+      movingFrames.set(key, { frame, shape, here, texels: new Map() })
+    }
+    return movingFrames.get(key)
+  }
+  // The reference's grain, worked out once an input: null where none is seen, or it lies past the sheet's table
+  // (a ray a hole has turned round meets the sheet far off the frame)
+  const movingSeen = new Map()
+  const movingGrainSeen = input => {
+    const key = JSON.stringify(input)
+    if (!movingSeen.has(key)) {
+      const { frame, shape, here } = movingFrameOf(input)
+      const grain = here < 0 ? null : echoMovingTraced(frame, [input.lookX, input.lookY, input.lookZ], input.depth, input.since)
+      movingSeen.set(key, grain && grain[3] < shape[ECHO_SHEET.r0] * (Math.exp(shape[ECHO_SHEET.span]) - 1) ? grain : null)
+    }
+    return movingSeen.get(key)
+  }
+  // The uniforms the renderer sends for that frame, and the sheet's table as its pass traces it (sheetTexel, the
+  // pass's twin) round the place the reference's grain stands at: the sixteen texels a read there may take, the
+  // rest of the table left with no light, since a whole table is a minute of this light in Node
+  const movingUniforms = input => {
+    const { frame, shape, here, texels } = movingFrameOf(input)
+    const F = ECHO_PAIR_FRAME
+    const S = ECHO_SHEET
+    const data = new Float32Array(ECHO_SHEET_ANGLES * ECHO_TABLE_RADII).fill(m.blast_echo.ECHO_NONE)
+    const grain = movingGrainSeen(input)
+    if (grain) {
+      const cell = sheetCell([0, 0], shape, grain[0] - frame[F.blast], grain[1] - frame[F.blast + 1], grain[2] - frame[F.blast + 2])
+      for (let row = Math.max(Math.floor(cell[1]) - 1, 0); row <= Math.min(Math.floor(cell[1]) + 2, ECHO_TABLE_RADII - 1); row++) {
+        for (let k = -1; k <= 2; k++) {
+          const column = ((Math.floor(cell[0]) + k) % ECHO_SHEET_ANGLES + ECHO_SHEET_ANGLES) % ECHO_SHEET_ANGLES
+          const at = row * ECHO_SHEET_ANGLES + column
+          if (!texels.has(at)) texels.set(at, sheetTexel(shape, column, row))
+          data[at] = texels.get(at)
+        }
+      }
+    }
+    const four = at => Array.from(frame.subarray(at, at + 4))
+    const three = at => Array.from(frame.subarray(at, at + 3))
+    const turn = Math.hypot(...three(F.turn))
+    return {
+      u_echo: [0, input.depth, 1, 1],
+      u_echoPair: [1, frame[F.shared], shape[S.r0], shape[S.span]],
+      u_echoFirst: four(F.first),
+      u_echoSecond: four(F.second),
+      u_echoBlast: four(F.blast),
+      u_echoSheet: four(F.sheet),
+      u_echoLookX: three(F.look),
+      u_echoLookY: three(F.look + 3),
+      u_echoLookZ: three(F.look + 6),
+      u_echoTurn: [...three(F.turn).map(c => c / turn), turn],
+      u_echoMoving: [frame[F.slow], here, lightFloor(frame[F.first + 3], ...three(F.firstSpin)), lightFloor(frame[F.second + 3], ...three(F.secondSpin))],
+      u_echoFirstSpin: three(F.firstSpin),
+      u_echoSecondSpin: three(F.secondSpin),
+      u_echoSheetAxis: Array.from(shape.subarray(S.axis, S.axis + 3)),
+      u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data)
     }
   }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
@@ -718,6 +833,54 @@ export function mirrorRows (m) {
         .filter(input => echoPairSeen(input) !== null)),
       // Places in r_s and tau to 2% (F13's bar) on a card: in doubles the march's 32 steps of 0.3 of the
       // distance to the nearer horizon and the table's reads hold within 0.6% outside the photon spheres
+      said: 0.02,
+      tolerance: 0.02
+    },
+    {
+      name: 'echoMovingLeg, round a turning pair',
+      law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the same light followed in steps ten times finer and aimed to a thousand millionth of a radian',
+      sides: [
+        glsl('echo sheet table', 'echoMovingLeg', {
+          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z));',
+          gives: ['length(vec3(tx, ty, tz)) + late']
+        }),
+        ts('blast_echo_moving.ts', 'movingLegFine', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLegSeen(input)])
+      ],
+      // The pairs of echoMovingGrain below; places beside the pair, behind each hole as the light meets it,
+      // where the first light comes round the hole, off the orbit's plane and far off. The rate and the floors
+      // are the pair's own, handed as the frame hands them
+      inputs: MOVING_PAIRS.flatMap(pair => [[30, -4, 2], [72.9, 24.1, 18.1], [5, 3, 1], [-20.9, 3.3, 2.5], [10, 10, 10], [400, 60, -40], [0, 3, 40]]
+        .map(([tx, ty, tz]) => ({
+          ...pair, tx, ty, tz, rate: movingRate(pair), floor1: lightFloor(1, pair.c1x, pair.c1y, pair.c1z), floor2: lightFloor(pair.size, pair.c2x, pair.c2y, pair.c2z)
+        })))
+        .filter(input => movingLegSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) >= 0),
+      // The light-time to 2% (F13's bar) on a card; in doubles its shots, aimed to 0.2% of the distance and
+      // carried along the ray, hold within 1% of the fine light, the most beside a photon sphere
+      said: 0.01,
+      tolerance: 0.02
+    },
+    {
+      name: 'echoMovingGrain, round a turning pair',
+      law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',
+      sides: [
+        glsl('composite with the moving echo', 'echoMovingGrain', {
+          run: 'vec3 place; vec3 grain = echoMovingGrain(vec3(lookX, lookY, lookZ), place);',
+          gives: ['place.x / place.z * far', 'place.y / place.z * far', 'grain.y', 'grain.z'],
+          uniforms: input => movingUniforms(input)
+        }),
+        ts('blast_echo_moving.ts', 'echoMovingTraced', input => {
+          const [x, y, z, from, tau] = movingGrainSeen(input)
+          return [x / z * input.far, y / z * input.far, from, tau]
+        })
+      ],
+      // Each pair's blast 75 r_s from the camera, 25 r_s / c old, the pair seen face on and edge on; the sheet
+      // 13 r_s behind the blast, at it and 13 in front; pixels beside each hole, between the two, off the
+      // pair's line and toward the frame's edge, in gaps from the blast across its plane
+      inputs: MOVING_PAIRS.flatMap(pair => [0, 1].flatMap(edge => [-13, 0, 13].flatMap(depth =>
+        [[-1.4, 0.3], [-0.6, 0.9], [0.2, 0.5], [0.9, -0.4], [1.6, 0.2], [0.3, -2.5]]
+          .map(([ex, ey]) => ({ ...pair, far: 75, edge, since: 25, depth, lookX: ex * pair.gap, lookY: ey * pair.gap, lookZ: 75 })))))
+        .filter(input => movingGrainSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) !== null),
+      // Places in r_s and tau to 2% (F13's bar) on a card
       said: 0.02,
       tolerance: 0.02
     },

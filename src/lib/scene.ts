@@ -846,6 +846,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoMainSize: 1,
       echoSecondFar: 1,
       echoSecondSize: 0,
+      echoMoving: 0,
+      echoTurnX: 0,
+      echoTurnY: 0,
+      echoTurnZ: 0,
+      echoSlow: 1,
+      echoSince: 0,
+      echoFirstSpinX: 0,
+      echoFirstSpinY: 0,
+      echoFirstSpinZ: 0,
+      echoSecondSpinX: 0,
+      echoSecondSpinY: 0,
+      echoSecondSpinZ: 0,
       echoFront: 0,
       echoFrontFade: 0,
       echoGlow: 0,
@@ -2760,6 +2772,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the echo holds after the front has passed
     composite.echo = 0
     composite.echoPair = 0
+    composite.echoMoving = 0
     const echoPair = companionRadius > 0 && companionHere && holeSeen
     if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
       let around = 0
@@ -2777,6 +2790,25 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
         composite.echoUnit = horizon * centreScale / SHADOW_RADII
         around = mass + secondSize
+        // A pair that moves or spins (F16, blast_echo_moving.ts) while its light is bent: the pair's turn, its
+        // axis times its rate, radians per r_s / c of the world's light, as the camera sees it turned (the sky
+        // camera's frame, x right, y down, z ahead, the scene's own through this frame's pose), none once the
+        // two are one; the blast's light's pace; how long ago the star exploded, in r_s / c; and each hole's
+        // spin as the lens sees it
+        const lightTime = horizon / (SHADOW_RADII * world.light)
+        const turning = pair.since >= 0 ? 0 : pair.omega * lightTime
+        composite.echoTurnX = turning * (pose[0] * pairPlane[6] + pose[1] * pairPlane[7] + pose[2] * pairPlane[8])
+        composite.echoTurnY = turning * (pose[3] * pairPlane[6] + pose[4] * pairPlane[7] + pose[5] * pairPlane[8])
+        composite.echoTurnZ = turning * (pose[6] * pairPlane[6] + pose[7] * pairPlane[7] + pose[8] * pairPlane[8])
+        composite.echoSlow = state.lightCrossTime
+        composite.echoSince = state.blast / lightTime
+        composite.echoFirstSpinX = spinRight * spinShare
+        composite.echoFirstSpinY = -spinUp * spinShare
+        composite.echoFirstSpinZ = -spinToward * spinShare
+        composite.echoSecondSpinX = seenRight * secondShare
+        composite.echoSecondSpinY = -seenUp * secondShare
+        composite.echoSecondSpinZ = -seenToward * secondShare
+        composite.echoMoving = composite.echoTraced > 0 && (turning !== 0 || spin > 0 || companionSpin > 0) ? 1 : 0
       } else if (holeSeen) {
         const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
         composite.echoCamera = cameraU * mass

@@ -9,6 +9,7 @@ import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
 import { ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
+import { ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
 import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
@@ -105,6 +106,9 @@ ${declareRows(NEUTRON_ROWS)}
 #endif
 #ifdef BLAST_ECHO
   uniform sampler2D u_echoTable; // the blast's light round a pair (blast_echo.ts): how much later than its distance at c it reaches a place, a row a distance from the blast, each of the angle round the axis from the second hole
+#endif
+#ifdef ECHO_MOVING
+  uniform sampler2D u_echoSheetTable; // the same round a pair that moves or spins (blast_echo_moving.ts), over the dust's sheet: a row a distance from the foot of the blast on the sheet, each of the angle round it
 #endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
@@ -290,6 +294,12 @@ ${ECHO_GLSL}
 ${ECHO_PAIR_GLSL}
 
 ${ECHO_PAIR_READ_GLSL}
+#ifdef ECHO_MOVING
+
+${ECHO_MOVING_GLSL}
+
+${ECHO_MOVING_READ_GLSL}
+#endif
 #endif
 
 ${FRINGE_GLSL}
@@ -503,9 +513,14 @@ export const compositeDiscStarFragmentShaderSource = '#define TRACED_DISC\n#defi
 // spinning hole, F15, and echoPairGrain round a pair, F13), used while a blast's light, its echo or its struck
 // dust is out: the ray a pixel follows to the dust stands only in these
 export const compositeEchoFragmentShaderSource = '#define BLAST_ECHO\n' + compositeFragmentShaderSource
+// The echo round a pair that moves or spins (echoMovingGrain in blast_echo_moving.ts, F16): the pair's whole
+// field in light's limit and the march through the pair as it turns stand only in these, used while such a pair's
+// echo is out
+export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#define ECHO_MOVING\n' + compositeFragmentShaderSource
 
-// The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo
+// The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,
+// 8 the echo's pair moving or spinning, which only a variant with the echo takes
 export function compositeVariantSource (variant: number) {
   return (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
-    (variant & 4 ? '#define BLAST_ECHO\n' : '') + compositeFragmentShaderSource
+    (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

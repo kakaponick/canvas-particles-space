@@ -149,6 +149,15 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   }
 `
 
+// A vector turned about an axis, which the pair's motion asks: the step's, and the light of a blast round a pair
+// that moves (blast_echo_moving.ts)
+export const TURN_GLSL = `  // "v" turned by "angle" about the unit vector "axis"
+  vec3 turnAbout (vec3 v, vec3 axis, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
+  }`
+
 export const LAWS_GLSL = `  // Nature's constants (units.ts): the last stable orbit round a hole that does not spin and the photon
   // sphere in Schwarzschild radii, and a hole's own measure (HOLE_GLSL), Schwarzschild radii in the radius of
   // the shadow as the orbiting stars count them
@@ -211,12 +220,7 @@ ${HOLE_GLSL}
   }
 
 ${KERR_GLSL}
-  // "v" turned by "angle" about the unit vector "axis"
-  vec3 turnAbout (vec3 v, vec3 axis, float angle) {
-    float c = cos(angle);
-    float s = sin(angle);
-    return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.0 - c));
-  }
+${TURN_GLSL}
 ${PAIR_GLSL}
 
   // How far along the straight move from "from" to "to" it first comes within "reach" of "centre", as a share

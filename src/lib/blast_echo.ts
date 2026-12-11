@@ -878,7 +878,7 @@ interface PairHit { state: number, place: number[], heading: number[], time: num
 const length3 = (w: readonly number[]) => Math.hypot(w[0], w[1], w[2])
 
 /** echoStride's twin. */
-const pairStride = (r: number, size: number) => (r - size) * Math.min(Math.max(Math.sqrt(Math.sqrt((r - size) / size / ECHO_NEAR)), 1), ECHO_FAR_STRIDE)
+export const pairStride = (r: number, size: number) => (r - size) * Math.min(Math.max(Math.sqrt(Math.sqrt((r - size) / size / ECHO_NEAR)), 1), ECHO_FAR_STRIDE)
 
 /** echoMarch's twin: light from x moving at v to the plane dot(x, way) = level, or the sphere |x| = level with way 0. */
 export function pairMarch (first: readonly number[], second: readonly number[], shared: number, x0: readonly number[], v0: readonly number[],
@@ -1050,7 +1050,7 @@ export function pairLeg (d1: number, d2: number, s1: number, s2: number, shared:
 export const ECHO_TABLE_SHAPE = { d1: 0, d2: 1, s1: 2, s2: 3, shared: 4, r0: 5, span: 6, length: 7 } as const
 
 // A length of the shape, rounded to a ten-thousandth of itself
-const roundLength = (length: number) => Math.exp(Math.round(Math.log(length) * 10000) / 10000)
+export const roundLength = (length: number) => Math.exp(Math.round(Math.log(length) * 10000) / 10000)
 
 /**
  * The shape of the table a frame's pair wants (echoPairFrame's), into `out` (ECHO_TABLE_SHAPE's places), allocating
@@ -1093,7 +1093,7 @@ export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD
 
 // The places of the frame of a pair's echo (echoPairFrame) in its array
 export const ECHO_PAIR_FRAME = {
-  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, length: 28
+  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, length: 39
 } as const
 
 /**

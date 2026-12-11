@@ -63,7 +63,11 @@ export const setUniform2f: (gl: WebGL2RenderingContext, uniform: CachedUniform, 
 export const setUniform3f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number) => void = send3f
 export const setUniform4f: (gl: WebGL2RenderingContext, uniform: CachedUniform, x: number, y: number, z: number, w: number) => void = send4f
 
-export function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: WebGLProgram, names: readonly T[]) {
+// A program's uniforms by their names without "u_", which this adds. A name handed with its "u_" would ask for
+// "u_u_...": no such uniform, a place that is null, and every value sent to it dropped without a word (the sheet
+// table of blast_echo_moving.ts was once traced with all eight of its uniforms 0), so tsc refuses one
+type Bare<T extends string> = T extends `u_${string}` ? never : T
+export function getUniforms<T extends string> (gl: WebGL2RenderingContext, program: WebGLProgram, names: readonly Bare<T>[]) {
   const uniforms = {} as Record<T, CachedUniform>
   for (const name of names) uniforms[name] = getUniform(gl, program, `u_${name}`)
   return uniforms

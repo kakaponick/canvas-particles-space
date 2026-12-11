@@ -19,7 +19,6 @@ const MOST = 40 * KB
 const LONGEST_LINE = 1000
 
 const WAITING = {
-  'docs/frame_cost.md': 'G16: the step\'s pass and its cold compile in a file of their own, each Now a table by scene'
 }
 
 const markdown = dir => {

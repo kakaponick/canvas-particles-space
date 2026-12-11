@@ -75,7 +75,10 @@ export const TEXTURE_UNITS = {
   mergerTable: 28,
   // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
   // the composite's echo reads
-  echoTable: 29
+  echoTable: 29,
+  // The same round a pair that moves or spins, over the dust's sheet, traced when the pair as it stood at the
+  // blast or the sheet changes (the sheet's table in blast_echo_moving.ts), which the composite's echo reads
+  echoSheet: 30
 } as const
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS

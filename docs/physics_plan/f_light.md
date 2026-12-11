@@ -83,26 +83,6 @@ them); `docs/scene/light.md`, "A particle's light adds".
   falls as 1/z² within 1% while its footprint is above the floor, and below the floor its flux is kept. The
   step's time against master is in the commit.
 
-### F16. A blast's light echo round a pair that moves or spins
-
-Sources: E17 and E18 (10.12.2026 and 11.12.2026, `docs/scene/companion.md`, "The field of two holes"); F13's echo
-round a pair (`blast_echo.ts`: `echoPull`, `echoTable`, `echoPairGrain`; `docs/scene/lens.md`).
-
-- **Now.** The echo's light round a pair keeps the still pair's field without spin while it runs: the holes stand
-  where the frame places them, their motion and their turn of space add nothing to the metric, and the blast's
-  light is a table over the plane through the axis of the two, traced when the pair's shape changes. On live
-  frames the pair moves, at 0.21 c a hole and 0.05 rad a frame at Companion Size 1 and Distance 2.2, and either
-  hole may spin about an axis of its own (the step's field takes both since E17 and E18).
-- **Law.** Light keeps the pair's metric (`pair_metric.ts`): its null geodesic through the shift (the holes'
-  motion and each one's turn of space), the lapse's motion terms and each hole's Kerr space, with the holes where
-  they stand at the light's own time along its path.
-- **Target.** The camera's ray and the blast's light through the pair's metric, moving and spinning, the holes
-  placed at the light's time; the blast's table, whose symmetry about the axis the motion and a spin off the axis
-  break, traced for the turning pair or its light followed per pixel; gated on a pair that moves or spins.
-- **Done when.** A law holds a grain's place and seen light-time round a turning pair against the metric's null
-  geodesic followed finely; the composite's time while a blast runs round a moving pair, against master, is in
-  the commit.
-
 ### F20. The orbiting stars and the flows drawn as strokes take the shift
 
 Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
@@ -192,3 +172,71 @@ Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.20
   outside the shadow. The flows' and the orbits' microseconds before and after in `docs/frame_cost.md`.
 - **Done when.** A still of the Traced Disc preset at Traced Disc 0: its arch and its second image whole, as
   the traced disc's are.
+
+### F25. A blast's light through the far field of a turning pair
+
+Sources: F16 (11.12.2026, `blast_echo_moving.ts`; `docs/scene/lens.md`, "What the moving pair's light leaves");
+E17 (`pair_metric.ts`; `docs/scene/companion.md`, "The field of two holes").
+
+- **Now.** The echo's light keeps the pair's metric at every distance, and that metric is the near zone's: its
+  motion terms turn with the holes in the same instant however far off the light stands. Past c / Omega from the
+  pair (13.6 r_s at Size 1 and Distance 2.2, 103 at Size 0.7 and Distance 8; the default camera stands 24 to 29)
+  light crosses a field that swings in place, the lapse's (n . v)² term by 0.022 r_s / r round the closest pair,
+  where nature's field left the holes a light-time before. The card's steps, which grow with the distance, do not
+  resolve the swing: a shot of the sheet's table stands up to 0.016 r_s from the fine light 400 r_s from the
+  closest pair, 4e-5 of its light-time, and the fine light follows a field nature does not have there.
+- **Law.** A moving body bends and delays light as the body it was at the retarded moment, t_r = t - |x - x_a(t_r)|
+  / c (Kopeikin and Schäfer 1999, the Liénard-Wiechert potentials of the linear field); the near zone's metric
+  is its expansion in that delay, good within c / Omega.
+- **Target.** Past a distance the law names, light's pull and clock take each hole where it stood at the light's
+  retarded moment on its circle (a round or two of the equation a pull), joined to the near zone's metric
+  without a step; the card's steps hold what swing is left. Whether the step's field for matter follows is its
+  own finding: matter stays in the frame, mostly within c / Omega.
+- **Done when.** A law holds the blast's light-time to places 50 to 1 000 r_s from the closest pair against the
+  retarded field followed finely, within the row's bar; the composite's and the sheet table's time against
+  master is in the commit.
+
+### F26. A blast's light where a hole outruns it
+
+Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`).
+
+- **Now.** Light Crossing slows the blast's light against the world's and Orbit Speed speeds the pair's time.
+  Where Light Crossing times Orbit Speed times a hole's Kepler speed passes 1 (0.21 c round the closest pair: a
+  product of 4.8) a hole outruns the blast's light. The march holds a step to the hole's run within 8 radii of
+  its circle and has 96 steps; a shot's search takes the light a hole bends to lie round the one direction the
+  light meets the hole in. At a product of 10 round the closest pair the search finds no light for some 360 of
+  930 places that shots over the whole sky reach, and the sheet shows them unlit; light slowed twenty times runs
+  out of steps.
+- **Law.** The light's path is the null geodesic of the pair's metric with the holes at the light's time, at
+  whatever pace the knobs give the light; a place is lit at the least of its images' times, however often a hole
+  has passed the light.
+- **Target.** A search that finds the first arrival where a hole passes the light more than once: the launches
+  over the whole sky kept as a table of landings and inverted, or the front followed over the sheet in time;
+  and steps enough for light slowed twenty times. Its cost is the sheet table's pass, traced when its pair
+  changes.
+- **Done when.** A law at products of 10 and 20 round the closest pair: every place that shots over the whole
+  sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
+  master is in the commit.
+
+### F27. The pair closes and its plane turns while a blast's light runs
+
+Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `layLightPair`, `echoSheetShape`); `companion.ts` (`stepPair`,
+`precessed`).
+
+- **Now.** The echo's light lays the holes on a circle at the frame's gap and rate for the whole of its path, and
+  the table's pair is the frame's turned back over the blast's age. What closes the gap (Inspiral) and what turns
+  the orbit's plane (Precession) while the light runs is left out, and a pair that merges while the light is out
+  keeps two holes for it. At Inspiral 1 the closest equal pair, 5.7 r_s apart, closes 6% of its gap in 20 r_s / c
+  (da / dt = -3.2 / a³ in r_s) and merges some 80 r_s / c on, inside the echo's run across the frame; at
+  Distance 8 the gap closes under 0.01 r_s in that time. At Inspiral 0, the default, with no spin off the
+  orbit's axis, the pair is the circle the light takes; how far a spin off it turns the plane in a light's run
+  is not measured.
+- **Law.** The holes stand at the light's time on the orbit they keep: Peters' closing, a(t) = a0 (1 - t / t_c)^(1/4)
+  with the phase it gives, the orbit's plane turned by the spins' precession, and one hole from the moment the
+  two merge.
+- **Target.** `layLightPair` and the card's `pairHoleAt` for light take the gap, the phase and the plane at the
+  light's time from the closed forms the pair's clock keeps (`companion.ts`), a hole's inward speed joining the
+  metric's motion terms; the table's pair is the pair at the blast, its gap then; light still out at the merger
+  takes the merged hole's field from that moment.
+- **Done when.** A law at Inspiral 1 round the closest pair holds a grain's seen light-time against the fine light
+  through the pair on its inspiral, within the row's bar; the composite's time against master is in the commit.

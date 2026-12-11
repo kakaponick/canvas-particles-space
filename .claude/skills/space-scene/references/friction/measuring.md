@@ -26,7 +26,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: one decoder of a base64 table in `src/lib/`, by the loop, for `decodeMagnetosphere`
   (`magnetosphere.ts`, 137 KB) and `decode` and `placesOf` of `merger_fits.ts` (218 KB of phases) too: they
   still map a function over each byte, their time not measured.
-- Where: `src/lib/remnant_fit.ts` (`decodeRemnant`, the habit), `docs/frame_cost.md` ("The main thread's part").
+- Where: `src/lib/remnant_fit.ts` (`decodeRemnant`, the habit), `docs/advance_cost.md` ("The main thread's part").
 
 ### A step timed in a scene the main thread was still placing (2026-12-11)
 - Wanted / got: E23's step under the stream at 200 000 with no flight; master's build read every pass 0.0 at 60
@@ -52,7 +52,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `traceLightPath`): `bench.mjs advance` times a frame, so a scratch bundle timed them outside any turn.
 - Missing: a `bench.mjs` command timing a module's solve or trace inside a turn, medians, the build before
   beside it.
-- Where: `scripts/bench.mjs`, `docs/frame_cost.md` ("The main thread's part", the habit: before and after
+- Where: `scripts/bench.mjs`, `docs/advance_cost.md` ("The main thread's part", the habit: before and after
   interleaved in one process, medians of five, the ratio given beside the times).
 
 ### A step's tens of microseconds timed by the page's clock (2026-12-10)

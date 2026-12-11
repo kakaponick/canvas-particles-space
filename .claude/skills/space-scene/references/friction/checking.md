@@ -2,6 +2,20 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A pass's uniforms sent to names its text does not hold (2026-12-11)
+- Wanted / got: F16's sheet table traced for the pair as it stood at the blast; its uniforms were asked for as
+  `u_u_sheet...` (`getUniforms` adds the `u_`), each place was null, each value dropped, and the table read 0
+  everywhere. Build, lint, `lab.mjs shaders`, both mirror rows in Node and on the card and seven laws passed; a
+  still beside master's showed the echo's ring 5 r_s ahead, and a reference in Node on the film's own frame
+  (`sceneOf`) said the table's term was the one missing.
+- Cause: WebGL takes a value for a null place in silence; a mirror row holds a shader's function on the uniforms
+  the lab sends, and nothing held what the renderer sends.
+- Missing: a law over the stand-in's scenes that every place the renderer asks a program for is a uniform that
+  program's text names (the stand-in keeping each program's sources), which would hold `getUniform` and
+  `rowUniforms` as `getUniforms`' type now holds its own prefix.
+- Where: `src/lib/gl_uniforms.ts` (the habit: `getUniforms` refuses a name with its `u_`),
+  `scripts/laws/stand_in.mjs`, `scripts/laws/echo.mjs` (the sheet pass's own law).
+
 ### Five rows of the pair that `pnpm test` holds and the card does not (2026-12-11)
 - Wanted / got: `lab.mjs mirrors` on the RTX 3070 with every row standing, run once the laws' runner changed;
   `pairPull`, `pairPace`, `pairSpun`, `pairSpunPace` and `pairHoleAt` do not, each at the turning pair (`w 2,

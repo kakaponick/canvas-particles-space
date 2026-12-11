@@ -22,47 +22,10 @@ import { PAIR_KERR_GLSL } from './step_pair_kerr'
 // inside which the metric's space has no meaning (at Event Horizon 0 the capture radius is 0, and a body that
 // came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
 
-export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far camera's clock: each hole's place, velocity, acceleration
-  // and the acceleration's rate of change (pairAt), as the loop carries it, and its spin, chi along its axis
-  struct Pair {
-    vec3 first;
-    vec3 second;
-    vec3 firstSpeed;
-    vec3 secondSpeed;
-    vec3 firstFall;
-    vec3 secondFall;
-    vec3 firstJerk;
-    vec3 secondJerk;
-    vec3 firstSpin;
-    vec3 secondSpin;
-  };
-
-  // The pair's motion over the frame: where the holes stand now, the drift of their centre, the line from the
-  // main hole to the second now, the axis that line turns about and its rate (pairTurned), each hole's share
-  // of the mass, and the holes' spins
-  struct PairTurn {
-    vec3 first;
-    vec3 second;
-    vec3 drift;
-    vec3 apart;
-    vec4 turned;
-    vec2 shares;
-    vec3 firstSpin;
-    vec3 secondSpin;
-  };
-
-  // The axis and the rate, in .w, at which the line from "first" to "second" turned over the frame's "frame",
-  // the holes having moved at "firstSpeed" and "secondSpeed" on the average over it: the angle from where it
-  // stood to where it stands, so a circular pair's rate is its own whatever the frame's length
-  vec4 pairTurned (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, float frame) {
-    vec3 apart = second - first;
-    vec3 was = apart - (secondSpeed - firstSpeed) * frame;
-    vec3 normal = cross(was, apart);
-    float sine = length(normal);
-    return vec4(sine > 0.0 ? normal / sine : vec3(0.0), frame > 0.0 ? atan(sine, dot(was, apart)) / frame : 0.0);
-  }
-
-  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
+// The pair's field as functions of plain values, each a text of its own: the step joins them below where they
+// stood, and the light of a blast round a pair that moves or spins takes them in light's limit
+// (PAIR_FIELD_GLSL, blast_echo_moving.ts)
+export const PAIR_HOLE_GLSL = `  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
   // "share" (its share of the mass, signed toward the line's end it stands at) of the line "apart"'s turn
   // "turned"; its speed, its acceleration and that one's rate there, each the line's own rate of change at
   // its share, rate (axis x), over the drift. A still pair stands exactly where it stands
@@ -73,28 +36,9 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
     jerk = cross(turned.xyz, fall) * turned.w;
     speed = drift + share * round;
     return own - drift * before + share * (line - apart);
-  }
+  }`
 
-  // The masses as "masses": the centre drifts at what the holes' momenta give, and the two turn about it at the
-  // line's rate, a circle's motion, so a circular pair stands where it stood at every moment of the frame. The
-  // spins, chi along each axis, stand as they stand
-  PairTurn pairTurn (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstSpin, vec3 secondSpin, vec2 masses, float frame) {
-    vec2 shares = masses / max(masses.x + masses.y, 0.000001);
-    return PairTurn(first, second, shares.x * firstSpeed + shares.y * secondSpeed, second - first, pairTurned(first, second, firstSpeed, secondSpeed, frame), shares,
-      firstSpin, secondSpin);
-  }
-
-  // The pair "before" the frame's end
-  Pair pairAt (PairTurn turn, float before) {
-    Pair pair;
-    pair.first = pairHoleAt(turn.first, turn.drift, turn.apart, turn.turned, -turn.shares.y, before, pair.firstSpeed, pair.firstFall, pair.firstJerk);
-    pair.second = pairHoleAt(turn.second, turn.drift, turn.apart, turn.turned, turn.shares.x, before, pair.secondSpeed, pair.secondFall, pair.secondJerk);
-    pair.firstSpin = turn.firstSpin;
-    pair.secondSpin = turn.secondSpin;
-    return pair;
-  }
-
-  // The space, the identity stretched by a1 and a2 along n1 and n2, solved for "y": h z = y
+export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and a2 along n1 and n2, solved for "y": h z = y
   vec3 spaceSolve (vec3 y, vec3 n1, vec3 n2, float a1, float a2) {
     float k = dot(n1, n2);
     float y1 = dot(n1, y);
@@ -228,7 +172,99 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
     float still = -0.5 * lightSq * time * time * rate - lightSq * time * dot(velocity, gradient) + still1 + still2;
     vec3 b = spaceSolve(shift, n1, n2, a1, a2);
     return pull - b * ((still - dot(b, held)) / (lightSq * max(lapseSq + dot(b, shift) / lightSq, 0.000001)));
+  }`
+
+export const PAIR_PACE_GLSL = `  // The rate of a far camera's clock at which the body's own runs there, d tau / dt = 1 / T, which near either
+  // hole alone, still, is ownClock's
+  float pairPace (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
+    vec4 sizes, float light) {
+    float lightSq = light * light;
+    vec3 d1 = at - first;
+    vec3 d2 = at - second;
+    vec3 n1 = d1 / max(length(d1), 0.000001);
+    vec3 n2 = d2 / max(length(d2), 0.000001);
+    float r1 = max(length(d1), sizes.z);
+    float r2 = max(length(d2), sizes.w);
+    float along1 = dot(n1, velocity);
+    float along2 = dot(n2, velocity);
+    float q1 = dot(n1, firstSpeed);
+    float q2 = dot(n2, secondSpeed);
+    float gap = max(length(second - first), 0.000001);
+    vec3 line = (second - first) / gap;
+    float lapseSq = (1.0 - sizes.x / r1) * (1.0 - sizes.y / r2) + sizes.x * sizes.y / (2.0 * gap) * (1.0 / r1 + 1.0 / r2) -
+      0.5 * sizes.x * sizes.y * (dot(n1, n2) * (1.0 / (r1 * r1) + 1.0 / (r2 * r2)) + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
+      sizes.x / r1 * (dot(firstSpeed, firstSpeed) + 0.5 * q1 * q1) / lightSq - 0.5 * sizes.x * dot(n1, firstFall) / lightSq -
+      sizes.y / r2 * (dot(secondSpeed, secondSpeed) + 0.5 * q2 * q2) / lightSq - 0.5 * sizes.y * dot(n2, secondFall) / lightSq;
+    vec3 shift = -sizes.x / r1 * (firstSpeed + q1 * n1) - sizes.y / r2 * (secondSpeed + q2 * n2);
+    float stretched = dot(velocity, velocity) + sizes.x / (r1 - sizes.x) * along1 * along1 + sizes.y / (r2 - sizes.y) * along2 * along2;
+    return 1.0 / pairTime(lapseSq, shift, velocity, stretched, light);
+  }`
+
+// A hole's place at a moment, the pull, Kerr's where a hole spins, and the clock: the field with no loop's glue
+export const PAIR_FIELD_GLSL = [PAIR_HOLE_GLSL, PAIR_PULL_GLSL, PAIR_KERR_GLSL.trimEnd(), PAIR_PACE_GLSL].join('\n\n')
+
+export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far camera's clock: each hole's place, velocity, acceleration
+  // and the acceleration's rate of change (pairAt), as the loop carries it, and its spin, chi along its axis
+  struct Pair {
+    vec3 first;
+    vec3 second;
+    vec3 firstSpeed;
+    vec3 secondSpeed;
+    vec3 firstFall;
+    vec3 secondFall;
+    vec3 firstJerk;
+    vec3 secondJerk;
+    vec3 firstSpin;
+    vec3 secondSpin;
+  };
+
+  // The pair's motion over the frame: where the holes stand now, the drift of their centre, the line from the
+  // main hole to the second now, the axis that line turns about and its rate (pairTurned), each hole's share
+  // of the mass, and the holes' spins
+  struct PairTurn {
+    vec3 first;
+    vec3 second;
+    vec3 drift;
+    vec3 apart;
+    vec4 turned;
+    vec2 shares;
+    vec3 firstSpin;
+    vec3 secondSpin;
+  };
+
+  // The axis and the rate, in .w, at which the line from "first" to "second" turned over the frame's "frame",
+  // the holes having moved at "firstSpeed" and "secondSpeed" on the average over it: the angle from where it
+  // stood to where it stands, so a circular pair's rate is its own whatever the frame's length
+  vec4 pairTurned (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, float frame) {
+    vec3 apart = second - first;
+    vec3 was = apart - (secondSpeed - firstSpeed) * frame;
+    vec3 normal = cross(was, apart);
+    float sine = length(normal);
+    return vec4(sine > 0.0 ? normal / sine : vec3(0.0), frame > 0.0 ? atan(sine, dot(was, apart)) / frame : 0.0);
   }
+
+${PAIR_HOLE_GLSL}
+
+  // The masses as "masses": the centre drifts at what the holes' momenta give, and the two turn about it at the
+  // line's rate, a circle's motion, so a circular pair stands where it stood at every moment of the frame. The
+  // spins, chi along each axis, stand as they stand
+  PairTurn pairTurn (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstSpin, vec3 secondSpin, vec2 masses, float frame) {
+    vec2 shares = masses / max(masses.x + masses.y, 0.000001);
+    return PairTurn(first, second, shares.x * firstSpeed + shares.y * secondSpeed, second - first, pairTurned(first, second, firstSpeed, secondSpeed, frame), shares,
+      firstSpin, secondSpin);
+  }
+
+  // The pair "before" the frame's end
+  Pair pairAt (PairTurn turn, float before) {
+    Pair pair;
+    pair.first = pairHoleAt(turn.first, turn.drift, turn.apart, turn.turned, -turn.shares.y, before, pair.firstSpeed, pair.firstFall, pair.firstJerk);
+    pair.second = pairHoleAt(turn.second, turn.drift, turn.apart, turn.turned, turn.shares.x, before, pair.secondSpeed, pair.secondFall, pair.secondJerk);
+    pair.firstSpin = turn.firstSpin;
+    pair.secondSpin = turn.secondSpin;
+    return pair;
+  }
+
+${PAIR_PULL_GLSL}
 
 ${PAIR_KERR_GLSL}
   // Whether a hole of the pair spins, which asks pairSpun and pairSpunPace
@@ -258,31 +294,7 @@ ${PAIR_KERR_GLSL}
     return pull;
   }
 
-  // The rate of a far camera's clock at which the body's own runs there, d tau / dt = 1 / T, which near either
-  // hole alone, still, is ownClock's
-  float pairPace (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
-    vec4 sizes, float light) {
-    float lightSq = light * light;
-    vec3 d1 = at - first;
-    vec3 d2 = at - second;
-    vec3 n1 = d1 / max(length(d1), 0.000001);
-    vec3 n2 = d2 / max(length(d2), 0.000001);
-    float r1 = max(length(d1), sizes.z);
-    float r2 = max(length(d2), sizes.w);
-    float along1 = dot(n1, velocity);
-    float along2 = dot(n2, velocity);
-    float q1 = dot(n1, firstSpeed);
-    float q2 = dot(n2, secondSpeed);
-    float gap = max(length(second - first), 0.000001);
-    vec3 line = (second - first) / gap;
-    float lapseSq = (1.0 - sizes.x / r1) * (1.0 - sizes.y / r2) + sizes.x * sizes.y / (2.0 * gap) * (1.0 / r1 + 1.0 / r2) -
-      0.5 * sizes.x * sizes.y * (dot(n1, n2) * (1.0 / (r1 * r1) + 1.0 / (r2 * r2)) + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
-      sizes.x / r1 * (dot(firstSpeed, firstSpeed) + 0.5 * q1 * q1) / lightSq - 0.5 * sizes.x * dot(n1, firstFall) / lightSq -
-      sizes.y / r2 * (dot(secondSpeed, secondSpeed) + 0.5 * q2 * q2) / lightSq - 0.5 * sizes.y * dot(n2, secondFall) / lightSq;
-    vec3 shift = -sizes.x / r1 * (firstSpeed + q1 * n1) - sizes.y / r2 * (secondSpeed + q2 * n2);
-    float stretched = dot(velocity, velocity) + sizes.x / (r1 - sizes.x) * along1 * along1 + sizes.y / (r2 - sizes.y) * along2 * along2;
-    return 1.0 / pairTime(lapseSq, shift, velocity, stretched, light);
-  }
+${PAIR_PACE_GLSL}
 
   // pairPace of the pair as the loop carries it, pairSpunPace's where a hole spins, "two" its holes, 2, a count the
   // compiler is not told (pairSpunPace)

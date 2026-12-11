@@ -20,6 +20,9 @@ texture, program or per-particle value joins it.
    the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of
    128 by 128 texels first traces the table of the blast's light (`prepareEcho`, `echoTable` in
    `blast_echo.ts`) when the pair's shape it holds is not the frame's, which a still pair never asks again.
+   Round a pair that moves or spins the table lies over the dust's sheet, 256 by 128 texels (`prepareMovingEcho`,
+   `blast_echo_moving.ts`), traced when the pair as it stood at the blast, or the sheet, is not the one it holds,
+   and its composite is the variant with `ECHO_MOVING` too (bit 8, beside `BLAST_ECHO` only).
 
 ## Invariants
 

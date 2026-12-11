@@ -53,6 +53,39 @@ export function leftRing (m, spins, met) {
 // short sides a second at Orbit Speed 1
 export const mergedUnit = m => 2 * SHADOW_SHARE * 1080 / (2 * m.units.SHADOW_RADII * m.units.LIGHT_SPEED * 1080)
 
+// A metric's slopes and symbols in differences, for the laws of a field (those of two holes below, and of the
+// light in it, echo.mjs)
+// d/dX^mu of f (a number or nested arrays of them) at X, in fourth-order differences of step h
+const slope = (f, X, mu, h) => {
+  const at = k => f(X.map((x, i) => (i === mu ? x + k * h : x)))
+  const [a, b, c, d] = [at(-2), at(-1), at(1), at(2)]
+  const comb = (p, q, r, s) => typeof p === 'number' ? (p - 8 * q + 8 * r - s) / (12 * h) : p.map((_, i) => comb(p[i], q[i], r[i], s[i]))
+  return comb(a, b, c, d)
+}
+const inverse4 = g => {
+  const rows = g.map((row, i) => [...row, ...[0, 1, 2, 3].map(j => (i === j ? 1 : 0))])
+  for (let i = 0; i < 4; i++) {
+    let pivot = i
+    for (let r = i + 1; r < 4; r++) if (Math.abs(rows[r][i]) > Math.abs(rows[pivot][i])) pivot = r
+    ;[rows[i], rows[pivot]] = [rows[pivot], rows[i]]
+    const lead = rows[i][i]
+    for (let c = 0; c < 8; c++) rows[i][c] /= lead
+    for (let r = 0; r < 4; r++) {
+      if (r === i) continue
+      const by = rows[r][i]
+      for (let c = 0; c < 8; c++) rows[r][c] -= by * rows[i][c]
+    }
+  }
+  return rows.map(row => row.slice(4))
+}
+export const FOUR = [0, 1, 2, 3]
+// Gamma^l_(mu nu) of the metric at X
+export const christoffel = (metric, X, h) => {
+  const up = inverse4(metric(X))
+  const d = FOUR.map(mu => slope(metric, X, mu, h))
+  return FOUR.map(l => FOUR.map(mu => FOUR.map(nu => FOUR.reduce((sum, s) => sum + 0.5 * up[l][s] * (d[mu][s][nu] + d[nu][s][mu] - d[s][mu][nu]), 0))))
+}
+
 export default function pair ({ law, waiting }, m) {
   const { createPair, mergeSpins, precessPair, stepPair } = m.companion
   const { SHADOW_RADII, LIGHT_SPEED } = m.units
@@ -806,36 +839,6 @@ export default function pair ({ law, waiting }, m) {
       return [[out[0], out[1], out[2], out[3]], [out[1], out[4], out[5], out[6]], [out[2], out[5], out[7], out[8]], [out[3], out[6], out[8], out[9]]]
     }
     return { holesAt, metric }
-  }
-  // d/dX^mu of f (a number or nested arrays of them) at X, in fourth-order differences of step h
-  const slope = (f, X, mu, h) => {
-    const at = k => f(X.map((x, i) => (i === mu ? x + k * h : x)))
-    const [a, b, c, d] = [at(-2), at(-1), at(1), at(2)]
-    const comb = (p, q, r, s) => typeof p === 'number' ? (p - 8 * q + 8 * r - s) / (12 * h) : p.map((_, i) => comb(p[i], q[i], r[i], s[i]))
-    return comb(a, b, c, d)
-  }
-  const inverse4 = g => {
-    const rows = g.map((row, i) => [...row, ...[0, 1, 2, 3].map(j => (i === j ? 1 : 0))])
-    for (let i = 0; i < 4; i++) {
-      let pivot = i
-      for (let r = i + 1; r < 4; r++) if (Math.abs(rows[r][i]) > Math.abs(rows[pivot][i])) pivot = r
-      ;[rows[i], rows[pivot]] = [rows[pivot], rows[i]]
-      const lead = rows[i][i]
-      for (let c = 0; c < 8; c++) rows[i][c] /= lead
-      for (let r = 0; r < 4; r++) {
-        if (r === i) continue
-        const by = rows[r][i]
-        for (let c = 0; c < 8; c++) rows[r][c] -= by * rows[i][c]
-      }
-    }
-    return rows.map(row => row.slice(4))
-  }
-  const FOUR = [0, 1, 2, 3]
-  // Gamma^l_(mu nu) of the metric at X
-  const christoffel = (metric, X, h) => {
-    const up = inverse4(metric(X))
-    const d = FOUR.map(mu => slope(metric, X, mu, h))
-    return FOUR.map(l => FOUR.map(mu => FOUR.map(nu => FOUR.reduce((sum, s) => sum + 0.5 * up[l][s] * (d[mu][s][nu] + d[nu][s][mu] - d[s][mu][nu]), 0))))
   }
   // R_(mu nu) at X
   const ricci = (metric, X, h) => {

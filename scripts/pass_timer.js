@@ -28,6 +28,7 @@
     ['orbits', /u_orbitFrom/],
     ['composite', /u_frontImage/],
     ['echo table', /u_echoTableShape/],
+    ['echo sheet table', /u_sheetNormal/],
     ['sheet', /a_gridLine/],
     ['lattice', /a_latticeLine/],
     ['flows', /a_flowCorner/],

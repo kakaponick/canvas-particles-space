@@ -175,7 +175,7 @@ function rateBetween (stretch: Stretch, t: number, q: number, y: Float64Array, o
  * z the orbit's axis, y = z cross x. Out come, into `out`: both spins in the coorbital frame 100 M before the
  * peak, which the remnant's surrogate reads (6), then that frame's x, y and z in the frame they meet in (9).
  * Returns the radians the pair's line turned between the two moments. Some 170 nodes' fits, 0.9 million
- * products (docs/frame_cost.md, "The main thread's part": once a merger).
+ * products (docs/advance_cost.md, "The main thread's part": once a merger).
  */
 export function carryBack (
   stretch: Stretch, q: number, met: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array

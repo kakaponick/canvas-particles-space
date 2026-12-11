@@ -71,7 +71,17 @@ export const SHOW_ROWS = {
   echoSheet: ['x', 'y', 'z', 'level'],
   echoLookX: ['x', 'y', 'z'],
   echoLookY: ['x', 'y', 'z'],
-  echoLookZ: ['x', 'y', 'z']
+  echoLookZ: ['x', 'y', 'z'],
+  // Round a pair that moves or spins (F16, blast_echo_moving.ts), in the variant that draws it: the pair's turn,
+  // its axis and its rate in radians per r_s / c of the world's light; how many times slower than the world's
+  // the blast's light runs, how much later than its distance at c the blast's own light reaches the camera, and
+  // the nearest a distance from each hole is taken, its horizon met; each hole's spin, chi along its axis; and
+  // the direction the sheet's table counts its angles from
+  echoTurn: ['x', 'y', 'z', 'rate'],
+  echoMoving: ['slow', 'here', 'firstFloor', 'secondFloor'],
+  echoFirstSpin: ['x', 'y', 'z'],
+  echoSecondSpin: ['x', 'y', 'z'],
+  echoSheetAxis: ['x', 'y', 'z']
 } as const satisfies UniformRows
 
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
@@ -262,10 +272,15 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     {
       vec3 grain;
       if (u_echoPair_on > 0.0) {
-        // Round a pair: the camera's ray through this pixel, followed through both holes' field, and on the
-        // picture the grain is where a straight view shows its place, pushed out from the blast
+        // Round a pair: the camera's ray through this pixel, followed through both holes' field (in the variant
+        // of a pair that moves or spins, ECHO_MOVING, through the pair where it stands at each moment of the
+        // ray), and on the picture the grain is where a straight view shows its place, pushed out from the blast
         vec3 place;
+#ifdef ECHO_MOVING
+        grain = echoMovingGrain(cameraRay(frag), place);
+#else
         grain = echoPairGrain(cameraRay(frag), place);
+#endif
         grainAt = u_skyLens_centre + u_skyLens_focal * place.xy / max(place.z, 0.0001);
         vec2 out_ = grainAt - u_center / u_pixelRatio;
         grainWay = out_ / max(length(out_), 0.0001);

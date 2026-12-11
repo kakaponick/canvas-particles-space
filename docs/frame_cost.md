@@ -256,6 +256,12 @@ alternated): the default scene 370.2 and 332.1 (master 337.4 and 342.4), the Tra
 (559.4 and 560.0), a second hole of Size 0.7, 381.5 and 327.6 (342.1 and 338.2), each within the card's noise.
 On 11.12.2026 (B6 on `8248b81e`, the traced disc's heat in the step's text), two runs each, alternated: the default
 scene 318 to 329 (master 318 to 336), the Traced Disc preset at Disc Heat 1 575 to 583 (571 to 575), within the noise.
+On 11.12.2026 (F16 on `b8df2787`, `--rate 60`, two runs each, alternated): a blast's light out round a pair of Size
+0.7 that turns (`ECHO_MOVING`) 6 976 and 7 597, where master's still pair read 1 470 and 1 683; with spins 0.9 and
+0.7 (`"blackHoleSpin":0.9,"companionOwnSpin":0.7`) 13 580 and 13 590 (2 142 and 2 165); held still, the main hole at
+spin 0.9 (`"companionSpeed":0`) 11 145 and 15 136 (2 350 and 2 429); the default scene 423, and 1 002 on a card busy
+with its compiles (408 and 440). Its sheet table, traced on each of those frames (`echo sheet table`): 1 705 to
+1 709, with both spins 2 802 to 2 806, held still 1 110 to 1 120.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
@@ -282,6 +288,11 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   its rays that pass close to a hole. The table of the blast's light, 128 by 128 shots, is traced only when the
   pair's shape changes: a still pair's frames hold none, and a pair its waves close (Inspiral 50) traces it on
   43 to 69% of its frames, some 730 µs a trace, 316 to 503 a frame (`echo table` among the passes).
+- Round a pair that moves or spins the march's pull is the step's own in light's limit (F16), some five times the
+  still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most. Its table over the sheet, 256
+  by 128 shots of up to 24 marches each, is traced whenever the pair as it stood at the blast or the sheet changes:
+  on every frame under Camera Float, whose sheet turns 2 to 3e-5 rad a frame, and with a Blast Clock held or run
+  off the scene's pace. A trace costs the main thread the blast's own shot to the camera too, 0.45 ms (`sheetHere`).
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
@@ -297,6 +308,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 **Its cold compile** (`lab.mjs shaders`): the composite 9 to 38 s on the integrated card by its load; the star's
 variant 0.80 to 0.83 of the traced disc's, both together 1.00 of it. Every variant holds the lens, so none stands
 unchanged to read a change to the lens against.
+On the RTX a variant with the echo compiles 1.12 to 1.33 times as long with `ECHO_MOVING` (24.2 s against 20.3;
+with the traced disc 30.8 against 27.4, the star 25.6 against 19.3, both 32.3 against 26.0), four programs more
+for `prepare`; the sheet table's program 3.6 s, the still table's 1.0.
 
 ## The finish: the bloom and the grade
 
@@ -389,74 +403,8 @@ drew one target.
 
 ## The main thread's part, `advance`
 
-**Now.** `bench.mjs advance` on the laws' stand-in, Node 24 on the AMD Ryzen 7 5700X3D (E24, 11.12.2026, against
-master `f292879d`, medians of three runs, a busy machine), µs a frame: the defaults 102 (master 117); 128 orbiting
-stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8), on the pair's own metric, 1 567
-(764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
-1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
-busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
-each frame (`grid.medium`) costs nothing the clock tells. E27's (11.12.2026, against master `ea602ddb`, medians of
-three runs, a busy machine): the defaults 98 (master 105); two equal holes of spin 0.9 merged 389 (381), each
-build's runs within the other's, the kick kept while its inputs stand. E26's (11.12.2026, against master `f7ff3ec9`, medians of
-three runs, a busy machine): 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8) where both spin
-(Spin 0.9, Own Spin 0.7), on the pair's own metric, 2 566 (1 665 by each hole's own Kerr law), 1.54; the same pair
-without spin 1 069 (1 045); the defaults 93.5 (92.5). Flying, the stars on the spinning pair's metric allocate
-nothing (V8's sampling heap profiler over 3 000 frames, what the GCs took included); a star born again allocates
-in `spawnOrbiter` as on master, and some 50 bytes more carried to its own velocity (`carrySpeed`). Each body's
-horizon is laid when its spin changes (`layHorizon`): `horizonRadius` called each frame for the pair's floors
-boxed some 160 bytes a frame.
-
-```
-node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' --frames 2-600
-```
-
-**What sets it.**
-- **What a merger's ringing keeps from one frame to the next**: a plane's weights (Wigner's matrix, with the
-  harmonics at a right angle) kept while the plane stands, the shape's modes once a frame, Wigner's small d from
-  coefficients laid once (`smallDAt`): 0.38 of the frame without them with the camera still and 0.74 swaying, and
-  the sky's rows of the merger's table taken away, 0.72 of that swaying (F6). Building the merged hole takes 2.8 ms
-  once a merger (`fitMerger`, `buildMergerRing`).
-- **A struck hole's oval** with its l = 4 part (`ringOval`, F17): its l = 2 and 4 harmonics about the spin in
-  closed form at five angles of the picture's plane, some 1 µs a frame whether the camera moves or not, as the
-  l = 2 forms it took the place of (0.5 to 1.2 µs). The merger's fold by Wigner's rotation, tried first, took 37
-  to 58 µs each frame the plane moved: a fold is timed with its plane moving.
-- **A magnetar's loops laid from its magnetosphere** again whenever what a shell is made from changes, so a film
-  that moves Field Twist lays every shell each frame: four shells 130 to 140 µs a frame (`node
-  scripts/magnetosphere/lay_bench.mjs [<checkout>]`), where forty halvings of the flat dipole took 1 700. The
-  star's lean table is refilled while the twist moves, 17 to 22 µs a frame, and not while it holds (**A neutron
-  star's caps from its twisted field**).
-- An index written `w[-first]` where `first` is 0 is -0, which V8 takes for no integer: it threw `foldWeights`'s
-  compiled code away and boxed every number at a film's low twists (the heap grew 644 bytes a frame against 138).
-  Such an index is written as a number.
-- The orbiting stars, 128 of them, by the field's law round either hole (E6, 10.12.2026, against master `4bcdd924`,
-  medians of three runs): 242 µs a frame of the scene at the defaults (Far Clock 1) against 130, 167 at Far Clock 0
-  against 116, 1 487 round a hole of spin 0.9 beside a second hole against 673. Far Clock's pace taken at both ends
-  of a substep costs 1.2 rounds of it (`PACE_AGREED`). A star's state stays in the loop's own names and
-  `bodyPull` is small enough for the loop to take into its code: handed through helpers in arrays the same
-  arithmetic took five times longer, and with its numbers as arguments it boxed 80 KB a frame.
-- **The stars round a pair on its own metric** (E24, 11.12.2026): 1 567 µs a frame for 128 round a close pair
-  against 764 by the two pulls added. `pairMotion` allocates nothing and costs 340 ns a call (its allocating form
-  1 390); a substep takes two at Far Clock 1, the closing kick's and the pace's, which the next substep opens with:
-  the opening taken anew and the closing in two rounds took 1.7 and 1.3 times as long in a scratch scene. Beside a
-  second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
-  boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
-- The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
-- **A merger's kick by the surrogate** (`kickPair`, E15 and E27): the pair's last 100 M run back by NRSur7dq4's
-  dynamics (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.9 ms, then its three fits summed over
-  the model's 1 528 runs in one pass, 77 µs: 1 ms a kick, twice that near equal masses, where the pair is read by
-  both its names; the fit alone took 0.07 µs. It is worked out on the frame its masses, spins, axis or line move
-  and kept meanwhile (`kickFrom`, `scene.ts`), so a film that moves a spin after the merger pays it each frame.
-  One step a node of the dynamics is the same kick as four to 0.1 km/s. The table's base64 is decoded by a loop
-  over `charCodeAt` and its dynamics' terms laid out, 2 ms once a page (5 the first time, cold):
-  `Uint8Array.from` with a function for each byte took 14 for a table of a third the size.
-- **Light on the sheet round a spin** (F18, `sheet_light.ts`), run when its inputs change; the field is held while
-  the flash's distance moves and solved the first frame it stands still, as the photons' trace is (`fieldTrace`).
-  Node 24 on the Ryzen 7 5700X3D (10.12.2026): Light Front's field from its rays, some 600 to 1 300 of them, 75 to
-  103 ms a solve round 0.9 and 0.998 from flashes 3 to 1 556 radii out, where the medium's march takes 3 to 6 (some
-  20 times as long); 4 096 photons 171 to 189 ms against the medium's 192 to 227; Light Path 0.7 to 1.1 ms against
-  3.0 to 3.8. A solve or a trace is timed with the medium's beside it in one process, medians of five, and the ratio
-  given: on a machine other agents fill, one read 100 ms at one minute and 600 at another.
-- Ray Image's table, 20.6 ms of sums once a page, is summed while the driver compiles.
+Its own file, `docs/advance_cost.md`: what `advance` costs the main thread by scene (`bench.mjs advance`), and what
+sets it.
 
 ## A paused film's turn
 

@@ -65,6 +65,7 @@ import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
+import { ECHO_SHEET, ECHO_SHEET_ANGLES, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetShape, lightFloor, sheetHere } from './blast_echo_moving'
 import { CRITICAL_IMPACT } from './units'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
@@ -469,6 +470,23 @@ export interface CompositeSettings {
   echoMainSize: number
   echoSecondFar: number
   echoSecondSize: number
+  // Round a pair that moves or spins (F16, blast_echo_moving.ts): 1 while the pair turns or a hole spins and the
+  // echo's light is bent; the pair's turn in the sky camera's frame (x right, y down, z ahead), its axis times
+  // its rate in radians per r_s / c of the world's light; how many times slower than the world's the blast's
+  // light runs; how long ago the star exploded, in r_s / c of the world's light; and each hole's spin, chi along
+  // its axis, in that frame
+  echoMoving: number
+  echoTurnX: number
+  echoTurnY: number
+  echoTurnZ: number
+  echoSlow: number
+  echoSince: number
+  echoFirstSpinX: number
+  echoFirstSpinY: number
+  echoFirstSpinZ: number
+  echoSecondSpinX: number
+  echoSecondSpinY: number
+  echoSecondSpinZ: number
   // The blast's light at a grain of that sheet, by its distance from the blast: the front's and the echo's
   // strength at the blast and their fade a CSS pixel out, the matter front's flare on the dust at the blast
   // and the CSS pixels over which its push is spent
@@ -1117,18 +1135,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
   }
   bindCompositeTextures(compositeProgram)
 
   // The composite pass with the traced disc, with a neutron star, with a blast's light echo and with any of them
   // together: each a program of its own so that every other frame runs the pass without them, built the first
   // time it is needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the
-  // disc, 2 the star, 4 the echo; 0 is compositeProgram. prepare starts them all, so turning a part on finds it
-  // compiled
+  // disc, 2 the star, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
+  // takes; 0 is compositeProgram. prepare starts them all, so turning a part on finds it compiled
   // The parts a variant keeps, most first, when the one wanted does not build
-  const VARIANT_FALLBACK = [7, 5, 6, 3, 4, 1, 2] as const
-  const VARIANTS = 8
-  const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? compositeVariantSource(variant) : '')
+  const VARIANT_FALLBACK = [15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
+  const VARIANTS = 16
+  // A variant there is: every sum of the parts but the moving pair's without the echo
+  const variantStands = (variant: number) => variant > 0 && ((variant & 8) === 0 || (variant & 4) > 0)
+  const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variantStands(variant) ? compositeVariantSource(variant) : '')
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
@@ -1153,6 +1174,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
+  const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis'] as const
   // Its program (undefined until built, null where it does not build) and its uniforms
   let echoTableBuild: ProgramBuild | null = null
   let echoTableProgram: WebGLProgram | null | undefined
@@ -1165,6 +1188,34 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const echoHeld = new Float64Array(ECHO_TABLE_SHAPE.length).fill(NaN)
   // 1 while the frame's pair has its table and its rays are bent; 0 sends the composite straight light
   let echoBent = 0
+  // The same round a pair that moves or spins (the sheet's table in blast_echo_moving.ts, F16): a texel an angle
+  // and a distance round the foot of the blast on the dust's sheet, read at its texels' centres. Its pass traces
+  // it when the shape it is traced for changes: the pair as it stood at the blast, which every frame of a
+  // circular pair turns back to alike, and the sheet, which stands square to the camera's line to the blast and
+  // so turns with a camera that moves. Its program is started by prepare
+  const echoSheetTexture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoSheet)
+  gl.bindTexture(gl.TEXTURE_2D, echoSheetTexture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, 0, gl.RED, gl.FLOAT, null)
+  const echoSheetFramebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoSheetTexture, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  let echoSheetBuild: ProgramBuild | null = null
+  let echoSheetProgram: WebGLProgram | null | undefined
+  let echoSheetUniforms: Record<typeof ECHO_SHEET_UNIFORMS[number], CachedUniform> | null = null
+  // The shape the sheet's table wants (ECHO_SHEET's places) and the one it holds (NaN: none); how much later
+  // than its distance at c the blast's own light reaches the camera through the pair that shape holds
+  // (sheetHere), worked out when the shape changes; and 1 while the frame's echo is the moving pair's
+  const sheetWanted = new Float64Array(ECHO_SHEET.length)
+  const sheetHeld = new Float64Array(ECHO_SHEET.length).fill(NaN)
+  let echoHere = 0
+  let echoMovingOn = 0
   // The photons' program, started by prepare; the first drawer made takes it
   let photonBuild: ProgramBuild | null = null
   function takePhotonBuild () {
@@ -1174,11 +1225,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   function prepare () {
     for (let variant = 1; variant < VARIANTS; variant++) {
-      if (!variantPrograms[variant] && !variantBuilds[variant] && !variantFailed[variant]) {
+      if (variantStands(variant) && !variantPrograms[variant] && !variantBuilds[variant] && !variantFailed[variant]) {
         variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
       }
     }
     if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+    if (!echoSheetBuild && echoSheetProgram === undefined) echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
     if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
     if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
@@ -1188,6 +1240,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   // The variant's program, built now if it is not yet (null when it does not build)
   function variantComposite (variant: number) {
+    if (!variantStands(variant)) return null
     if (!variantPrograms[variant] && !variantFailed[variant]) {
       const build = variantBuilds[variant]
       const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
@@ -2071,6 +2124,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // wants is not the one it holds. Leaves the screen bound
   function prepareEcho (settings: CompositeSettings) {
     echoBent = 0
+    echoMovingOn = 0
     if (settings.echo <= 0 || settings.echoPair <= 0) return
     placeSky(settings)
     const mainX = settings.holeX - skyCamera[0]
@@ -2082,6 +2136,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     echoPairFrame(echoFrame, mainX / mainLength, mainY / mainLength, skyCamera[2] / mainLength, settings.echoMainFar, settings.echoMainSize,
       secondX / secondLength, secondY / secondLength, skyCamera[2] / secondLength, settings.echoSecondFar, settings.echoSecondSize, settings.echoDepth)
     if (settings.echoTraced <= 0) return
+    if (settings.echoMoving > 0) {
+      prepareMovingEcho(settings)
+      return
+    }
     echoTableShape(echoWanted, echoFrame, settings.echoDepth)
     const S = ECHO_TABLE_SHAPE
     let held = true
@@ -2111,11 +2169,63 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     echoBent = 1
   }
 
+  // The same for a pair that moves or spins (blast_echo_moving.ts): what its motion and spins add to the frame,
+  // and the sheet's table traced where the shape it wants is not the one it holds, the blast's own light-time
+  // to the camera worked out with it. Where its program does not build, or no light of the blast reaches the
+  // camera, the composite is sent straight light. Leaves the screen bound
+  function layMovingEcho (settings: CompositeSettings) {
+    echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.echoSlow,
+      settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, echoHere)
+  }
+  function prepareMovingEcho (settings: CompositeSettings) {
+    layMovingEcho(settings)
+    echoSheetShape(sheetWanted, echoFrame, settings.echoDepth, settings.echoSince)
+    let held = true
+    for (let i = 0; i < sheetWanted.length; i++) held &&= sheetWanted[i] === sheetHeld[i]
+    if (!held) {
+      if (echoSheetProgram === undefined) {
+        echoSheetProgram = echoSheetBuild ? finishProgram(gl, echoSheetBuild) : createProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
+        echoSheetBuild = null
+        if (echoSheetProgram) echoSheetUniforms = getUniforms(gl, echoSheetProgram, ECHO_SHEET_UNIFORMS)
+      }
+      if (!echoSheetProgram || !echoSheetUniforms) return
+      const here = sheetHere(sheetWanted)
+      if (here < 0) return
+      echoHere = here
+      layMovingEcho(settings)
+      const S = ECHO_SHEET
+      const turn = Math.hypot(sheetWanted[S.turn], sheetWanted[S.turn + 1], sheetWanted[S.turn + 2])
+      gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
+      gl.viewport(0, 0, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
+      gl.disable(gl.BLEND)
+      gl.useProgram(echoSheetProgram)
+      setUniform4f(gl, echoSheetUniforms.sheetFirst, sheetWanted[S.first], sheetWanted[S.first + 1], sheetWanted[S.first + 2], 0)
+      setUniform4f(gl, echoSheetUniforms.sheetSecond, sheetWanted[S.second], sheetWanted[S.second + 1], sheetWanted[S.second + 2], 0)
+      setUniform4f(gl, echoSheetUniforms.sheetSizes, sheetWanted[S.sizes], sheetWanted[S.sizes + 1],
+        lightFloor(sheetWanted[S.sizes], sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2]),
+        lightFloor(sheetWanted[S.sizes + 1], sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5]))
+      setUniform4f(gl, echoSheetUniforms.sheetTurn, turn > 0 ? sheetWanted[S.turn] / turn : 0, turn > 0 ? sheetWanted[S.turn + 1] / turn : 0,
+        turn > 0 ? sheetWanted[S.turn + 2] / turn : 1, turn)
+      setUniform4f(gl, echoSheetUniforms.sheetFirstSpin, sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2], sheetWanted[S.slow])
+      setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5], sheetWanted[S.span])
+      setUniform4f(gl, echoSheetUniforms.sheetNormal, sheetWanted[S.normal], sheetWanted[S.normal + 1], sheetWanted[S.normal + 2], sheetWanted[S.depth])
+      setUniform4f(gl, echoSheetUniforms.sheetAxis, sheetWanted[S.axis], sheetWanted[S.axis + 1], sheetWanted[S.axis + 2], sheetWanted[S.r0])
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+      gl.enable(gl.BLEND)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.viewport(0, 0, width, height)
+      sheetHeld.set(sheetWanted)
+    }
+    echoBent = 1
+    echoMovingOn = 1
+  }
+
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
-    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0)
+    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
+      (settings.echo > 0 && echoMovingOn > 0 ? 8 : 0)
     // Where its program does not build, the most of its parts that does
     let variant = 0
     for (const part of VARIANT_FALLBACK) {
@@ -2127,6 +2237,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     const program = variantPrograms[variant] ?? compositeProgram
     const u = variantUniforms[variant] ?? compositeUniforms
+    // A moving pair's echo whose variant does not build is sent straight light: the still pair's table is not
+    // traced for it
+    const echoMoves = (variant & 8) > 0
+    if (echoMovingOn > 0 && !echoMoves) echoBent = 0
     gl.useProgram(program)
     setUniform2f(gl, u.resolution, width, height)
     setUniform1f(gl, u.pixelRatio, ratio)
@@ -2450,7 +2564,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
     const echoRound = settings.echo > 0 && settings.echoPair > 0
     put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', echoRound && echoBent === 0 ? 0 : settings.echoTraced, 'unit', settings.echoUnit * ratio)
-    put4(gl, u.echoPair, 'on', echoRound ? 1 : 0, 'shared', echoFrame[ECHO_PAIR_FRAME.shared], 'r0', echoBent > 0 ? echoHeld[ECHO_TABLE_SHAPE.r0] : 1, 'span', echoBent > 0 ? echoHeld[ECHO_TABLE_SHAPE.span] : 1)
+    put4(gl, u.echoPair, 'on', echoRound ? 1 : 0, 'shared', echoFrame[ECHO_PAIR_FRAME.shared],
+      'r0', echoBent > 0 ? (echoMoves ? sheetHeld[ECHO_SHEET.r0] : echoHeld[ECHO_TABLE_SHAPE.r0]) : 1,
+      'span', echoBent > 0 ? (echoMoves ? sheetHeld[ECHO_SHEET.span] : echoHeld[ECHO_TABLE_SHAPE.span]) : 1)
+    if (echoRound && echoMoves) {
+      const F = ECHO_PAIR_FRAME
+      const S = ECHO_SHEET
+      const turn = Math.hypot(echoFrame[F.turn], echoFrame[F.turn + 1], echoFrame[F.turn + 2])
+      put4(gl, u.echoTurn, 'x', turn > 0 ? echoFrame[F.turn] / turn : 0, 'y', turn > 0 ? echoFrame[F.turn + 1] / turn : 0, 'z', turn > 0 ? echoFrame[F.turn + 2] / turn : 1, 'rate', turn)
+      put4(gl, u.echoMoving, 'slow', echoFrame[F.slow], 'here', echoFrame[F.here],
+        'firstFloor', lightFloor(echoFrame[F.first + 3], echoFrame[F.firstSpin], echoFrame[F.firstSpin + 1], echoFrame[F.firstSpin + 2]),
+        'secondFloor', lightFloor(echoFrame[F.second + 3], echoFrame[F.secondSpin], echoFrame[F.secondSpin + 1], echoFrame[F.secondSpin + 2]))
+      put3(gl, u.echoFirstSpin, 'x', echoFrame[F.firstSpin], 'y', echoFrame[F.firstSpin + 1], 'z', echoFrame[F.firstSpin + 2])
+      put3(gl, u.echoSecondSpin, 'x', echoFrame[F.secondSpin], 'y', echoFrame[F.secondSpin + 1], 'z', echoFrame[F.secondSpin + 2])
+      put3(gl, u.echoSheetAxis, 'x', sheetHeld[S.axis], 'y', sheetHeld[S.axis + 1], 'z', sheetHeld[S.axis + 2])
+    }
     if (echoRound) {
       const F = ECHO_PAIR_FRAME
       put4(gl, u.echoFirst, 'x', echoFrame[F.first], 'y', echoFrame[F.first + 1], 'z', echoFrame[F.first + 2], 'size', echoFrame[F.first + 3])

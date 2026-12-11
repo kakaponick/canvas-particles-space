@@ -137,7 +137,7 @@ export function remnantFit (remnant: Remnant, fit: number, q: number, ax: number
 
 /**
  * The kick, in c along the model's x, y and z, into `out` at `offset`: its three fits in one pass over the
- * runs, some 4 600 exponentials (docs/frame_cost.md, "The main thread's part": once a merger).
+ * runs, some 4 600 exponentials (docs/advance_cost.md, "The main thread's part": once a merger).
  */
 export function remnantKick (
   remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array, offset: number
