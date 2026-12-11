@@ -45,6 +45,7 @@ import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
+import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, LAST_ORBIT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, grownRoom, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
@@ -552,6 +553,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const turned = new Float64Array(3)
   // The traced disc's axis in its spin's frame (discAxisOfSpin)
   const discAxis = new Float64Array(3)
+  // The pair's plane as its tilt sets it and the holes' spins as the knobs set them, before precession turns
+  // them: what the pair's clock that the echo's light keeps turns from (pair_clock.ts); and that clock in the
+  // scene's frame
+  const basePlane = new Float64Array(9)
+  const baseSpins = new Float64Array(6)
+  const sceneClock = new Float64Array(PAIR_CLOCK.length)
   // A point of the scene as the camera sees it: CSS pixels and its distance in front of the camera
   const seen = { x: 0, y: 0, depth: 1 }
 
@@ -866,6 +873,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoSecondSpinX: 0,
       echoSecondSpinY: 0,
       echoSecondSpinZ: 0,
+      echoClock: new Float64Array(PAIR_CLOCK.length),
       echoFront: 0,
       echoFrontFade: 0,
       echoGlow: 0,
@@ -1224,6 +1232,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spins[3] = -secondSpin * Math.sin(secondTilt) * Math.sin(secondAxis)
     spins[4] = -secondSpin * Math.sin(secondTilt) * Math.cos(secondAxis)
     spins[5] = -secondSpin * Math.cos(secondTilt)
+    basePlane.set(pairPlane)
+    baseSpins.set(spins)
     // Precession: the spins and the orbit turn each other about their total angular momentum. The plane is
     // carried by the shortest turn from where its tilt sets it to where it now faces, so its own directions,
     // which the pair's angle is counted along, keep their places in it; the spins are turned as they are
@@ -2830,7 +2840,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.echo = 0
     composite.echoPair = 0
     composite.echoMoving = 0
-    const echoPair = companionRadius > 0 && companionHere && holeSeen
+    // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
+    // blast's light; one that merges while the light runs keeps its clock (F27)
+    const echoPair = companionRadius > 0 && companionHere && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
     if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
       let around = 0
       if (echoPair) {
@@ -2865,7 +2877,61 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.echoSecondSpinX = seenRight * secondShare
         composite.echoSecondSpinY = -seenUp * secondShare
         composite.echoSecondSpinZ = -seenToward * secondShare
-        composite.echoMoving = composite.echoTraced > 0 && (turning !== 0 || spin > 0 || companionSpin > 0) ? 1 : 0
+        // The pair's clock (F27, pair_clock.ts), in the main hole's r_s as it stands (the lens's, the merger's
+        // growth in it) and r_s / c of the world's light: Kepler's rate, Peters' closing and the Orbit Floor as
+        // stepPair keeps them, the merger then (Infinity where the gap never closes, before now once they are one),
+        // the spins' precession as precessPair keeps it, the plane as its tilt sets it and the line in it, how far
+        // precession has turned it, the spins as the knobs set them, and the hole the two leave, its mass and spin
+        // as the closed forms hold them and, once it is one, the kick it flies at by the pair's clock; turned into
+        // the camera's frame as the turn is
+        const C = PAIR_CLOCK
+        const unit = 1 / pair.growth
+        const size = state.companionSize
+        const merged = pair.since >= 0
+        const closing = pair.closing * lightTime * unit ** 4
+        const precessing = !merged && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)
+        const pairSense = pair.omega < 0 ? -1 : 1
+        sceneClock[C.kepler] = state.companionSpeed * pairTime * lightTime * Math.sqrt((1 + size) / 2) * unit ** 1.5
+        sceneClock[C.closing] = closing
+        sceneClock[C.floor] = (1 + size) * state.companionClosest * SHADOW_RADII * unit
+        sceneClock[C.gap] = pair.gap * SHADOW_RADII * unit
+        sceneClock[C.merger] = merged ? -pair.since / lightTime : closing > 0 ? sceneClock[C.gap] ** 4 / closing : Infinity
+        sceneClock[C.precess] = precessing ? (2 + 1.5 * size) * 2 * state.companionSpeed * pairTime * state.companionPrecession * lightTime * unit ** 3 / 8 : 0
+        sceneClock[C.lean] = precessing ? pairSense * size * Math.sqrt(2 / (1 + size) / unit) : 0
+        for (let c = 0; c < 3; c++) {
+          sceneClock[C.total + c] = precessing ? baseSpins[c] + size * size * baseSpins[3 + c] : c === 0 ? pair.precessX : c === 1 ? pair.precessY : pair.precessZ
+          sceneClock[C.base + c] = basePlane[6 + c]
+          sceneClock[C.line + c] = Math.cos(pair.phase) * basePlane[c] + Math.sin(pair.phase) * basePlane[3 + c]
+          sceneClock[C.spins + c] = baseSpins[c] * (spinShare > 0 ? spinShare : 1)
+          sceneClock[C.spins + 3 + c] = baseSpins[3 + c] * (secondShare > 0 ? secondShare : 1)
+          sceneClock[C.mergedAt + c] = 0
+          sceneClock[C.kick + c] = merged ? Math.abs(state.companionSpeed) * (c === 0 ? pair.kickX : c === 1 ? pair.kickY : pair.kickZ) : 0
+        }
+        sceneClock[C.turned] = pair.precessed
+        sceneClock[C.mergedSize] = merged || closing > 0 ? mass * (1 + size) * pair.remnant * unit : 0
+        // The spin the two leave, as mergeSpins has it from the spins as precession has turned them, turned back as
+        // the spins are laid: the clock turns it on with them to the merger
+        if (sceneClock[C.mergedSize] > 0) {
+          const back = -pair.precessed
+          const kx = pair.precessX
+          const ky = pair.precessY
+          const kz = pair.precessZ
+          const x = pair.spin * pair.spinX
+          const y = pair.spin * pair.spinY
+          const z = pair.spin * pair.spinZ
+          const along = (kx * x + ky * y + kz * z) * (1 - Math.cos(back))
+          sceneClock[C.mergedSpin] = x * Math.cos(back) + (ky * z - kz * y) * Math.sin(back) + kx * along
+          sceneClock[C.mergedSpin + 1] = y * Math.cos(back) + (kz * x - kx * z) * Math.sin(back) + ky * along
+          sceneClock[C.mergedSpin + 2] = z * Math.cos(back) + (kx * y - ky * x) * Math.sin(back) + kz * along
+        } else sceneClock.fill(0, C.mergedSpin, C.mergedSpin + 3)
+        composite.echoMainSize = mass * unit
+        composite.echoClock.set(sceneClock)
+        for (const vector of CLOCK_VECTORS) {
+          for (let row = 0; row < 3; row++) {
+            composite.echoClock[vector + row] = pose[3 * row] * sceneClock[vector] + pose[3 * row + 1] * sceneClock[vector + 1] + pose[3 * row + 2] * sceneClock[vector + 2]
+          }
+        }
+        composite.echoMoving = composite.echoTraced > 0 && (turning !== 0 || spin > 0 || companionSpin > 0 || clockOn(composite.echoClock, 0)) ? 1 : 0
       } else if (holeSeen) {
         const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
         composite.echoCamera = cameraU * mass

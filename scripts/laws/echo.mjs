@@ -325,8 +325,12 @@ export default function echo ({ law, waiting }, m) {
     const sent = new Map()
     for (const [name, args] of calls) if (name === 'uniform4f' && args[0]?.name) sent.set(args[0].name, args.slice(1))
     const named = [...E.echoSheetFragmentShaderSource.matchAll(/uniform vec4 (u_sheet\w+);/g)].map(found => found[1])
-    t.is('the uniforms the pass\'s text names', named.length, 8)
-    t.is('of them, those sent by their names', named.filter(name => sent.has(name)).length, 8)
+    // Eight of the pair as it stood, and the rows of its clock (F27)
+    const owed = 8 + E.SHEET_CLOCK_UNIFORMS.length
+    t.is('the uniforms the pass\'s text names', named.length, owed)
+    t.is('of them, those sent by their names', named.filter(name => sent.has(name)).length, owed)
+    // A pair that neither closes nor turns its plane is laid by its turn alone, its clock sent off
+    t.is('the clock\'s rows sent, numbers not 0', [...sent].filter(([name, row]) => name.startsWith('u_sheetClock') && row.some(x => x !== 0)).length, 0)
     const rate = Math.hypot(seen.echoTurnX, seen.echoTurnY, seen.echoTurnZ)
     const first = sent.get('u_sheetFirst') ?? [0, 0, 0, 0]
     const second = sent.get('u_sheetSecond') ?? [0, 0, 0, 0]
@@ -408,11 +412,125 @@ export default function echo ({ law, waiting }, m) {
     t.is('traces in 60 frames, that pair turning and the Blast Clock held', sheetTraces({}), 60)
   })
 
-  // The frame's pair is turned back to the blast about the frame's own axis, so where the main hole's spin turns
-  // the orbit's plane (Precession 1, nature's: 5e-5 rad a frame at Spin 0.9) the pair at the blast reads as another
-  // each frame and its table is traced each frame; with Precession 0 it is traced once (11.12.2026)
-  waiting('F27', 'A pair whose plane its hole\'s spin turns stood one way at the blast: with the Blast Clock running with the scene its sheet\'s table is traced once', t => {
+  // The pair at the blast is the clock's (F27): where the main hole's spin turns the orbit's plane (Precession 1,
+  // nature's: 5e-5 rad a frame at Spin 0.9), or the waves close the gap (Inspiral 1), every frame's clock takes the
+  // pair back to one pair at the blast, which the frame's own axis took to another each frame (11.12.2026)
+  law('A pair whose plane its hole\'s spin turns, or whose gap the waves close, stood one way at the blast: with the Blast Clock running with the scene its sheet\'s table is traced once', t => {
     t.is('traces in 60 frames, a pair turning round a main hole of Spin 0.9, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9 }, true), 1)
+    t.is('traces in 60 frames, that pair with the second hole at Spin 0.7 too, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9, companionOwnSpin: 0.7 }, true), 1)
+    t.is('traces in 60 frames, the pair round a main hole of Spin 0.9 at Inspiral 1, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9, companionInspiral: 1 }, true), 1)
+    t.is('traces in 60 frames, a pair without spin at Inspiral 1, the Blast Clock running', sheetTraces({ companionInspiral: 1 }, true), 1)
+  })
+
+  // The pair stepped as the scene steps it (stepPair, precessPair, and the plane carried by the shortest turn onto
+  // where it faces, the spins turned as they are: scene.ts), `perSecond` r_s / c of the world's light a second, the
+  // plane as its tilt sets it the scene's own x and y; and the clock (pair_clock.ts) laid from its state after the
+  // first step, as advance lays it, in the main hole's r_s and r_s / c
+  const C = m.pair_clock.PAIR_CLOCK
+  const { SHADOW_RADII } = m.units
+  function steppedPair ({ size, distance, closest, inspiral, share, spin1, spin2, speed = 1, perSecond = 39, frames, dt = 1 / 60 }) {
+    const { createPair, stepPair, precessPair, precessed } = m.companion
+    const { turnOnto } = m.camera_pose
+    const pair = createPair()
+    const turned = new Float64Array(3)
+    const plane = new Float64Array(9)
+    const spins = new Float64Array(6)
+    const states = []
+    for (let frame = 0; frame <= frames; frame++) {
+      stepPair(pair, size, distance, speed, 0, perSecond, dt, (frame + 1) * dt, closest, inspiral, 0, 0)
+      if (share > 0) precessPair(pair, size, pair.gap, speed, perSecond, dt, closest, share, 0, 0, 1, ...spin1, ...spin2)
+      precessed(pair, 0, 0, 1, turned, 0)
+      for (let column = 0; column < 9; column += 3) turnOnto(0, 0, 1, turned[0], turned[1], turned[2], column === 0 ? 1 : 0, column === 3 ? 1 : 0, column === 6 ? 1 : 0, plane, column)
+      precessed(pair, spin1[0], spin1[1], spin1[2], spins, 0)
+      precessed(pair, spin2[0], spin2[1], spin2[2], spins, 3)
+      const at = (x, y) => [0, 1, 2].map(c => (x * plane[c] + y * plane[3 + c]) * SHADOW_RADII)
+      states.push({ first: at(pair.mainX, pair.mainY), second: at(pair.companionX, pair.companionY), spins: Array.from(spins), since: pair.since })
+      if (frame === 0) {
+        const clock = new Float64Array(C.length)
+        const gap = pair.gap * SHADOW_RADII
+        const closing = pair.closing / perSecond
+        clock[C.kepler] = speed * Math.sqrt((1 + size) / 2)
+        clock[C.closing] = closing
+        clock[C.floor] = (1 + size) * closest * SHADOW_RADII
+        clock[C.merger] = closing > 0 ? gap ** 4 / closing : Infinity
+        clock[C.gap] = gap
+        const turn = pair.omega < 0 ? -1 : 1
+        clock[C.precess] = share > 0 ? (2 + 1.5 * size) * 2 * speed * share / 8 : 0
+        clock[C.lean] = turn * size * Math.sqrt(2 / (1 + size))
+        for (let c = 0; c < 3; c++) clock[C.total + c] = spin1[c] + size * size * spin2[c]
+        clock[C.base + 2] = 1
+        clock[C.line] = Math.cos(pair.phase)
+        clock[C.line + 1] = Math.sin(pair.phase)
+        clock[C.turned] = pair.precessed
+        clock.set([...spin1, ...spin2], C.spins)
+        clock[C.mergedSize] = 1 + size
+        states.clock = clock
+      }
+    }
+    return states
+  }
+  const CLOCK_PAIRS = [
+    ['the closest equal pair at its Orbit Floor, Inspiral 1, the main hole of Spin 0.9 at 100 degrees to the orbit\'s axis', { size: 1, distance: 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], frames: 150 }],
+    ['Size 0.7 at Distance 8 above its floor, Inspiral 300, both holes spinning off the axis', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 1, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], frames: 120 }],
+    ['the same pair at Inspiral 0 and Precession 40', { size: 0.7, distance: 8, closest: 1.1, inspiral: 0, share: 40, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], frames: 120 }],
+    ['the closest equal pair at Inspiral 1 without spin, through its merger', { size: 1, distance: 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 0, spin1: [0, 0, 0], spin2: [0, 0, 0], frames: 240 }]
+  ]
+
+  law('The pair\'s clock that light keeps lays the holes where the scene\'s own steps lay them: Peters\' closing with the phase it turns and the Orbit Floor, the plane carried by the spins\' precession and the spins with it, one hole once the two have merged', CLOCK_PAIRS, (t, [name, pair]) => {
+    const states = steppedPair(pair)
+    const out = new Float64Array(m.pair_clock.CLOCK_HOLES.length)
+    const H = m.pair_clock.CLOCK_HOLES
+    let place = 0
+    let spin = 0
+    let merged = 0
+    let one = 0
+    for (let frame = 1; frame < states.length; frame++) {
+      m.pair_clock.clockHoles(states.clock, 0, 0, 0, 0, 1, pair.size, frame / 60 * 39, out)
+      const state = states[frame]
+      if (state.since >= 0) {
+        merged++
+        if (out[H.sizes + 1] === 0) one++
+        continue
+      }
+      for (let h = 0; h < 2; h++) {
+        const want = h === 0 ? state.first : state.second
+        place = Math.max(place, Math.hypot(out[H.places + 3 * h] - want[0], out[H.places + 3 * h + 1] - want[1], out[H.places + 3 * h + 2] - want[2]))
+        spin = Math.max(spin, Math.hypot(...[0, 1, 2].map(c => out[H.spins + 3 * h + c] - state.spins[3 * h + c])))
+      }
+    }
+    t.below(`${name}: a hole's place off the scene's, r_s`, place, 1e-6)
+    t.below(`${name}: a hole's spin off the scene's`, spin, 1e-7)
+    if (merged > 0) t.is(`${name}: frames past the merger with one hole, of ${merged}`, one, merged)
+  })
+
+  law('The holes\' velocity, acceleration and its rate the clock hands light are the rates of the places it lays: against differences of them', CLOCK_PAIRS, (t, [name, pair]) => {
+    const states = steppedPair({ ...pair, frames: 0 })
+    const { clockHoles, CLOCK_HOLES: H } = m.pair_clock
+    const at = tau => Array.from(clockHoles(states.clock, 0, 0, 0, 0, 1, pair.size, tau, new Float64Array(H.length)))
+    // Each rate by central differences over a step that leaves the doubles' rounding under a millionth of it
+    const steps = [1e-3, 1e-2, 5e-2]
+    const worst = [0, 0, 0]
+    const scale = [0, 0, 0]
+    for (const tau of [0, 7.3, 31]) {
+      if (at(tau + 0.2)[H.sizes + 1] === 0) continue
+      const near = r => [-2, -1, 0, 1, 2].map(k => at(tau + k * steps[r]))
+      const p = [near(0), near(1), near(2)]
+      for (let c = 0; c < 6; c++) {
+        const rates = [
+          (p[0][3][c] - p[0][1][c]) / (2 * steps[0]),
+          (p[1][3][c] - 2 * p[1][2][c] + p[1][1][c]) / steps[1] ** 2,
+          (p[2][4][c] - 2 * p[2][3][c] + 2 * p[2][1][c] - p[2][0][c]) / (2 * steps[2] ** 3)
+        ]
+        for (let r = 0; r < 3; r++) {
+          const given = p[0][2][[H.speeds, H.falls, H.jerks][r] + c]
+          worst[r] = Math.max(worst[r], Math.abs(given - rates[r]))
+          scale[r] = Math.max(scale[r], Math.abs(given))
+        }
+      }
+    }
+    t.below(`${name}: the velocity off its places' rate, of its largest`, worst[0] / scale[0], 1e-6)
+    t.below(`${name}: the acceleration off the velocity's rate, of its largest`, worst[1] / scale[1], 1e-5)
+    t.below(`${name}: the acceleration's rate off its rate, of its largest`, worst[2] / scale[2], 1e-4)
   })
 
   function cross (a, b) {

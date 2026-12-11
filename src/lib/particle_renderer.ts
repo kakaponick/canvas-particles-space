@@ -65,7 +65,7 @@ import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin
 import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
-import { ECHO_SHEET, ECHO_SHEET_ANGLES, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetShape, lightFloor, sheetHere } from './blast_echo_moving'
+import { ECHO_SHEET, ECHO_SHEET_ANGLES, SHEET_CLOCK_UNIFORMS, clockRows, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetShape, lightFloor, sheetHere } from './blast_echo_moving'
 import { CRITICAL_IMPACT } from './units'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
@@ -492,6 +492,9 @@ export interface CompositeSettings {
   echoSecondSpinX: number
   echoSecondSpinY: number
   echoSecondSpinZ: number
+  // The pair's clock at the frame, in that frame (PAIR_CLOCK of pair_clock.ts): where it closes, turns its plane
+  // or merges, the holes at every moment of the light's run
+  echoClock: Float64Array
   // The blast's light at a grain of that sheet, by its distance from the blast: the front's and the echo's
   // strength at the blast and their fade a CSS pixel out, the matter front's flare on the dust at the blast
   // and the CSS pixels over which its push is spent
@@ -1180,7 +1183,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
-  const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis'] as const
+  const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis',
+    ...SHEET_CLOCK_UNIFORMS] as const
+  // The pair's clock as the card is sent it, ten rows of four (clockRows)
+  const clockSent = new Float64Array(40)
   // Its program (undefined until built, null where it does not build) and its uniforms
   let echoTableBuild: ProgramBuild | null = null
   let echoTableProgram: WebGLProgram | null | undefined
@@ -2181,7 +2187,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // camera, the composite is sent straight light. Leaves the screen bound
   function layMovingEcho (settings: CompositeSettings) {
     echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.echoSlow,
-      settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, echoHere)
+      settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, echoHere,
+      settings.echoClock)
   }
   function prepareMovingEcho (settings: CompositeSettings) {
     layMovingEcho(settings)
@@ -2232,6 +2239,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5], sheetWanted[S.span])
     setUniform4f(gl, echoSheetUniforms.sheetNormal, sheetWanted[S.normal], sheetWanted[S.normal + 1], sheetWanted[S.normal + 2], sheetWanted[S.depth])
     setUniform4f(gl, echoSheetUniforms.sheetAxis, sheetWanted[S.axis], sheetWanted[S.axis + 1], sheetWanted[S.axis + 2], sheetWanted[S.r0])
+    clockRows(sheetWanted, S.clock, clockSent)
+    for (let k = 0; k < SHEET_CLOCK_UNIFORMS.length; k++) {
+      setUniform4f(gl, echoSheetUniforms[SHEET_CLOCK_UNIFORMS[k]], clockSent[4 * k], clockSent[4 * k + 1], clockSent[4 * k + 2], clockSent[4 * k + 3])
+    }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -2596,6 +2607,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.echoFirstSpin, 'x', echoFrame[F.firstSpin], 'y', echoFrame[F.firstSpin + 1], 'z', echoFrame[F.firstSpin + 2])
       put3(gl, u.echoSecondSpin, 'x', echoFrame[F.secondSpin], 'y', echoFrame[F.secondSpin + 1], 'z', echoFrame[F.secondSpin + 2])
       put3(gl, u.echoSheetAxis, 'x', echoFrame[F.axis], 'y', echoFrame[F.axis + 1], 'z', echoFrame[F.axis + 2])
+      const c = clockRows(echoFrame, F.clock, clockSent)
+      put4(gl, u.echoClockLaw, 'kepler', c[0], 'closing', c[1], 'floor', c[2], 'merger', c[3])
+      put4(gl, u.echoClockRates, 'gap', c[4], 'precess', c[5], 'lean', c[6], 'turned', c[7])
+      put4(gl, u.echoClockTotal, 'spin.x', c[8], 'spin.y', c[9], 'spin.z', c[10], 'on', c[11])
+      put3(gl, u.echoClockBase, 'way.x', c[12], 'way.y', c[13], 'way.z', c[14])
+      put3(gl, u.echoClockLine, 'way.x', c[16], 'way.y', c[17], 'way.z', c[18])
+      put3(gl, u.echoClockFirst, 'spin.x', c[20], 'spin.y', c[21], 'spin.z', c[22])
+      put3(gl, u.echoClockSecond, 'spin.x', c[24], 'spin.y', c[25], 'spin.z', c[26])
+      put4(gl, u.echoClockMerged, 'spin.x', c[28], 'spin.y', c[29], 'spin.z', c[30], 'size', c[31])
+      put3(gl, u.echoClockMergedAt, 'place.x', c[32], 'place.y', c[33], 'place.z', c[34])
+      put3(gl, u.echoClockKick, 'speed.x', c[36], 'speed.y', c[37], 'speed.z', c[38])
     }
     if (echoRound) {
       const F = ECHO_PAIR_FRAME

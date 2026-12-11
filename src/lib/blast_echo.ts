@@ -24,6 +24,8 @@
 // (D - r) + ln((D - 1) / (r - 1)): the blast's own radial legs share their start, so how deep in the well its
 // light sets out cancels.
 
+import { PAIR_CLOCK } from './pair_clock'
+
 // The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
 // the blast's direction near the camera, where the ray barely bends, and never more than takes the ray halfway
 // out to infinity once it leaves the hole, and 32 steps at most, some 11 a pixel. Against the ray followed in
@@ -180,7 +182,7 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
 // edge round a fast spin take more steps than echoGrain's 32: of 2 736 such pixels 24 found no grain at 36, 1 at
 // 44 and none at 48, where the march stops. Frame time holds the step: the composite while a blast is out round
 // a hole of spin 0.9 took 1 530 to 1 690 us at 1920 x 1080 on an RTX 3070, Schwarzschild's ray there 1 060 to
-// 1 350 (docs/frame_cost.md, "The composite")
+// 1 350 (docs/composite_cost.md)
 export const ECHO_KERR_STEPS = 48
 
 export const ECHO_KERR_GLSL = `  // The rates of the ray's radius, turn and clock by Mino time (blast_echo.ts): ray = (spin, lambda), path =
@@ -1092,8 +1094,11 @@ export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD
 }
 
 // The places of the frame of a pair's echo (echoPairFrame) in its array
+// (and, round a pair that moves or spins, blast_echo_moving.ts's: its turn, its light's pace, its spins, the blast's
+// own light-time to the camera, the sheet table's axis and the pair's clock, PAIR_CLOCK's numbers)
 export const ECHO_PAIR_FRAME = {
-  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, axis: 39, length: 42
+  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, axis: 39,
+  clock: 42, length: 42 + PAIR_CLOCK.length
 } as const
 
 /**
@@ -1129,7 +1134,8 @@ export function echoPairFrame (out: Float64Array, mainX: number, mainY: number, 
   out[F.sheet + 2] = bz / far
   out[F.sheet + 3] = far - depth
   const gap = Math.hypot(out[F.second] - out[F.first], out[F.second + 1] - out[F.first + 1], out[F.second + 2] - out[F.first + 2])
-  out[F.shared] = s1 * s2 / (2 * gap)
+  // Two that have merged stand at one place, the second's mass gone into the first's field
+  out[F.shared] = gap > 0 ? s1 * s2 / (2 * gap) : 0
   out[F.d1] = gap * s2 / (s1 + s2)
   out[F.d2] = gap * s1 / (s1 + s2)
   // h at the camera, 1 + a1 n1 n1^T + a2 n2 n2^T, has the ways to the holes in its plane: in the basis n1 and the

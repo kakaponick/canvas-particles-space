@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A GLSL law for the mirrors written with a struct and a reserved word (2026-12-11)
+- Wanted / got: F27, the pair's clock handed to the echo's functions as a struct; the Node reader of the mirrors
+  stops at a struct and a matrix (its header says so), so the clock became ten plain vec4s, a rewrite of every
+  signature. Then `float flat` passed `pnpm test`, the Node reader and `pnpm build`, and only `node scripts/lab.mjs
+  shaders` refused it, ten minutes of the card later: `flat` is reserved in GLSL ES.
+- Missing: `glsl_run.mjs` reading a struct (a law's state of a dozen numbers wants one), and refusing the words
+  GLSL ES reserves, so a name the driver rejects stops the Node run.
+- Where: `scripts/mirrors/glsl_run.mjs` (the habit: a function a row cuts takes plain vectors, and its locals are
+  named off the reserved list: flat, smooth, layout, sample, input, output, filter, ...).
+
 ### The step's model run on one scene from a shell (2026-12-11)
 - Wanted / got: `measure().fastest` of 7e9 c round a moving pair read on the step's model, body by body; no
   command runs the model on a scene, so a throwaway script bundled `src/lib` as `scripts/laws.mjs` does (its

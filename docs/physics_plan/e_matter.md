@@ -386,3 +386,30 @@ still hole takes the far camera's time of Kottler's geodesic"; `expand`, `shellP
 - **Done when.** The law waiting for this holds; a circle round the default hole beyond its turnaround radius at
   Expansion 1.2 is not held, one within it is, on the step's model; "No body stands above a horizon in a space
   that grows or shrinks" still holds.
+
+### E41. The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns
+
+Sources: F27 (11.12.2026, `pair_clock.ts`, which lays the light's pair by these laws as the scene keeps them);
+`scene.ts` (the plane carried by `turnOnto`), `companion.ts` (`precessPair`, `precessed`).
+
+- **Now.** Each frame the plane is taken from where Orbit Tilt sets it by the shortest turn onto where precession
+  has turned its normal, and the pair's phase counted from there; the turn is about J worked out afresh each step
+  from that tilt's normal and the knobs' spins with the orbit's L as the gap now gives it. The shortest turn
+  from a fixed normal is not the frame the plane is carried in as its normal circles J: the two part by the
+  cone's own angle, 2 pi (1 - cos theta) of the orbit's phase a round of precession, 0.44 rad round the closest
+  pair at its Orbit Floor with the main hole at Spin 0.9, 100 degrees off the orbit's axis (theta 21 degrees, a
+  round 1 530 r_s / c), and the shortest turn's own twist about the normal adds to the orbit's rate as the turn
+  grows. Under Inspiral L shrinks and the J laid from the tilt's normal swings in space with it, the whole
+  pair turned about the new J by all the precession so far: round the default pair at that spin J stands 15
+  degrees off the tilt's normal at Distance 8 and 30 at its Orbit Floor.
+- **Law.** Simple precession (Apostolatos et al. 1994): J keeps its way while L and the spins circle it, the
+  opening of L's cone growing as L shrinks (dJ / dt = dL / dt along L); the orbit's phase turns at Kepler's
+  rate in the plane as it is carried, with no turn of its own about the normal (Boyle et al. 2011, the frame of
+  least rotation).
+- **Target.** The plane and the spins carried about J step by step in closed form over the step, J's way kept and
+  its length what L and the spins give, the phase counted in the plane so carried; the pair's clock
+  (`pair_clock.ts`) and its mirror row take the same law, so the light's pair stays the scene's.
+- **Done when.** A law holds the scene's plane against simple precession integrated finely: J's way within 1e-6
+  over a minute of the closest pair at Inspiral 1, the phase against Kepler's in the carried plane within 1e-6
+  rad; the pair's clock's law against the scene's steps holds as now; a second in 60 and in 240 frames ends
+  alike (`scripts/laws/world.mjs`).

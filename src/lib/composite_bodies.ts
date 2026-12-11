@@ -215,7 +215,7 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
     vec3 light = ground * (u_planet_night + (1.0 - u_planet_night) * max(sun, 0.0));
     if (u_planet_air > 0.0) {
       // The power is a constant for the frame's time: as a uniform it cost the composite pass of a scene with
-      // no planet (docs/frame_cost.md, "Constants that stay constants")
+      // no planet (docs/composite_cost.md, "Constants that stay constants")
       float slant = pow(1.0 - n.z, 2.5);
       light = mix(light, pow(u_planetHaze, vec3(2.2)) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
     }

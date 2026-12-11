@@ -269,9 +269,42 @@ export function mirrorRows (m) {
   // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
-    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine, sheetCell, sheetHere, sheetRel, sheetTexel
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, clockRows, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine,
+    sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
+  const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
   const movingRate = ({ size, gap }) => Math.sqrt((1 + size) / 2) / gap ** 1.5
+  // The pair's clock (pair_clock.ts) of a pair below that closes (`inspiral`, Peters' law that many times over) or
+  // whose plane its spins turn (`precession` times nature's), at its Orbit Floor, the gap it stands at, so it turns
+  // at the circle's rate (or below it at `floorShare` of the gap): the plane as its tilt sets it the one square to `normal`, the line along x, the spins
+  // the pair's own, and the hole the two leave of 0.95 of their mass and spin 0.69 along the normal. None for a
+  // circle
+  const clockOf = (input, normal = [0, 0, 1]) => {
+    const clock = new Float64Array(PAIR_CLOCK.length)
+    if (!(input.inspiral > 0 || input.precession > 0)) return clock
+    const { size, gap } = input
+    const closing = 6.4 * input.inspiral * size * (1 + size)
+    clock[PAIR_CLOCK.kepler] = Math.sqrt((1 + size) / 2)
+    clock[PAIR_CLOCK.closing] = closing
+    clock[PAIR_CLOCK.floor] = gap * (input.floorShare ?? 1)
+    clock[PAIR_CLOCK.gap] = gap
+    clock[PAIR_CLOCK.merger] = closing > 0 ? gap ** 4 / closing : Infinity
+    clock[PAIR_CLOCK.precess] = (2 + 1.5 * size) * 2 * input.precession / 8
+    clock[PAIR_CLOCK.lean] = size * Math.sqrt(2 / (1 + size))
+    clock.set([input.c1x + size * size * input.c2x, input.c1y + size * size * input.c2y, input.c1z + size * size * input.c2z], PAIR_CLOCK.total)
+    clock.set(normal, PAIR_CLOCK.base)
+    clock.set([1, 0, 0], PAIR_CLOCK.line)
+    clock.set([input.c1x, input.c1y, input.c1z, input.c2x, input.c2y, input.c2z], PAIR_CLOCK.spins)
+    clock[PAIR_CLOCK.mergedSize] = closing > 0 ? 0.95 * (1 + size) : 0
+    clock.set(normal.map(c => 0.69 * c), PAIR_CLOCK.mergedSpin)
+    return clock
+  }
+  // The clock as the sheet table's pass is sent it, by name
+  const sheetClockUniforms = clock => {
+    const rows = clockRows(clock, 0, new Float64Array(40))
+    return Object.fromEntries(SHEET_CLOCK_UNIFORMS.map((name, k) => [`u_${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4))]))
+  }
+  const SHEET_CLOCK = m.pair_clock.clockArgs('u_sheetClock')
   // The pair as the echo's march lays it for a stage (echoMovingPull): the main hole of r_s 1 and a second of
   // `size`, `gap` apart along x about their centre of mass, turned for `before` about the axis (ax, ay, az) at
   // `rate`, each hole with its speed, its acceleration and that one's rate; the light at (x, y, z) going (vx, vy, vz)
@@ -290,16 +323,20 @@ export function mirrorRows (m) {
     pair[LIGHT_PAIR.slow] = input.slow
     pair.set([input.c1x, input.c1y, input.c1z], LIGHT_PAIR.spins)
     pair.set([input.c2x, input.c2y, input.c2z], LIGHT_PAIR.spins + 3)
+    pair.set(clockOf(input), LIGHT_PAIR.clock)
     return pair
   }
   // The closest pair the scene turns, two holes of Size 1 at Orbit Floor, a fifth of light's speed each; one of
-  // unequal holes; the closest with both holes spinning off the orbit's axis; and the default Distance 8 round
-  // light three times slower than the world's
+  // unequal holes; the closest with both holes spinning off the orbit's axis; the default Distance 8 round light
+  // three times slower than the world's; and the closest at Inspiral 1, its main hole of Spin 0.9 100 degrees
+  // off the orbit's axis turning its plane at Precession 1 (F27): it closes 6% of its gap in 20 r_s / c and merges
+  // 82 r_s / c on
   const MOVING_PAIRS = [
-    { size: 1, gap: 5.7, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 },
-    { size: 0.5, gap: 6, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 },
-    { size: 1, gap: 5.7, slow: 1, c1x: 0.3, c1y: 0.2, c1z: 0.8, c2x: 0, c2y: -0.6, c2z: 0.5 },
-    { size: 0.7, gap: 20.8, slow: 3, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0 }
+    { size: 1, gap: 5.7, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0, inspiral: 0, precession: 0 },
+    { size: 0.5, gap: 6, slow: 1, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0, inspiral: 0, precession: 0 },
+    { size: 1, gap: 5.7, slow: 1, c1x: 0.3, c1y: 0.2, c1z: 0.8, c2x: 0, c2y: -0.6, c2z: 0.5, inspiral: 0, precession: 0 },
+    { size: 0.7, gap: 20.8, slow: 3, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0, inspiral: 0, precession: 0 },
+    { size: 1, gap: 5.7, slow: 1, c1x: 0.886, c1y: 0, c1z: -0.156, c2x: 0, c2y: 0, c2z: 0, inspiral: 1, precession: 1 }
   ]
   // The reference's light-time to a place, worked out once an input
   const movingLegs = new Map()
@@ -314,7 +351,8 @@ export function mirrorRows (m) {
   // with the shape its table wants and the blast's own light-time to the camera, as the renderer lays them
   const movingFrames = new Map()
   const movingFrameOf = input => {
-    const key = JSON.stringify([input.size, input.gap, input.slow, input.c1x, input.c1y, input.c1z, input.c2x, input.c2y, input.c2z, input.far, input.edge, input.since, input.depth])
+    const key = JSON.stringify([input.size, input.gap, input.slow, input.c1x, input.c1y, input.c1z, input.c2x, input.c2y, input.c2z, input.inspiral, input.precession,
+      input.far, input.edge, input.since, input.depth])
     if (!movingFrames.has(key)) {
       const first = [-input.gap * input.size / (1 + input.size), 0, input.far]
       const second = [input.gap / (1 + input.size), 0, input.far]
@@ -323,8 +361,9 @@ export function mirrorRows (m) {
       const frame = new Float64Array(ECHO_PAIR_FRAME.length)
       echoPairFrame(frame, first[0] / l1, first[1] / l1, first[2] / l1, l1, 1, second[0] / l2, second[1] / l2, second[2] / l2, l2, input.size, input.depth)
       const rate = movingRate(input)
+      const clock = clockOf(input, input.edge > 0 ? [0, 1, 0] : [0, 0, 1])
       const lay = here => echoMovingFrame(frame, 0, input.edge > 0 ? rate : 0, input.edge > 0 ? 0 : rate, input.slow, input.c1x, input.c1y, input.c1z,
-        input.c2x, input.c2y, input.c2z, here)
+        input.c2x, input.c2y, input.c2z, here, clock)
       lay(0)
       const shape = echoSheetShape(new Float64Array(ECHO_SHEET.length), frame, input.depth, input.since)
       const here = sheetHere(shape)
@@ -383,7 +422,11 @@ export function mirrorRows (m) {
       u_echoFirstSpin: three(F.firstSpin),
       u_echoSecondSpin: three(F.secondSpin),
       u_echoSheetAxis: three(F.axis),
-      u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data)
+      u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data),
+      ...Object.fromEntries(['Law', 'Rates', 'Total', 'Base', 'Line', 'First', 'Second', 'Merged', 'MergedAt', 'Kick'].map((name, k) => {
+        const rows = clockRows(frame, F.clock, new Float64Array(40))
+        return [`u_echoClock${name}`, Array.from(rows.subarray(4 * k, 4 * k + 4)).slice(0, [4, 4, 4, 3, 3, 3, 3, 4, 3, 3][k])]
+      }))
     }
   }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
@@ -1002,12 +1045,40 @@ export function mirrorRows (m) {
       tolerance: 0.02
     },
     {
+      name: 'clockHoles',
+      law: 'where the two holes of a pair stand, how they move and how each spins at a moment of the pair\'s time, by the closed forms of its closing, its turn and its plane\'s precession, and the one hole they leave once they merge',
+      sides: [
+        glsl('echo sheet table', 'clockHoles', {
+          run: 'vec3 p1; vec3 p2; vec3 v1; vec3 v2; vec3 w1; vec3 w2; vec3 j1; vec3 j2; vec3 s1; vec3 s2; vec2 sizes; clockHoles(' + SHEET_CLOCK + ', vec3(0.0), vec2(1.0, size), tau, p1, p2, v1, v2, w1, w2, j1, j2, s1, s2, sizes);',
+          gives: ['p1.x', 'p1.y', 'p1.z', 'p2.x', 'p2.y', 'v1.x', 'v1.y', 'v1.z', '10.0 * w1.x', '10.0 * w1.y', '10.0 * w1.z', '100.0 * j1.x', '100.0 * j1.y', '100.0 * j1.z', 's1.x', 's1.y', 's1.z', 'sizes.x', 'sizes.y'],
+          uniforms: input => sheetClockUniforms(clockOf(input))
+        }),
+        ts('pair_clock.ts', 'clockHoles', input => {
+          const out = clockHoles(clockOf(input), 0, 0, 0, 0, 1, input.size, input.tau, new Float64Array(CLOCK_HOLES.length))
+          const H = CLOCK_HOLES
+          return [out[H.places], out[H.places + 1], out[H.places + 2], out[H.places + 3], out[H.places + 4], out[H.speeds], out[H.speeds + 1], out[H.speeds + 2],
+            10 * out[H.falls], 10 * out[H.falls + 1], 10 * out[H.falls + 2], 100 * out[H.jerks], 100 * out[H.jerks + 1], 100 * out[H.jerks + 2],
+            out[H.spins], out[H.spins + 1], out[H.spins + 2], out[H.sizes], out[H.sizes + 1]]
+        })
+      ],
+      // The closing, precessing pair of the echo's rows and the same pair closing above a floor of half its gap,
+      // with the default pair's gap, read before the blast, at it, over the echo's run, close to the merger
+      // and past it; the acceleration ten times over and its rate a hundred, of a size with the rest
+      inputs: [
+        { ...MOVING_PAIRS[4], floorShare: 1 },
+        { ...MOVING_PAIRS[4], size: 0.7, gap: 20.8, c2y: 0.7, inspiral: 300, floorShare: 0.5 }
+      ].flatMap(pair => [-30, 0, 7.3, 25, 60, 81, 90].map(tau => ({ ...pair, tau }))),
+      // The phase and the plane's turn over 90 r_s / c in a card's floats
+      tolerance: 1e-4
+    },
+    {
       name: 'echoMovingLeg, round a turning pair',
       law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the same light followed in steps ten times finer and aimed to a thousand millionth of a radian',
       sides: [
         glsl('echo sheet table', 'echoMovingLeg', {
-          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z));',
-          gives: ['length(vec3(tx, ty, tz)) + late']
+          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
+          gives: ['length(vec3(tx, ty, tz)) + late'],
+          uniforms: input => sheetClockUniforms(clockOf(input))
         }),
         ts('blast_echo_moving.ts', 'movingLegFine', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLegSeen(input)])
       ],

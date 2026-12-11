@@ -81,7 +81,21 @@ export const SHOW_ROWS = {
   echoMoving: ['slow', 'here', 'firstFloor', 'secondFloor'],
   echoFirstSpin: ['x', 'y', 'z'],
   echoSecondSpin: ['x', 'y', 'z'],
-  echoSheetAxis: ['x', 'y', 'z']
+  echoSheetAxis: ['x', 'y', 'z'],
+  // The pair's clock at the frame (pair_clock.ts, clockRows of blast_echo_moving.ts): Kepler's k, the closing, the
+  // floor and the merger; the gap, the precession's rate, L's lean and how far the plane has turned; J's spins
+  // and 1 while the clock is on; the plane's normal as its tilt sets it; the line in it; each hole's spin as the
+  // knobs set it; the hole the two leave, its spin and size, its place from the centre and its kick
+  echoClockLaw: ['kepler', 'closing', 'floor', 'merger'],
+  echoClockRates: ['gap', 'precess', 'lean', 'turned'],
+  echoClockTotal: ['spin.x', 'spin.y', 'spin.z', 'on'],
+  echoClockBase: ['way.x', 'way.y', 'way.z'],
+  echoClockLine: ['way.x', 'way.y', 'way.z'],
+  echoClockFirst: ['spin.x', 'spin.y', 'spin.z'],
+  echoClockSecond: ['spin.x', 'spin.y', 'spin.z'],
+  echoClockMerged: ['spin.x', 'spin.y', 'spin.z', 'size'],
+  echoClockMergedAt: ['place.x', 'place.y', 'place.z'],
+  echoClockKick: ['speed.x', 'speed.y', 'speed.z']
 } as const satisfies UniformRows
 
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its

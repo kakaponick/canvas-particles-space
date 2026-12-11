@@ -116,7 +116,7 @@ Sources: step 1.7, light 3.6, bodies 3.3.
   Fine Tuning, the audit); a constant that frame time, memory or precision holds, with the comment that says
   which; a consequence of a law, taken from `units.ts` or worked out. A number of the step joins `STEP_KEYS`;
   an effect's own goes in the effect's packed uniform, sent while it is on.
-- **Read first.** `docs/frame_cost.md`, "Constants that stay constants", and the header of
+- **Read first.** `docs/composite_cost.md`, "Constants that stay constants", and the header of
   `scripts/bench.mjs`: a constant turned into a uniform is not free, gated or not.
 - **Done when.** Each number the three sources list is one of the three, and the passes the new uniforms join
   are no slower.
@@ -158,7 +158,8 @@ of its 40 once the rows they replaced were out; friction/measuring.md, "A change
 at its bound".
 
 - **Now.** `docs/frame_cost.md` stood at its bound until its main thread's section left for `docs/advance_cost.md`
-  (F16, 11.12.2026: 35.7 KB of its 40 since), and every change that times a pass adds to that pass's
+  (F16, 11.12.2026: 35.7 KB of its 40 since), and again until the composite's left for `docs/composite_cost.md`
+  (F27, 11.12.2026: 30.6 KB since), and every change that times a pass adds to that pass's
   **Now**. The field's step and its cold compile are 17 KB of it, the step's **Now** a paragraph of every change's
   runs since 06.12.2026. Some 25 comments of `src/lib` and lines of the docs cite its bold titles by the file's name.
 - **Target.** The step's two sections are `docs/step_cost.md`, as the newborn's past is `docs/past_cost.md`, the
