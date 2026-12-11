@@ -180,20 +180,3 @@ Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
 - **Done when.** Laws: a star of index 3 passing at r_p = r_t / 1.5 loses the fits' share of its mass within 5%
   and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
   r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
-
-### E26. The stars round a spinning pair on the pair's metric
-
-Sources: E18 and E24 (11.12.2026, `docs/scene/companion.md`, "The field of two holes";
-`docs/scene/orbiting_stars.md`, "Round a pair, the pair's own metric").
-
-- **Now.** The field moves on the pair's metric where a hole spins (E18); the stars do only where neither spins
-  (`onPair` in `orbiters.ts`), and round a spinning pair each hole pulls a star by its own law, Kerr's round the
-  spin, taken with the star's constants about that hole, which the other's pull turns: no energy is kept there, and
-  field and stars part.
-- **Law.** One law for field and stars: a still pair's stationary metric keeps a star's energy, E = -p_t.
-- **Target.** `onPair` lifted on a spin at Frame Drag 1 and Drag Falloff 0, each hole's spin laid into the stars'
-  row (`PAIR_SPIN` of `pair_metric.ts`); on the pair, each star's Kerr split (its turn, its constants, its s-pace
-  in the substeps and in `paceAt`) stands aside, as the step's does where `paired`.
-- **Done when.** A law holds that a star round a still spinning pair keeps E^2 as the square of its substeps, and
-  its pace is `pairSpunPace`'s; the stars' main-thread time round a spinning close pair against master's is in
-  `docs/frame_cost.md` ("The main thread's part").

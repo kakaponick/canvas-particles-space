@@ -53,7 +53,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past round a second hole and a spin, and where a circle holds matter | | `newborn_swirl.ts`, `particle_simulation.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
-| E26 | The stars round a spinning pair on the pair's metric | | `orbiters.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | **`f_light.md`** | | | |
@@ -63,7 +62,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F16 | A blast's light echo round a pair that moves or spins | | `blast_echo.ts`, `composite_show.ts` |
 | F19 | The lines' second image, and the light of both their images | | `line_shaders.ts`, `particle_renderer.ts` |
-| F20 | The orbiting stars and the flows drawn as strokes take the shift | E26 | `orbiters.ts`, `line_shaders.ts` |
+| F20 | The orbiting stars and the flows drawn as strokes take the shift | | `orbiters.ts`, `line_shaders.ts` |
 | F21 | The shift of a particle's light along the ray that reaches the eye | | `step_light.ts`, `ray_image.ts` |
 | F22 | What the composite draws adds in light | | `composite_shader.ts`, `composite_bodies.ts`, `composite_sky.ts` |
 | **`g_structure.md`** | | | |

@@ -22,16 +22,17 @@ export default function stars ({ law }, m) {
   // `size` and `eccentricity` are the orbit the star is born on (shadow radii, and no spread), in the scene's
   // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
   // (a planet's own); `capture` the surface the main body takes it at, none by default; `second` what differs of
-  // the second hole (none by default, StarSecond); `knobs` what differs of the field's knobs (OrbitTuning).
+  // the second hole (none by default, StarSecond); `knobs` what differs of the field's knobs (OrbitTuning), which
+  // a law may change between frames (star.tuning); `spin` the main hole's, chi along its axis.
   // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
-  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {} } = {}) {
+  function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0] } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, ...knobs }
     const pair = { ...createStarSecond(), ...second }
     const star = {
       fly (seconds) {
         stepOrbiters(
-          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, 0, 0, 0, EQUATOR, 1,
+          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, spin[0], spin[1], spin[2], EQUATOR, 1,
           1, 1, palette, null, tuning, TURN, farClock, 0, pair
         )
       },
@@ -52,6 +53,7 @@ export default function stars ({ law }, m) {
       // The stars themselves, what a tear left among them, and the second hole, which a law may move between frames
       orbiters,
       second: pair,
+      tuning,
       // Its speed along the radius from a point `cx` along x (the main hole at 0), its angular momentum per mass
       // and the geodesic's energy, u_r^2 / 2 - GM / r + L^2 / (2 r^2) - GM L^2 / r^3, which is u^2 / 2 - GM / r -
       // GM L^2 / r^3
@@ -377,6 +379,84 @@ export default function stars ({ law }, m) {
     }
     t.below('the farthest the star lay from the geodesic, r_s', run({}, 0.12, 1000), 2e-5)
     t.above('the farthest the two pulls added put it from the geodesic, r_s', run(SUMMED, 0.12, 1000), 1)
+  })
+
+  // The close pair where both spin (E26): the main hole at 0.9 along the orbit's normal, the second at 0.7 with its
+  // axis tilted 60 degrees toward the line between them, at Frame Drag 1 and Drag Falloff 0, where a star moves on
+  // the pair's own metric, each hole's Kerr space laid with the other's (E18)
+  const SPINS = { main: [0, 0, 0.9], second: [0.7 * Math.sin(Math.PI / 3), 0, 0.7 * Math.cos(Math.PI / 3)] }
+  const spunStar = (knobs = {}, farClock = 0) => {
+    const star = createStar({
+      capture: LEAST_CAPTURE, farClock, knobs, spin: SPINS.main,
+      second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: LEAST_CAPTURE, spinX: SPINS.second[0], spinY: SPINS.second[1], spinZ: SPINS.second[2] }
+    })
+    const centre = CLOSE.apart * CLOSE.mass / (1 + CLOSE.mass)
+    star.put(centre + 20, 0, 0, 0.6 * Math.sqrt(GM * (1 + CLOSE.mass) / 20))
+    return star
+  }
+  const spunRow = () => m.pair_metric.pairRow({
+    first: [0, 0, 0], second: [CLOSE.apart, 0, 0], sizes: [1, CLOSE.mass], spins: [SPINS.main, SPINS.second],
+    floors: [LEAST_CAPTURE * m.units.horizonRadius(0.9), LEAST_CAPTURE * CLOSE.mass * m.units.horizonRadius(0.7)]
+  }, 1)
+
+  law('A star round a still close pair where both spin keeps E^2 of the pair\'s own stationary metric over 1 000 frames to the leapfrog\'s own order, 4 times closer at substeps half as long, as the field does there (E18); and its clock\'s pace is the metric\'s, pairSpunPace', t => {
+    const row = spunRow()
+    const moved = (frame, frames) => {
+      const star = spunStar()
+      const first = m.pair_metric.pairEnergySq(row, stateOf(star))
+      let most = 0
+      for (let f = 0; f < frames; f++) {
+        star.fly(frame)
+        most = Math.max(most, Math.abs(m.pair_metric.pairEnergySq(row, stateOf(star)) - first))
+      }
+      t.is(`a star flown ${frames} frames of ${frame} r_s / c is never taken`, star.age > 0.99 * frame * frames, true)
+      return most
+    }
+    const whole = moved(0.12, 1000)
+    const half = moved(0.06, 2000)
+    t.below(`the most its E^2 moved, ${whole.toExponential(2)}`, whole, 1e-5)
+    t.within('that over the most at substeps half as long, 4 for the leapfrog\'s second order', whole / half, 4, 0.1)
+    const star = spunStar({}, 1)
+    const before = stateOf(star)
+    const out = [0, 0, 0, 0]
+    m.pair_metric.pairMotion(row, before, out)
+    star.fly(1e-6)
+    const after = stateOf(star)
+    const along = [0, 1, 2].reduce((sum, c) => sum + (after[c] - before[c]) * before[3 + c], 0) / [3, 4, 5].reduce((sum, c) => sum + before[c] * before[c], 0)
+    t.within(`its own time over the far camera's, against pairSpunPace (${out[3].toFixed(6)})`, along / 1e-6, out[3], 1e-5)
+  })
+
+  // A star is born round a spinning main hole with Kerr's w, the velocity each hole's own law moves it by: in the
+  // time s its place moves at w and turns about the axis, and s runs at Sigma / r^2 of its own clock. On the pair's
+  // metric it is carried to its own velocity, (w + the turn) / (Sigma / r^2) (carrySpeed of orbiters.ts)
+  law('A star born on Kerr\'s circle round a spinning main hole moves on the pair\'s metric from its own velocity there: with the second hole a billion r_s off and a billionth of the mass, a circle 6 r_s out round spin 0.9 keeps its distance within 1e-4 over 10 turns, as it does by the hole\'s own law (Frame Drag a millionth of a millionth over 1); and a star carried off the pair\'s metric to its w (Frame Drag a hair over 1) and back keeps its velocity to 1e-9', t => {
+    const far = { mass: 1e-9, x: 1e9, radius: 1e-9 }
+    const circle = 6
+    const turns = 10
+    const drift = knobs => {
+      const star = createStar({ size: circle / SHADOW_RADII, eccentricity: 0, spin: [0, 0, 0.9], second: far, knobs })
+      const r0 = star.r
+      let most = 0
+      const turn = 2 * Math.PI / m.kerr_orbit.orbitRate(circle, 0.9)
+      for (let flown = 0; flown < turns * turn; flown += 0.1) {
+        star.fly(0.1)
+        most = Math.max(most, Math.abs(star.r - r0))
+      }
+      t.within('where it was born, r_s', r0, circle, 1e-3)
+      return most / r0
+    }
+    t.below('the most its distance moved on the pair\'s metric, a share of it', drift({}), 1e-4)
+    t.below('the same by the hole\'s own law', drift({ drag: 1 + 1e-12 }), 1e-4)
+    const star = spunStar()
+    const before = stateOf(star)
+    star.tuning.drag = 1 + 1e-12
+    star.fly(0)
+    const kerr = stateOf(star)
+    star.tuning.drag = 1
+    star.fly(0)
+    const after = stateOf(star)
+    t.above('how far its velocity moved carried to Kerr\'s w, a share of it', Math.hypot(kerr[3] - before[3], kerr[4] - before[4], kerr[5] - before[5]) / Math.hypot(before[3], before[4], before[5]), 1e-4)
+    t.below('how far it is from where it was carried back, a share of it', Math.hypot(after[3] - before[3], after[4] - before[4], after[5] - before[5]) / Math.hypot(before[3], before[4], before[5]), 1e-9)
   })
 
   // A star aimed at the hole from 3 to 30 r_s out, falling from rest or faster, straight or a little aside, at

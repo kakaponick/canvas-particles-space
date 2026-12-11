@@ -14,17 +14,18 @@
 // Frame Drag multiplies that turn and the push it gives what moves through it, Drag Falloff steepening both. The
 // second hole pulls by the same law about itself, its own spin and all, from where it stands as it moves
 // through the frame, the main hole's own motion taken away. Where both pull at Gravity 1, Pull Falloff 2 and
-// Relativity 1 and neither spins, a star moves on the geodesic of the pair's own metric instead (pairMotion of
-// pair_metric.ts), the one the field moves on there, which keeps a body's energy round a still pair where the
-// two pulls added keep none. Far Clock runs each star by the clock of a camera far away, d tau / dt of its place
-// and speed by both holes, the pair's metric's own where the star moves on it.
+// Relativity 1, and where one spins at Frame Drag 1 and Drag Falloff 0, a star moves on the geodesic of the pair's
+// own metric instead (pairMotion of pair_metric.ts), each hole's Kerr space laid with the other's, the one the
+// field moves on there, which keeps a body's energy round a still pair where the two pulls added keep none. Far
+// Clock runs each star by the clock of a camera far away, d tau / dt of its place and speed by both holes, the
+// pair's metric's own where the star moves on it.
 //
 // The state is kept in Schwarzschild radii and units of the speed of light (so GM is 0.5), relative to the
 // black hole, in the scene's three coordinates (x right, y down, z away from the camera at rest), so the orbits
 // scale with the hole and move with it; a star's velocity is its proper one, dx / d tau, and round a spinning
-// hole Kerr's w (kerr_orbit.ts), the same at no spin. A star is born in the hole's equator, tipped out of it
-// about a node of its own; after that it is the motion alone that moves it, so a spin axis that turns later
-// precesses its orbit.
+// hole Kerr's w (kerr_orbit.ts), the same at no spin, but on the pair's metric its own (carrySpeed). A star is
+// born in the hole's equator, tipped out of it about a node of its own; after that it is the motion alone that
+// moves it, so a spin axis that turns later precesses its orbit.
 //
 // The trace of an orbit is kept as lines, not as a picture: a star hands the renderer the stretch it is
 // flying, from where the stretch began to where the star is now, in the same Schwarzschild radii. The
@@ -38,7 +39,7 @@ import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMot
 import { LEAST_CAPTURE, SHADOW_RADII, horizonRadius } from './units'
 import { tidalRadius } from './tidal_debris'
 import {
-  PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, pairMotion
+  PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMotion
 } from './pair_metric'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
@@ -190,6 +191,9 @@ export interface Orbiters {
   // from there to where it stands now
   secondWas: Float64Array
   secondKnown: boolean
+  // Whether the stars' velocities are their own, dx / d tau, as the pair's metric moves them and every law where
+  // nothing spins, or Kerr's w, as each spinning hole's own law moves them (carrySpeed)
+  ownSpeeds: boolean
   // Every random draw of the orbits comes from here, so a seed repeats them
   random: Random
   // The settings the orbits were made for; a change makes them all again
@@ -215,6 +219,7 @@ export function createOrbiters (random: Random): Orbiters {
     tornAt: new Float64Array(TORN_FLOATS),
     secondWas: new Float64Array(3),
     secondKnown: false,
+    ownSpeeds: true,
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
@@ -499,7 +504,7 @@ const pulled = new Float64Array(3)
 const turned = new Float64Array(2)
 const clocks = new Float64Array(2)
 // The pair's own metric, which a star moves on where both holes pull at Gravity 1, Pull Falloff 2 and Relativity 1
-// and neither spins (pairMotion of pair_metric.ts, the field's law there): its row, laid by layPair where a kick
+// and a spin's Frame Drag 1 and Drag Falloff 0 (pairMotion of pair_metric.ts, the field's law there): its row, laid by layPair where a kick
 // or a pace is taken; how the pair turned over the frame, read from the second hole's move (pairTurned's axis and
 // rate), and each hole's share of the mass; the star as pairMotion reads it, and what it gives
 const pairField = new Float64Array(PAIR_ROW)
@@ -548,6 +553,17 @@ function layPair () {
     pairField[PAIR_FRAME_SPEED + c] = pairField[PAIR_SPEEDS + c]
     pairField[PAIR_FRAME_FALL + c] = pairField[PAIR_FALLS + c]
   }
+}
+
+// Each body's spin and the radius of its horizon in its Schwarzschild radii (horizonRadius), laid again only when
+// the spin changes: a number a call hands back that V8 does not take into its caller is boxed, and the pair's
+// floors read it every frame
+const bodyHorizon = new Float64Array(2 * BODIES)
+function layHorizon (k: number) {
+  const spin = bodyLaw[k][2]
+  if (bodyHorizon[2 * k] === spin && bodyHorizon[2 * k + 1] > 0) return
+  bodyHorizon[2 * k] = spin
+  bodyHorizon[2 * k + 1] = horizonRadius(spin)
 }
 
 // Where each body stands at the share of the frame flight[at] holds
@@ -625,8 +641,16 @@ function tear (orbiters: Orbiters, k: number, px: number, py: number, pz: number
   const wz = uz - bodySpeed[o + 2]
   const spinning = law[2] > 0
   if (spinning) {
+    // Kerr's constants ask the star's w, and on the pair's metric it keeps its own velocity (carrySpeed)
+    tried[0] = px
+    tried[1] = py
+    tried[2] = pz
+    tried[3] = ux
+    tried[4] = uy
+    tried[5] = uz
+    if (flight[ON_PAIR] > 0) carrySpeed(BODIES, tuning, false)
     const inSize = 1 / law[1]
-    kerrHeld(rx * inSize, ry * inSize, rz * inSize, wx, wy, wz, law[3], law[4], law[5], law[2], bodyHeld[k])
+    kerrHeld(rx * inSize, ry * inSize, rz * inSize, tried[3] - bodySpeed[o], tried[4] - bodySpeed[o + 1], tried[5] - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k])
   }
   bodyPull(rx, ry, rz, spinning ? 0 : wx, spinning ? 0 : wy, spinning ? 0 : wz, law, bodyHeld[k], tuning, pulled)
   const besideSq = wx * wx + wy * wy + wz * wz
@@ -694,6 +718,70 @@ function turnRate (k: number, tuning: OrbitTuning) {
   turned[0] = (drag * turned[0] + tuning.relativity * turned[1]) * inSize
 }
 
+// The turn every spinning body gives the star in `tried` with the constants its velocity there, taken as Kerr's
+// w, holds about that body: the sum of rate x axis x (place - body) (turnRate), into spunTurn
+function spunTurn (bodies: number, tuning: OrbitTuning) {
+  spinTurn[0] = 0
+  spinTurn[1] = 0
+  spinTurn[2] = 0
+  for (let k = 0; k < bodies; k++) {
+    const law = bodyLaw[k]
+    if (!(law[2] > 0)) continue
+    besideBody(tried, k)
+    const inSize = 1 / law[1]
+    kerrHeld(beside[0] * inSize, beside[1] * inSize, beside[2] * inSize, beside[3], beside[4], beside[5], law[3], law[4], law[5], law[2], bodyHeld[k])
+    turnRate(k, tuning)
+    spinTurn[0] += turned[0] * (law[4] * beside[2] - law[5] * beside[1])
+    spinTurn[1] += turned[0] * (law[5] * beside[0] - law[3] * beside[2])
+    spinTurn[2] += turned[0] * (law[3] * beside[1] - law[4] * beside[0])
+  }
+}
+const spinTurn = new Float64Array(3)
+// The rounds the way back from a star's own velocity to Kerr's w takes: the turn asks the constants w gives
+const KERR_ROUNDS = 6
+
+// The star in `tried` (its place, then its velocity) carried between the two ways a velocity is kept round a
+// spinning body. Kerr's w is the time s's: the place moves at w and turns about each spinning body's axis at its
+// rate, and s runs at Sigma / r^2 of the star's own clock (sPaceAt), so its own velocity is dx / d tau = (w + the
+// turn) / (Sigma / r^2), the kinematics of each hole's own law (the field's step keeps it so); the pair's metric
+// moves a star by dx / d tau (pairMotion). `toOwn` carries w to dx / d tau; the other way the turn asks the
+// constants of a w not yet known, found from dx / d tau in KERR_ROUNDS rounds. Where nothing spins the two are one
+function carrySpeed (bodies: number, tuning: OrbitTuning, toOwn: boolean) {
+  sPaceAt(tried, bodies, tuning.relativity)
+  const pace = clocks[1]
+  if (toOwn) {
+    spunTurn(bodies, tuning)
+    for (let c = 0; c < 3; c++) tried[3 + c] = (tried[3 + c] + spinTurn[c]) / pace
+    return
+  }
+  const ux = tried[3] * pace
+  const uy = tried[4] * pace
+  const uz = tried[5] * pace
+  tried[3] = ux
+  tried[4] = uy
+  tried[5] = uz
+  for (let round = 0; round < KERR_ROUNDS; round++) {
+    spunTurn(bodies, tuning)
+    tried[3] = ux - spinTurn[0]
+    tried[4] = uy - spinTurn[1]
+    tried[5] = uz - spinTurn[2]
+  }
+}
+
+// Carries star `i` of `orbiters` between the two ways (carrySpeed)
+function carryStar (orbiters: Orbiters, i: number, bodies: number, tuning: OrbitTuning, toOwn: boolean) {
+  tried[0] = orbiters.x[i]
+  tried[1] = orbiters.y[i]
+  tried[2] = orbiters.z[i]
+  tried[3] = orbiters.vx[i]
+  tried[4] = orbiters.vy[i]
+  tried[5] = orbiters.vz[i]
+  carrySpeed(bodies, tuning, toOwn)
+  orbiters.vx[i] = tried[3]
+  orbiters.vy[i] = tried[4]
+  orbiters.vz[i] = tried[5]
+}
+
 // How much of s a star at `state` passes for each unit of the time a frame is counted in, at the bodies'
 // places: its own clock's pace against a far camera's at Far Clock's share, over s's against its own (sPaceAt),
 // into clocks[0]. Round a body that does not spin the pace is d tau / dt = (1 - r_s / r) / E (ownClock in
@@ -741,7 +829,9 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
     }
     if (bodies === 2) pace /= 1 + farClock * (1 / Math.sqrt(1 + state[3] * state[3] + state[4] * state[4] + state[5] * state[5]) - 1)
   }
-  sPaceAt(state, bodies, tuning.relativity)
+  // On the pair's metric the pace is its own, and s is the star's own time
+  if (flight[ON_PAIR] > 0) clocks[1] = 1
+  else sPaceAt(state, bodies, tuning.relativity)
   clocks[0] = pace / clocks[1]
 }
 const paceHeld = new Float64Array(4)
@@ -842,7 +932,9 @@ export function stepOrbiters (
   const ax = spun ? spinX / spin : 0
   const ay = spun ? spinY / spin : 0
   const az = spun ? spinZ / spin : 0
-  for (let i = remade ? 0 : orbiters.count; i < count; i++) {
+  // The stars made this frame, from bornFrom on: each with Kerr's w round a spinning main hole (carrySpeed)
+  const bornFrom = remade ? 0 : Math.min(orbiters.count, count)
+  for (let i = bornFrom; i < count; i++) {
     spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass, tuning)
   }
   orbiters.count = count
@@ -947,20 +1039,41 @@ export function stepOrbiters (
   // times rate^2 times the line across the turn's axis, toward the second, whatever turns the pair (Kepler's rate
   // or a clock of its own) and none while the pair stands still. A star feels it the other way
   const frameFall = pairTurn[SECOND_SHARE] * pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
-  // Where both holes pull at nature's knobs and neither spins the stars move on the pair's own metric, in the
-  // main hole's frame (layPair): sizes 2 G M / c^2 by their pull, their masses here, and floors the surfaces that
-  // take a star, no nearer than LEAST_CAPTURE of the size, inside which the metric's space has no meaning, where
-  // Event Horizon takes none
-  const onPair = paired && mass > 0 && !spun && !secondSpun && tuning.gravity === 1 && tuning.falloff === 2 &&
-    tuning.relativity === 1
+  // Where both holes pull at nature's knobs, and where one spins Frame Drag is 1 and Drag Falloff 0, the stars move
+  // on the pair's own metric, the field's there (E18, E26), in the main hole's frame (layPair): sizes 2 G M / c^2 by
+  // their pull, their masses here, each one's spin chi along its axis, and floors the surfaces that take a star,
+  // no nearer than LEAST_CAPTURE of the horizon, inside which the metric's space has no meaning, where Event
+  // Horizon takes none. There each hole's own Kerr law (its constants, its turn and its s) stands aside
+  const spinning = spun || secondSpun
+  const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.falloff === 2 && tuning.relativity === 1 &&
+    (!spinning || (tuning.drag === 1 && tuning.dragFalloff === 0))
+  const split = spinning && !onPair
   flight[ON_PAIR] = onPair ? 1 : 0
   if (onPair) {
+    const secondLaw = bodyLaw[1]
     pairField[PAIR_SIZES] = mass
     pairField[PAIR_SIZES + 1] = second.mass
-    pairField[PAIR_FLOORS] = Math.max(bodyTaken[0], LEAST_CAPTURE * mass)
-    pairField[PAIR_FLOORS + 1] = Math.max(bodyTaken[1], LEAST_CAPTURE * second.mass)
+    layHorizon(0)
+    layHorizon(1)
+    pairField[PAIR_FLOORS] = Math.max(bodyTaken[0], LEAST_CAPTURE * bodyHorizon[1] * mass)
+    pairField[PAIR_FLOORS + 1] = Math.max(bodyTaken[1], LEAST_CAPTURE * bodyHorizon[3] * second.mass)
     pairField[PAIR_LIGHT] = 1
+    for (let c = 0; c < 3; c++) {
+      pairField[PAIR_SPIN + c] = main[2] * main[3 + c]
+      pairField[PAIR_SPIN + 3 + c] = secondLaw[2] * secondLaw[3 + c]
+    }
   }
+  // A star's velocity is kept as the law that moves it reads it (carrySpeed): its own on the pair's metric and
+  // where nothing spins, Kerr's w where each spinning hole's own law moves it, as a star is born round a spinning
+  // main hole. A star the frame before kept the other way, or born so this frame, is carried to this one
+  const ownSpeeds = !split
+  if (spinning) {
+    for (let i = 0; i < count; i++) {
+      const was = i < bornFrom ? orbiters.ownSpeeds : !spun
+      if (was !== ownSpeeds) carryStar(orbiters, i, bodies, tuning, ownSpeeds)
+    }
+  }
+  orbiters.ownSpeeds = ownSpeeds
   const secondRadius = second.radius
   // The surfaces a move meets: each body's, and where each hole's tides tear a star, the second's by its own mass,
   // outside its own surface
@@ -968,10 +1081,9 @@ export function stepOrbiters (
   surfaces[1] = paired ? bodyTaken[1] : 0
   surfaces[2] = tidal
   surfaces[3] = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
-  // The pace is the same everywhere with no far camera's clock and nothing spinning: each substep is its own
-  // time
-  const spinning = spun || secondSpun
-  const paced = farClock > 0 || spinning
+  // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
+  // own time
+  const paced = farClock > 0 || split
   const light = 2 * redshift
 
   for (let i = 0; i < count; i++) {
@@ -1052,7 +1164,7 @@ export function stepOrbiters (
       // A spinning body takes the star's constants where the substep starts, held through it, so its pull is a
       // potential's and the leapfrog keeps Carter's torus, and turns it from there at a rate the substep's half
       // turn is taken by: the same for every round of the substep
-      if (spinning) {
+      if (split) {
         if (secondMoves) placeBodies(bodies, FROM)
         tried[0] = sx
         tried[1] = sy
@@ -1115,7 +1227,7 @@ export function stepOrbiters (
             uz = hz + pairOut[2] * half
           }
           let pace = 1
-          if (spinning) {
+          if (split) {
             tried[0] = px
             tried[1] = py
             tried[2] = pz
@@ -1129,7 +1241,7 @@ export function stepOrbiters (
               let mx = -frameFall * (bodyAt[3] - pairTurn[0] * along) * pace
               let my = -frameFall * (bodyAt[4] - pairTurn[1] * along) * pace
               let mz = -frameFall * (bodyAt[5] - pairTurn[2] * along) * pace
-              if (spinning) {
+              if (split) {
                 for (let k = 0; k < bodies; k++) {
                   const law = bodyLaw[k]
                   if (!(law[2] > 0)) continue
@@ -1191,7 +1303,7 @@ export function stepOrbiters (
             metVZ = svz
           }
           if (secondMoves) placeBodies(bodies, TO)
-          if (!spinning) continue
+          if (!split) continue
           // The turn of the place and the velocity together about each spinning body's axis by the whole substep's
           // turn, half of it from where the substep started and half from where the move ends with the constants
           // it opened with: the turn and the move commute
@@ -1282,6 +1394,7 @@ export function stepOrbiters (
         depositRingEnergy(ringEnergy, seenX + seenY * flareSpread, seenY - seenX * flareSpread, flareSide)
       }
       spawnOrbiter(orbiters, i, size, eccentricity, inclination, equator, palette, spun ? spin : 0, ax, ay, az, mass, tuning)
+      if (spun && ownSpeeds) carryStar(orbiters, i, bodies, tuning, true)
       px = x[i]
       py = y[i]
       pz = z[i]

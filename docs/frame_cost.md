@@ -380,7 +380,14 @@ stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 
 (764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
 busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
-each frame (`grid.medium`) costs nothing the clock tells.
+each frame (`grid.medium`) costs nothing the clock tells. E26's (11.12.2026, against master `f7ff3ec9`, medians of
+three runs, a busy machine): 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8) where both spin
+(Spin 0.9, Own Spin 0.7), on the pair's own metric, 2 566 (1 665 by each hole's own Kerr law), 1.54; the same pair
+without spin 1 069 (1 045); the defaults 93.5 (92.5). Flying, the stars on the spinning pair's metric allocate
+nothing (V8's sampling heap profiler over 3 000 frames, what the GCs took included); a star born again allocates
+in `spawnOrbiter` as on master, and some 50 bytes more carried to its own velocity (`carrySpeed`). Each body's
+horizon is laid when its spin changes (`layHorizon`): `horizonRadius` called each frame for the pair's floors
+boxed some 160 bytes a frame.
 
 ```
 node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' --frames 2-600
