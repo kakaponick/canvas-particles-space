@@ -138,30 +138,6 @@ Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
   and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
   r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
 
-### E28. Past the surrogate's reach the kick points where the wave's momentum does
-
-Sources: E15's change (the second simplification over `kickPair`; `docs/scene/waves.md`, "The merger").
-
-- **Now.** Past q = 6, and by its share from q = 4, the kick is Lousto, Zlochower, Dotti and Volonteri's fit on
-  the line as they meet: its first part along that line, the superkick's phase 0. At q = 4 without spin the fit
-  kicks at 157 km/s along the line and the surrogate at 154 km/s 119 degrees from it, so through the blend the
-  kick's size dips: 63 km/s at Size 0.2, where the surrogate has 125 and the fit 134. With spins of 0.8 opposed
-  in the plane the two part by 1 827 km/s at q = 4.
-- **Law.** The kick is the momentum the wave carries off, the flux of its modes summed over the merger (Ruiz et
-  al. 2008), and a waveform gives its direction against the line as they meet wherever it holds one:
-  NRSur7dq4Remnant itself to q = 4, 6 extrapolating; past that the waveform surrogates NRHybSur3dq8 (spins along
-  the orbit, q to 8) and BHPTNRSur1dq1e4 (no spin, q to 10 000). [inferred: both models' ranges are their
-  papers', and neither has been run here]
-- **Target.** The fit's first part points where nature's does: the angle from the line as they meet to the kick
-  of a pair with no spin in the plane, by q and the spins along the orbit, read off those waveforms' momentum
-  by a script of `scripts/remnant/` into a table beside the grid of the moment they meet, and one with the surrogate's from q = 4 to
-  6, so the blend passes between two kicks that point one way. Each model's data is fetched under CLAUDE.md's
-  gigabyte, its size named first. The superkick's phase past q = 4 stays the line's, since no run holds it
-  there: the yes of 10.12.2026 stands for that part alone.
-- **Done when.** Laws: with no spin in the plane the fit's direction at q = 4 is the surrogate's within 5
-  degrees, and from q = 4 to 6 the kick's size lies between the two's; the table's angle is the waveforms' at a
-  dozen pairs off its grid.
-
 ### E33. The turn of space taken as a turn between two holes, on the sheet and for the stars
 
 Sources: the readings of 11.12.2026 in the commit that entered this package (the step's model under each rule
@@ -350,3 +326,29 @@ motion terms, `docs/scene/companion.md`, "The field of two holes").
   spinning pair's law in `scripts/laws/birth.mjs`); `node scripts/step_pair.mjs same` counts no float that is
   no number in those scenes, and `node scripts/measure.mjs` reads `unfinite` 0 over 600 steps; the step's time
   round a close moving pair against master's is in the commit.
+
+### E37. From q = 4 to 6 the surrogate's share stands for what the spins in the plane add
+
+Sources: E28's change (`kickPair` in `companion.ts`, `waveKick` in `remnant_fit.ts`; `docs/scene/waves.md`, "The
+merger"); the law waiting for this in `scripts/laws/pair.mjs`, "From q = 4 to 6 a pair with its spins along the
+orbit".
+
+- **Now.** From q = 4 to 6 the kick is NRSur7dq4Remnant's by its share and the wave's kick with the fit's
+  superkick by the rest (`remnantShare`). The surrogate extrapolates there, the kick of the pair with the same
+  spins along the orbit too, which NRHybSur3dq8's wave holds to q = 8: with spins of 0.7 and -0.5 along the orbit
+  it parts from the wave by 13 km/s at q = 4, 38 at 5 and 67 at 6, 28 of them along the axis, where symmetry
+  leaves no kick; with spins of 0.8 it kicks at 59 km/s at q = 5 where the wave has 13. So the scene's kick stands
+  up to 30 km/s from the wave's (spins of 0.8, q = 4.55: 39 km/s against 13; 21 at spins of 0.7 and -0.5), 7
+  without spin.
+- **Law.** The kick of a pair with its spins along the orbit is the momentum its wave carries off wherever a
+  model trained there holds the wave; what the surrogate alone holds is what spins in the plane add to it.
+- **Target.** Past q = 4 the kick is the wave's, and the surrogate's share stands for three readings of it: its
+  kick for the pair, less its kick for the pair with the same spins along the orbit, and what it stands off the
+  wave's by at q = 4, where it is trained, so the kick passes q = 4 without a step; the fit's superkick takes
+  the rest of the axis as now. [inferred: that what the surrogate's kick for a pair stands off its kick for the
+  aligned pair by extrapolates past q = 4 better than its kick whole; no number here says so yet] Two more
+  readings of the surrogate a merger from q = 4 to 6: 3 ms where it takes 1, on each frame a knob of the merged
+  pair moves.
+- **Done when.** The law waiting for this holds: from q = 4 to 6 the scene's kick for spins along the orbit never
+  stands farther from the wave's than the two models stand apart at q = 4; the kick steps at neither end;
+  `docs/advance_cost.md` holds the kick's new cost.

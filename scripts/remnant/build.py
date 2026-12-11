@@ -4,8 +4,9 @@ The table the scene reads NRSur7dq4Remnant from (src/lib/remnant_table.ts) and t
 (scripts/remnant/checks.json), out of the models' own data of zenodo.org/records/3455886: the remnant's fits,
 remnant_fits/fit_7dq4.h5 (131 603 608 bytes, md5 a54e41ecff465a427b32674c0a40a05e; scripts/remnant/fetch.sh fetches
 it), the last 100 M of the dynamics of NRSur7dq4, NRSur7dq4.h5 (17 479 528 bytes, md5
-8e033ba4e4da1534b3738ae51549fb98; env_dynamics.sh fetches it), and the moment a pair meets (scripts/remnant/turn.json,
-written by turn.py from those dynamics and the model's wave: the orbital frequency two meet at).
+8e033ba4e4da1534b3738ae51549fb98; env_dynamics.sh fetches it), the moment a pair meets (scripts/remnant/turn.json,
+written by turn.py from those dynamics and the model's wave: the orbital frequency two meet at), and the kick a
+wave leaves past the remnant's reach (scripts/remnant/kick_way.json, written by kick_way.py from NRHybSur3dq8's).
 
 The remnant's model (Varma et al. 2019, arXiv:1905.09300; surfinBH's Fit7dq4): seven scalar fits, the remnant's
 mass, its spin's three parts and its kick's three, each a Gaussian process regression over the same 1 528 runs of
@@ -28,7 +29,9 @@ cost):
     the frequency a pair meets at   turn.json's grid: its sizes (3), its nodes in q, in the heavier's spin along
                                     the orbit and in the lighter's, and at each node the orbital frequency, rad a
                                     M, at which the (2,2) of the pair with those spins peaks
-    the last stretch's dynamics     stretch.py's `laid`: the model's nodes from the one before -100 M to the second
+    the kick a wave leaves          kick_way.json's grid, laid the same way: at each node the kick in c along the
+                                    line the two meet on, then across it
+    the last stretch's dynamics    stretch.py's `laid`: the model's nodes from the one before -100 M to the second
                                     after the peak, each with its nine fits
 
     ~/e15/gws/bin/python -I scripts/remnant/build.py <fit_7dq4.h5> <NRSur7dq4.h5> [--floats] [--no-write]
@@ -61,6 +64,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = os.path.join(ROOT, 'src', 'lib', 'remnant_table.ts')
 CHECKS = os.path.join(HERE, 'checks.json')
 TURN = os.path.join(HERE, 'turn.json')
+KICK = os.path.join(HERE, 'kick_way.json')
 # The fits in the table's order, each its group of the file
 FITS = [('mf', None), ('chif', 0), ('chif', 1), ('chif', 2), ('vf', 0), ('vf', 1), ('vf', 2)]
 NAMES = ['mass', 'spin x', 'spin y', 'spin z', 'kick x', 'kick y', 'kick z']
@@ -206,13 +210,18 @@ def main ():
     with open(TURN) as file:
         turn = json.load(file)
     grid = turn['grid']
-    dynamics_at = table.size + 3 + len(grid['q']) + len(grid['chi1']) + len(grid['chi2']) + np.array(grid['rate']).size
+    with open(KICK) as file:
+        kick = json.load(file)
+
+    def laid_grid (nodes, key):
+        """A grid's sizes, its nodes in q and in both spins, and its values, q's nodes the slowest."""
+        return [np.array([len(nodes['q']), len(nodes['chi1']), len(nodes['chi2'])], dtype=table.dtype), *(np.array(nodes[axis], dtype=table.dtype) for axis in ('q', 'chi1', 'chi2')),
+                np.array(nodes[key], dtype=table.dtype).ravel()]
+
+    grids = laid_grid(grid, 'rate') + laid_grid(kick['grid'], 'kick')
+    dynamics_at = table.size + sum(part.size for part in grids)
     dynamics = stretch.read(args.dynamics)
-    table = np.concatenate([
-        table, np.array([len(grid['q']), len(grid['chi1']), len(grid['chi2'])], dtype=table.dtype),
-        np.array(grid['q'], dtype=table.dtype), np.array(grid['chi1'], dtype=table.dtype), np.array(grid['chi2'], dtype=table.dtype),
-        np.array(grid['rate'], dtype=table.dtype).ravel(), stretch.laid(dynamics).astype(table.dtype)
-    ])
+    table = np.concatenate([table, *grids, stretch.laid(dynamics).astype(table.dtype)])
     # The dynamics as the scene reads them back out of the table, against the model's own rates at each node
     held, end = stretch.unlaid(table.astype(float), dynamics_at)
     if end != table.size:
@@ -258,6 +267,7 @@ def main ():
             'source': f'surfinBH {surfinBH.__version__}, NRSur7dq4Remnant (fit_7dq4.h5, md5 a54e41ecff465a427b32674c0a40a05e): the remnant\'s mass (in the pair\'s), spin and kick (in c) in the coorbital frame 100 M before the peak, each with the fit\'s own error estimate (1 sigma); q the heavier\'s mass over the lighter\'s, chiA the heavier\'s spin and chiB the lighter\'s in that frame',
             'points': rows,
             'turn': {'source': turn['source'], 'points': turn['checks']},
+            'kick_way': {'source': kick['source'], 'points': kick['checks']},
             'carry': {
                 'source': 'the last 100 M of NRSur7dq4\'s dynamics run back as the scene runs them (scripts/remnant/stretch.py, `carry`), in numpy from the table\'s own numbers: a pair as it meets, at the orbital frequency `rate`, which it comes up to `met` M before the peak of the whole amplitude (`meets`), the heavier\'s spin and the lighter\'s in the frame it meets in (x the line from the lighter to the heavier, z the orbit\'s axis); `chiA` and `chiB` the same spins in the coorbital frame 100 M before the peak, `frame` that frame\'s x, y and z in the frame they meet in, `turn` the radians the line turned between the two; `moment` the M before the peak the scene has that pair meet, its frequency the grid\'s (`moment`); `past`, that moment for pairs with a spin over 0.8',
                 'points': carried,
@@ -269,10 +279,11 @@ def main ():
     text = base64.b64encode(table.astype('<f4' if args.floats else '<f8').tobytes()).decode('ascii')
     with open(TABLE, 'w', newline='\n') as file:
         file.write(
-            '// NRSur7dq4Remnant\'s fits (Varma et al. 2019) and the last 100 M of NRSur7dq4\'s dynamics, written by\n'
-            '// scripts/remnant/build.py out of the models\' own data: never edited by hand (remnant_fit.ts and last_stretch.ts\n'
-            f'// read it and say what it holds). {count} runs of numerical relativity, seven fits, {len(dynamics["times"])} nodes of the dynamics,\n'
-            f'// as {kind} in base64. The page fetches it as a chunk of its own and hands it to the scene (setRemnant).\n'
+            '// NRSur7dq4Remnant\'s fits (Varma et al. 2019), the last 100 M of NRSur7dq4\'s dynamics and the kick NRHybSur3dq8\'s\n'
+            '// wave leaves, written by scripts/remnant/build.py out of the models\' own data: never edited by hand\n'
+            '// (remnant_fit.ts and last_stretch.ts read it and say what it holds). '
+            f'{count} runs of numerical relativity, seven fits,\n// {len(dynamics["times"])} nodes of the dynamics, {np.array(kick["grid"]["kick"]).size // 2} of the wave\'s kick, '
+            f'as {kind} in base64. The page fetches it as a chunk of its own and hands\n// it to the scene (setRemnant).\n'
             f'export const REMNANT_TABLE = \'{text}\'\n'
         )
     print(f'wrote {TABLE} ({os.path.getsize(TABLE)} bytes, {table.size} numbers as {kind}) and {CHECKS}')

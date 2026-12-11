@@ -55,13 +55,13 @@ Packages that edit one file take turns; the rest run side by side.
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's | | `newborn_swirl.ts`, `field_feedback.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
-| E28 | Past the surrogate's reach the kick points where the wave's momentum does | | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E32 | Round a hole in a growing space the horizon is Schwarzschild and de Sitter's | | `step_laws.ts`, `step_light.ts`, `units.ts` |
 | E33 | The turn of space taken as a turn between two holes, on the sheet and for the stars | | `step_pair_kerr.ts`, `step_space.ts`, `pair_metric.ts`, `step_sheet.ts`, `orbiters.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
+| E37 | From q = 4 to 6 the surrogate's share stands for what the spins in the plane add | | `companion.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |

@@ -18,8 +18,8 @@ from:
                    moment by the pair's own orbital frequency is for
   as they meet     the line turned back by the model's own turn, the spins and the axis taken as they meet: what
                    the carry-back is for
-  the fit          Lousto, Zlochower, Dotti and Volonteri's (2012) on the line as they meet, the scene's kick
-                   past the surrogate's reach
+  the fit          Lousto, Zlochower, Dotti and Volonteri's (2012), its first part along the line as they meet:
+                   what the fit leaves open there, read as the line
 
 The moment they meet is named by the orbital frequency, as a binary's epoch is: where the pair's own, along its
 path, comes up to the frequency at which the (2,2) of the pair with the same spins along the orbit peaks
@@ -63,7 +63,7 @@ def about (vec, axis, angle):
 
 
 def fit_kick (q_heavy, heavy, light, axis, line):
-    """Lousto, Zlochower, Dotti and Volonteri's kick (2012, eq. 12), in c: the scene's fit (kickPair)."""
+    """Lousto, Zlochower, Dotti and Volonteri's kick (2012, eq. 12), in c, its first part along the line."""
     q = 1 / q_heavy
     eta = q / (1 + q) ** 2
     masses = 1.2e4 * eta ** 2 * (1 - q) / (1 + q) * (1 - 0.93 * eta)

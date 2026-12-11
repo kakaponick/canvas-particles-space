@@ -352,7 +352,8 @@ export default function pair ({ law, waiting }, m) {
   // Lousto, Zlochower, Dotti and Volonteri's kick (2012, PRD 85 084015, eq. 12), transcribed here from the
   // paper on its own, in km/s: q the lighter's mass over the heavier's, the spins (a/M) of the heavier and the
   // lighter as vectors, the orbit's axis and the line from the lighter to the heavier at the peak, which the
-  // fit's e1 and phi_Delta are measured from
+  // fit's phi_Delta is measured from, its e1 standing 120 degrees behind it (toward the line cross the axis),
+  // where the momentum of its wave kicks a pair without spin
   function lzdvKick (q, heavy, light, axis, line) {
     const eta = q / (1 + q) ** 2
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -364,7 +365,10 @@ export default function pair ({ law, waiting }, m) {
     const vPar = 16 * eta ** 2 / (1 + q) * (3677.76 + 2481.21 * s + 1792.45 * s * s + 1506.52 * s ** 3) * dot(deltaPerp, line)
     const across = [axis[1] * line[2] - axis[2] * line[1], axis[2] * line[0] - axis[0] * line[2], axis[0] * line[1] - axis[1] * line[0]]
     const xi = 145 * Math.PI / 180
-    return [0, 1, 2].map(i => (vm + vPerp * Math.cos(xi)) * line[i] + vPerp * Math.sin(xi) * across[i] + vPar * axis[i])
+    const way = -120 * Math.PI / 180
+    const e1 = line.map((v, i) => Math.cos(way) * v + Math.sin(way) * across[i])
+    const e2 = across.map((v, i) => Math.cos(way) * v - Math.sin(way) * line[i])
+    return [0, 1, 2].map(i => (vm + vPerp * Math.cos(xi)) * e1[i] + vPerp * Math.sin(xi) * e2[i] + vPar * axis[i])
   }
   // The scene's kick in km/s, for a second hole of `size` times the main one's mass
   const C_KM_S = m.units.LIGHT_KM_S
@@ -378,7 +382,7 @@ export default function pair ({ law, waiting }, m) {
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const unit = a => { const n = Math.hypot(...a); return a.map(x => x / n) }
 
-  law('The kick\'s fit, which stands past the surrogate\'s reach, is Lousto, Zlochower, Dotti and Volonteri\'s (2012): two equal holes of spin a at theta to the orbit, their spins in its plane opposed along the line they fell along, reach the most of their Table VII at the angle it gives; holes without spin reach 175 km/s near q = 1:3 (Gonzalez et al. 2007); a light hole falling in kicks by nothing', t => {
+  law('The kick\'s fit, which stands until the surrogate\'s table comes and whose superkick stands past the surrogate\'s reach, is Lousto, Zlochower, Dotti and Volonteri\'s (2012): two equal holes of spin a at theta to the orbit, their spins in its plane opposed along the line they fell along, reach the most of their Table VII at the angle it gives; holes without spin reach 175 km/s near q = 1:3 (Gonzalez et al. 2007); a light hole falling in kicks by nothing', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
     // Their Table VII, eq. 7's columns: a, theta at the most, the most in km/s, read as they printed them: theta
@@ -404,7 +408,7 @@ export default function pair ({ law, waiting }, m) {
     t.below('a hole of 1/1100 of the main one\'s mass, spins of 1 opposed in the plane: km/s', Math.hypot(...sceneKick(1 / 1100, spinAt(1, 51 * DEG, Math.PI), spinAt(1, 51 * DEG, 0), axis, line)), 1)
   })
 
-  law('The fit\'s frame is turned with the line they met on: it is the fit\'s, worked out from the paper, for any masses and spins, and turning the line and the spins together about the orbit\'s axis turns the kick by as much', t => {
+  law('The fit\'s frame is turned with the line they met on, its first part 120 degrees behind that line, where its wave\'s momentum kicks a pair without spin: it is the fit\'s, worked out from the paper, for any masses and spins, and turning the line and the spins together about the orbit\'s axis turns the kick by as much', t => {
     for (const [size, main, second] of [
       [0.4, spinAt(0.7, 40 * DEG, 1), spinAt(0.3, 120 * DEG, 4)], [2.5, spinAt(0.9, 80 * DEG, 2), spinAt(0.6, 20 * DEG, 0.5)],
       [1, spinAt(0.95, 51 * DEG, 0.3), spinAt(0.95, 51 * DEG, 0.3 + Math.PI)], [0.1, [0, 0, 0.5], [0, 0, -0.9]]
@@ -472,6 +476,25 @@ export default function pair ({ law, waiting }, m) {
     }
   }
   const leanBetween = (a, b) => Math.acos(Math.min(1, dot(a, b) / Math.hypot(...a) / Math.hypot(...b))) / DEG
+  // The kick the wave of a pair with its spins along the orbit leaves, by the scene's table, in km/s along the line
+  // the two meet on and across it, for the heavier's mass over the lighter's q
+  const wavePlane = (q, heavy, light) => {
+    const out = new Float64Array(2)
+    R.waveKick(remnant, q, heavy, light, out)
+    return [out[0] * C_KM_S, out[1] * C_KM_S]
+  }
+  // The masses' part of the fit, in km/s, for the lighter's mass over the heavier's (Gonzalez et al. 2007)
+  const massesPart = q => 1.2e4 * (q / (1 + q) ** 2) ** 2 * (1 - q) / (1 + q) * (1 - 0.93 * q / (1 + q) ** 2)
+  // What stands past the surrogate's reach, written out here, in km/s: in the orbit's plane the wave's kick for
+  // the spins' parts along the orbit, past the wave's own reach its kick there falling as the masses' part does;
+  // along the axis the fit's superkick
+  const beyondKick = (q, heavy, light, axis, line) => {
+    const across = cross(axis, line)
+    const plane = wavePlane(Math.min(q, R.WAVE_REACH), dot(heavy, axis), dot(light, axis))
+    const past = q > R.WAVE_REACH ? massesPart(1 / q) / massesPart(1 / R.WAVE_REACH) : 1
+    const superkick = dot(lzdvKick(1 / q, heavy, light, axis, line), axis)
+    return [0, 1, 2].map(i => past * (plane[0] * line[i] + plane[1] * across[i]) + superkick * axis[i])
+  }
 
   law('Where numerical relativity holds it the hole two leave is NRSur7dq4Remnant\'s (Varma et al. 2019): its mass, its spin and its kick read from the scene\'s table against surfinBH\'s own evaluation, at twelve pairs of the range the model is trained in and six of the range it extrapolates to, within a millionth of each fit\'s own error estimate', t => {
     t.is('pairs of the trained range, q to 4 and spins to 0.8', CHECKS.points.filter(p => p.trained).length, 12)
@@ -563,50 +586,67 @@ export default function pair ({ law, waiting }, m) {
     t.above('pairs with a spin past 0.9 along the orbit either way', points.filter(p => Math.max(Math.abs(p.chi1), Math.abs(p.chi2)) > 0.9).length, 8)
   })
 
-  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the fit and the closed forms stand alone: a step of a thousandth in q moves the kick by under a five-hundredth of what the two disagree by at q = 4, and the blend never carries the kick farther from the surrogate\'s than that; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
+  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
     const SETS = [
       ['no spin', [0, 0, 0], [0, 0, 0]], ['spins along the orbit, 0.7 and -0.5', [0, 0, 0.7], [0, 0, -0.5]],
       ['spins of 0.8 in the plane, opposed along the line', [0.8, 0, 0], [-0.8, 0, 0]], ['spins of 0.99 any way', [0.6, -0.5, 0.6], [-0.55, 0.6, 0.55]]
     ]
-    for (const [name, heavy, light] of SETS) {
+    SETS.forEach(([name, heavy, light], index) => {
       const blend = q => leftBy(remnant, 1 / q, heavy, light, axis, line)
-      const fit = q => sceneKick(1 / q, heavy, light, axis, line)
+      const beyond = q => beyondKick(q, heavy, light, axis, line)
       const alone = q => surrogateKick(q, heavy, light, axis, line)
-      const disagree = apart(fit(4), alone(4))
+      const atFour = apart(beyond(4), alone(4))
       const whole = blend(4)
       const none = blend(6)
       t.near(`${name}: at q = 4 the kick against the surrogate's alone, km/s`, apart(whole.kick, alone(4)), 0, 1e-6)
-      t.near(`${name}: at q = 6 the kick against the fit's alone, km/s`, apart(none.kick, fit(6)), 0, 1e-6)
+      t.near(`${name}: at q = 6 the kick against the wave's with the fit's superkick, km/s`, apart(none.kick, beyond(6)), 0, 1e-6)
       t.near(`${name}: at q = 6 what the surrogate adds to the closed forms' mass and spin`, Math.hypot(none.massOff, ...none.spinOff), 0, 1e-15)
+      // A step of the blend past the larger of the two's own steps; the most the two disagree by; the blend's
+      // distance from the surrogate's as a share of the other's; and how far the kick's size leaves the span
+      // between the two's
       let step = 0
+      let disagree = atFour
+      let carried = 0
+      let left = 0
       let massStep = 0
       let spinStep = 0
-      let carried = 0
       // The most the surrogate's mass and spin stand off the closed forms' while it has a share worth dividing by:
       // what it adds over its share
       let massApart = Math.abs(whole.massOff)
       let spinApart = Math.hypot(...whole.spinOff)
       let last = blend(3.9)
+      let lastAlone = alone(3.9)
+      let lastBeyond = beyond(3.9)
       for (let n = 1; n <= 2200; n++) {
         const q = 3.9 + n * 0.001
         const now = blend(q)
-        step = Math.max(step, apart(now.kick, last.kick))
+        const model = alone(q)
+        const other = beyond(q)
+        step = Math.max(step, apart(now.kick, last.kick) - Math.max(apart(model, lastAlone), apart(other, lastBeyond)))
         massStep = Math.max(massStep, Math.abs(now.massOff - last.massOff))
         spinStep = Math.max(spinStep, apart(now.spinOff, last.spinOff))
-        if (q > 4 && q < 6) carried = Math.max(carried, apart(now.kick, alone(q)))
+        if (q > 4 && q < 6) {
+          disagree = Math.max(disagree, apart(model, other))
+          carried = Math.max(carried, apart(now.kick, model) / apart(model, other))
+          const sizes = [Math.hypot(...model), Math.hypot(...other)]
+          left = Math.max(left, Math.min(...sizes) - Math.hypot(...now.kick), Math.hypot(...now.kick) - Math.max(...sizes))
+        }
         if (q > 4 && q < 5.5) {
           massApart = Math.max(massApart, Math.abs(now.massOff) / R.remnantShare(q))
           spinApart = Math.max(spinApart, Math.hypot(...now.spinOff) / R.remnantShare(q))
         }
         last = now
+        lastAlone = model
+        lastBeyond = other
       }
-      t.below(`${name}: the largest step of 0.001 in q from 3.9 to 6.1, a share of the ${disagree.toFixed(0)} km/s the two disagree by at q = 4`, step / disagree, 0.002)
-      t.below(`${name}: the farthest the blend carries the kick from the surrogate's, the same share`, carried / disagree, 1)
+      t.below(`${name}: the most a step of 0.001 in q from 3.9 to 6.1 moves the kick past the two's own steps, a share of the ${disagree.toFixed(1)} km/s they disagree by at most from q = 4 to 6 (${atFour.toFixed(1)} at 4)`, step / disagree, 0.002)
+      t.below(`${name}: the farthest the blend carries the kick from the surrogate's, a share of what the two stand apart there`, carried, 1 + 1e-9)
+      if (index === 0) t.below(`${name}: the most the kick's size leaves the span between the two's from q = 4 to 6, km/s`, left, 1)
       t.below(`${name}: the largest step of what the surrogate adds to the mass, a share of the ${massApart.toExponential(1)} of the pair's mass the two disagree by at most from q = 4 to 5.5 (${Math.abs(whole.massOff).toExponential(1)} at 4)`, massStep / massApart, 0.002)
       t.below(`${name}: the largest step of what it adds to the spin, a share of the ${spinApart.toExponential(1)} they disagree by at most (${Math.hypot(...whole.spinOff).toExponential(1)} at 4)`, spinStep / spinApart, 0.002)
-    }
+    })
     // Two equal holes: a hair either side of Size 1 the heavier's name passes from the main hole to the second,
     // and the line from the lighter to the heavier turns round with it
     for (const [name, main, second] of SETS.slice(1)) {
@@ -624,6 +664,68 @@ export default function pair ({ law, waiting }, m) {
     const quiet = tableKick(1, [0, 0, 0], [0, 0, 0], axis, line)
     t.near('two equal holes without spin: the kick in the plane, km/s', Math.hypot(quiet[0], quiet[1]), 0, 1e-9)
     t.below('two equal holes without spin: the kick, km/s, under the fit\'s error estimate there', Math.hypot(...quiet), Math.hypot(...CHECKS.points[0].kick_error) * C_KM_S)
+  })
+
+  law('Past NRSur7dq4Remnant\'s reach the kick in the orbit\'s plane is the momentum the pair\'s wave carries off, NRHybSur3dq8\'s for the spins along the orbit (Ruiz et al. 2008): the scene\'s table read between its nodes against the wave itself at sixteen pairs off them within 0.3 km/s, and at eight past the spins the model is trained on within 0.4; at q = 4 it stands by the surrogate\'s kick, without spin within 8 km/s and 3 degrees, with spins to 0.8 along the orbit within 25 km/s, 14 rms, and within 7 degrees where they kick at over 50 km/s, the line\'s turn over the 0.9 M the two wave models put the flat top of |h_22| apart; from q = 6 the scene\'s kick is that with the fit\'s superkick along the axis, for any axis, line and spins and whichever hole is the heavier, and past q = 8 the wave\'s at 8 falling as the masses\' part of the fit, so a light hole falling in kicks by nothing', t => {
+    const points = CHECKS.kick_way.points
+    t.is('pairs off the grid within the spins the wave\'s model is trained on', points.filter(p => p.trained).length, 16)
+    t.is('pairs past them', points.filter(p => !p.trained).length, 8)
+    for (const p of points) {
+      const got = wavePlane(p.q, p.chi1, p.chi2)
+      const off = Math.hypot(got[0] - p.kick[0] * C_KM_S, got[1] - p.kick[1] * C_KM_S)
+      t.below(`q ${p.q.toFixed(3)}, spins ${p.chi1.toFixed(2)} and ${p.chi2.toFixed(2)} along the orbit${p.trained ? '' : ', extrapolated'}: the table off the wave's ${(Math.hypot(...p.kick) * C_KM_S).toFixed(1)} km/s, km/s`, off, p.trained ? 0.3 : 0.4)
+    }
+    const up = [0, 0, 1]
+    const out = [1, 0, 0]
+    let squares = 0
+    let count = 0
+    for (const heavy of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      for (const light of [-0.8, 0, 0.8]) {
+        const model = surrogateKick(4, [0, 0, heavy], [0, 0, light], up, out)
+        const wave = [...wavePlane(4, heavy, light), 0]
+        squares += apart(model, wave) ** 2
+        count++
+        const still = heavy === 0 && light === 0
+        t.below(`q = 4, spins ${heavy} and ${light} along the orbit: the wave's kick off the surrogate's ${Math.hypot(...model).toFixed(1)} km/s, km/s`, apart(model, wave), still ? 8 : 25)
+        if (Math.hypot(...model) > 50) t.below(`q = 4, spins ${heavy} and ${light}: the degrees between the two`, leanBetween(model, wave), still ? 3 : 7)
+      }
+    }
+    t.below(`the rms of it over the ${count} pairs, km/s`, Math.sqrt(squares / count), 14)
+    const axis = unit([0.3, -0.5, 0.8])
+    const line = unit(cross(axis, [0.2, 1, 0.4]))
+    const SETS = [
+      ['no spin', [0, 0, 0], [0, 0, 0]], ['spins along the axis, -0.6 and 0.9', axis.map(v => -0.6 * v), axis.map(v => 0.9 * v)],
+      ['spins of 0.9 and 0.7 any way', [0.5, -0.6, 0.45], [-0.3, 0.2, 0.6]]
+    ]
+    for (const [name, heavy, light] of SETS) {
+      for (const q of [6, 7.3, 8, 12, 100]) {
+        const want = beyondKick(q, heavy, light, axis, line)
+        t.near(`${name}, q = ${q}, the main hole the heavier: the scene's kick against the wave's with the fit's superkick, km/s (of ${Math.hypot(...want).toFixed(1)})`, apart(tableKick(1 / q, heavy, light, axis, line), want), 0, 1e-6)
+        t.near(`${name}, q = ${q}, the second hole the heavier: the same`, apart(tableKick(q, light, heavy, axis, line), want), 0, 1e-6)
+      }
+      t.near(`${name}: the kick a hair either side of q = 8, km/s`, apart(tableKick(1 / (8 - 1e-9), heavy, light, axis, line), tableKick(1 / (8 + 1e-9), heavy, light, axis, line)), 0, 1e-5)
+    }
+    // Past q = 8 the kick in the plane keeps its way and falls as the masses' part: at q = 16 a quarter and less
+    const [at8, at16] = [8, 16].map(q => tableKick(1 / q, [0, 0, 0], [0, 0, 0], up, out))
+    t.near('no spin: the kick at q = 16 over the kick at q = 8, against the masses\' part\'s', Math.hypot(...at16) / Math.hypot(...at8), massesPart(1 / 16) / massesPart(1 / 8), 1e-9)
+    t.near('no spin: the degrees between the two', leanBetween(at8, at16), 0, 1e-6)
+    t.below('a hole of 1/1100 of the main one\'s mass, spins of 1 opposed in the plane: km/s', Math.hypot(...tableKick(1 / 1100, spinAt(1, 51 * DEG, Math.PI), spinAt(1, 51 * DEG, 0), up, out)), 1)
+  })
+
+  waiting('E37', 'From q = 4 to 6 a pair with its spins along the orbit is kicked as its wave kicks it, the surrogate\'s share standing for what the spins in the plane add alone: the scene\'s kick never stands farther from the wave\'s than the two models stand apart at q = 4, where the surrogate is trained', t => {
+    const axis = [0, 0, 1]
+    const line = [1, 0, 0]
+    for (const [heavy, light] of [[0, 0], [-0.8, -0.8], [0.7, -0.5], [0.8, 0.8]]) {
+      const spins = [[0, 0, heavy], [0, 0, light]]
+      const trained = apart(surrogateKick(4, ...spins, axis, line), beyondKick(4, ...spins, axis, line))
+      let worst = [0, 0, 0]
+      for (let q = 4.05; q < 6; q += 0.05) {
+        const scene = tableKick(1 / q, ...spins, axis, line)
+        const off = apart(scene, beyondKick(q, ...spins, axis, line))
+        if (off > worst[0]) worst = [off, q, Math.hypot(...scene)]
+      }
+      t.below(`spins ${heavy} and ${light} along the orbit: the farthest the scene's kick stands from the wave's, km/s (at q = ${worst[1].toFixed(2)}, the scene's ${worst[2].toFixed(1)}), under the two models' gap at q = 4`, worst[0], trained)
+    }
   })
 
   // The state a pair reaches as the two meet, by NRSur7dq4's own dynamics, kicked by the scene, against the kick
@@ -746,7 +848,7 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not and past the surrogate\'s reach, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick; the hole\'s mass and spin are the surrogate\'s with its kick and the closed forms\' without, and the closed forms\' until the two are one', t => {
+  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not, past the surrogate\'s reach the wave\'s in the orbit\'s plane with the fit\'s superkick, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick; the hole\'s mass and spin are the surrogate\'s with its kick and the closed forms\' without, and the closed forms\' until the two are one', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
     const mergerSpin = m.particle_store.useParticleStore.getState().companionSpin
     // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
@@ -771,7 +873,7 @@ export default function pair ({ law, waiting }, m) {
     for (const [name, settings, handed, which] of [
       ['the superkick, before the table comes', SUPER, false, 'the fit\'s'], ['a second hole of 0.4 without spin, before the table comes', UNEQUAL, false, 'the fit\'s'],
       ['the superkick', SUPER, true, 'the surrogate\'s'], ['a second hole of 0.4 without spin', UNEQUAL, true, 'the surrogate\'s'],
-      ['a second hole of a tenth, the table handed', TENTH, true, 'the fit\'s']
+      ['a second hole of a tenth, the table handed', TENTH, true, 'the wave\'s with the fit\'s superkick']
     ]) {
       const { scene, input } = sceneOf(m, settings)
       if (handed) scene.setRemnant(remnant)
@@ -789,7 +891,14 @@ export default function pair ({ law, waiting }, m) {
       for (let frame = 0; frame < 120; frame++) scene.advance(1 / 60, input)
       const after = read()
       const kick = owed(settings, met, handed)
-      if (settings === TENTH) t.near(`${name}: the kick against the fit's as the paper has it, km/s`, apart(kick, owed(settings, met, false)), 0, 1e-9)
+      if (settings === TENTH) {
+        const heavier = settings.companionSize <= 1
+        const line = [-Math.cos(met), -Math.sin(met), 0].map(v => heavier ? v : -v)
+        const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
+        const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)
+        const want = beyondKick(Math.max(settings.companionSize, 1 / settings.companionSize), heavier ? main : second, heavier ? second : main, [0, 0, 1], line)
+        t.near(`${name}: the kick against the wave's with the fit's superkick, written out, km/s`, apart(kick, want), 0, 1e-9)
+      }
       // Two seconds of the pair's clock at the world's light, scene units
       const flown = v => v / C_KM_S * after.light * 60 * 2 * Math.abs(speed) * after.perPixel
       const want = kick.map(flown)

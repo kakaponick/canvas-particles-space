@@ -61,13 +61,14 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
   boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
-- **The hole a merger leaves by the surrogate** (`kickPair`, E15, E27, E34 and E29): the moment the two meet on the model's
+- **The hole a merger leaves by the surrogate** (`kickPair`, E15, E27, E34, E29 and E28): the moment the two meet on the model's
   clock, the orbital frequency's fit at twenty-two nodes and where it comes up to the one sought, 15 µs (45 past
   spins of 0.8, read four times: `meetMoment`); the pair's last 100 M run back by NRSur7dq4's dynamics
   (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.8 ms; then its seven fits, the hole's mass,
   its spin and its kick, each summed over the model's 1 528 runs, 0.2 ms (E29; the kick's three alone took 86 µs
   in one pass): 1.0 ms a merger, twice that near equal masses, where the pair is read by both its names; the fit
-  alone took 0.07 µs. It is worked out on the frame its masses, spins, axis or line move
+  alone took 0.07 µs, and the wave's kick past q = 4, a cubic through 64 nodes of its grid (`waveKick`), takes
+  0.2 µs, all a merger past q = 6 pays. It is worked out on the frame its masses, spins, axis or line move
   and kept meanwhile (`kickFrom`, `scene.ts`), so a film that moves a spin after the merger pays it each frame.
   One step a node of the dynamics is the same kick as four to 0.1 km/s. The table's base64 is decoded by a loop
   over `charCodeAt` and its dynamics' terms laid out, 2 ms once a page (5 the first time, cold):

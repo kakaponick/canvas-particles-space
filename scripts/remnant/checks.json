@@ -1295,6 +1295,251 @@
    }
   ]
  },
+ "kick_way": {
+  "source": "NRHybSur3dq8 (gwsurrogate 1.2.0) and NRSur3dq8Remnant (surfinBH 1.2.7): the kick of a pair with its spins along the orbit, in c, as the momentum its wave carries off leaves it (scripts/remnant/kick_way.py), along the line from the lighter hole to the heavier as the two meet, at the top of |h_22|, and across it (the orbit's axis cross the line); q the heavier's mass over the lighter's, chi1 the heavier's spin along the orbit and chi2 the lighter's. `grid` holds it at each node, q the slowest; `checks` at pairs off the nodes, `trained` those within the spins the wave's model is trained on",
+  "points": [
+   {
+    "q": 7.4073357439286305,
+    "chi1": 0.6158287265229816,
+    "chi2": 0.42513364249210506,
+    "trained": true,
+    "kick": [
+     3.170400500107979e-05,
+     -0.0001064626845526331
+    ]
+   },
+   {
+    "q": 4.128794403532622,
+    "chi1": -0.7196804362747715,
+    "chi2": -0.2729359448576434,
+    "trained": true,
+    "kick": [
+     -0.0004801199787154847,
+     -0.000593406081654634
+    ]
+   },
+   {
+    "q": 7.504015109828904,
+    "chi1": 0.7214072165179506,
+    "chi2": 0.05217863966329439,
+    "trained": true,
+    "kick": [
+     3.329694675946192e-05,
+     -5.363097244548468e-05
+    ]
+   },
+   {
+    "q": 7.140521618377397,
+    "chi1": -0.2730617856729881,
+    "chi2": 0.5089332803772497,
+    "trained": true,
+    "kick": [
+     -0.0002132033000654377,
+     -0.00029482174473555015
+    ]
+   },
+   {
+    "q": 7.266968554531766,
+    "chi1": -0.6836463730167976,
+    "chi2": 0.740124252148515,
+    "trained": true,
+    "kick": [
+     -0.0002656775098939413,
+     -0.0003294057560805007
+    ]
+   },
+   {
+    "q": 5.374831777714208,
+    "chi1": -0.5160062836405417,
+    "chi2": 0.03160234386004179,
+    "trained": true,
+    "kick": [
+     -0.00035097070227853517,
+     -0.00042887113763747216
+    ]
+   },
+   {
+    "q": 6.488514040545452,
+    "chi1": -0.7731366470614122,
+    "chi2": -0.5621233146691852,
+    "trained": true,
+    "kick": [
+     -0.0003274434332195035,
+     -0.0003542470934988609
+    ]
+   },
+   {
+    "q": 5.376251945907152,
+    "chi1": -0.4450602879680588,
+    "chi2": 0.1649411909627989,
+    "trained": true,
+    "kick": [
+     -0.00033298640720268093,
+     -0.00042601170852862787
+    ]
+   },
+   {
+    "q": 4.342334697380508,
+    "chi1": 0.3757185877491489,
+    "chi2": -0.03436403673938471,
+    "trained": true,
+    "kick": [
+     -0.00010341611782250146,
+     -0.00027315887493700394
+    ]
+   },
+   {
+    "q": 5.1752219878926695,
+    "chi1": 0.7516648106908264,
+    "chi2": 0.7762650314085808,
+    "trained": true,
+    "kick": [
+     5.018822889824488e-05,
+     -4.974681356653497e-05
+    ]
+   },
+   {
+    "q": 7.601563866525499,
+    "chi1": 0.7372976793793977,
+    "chi2": -0.6627689868661983,
+    "trained": true,
+    "kick": [
+     1.962491098451684e-05,
+     -5.930613109284965e-05
+    ]
+   },
+   {
+    "q": 5.353975101372015,
+    "chi1": -0.5692630788114054,
+    "chi2": -0.04007891176601164,
+    "trained": true,
+    "kick": [
+     -0.0003635831198755668,
+     -0.0004352367053924046
+    ]
+   },
+   {
+    "q": 7.735846602230113,
+    "chi1": 0.04128603946408038,
+    "chi2": 0.7107601245167834,
+    "trained": true,
+    "kick": [
+     -0.00012811966374505723,
+     -0.00024614084831486204
+    ]
+   },
+   {
+    "q": 6.686747307370588,
+    "chi1": -0.5881666896144804,
+    "chi2": 0.745522039595035,
+    "trained": true,
+    "kick": [
+     -0.0002808392636821687,
+     -0.0003595138767794743
+    ]
+   },
+   {
+    "q": 6.6078814432448905,
+    "chi1": 0.09550870184466798,
+    "chi2": -0.49174781820689883,
+    "trained": true,
+    "kick": [
+     -0.00017207531446300836,
+     -0.0002490849768594203
+    ]
+   },
+   {
+    "q": 7.455205773230901,
+    "chi1": 0.5754396088171014,
+    "chi2": 0.5032031773582388,
+    "trained": true,
+    "kick": [
+     2.406603896013672e-05,
+     -0.0001256251526989884
+    ]
+   },
+   {
+    "q": 4.26788945185133,
+    "chi1": -0.9362934454963164,
+    "chi2": 0.16981119672545508,
+    "trained": false,
+    "kick": [
+     -0.0004972130942638184,
+     -0.0006733013440159829
+    ]
+   },
+   {
+    "q": 6.127717208581371,
+    "chi1": 0.792870597493164,
+    "chi2": 0.9854205313751714,
+    "trained": false,
+    "kick": [
+     4.4499822130837334e-05,
+     -1.3340605464115101e-05
+    ]
+   },
+   {
+    "q": 7.461263215285071,
+    "chi1": 0.994388996736677,
+    "chi2": -0.8605843366234694,
+    "trained": false,
+    "kick": [
+     -6.955327421333542e-07,
+     1.0411193164908377e-05
+    ]
+   },
+   {
+    "q": 4.779663338812343,
+    "chi1": 0.9043512200242292,
+    "chi2": 0.2734891139401079,
+    "trained": false,
+    "kick": [
+     -3.350560116416085e-06,
+     -2.4825258424785017e-05
+    ]
+   },
+   {
+    "q": 7.282855707778273,
+    "chi1": 0.32611632319572537,
+    "chi2": 0.9769838232878674,
+    "trained": false,
+    "kick": [
+     -4.39799699108132e-05,
+     -0.00022747129013173017
+    ]
+   },
+   {
+    "q": 4.801921322587669,
+    "chi1": -0.8303936989641538,
+    "chi2": 0.8752038798589414,
+    "trained": false,
+    "kick": [
+     -0.0004215901864544519,
+     -0.0006162550796667268
+    ]
+   },
+   {
+    "q": 7.534836115565458,
+    "chi1": 0.8098762065296667,
+    "chi2": 0.40850009714247015,
+    "trained": false,
+    "kick": [
+     2.878270042796471e-05,
+     -3.7644594158801824e-06
+    ]
+   },
+   {
+    "q": 7.764454891708217,
+    "chi1": 0.23860256817314562,
+    "chi2": -0.9358881741116001,
+    "trained": false,
+    "kick": [
+     -0.0001216840626531195,
+     -0.0001872787407275636
+    ]
+   }
+  ]
+ },
  "carry": {
   "source": "the last 100 M of NRSur7dq4's dynamics run back as the scene runs them (scripts/remnant/stretch.py, `carry`), in numpy from the table's own numbers: a pair as it meets, at the orbital frequency `rate`, which it comes up to `met` M before the peak of the whole amplitude (`meets`), the heavier's spin and the lighter's in the frame it meets in (x the line from the lighter to the heavier, z the orbit's axis); `chiA` and `chiB` the same spins in the coorbital frame 100 M before the peak, `frame` that frame's x, y and z in the frame they meet in, `turn` the radians the line turned between the two; `moment` the M before the peak the scene has that pair meet, its frequency the grid's (`moment`); `past`, that moment for pairs with a spin over 0.8",
   "points": [

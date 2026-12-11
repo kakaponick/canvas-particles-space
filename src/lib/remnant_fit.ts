@@ -31,6 +31,10 @@
 // own spins, comes up to that (meetMoment; meetsBefore in last_stretch.ts). Past q = 4 all of it extrapolates as
 // the remnant's fits do; past spins of 0.8 the fits and the run back do, and the moment is read by meetMoment's
 // rule.
+//
+// Past the model's reach the table holds the kick of a pair with its spins along the orbit, the momentum its wave
+// carries off (`waveKick`): NRHybSur3dq8's wave (Varma et al. 2019, arXiv:1812.07865) read by
+// scripts/remnant/kick_way.py on a grid over q 4 to 8 and both spins.
 
 import { type Stretch, carryBack, decodeStretch, meetsBefore } from './last_stretch'
 
@@ -46,6 +50,8 @@ export const REMNANT_TRAINED = 4
 export const REMNANT_REACH = 6
 // The spin the model's runs reach, its remnant's and its dynamics' alike (soft_param_lims again)
 export const REMNANT_TRAINED_SPIN = 0.8
+// The mass ratio the wave's model is trained to, the last node of the grid its kick is read on (waveKick)
+export const WAVE_REACH = 8
 // How far from equal masses, in ln q, the holes named the other way round still share the kick (mirrorShare):
 // the model's runs begin at q = 1, and its kernel's length in ln q is 0.8, eight times this
 export const REMNANT_MIRROR = 0.1
@@ -65,6 +71,13 @@ export interface Remnant {
   rateHeavy: Float64Array
   rateLight: Float64Array
   rates: Float64Array
+  // The grid of the kick a wave leaves a pair with its spins along the orbit (waveKick): its nodes in ln q, in
+  // the heavier's spin and in the lighter's, and at each node the kick in c along the line the two meet on, then
+  // across it, q's nodes the slowest
+  kickRatios: Float64Array
+  kickHeavy: Float64Array
+  kickLight: Float64Array
+  kicks: Float64Array
   // The last 100 M of NRSur7dq4's dynamics (last_stretch.ts)
   stretch: Stretch
 }
@@ -100,9 +113,14 @@ export function decodeRemnant (text: string): Remnant {
   const rateHeavy = take(heavy)
   const rateLight = take(light)
   const rates = take(ratios * heavy * light)
+  const [kicked, kickedHeavy, kickedLight] = take(3)
+  const kickRatios = take(kicked).map(Math.log)
+  const kickHeavy = take(kickedHeavy)
+  const kickLight = take(kickedLight)
+  const kicks = take(kicked * kickedHeavy * kickedLight * 2)
   // The dynamics run to the table's end
   const stretch = decodeStretch(table, at)
-  return { count, inputs, scales, slopes, offsets, weights, rateRatios, rateHeavy, rateLight, rates, stretch }
+  return { count, inputs, scales, slopes, offsets, weights, rateRatios, rateHeavy, rateLight, rates, kickRatios, kickHeavy, kickLight, kicks, stretch }
 }
 
 // A pair's inputs, laid by layInputs; and the three kick fits' sums in their exponents
@@ -194,6 +212,38 @@ export function meetRate (remnant: Remnant, q: number, heavy: number, light: num
     }
   }
   return rate
+}
+
+/**
+ * The kick the wave of a pair with its spins along the orbit leaves the hole they become, in c, into `out`: along
+ * the line from the lighter hole to the heavier as the two meet, then across it (the orbit's axis cross the
+ * line), for the heavier's mass over the lighter's `q` and their spins along the orbit's angular momentum, the
+ * heavier's `heavy` and the lighter's `light`. The momentum the modes of NRHybSur3dq8's wave carry off (Ruiz et
+ * al. 2008) over the hole's mass, laid on the wave's own line at the top of |h_22|
+ * (scripts/remnant/kick_way.py): 3.6 km/s rms from NRSur7dq4Remnant's kick at pairs of q to 4, that model's own
+ * error estimate 3.2, and within 2.5 degrees of it. A cubic through the grid's four nodes about each, as
+ * meetRate's; `q` is held to the grid's, REMNANT_TRAINED to WAVE_REACH, and the spins to Thorne's 0.998, past the
+ * 0.8 the wave's model is trained to by its own extrapolation, as the remnant's fits are read there.
+ */
+export function waveKick (remnant: Remnant, q: number, heavy: number, light: number, out: Float64Array) {
+  const { kickHeavy, kickLight, kicks } = remnant
+  const ratio = cubicAbout(remnant.kickRatios, Math.log(q), 0)
+  const heavier = cubicAbout(kickHeavy, heavy, 4)
+  const lighter = cubicAbout(kickLight, light, 8)
+  let on = 0
+  let across = 0
+  for (let a = 0; a < 4; a++) {
+    for (let b = 0; b < 4; b++) {
+      const row = 2 * (((ratio + a) * kickHeavy.length + heavier + b) * kickLight.length + lighter)
+      const share = shares[a] * shares[4 + b]
+      for (let c = 0; c < 4; c++) {
+        on += share * shares[8 + c] * kicks[row + 2 * c]
+        across += share * shares[8 + c] * kicks[row + 2 * c + 1]
+      }
+    }
+  }
+  out[0] = on
+  out[1] = across
 }
 
 /**

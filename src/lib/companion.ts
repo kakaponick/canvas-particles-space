@@ -14,7 +14,9 @@
 // one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { finalMass } from './merger_fits'
-import { type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, leftAsMet, mirrorShare, remnantShare } from './remnant_fit'
+import {
+  type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
+} from './remnant_fit'
 import { kerrTone } from './ringdown'
 import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN } from './units'
 
@@ -310,10 +312,22 @@ const KICK_V11 = 3677.76
 const KICK_VA = 2481.21
 const KICK_VB = 1792.45
 const KICK_VC = 1506.52
+// Where the fit's first part points, from the line from the lighter hole to the heavier as the two meet toward
+// the orbit's axis cross that line: where the momentum of its wave kicks a pair without spin, 110 degrees behind
+// the line at q = 1.5, 120 at 4 and 124 from 7 on (scripts/remnant/kick_way.py, `check`)
+const KICK_WAY = -120 * Math.PI / 180
+
+// The kick the masses' part of the fit gives, in km/s, for the lighter's mass over the heavier's `q`
+function massesKick (q: number) {
+  const eta = q / ((1 + q) * (1 + q))
+  return KICK_A * eta * eta * (1 - q) / (1 + q) * (1 + KICK_B * eta)
+}
 
 // The hole the surrogate leaves, in the frame the two meet in (leftAsMet), by the pair's name and by its other
 const left = new Float64Array(REMNANT_FITS)
 const leftOther = new Float64Array(REMNANT_FITS)
+// The wave's kick in the orbit's plane, along the line and across it (waveKick)
+const waved = new Float64Array(2)
 // The closed form's spin (hofmannSpin): its size, then its axis
 const closed = new Float64Array(4)
 
@@ -333,25 +347,45 @@ const closed = new Float64Array(4)
  * 100 M the line turns 6.4 to 12.9 rad, both spins turn about the axis and the axis tilts: the state as the two
  * meet, the spins along `line`, the axis and the axis across the line, is carried back by the dynamics of
  * NRSur7dq4, the model that frame is defined by (leftAsMet, last_stretch.ts), and the kick brought back along
- * the same axes. Past 4 its share falls smoothly to none at 6, as far as it extrapolates (remnantShare), and the
- * fit takes the rest; and near equal masses it is read by both names of the pair, either hole the heavier
- * (mirrorShare), so no move of a knob makes the kick jump.
+ * the same axes. Past 4 its share falls smoothly to none at 6, as far as it extrapolates (remnantShare), and
+ * what stands past its reach takes the rest; and near equal masses it is read by both names of the pair, either
+ * hole the heavier (mirrorShare), so no move of a knob makes the kick jump.
  *
- * The fit is Lousto, Zlochower, Dotti and Volonteri's (2012, eq. 12): its e1 along the line, e2 the axis across
- * it, and the angle of the in-plane spins the superkick goes as measured from it. It holds for any mass ratio,
- * the kick going as the square of the symmetric mass ratio, so a light hole falling in kicks the big one by
- * nothing.
+ * Past its reach the kick in the orbit's plane is the momentum the pair's wave carries off (Ruiz et al. 2008):
+ * NRHybSur3dq8's wave for the pair with the same spins along the orbit, laid on the line as the two meet
+ * (waveKick, remnant_fit.ts: q 4 to 8). Along the axis it is the superkick of Lousto, Zlochower, Dotti and
+ * Volonteri's fit (2012, eq. 12), which goes as the part of the spins in the plane along the line. Without the
+ * table the whole kick is that fit's, its first part KICK_WAY from the line and its second the axis across the
+ * first. The fit holds for any mass ratio, the kick going as the square of the symmetric mass ratio, so a light
+ * hole falling in kicks the big one by nothing.
  *
- * One simplification, with its three facts: past the model's range the fit's frame is the line as they meet, by
- * the yes of 10.12.2026 under the operator's standing word (09.12.2026). What it leaves out: the fit gives the kick's size and the angles of its parts against one another, not
- * where in the orbit's plane its first part points, nor the phase phi_1 of the superkick against the line the
- * holes fall along, which the paper fits family by family (58 to 342 degrees, its Table IV) and takes as
- * random; here both are the line as they meet, e1 along it and phi_1 0. Where it stops holding: from q = 4 on,
- * wholly from 6, every merger with spin in the orbit's plane, whose kick along the axis can be any share of its
- * largest either way, and the direction in the plane of every kick (its size over all phases is the fit's);
- * the kick there is at most a third of two equal holes', falling as the square of the symmetric mass ratio.
- * What nature's would cost: runs of numerical relativity no surrogate yet holds past q = 6 with spins in the
- * plane.
+ * Three simplifications, each with its three facts, under the operator's standing word (09.12.2026).
+ *
+ * The superkick's phase, by the yes of 10.12.2026. What it leaves out: the phase phi_1 of the superkick against
+ * the line the holes fall along, which the paper fits family by family (58 to 342 degrees, its Table IV) and
+ * takes as random, here 0; and what spins in the plane do to the kick in the plane, which is read for the spins'
+ * parts along the orbit alone. Where it stops holding: from q = 4 on, wholly from 6, every merger with spin in
+ * the orbit's plane, whose kick along the axis can be any share of its largest either way (its size over all
+ * phases is the fit's); the kick there is at most a third of two equal holes', falling as the square of the
+ * symmetric mass ratio. What nature's would cost: runs of numerical relativity no surrogate yet holds past q = 6
+ * with spins in the plane.
+ *
+ * Past the wave's reach, taken 11.12.2026: past q = WAVE_REACH the kick in the plane is the wave's there, falling
+ * as the masses' part of the fit does (massesKick). What it leaves out: how the kick's way and the spins' part of
+ * it change past q = 8. Where it stops holding: q over 8, where the kick in the plane is 127 km/s at most and
+ * falls as the square of the symmetric mass ratio; at q = 10 it stands 0.5 km/s from the wave's model
+ * extrapolating without spin and 7.7 at most with spins to 0.8, and without spin the kick's way stands within 0.2
+ * degrees from q = 7 to 10 (scripts/remnant/kick_way.py, `check`). What nature's would cost: for holes without
+ * spin BHPTNRSur1dq1e4's wave (q to 10 000), a download of 915 MB and a second grid; with both spins no model
+ * holds a wave past q = 8.
+ *
+ * Without the table, taken 11.12.2026: a merger before the table has come is kicked by the fit, its first part at
+ * one angle for every pair. What it leaves out: the wave's kick in the plane and the surrogate's whole. Where it
+ * stops holding: every such merger; past q = 4, where the wave is read, the fit's kick in the plane is within a
+ * twentieth and 11 degrees of it without spin and with the heavier spinning against the orbit, and with the
+ * heavier spinning along it 2 to 7 times the wave's (100 km/s against 13 at spins of 0.8, q = 4) up to 47
+ * degrees off. What nature's would cost: the table, 671 KB, in the page's first script, which carries the scene
+ * and Settings only, or a merger that waits for it.
  */
 export function kickPair (
   pair: Pair, size: number, mainX: number, mainY: number, mainZ: number, secondX: number, secondY: number, secondZ: number,
@@ -369,8 +403,6 @@ export function kickPair (
   const eta = q / ((1 + q) * (1 + q))
   const heavyAlong = heavyX * axisX + heavyY * axisY + heavyZ * axisZ
   const lightAlong = lightX * axisX + lightY * axisY + lightZ * axisZ
-  const masses = KICK_A * eta * eta * (1 - q) / (1 + q) * (1 + KICK_B * eta)
-  const inPlane = KICK_H * eta * eta / (1 + q) * (heavyAlong - q * lightAlong)
   // S~ along the axis, and the in-plane part of alpha2 - q alpha1 along the line: |alpha2perp - q alpha1perp|
   // cos(phi_Delta)
   const spun = 2 * (heavyAlong + q * q * lightAlong) / ((1 + q) * (1 + q))
@@ -384,8 +416,23 @@ export function kickPair (
   const acrossX = axisY * lineZ - axisZ * lineY
   const acrossY = axisZ * lineX - axisX * lineZ
   const acrossZ = axisX * lineY - axisY * lineX
-  const first = (masses + inPlane * Math.cos(KICK_XI)) / LIGHT_KM_S
-  const second = inPlane * Math.sin(KICK_XI) / LIGHT_KM_S
+  // The kick in the orbit's plane, along the line and across it: the wave's with the table, which past its last
+  // node falls as the masses' part does; the fit's two parts without it, the first KICK_WAY from the line
+  const masses = massesKick(q)
+  let first = 0
+  let second = 0
+  if (remnant) {
+    waveKick(remnant, 1 / q, heavyAlong, lightAlong, waved)
+    const past = q * WAVE_REACH < 1 ? masses / massesKick(1 / WAVE_REACH) : 1
+    first = past * waved[0]
+    second = past * waved[1]
+  } else {
+    const inPlane = KICK_H * eta * eta / (1 + q) * (heavyAlong - q * lightAlong)
+    const one = (masses + inPlane * Math.cos(KICK_XI)) / LIGHT_KM_S
+    const other = inPlane * Math.sin(KICK_XI) / LIGHT_KM_S
+    first = one * Math.cos(KICK_WAY) - other * Math.sin(KICK_WAY)
+    second = one * Math.sin(KICK_WAY) + other * Math.cos(KICK_WAY)
+  }
   const along = superkick / LIGHT_KM_S
   let kickX = first * lineX + second * acrossX + along * axisX
   let kickY = first * lineY + second * acrossY + along * axisY
