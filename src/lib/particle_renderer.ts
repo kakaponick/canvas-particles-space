@@ -5,6 +5,7 @@ import {
   createProgram,
   finishProgram,
   startProgram,
+  programDone,
   dropProgram,
   type ProgramBuild,
   fadeVertexShaderSource,
@@ -799,10 +800,17 @@ export interface ParticleRenderer {
   // Only carries the newborn on through their past, as render does first, and draws nothing: a past begun
   // goes on with the numbers `frame` holds (scene.settle)
   settle: (frame: FrameInput) => void
-  // Hands the programs built only when an effect first turns on (the composite of the traced disc and of a
-  // neutron star) or on demand (the trails' brightest) to the driver,
-  // so they compile on its threads while the scene runs and that first frame does not wait for them
-  prepare: () => void
+  // Hands the programs built only when an effect first turns on (the composite's variants, the echo's tables,
+  // the photons' and the marks') or on demand (the trails' brightest, the newborn's past) to the driver, in two
+  // stages, so they compile on its threads while the scene runs; true once every one is started, and until then
+  // the page asks again, its second stage starting once the driver has the first
+  prepare: () => boolean
+  // How many parts the last frame left out while the driver compiled their programs: 0 once the page's frame
+  // shows every part it sets (a measure waits for it)
+  compiling: () => number
+  // From now on every frame is drawn whole, waiting for the program of a part it shows that the driver still
+  // compiles (a film's render, the labs); the page's frame leaves such a part out until the driver has it
+  drawWhole: () => void
   // Copies what the card keeps from one frame to the next into `into` (made when null): the trails, the layers a
   // frame that moves nothing shows again, the field, the orbits' traces, and the numbers that go with them. A
   // load puts a copy back and returns false when it no longer fits (the size changed since); a drop lets its
@@ -1151,9 +1159,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // together: each a program of its own so that every other frame runs the pass without them, built the first
   // time it is needed, its uniforms keeping their own last values. A variant is the sum of its parts: 1 the
   // disc, 2 the star, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
-  // takes; 0 is compositeProgram. prepare starts them all, so turning a part on finds it compiled
-  // The parts a variant keeps, most first, when the one wanted does not build
+  // takes; 0 is compositeProgram. prepare starts them, so turning a part on finds it compiled; a part turned on
+  // before its variant is compiled is left out of the frame until the driver has it (variantComposite)
+  // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
   const VARIANT_FALLBACK = [15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
+  // What prepare starts first, as the page's defaults draw it: the echo (the opening's blast lights the dust),
+  // then the traced disc and the star; and once the driver has those, the variants of more parts, those with
+  // the echo first
+  const ONE_PART = [4, 1, 2] as const
+  const MORE_PARTS = [5, 6, 7, 3, 12, 13, 14, 15] as const
   const VARIANTS = 16
   // A variant there is: every sum of the parts but the moving pair's without the echo
   const variantStands = (variant: number) => variant > 0 && ((variant & 8) === 0 || (variant & 4) > 0)
@@ -1161,8 +1175,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const variantPrograms: (WebGLProgram | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeProgram)
   const variantUniforms: (typeof compositeUniforms | null)[] = Array.from({ length: VARIANTS }, (_, variant) => variant > 0 ? null : compositeUniforms)
   const variantFailed = Array.from({ length: VARIANTS }, () => false)
-  // A variant's program while the driver compiles it (prepare); the first frame that needs it waits for what is left
+  // A variant's program while the driver compiles it (prepare, or the first frame that wants it)
   const variantBuilds: (ProgramBuild | null)[] = Array.from({ length: VARIANTS }, () => null)
+  // How the driver is asked whether a program is compiled (programDone); null where it cannot be
+  const parallelCompile = gl.getExtension('KHR_parallel_shader_compile')
+  // 1 once every frame is to be drawn whole (drawWhole: a film's render), a frame then waiting for the program
+  // of a part it shows; 0 on the page, whose frame leaves a part out while the driver compiles its program
+  let whole = 0
+  // 1 once prepare has started its first programs
+  let prepared = 0
+  // The parts the last frame left out while the driver compiled their programs (compiling)
+  let leftOut = 0
   // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
   // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
   // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
@@ -1228,32 +1251,79 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const sheetHeld = new Float64Array(ECHO_SHEET.length).fill(NaN)
   let echoHere = 0
   let echoMovingOn = 0
-  // The photons' program, started by prepare; the first drawer made takes it
+  // The photons' program, started by prepare or the first frame that draws them; the first drawer made takes it,
+  // and each drawer after it starts its own. On the page a drawer is made once the driver has the program, its
+  // light left out of the frames before
   let photonBuild: ProgramBuild | null = null
   function takePhotonBuild () {
     const build = photonBuild
     photonBuild = null
     return build
   }
-  function prepare () {
-    for (let variant = 1; variant < VARIANTS; variant++) {
-      if (variantStands(variant) && !variantPrograms[variant] && !variantBuilds[variant] && !variantFailed[variant]) {
-        variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+  // A program a frame starts is asked about from the next frame on
+  function photonProgramReady () {
+    if (!photonBuild) {
+      photonBuild = startPhotonProgram(gl)
+      if (photonBuild && !whole) {
+        leftOut++
+        return false
       }
     }
-    if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+    if (whole > 0 || programDone(gl, photonBuild, parallelCompile)) return true
+    leftOut++
+    return false
+  }
+  // Starts a variant's program unless it is built, compiling or failed (as one WebGL could not make is); true
+  // when it started it
+  function startVariant (variant: number) {
+    if (!variantStands(variant) || variantPrograms[variant] || variantBuilds[variant] || variantFailed[variant]) return false
+    variantBuilds[variant] = startProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
+    if (!variantBuilds[variant]) variantFailed[variant] = true
+    return !variantFailed[variant]
+  }
+  // Hands the driver, in two stages, the programs an effect builds the first time it is on, so they compile on
+  // its threads while the scene runs and that effect's first frames find them: first the variants of one part
+  // (ONE_PART) and the small programs, the still pair's echo table, the photons', the marks' and the trails'
+  // brightest; once the driver has those, the variants of more parts (MORE_PARTS) with the moving pair's sheet
+  // table, which only they read, and the step of the newborn's past, half a minute and more. Started together,
+  // the traced disc's variant waited 23.0 s for the driver beside them all and 14.0 s beside the one-part
+  // variants alone (docs/composite_cost.md). Returns true once every program is started; the page asks again
+  // until then
+  function prepare () {
+    if (!prepared) {
+      prepared = 1
+      for (const variant of ONE_PART) startVariant(variant)
+      if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+      if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
+      if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
+      // The pass that finds the trails' brightest light, for a paused film's tail (a film's scene starts it itself)
+      startBrightest()
+      return false
+    }
+    for (const variant of ONE_PART) if (!programDone(gl, variantBuilds[variant], parallelCompile)) return false
+    for (const build of [echoTableBuild, photonBuild, marksBuild, brightestBuild]) {
+      if (!programDone(gl, build, parallelCompile)) return false
+    }
+    for (const variant of MORE_PARTS) startVariant(variant)
     if (!echoSheetBuild && echoSheetProgram === undefined) echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
-    if (!photonBuild && photonDrawer === undefined && beamDrawer === undefined && ringDrawer === undefined) photonBuild = startPhotonProgram(gl)
-    if (!marksBuild && marksDrawer === undefined) marksBuild = startMarksProgram(gl)
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
     field.preparePast()
-    // The pass that finds the trails' brightest light, for a paused film's tail (a film's scene starts it itself)
-    startBrightest()
+    return true
   }
-  // The variant's program, built now if it is not yet (null when it does not build)
-  function variantComposite (variant: number) {
+  // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
+  function drawWhole () {
+    whole = 1
+  }
+  // The variant's program (null when it does not build). Not built yet, it is built now where a frame is drawn
+  // whole; on the page it is started when "start" says so, and null until the driver has it, the frame drawn
+  // without the part meanwhile
+  function variantComposite (variant: number, start: boolean) {
     if (!variantStands(variant)) return null
     if (!variantPrograms[variant] && !variantFailed[variant]) {
+      if (!whole) {
+        if (start && startVariant(variant)) return null
+        if (!variantBuilds[variant] || !programDone(gl, variantBuilds[variant], parallelCompile)) return null
+      }
       const build = variantBuilds[variant]
       const program = build ? finishProgram(gl, build) : createProgram(gl, compositeVertexShaderSource, VARIANT_SOURCES[variant], position)
       variantBuilds[variant] = null
@@ -2158,7 +2228,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (let i = 0; i < echoWanted.length; i++) held &&= echoWanted[i] === echoHeld[i]
     if (!held) {
       if (echoTableProgram === undefined) {
-        echoTableProgram = echoTableBuild ? finishProgram(gl, echoTableBuild) : createProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+        // On the page a table the driver still compiles leaves the light straight meanwhile
+        if (!echoTableBuild) {
+          echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
+          if (echoTableBuild && !whole) {
+            leftOut++
+            return
+          }
+        }
+        if (!whole && !programDone(gl, echoTableBuild, parallelCompile)) {
+          leftOut++
+          return
+        }
+        echoTableProgram = finishProgram(gl, echoTableBuild)
         echoTableBuild = null
         if (echoTableProgram) {
           tableHolesUniform = getUniform(gl, echoTableProgram, 'u_echoTableHoles')
@@ -2204,7 +2286,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     if (!shot) {
       if (echoSheetProgram === undefined) {
-        echoSheetProgram = echoSheetBuild ? finishProgram(gl, echoSheetBuild) : createProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
+        if (!echoSheetBuild) {
+          echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
+          if (echoSheetBuild && !whole) {
+            leftOut++
+            return
+          }
+        }
+        if (!whole && !programDone(gl, echoSheetBuild, parallelCompile)) {
+          leftOut++
+          return
+        }
+        echoSheetProgram = finishProgram(gl, echoSheetBuild)
         echoSheetBuild = null
         if (echoSheetProgram) echoSheetUniforms = getUniforms(gl, echoSheetProgram, ECHO_SHEET_UNIFORMS)
       }
@@ -2255,15 +2348,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // for the plain one, which resize has told
     const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
       (settings.echo > 0 && echoMovingOn > 0 ? 8 : 0)
-    // Where its program does not build, the most of its parts that does
+    // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
+    // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
     let variant = 0
     for (const part of VARIANT_FALLBACK) {
       const tried = wanted & part
-      if (tried > 0 && variantComposite(tried)) {
+      if (tried > 0 && variantComposite(tried, tried === wanted)) {
         variant = tried
         break
       }
     }
+    if (variant !== wanted && !variantFailed[wanted]) leftOut++
     const program = variantPrograms[variant] ?? compositeProgram
     const u = variantUniforms[variant] ?? compositeUniforms
     // A moving pair's echo whose variant does not build is sent straight light: the still pair's table is not
@@ -2842,6 +2937,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   function render (frame: FrameInput) {
+    leftOut = 0
     // Whether or not this frame steps, so a step with no time in it (a film's first frame, the page's field
     // born into its own scene) finds them as the stream. A frame of no particles (drawIdle) leaves them be
     if (frame.fieldCount > 0) settle(frame)
@@ -3020,15 +3116,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       photonShadow[3] = radius * Math.max(frame.grid.clearTo, frame.grid.clearFrom)
       const front = sheetFront(frame)
       if (photonsShown) {
-        if (photonDrawer === undefined) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
+        if (photonDrawer === undefined && photonProgramReady()) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
         photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
       if (beamsShown) {
-        if (beamDrawer === undefined) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams, false, takePhotonBuild())
+        if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams, false, takePhotonBuild())
         beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
       if (ringShown) {
-        if (ringDrawer === undefined) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true, takePhotonBuild())
+        if (ringDrawer === undefined && photonProgramReady()) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true, takePhotonBuild())
         ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
       }
     }
@@ -3042,8 +3138,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       marksBody[2] = radius
       marksBody[3] = radius
       if (marksDrawer === undefined) {
-        marksDrawer = createMarksDrawer(gl, marksBuild)
-        marksBuild = null
+        // On the page the marks wait for nothing: drawn once the driver has their program
+        const started = !marksBuild
+        if (started) marksBuild = startMarksProgram(gl)
+        if (whole || (!(started && marksBuild) && programDone(gl, marksBuild, parallelCompile))) {
+          marksDrawer = createMarksDrawer(gl, marksBuild)
+          marksBuild = null
+        } else {
+          leftOut++
+        }
       }
       marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame))
     }
@@ -3350,7 +3453,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // holds a half float's most exactly, and the most of it is read back: 8 160 pixels at 1080p. Its program is
   // started by prepare or the first ask and waited for by nothing: until the driver has it, and where the
   // driver cannot be asked how a compile goes (no KHR_parallel_shader_compile), there is no answer
-  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const parallel = parallelCompile
   let brightestBuild: ProgramBuild | null = null
   let brightestProgram: WebGLProgram | null = null
   let brightestFront: CachedUniform | null = null
@@ -3421,6 +3524,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(discMap)
     gl.deleteFramebuffer(echoTableFramebuffer)
     gl.deleteTexture(echoTableTexture)
+    gl.deleteFramebuffer(echoSheetFramebuffer)
+    gl.deleteTexture(echoSheetTexture)
     gl.deleteFramebuffer(finishFrameBuffer)
     gl.deleteTexture(finishFrame)
     for (const level of bloomLevels) {
@@ -3457,6 +3562,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, photonBuild)
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
+    if (echoSheetProgram) gl.deleteProgram(echoSheetProgram)
+    dropProgram(gl, echoSheetBuild)
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)
     dropProgram(gl, brightestBuild)
@@ -3464,5 +3571,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, dispose }
 }

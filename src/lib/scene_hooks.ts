@@ -6,7 +6,8 @@
 // settings write, a picture at the address `urls` gives for it (a film of the library's), and resolves once the
 // scene has them, so such a film makes its shapes before its first frame. `measure` is the page's own too:
 // its scene's state in numbers (scene.measure), which the agent API asks for between frames and the loop never
-// calls; `past`, the steps of the field's past still to run (scene.past), which reads nothing back; and
+// calls; `past`, the steps of the field's past still to run (scene.past), which reads nothing back;
+// `compiling`, the parts the page's last frame left out while the driver compiled their programs; and
 // `step`, the page's scene stepped `count` times by `dt` seconds by the agent API, the page
 // paused first so its loop steps nothing between, from the field made anew under `seed` when one is given
 import type { Scene, SceneMeasure } from './scene'
@@ -17,5 +18,6 @@ export const sceneHooks: {
   makeShapes: ((written: readonly string[], urls: Record<string, string>) => Promise<void>) | null
   measure: ((from?: number, to?: number, light?: readonly [number, number, number, number]) => SceneMeasure) | null
   past: (() => number) | null
+  compiling: (() => number) | null
   step: ((count: number, dt: number, seed?: number) => number) | null
-} = { before: null, after: null, makeShapes: null, measure: null, past: null, step: null }
+} = { before: null, after: null, makeShapes: null, measure: null, past: null, compiling: null, step: null }

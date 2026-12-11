@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A cold page's wait for a part it is set to (2026-12-11)
+- Wanted / got: how long a cold page waits for the traced disc set 10 s after its first frame, and whether its
+  main thread is held meanwhile; no command loads a page in a fresh profile, sets a scene at a moment and
+  times when a variant's program is first drawn, so a scratch probe wrapped WebGL's calls, and its first runs
+  blamed the driver for a wait the page's own `advance()` made (`build(true)` there turned every frame whole).
+- Missing: `bench.mjs cold [<dist> ...] --set '<json>' --at <s>`: a fresh profile a run, the seconds from the
+  set to the first frame drawn with the part (`readout().compiling` 0), the longest task and the frames a
+  second meanwhile, and the slow GL calls by program.
+- Where: `scripts/bench.mjs`, `docs/render.md` ("The page never waits for a shader", the habit: name the GL
+  call a long task sits in before blaming the driver).
+
 ### A composite variant's cold compile, cut by a reshape of its text (2026-12-11)
 - Wanted / got: what the traced disc's variant spends its compile on; `lab.mjs shaders` read the variant 23 s
   with every program of `prepare` at once and swung with the queue, so a reshape was read through a scratch

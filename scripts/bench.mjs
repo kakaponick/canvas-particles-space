@@ -56,9 +56,10 @@
 // Name a build twice (passes before after before after) to see what repeats: a run the machine was busy in
 // shows in the step, at up to twice its time. Each run starts in a fresh profile, where every program is
 // compiled cold (seconds on a fast card, half a minute on a slow one): passes waits for the build's first
-// frame before it counts and says so when none comes (a scene whose newborn the main thread still places, as the
-// stream's own state at 200 000 with no flight, draws its frames 6 s on at 60 a second and reads 0.0: time the
-// step with a flight there), and names the card its browser draws on, so a browser
+// frame, and page and passes for every part the scene sets to be drawn (`partsDrawn`), before they count; it
+// says so when no frame comes (a scene whose newborn the main thread still places, as the stream's own state
+// at 200 000 with no flight, draws its frames 6 s on at 60 a second and reads 0.0: time the step with a
+// flight there), and names the card its browser draws on, so a browser
 // that started on a software renderer, which has no clock to read, is told from a page that drew nothing.
 // A card's clock may answer no query: the integrated AMD Radeon under ANGLE on D3D11 does not, and passes
 // then stops at "every pass read 0.0" (it answered once, in frames a
@@ -357,6 +358,7 @@ async function page (builds) {
         await setScene(evaluate, builds[index].label)
         await sleep(1000)
       }
+      await partsDrawn(evaluate, builds[index].label)
       const before = await taskDuration()
       const frames = await evaluate('new Promise(resolve => { let n = 0; const start = performance.now(); const tick = () => { n++; if (performance.now() - start < 4000) requestAnimationFrame(tick); else resolve(n) }; requestAnimationFrame(tick) })')
       const after = await taskDuration()
@@ -379,6 +381,18 @@ const PAST_MS = 600000
 // where that is a cold compile: seconds on a fast card, half a minute on a slow one. The count waits for the
 // first frame, this long at most
 const FIRST_FRAME_MS = 180000
+
+// A cold page draws a part it is set to (the traced disc, a star, an echo, photons, marks) only once the
+// driver has compiled its program, the frames before drawn without it (docs/render.md): the count waits until
+// the last frame left nothing out (readout().compiling, absent on a build from before it), this long at most
+async function partsDrawn (evaluate, label) {
+  await sleep(200)
+  for (let waited = 0; waited < FIRST_FRAME_MS; waited += 200) {
+    if (!(await evaluate('window.space.readout().compiling > 0'))) return
+    await sleep(200)
+  }
+  throw new Error(`${label} still left a part out after ${FIRST_FRAME_MS / 1000} s: its program did not compile`)
+}
 
 async function firstFrame (evaluate, label) {
   for (let waited = 0; waited < FIRST_FRAME_MS; waited += 500) {
@@ -515,6 +529,7 @@ async function passes (builds) {
       if (settings !== undefined) await setScene(evaluate, label, settings)
       while (Date.now() - called < PAST_MS && await evaluate('window.space.readout().past') > 0) await sleep(100)
       const pastSeconds = (Date.now() - called) / 1000
+      await partsDrawn(evaluate, label)
       await sleep(SETTLE_MS)
       let whole = 0
       if (fixedRate > 0) whole = await stepFixed(evaluate, label)

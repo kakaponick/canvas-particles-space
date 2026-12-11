@@ -248,15 +248,17 @@ export interface Scene {
   // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
   // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
   // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
-  // for what is left. A film's render waits, and so does advance(); drawIdle() does not
+  // for what is left, and from then on its every frame is whole, waiting for the program of any part it
+  // shows (drawWhole). A film's render waits, and so does advance(); drawIdle() does not
   ready: (wait?: boolean) => boolean
   // True while the programs compile, until ready() makes the renderer
   starting: () => boolean
   // True when the programs did not build: the page can show nothing
   failed: () => boolean
-  // Lets the driver compile, while the scene runs, the programs made only when an effect first turns on,
-  // so that frame does not wait for them; the page asks once the scene is up
-  prepare: () => void
+  // Lets the driver compile, while the scene runs, the programs made only when an effect first turns on, in
+  // two stages (the renderer's prepare): true once every one is started, and true with no renderer to ask.
+  // The page asks once the scene is up, and again until it is told true
+  prepare: () => boolean
   // Returns whether the size changed
   resize: (width: number, height: number, pixelRatio: number, force?: boolean) => boolean
   // Takes the title's words as a sprite (title_sprite.ts), drawn by the page or a film (title_draw.ts) for this
@@ -302,6 +304,9 @@ export interface Scene {
   // when given), at least 1, and while they are placed on the main thread one more for each still to place. 0
   // once every particle is through its past, and with no renderer
   past: (settings?: SceneInput['settings']) => number
+  // How many parts the last frame left out while the driver compiled their programs (the renderer's
+  // compiling): 0 once the page's frame shows every part its settings turn on, and with no renderer
+  compiling: () => number
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -355,6 +360,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let programs: RendererPrograms | null = startRendererPrograms(gl)
   let renderer: ParticleRenderer | null = null
   let failed = false
+  // Whether ready(true) was asked (advance's own wait for the renderer is not that ask): every renderer the
+  // scene makes then draws its frames whole (drawWhole)
+  let whole = false
 
   // What the scene is handed, and keeps for a renderer made later (a restored context's too): the title's
   // words, a planet's map, the jets' table
@@ -1115,6 +1123,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       failed = true
       return false
     }
+    if (whole) renderer.drawWhole()
     if (titleSprite) renderer.setTitle(titleSprite)
     if (planetMap) renderer.setPlanetMap(planetMap)
     if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio)
@@ -3579,10 +3588,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     ringdown: 0,
     holeShiftX: 0,
     holeShiftY: 0,
-    ready: (wait = false) => build(wait),
+    ready: (wait = false) => {
+      // Asked by a film's render or a lab, not by advance(), which makes the renderer the same way on the page
+      if (wait && !whole) {
+        whole = true
+        renderer?.drawWhole()
+      }
+      return build(wait)
+    },
     starting: () => programs !== null,
     failed: () => failed,
-    prepare: () => renderer?.prepare(),
+    prepare: () => renderer?.prepare() ?? true,
     resize,
     useTitle,
     setPlanetMap,
@@ -3599,6 +3615,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     advance,
     past,
+    compiling: () => renderer?.compiling() ?? 0,
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     placeSpent: () => kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),

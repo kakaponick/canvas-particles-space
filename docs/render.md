@@ -144,7 +144,29 @@ texture, program or per-particle value joins it.
   `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
   `rendererProgramsDone`), live meanwhile; a film's render waits for them (`ready(true)`). A new program joins
   `startRendererPrograms`, or, when an effect builds it on first use, the renderer's `prepare`, which the page
-  calls a few seconds after the scene is up. A program that only does faster what another does is waited for
+  calls a few seconds after the scene is up and again each second until it answers that every program is
+  started. It starts them in two stages, each in the order the page's defaults first draw them: the composite's
+  variants of one part (`ONE_PART`: the echo, which the opening's blast lights, the traced disc, the star) and
+  the small programs (the still pair's echo table, the photons', the marks', the trails' brightest); once the
+  driver has those (`programDone`), the variants of more parts (`MORE_PARTS`) with the moving pair's sheet
+  table, which only they read, and the newborn's past. Started all at once
+  they queued: the traced disc's variant waited 23.0 s beside them, 14.0 beside the one-part variants.
+  A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the page
+  a frame that wants it while the driver compiles it, or before `prepare` has started it (which that frame
+  does), draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`), the echo's light
+  straight while its table's program compiles, no photons or marks till theirs is done. A scene asked
+  `ready(true)` (a film's render, the film mode, the labs) has its renderer draw every frame whole
+  (`drawWhole`), waiting for such a program, so a film's frame always shows every part it sets. **A new
+  variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
+  `VARIANT_FALLBACK`, its one-part variant in `ONE_PART` and the others in `MORE_PARTS`, placed by what the
+  defaults draw first; **a new program an effect builds on first use** starts in `prepare`'s stage of its kind,
+  is taken through `programDone` unless the frame is whole, and is dropped in `dispose`. On a cold page (RTX,
+  11.12.2026) the traced disc set 10 s after the first frame was drawn 8.9 and 11.4 s later with no task of
+  50 ms meanwhile at 180 frames a second, where the page had stood frozen 12.1 and 18.1 s for it; the
+  opening's echo, frozen 9.3 and 10.5 s at the first frame, now comes some ten seconds in. A long task on a
+  cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells `LINK_STATUS` and
+  the program) before the driver is blamed; `readout().compiling` says whether the last frame left a part out.
+  A program that only does faster what another does is waited for
   by nothing, a render included, and starts when it would pay or in `prepare`: the step of the newborn's past
   (half a minute and more of cold compile) starts with a long past or in `prepare`, and the frame's step takes
   the past until the driver has it (`startPast` in `field_feedback.ts`).

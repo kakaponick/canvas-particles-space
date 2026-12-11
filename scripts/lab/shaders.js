@@ -1,7 +1,8 @@
 // Every program the scene hands the driver, built and asked how it went: the page side of
 // `node scripts/lab.mjs shaders`. It names no program itself. It calls startRendererPrograms, makes the
-// renderer and calls its prepare, as the page does, and watches what they link: a program that joins
-// either is built here without a line of this file.
+// renderer and calls its prepare, as the page does, again until it says every program is started (its second
+// stage waits for the driver to finish the first), and watches what they link: a program that joins either
+// is built here without a line of this file. A program's seconds run from its own link.
 import { createParticleRenderer, startRendererPrograms } from '../../src/lib/particle_renderer'
 
 // The function that asked for a program, read off the stack: the one above startProgram, which is how a
@@ -30,7 +31,7 @@ export async function shaders (gl) {
   const linked = []
   const link = gl.linkProgram.bind(gl)
   gl.linkProgram = program => {
-    linked.push({ program, shaders: gl.getAttachedShaders(program) ?? [], asker: asker() })
+    linked.push({ program, shaders: gl.getAttachedShaders(program) ?? [], asker: asker(), began: performance.now() })
     link(program)
   }
   gl.detachShader = () => {}
@@ -38,17 +39,18 @@ export async function shaders (gl) {
   gl.deleteProgram = () => {}
 
   // Waits for the driver, which compiles on threads of its own, and notes when each program was done
-  async function finished (entries) {
-    const began = performance.now()
-    for (let waiting = entries.length; waiting > 0;) {
-      waiting = 0
-      for (const entry of entries) {
-        if (entry.seconds !== undefined) continue
-        if (!parallel || gl.getProgramParameter(entry.program, parallel.COMPLETION_STATUS_KHR)) entry.seconds = (performance.now() - began) / 1000
-        else waiting++
-      }
-      if (waiting > 0) await new Promise(resolve => setTimeout(resolve, 50))
+  function look (entries) {
+    let waiting = 0
+    for (const entry of entries) {
+      if (entry.seconds !== undefined) continue
+      if (!parallel || gl.getProgramParameter(entry.program, parallel.COMPLETION_STATUS_KHR)) entry.seconds = (performance.now() - entry.began) / 1000
+      else waiting++
     }
+    return waiting
+  }
+  const pause = () => new Promise(resolve => setTimeout(resolve, 50))
+  async function finished (entries) {
+    while (look(entries) > 0) await pause()
   }
 
   function told (entry) {
@@ -95,8 +97,19 @@ export async function shaders (gl) {
   if (!renderer) return { programs, note: 'every program linked and createParticleRenderer still gave no renderer, so the programs its prepare starts were not built' }
   for (const entry of linked.slice(own)) entry.name = `createParticleRenderer: ${entry.asker}`
   const made = linked.length
-  renderer.prepare()
-  for (const entry of linked.slice(made)) entry.name = entry.asker === 'prepare' ? 'prepare' : `prepare: ${entry.asker}`
+  // Asked as the page asks it, each program it starts named by the stage that started it
+  for (let stage = 0; ;) {
+    const before = linked.length
+    const done = renderer.prepare()
+    if (linked.length > before) stage++
+    for (const entry of linked.slice(before)) {
+      const by = ['prepare', 'startVariant'].includes(entry.asker) ? '' : `: ${entry.asker}`
+      entry.name = `prepare, stage ${stage}${by}`
+    }
+    if (done) break
+    look(linked.slice(made))
+    await pause()
+  }
   await finished(linked.slice(own))
   programs.push(...linked.slice(own).map(told))
   return { programs, note: '' }

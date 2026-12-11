@@ -81,6 +81,13 @@ export function finishProgram (gl: WebGL2RenderingContext, build: ProgramBuild |
   return null
 }
 
+// Whether the driver is done with a started program, so that finishProgram will not wait for it: asked of
+// KHR_parallel_shader_compile ("parallel", the context's own), which answers at once; a driver that cannot be
+// asked, and a build WebGL could not make, are done
+export function programDone (gl: WebGL2RenderingContext, build: ProgramBuild | null, parallel: KHR_parallel_shader_compile | null) {
+  return !build || !parallel || (gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR) as boolean)
+}
+
 // Throws a started program away without waiting for the driver to finish it
 export function dropProgram (gl: WebGL2RenderingContext, build: ProgramBuild | null) {
   if (!build) return

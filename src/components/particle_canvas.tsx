@@ -73,6 +73,9 @@ const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
 // How long after the scene is up the programs an effect builds on first use start compiling (scene.prepare):
 // past the opening's first seconds, so they do not take the driver's threads while it plays
 const PREPARE_DELAY_MS = 8000
+// How often the page asks prepare again until it has started every program: its second stage waits for the
+// driver to finish the first, which takes seconds
+const PREPARE_AGAIN_MS = 1000
 // What the canvas is, for a screen reader and for an agent that reads the page instead of seeing it
 const SCENE_LABEL = 'Particles flying through space around a black hole that bends their light. To script the scene, open the page with ?agent and call space.help().'
 
@@ -707,8 +710,12 @@ function ParticleCanvas () {
       input.reducedMotion = motionQuery.matches
     }
 
-    // The programs an effect builds on first use, started a while after the scene is up (awaitPrograms)
+    // The programs an effect builds on first use, started a while after the scene is up (awaitPrograms) and
+    // asked after until every one is started
     let prepareId = 0
+    const prepare = () => {
+      prepareId = scene.prepare() ? 0 : window.setTimeout(prepare, PREPARE_AGAIN_MS)
+    }
 
     const handleContextLost = (event: Event) => {
       event.preventDefault()
@@ -720,7 +727,7 @@ function ParticleCanvas () {
       scene.restoreContext(readInput())
       syncLoop()
       window.clearTimeout(prepareId)
-      prepareId = window.setTimeout(() => scene.prepare(), PREPARE_DELAY_MS)
+      prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
     }
 
     applyViewportSize(true)
@@ -735,6 +742,7 @@ function ParticleCanvas () {
     sceneHooks.measure = scene.measure
     const pastHook = () => scene.past(useParticleStore.getState())
     sceneHooks.past = pastHook
+    sceneHooks.compiling = scene.compiling
     // The agent API's steps at a fixed frame rate (scene_hooks.ts): the page paused, so its loop steps nothing
     // between, and the scene stepped here, the last step drawn
     const stepHook = (count: number, dt: number, seed?: number) => {
@@ -792,7 +800,7 @@ function ParticleCanvas () {
       settleField()
       if (!frameId) scene.drawIdle()
       syncLoop()
-      prepareId = window.setTimeout(() => scene.prepare(), PREPARE_DELAY_MS)
+      prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
     }
     awaitPrograms()
 
@@ -801,6 +809,7 @@ function ParticleCanvas () {
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
       if (sceneHooks.measure === scene.measure) sceneHooks.measure = null
       if (sceneHooks.past === pastHook) sceneHooks.past = null
+      if (sceneHooks.compiling === scene.compiling) sceneHooks.compiling = null
       if (sceneHooks.step === stepHook) sceneHooks.step = null
       tellPast(0, performance.now())
       stopTilt()

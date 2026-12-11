@@ -130,8 +130,9 @@ with the traced disc 30.8 against 27.4, the star 25.6 against 19.3, both 32.3 ag
 for `prepare`; the sheet table's program 3.6 s, the still table's 1.0. With the pair's clock in the march (F27,
 11.12.2026, on `5b9e821f`) the `ECHO_MOVING` variants compile in 132.5 s, with the star 133.0, the traced disc
 157.9, both 173.3, where the same without it read 20.1, 22.5, 33.2 and 38.1 in that run (on `d240c395`, 114 to
-160 against master's 24 to 32), and the sheet table's program in some 35 s against 3.6: `prepare` starts them at
-load, so a blast round a moving pair in the first two to three minutes of a cold cache waits for its variant.
+160 against master's 24 to 32), and the sheet table's program in some 35 s against 3.6: `prepare` starts them in
+its second stage, so on a cold cache a blast round a moving pair shows its echo's light straight until the
+driver has them (docs/render.md, "The page never waits for a shader").
 
 **The traced disc's variant** (11.12.2026, on `cd2c9748`): `lab.mjs shaders` read it 23.0 s, the star's 13.3 (0.58
 of it, 0.80 to 0.83 before F7's Kerr ray), with every program `prepare` starts at once; with only the three
