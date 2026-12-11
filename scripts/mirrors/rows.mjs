@@ -952,6 +952,19 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'fieldRoom',
+      law: 'the room a piece of the field\'s step has round a hole: its distance, round a spinning one its distance from the horizon, taken no nearer than the capture radius or LEAST_CAPTURE of the horizon',
+      sides: [
+        glsl('step', 'fieldRoom', { gives: ['fieldRoom(away, capture, rs, spin)'] }),
+        ts('step_laws.ts', 'fieldRoom', ({ away, capture, rs, spin }) => [m.step_laws.fieldRoom(away, capture, rs, spin)])
+      ],
+      // Inside the held sphere, at it, near the horizon and far out, with the capture radius inside it and
+      // past it, round no spin, a fast one and nearly the most
+      inputs: each({ away: [1, 20, 26.5, 30, 60, 4000], capture: [0, 28], rs: [50], spin: [0, 0.9, 0.998] }),
+      // World units up to 4 000: a float's last digits, and the card's square root in the horizon
+      tolerance: 0.00001
+    },
+    {
       name: 'pairHoleAt',
       law: 'where each hole of a pair stands a while before the frame\'s end, and its speed, acceleration and the acceleration\'s rate there: the centre drifting at what the holes\' momenta give, the line between them turned back about its axis at the rate it turned over the frame',
       sides: [

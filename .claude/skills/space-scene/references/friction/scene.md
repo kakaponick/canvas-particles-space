@@ -2,20 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
-### A fast spin's field in a pair, stepped near its horizon (2026-12-11)
-- Wanted / got: E18, a spinning pair's first particles on the step's model; one falling into a companion of spin
-  0.998 gained energy from 1.03 to 7.7 in two of the past's steps, blew up at 0.56 r_s and stood frozen by Far
-  Clock outside the capture's sphere for good.
-- Cause: `pairTime` held -g_00 at 1e-6, which outside a spin is never below 0 and inside an ergosphere is; it took
-  the wrong root (fixed: (c^2 + u h u) / (sqrt(D) - B . u)). With the root right the pieces stay coarse there: E^2
-  0.59 off its birth's at 0.58 r_s at the step's own pieces, 0.046 and 0.003 at 4 and 16 times finer.
-- Missing: a piece bounded by the body's distance from the horizon where a fast spin's field moves it in Boyer and
-  Lindquist's r, whose coordinate speeds grow as 1 / Delta: `FIELD_PIECE` of the distance from the hole's centre
-  spans the whole gap to the horizon there.
-- Where: the piece's bound in `stepSpace` (step_space.ts), `pairTime` in step_pair.ts; the habit's home is the
-  header of scripts/laws/step_model.mjs (a law's leftover particle traced at fine 1, 4 and 16, and the twin's
-  geodesic followed by RK4 beside it).
-
 ### A floor inside the sphere Kerr's terms are held at (2026-12-10)
 - Wanted / got: F12, the sheet's bottom at the circle light runs round with the spin, 0.537 r_s round 0.998; a
   plunge there gained 1.6% of its energy a frame over its last 0.02 r_s, in doubles too.

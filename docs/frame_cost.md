@@ -35,7 +35,12 @@ and 159.8 (master 109.0 and 109.5), 1.46 of it; at 200 000, 838.1 and 841.5 (516
 and the close pair without spin within master's spread (254.0 and 274.0 against 256.2 and 356.4; 342.3 and 364.1
 against 309.1 and 417.0). With one shift of light and the heat a disc's gas is seen at in the record, 29 floats (F1,
 11.12.2026, against master `0911cd5c`, two runs each, alternated, on the card's full clock): the defaults 102.3 and
-105.2 (master 107.9 and 101.4); 200 000 in orbit at Orbit Heat 1, 452.6 and 462.1 (504.4 and 448.1).
+105.2 (master 107.9 and 101.4); 200 000 in orbit at Orbit Heat 1, 452.6 and 462.1 (504.4 and 448.1). A piece bounded by its room round a spin and 96 pieces a frame, now 128, which only the one step in 60 000 a
+spinning pair's past rushed at 96 runs (11.12.2026, against master
+`15b7585f`, timed once the newborn's past was done): the spinning close pair 279.2 (master 163.9), 1.70 of it, and
+282.8 and 286.2 in two runs before (175.9 and 165.9); at 200 000, 3 938.8 (852.5), 4.6; Spin 0.9 alone at 200 000,
+811.4 (467.2), 1.74; at 24 000, 111.7 (106.2); the companion at 0.998 165.8 (162.6); the defaults 132.0 (122.0),
+117.2 and 134.7 before (124.7 and 118.8); the close pair without spin 171.9 (158.6), at 200 000 716.6 (713.2).
 A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
@@ -73,8 +78,13 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   of **The past as old as the stream**, the jets' GRMHD table, the structs of **The step in parts**). A test the
   whole field shares (the flight's push) asks the step's numbers before any particle's own: asked of each particle
   first, it took 1.03 to 1.04.
-- **Matter held near a hole takes more pieces**: up to `FIELD_STEPS` a 60 Hz frame, each a tenth of its distance
-  (`FIELD_PIECE`). A disc born 0.2 to 3.0 radii out round Spin 0.9, which **Kerr's law for matter** keeps where
+- **A body plunging into a spin takes its pieces**: each a tenth (`FIELD_PIECE`) of its room, round a spin its
+  distance from the horizon (`fieldRoom`), up to `FIELD_STEPS`, 128, a 60 Hz frame (timed at 96): 1.70 of the step round a
+  spinning close pair at 24 000, 4.6 at 200 000 and 1.74 round Spin 0.9 alone there, where a warp of 32 holds a
+  body near a horizon more often; at 8 a body that needed more was rushed and thrown (docs/scene/step.md). Without
+  a spin and at the defaults nothing moves.
+- **Matter held near a hole takes more pieces**: up to `FIELD_STEPS` a 60 Hz frame, each a tenth of its room
+  (`FIELD_PIECE`), then 8 of them. A disc born 0.2 to 3.0 radii out round Spin 0.9, which **Kerr's law for matter** keeps where
   Schwarzschild's dropped it, took 1.18 of the step at 24 000 and 1.66 at 200 000 (the integrated card). The
   defaults hold 0 to 202 particles within 2 r_s at 24 000, whose pieces the clock does not tell.
 - The step's clock at a piece's middle costs 1.08 of the step without it round Spin 0.9 (RTX, 24 000): Kerr's

@@ -25,7 +25,10 @@
 // within 2.7e-6 of a speed and the printout's seven digits of a place (11.12.2026).
 // A particle a law leaves behind is traced at `fine` 1, 4 and 16: a number that moves with the pieces is theirs,
 // one that holds at every fineness the law's, and the twin's geodesic followed by RK4 from the same state says
-// whether the twin keeps it (E18 found a clock's wrong root inside a spin's ergosphere so).
+// whether the twin keeps it (E18 found a clock's wrong root inside a spin's ergosphere so). But `fine` cuts the
+// piece and raises FIELD_STEPS alike, so a body rushed past its bound is thrown the same at every fineness:
+// run's `rushes` names it (a fall into a spin of 0.998 read 169 and 210 off at fine 4 and 16 so, its geodesic
+// 1e-12).
 //
 // Expansion is here (E13g): the flight's matter carried from the field's middle and its own speed dragged as
 // 1 / a (hubbleDrag), leaving and made anew as the step's expand has it. Its numbers are doubles, and a body on
@@ -74,7 +77,7 @@ function drawn (word) {
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
   const { SHADOW_RADII } = m.units
-  const { FIELD_PIECE, FIELD_STEPS } = m.step_laws
+  const { FIELD_PIECE, FIELD_STEPS, fieldRoom } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // and the flight's matter where both holes of a pair at nature's knobs pull it (spunPair, E18); matter in orbit
@@ -119,6 +122,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // pairPull and pairPace, or pairSpun and pairSpunPace), each hole's spin chi along its axis as the step has it
   const exactPair = holes.length === 2 && n === 2 && step.relativity === 1 && step.gravityStrength === 1 && light > 0 && (!spinning || spunPair)
   const spinsOf = [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
+  // Each hole's spin as the step reads it, where a pull and light are (stepSpace's spins), for the room of a piece
+  for (const [k, h] of holes.entries()) h.spin = step.gravityStrength > 0 && light > 0 ? Math.hypot(...spinsOf[k]) : 0
   const pair = {
     first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
     floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]], spins: spinsOf
@@ -476,8 +481,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         clockY = sPaceAt(tx, ty, tz, tAway)
         if (k === 0) {
           const fast = Math.max(Math.hypot(oKept[0], oKept[1], oKept[2]), Math.sqrt(Math.hypot(ox, oy, oz) * away), turnSpeed)
-          const bound = piece * away / Math.max(fast * clockX / clockY, 1e-6)
+          const bound = piece * fieldRoom(away, capture, holeRs, spinSize) / Math.max(fast * clockX / clockY, 1e-6)
           if (i < pieces - 1) chunk = Math.min(left, bound)
+          else if (left > bound) rushed = true
         }
         guess = chunk * clockX / clockY
       }
@@ -523,6 +529,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
 
   // The hole that took the record last stepped, for its rebirth
   let takenBy = 0
+  // Whether the record last stepped took its last piece past its bound, as the step's rushed records it
+  let rushed = false
   const byHole = [false, false]
   // The kick that closes a piece and the one that opens the next: the shares kickOver gives
   const shut = new Float64Array(3)
@@ -644,6 +652,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let ay = 0
       let az = 0
       let nearest = 1e18
+      let room = 1e18
       byHole[0] = false
       byHole[1] = false
       const paired = exactPair && !orbiting && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
@@ -656,6 +665,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const away = Math.sqrt(Math.max(distSq, 1))
         byHole[k] = true
         nearest = Math.min(nearest, away)
+        room = Math.min(room, fieldRoom(away, holes[k].capture, holes[k].shadow / SHADOW_RADII, holes[k].spin))
         const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
         const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
         if (orbitScale !== 0) {
@@ -765,8 +775,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const pace = paceAt(x + mx * 0.5 * lived, y + my * 0.5 * lived, z + mz * 0.5 * lived, mx, my, mz, byHole, pairMoves ? midPair : pair)
         if (round === 0 && inertial && nearest < 1e17) {
           const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(fx, fy, fz) * nearest))
-          const bound = piece * nearest / Math.max(fast * pace, 1e-6)
+          const bound = piece * room / Math.max(fast * pace, 1e-6)
           if (i < pieces - 1) span = Math.min(left, bound)
+          else if (left > bound) rushed = true
         }
         lived = span * pace
       }
@@ -1178,18 +1189,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
     // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). `born`, when given, is told the number of
-    // each particle made anew
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null } = {}) {
+    // each particle made anew, and `rushes` of each whose step of the flight or of orbit round a spin took its last
+    // piece past its bound (the step's rushed)
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
           // A slot of the sheet is the sheet's before it is in orbit; what its slot is not is made anew
           const sheetPlace = records[o + 3] === SHEET_SHARE
+          rushed = false
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
           if (how > 0) {
             rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
             if (born) born(i)
           }
+          if (rushed && rushes) rushes(i)
         }
       }
     }

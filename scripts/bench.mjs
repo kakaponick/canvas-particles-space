@@ -38,7 +38,9 @@
 //
 // passes tells where a frame's time on the graphics card goes, which a frame rate cannot: it loads each
 // build as page does, with pass_timer.js put in before the page's own scripts, lets the scene of --set
-// settle for 6 s and then, over --seconds, times every draw with a query of the card's clock and adds them
+// carry its newborn through their past (whose steps are longer than a frame's, so a window that holds some
+// times the past and not the scene: a close spinning pair at 200 000 read 4.7 times its step so) and then
+// settle for 6 s, prints how long the past took from the settings' call, and then, over --seconds, times every draw with a query of the card's clock and adds them
 // up by pass (the field's step, the strokes' stamp, the fade, the ring's light, the composite, ...), in
 // microseconds a frame drawn. "2 targets" is a draw into a layer and its layer in front of the holes at
 // once; --ratio is the device pixel ratio (2 fills the page's pixel budget); --uniforms lists what the
@@ -363,9 +365,10 @@ async function page (builds) {
   }
 }
 
-// How long a scene is left to settle before its passes are timed: a field that --set made larger has by then
-// flown through its column
+// How long a scene is left to settle before its passes are timed, once its past is done: a field that --set
+// made larger has by then flown through its column; and the longest a past is waited for
 const SETTLE_MS = 6000
+const PAST_MS = 600000
 
 // The page draws nothing until the driver has compiled its programs, and each run starts in a fresh profile,
 // where that is a cold compile: seconds on a fast card, half a minute on a slow one. The count waits for the
@@ -503,7 +506,10 @@ async function passes (builds) {
       // The card this browser draws on: one that started on a software renderer has no clock to read
       const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
       await sleep(7000)
+      const called = Date.now()
       if (settings !== undefined) await setScene(evaluate, label, settings)
+      while (Date.now() - called < PAST_MS && await evaluate('window.space.readout().past') > 0) await sleep(100)
+      const pastSeconds = (Date.now() - called) / 1000
       await sleep(SETTLE_MS)
       let whole = 0
       if (fixedRate > 0) whole = await stepFixed(evaluate, label)
@@ -524,7 +530,7 @@ async function passes (builds) {
       if (whole > 0) wholes.push(`${label} ${whole.toFixed(0)}`)
       const how = read.readback > 0 ? `${readbackPasses.join(', ')} alone timed by reading back, ${read.readback} draws after one` : `${sum.toFixed(1)} us a frame in draws`
       const pace = fixedRate > 0 ? `${frames} steps of 1/${fixedRate} s from seed ${STEP_SEED}, a whole step ${whole.toFixed(0)} us by the page's clock` : `${(frames / seconds).toFixed(0)} frames drawn a second`
-      console.log(`${label}  ${canvas} on ${card}, ${pace}, ${how}${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
+      console.log(`${label}  ${canvas} on ${card}, its past done ${pastSeconds.toFixed(1)} s after the call, ${pace}, ${how}${read.jumps > 0 ? `; the card's clock jumped ${read.jumps} times, run again` : ''}`)
       for (const [name, pass] of rows.sort((a, b) => perFrame(b[1]) - perFrame(a[1]))) {
         const time = read.readback > 0 && pass.answered === 0 ? 'untimed'.padStart(11) : `${perFrame(pass).toFixed(1).padStart(8)} us`
         console.log(`  ${time}  ${name}  (${(pass.draws / frames).toFixed(2)} a frame, ${(pass.size / pass.draws).toFixed(0)} each)`)

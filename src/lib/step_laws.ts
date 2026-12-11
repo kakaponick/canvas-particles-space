@@ -9,14 +9,26 @@
 import { KERR_GLSL } from './step_kerr'
 import { PAIR_GLSL } from './step_pair'
 import { STREAM_GLSL } from './step_stream'
-import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { LAST_ORBIT, LEAST_CAPTURE, PHOTON_SPHERE, SHADOW_RADII, horizonRadius } from './units'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
-// is long (a bound the shader's time holds: a frame of frameScale 6 takes 48), and the share of its
-// distance from the nearer hole a piece may carry it in its own time (the step's precision, which a model of
-// the step in Node reads too: scripts/laws/step_model.mjs)
-export const FIELD_STEPS = 8
+// is long (a bound the shader's time holds: a frame of frameScale 6 takes 768, run only by a particle that
+// needs them), and the share of its room (fieldRoom) a piece may carry it in its own time (the step's
+// precision, which a model of the step in Node reads too: scripts/laws/step_model.mjs). Near a fast spin's
+// horizon the room takes a fall into 0.998 up to 77 pieces a 60 Hz frame, and one in 60 000 steps of the past
+// more than 96; at 8, 64 and 96 a body that needed more was rushed, its last piece what was left of the frame,
+// and thrown at a hundred c or more (scripts/laws/birth.mjs, "Near a spinning hole of a pair")
+export const FIELD_STEPS = 128
 export const FIELD_PIECE = 0.1
+
+/**
+ * The room a piece of the field's step has round a hole `away` from it, of Schwarzschild radius `rs` and spin
+ * `spin`, its capture radius `capture` (fieldRoom of the step's text, which says why)
+ */
+export function fieldRoom (away: number, capture: number, rs: number, spin: number) {
+  const horizon = rs * horizonRadius(spin)
+  return spin > 0 ? Math.max(away, capture, LEAST_CAPTURE * horizon) - horizon : away
+}
 // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side, and,
 // while space shrinks, within this share of Field Depth of the middle it shrinks toward (expand; the step's
 // model reads them too)
@@ -76,6 +88,15 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // The horizon of a hole of this spin, in Schwarzschild radii, M (1 + sqrt(1 - chi^2)) (units.ts)
   float kerrHorizon (float spin) {
     return 0.5 * (1.0 + sqrt(max(1.0 - spin * spin, 0.0)));
+  }
+
+  // The room a piece of the field's step has round a hole "away" from it, of Schwarzschild radius "rs": its
+  // distance, and round a spinning one its distance from the horizon, over which Kerr's field in Boyer and
+  // Lindquist's r changes (a body's turn about the axis grows as 1 / Delta), taken no nearer than the sphere
+  // Kerr's terms are held at, the capture radius or LEAST_CAPTURE of the horizon (fieldRoom of step_model.mjs)
+  float fieldRoom (float away, float capture, float rs, float spin) {
+    float horizon = rs * kerrHorizon(spin);
+    return spin > 0.0 ? max(away, max(capture, LEAST_CAPTURE * horizon)) - horizon : away;
   }
 
   // How fast space turns "r" from a hole of this spin and "cosTheta" from its axis as a cosine, radians for

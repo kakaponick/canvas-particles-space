@@ -94,7 +94,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // pull out once, closes the piece before and opens the next, and a round after the last piece only closes it.
     // The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out
     // with the pull, serves both kicks. What keeps its speed takes pieces whose own time carries it no farther than
-    // FIELD_PIECE of its distance from the nearer hole, as the stars' steps and the sheet's are split, so a close
+    // FIELD_PIECE of its room (fieldRoom: its distance from the hole, round a spin from the horizon), so a close
     // pass is a curve and not a polygon that flings it out. The bound is on its own time, in which it moves: near a
     // horizon Far Clock slows that clock to a share of the far camera's, and a piece of the far camera's time
     // bounded as if it were its own cut a frame into pieces a thousand times too short. A frame takes FIELD_STEPS
@@ -221,7 +221,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float circlings[2] = float[2](0.0, 0.0);
       vec3 closeForce = vec3(0.0);
       float sPace = 1.0;
-      float nearest = 1.0e18;
+      float nearest = 1.0e18, room = 1.0e18;
       bool by[2] = bool[2](false, false);
       bool paired = exactPair && dot(at - centres[0], at - centres[0]) < reach * reach && dot(at - centres[1], at - centres[1]) < secondReach * secondReach;
       for (int k = 0; k < holes; k++) {
@@ -231,7 +231,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
-        nearest = min(nearest, away);
+        nearest = min(nearest, away); room = min(room, fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k]));
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's
         // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it
@@ -325,7 +325,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         if (k == 0 && inertial && nearest < 1.0e17) {
           float fast = max(max(length(kept), sqrt(length(force + openForce) * nearest)), turnSpeed);
-          float bound = FIELD_PIECE * nearest / max(fast * clock.x / clock.y, 0.000001);
+          float bound = FIELD_PIECE * room / max(fast * clock.x / clock.y, 0.000001);
           if (i < pieces - 1) piece = min(left, bound);
           else rushed = max(left - bound, 0.0);
         }

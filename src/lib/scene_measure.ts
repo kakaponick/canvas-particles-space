@@ -142,7 +142,7 @@ export interface FieldMeasure {
   kinds: Record<FieldKind, number>
   // The share of them whose last step took all the pieces it may (FIELD_STEPS for each 60 Hz frame it was
   // long) with time left, which the last piece took whole, longer in the particle's own time than its
-  // distance from the nearer hole allows (stepSpace): 0 while every piece was short enough
+  // room allows (fieldRoom, stepSpace): 0 while every piece was short enough
   rushed: number
   // Their distances from the main hole, as the loop that moves each counts them: the true distance, on the
   // sheet the distance in the equator. Null while there is no hole

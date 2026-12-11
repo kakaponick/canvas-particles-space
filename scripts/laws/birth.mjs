@@ -1480,6 +1480,98 @@ export default function birth ({ law, waiting }, m) {
     return medians
   }
 
+  // Round a spin Kerr's field in Boyer and Lindquist's r changes over what is left of the way to the horizon: a
+  // body's turn about the axis grows as 1 / Delta, and E is there a small difference of terms that grow as its
+  // speed squared, 5 to 35 c by its own clock in the ergosphere of 0.998. A piece bounded by FIELD_PIECE of the
+  // distance from the hole's centre spans the whole gap there: a fall into a companion of 0.998 ended a step of
+  // the past 2 rooms from its geodesic and E^2 5.8 off, and the bodies that needed more pieces than FIELD_STEPS
+  // were rushed, 169 off at every fineness. The room (fieldRoom) and FIELD_STEPS 128 end both (at 96 one step in
+  // 60 000 of the 0.998 pair's was rushed): within a fifth of the room and 0.41, 0.031 at pieces 4 times finer
+  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less)', t => {
+    for (const settings of SPUN_PAIRS) {
+      const { placeOff, most, rushed } = nearSpin(settings)
+      t.is(`${JSON.stringify(settings)}: the steps whose last piece ran past its bound`, rushed, 0)
+      t.below('the farthest a step ended from the geodesic, as a share of its room', placeOff, 0.25)
+      t.above(`the most a body near a spin's horizon moved its E^2 at the step's own pieces, ${most[0].toExponential(2)}, over the most at pieces 4 times finer`, most[0] / most[1], 8)
+    }
+  })
+
+  // On the step's model over 40 steps of a still close pair's first particles at `settings`: how many steps took
+  // their last piece past its bound at the step's own pieces; the farthest a step ending within 3 horizon radii of
+  // a hole ended from the geodesic followed by RK4 from its start (pairMotion, the far camera's time in 1 000
+  // parts), as a share of the room there; and at the step's own pieces and at pieces 4 times finer the most E^2
+  // moved of a body that came within 1.5 horizon radii of a spinning hole
+  function nearSpin (pairSettings) {
+    const settings = { ...pairSettings, numParticles: 1500 }
+    const { scene, input } = sceneOf(m, settings)
+    scene.advance(0, input, false)
+    const frame = scene.frame
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const holes = holesOf(step)
+    const spins = spinsOf(step).map(spin => Math.hypot(...spin))
+    const sizes = holes.map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light))
+    const horizons = sizes.map((size, k) => size * m.units.horizonRadius(spins[k]))
+    const row = m.pair_metric.pairRow({
+      first: holes[0].at, second: holes[1].at, sizes, floors: [step.captureRadius * unit, step.companionCapture * unit], spins: spinsOf(step)
+    }, light)
+    const away = (y, k) => Math.hypot(y[0] - holes[k].at[0], y[1] - holes[k].at[1], y[2] - holes[k].at[2])
+    const room = y => Math.min(away(y, 0) - horizons[0], away(y, 1) - horizons[1])
+    const out = new Float64Array(4)
+    const rate = y => {
+      m.pair_metric.pairMotion(row, y, out)
+      return [y[3] * out[3], y[4] * out[3], y[5] * out[3], out[0] * out[3], out[1] * out[3], out[2] * out[3]]
+    }
+    // The geodesic from y over a step, or null where it nears a horizon within a fiftieth of it
+    const geodesic = y => {
+      const h = SETTLE_SCALE / 1000
+      for (let i = 0; i < 1000; i++) {
+        const k1 = rate(y)
+        const k2 = rate(y.map((v, j) => v + 0.5 * h * k1[j]))
+        const k3 = rate(y.map((v, j) => v + 0.5 * h * k2[j]))
+        const k4 = rate(y.map((v, j) => v + h * k3[j]))
+        y = y.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]))
+        if (room(y) < 0.02 * Math.min(...horizons)) return null
+      }
+      return y
+    }
+    const stateOf = (records, o) => [records[o], records[o + 1], records[o + 2], records[o + 4], records[o + 5], records[o + 6]]
+    const speed = new Float32Array(3)
+    let placeOff = 0
+    let rushed = 0
+    const most = []
+    let near = null
+    for (const fine of [1, 4]) {
+      const records = new Float64Array(1500 * RECORD)
+      for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+        bornSpeed(step, frame.field, i, speed, 0)
+        records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+      }
+      const first = Array.from({ length: 1500 }, (_, i) => m.pair_metric.pairEnergySq(row, stateOf(records, i * RECORD)))
+      const alive = new Uint8Array(1500).fill(1)
+      const moved = new Float64Array(1500)
+      const nearest = new Float64Array(1500).fill(Infinity)
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+      for (let s = 0; s < 40; s++) {
+        const before = fine === 1 ? records.slice() : null
+        model.run(records, 1500, 1, SETTLE_SCALE, s, { born: i => { alive[i] = 0 }, rushes: () => { if (fine === 1) rushed++ } })
+        for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+          if (!alive[i]) continue
+          const y = stateOf(records, o)
+          for (let k = 0; k < 2; k++) if (spins[k] > 0) nearest[i] = Math.min(nearest[i], away(y, k) / horizons[k])
+          moved[i] = Math.max(moved[i], Math.abs(m.pair_metric.pairEnergySq(row, y) - first[i]))
+          if (!before || Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) > 3) continue
+          const exact = geodesic(stateOf(before, o))
+          if (exact) placeOff = Math.max(placeOff, Math.hypot(y[0] - exact[0], y[1] - exact[1], y[2] - exact[2]) / room(exact))
+        }
+      }
+      near ??= nearest.map(n => n < 1.5)
+      most.push(Math.max(...Array.from(moved).filter((_, i) => near[i])))
+    }
+    return { placeOff, most, rushed }
+  }
+
   // A hole's metric has no meaning inside r_s: the step reads it no nearer than LEAST_CAPTURE of a hole's size
   // where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone it threw a body
   // let go 4 r_s from a hole to 84 c, 45 000 c and NaN. Nature takes such a body at r_s; held, the metric's pull

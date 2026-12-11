@@ -47,6 +47,8 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Orbital Force 10, Base Speed 0, placed | none | 1.39 s (0.12) | |
 | | Relativity 0, Orbital Force 40, Base Speed 0, placed | none | 7.0 to 8.6 s (0.12) | |
 | | Orbital Force −1 000, Base Speed 0, placed | none | 11.0 s (1 024 falls) | |
+| **A piece bounded by its room round a spin, 96 a frame** (now 128) (11.12.2026, `bench.mjs passes` from the settings' call, master `15b7585f`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0) | 10.4 s (2.0) |
+| | Spin 0.9 | | | 2.8 s (1.4) |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
 a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
@@ -64,6 +66,9 @@ one send of 18 MiB at 200 000 particles they held the main thread 56 to 102 ms i
 while the driver compiled the past's program, and a MiB a frame none of 50 ms in 8 runs.
 
 **What sets it.**
+- **A body plunging into a spin takes its pieces** (`fieldRoom`, `FIELD_STEPS` 128): a step of the past is 6 frames,
+  so a body near a horizon takes up to 768 pieces in it, and its warp waits for it. The close spinning pair's past
+  at 200 000 took 10.4 s where at 8 pieces a frame, its bodies there rushed and thrown, it took 2.0.
 - **The past in draws of many steps.** A step of the past costs the card what a frame's step does, a record read
   and written for each particle, so the past goes up in draws of many steps by a program of its own: a quarter of
   a step a draw (the integrated card: 0.064 ms a step of 24 000 and 0.54 of 200 000, against 0.27 to 0.40 and
