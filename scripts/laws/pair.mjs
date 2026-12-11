@@ -397,32 +397,25 @@ export default function pair ({ law, waiting }, m) {
 
   // NRSur7dq4Remnant as the page hands it to the scene (src/lib/remnant_fit.ts), and its checks
   const R = m.remnant_fit
+  const S = m.last_stretch
   const remnant = R.decodeRemnant(m.remnant_table.REMNANT_TABLE)
   const CHECKS = remnantChecks('checks.json')
   const STRETCH = remnantChecks('last_stretch.json')
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-  // Rodrigues' turn of v about the unit axis
-  const turnAbout = (v, axis, angle) => {
-    const across = cross(axis, v)
-    const along = dot(axis, v) * (1 - Math.cos(angle))
-    return v.map((x, i) => x * Math.cos(angle) + across[i] * Math.sin(angle) + axis[i] * along)
-  }
   // The scene's kick once it holds the surrogate's table, in km/s
   const tableKick = (size, main, second, axis, line) => {
     const pair = createPair()
     m.companion.kickPair(pair, size, ...main, ...second, ...axis, ...line, remnant)
     return [pair.kickX, pair.kickY, pair.kickZ].map(v => v * C_KM_S)
   }
-  // The surrogate's kick alone for the heavier's mass over the lighter's q, in km/s: the model's vector read at
-  // the spins' parts along its frame, the line turned back about the axis by the last 100 M's turn, and carried
-  // back into the scene's
+  // The surrogate's kick alone for the heavier's mass over the lighter's q, in km/s: the pair as it meets carried
+  // back over its last 100 M, the model's vector read there and brought back (kickAsMet), along the scene's axes
   const surrogateKick = (q, heavy, light, axis, line) => {
-    const x = turnAbout(line, axis, -R.turnBefore(remnant, q, dot(heavy, axis), dot(light, axis)))
-    const y = cross(axis, x)
-    const parts = [R.REMNANT_KICK, R.REMNANT_KICK + 1, R.REMNANT_KICK + 2].map(fit =>
-      R.remnantFit(remnant, fit, q, dot(heavy, x), dot(heavy, y), dot(heavy, axis), dot(light, x), dot(light, y), dot(light, axis)))
-    return [0, 1, 2].map(i => (parts[0] * x[i] + parts[1] * y[i] + parts[2] * axis[i]) * C_KM_S)
+    const across = cross(axis, line)
+    const out = new Float64Array(3)
+    R.kickAsMet(remnant, q, dot(heavy, line), dot(heavy, across), dot(heavy, axis), dot(light, line), dot(light, across), dot(light, axis), out, 0)
+    return [0, 1, 2].map(i => (out[0] * line[i] + out[1] * across[i] + out[2] * axis[i]) * C_KM_S)
   }
   const told = p => `q ${p.q.toFixed(3)}, spins of ${Math.hypot(...(p.chiA ?? p.heavy)).toFixed(2)} and ${Math.hypot(...(p.chiB ?? p.light)).toFixed(2)}`
 
@@ -443,44 +436,67 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  law('The scene\'s kick is the surrogate\'s vector carried into the scene: the model\'s frame, the coorbital one 100 M before the peak, is the line they met on turned back about the orbit\'s axis by the turn of the last 100 M, whichever hole is the heavier; pairs laid in the scene from surfinBH\'s frame are kicked as surfinBH kicks them, two equal holes by the mean of their two names, within a millionth of the fit\'s error estimate', t => {
+  law('The scene\'s kick is the surrogate\'s for the pair carried back, whichever hole is the heavier: a pair laid in the scene along any axis and line is kicked by the model\'s vector at the spins the last 100 M run back leave it, laid along the model\'s frame as it then stands in the frame they meet in; two equal holes by the mean of their two names', t => {
     const axis = unit([0.3, -0.5, 0.8])
     const line = unit(cross(axis, [0.2, 1, 0.4]))
-    CHECKS.points.filter(p => p.q <= R.REMNANT_TRAINED).forEach((p, index) => {
-      // The model's frame as it stands in the scene, and the spins laid along it
-      const x = turnAbout(line, axis, -R.turnBefore(remnant, p.q, p.chiA[2], p.chiB[2]))
-      const y = cross(axis, x)
-      const laid = chi => [0, 1, 2].map(i => chi[0] * x[i] + chi[1] * y[i] + chi[2] * axis[i])
-      // The second hole is the heavier at every other pair
+    const across = cross(axis, line)
+    const laid = v => [0, 1, 2].map(i => v[0] * line[i] + v[1] * across[i] + v[2] * axis[i])
+    const carried = new Float64Array(15)
+    // The kick by its parts, in c along the line, across it and along the axis: the moment they meet, the state
+    // carried back from it, the model's three fits there, each along its axis of the model's frame
+    const byParts = (q, heavy, light) => {
+      S.carryBack(remnant.stretch, q, R.meetsBefore(remnant, q, heavy[2], light[2]), ...heavy, ...light, carried)
+      const kick = [0, 1, 2].map(part => R.remnantFit(remnant, R.REMNANT_KICK + part, q, ...carried.subarray(0, 6)))
+      return [0, 1, 2].map(i => kick[0] * carried[6 + i] + kick[1] * carried[9 + i] + kick[2] * carried[12 + i])
+    }
+    const pairs = [...CHECKS.carry.points.filter(p => p.trained), { q: 1, heavy: [0.3, -0.5, 0.2], light: [-0.6, 0.1, 0.4] }]
+    pairs.forEach((p, index) => {
+      // The second hole is the heavier at every other pair; Size 1 names the main hole the heavier, a hair over it
+      // the second
       const secondHeavier = index % 2 === 1
-      const [main, second] = secondHeavier ? [laid(p.chiB), laid(p.chiA)] : [laid(p.chiA), laid(p.chiB)]
-      // Size 1 names the main hole the heavier: a hair over it, the second
+      const [main, second] = secondHeavier ? [laid(p.light), laid(p.heavy)] : [laid(p.heavy), laid(p.light)]
       const got = tableKick(secondHeavier ? Math.max(p.q, 1 + 1e-12) : 1 / p.q, main, second, axis, line)
-      // Two equal holes are read by both their names: the mean of surfinBH's two
+      let want = byParts(p.q, p.heavy, p.light)
       const equal = p.q === 1
-      const want = equal ? p.kick.map((v, i) => (v + p.other_name_kick[i]) / 2) : p.kick
-      const off = Math.max(...[x, y, axis].map((way, i) => Math.abs(dot(got, way) / C_KM_S - want[i]) / p.kick_error[i]))
-      const names = equal ? `, against the mean of surfinBH's two names, ${(apart(p.kick, p.other_name_kick) * C_KM_S).toFixed(1)} km/s apart` : ' against surfinBH\'s'
-      t.below(`${told(p)}, the ${secondHeavier ? 'second' : 'main'} hole the heavier: the kick's parts along the model's frame${names}, in the fit's error estimate`, off, 1e-6)
+      if (equal) {
+        // Named the other way round the line runs the other way: the frame turned half round about the axis
+        const other = byParts(1, [-p.light[0], -p.light[1], p.light[2]], [-p.heavy[0], -p.heavy[1], p.heavy[2]])
+        want = [(want[0] - other[0]) / 2, (want[1] - other[1]) / 2, (want[2] + other[2]) / 2]
+      }
+      const names = equal ? ', the mean of its two names' : ''
+      t.near(`${told(p)}, the ${secondHeavier ? 'second' : 'main'} hole the heavier: the kick against its parts${names}, km/s (of ${(Math.hypot(...want) * C_KM_S).toFixed(0)})`, apart(got, laid(want).map(v => v * C_KM_S)), 0, 1e-6)
     })
+    t.is('pairs', pairs.length, 9)
   })
 
-  law('The turn of a pair\'s line over its last 100 M is NRSur7dq4\'s own: the table read between its nodes against the surrogate\'s dynamics at eighty pairs off the grid, q to 6 and spins along the orbit to 0.998, within 0.01 rad; it runs from 6.5 to 13.8 rad', t => {
+  law('The last 100 M a pair is carried back over are NRSur7dq4\'s own dynamics: the scene\'s steps against the same steps in numpy from the model\'s data, the spins, the frame and the line\'s turn, at twelve pairs within 1e-9; the moment a pair meets, read between its grid\'s nodes, against the model\'s wave at eighty pairs off the grid within 0.03 M; and with the spins along the orbit the line\'s turn, 6.5 to 13.8 rad, against the model run forwards within 0.02 rad', t => {
+    const carried = new Float64Array(15)
+    t.is('pairs carried back in numpy, eight of the trained range and four past it', CHECKS.carry.points.length, 12)
+    for (const p of CHECKS.carry.points) {
+      const turn = S.carryBack(remnant.stretch, p.q, p.met, ...p.heavy, ...p.light, carried)
+      const want = [...p.chiA, ...p.chiB, ...p.frame]
+      t.near(`${told(p)}${p.trained ? '' : ', extrapolated'}, met ${p.met.toFixed(2)} M before the peak: both spins and the frame's axes, the most one part is off`, Math.max(...want.map((v, i) => Math.abs(v - carried[i]))), 0, 1e-9)
+      t.near(`${told(p)}: the line's turn, rad (${p.turn.toFixed(3)})`, turn, p.turn, 1e-9)
+    }
     const points = CHECKS.turn.points
     t.is('pairs off the grid', points.length, 80)
+    let metWorst = 0
     let worst = 0
     let squares = 0
     let least = Infinity
     let most = 0
     for (const p of points) {
-      const got = R.turnBefore(remnant, p.q, p.chi1, p.chi2)
+      const met = R.meetsBefore(remnant, p.q, p.chi1, p.chi2)
+      metWorst = Math.max(metWorst, Math.abs(met - p.all_after_22))
+      const got = S.carryBack(remnant.stretch, p.q, met, 0, 0, p.chi1, 0, 0, p.chi2, carried)
       worst = Math.max(worst, Math.abs(got - p.turn))
       squares += (got - p.turn) ** 2
       least = Math.min(least, got)
       most = Math.max(most, got)
     }
-    t.below('the most the table parts from the model, rad', worst, 0.01)
-    t.below('the rms of it, rad', Math.sqrt(squares / points.length), 0.003)
+    t.below('the most the moment they meet parts from the model\'s, M', metWorst, 0.03)
+    t.below('the most the turn parts from the model run forwards, rad', worst, 0.02)
+    t.below('the rms of it, rad', Math.sqrt(squares / points.length), 0.005)
     t.above('the least turn among them, rad', least, 6.5)
     t.below('the most turn among them, rad', most, 13.8)
     t.above('pairs past q = 4', points.filter(p => p.q > 4).length, 10)
@@ -542,13 +558,20 @@ export default function pair ({ law, waiting }, m) {
     for (const p of pairs) t.below(`${told(p)}: the kick off, km/s, of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)}`, metOff(p), metAllowed(p))
   })
 
-  waiting('E27', 'With spins in the orbit\'s plane too, the scene\'s kick for the state a pair meets in is the surrogate\'s for the state it had 100 M before: the spins and the orbit\'s axis are carried back over the last 100 M, where each spin turns in the plane by a radian and more, and are not taken as they meet', t => {
+  law('With spins in the orbit\'s plane too, the scene\'s kick for the state a pair meets in is the surrogate\'s for the state it had 100 M before: the spins and the orbit\'s axis are carried back over the last 100 M, where each spin turns in the plane by a radian and more, and each spin comes back within 0.02 of the one the pair was laid with', t => {
     const pairs = STRETCH.pairs.filter(p => !p.along)
     t.is('pairs', pairs.length, 24)
-    for (const p of pairs) t.below(`${told(p)}: the kick off, km/s, of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)}`, metOff(p), metAllowed(p))
+    const carried = new Float64Array(15)
+    for (const p of pairs) {
+      t.below(`${told(p)}: the kick off, km/s, of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)}`, metOff(p), metAllowed(p))
+      const across = cross(p.axis, p.line)
+      const parts = v => [dot(v, p.line), dot(v, across), dot(v, p.axis)]
+      S.carryBack(remnant.stretch, p.q, R.meetsBefore(remnant, p.q, dot(p.heavy, p.axis), dot(p.light, p.axis)), ...parts(p.heavy), ...parts(p.light), carried)
+      t.below(`${told(p)}: the most a part of either spin is off the one it was laid with`, Math.max(...[...p.started.chiA, ...p.started.chiB].map((v, i) => Math.abs(v - carried[i]))), 0.02)
+    }
   })
 
-  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick once the scene is handed its table, the fit\'s before that and past the surrogate\'s reach; and a spin moved after the merger moves the kick', t => {
+  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not and past the surrogate\'s reach, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
     // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
     // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
@@ -601,10 +624,12 @@ export default function pair ({ law, waiting }, m) {
       const onScreen = after.screen.map((v, i) => v - before.screen[i])
       t.near(`${name}: the pair's centre moved on the screen with the hole, px`, Math.hypot(...after.centre.map((v, i) => v - before.centre[i] - onScreen[i])), 0, 1e-9)
       if (settings !== SUPER || !handed) continue
-      // The table handed in mid flight: the hole flies on at the surrogate's kick. Then the main hole's spin
-      // turned a quarter round its axis: the kick is worked out anew, and the hole flies at it
+      // The table handed in mid flight moves no hole: the two were kicked by the fit and fly on at it. Parted
+      // and met again with the table there, they are kicked by the surrogate; and a copy of the scene made before
+      // the table came is put back with the fit's kick
       const late = sceneOf(m, settings)
       for (let frame = 0; frame < 30; frame++) late.scene.advance(1 / 60, late.input)
+      const kept = late.scene.save()
       late.scene.setRemnant(remnant)
       const flight = (made, frames) => {
         made.scene.advance(1 / 60, made.input)
@@ -612,8 +637,22 @@ export default function pair ({ law, waiting }, m) {
         for (let frame = 0; frame < frames; frame++) made.scene.advance(1 / 60, made.input)
         return [made.scene.frame.step.holeWorldX, made.scene.frame.step.holeWorldY, made.scene.frame.step.holeWorldZ].map((v, i) => v - from[i])
       }
+      const fitWant = owed(settings, met, false).map(flown)
       const lateMoved = flight(late, 120)
-      t.near('the table handed half a second after the merger: the hole\'s way over the next 2 s, against the surrogate\'s', Math.hypot(...lateMoved.map((v, i) => v - want[i])) / Math.hypot(...want), 0, 1e-9)
+      t.above('the fit\'s kick and the surrogate\'s for this pair part, a share of the surrogate\'s', apart(fitWant, want) / Math.hypot(...want), 0.1)
+      t.near('the table handed half a second after the merger: the hole\'s way over the next 2 s, against the fit\'s it was kicked by', Math.hypot(...lateMoved.map((v, i) => v - fitWant[i])) / Math.hypot(...fitWant), 0, 1e-9)
+      t.is('a copy of the scene made before the table came is put back', kept !== null && late.scene.load(kept), true)
+      const keptMoved = flight(late, 120)
+      t.near('the copy put back with the table there: the hole\'s way over the next 2 s, against the fit\'s', Math.hypot(...keptMoved.map((v, i) => v - fitWant[i])) / Math.hypot(...fitWant), 0, 1e-9)
+      late.input.settings = { ...late.input.settings, companionDistance: 6 }
+      for (let frame = 0; frame < 3; frame++) late.scene.advance(1 / 60, late.input)
+      t.below('parted, the two are two again: the seconds since they met', late.scene.measure().pair.since, 0)
+      late.input.settings = { ...late.input.settings, companionDistance: 0 }
+      late.scene.advance(1 / 60, late.input)
+      const metAgain = late.scene.measure().pair.phase
+      const againMoved = flight(late, 120)
+      const againWant = owed(settings, metAgain, true).map(flown)
+      t.near('met again with the table there: the hole\'s way over the next 2 s, against the surrogate\'s', Math.hypot(...againMoved.map((v, i) => v - againWant[i])) / Math.hypot(...againWant), 0, 1e-9)
       const turned = { ...settings, spinAxis: 180 }
       input.settings = { ...input.settings, spinAxis: 180 }
       const turnedMoved = flight({ scene, input }, 120)

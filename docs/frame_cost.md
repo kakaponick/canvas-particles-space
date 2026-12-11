@@ -382,9 +382,9 @@ stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 
 (764 by the two pulls added). E7's (10.12.2026): 128 Suns round Sagittarius A*, torn at r_t, 250 (276). F6's (10.12.2026): the defaults 46 to 84; a merger's wave out in 3D as the camera sways (Orbit Speed 0.15, Sheet
 1) 260 to 288; a struck hole's wave out 47 to 66. B4's (11.12.2026, against master `f292879d`, medians of three runs, a
 busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
-each frame (`grid.medium`) costs nothing the clock tells. E15's (11.12.2026, against master `9834e6dd`, medians of
-three runs, a busy machine): the defaults 81 (master 84); two equal holes of spin 0.9 merged 271 (288), the kick
-kept while its inputs stand. E26's (11.12.2026, against master `f7ff3ec9`, medians of
+each frame (`grid.medium`) costs nothing the clock tells. E27's (11.12.2026, against master `ea602ddb`, medians of
+three runs, a busy machine): the defaults 98 (master 105); two equal holes of spin 0.9 merged 389 (381), each
+build's runs within the other's, the kick kept while its inputs stand. E26's (11.12.2026, against master `f7ff3ec9`, medians of
 three runs, a busy machine): 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8) where both spin
 (Spin 0.9, Own Spin 0.7), on the pair's own metric, 2 566 (1 665 by each hole's own Kerr law), 1.54; the same pair
 without spin 1 069 (1 045); the defaults 93.5 (92.5). Flying, the stars on the spinning pair's metric allocate
@@ -428,11 +428,14 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
   boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
-- **A merger's kick by the surrogate** (`kickPair`, E15): its three fits summed over the model's 1 528 runs in one
-  pass, 77 µs, twice that near equal masses, where the pair is read by both its names; the fit alone took 0.07.
-  It is worked out on the frame its masses, spins, axis or line move and kept meanwhile (`kickFrom`, `scene.ts`).
-  The table's base64 is decoded by a loop over `charCodeAt`, 0.7 ms once a page: `Uint8Array.from` with a
-  function for each byte took 14.
+- **A merger's kick by the surrogate** (`kickPair`, E15 and E27): the pair's last 100 M run back by NRSur7dq4's
+  dynamics (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.9 ms, then its three fits summed over
+  the model's 1 528 runs in one pass, 77 µs: 1 ms a kick, twice that near equal masses, where the pair is read by
+  both its names; the fit alone took 0.07 µs. It is worked out on the frame its masses, spins, axis or line move
+  and kept meanwhile (`kickFrom`, `scene.ts`), so a film that moves a spin after the merger pays it each frame.
+  One step a node of the dynamics is the same kick as four to 0.1 km/s. The table's base64 is decoded by a loop
+  over `charCodeAt` and its dynamics' terms laid out, 2 ms once a page (5 the first time, cold):
+  `Uint8Array.from` with a function for each byte took 14 for a table of a third the size.
 - **Light on the sheet round a spin** (F18, `sheet_light.ts`), run when its inputs change; the field is held while
   the flash's distance moves and solved the first frame it stands still, as the photons' trace is (`fieldTrace`).
   Node 24 on the Ryzen 7 5700X3D (10.12.2026): Light Front's field from its rays, some 600 to 1 300 of them, 75 to

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-The table the scene reads NRSur7dq4Remnant from (src/lib/remnant_table.ts) and the checks its law is held to
-(scripts/remnant/checks.json), out of the fit's own data, remnant_fits/fit_7dq4.h5 of zenodo.org/records/3455886
-(131 603 608 bytes, md5 a54e41ecff465a427b32674c0a40a05e; scripts/remnant/fetch.sh fetches it), and the orbit's
-turn over the last 100 M (scripts/remnant/turn.json, written by turn.py from NRSur7dq4's own dynamics).
+The table the scene reads NRSur7dq4Remnant from (src/lib/remnant_table.ts) and the checks its laws are held to
+(scripts/remnant/checks.json), out of the models' own data of zenodo.org/records/3455886: the remnant's fits,
+remnant_fits/fit_7dq4.h5 (131 603 608 bytes, md5 a54e41ecff465a427b32674c0a40a05e; scripts/remnant/fetch.sh fetches
+it), the last 100 M of the dynamics of NRSur7dq4, NRSur7dq4.h5 (17 479 528 bytes, md5
+8e033ba4e4da1534b3738ae51549fb98; env_dynamics.sh fetches it), and the moment a pair meets (scripts/remnant/turn.json,
+written by turn.py from those dynamics and the model's wave).
 
-The model (Varma et al. 2019, arXiv:1905.09300; surfinBH's Fit7dq4): seven scalar fits, the remnant's mass, its
-spin's three parts and its kick's three, each a Gaussian process regression over the same 1 528 runs of numerical
-relativity. A fit's value at x = [ln q, chiAx, chiAy, chiHat, chiBx, chiBy, chi_a] is
+The remnant's model (Varma et al. 2019, arXiv:1905.09300; surfinBH's Fit7dq4): seven scalar fits, the remnant's
+mass, its spin's three parts and its kick's three, each a Gaussian process regression over the same 1 528 runs of
+numerical relativity. A fit's value at x = [ln q, chiAx, chiAy, chiHat, chiBx, chiBy, chi_a] is
 
     intercept + coef . x + data_mean + data_std * sum_i alpha_i C exp(-1/2 sum_j ((x_j - X_ij) / l_j)^2)
 
@@ -23,16 +25,22 @@ cost):
                   coef (D)          the linear fit
                   offset            intercept + data_mean
                   w (N)             alpha_i C data_std
-    then the turn's grid (turn.json), see TURN below
+    the moment a pair meets         turn.json's grid: its sizes (3), its nodes in q, in the heavier's spin along
+                                    the orbit and in the lighter's, and at each node the M the peak of |h_22| comes
+                                    before the peak of the whole amplitude
+    the last stretch's dynamics     stretch.py's `laid`: the model's nodes from the one before -100 M to the second
+                                    after the peak, each with its nine fits
 
-    ~/e15/env/bin/python -I scripts/remnant/build.py <fit_7dq4.h5> [--floats] [--no-write]
+    ~/e15/gws/bin/python -I scripts/remnant/build.py <fit_7dq4.h5> <NRSur7dq4.h5> [--floats] [--no-write]
 
 It evaluates the table as the scene will (in numpy, doubles) against surfinBH at 400 points drawn over the
 model's whole reach, q to 6 and spins to 1, and stops if they part by more than 1e-6 of the fit's own error
 estimate (11.12.2026: 4.9e-8 at most, the kick along the axis, 4e-13 c; as 32-bit floats 0.15 of the estimate, the
-spin's first part, and 0.13, 1.1e-6 c or 0.33 km/s, that kick); it then writes the checks: surfinBH's mass, spin
-and kick with their error estimates at twelve points of the trained range (q to 4, spins to 0.8) and six of the
-range it extrapolates to. The environment is scripts/remnant/env.sh's.
+spin's first part, and 0.13, 1.1e-6 c or 0.33 km/s, that kick); and the dynamics' rates read back out of the table
+against gwsurrogate's own at 200 states, stopping past 1e-12. It then writes the checks: surfinBH's mass, spin and
+kick with their error estimates at twelve points of the trained range (q to 4, spins to 0.8) and six of the range
+it extrapolates to, and twelve pairs carried back over their last 100 M as the scene carries them (stretch.py,
+`carry`). The environment is scripts/remnant/env_dynamics.sh's, which holds surfinBH and gwsurrogate both.
 """
 import argparse
 import base64
@@ -44,6 +52,10 @@ import h5py
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The folder's own module, which python -I leaves off the path
+sys.path.insert(0, HERE)
+import stretch  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = os.path.join(ROOT, 'src', 'lib', 'remnant_table.ts')
 CHECKS = os.path.join(HERE, 'checks.json')
@@ -120,6 +132,7 @@ def drawn (rng, q_most, spin_most):
 def main ():
     parser = argparse.ArgumentParser()
     parser.add_argument('file')
+    parser.add_argument('dynamics')
     parser.add_argument('--floats', action='store_true')
     parser.add_argument('--no-write', action='store_true')
     args = parser.parse_args()
@@ -188,41 +201,67 @@ def main ():
             'mass': float(value[0]), 'mass_error': float(error[0]), 'spin': value[1:4].tolist(), 'spin_error': error[1:4].tolist(),
             'kick': value[4:7].tolist(), 'kick_error': error[4:7].tolist()
         })
-        if q == 1:
-            # Two equal holes named the other way round: the frame turned half round about the orbit's axis, the
-            # kick brought back into this one (the scene's kick there is the mean of the two names)
-            other, _ = theirs(q, [-chiB[0], -chiB[1], chiB[2]], [-chiA[0], -chiA[1], chiA[2]])
-            rows[-1]['other_name_kick'] = [-float(other[4]), -float(other[5]), float(other[6])]
     table = floats if args.floats else doubles
-    turn = None
-    if os.path.exists(TURN):
-        with open(TURN) as file:
-            turn = json.load(file)
-        grid = turn['grid']
-        table = np.concatenate([
-            table, np.array([len(grid['q']), len(grid['chi1']), len(grid['chi2'])], dtype=table.dtype),
-            np.array(grid['q'], dtype=table.dtype), np.array(grid['chi1'], dtype=table.dtype), np.array(grid['chi2'], dtype=table.dtype),
-            np.array(grid['turn'], dtype=table.dtype).ravel()
-        ])
-    else:
-        print('no turn.json: the table is written without the turn\'s grid')
+    with open(TURN) as file:
+        turn = json.load(file)
+    grid = turn['grid']
+    dynamics_at = table.size + 3 + len(grid['q']) + len(grid['chi1']) + len(grid['chi2']) + np.array(grid['met']).size
+    dynamics = stretch.read(args.dynamics)
+    table = np.concatenate([
+        table, np.array([len(grid['q']), len(grid['chi1']), len(grid['chi2'])], dtype=table.dtype),
+        np.array(grid['q'], dtype=table.dtype), np.array(grid['chi1'], dtype=table.dtype), np.array(grid['chi2'], dtype=table.dtype),
+        np.array(grid['met'], dtype=table.dtype).ravel(), stretch.laid(dynamics).astype(table.dtype)
+    ])
+    # The dynamics as the scene reads them back out of the table, against the model's own rates at each node
+    held, end = stretch.unlaid(table.astype(float), dynamics_at)
+    if end != table.size:
+        raise SystemExit('the dynamics do not end where the table does')
+    terms = sum(len(coefs) for row in held['fits'] for _, coefs in row)
+    print(f'the dynamics: {len(held["times"])} nodes from {held["times"][0]:.2f} to {held["times"][-1]:.2f} M, {terms} terms')
+    import gwsurrogate
+    theirs_dynamics = gwsurrogate.LoadSurrogate(args.dynamics)._sur_dimless.dynamics_sur
+    first = int(np.argmin(np.abs(theirs_dynamics.t - held['times'][0])))
+    rng = np.random.default_rng(27)
+    apart = 0.0
+    for index in range(200):
+        q, chiA, chiB = drawn(rng, 6, 1) if index % 2 else drawn(rng, 4, 0.8)
+        quat = rng.normal(size=4)
+        y = np.concatenate([quat / np.linalg.norm(quat), [rng.uniform(-15, 15)], chiA, chiB])
+        node = index % len(held['times'])
+        apart = max(apart, float(np.abs(stretch.rate_node(held, node, q, y) - theirs_dynamics.get_time_deriv_from_index(first + node, q, y)).max()))
+    print(f'the dynamics\' rates read from the table against gwsurrogate\'s at 200 states: {apart:.1e} apart at most')
+    if apart > 1e-12 and not args.floats:
+        raise SystemExit('the dynamics read as the scene reads them part from gwsurrogate')
+    # Pairs carried back as the scene carries them: eight of the trained range, four where the models extrapolate
+    rng = np.random.default_rng(100)
+    carried = []
+    for index in range(12):
+        q, heavy, light = drawn(rng, 4, 0.8) if index < 8 else drawn(rng, 6, 1)
+        met = float(rng.uniform(0.05, 2.05))
+        chiA, chiB, frame, phase = stretch.carry(held, q, met, heavy, light)
+        carried.append({'q': q, 'met': met, 'heavy': [float(v) for v in heavy], 'light': [float(v) for v in light], 'trained': index < 8,
+                        'chiA': chiA.tolist(), 'chiB': chiB.tolist(), 'frame': frame.ravel().tolist(), 'turn': -phase})
     if args.no_write:
         return
     with open(CHECKS, 'w', newline='\n') as file:
         json.dump({
             'source': f'surfinBH {surfinBH.__version__}, NRSur7dq4Remnant (fit_7dq4.h5, md5 a54e41ecff465a427b32674c0a40a05e): the remnant\'s mass (in the pair\'s), spin and kick (in c) in the coorbital frame 100 M before the peak, each with the fit\'s own error estimate (1 sigma); q the heavier\'s mass over the lighter\'s, chiA the heavier\'s spin and chiB the lighter\'s in that frame',
             'points': rows,
-            'turn': None if turn is None else {'source': turn['source'], 'points': turn['checks']}
+            'turn': {'source': turn['source'], 'points': turn['checks']},
+            'carry': {
+                'source': 'the last 100 M of NRSur7dq4\'s dynamics run back as the scene runs them (scripts/remnant/stretch.py, `carry`), in numpy from the table\'s own numbers: a pair as it meets, `met` M before the peak of the whole amplitude, the heavier\'s spin and the lighter\'s in the frame it meets in (x the line from the lighter to the heavier, z the orbit\'s axis); `chiA` and `chiB` the same spins in the coorbital frame 100 M before the peak, `frame` that frame\'s x, y and z in the frame they meet in, `turn` the radians the line turned between the two',
+                'points': carried
+            }
         }, file, indent=1)
         file.write('\n')
     kind = 'float32' if args.floats else 'float64'
     text = base64.b64encode(table.astype('<f4' if args.floats else '<f8').tobytes()).decode('ascii')
     with open(TABLE, 'w', newline='\n') as file:
         file.write(
-            '// NRSur7dq4Remnant\'s fits (Varma et al. 2019) and the orbit\'s turn over its last 100 M, written by\n'
-            '// scripts/remnant/build.py out of the model\'s own data: never edited by hand (remnant_fit.ts reads it and says\n'
-            f'// what it holds). {count} runs of numerical relativity, seven fits, as {kind} in base64. The page fetches it as a\n'
-            '// chunk of its own and hands it to the scene (setRemnant).\n'
+            '// NRSur7dq4Remnant\'s fits (Varma et al. 2019) and the last 100 M of NRSur7dq4\'s dynamics, written by\n'
+            '// scripts/remnant/build.py out of the models\' own data: never edited by hand (remnant_fit.ts and last_stretch.ts\n'
+            f'// read it and say what it holds). {count} runs of numerical relativity, seven fits, {len(dynamics["times"])} nodes of the dynamics,\n'
+            f'// as {kind} in base64. The page fetches it as a chunk of its own and hands it to the scene (setRemnant).\n'
             f'export const REMNANT_TABLE = \'{text}\'\n'
         )
     print(f'wrote {TABLE} ({os.path.getsize(TABLE)} bytes, {table.size} numbers as {kind}) and {CHECKS}')

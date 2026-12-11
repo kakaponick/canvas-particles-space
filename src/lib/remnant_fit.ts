@@ -20,12 +20,14 @@
 //
 // The frame is the model's: the spins are read, and the remnant's spin and kick given, in the coorbital frame
 // 100 M before the peak of the pair's wave (of its whole amplitude), its z along the orbit's angular momentum, its
-// x from the lighter hole to the heavier, y = z cross x. `turnBefore` is how far the pair's line turns from that
-// moment to the moment the scene's pair meets, the peak of |h_22|: the orbital phase of NRSur7dq4, the waveform
-// surrogate that frame is defined by, followed by its own dynamics between the two, on a grid over q 1 to 6 and
-// both spins along the orbit to 0.998 (scripts/remnant/turn.py; 6.5 to 13.8 rad over the range). Past q = 4 and
-// spins of 0.8 it extrapolates as the remnant's fits do; SEOBNRv5HM's turn, the model the merger's ringing rings
-// by, stands 0.06 rad rms from it over the trained range (0.21 at most), and 0.09 (0.31) with spins to 0.998.
+// x from the lighter hole to the heavier, y = z cross x. The scene has a pair as the two meet, at the peak of
+// |h_22|: `kickAsMet` carries that state back to the model's moment by the dynamics of NRSur7dq4, the waveform
+// surrogate the frame is defined by (last_stretch.ts), reads the kick there and brings it back. `meetsBefore` is
+// how long before the whole amplitude's peak the two meet, 0.05 to 2.05 M: both peaks read off NRSur7dq4's wave
+// of the pair with the same spins along the orbit and none in its plane, on a grid over q 1 to 6 and both spins
+// to 0.998 (scripts/remnant/turn.py). Past q = 4 and spins of 0.8 both extrapolate as the remnant's fits do.
+
+import { type Stretch, carryBack, decodeStretch } from './last_stretch'
 
 // A run's inputs, and the fits: the mass, then the spin's and the kick's three parts
 const INPUTS = 7
@@ -50,12 +52,14 @@ export interface Remnant {
   slopes: Float64Array
   offsets: Float64Array
   weights: Float64Array
-  // The turn's grid (turnBefore): its nodes in ln q, in the heavier's spin along the orbit and in the lighter's,
-  // and the radians at each node, q's nodes the slowest
-  turnRatios: Float64Array
-  turnHeavy: Float64Array
-  turnLight: Float64Array
-  turns: Float64Array
+  // The grid of the moment the two meet (meetsBefore): its nodes in ln q, in the heavier's spin along the orbit
+  // and in the lighter's, and at each node the M before the peak of the whole amplitude, q's nodes the slowest
+  metRatios: Float64Array
+  metHeavy: Float64Array
+  metLight: Float64Array
+  mets: Float64Array
+  // The last 100 M of NRSur7dq4's dynamics (last_stretch.ts)
+  stretch: Stretch
 }
 
 /** The table as the scene reads it: remnant_table.ts's text, doubles in base64 in build.py's order. */
@@ -85,12 +89,13 @@ export function decodeRemnant (text: string): Remnant {
     weights.set(take(count), fit * count)
   }
   const [ratios, heavy, light] = take(3)
-  const turnRatios = take(ratios).map(Math.log)
-  const turnHeavy = take(heavy)
-  const turnLight = take(light)
-  const turns = take(ratios * heavy * light)
-  if (at !== table.length) throw new Error('the remnant\'s table is not as long as it says')
-  return { count, inputs, scales, slopes, offsets, weights, turnRatios, turnHeavy, turnLight, turns }
+  const metRatios = take(ratios).map(Math.log)
+  const metHeavy = take(heavy)
+  const metLight = take(light)
+  const mets = take(ratios * heavy * light)
+  // The dynamics run to the table's end
+  const stretch = decodeStretch(table, at)
+  return { count, inputs, scales, slopes, offsets, weights, metRatios, metHeavy, metLight, mets, stretch }
 }
 
 // A pair's inputs, laid by layInputs; and the three kick fits' sums in their exponents
@@ -196,35 +201,67 @@ function cubicAbout (nodes: Float64Array, value: number, at: number) {
 }
 
 /**
- * The radians a pair's line turns over the last 100 M before the peak of its wave's whole amplitude, up to the
- * peak of |h_22|, where the scene's pair meets: for the heavier's mass over the lighter's `q` (to REMNANT_REACH)
- * and their spins along the orbit's angular momentum, the heavier's `heavy` and the lighter's `light` (to
- * Thorne's 0.998 either way, the grid's ends). A cubic through the grid's four nodes about each.
+ * How long before the peak of its wave's whole amplitude a pair meets, in M: the peak of |h_22|, the scene's
+ * moment, for the heavier's mass over the lighter's `q` (to REMNANT_REACH) and their spins along the orbit's
+ * angular momentum, the heavier's `heavy` and the lighter's `light` (to Thorne's 0.998 either way, the grid's
+ * ends). A cubic through the grid's four nodes about each.
+ *
+ * A simplification, with its three facts: a pair with spins in the orbit's plane is read as the pair with the
+ * same spins along the orbit and none in the plane, as the merger's own tables read every pair (merger_fits.ts),
+ * taken on 11.12.2026 under the operator's standing word (09.12.2026). What it leaves out: what spins in the
+ * plane do to the (2,2) of the frame that follows the plane, which with them peaks elsewhere. Where it stops
+ * holding: spins in the plane, where that peak stands 1.7 M from this moment (the median over q to 4 and spins
+ * to 0.8; 5.8 nine in ten, either way, scripts/remnant/moment.py), 0.3 rad of the line and so of the phase a
+ * superkick goes as; with the spins along the orbit nothing is left out. What nature's would cost: the merger of
+ * such a pair read off its own wave, a function of all seven of the pair's numbers, and the ringing attached
+ * there too (E34 of docs/physics_plan.md).
  */
-export function turnBefore (remnant: Remnant, q: number, heavy: number, light: number) {
-  const { turnHeavy, turnLight, turns } = remnant
-  const ratio = cubicAbout(remnant.turnRatios, Math.log(q), 0)
-  const heavier = cubicAbout(turnHeavy, heavy, 4)
-  const lighter = cubicAbout(turnLight, light, 8)
-  let turn = 0
+export function meetsBefore (remnant: Remnant, q: number, heavy: number, light: number) {
+  const { metHeavy, metLight, mets } = remnant
+  const ratio = cubicAbout(remnant.metRatios, Math.log(q), 0)
+  const heavier = cubicAbout(metHeavy, heavy, 4)
+  const lighter = cubicAbout(metLight, light, 8)
+  let met = 0
   for (let a = 0; a < 4; a++) {
     for (let b = 0; b < 4; b++) {
-      const row = ((ratio + a) * turnHeavy.length + heavier + b) * turnLight.length + lighter
+      const row = ((ratio + a) * metHeavy.length + heavier + b) * metLight.length + lighter
       const share = shares[a] * shares[4 + b]
-      for (let c = 0; c < 4; c++) turn += share * shares[8 + c] * turns[row + c]
+      for (let c = 0; c < 4; c++) met += share * shares[8 + c] * mets[row + c]
     }
   }
-  return turn
+  return met
+}
+
+// A pair carried back (carryBack): both spins 100 M before the peak, and that frame's axes in the one they meet in
+const carried = new Float64Array(15)
+
+/**
+ * The kick of a pair from its state as the two meet, in c along the axes of the frame they meet in, into `out`
+ * at `offset`: its x the line from the lighter hole to the heavier, its z the orbit's axis, y = z cross x; `q`
+ * the heavier's mass over the lighter's, `a` the heavier's spin and `b` the lighter's in that frame. The state is
+ * carried back over the pair's last 100 M to the frame the model reads (carryBack), and the model's kick, given
+ * in that frame, is laid along its axes as they stand in this one.
+ */
+export function kickAsMet (
+  remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array, offset: number
+) {
+  carryBack(remnant.stretch, q, meetsBefore(remnant, q, az, bz), ax, ay, az, bx, by, bz, carried)
+  remnantKick(remnant, q, carried[0], carried[1], carried[2], carried[3], carried[4], carried[5], out, offset)
+  const x = out[offset]
+  const y = out[offset + 1]
+  const z = out[offset + 2]
+  out[offset] = x * carried[6] + y * carried[9] + z * carried[12]
+  out[offset + 1] = x * carried[7] + y * carried[10] + z * carried[13]
+  out[offset + 2] = x * carried[8] + y * carried[11] + z * carried[14]
 }
 
 /**
- * The share of the kick, and of the turn, read with the holes named the other way round, the lighter as the
- * heavier at 1 / `q`: two equal holes are the same pair by either name, and neither surrogate was told so. Over
- * spins to 0.8 the two names give kicks 49 km/s apart (rms; 404 at most), and turns 0.031 rad apart at most
- * (0.037 with spins to 0.998). So at q = 1 both are the mean of the two names, the same whichever hole Size
- * calls the heavier, and the other name's share falls smoothly from that half to none at ln q = REMNANT_MIRROR,
- * as far below q = 1 as the fits are read (the turn's grid ends at q = 1, and the other name's turn is read
- * there).
+ * The share of the kick read with the holes named the other way round, the lighter as the heavier at 1 / `q`:
+ * two equal holes are the same pair by either name, and neither surrogate was told so. Over spins to 0.8 the two
+ * names give kicks 49 km/s apart (rms; 404 at most). So at q = 1 the kick is the mean of the two names, the same
+ * whichever hole Size calls the heavier, and the other name's share falls smoothly from that half to none at
+ * ln q = REMNANT_MIRROR, as far below q = 1 as the fits and the dynamics are read (the grid of the moment they
+ * meet ends at q = 1, and the other name's is read there).
  */
 export function mirrorShare (q: number) {
   const past = Math.min(Math.max(Math.log(q) / REMNANT_MIRROR, 0), 1)

@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
 """
-What the scene's kick leaves out over a pair's last 100 M, measured against NRSur7dq4's own dynamics (Varma et
-al. 2019; gwsurrogate): the numbers behind the simplification over kickPair (src/lib/companion.ts) and
-docs/scene/waves.md, "The kick".
+A pair's last 100 M, measured against NRSur7dq4's own dynamics run forwards (Varma et al. 2019; gwsurrogate): the
+numbers behind the scene's carry-back (src/lib/last_stretch.ts, kickPair in src/lib/companion.ts) and
+docs/scene/waves.md, "The merger", and the pairs its laws are held to.
 
 NRSur7dq4Remnant gives the kick from the pair's state 100 M before the peak. The scene has the state as the two
-meet (the orbit's axis, the line they meet on, the spins), turns the line back about the axis by the orbit's turn
-over those 100 M (the turn of a pair with the same spins along the axis and none in the plane:
-scripts/remnant/turn.json) and takes the axis and the spins as they are. Here a pair is laid 100 M before the peak, its last 100 M followed by the surrogate's own
-dynamics (the frame that follows the orbit's plane, the orbital phase, both spins), and the scene's reading of
-the state they reach is held against the kick the surrogate gives for the state they started from:
+meet (the orbit's axis, the line they meet on, the spins) and carries it back over those 100 M by the model's
+dynamics (stretch.py, `carry`, the scene's steps in numpy). Here a pair is laid 100 M before the peak, its last
+100 M followed forwards by the model itself (the frame that follows the orbit's plane, the orbital phase, both
+spins), and what the state it reaches gives is held against the kick the surrogate gives the state it started
+from:
 
-  the scene        the line turned back by the table's turn, the axis and the spins as they meet
-  its turn right   the same with the surrogate's own turn in the table's stead: what the table's turn costs
-  its spins right  the scene's, each spin's part in the plane turned back about the axis by what it turned in
-                   the frame that follows the plane: what is left is the axis's own tilt
+  the scene        the state as they meet carried back, from the moment the scene's grid gives (turn.json)
+  its moment right the same from the moment read off this pair's own wave: what the grid's moment costs
+  as they meet     the line turned back by the model's own turn, the spins and the axis taken as they meet: what
+                   the carry-back is for
   the fit          Lousto, Zlochower, Dotti and Volonteri's (2012) on the line as they meet, the scene's kick
                    past the surrogate's reach
 
 The moment they meet is the peak of |h_22| about the orbit's axis, read against the peak of the whole amplitude,
 where the surrogate's clock starts, off the wave of the pair with the same spins along the orbit and none in its
-plane, as the turn's grid reads it (0.05 to 2 M before the whole peak).
+plane, as the grid reads it (turn.py; 0.05 to 2 M before the whole peak).
 
     ~/e15/gws/bin/python -I scripts/remnant/last_stretch.py <NRSur7dq4.h5> <fit_7dq4.h5> [--pairs 300] [--seed 15]
                                                             [--checks 24] [--out rows.json]
 
 --checks writes the first pairs of each kind, their state as they meet and the kick they owe, into
 scripts/remnant/last_stretch.json, which the laws read (scripts/laws/pair.mjs). The environment is
-scripts/remnant/env_dynamics.sh's. Some 0.3 s a pair.
+scripts/remnant/env_dynamics.sh's. Some 0.5 s a pair.
 """
 import argparse
 import json
@@ -39,8 +39,12 @@ import warnings
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The folder's own module, which python -I leaves off the path
+sys.path.insert(0, HERE)
+import stretch  # noqa: E402
+
 C_KM_S = 299792.458
-BEFORE = -100.0
+BEFORE = stretch.BEFORE
 
 
 def rotate (quat, vec):
@@ -70,6 +74,24 @@ def fit_kick (q_heavy, heavy, light, axis, line):
     return ((masses + in_plane * math.cos(xi)) * line + in_plane * math.sin(xi) * across + superkick * axis) / C_KM_S
 
 
+def cubic_about (nodes, value):
+    """The first of the four nodes about a value, held within them, and Lagrange's weights (remnant_fit.ts, cubicAbout)."""
+    last = len(nodes) - 1
+    held = min(max(value, nodes[0]), nodes[last])
+    cell = 0
+    while cell < last - 1 and nodes[cell + 1] <= held:
+        cell += 1
+    first = min(max(cell - 1, 0), last - 3)
+    shares = []
+    for node in range(4):
+        share = 1.0
+        for other in range(4):
+            if other != node:
+                share *= (held - nodes[first + other]) / (nodes[first + node] - nodes[first + other])
+        shares.append(share)
+    return first, shares
+
+
 def main ():
     parser = argparse.ArgumentParser()
     parser.add_argument('nrsur')
@@ -84,7 +106,7 @@ def main ():
     import gwsurrogate
     import surfinBH
     from surfinBH._dataPath import DataPath
-    from scipy.interpolate import CubicSpline, RegularGridInterpolator
+    from scipy.interpolate import CubicSpline
     home = os.path.join(DataPath(), 'fit_7dq4.h5')
     if not os.path.exists(home):
         os.makedirs(DataPath(), exist_ok=True)
@@ -92,11 +114,19 @@ def main ():
     remnant = surfinBH.LoadFits('NRSur7dq4Remnant')
     sur = gwsurrogate.LoadSurrogate(args.nrsur)
     dim = sur._sur_dimless
+    dynamics = stretch.read(args.nrsur)
     with open(os.path.join(HERE, 'turn.json')) as file:
         grid = json.load(file)['grid']
-    table = RegularGridInterpolator((np.log(grid['q']), grid['chi1'], grid['chi2']), np.array(grid['turn']), method='cubic')
-    turn_of = lambda q, a, b: float(table([[math.log(q), min(max(a, -0.998), 0.998), min(max(b, -0.998), 0.998)]])[0])
+    ratios = [math.log(q) for q in grid['q']]
+    mets = np.array(grid['met'])
     kick_of = lambda q, a, b: remnant.vf(q, a, b)[0]
+
+    def met_of (q, heavy, light):
+        """The M before the whole peak the two meet, as the scene reads the grid (meetsBefore)."""
+        a, sa = cubic_about(ratios, math.log(q))
+        b, sb = cubic_about(grid['chi1'], heavy)
+        c, sc = cubic_about(grid['chi2'], light)
+        return float(sum(sa[i] * sb[j] * sc[k] * mets[a + i, b + j, c + k] for i in range(4) for j in range(4) for k in range(4)))
 
     rng = np.random.default_rng(args.seed)
 
@@ -122,8 +152,8 @@ def main ():
         read_at = lambda values: CubicSpline(dim.tds[nodes], values[nodes])(times)
         # The moment they meet, the peak of |h_22| about the orbit's axis, against the whole amplitude's peak,
         # where the surrogate's clock starts: read off the wave of the pair with these spins' parts along the
-        # orbit alone, whose (2,2) needs no frame, as the turn's grid reads it (turn.py). The orbital frequency
-        # at -100 M names the wave's epoch
+        # orbit alone, whose (2,2) needs no frame, as the grid reads it (turn.py). The orbital frequency at
+        # -100 M names the wave's epoch
         rate = float(CubicSpline(dim.tds[nodes], phase[nodes]).derivative()(BEFORE))
         wave_times = np.arange(-25.0, 25.0, 0.1)
         _, h, _ = dim([q, np.array([0, 0, chiA[2]]), np.array([0, 0, chiB[2]])], fM_low=0, fM_ref=rate / math.pi, timesM=wave_times, ellMax=4,
@@ -148,35 +178,43 @@ def main ():
         laid = max(np.abs(spinsA[start] - chiA).max(), np.abs(spinsB[start] - chiB).max(), abs(phases[start]))
         axis = rotate(quats[:, met], np.array([0.0, 0, 1]))
         line = rotate(quats[:, met], np.array([math.cos(phases[met]), math.sin(phases[met]), 0]))
+        across = np.cross(axis, line)
         sA = rotate(quats[:, met], spinsA[met])
         sB = rotate(quats[:, met], spinsB[met])
         truth = kick_of(q, chiA, chiB)
+        heavy = np.array([sA @ line, sA @ across, sA @ axis])
+        light = np.array([sB @ line, sB @ across, sB @ axis])
 
-        def read (turn, backA=0.0, backB=0.0):
-            """The scene's reading with the line turned back by `turn` and each spin's part in the plane by `back`."""
+        def carried (moment):
+            """The scene's kick: the state as they meet carried back from `moment` M before the whole peak."""
+            a, b, frame, _ = stretch.carry(dynamics, q, moment, heavy, light)
+            v = kick_of(q, a, b) @ frame
+            return v[0] * line + v[1] * across + v[2] * axis, max(np.abs(a - chiA).max(), np.abs(b - chiB).max())
+
+        def as_met (turn):
+            """The line turned back by `turn`, the spins and the axis taken as they meet."""
             x = about(line, axis, -turn)
             y = np.cross(axis, x)
-            a = about(sA, axis, -backA)
-            b = about(sB, axis, -backB)
-            v = kick_of(q, [a @ x, a @ y, a @ axis], [b @ x, b @ y, b @ axis])
+            v = kick_of(q, [sA @ x, sA @ y, sA @ axis], [sB @ x, sB @ y, sB @ axis])
             return v[0] * x + v[1] * y + v[2] * axis
 
         own = float(phases[met] - phases[start])
-        tabled = turn_of(q, sA @ axis, sB @ axis)
+        moment = met_of(q, sA @ axis, sB @ axis)
+        scene, spins_off = carried(moment)
+        right, _ = carried(before_peak)
         # Each spin's turn in the frame that follows the plane, from its part in the plane there
         angle = lambda v: math.atan2(v[1], v[0])
-        wrap = lambda a: (a + math.pi) % (2 * math.pi) - math.pi
         turned = []
         for spins in (spinsA, spinsB):
             series = np.unwrap([angle(v) for v in spins[start:met + 1]])
             turned.append(float(series[-1] - series[0]) if np.hypot(spins[start][0], spins[start][1]) > 0.02 else 0.0)
         rows.append({
             'along': bool(along), 'q': q, 'kick': float(np.linalg.norm(truth)) * C_KM_S,
-            'scene': float(np.linalg.norm(read(tabled) - truth)) * C_KM_S,
-            'turn_right': float(np.linalg.norm(read(own) - truth)) * C_KM_S,
-            'spins_right': float(np.linalg.norm(read(own, turned[0], turned[1]) - truth)) * C_KM_S,
+            'scene': float(np.linalg.norm(scene - truth)) * C_KM_S,
+            'moment_right': float(np.linalg.norm(right - truth)) * C_KM_S,
+            'as_met': float(np.linalg.norm(as_met(own) - truth)) * C_KM_S,
             'fit': float(np.linalg.norm(fit_kick(q, sA, sB, axis, line) - truth)) * C_KM_S,
-            'turn_off': tabled - own, 'own_turn': own, 'spinA_turn': turned[0], 'spinB_turn': turned[1],
+            'spins_off': float(spins_off), 'moment_off': moment - before_peak, 'own_turn': own, 'spinA_turn': turned[0], 'spinB_turn': turned[1],
             'tilt': math.acos(min(1.0, axis[2])), 'met_before_peak': before_peak, 'laid': float(laid),
             'in_plane': float(max(np.hypot(chiA[0], chiA[1]), np.hypot(chiB[0], chiB[1]))),
             # For the laws: the state as they meet, in the frame the pair was laid in, and the kick it owes
@@ -193,14 +231,15 @@ def main ():
         if not group:
             return
         print(f'{name}: {len(group)} pairs, the kick {np.median([r["kick"] for r in group]):.0f} km/s (median), {max(r["kick"] for r in group):.0f} at most')
-        for key, what in (('scene', 'the scene'), ('turn_right', 'its turn right'), ('spins_right', 'its spins right'), ('fit', 'the fit')):
+        for key, what in (('scene', 'the scene'), ('moment_right', 'its moment right'), ('as_met', 'as they meet'), ('fit', 'the fit')):
             values = np.array([r[key] for r in group])
             share = np.array([r[key] / max(r['kick'], 1.0) for r in group])
             print(f'  {what}: off by {np.median(values):.1f} km/s (median), {np.percentile(values, 90):.1f} (nine in ten), {values.max():.1f} at most; of the kick {np.median(share):.3f}, {np.percentile(share, 90):.3f}, {share.max():.3f}')
-        for key, what in (('turn_off', 'the table\'s turn less the surrogate\'s own, rad'), ('own_turn', 'the surrogate\'s own turn, rad'), ('spinA_turn', 'the heavier\'s spin turned, rad'),
-                          ('spinB_turn', 'the lighter\'s spin turned, rad'), ('tilt', 'the axis tilted, rad'), ('met_before_peak', 'they meet before the whole peak, M'), ('laid', 'the epoch, off')):
+        for key, what in (('spins_off', 'the spins carried back, off the ones laid'), ('moment_off', 'the grid\'s moment less the pair\'s own, M'), ('own_turn', 'the line turned, rad'),
+                          ('spinA_turn', 'the heavier\'s spin turned, rad'), ('spinB_turn', 'the lighter\'s spin turned, rad'), ('tilt', 'the axis tilted, rad'),
+                          ('met_before_peak', 'they meet before the whole peak, M'), ('laid', 'the epoch, off')):
             values = np.array([r[key] for r in group])
-            print(f'  {what}: {np.median(values):+.3f} (median), {values.min():+.3f} to {values.max():+.3f}, rms {math.sqrt(np.mean(values ** 2)):.3f}')
+            print(f'  {what}: {np.median(values):+.4f} (median), {values.min():+.4f} to {values.max():+.4f}, rms {math.sqrt(np.mean(values ** 2)):.4f}')
 
     told('spins along the orbit', [r for r in rows if r['along']])
     told('spins any way', [r for r in rows if not r['along']])

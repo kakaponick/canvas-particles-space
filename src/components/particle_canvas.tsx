@@ -392,8 +392,8 @@ function ParticleCanvas () {
         magnetosphereAsked = true
         readMagnetosphereTable().then(table => { if (!disposed) scene.setMagnetosphere(table) }, () => { magnetosphereAsked = false })
       }
-      // So is the surrogate of the hole two leave, the first time a second hole is shown (remnant_load.ts): a
-      // merger before it comes is kicked by the fit alone
+      // So is the surrogate of the hole two leave, the first frame a second hole is there to merge
+      // (remnant_load.ts): two that become one before it comes are kicked by the fit alone, and keep that kick
       if (state.companionSize > 0 && !remnantAsked) {
         remnantAsked = true
         readRemnantTable().then(table => { if (!disposed) scene.setRemnant(table) }, () => { remnantAsked = false })

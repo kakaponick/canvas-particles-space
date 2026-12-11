@@ -270,7 +270,8 @@ export interface Scene {
   setMagnetosphere: (table: Magnetosphere) => void
   // Takes the surrogate of the hole two leave (remnant_fit.ts), read by the page once a second hole is shown, or
   // by a film with one before its first frame: the scene reads no network, and its first script carries none of
-  // it. Until it comes a merger's kick is the fit's alone (kickPair in companion.ts)
+  // it. Two that become one before it comes are kicked by the fit alone (kickPair in companion.ts) and keep that
+  // kick while they are one: the table moves no kick already given
   setRemnant: (table: Remnant) => void
   // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
   // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
@@ -339,6 +340,12 @@ export interface Scene {
   restoreContext: (input: SceneInput) => void
   dispose: () => void
 }
+
+// The law a merger is kicked by (kickLaw in createScene): none while the two are apart, the fit alone, or the
+// surrogate where numerical relativity holds one
+const KICK_NONE = 0
+const KICK_FIT = 1
+const KICK_SURROGATE = 2
 
 export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene {
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
@@ -425,11 +432,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let mergerBuilt = 0
   // The kick of the hole they leave (kickPair) is worked out once they are one and again only when what it is
   // worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
-  // orbit's axis and the line they met on), or the surrogate's table comes or a copy of the scene is put back
-  // (`kickHeld` false): the surrogate's sum over its runs is some 0.1 ms
+  // orbit's axis and the line they met on), or a copy of the scene is put back (`kickHeld` false): the
+  // surrogate's last 100 M and its sum over its runs are some 0.9 ms. `kickLaw` is the law this merger is kicked
+  // by, taken the frame the two become one and kept while they are: KICK_FIT where the surrogate's table had not
+  // come, KICK_SURROGATE where it had, so a table that comes in mid flight moves no hole; KICK_NONE while they
+  // are two. It goes with a copy of the scene
   const kickAsked = new Float64Array(13)
   const kickFrom = new Float64Array(13)
   let kickHeld = false
+  let kickLaw = KICK_NONE
   const pairOval = new Float64Array(6)
   const holeShape = new Float64Array(11)
   // What the merger's table was laid for: the ring's build and the sheet's directions
@@ -974,11 +985,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     jetHeld[field.kind] = field
   }
 
-  // The surrogate of the hole two leave is the main thread's: the next frame of a merged pair works its kick out
-  // by it
+  // The surrogate of the hole two leave is the main thread's: the next two to become one are kicked by it
+  // (`kickLaw`)
   function setRemnant (table: Remnant) {
     remnant = table
-    kickHeld = false
   }
 
   function setShape (written: string, table: ShapeTable | null, kept = false) {
@@ -1244,8 +1254,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // Once they are one, the waves have kicked the hole they leave (kickPair): its frame turned with the line
     // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned. Worked out
-    // when those, the masses or the spins move, and kept meanwhile
+    // when those, the masses or the spins move, and kept meanwhile, by the law the merger was first kicked by
     if (pair.companion > 0 && pair.since >= 0) {
+      if (kickLaw === KICK_NONE) kickLaw = remnant ? KICK_SURROGATE : KICK_FIT
       const sense = state.companionSize <= 1 ? -1 : 1
       const cos = Math.cos(pair.mergedPhase)
       const sin = Math.sin(pair.mergedPhase)
@@ -1263,7 +1274,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       if (moved) {
         kickPair(
           pair, kickAsked[0], kickAsked[1], kickAsked[2], kickAsked[3], kickAsked[4], kickAsked[5], kickAsked[6],
-          kickAsked[7], kickAsked[8], kickAsked[9], kickAsked[10], kickAsked[11], kickAsked[12], remnant
+          kickAsked[7], kickAsked[8], kickAsked[9], kickAsked[10], kickAsked[11], kickAsked[12],
+          kickLaw === KICK_SURROGATE ? remnant : null
         )
         kickHeld = true
       }
@@ -1272,6 +1284,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pair.kickY = 0
       pair.kickZ = 0
       kickHeld = false
+      kickLaw = KICK_NONE
     }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
@@ -3293,7 +3306,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown
   ]
-  const HELD = 22
+  const HELD = 23
   const held = (into: Float64Array) => {
     into[0] = anchorX
     into[1] = anchorY
@@ -3317,6 +3330,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     into[19] = scene.holeShiftY
     into[20] = field.count
     into[21] = fieldTime
+    into[22] = kickLaw
   }
   const putHeld = (from: Float64Array) => {
     anchorX = from[0]
@@ -3343,6 +3357,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // main thread's copy only for those born in it
     field.count = from[20]
     fieldTime = from[21]
+    // A copy made by the surrogate's kick is put back only where the table is: it is never taken away
+    kickLaw = from[22]
   }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
@@ -3363,7 +3379,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
     putHeld(copy.held)
-    // The pair put back may have been kicked before the surrogate's table came
+    // The pair put back is kicked by its own law, worked out anew
     kickHeld = false
     if (copy.title && copy.title !== titleSprite) {
       titleSprite = copy.title

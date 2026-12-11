@@ -161,32 +161,6 @@ Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
   and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
   r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
 
-### E27. The kick reads the spins and the axis as they stood 100 M before the merger
-
-Sources: E15's change (11.12.2026: `kickPair` in `companion.ts` and the first simplification over it;
-`docs/scene/waves.md`, "The merger"); the waiting law of `scripts/laws/pair.mjs` under E27;
-`scripts/remnant/last_stretch.py`, which measured the numbers below.
-
-- **Now.** NRSur7dq4Remnant reads a pair's state in the coorbital frame 100 M before the peak. The scene hands it
-  the line they met on turned back by that stretch's turn (`turnBefore`), and the spins and the orbit's axis as
-  the two meet. Over those 100 M a spin's part in the plane turns about the axis, the heavier's 1.2 rad (the
-  median over q 1 to 4 and spins to 0.8; to 2.4), the lighter's 2.6 (to 5.7), and the axis tilts 0.21 rad (to
-  0.74). With spins in the plane the scene's kick is 398 km/s off (median; 1 458 nine in ten), 1.07 times the
-  kick, and its part along the axis can have the wrong sign; with the spins along the orbit it is 1.4 km/s off.
-- **Law.** NRSur7dq4's dynamics (Varma et al. 2019, arXiv:1905.09300; gwsurrogate, `NRSur7dq4.h5`, 17.5 MB): both
-  spins and the orbit's frame followed over the last 100 M by the model the remnant's fits are defined on.
-- **Target.** The state as the two meet is carried back over the last 100 M before the surrogate reads it: each
-  spin's turn in the plane and the axis's tilt, read off those dynamics by a script of `scripts/remnant/` into
-  tables beside the turn's, or fits of them the script holds to the dynamics. Each spin's part in the plane
-  turned back by its own turn alone leaves 68 km/s (median; 325 nine in ten), 0.20 of the kick: what is left is
-  the axis's tilt, which the spins' parts in the plane set. Whatever stands in for the dynamics is a
-  simplification, asked with its three facts; nature's is the dynamics on the page, the 17.5 MB and a system of
-  equations integrated once a merger. [inferred: NRSur7dq4 integrates forwards from a state before the peak, so
-  back from the merger is a search for the state that arrives there]
-- **Done when.** E27's waiting law holds and is entered as a law: 24 pairs with spins any way kicked, from the
-  state they reach, as the surrogate kicks the state they started from, within a twentieth of the kick and the
-  fit's error estimate. The tables' size and the kick's time once a merger are in `docs/frame_cost.md`.
-
 ### E28. Past the surrogate's reach the kick points where the wave's momentum does
 
 Sources: E15's change (the second simplification over `kickPair`; `docs/scene/waves.md`, "The merger").
@@ -203,7 +177,7 @@ Sources: E15's change (the second simplification over `kickPair`; `docs/scene/wa
   papers', and neither has been run here]
 - **Target.** The fit's first part points where nature's does: the angle from the line as they meet to the kick
   of a pair with no spin in the plane, by q and the spins along the orbit, read off those waveforms' momentum
-  by a script of `scripts/remnant/` into a table beside the turn's, and one with the surrogate's from q = 4 to
+  by a script of `scripts/remnant/` into a table beside the grid of the moment they meet, and one with the surrogate's from q = 4 to
   6, so the blend passes between two kicks that point one way. Each model's data is fetched under CLAUDE.md's
   gigabyte, its size named first. The superkick's phase past q = 4 stays the line's, since no run holds it
   there: the yes of 10.12.2026 stands for that part alone.
@@ -213,23 +187,50 @@ Sources: E15's change (the second simplification over `kickPair`; `docs/scene/wa
 
 ### E29. The hole two leave has the surrogate's mass and spin where numerical relativity holds them
 
-Sources: E15's change (`remnant_fit.ts`: the table holds the mass's fit and the spin's three beside the kick's,
-`REMNANT_MASS` and `REMNANT_SPIN`); `finalMass` in `merger_fits.ts`, `mergeSpins` and `leaveMass` in
-`companion.ts`.
+Sources: E15's and E27's changes (`remnant_fit.ts`: the table holds the mass's fit and the spin's three beside the
+kick's, `REMNANT_MASS` and `REMNANT_SPIN`; `carryBack` in `last_stretch.ts` lays a pair as it meets in the frame
+they read); `finalMass` in `merger_fits.ts`, `mergeSpins` and `leaveMass` in `companion.ts`.
 
 - **Now.** The merged hole's mass is Jimenez-Forteza et al.'s fit (2017) and its spin Hofmann, Barausse and
-  Rezzolla's (2016), closed forms. At the 18 pairs of E15's checks (`scripts/remnant/checks.json`) they part
-  from NRSur7dq4Remnant by up to 0.0046 of the pair's mass with spins in the plane (0.00005 with the spins along
-  the orbit), by up to 0.031 in the spin and 6.7 degrees in its lean. The ringing's tones, the merger's table
-  and the hole's size read them.
+  Rezzolla's (2016), closed forms, the ones SEOBNRv5HM takes, whose wave the merger's tables hold. At the 18
+  pairs of E15's checks (`scripts/remnant/checks.json`) they part from NRSur7dq4Remnant by up to 0.0046 of the
+  pair's mass with spins in the plane (0.00005 with the spins along the orbit), by up to 0.031 in the spin and 6.7
+  degrees in its lean. `advance` reads both every frame a second hole is there, before the two meet too: the main
+  hole grows toward the mass and takes the spin by the share the merger has come (`pair.merged`), and Merger Spin
+  scales the orbit's part of the spin.
 - **Law.** NRSur7dq4Remnant's mass and spin (Varma et al. 2019), fitted to the runs its kick is, to q = 4 and
-  spins of 0.8.
-- **Target.** Within the surrogate's range the hole two leave has its mass and its spin, the spin laid in the
-  scene from the model's frame as the kick is; past q = 4 their share falls to none at q = 6 (`remnantShare`),
-  and near equal masses the pair is read by both names (`mirrorShare`). A merger on the page before the table
-  comes rings by the closed forms and is built again when it comes (`fitMerger`, 2.8 ms); a film's render waits
-  for the table. It waits for E27: the spin's lean is laid on the axis as it stood 100 M before, and until then
-  the axis's tilt over that stretch, 0.21 rad, is more than the lean this repairs.
-- **Done when.** Laws hold the scene's merged mass and spin to surfinBH's at E15's checks within the fits' error
-  estimates, and no step of a thousandth in q from 4 to 6 moves either by over 0.2% of what the two disagree by
-  at q = 4; the laws of the ringing's tones hold on the new spin.
+  spins of 0.8, read at the pair carried back over its last 100 M as the kick is (`kickAsMet`).
+- **Target.** Within the surrogate's range the hole two leave has its mass and its spin, the spin brought back
+  along the model's frame as the kick is; past q = 4 their share falls to none at q = 6 (`remnantShare`), and
+  near equal masses the pair is read by both names (`mirrorShare`). Three things are decided first, each written
+  here with its date: what the hole reads before the two meet, the carry-back being 0.9 ms and the spins still
+  precessing then (the closed forms until the frame they meet, or the surrogate each frame a spin moves); what
+  Merger Spin scales once the spin is the surrogate's whole vector; and whether the ringing's tones follow the
+  surrogate's mass and spin where the wave they are attached to is SEOBNRv5HM's with its own. The merger keeps
+  the law it was given, as the kick does (`kickLaw`).
+- **Done when.** Laws hold the scene's merged mass and spin to surfinBH's at E15's checks carried forwards as
+  E27's pairs are, within the fits' error estimates, and no step of a thousandth in q from 4 to 6 moves either
+  by over 0.2% of what the two disagree by at q = 4; the laws of the ringing's tones hold on the new spin.
+
+### E34. Two with spins in the orbit's plane meet where their own wave says
+
+Sources: E27's change (11.12.2026: the simplification over `meetsBefore` in `remnant_fit.ts`;
+`scripts/remnant/moment.py`, which measured the numbers below; `docs/scene/waves.md`, "The merger").
+
+- **Now.** The moment two meet is the peak of |h_22| of the pair with the same spins along the orbit and none in
+  its plane: the merger's tables (`merger_fits.ts`), the ringing attached there and the kick's last 100 M
+  (`meetsBefore`) all read a pair so. With spins in the plane the (2,2) of the frame that follows the plane
+  peaks elsewhere, 1.7 M from that moment (the median of the size over q 1 to 4 and spins to 0.8; 3.0 three in
+  four, 5.8 nine in ten, either way), which is 0.3 rad of the pair's line: the phase a superkick goes as, and the
+  phase the ringing starts at, stand that far from the pair's own. [inferred: one reading of NRSur7dq4's
+  coorbital modes, sampled 0.3 M apart; the whole amplitude's own peak scatters 0.5 M about the model's clock]
+- **Law.** NRSur7dq4's wave of the pair itself (Varma et al. 2019): its modes in the frame that follows the
+  orbit's plane, their peak against the peak of the whole amplitude, a function of the mass ratio and both spins
+  whole.
+- **Target.** The moment a pair meets is read off its own wave where the surrogate holds one: confirmed first on
+  a finer reading of the peak (the wave splined, the two m of (2,2) apart), then laid as a fit or a table over
+  the pair's seven numbers by a script of `scripts/remnant/`, held to the model's wave at pairs off it, and read
+  by the kick's carry-back and by the ringing's attachment alike, so the line they met on is one line for both.
+  Past q = 4 and spins of 0.8 it falls back to the aligned pair's by the surrogate's share.
+- **Done when.** A law holds the scene's moment to NRSur7dq4's own for 24 pairs with spins any way within a
+  tenth of an M, and the kick's laws of E27 hold on pairs followed forwards to that moment.

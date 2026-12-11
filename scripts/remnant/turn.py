@@ -197,13 +197,13 @@ def main ():
     if failed:
         print(json.dumps(failed[:10], indent=1))
         raise SystemExit(f'{len(failed)} points failed')
-    turn = [[[rows[(a * len(GRID_SPIN) + b) * len(GRID_SPIN) + c]['turn'] for c in range(len(GRID_SPIN))] for b in range(len(GRID_SPIN))]
-            for a in range(len(GRID_Q))]
+    laid = lambda key: [[[rows[(a * len(GRID_SPIN) + b) * len(GRID_SPIN) + c][key] for c in range(len(GRID_SPIN))] for b in range(len(GRID_SPIN))]
+                        for a in range(len(GRID_Q))]
     seconds = sorted(row['seconds'] for row in rows)
     with open(options.out, 'w', newline='\n') as file:
         json.dump({
             'source': source, 'model': options.model,
-            'grid': {'q': GRID_Q, 'chi1': GRID_SPIN, 'chi2': GRID_SPIN, 'turn': turn},
+            'grid': {'q': GRID_Q, 'chi1': GRID_SPIN, 'chi2': GRID_SPIN, 'turn': laid('turn'), 'met': laid('all_after_22')},
             'checks': [{key: row[key] for key in ('q', 'chi1', 'chi2', 'turn', 'all_after_22')} for row in check_rows],
             'orbit_apart': max(abs(row['turn'] - row['orbit']) for row in rows + check_rows),
             'all_after_22': [min(row['all_after_22'] for row in rows), max(row['all_after_22'] for row in rows)]

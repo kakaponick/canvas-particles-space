@@ -21,8 +21,8 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 - At 0 they are one hole that rings, sends a last wave and flies off at the kick the waves give it: a pixel a
   second or less without spin, some 16 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
   degrees to the orbit, their spins' parts in its plane opposed). A superkick's size goes with the angle from
-  the line they meet on to those parts, round the way the pair turns: largest near 125 and 305 degrees, up
-  the orbit's axis and down it, none near 50 and 230. Under `merger`, `companionPhase` turns the line.
+  the line they meet on to those parts, round the way the pair turns: largest near 90 and 270 degrees, down
+  the orbit's axis and up it, none near 20 and 200. Under `merger`, `companionPhase` turns the line.
 - `companionInspiral` merges the pair by itself. Pick the gap for the turns and the multiple for the
   seconds: `companionInspiral` 30 merges equal holes from 8 radii in 12.5 s after 1.3 turns; from 4 radii
   nature's own rate takes 23 s and 6.8 turns. With it above 0 the gap is the pair's state: a shape drawn
