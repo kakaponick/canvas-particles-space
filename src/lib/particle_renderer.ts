@@ -1031,7 +1031,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
   const orbitUniforms = {
-    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom'] as const),
+    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second'] as const),
     ...rowUniforms(gl, orbitProgram, ORBIT_ROWS),
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
@@ -1081,7 +1081,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const flowUniforms = {
     ...getUniforms(gl, flowProgram, [
-      'resolution', ...SHEET_UNIFORMS, 'flowFrom'
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second'
     ] as const),
     ...rowUniforms(gl, flowProgram, FLOW_ROWS),
     ...rowUniforms(gl, flowProgram, RIDE_ROWS),
@@ -1769,10 +1769,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
   }
 
+  // The images a line program the holes' rays move draws of each piece (Ray Image; pieceSide in
+  // line_shaders.ts): its primary, and in a draw of its own its second, while there is a front for it to
+  // stand in (`front` 1)
+  const imagesDrawn = (step: StepSettings, front: number) => front > 0 && step.rayImage > 0 ? 2 : 1
+
   // The orbiting stars' layer is drawn anew every frame from the stretches kept (keepRow, once a frame): each
   // is a line placed around the black hole as it is now and at the camera's zoom, dimmed by its age in the
   // vertex shader, so the traces are sharp at any zoom, follow the hole and all reach black. `front` is 1
-  // while the layer in front of the holes is bound beside the layer of lines, and each piece goes on its side
+  // while the layer in front of the holes is bound beside the layer of lines, and each piece goes on its side.
+  // While the holes' rays move the traces (Ray Image), a second draw of the rows lays their second images, in
+  // front of the holes; a stretch whose second image the rays tear is dropped by its vertex shader
   function drawOrbits (frame: FrameInput, front: number) {
     gl.useProgram(orbitProgram)
     // The nearer hole's distance in the device pixels the stars' depth is measured in
@@ -1796,14 +1803,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const from = rowStart[oldestRow]
     const to = rowStart[newest] + rowSize[newest]
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
-    if (from < to) {
-      pointTraces(from * STRETCH_STRIDE)
-      stampSegments(to - from)
-    } else {
-      pointTraces(from * STRETCH_STRIDE)
-      stampSegments(traceRoom - from)
-      pointTraces(0)
-      stampSegments(to)
+    const images = imagesDrawn(frame.step, front)
+    for (let image = 0; image < images; image++) {
+      setUniform1f(gl, orbitUniforms.second, image)
+      if (from < to) {
+        pointTraces(from * STRETCH_STRIDE)
+        stampSegments(to - from)
+      } else {
+        pointTraces(from * STRETCH_STRIDE)
+        stampSegments(traceRoom - from)
+        pointTraces(0)
+        stampSegments(to)
+      }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
@@ -1854,8 +1865,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The flows are drawn anew every frame into the layer of lines: every particle and its trail are placed by
   // the vertex shader from the flow's clock, the brighter of a stroke and what is there; `front` as for the
-  // orbits. A flow the traced disc takes is drawn here only by the share it leaves, and `onMap` draws the
-  // flows it takes into its map instead (drawDiscMap)
+  // orbits, and a second draw of each flow for its second images, as theirs. A flow the traced disc takes is
+  // drawn here only by the share it leaves, and `onMap` draws the flows it takes into its map instead
+  // (drawDiscMap), where no ray moves them
   function drawFlows (frame: FrameInput, front: number, onMap = false) {
     if (!flowFilled) {
       flowFilled = true
@@ -1894,6 +1906,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // Particles on Sheet lays the flows on the sheet the particles were stepped with; the disc takes no flow
     // that lies on it
     const step = frame.step
+    const images = onMap ? 1 : imagesDrawn(step, front)
+    setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {
       put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), '', 0, '', 0)
@@ -1953,6 +1967,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
       gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
+      if (images > 1) {
+        setUniform1f(gl, u.second, 1)
+        gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
+        setUniform1f(gl, u.second, 0)
+      }
     }
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)

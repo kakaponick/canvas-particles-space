@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A landing five branches raced for, each sent back by another's (2026-12-11)
+- Wanted / got: F19's fast-forward after its round of checks (build, lint, shaders, the audit, the laws: 10 to
+  12 minutes); master moved inside the round three times running, a landing every 13 to 18 minutes, while four
+  other branches stood one commit ahead and one behind in the same round.
+- Cause: the round a rebase owes is as long as the gap between landings, and nothing orders the branches that
+  wait: each landing sends every other round back to its start.
+- Missing: a turn for landing, as `scripts/turn.mjs` gives one for Chrome: a branch takes it, rebases, runs its
+  round and fast-forwards, and the next rebases once, on that. Meanwhile the round and the fast-forward are one
+  script, so no minute lies between its last check and the merge.
+- Where: `CLAUDE.md`, "Working here", step 3, and "After a rebase on a master that moved"; `scripts/turn.mjs`.
+
 ### A script of the Windows drive run under WSL from Git Bash (2026-12-11)
 - Wanted / got: E15's `wsl.exe -d Ubuntu -- bash /mnt/c/<checkout>/scripts/remnant/fetch.sh` from Git Bash;
   Linux's bash was handed `C:/Program Files/Git/mnt/c/...` and found no such file.

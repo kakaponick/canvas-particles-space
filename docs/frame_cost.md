@@ -306,9 +306,13 @@ equator (F12), the rings' radii laid on the main thread: 24 rings at Well Shape 
 halving its ring), and at Well Shape 1, 15.4 (146.2); Spin 0, Well Shape 0, 11.1 (15.9 by the closed form at each
 vertex); Sheet 0.85 with Particles on Sheet 0.5 at Well Shape 1, 42.5 (36.2 to 36.9 before F12). The integrated card, read back: the sheet at 0.35 with Light
 Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 096 on a trail of 6, 359 to 363.
+The lines' two images (F19, 11.12.2026), before to after: the Traced Disc preset's flow as strokes, 1 634
+and 1 649 to 2 746 and 2 720 (Ray Image 0: 1 545, 1 567 to 1 560 twice); 128 stars' traces, Trail 10, 289 and
+280 to 580 and 555.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
+node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced Disc's framing and flow>' --set '{"orbitCount":128,"orbitTrail":10}'
 ```
 
 **What sets it.**
@@ -325,6 +329,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --r
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
+- **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces.
 
 **Open.** The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
 RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
@@ -335,7 +340,7 @@ A width a quad is stamped at, for every particle or piece of a line, ends where 
 (16.7 ms) by itself: at the width, rounded down, where a straight line between the two widths measured round it
 reaches 16.7 ms; earlier where its picture or its own range stops it (the earlier end holds); at the frame's
 reach, 2 400 CSS px, where the card draws that in less. **Where a width's frame time ends it, on the RTX 3070**
-(`696304c` with the sliders' ranges widened, 10.12.2026, each knob's scene with its effect on, the pass read back;
+(`696304c` with the sliders' ranges widened, 10.12.2026, flows and orbits rows after F19, each knob's scene with its effect on, the pass read back;
 the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS px:
 
 | Knob | Its scene | Pass | Width: µs | The end |
@@ -347,7 +352,7 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 | Ring Width | Drag Rings, spin 0.9 | marks | 2 400: 9 681 | the reach |
 | Path Width | Light Path | marks | 2 400: 3 528 | the reach |
 | Straight Width | Straight Path | marks | 2 400: 2 746 | the reach |
-| a flow's Size | Flow A 1.8, 6 000 particles | flows | 176: 15 780; 192: 18 685 | 181 |
+| a flow's Size | Flow A 1.8, 6 000 particles | flows | 160: 15 012; 176: 17 981 | 168 |
 | Particle Size | 3D, the defaults | stamp | 76: 851; 256: 7 796 | 76, the picture's |
 | Particle Size | flat | stamp | 128: 1 529; 256: 5 516 | 3D's |
 | Min Size | 3D | stamp | 59: 2 467; 96: 5 984 | 59, the picture's |
@@ -355,7 +360,7 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 | Size Spread | 3D, the defaults | stamp | 7: 864; 7.99: 2 776 | 7.99, its own range |
 | Beam Width | Beams, Beam Run 6 | photons | 2 400: 298 | the reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 2 400: under the clock | the reach |
-| Orbiting Star Size | 8 stars | orbits | 2 400: 13 308 | the reach |
+| Orbiting Star Size | 8 stars | orbits | 2 400: 13 503 | the reach |
 
 ```
 node scripts/bench.mjs passes <a build, ranges widened> --seconds 2 --readback 8 --readback-passes sheet,photons,marks,orbits --set '{"gridSheet":0.85,"gridLine":384}' --set '{"gridSheet":0.85,"gridLine":448}' ...

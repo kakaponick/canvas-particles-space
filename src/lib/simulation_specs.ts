@@ -286,11 +286,11 @@ const FLOW_SPECS = Object.fromEntries(FLOW_KEYS.flatMap(keys => {
     [keys.life, curved(spoken(spec('Life', 0.02, LONGEST_FILM, 0.01, seconds(1), 'Seconds a particle takes from From to To', { gate: own }), `${name} Life`), 5)],
     // Ends: 0, no trail: the particle alone; 80, where the picture stops: 160 draws as 80 does
     [keys.trail, curved(spoken(spec('Trail', 0, 80, 0.01, seconds(2), 'Seconds of path drawn behind a particle', { gate: own }), `${name} Trail`), 5)],
-    // Ends: 0.3, where the picture stops: 0.075 moves the frame 18% as much as the default to 0.3 does; 181,
-    // frame time: past it a flow's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.8 ms at 176 px and
-    // 18.7 at 192, a flow of 6 000 particles (bench.mjs passes --rate 60 at 1080p, read back on an RTX 3070;
-    // docs/frame_cost.md)
-    [keys.size, curved(spoken(spec('Size', 0.3, 181, 0.1, px(1), 'Width of a stroke of the flow', { gate: own }), `${name} Size`), 3)],
+    // Ends: 0.3, where the picture stops: 0.075 moves the frame 18% as much as the default to 0.3 does; 168,
+    // frame time: past it a flow's pass alone takes longer than a 60 Hz frame (16.7 ms), 15.0 ms at 160 px and
+    // 18.0 at 176, a flow of 6 000 particles drawn at both its images (bench.mjs passes --rate 60 at 1080p,
+    // read back on an RTX 3070; docs/frame_cost.md)
+    [keys.size, curved(spoken(spec('Size', 0.3, 168, 0.1, px(1), 'Width of a stroke of the flow', { gate: own }), `${name} Size`), 3)],
     // Ends: -1 and 1, its own range: one hole and the other
     [keys.pair, spoken(spec('Around', -1, 1, 0.01, plain(2), 'It circles: -1 main, 0 centre, 1 second', { gate: [...own, 'companionSize'] }), `${name} Around`)],
     // Ends: 0° and 180°, its own range: the equator and turned over
@@ -921,8 +921,8 @@ export const SIMULATION_SETTING_SPECS = {
     orbitTrail: curved(spoken(spec('Trail', 0, LONGEST_TRACE, 0.5, seconds(1), 'Seconds an orbit\'s trace stays lit', { gate: ['orbitCount'] }), 'Orbit Trail'), 2),
     // Ends: 0.5, where the picture stops: 0.125 moves the frame 11% as much as the default to 0.5 does; 2 400, the
     // frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from its middle, and the card
-    // stamps eight stars and their traces this wide in 13.3 ms (bench.mjs passes at 1080p, read back on an RTX
-    // 3070; docs/frame_cost.md)
+    // stamps eight stars and their traces this wide at both their images in 13.5 ms (bench.mjs passes at
+    // 1080p, read back on an RTX 3070; docs/frame_cost.md)
     orbitStarSize: curved(spoken(spec('Star Size', 0.5, 2400, 0.5, px(1), 'Width of a star and its trace', { gate: ['orbitCount'] }), 'Orbiting Star Size'), 4),
     // Ends: 0, hidden: the stars orbit unseen; 4, where the picture stops: 8 moves the frame 5% as much as the
     // default to 4 does (a 1080p still)

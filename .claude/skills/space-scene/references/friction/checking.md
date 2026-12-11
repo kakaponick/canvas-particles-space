@@ -38,6 +38,18 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: the film server's ffmpeg,
   `crop` before `signalstats`).
 
+### A line's image held by a law of its area, its joints seen only on a still (2026-12-11)
+- Wanted / got: F19's first drawing of a line's image, a rectangle as wide as holds the image's area with its
+  round ends flattened; a law held its area against rays followed directly to 0.8%, and the first still of
+  stars' traces showed a comb of gaps where a wide trace turns, and a piece whose ends lie at two depths
+  drawn too thin.
+- Cause: a law of one piece's ends and area says nothing of how two pieces meet, nor of what the piece
+  covers; a law runs a vertex shader's function, never a draw.
+- Missing: a `lab.mjs` command that draws a line program's pieces on the card from made-up ends and a map
+  and reads back what they cover against the shape their law gives, as `lab.mjs disc` reads the map.
+- Where: `scripts/lab.mjs`; `docs/checks.md` (the habit, beside the mirrors); `pieceCorner` in
+  `src/lib/line_shaders.ts`.
+
 ### The step on the card held against its model in Node by a comparer written for it (2026-12-11)
 - Wanted / got: E23's stream's turn on the card against `step_model.mjs`; `lab.mjs step --records` prints the
   card's records alone, so a throwaway law laying the lab's settings into the model was written, and it found the

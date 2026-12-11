@@ -8,7 +8,7 @@ import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 
 const DEGREE = Math.PI / 180
 
-export default function rays ({ law }, m) {
+export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, ringRatio, shadowSeen, cameraAt } = m.lens_trace
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS } = m.ray_image
@@ -221,6 +221,193 @@ export default function rays ({ law }, m) {
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
       t.near(`${where}: the primary image's light, a multiple of the point's`, one, direct[2], 0.01)
       t.near('the second image\'s', two, direct[3], 0.01)
+    }
+  })
+
+  // A piece of a line as the line programs draw it at an image (pieceImage of line_shaders.ts, as a card
+  // runs it), for the same hole and camera: between two places of the picture, each `away` from the camera,
+  // of a line `width` px wide. What comes back is where its two ends are drawn and, beside each, the map the
+  // line is carried through there: where a step of a pixel along the picture's x is seen, and along its y
+  const pieceText = cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceImage').text
+  const pieceRun = readGlsl(pieceText, { ...CARD, uniforms: imageTable })
+  const shaderPiece = (D, from, to, width, other) => {
+    const inputs = { ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, least: Math.max(0.8660254 * width, 0.25) }
+    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), ${moved}, ${shape})`
+    const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
+    const [litA, litB, fromX, fromY, toX, toY, apart, ...maps] = pieceRun(inputs, run,
+      ['litA', 'litB', 'ax + movedA.x', 'ay + movedA.y', 'bx + movedA.z', 'by + movedA.w', 'length(movedA - movedB)',
+        'shapeA.x', 'shapeA.y', 'shapeA.z', 'shapeA.w', 'shapeB.x', 'shapeB.y', 'shapeB.z', 'shapeB.w'])
+    // The two corners of a piece solve its ends alike (apart)
+    return { lit: Math.min(litA, litB), from: [fromX, fromY], to: [toX, toY], apart, maps: [maps.slice(0, 4), maps.slice(4)] }
+  }
+  // Where the rays followed directly show a place of the picture `away` from the camera, by either image: on
+  // its own line from the hole's centre, the second on the far side
+  const directPlace = (D, x, y, away, other) => {
+    const offset = Math.hypot(x, y)
+    const lateral = offset * away / FOCAL
+    const r = Math.hypot(lateral, D - away)
+    const psi = Math.atan2(lateral, D - away)
+    const camera = 1 / D
+    const unbent = Math.asin(Math.min(D * Math.sin(Math.atan2(lateral, away)) * camera * Math.sqrt(1 - camera), 1))
+    const seen = other
+      ? -FOCAL * Math.tan(seenThrough(D, r, 2 * Math.PI - psi))
+      : offset + FOCAL * (Math.tan(seenThrough(D, r, psi)) - Math.tan(unbent))
+    return [x / offset * seen, y / offset * seen]
+  }
+  // The stretch of an image the rays followed directly give at a place of the picture: across the line from
+  // the centre, the image's distance from it over the place's, times along it, how far the image moves for a
+  // step of the place outward, `step` px on from the place as imageGain takes it, or with `about` that far
+  // either side of it
+  const directStretch = (D, x, y, away, other, step, about = false) => {
+    const offset = Math.hypot(x, y)
+    const seen = scale => Math.hypot(...directPlace(D, x * scale, y * scale, away, other))
+    const here = seen(1)
+    const moved = about ? 0.5 * (seen(1 + step / offset) - seen(1 - step / offset)) : seen(1 + step / offset) - here
+    return here / offset * Math.abs(moved) / step
+  }
+  // The rays' map of the picture beside a place, as pieceImage gives it: where a step of a pixel along the
+  // picture's x is seen, and along its y, from where a step outward along the line from the centre goes
+  // (taken over the step imageGain takes it by, a twentieth of the shadow's radius) and a step across it,
+  // which turns round the centre with the image
+  const directMap = (D, x, y, away, other) => {
+    const step = 0.05 * FOCAL * CRITICAL_IMPACT / D
+    const offset = Math.hypot(x, y)
+    const out = [x / offset, y / offset]
+    const beside = [-out[1], out[0]]
+    const here = directPlace(D, x, y, away, other)
+    const beyond = directPlace(D, x + out[0] * step, y + out[1] * step, away, other)
+    const radial = [(beyond[0] - here[0]) / step, (beyond[1] - here[1]) / step]
+    const turned = (here[0] * out[0] + here[1] * out[1]) / offset
+    return [
+      radial[0] * out[0] + turned * beside[0] * beside[0], radial[1] * out[0] + turned * beside[1] * beside[0],
+      radial[0] * out[1] + turned * beside[0] * beside[1], radial[1] * out[1] + turned * beside[1] * beside[1]]
+  }
+  // Pieces of a line at points of the field above, each a tenth as long as it stands from the hole's centre
+  // on the picture, 6 px at most, and a third as wide: along the line from the centre, across it, and a piece
+  // of a circle round the hole in the camera's plane, whose ends lie at two depths
+  const PIECES = IMAGED.filter(({ D, r }) => [1.8, 4, 10.4, 52, 1000].includes(r) || D === 12).flatMap(({ D, r, degrees, x, z }) => {
+    const offset = FOCAL * x / z
+    const psi = degrees * DEGREE
+    const length = Math.min(0.1 * offset, 6)
+    // The circle's piece: as far round the hole as is that long on the picture where it lies across the sight
+    const round = psi + length / FOCAL * z / r
+    const circled = { x: FOCAL * r * Math.sin(round) / (D - r * Math.cos(round)), y: 0, away: D - r * Math.cos(round) }
+    const where = `${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
+    return [
+      { D, width: length / 3, where: `a piece along the line from the centre, ${where}`, from: { x: offset, y: 0, away: z }, to: { x: offset + length, y: 0, away: z } },
+      { D, width: length / 3, where: `a piece across that line, ${where}`, from: { x: offset, y: -0.5 * length, away: z }, to: { x: offset, y: 0.5 * length, away: z } },
+      { D, width: length / 3, where: `a piece of a circle round the hole, ${where}`, from: { x: offset, y: 0, away: z }, to: circled }
+    ]
+  })
+
+  law('A line\'s piece is drawn at both its images where the rays followed directly show its ends, to 0.05% of their distance from the hole\'s centre, and carried there through their map beside each end, each of its numbers to 0.01', t => {
+    for (const { D, width, where, from, to } of PIECES) {
+      for (const other of [false, true]) {
+        const drawn = shaderPiece(D, from, to, width, other)
+        const image = other ? 'second image' : 'primary image'
+        t.is(`${where}: its ${image} is drawn`, drawn.lit > 0, true)
+        t.below('px between the moves its two corners solve', drawn.apart, 1e-3)
+        t.within(`${image}: its first end's distance from the centre, px`, Math.hypot(...drawn.from), Math.hypot(...directPlace(D, from.x, from.y, from.away, other)), 5e-4)
+        t.within('its last end\'s', Math.hypot(...drawn.to), Math.hypot(...directPlace(D, to.x, to.y, to.away, other)), 5e-4)
+        const ends = [from, to]
+        for (let end = 0; end < 2; end++) {
+          const direct = directMap(D, ends[end].x, ends[end].y, ends[end].away, other)
+          for (let i = 0; i < 4; i++) {
+            t.near(`${image}, beside its ${end === 0 ? 'first' : 'last'} end: where a pixel's step along ${i < 2 ? 'x' : 'y'} is seen, its ${i % 2 === 0 ? 'x' : 'y'}`, drawn.maps[end][i], direct[i], 0.01)
+          }
+        }
+      }
+    }
+  })
+
+  law('The rays stretch a line\'s width round a hole\'s centre no farther than a twelfth of a turn either side of its image, and a line wider than that keeps its width: its stretch across the line from the centre is the rays\' own held to the image\'s distance over 0.87 of the width, or to 1 where that is less, to 0.01', t => {
+    for (const { D, where, from, to } of PIECES.filter(({ where }) => where.startsWith('a piece along'))) {
+      for (const wide of [1.2, 4]) {
+        const width = wide * from.x / 0.8660254
+        for (const other of [false, true]) {
+          const drawn = shaderPiece(D, from, to, width, other)
+          const seen = directPlace(D, from.x, from.y, from.away, other)[0]
+          const most = Math.max(Math.abs(seen) / (wide * from.x), 1)
+          const held = Math.min(Math.max(seen / from.x, -most), most)
+          t.near(`${where}, of a line ${wide} times as wide as 1.15 of its distance from the centre: the stretch of its ${other ? 'second' : 'primary'} image across the line from the centre`, drawn.maps[0][3], held, 0.01)
+        }
+      }
+    }
+  })
+
+  // The quad a piece is drawn in (pieceCorner of line_shaders.ts, in doubles): four corners, and what the
+  // fragment shader is handed at each. Carried through a map that is the same everywhere, the line's own
+  // capsule goes where the map puts it, so its edge beside each end, its round end's tip and its light are
+  // the map's
+  const cornerRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceCorner').text)
+  const MAPS = [
+    ['no map', [1, 0, 0, 1]],
+    ['a stretch of 3 along x and a half along y', [3, 0, 0, 0.5]],
+    ['a stretch of 2 and 0.7 turned 30 degrees', [2 * Math.cos(Math.PI / 6), 2 * Math.sin(Math.PI / 6), -0.7 * Math.sin(Math.PI / 6), 0.7 * Math.cos(Math.PI / 6)]],
+    ['a shear', [1, 0, 0.8, 1]],
+    ['a mirror that stretches and shears', [-1.3, 0.4, 0.2, 0.6]],
+    ['a squeeze to a twentieth along y', [0.4, 0, 0, 0.05]]
+  ]
+
+  law('A piece of a line carried through a map that stretches, turns, shears or mirrors it is drawn over the map\'s picture of its own capsule: its edges and its round ends\' tips where the map puts them, to a millionth of a pixel, and its light the map\'s area times its own', t => {
+    for (const [name, map] of MAPS) {
+      const carried = ([x, y]) => [map[0] * x + map[2] * y, map[1] * x + map[3] * y]
+      const area = Math.abs(map[0] * map[3] - map[2] * map[1])
+      for (const [length, degrees, width] of [[40, 20, 4], [5, 110, 12], [0, 0, 6], [30, 75, 0.3]]) {
+        const direction = [Math.cos(degrees * DEGREE), Math.sin(degrees * DEGREE)]
+        const normal = [-direction[1], direction[0]]
+        const ends = [[100, 50], [100 + length * direction[0], 50 + length * direction[1]]]
+        const images = ends.map(carried)
+        const inputs = { ax: images[0][0], ay: images[0][1], bx: images[1][0], by: images[1][1], width, sx: map[0], sy: map[1], sz: map[2], sw: map[3] }
+        const corner = (toLast, side) => cornerRun({ ...inputs, toLast, side },
+          'vec4 lie = vec4(0.0); float light = 0.0; vec2 corner = pieceCorner(vec2(ax, ay), vec2(bx, by), toLast, side, width, vec4(sx, sy, sz, sw), lie, light);',
+          ['corner.x', 'corner.y', 'lie.x', 'lie.y', 'lie.z', 'lie.w', 'light'])
+        const seenLength = Math.hypot(images[1][0] - images[0][0], images[1][1] - images[0][1])
+        const where = `${name}, a piece ${length} px long and ${width} wide`
+        for (let end = 0; end < 2; end++) {
+          const [left, right] = [corner(end, -1), corner(end, 1)]
+          // The corners reach past the line's edge and its round end's tip by one share: the line's half
+          // width as it is drawn over all the quad reaches across
+          const share = right[5] / right[4]
+          const edge = [0, 1].map(i => images[end][i] + 0.5 * (right[i] - left[i]) * share)
+          const tip = [0, 1].map(i => images[end][i] + (0.5 * (right[i] + left[i]) - images[end][i]) * share)
+          const way = end === 0 ? -1 : 1
+          const which = end === 0 ? 'first' : 'last'
+          // Drawn no thinner than a pixel, nor its round end shorter than one: such a piece is not the
+          // map's picture of the line, and holds its light alone
+          const whole = width * area / Math.hypot(...carried(direction)) >= 1 && width * Math.hypot(...carried(direction)) >= 1
+          if (whole) {
+            const edgeLaw = carried([ends[end][0] + 0.5 * width * normal[0], ends[end][1] + 0.5 * width * normal[1]])
+            const tipLaw = carried([ends[end][0] + way * 0.5 * width * direction[0], ends[end][1] + way * 0.5 * width * direction[1]])
+            t.below(`${where}: px from its edge beside its ${which} end to where the map puts it`, Math.hypot(edge[0] - edgeLaw[0], edge[1] - edgeLaw[1]), 1e-6)
+            t.below(`from its ${which} round end's tip`, Math.hypot(tip[0] - tipLaw[0], tip[1] - tipLaw[1]), 1e-6)
+          }
+          // The light of a pixel of it times the area drawn: its body, as wide as it is drawn, and its two
+          // round ends, each half an ellipse of that half width and the tip's reach, with the half pixel
+          // their edge is blurred over
+          const half = right[5]
+          const reach = Math.hypot(tip[0] - images[end][0], tip[1] - images[end][1])
+          const drawnArea = seenLength * 2 * half + Math.PI * (half * half + 1 / 12) * reach / half
+          t.within(`${where}: the light it lays by its ${which} end's corners, px^2 of its own light`, right[6] * drawnArea, area * (length * width + 0.25 * Math.PI * width * width), 1e-9)
+          // What the fragment shader measures past the end is 0 at the end itself: its tip stands the
+          // drawn half width past it
+          t.within(`what the fragment shader is handed past its ${which} end at the tip, px`, -(end === 0 ? right[2] : right[3]) * share, half, 1e-9)
+        }
+      }
+    }
+  })
+
+  // imageGain takes an image's stretch along the line from the centre one way, from the point to a place a
+  // twentieth of the shadow's radius farther out, and the two laws above hold it against the rays' own
+  // images of those two places. The stretch about the point itself, the rays' images of places a hundredth
+  // of a pixel either side of it, is another number where the stretch changes within that step: close to a
+  // hole and nearly straight behind it
+  waiting('F23', 'Each image of a point of the field carries the light the rays\' stretch about the point itself gives it, to 1% of the point\'s own', t => {
+    for (const { D, r, degrees, x, z } of IMAGED) {
+      const [, , one, two] = shaderImages('card', D, x, z)
+      const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
+      t.near(`${where}: the primary image's light, a multiple of the point's`, one, directStretch(D, FOCAL * x / z, 0, z, false, 0.01, true), 0.01)
+      t.near('the second image\'s', two, directStretch(D, FOCAL * x / z, 0, z, true, 0.01, true), 0.01)
     }
   })
 

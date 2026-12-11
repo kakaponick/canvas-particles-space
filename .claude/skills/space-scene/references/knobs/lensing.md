@@ -41,3 +41,7 @@ sheet and what a Shape holds: black-hole.md, "What stands in front of the holes"
 
 - At 1 a disc's far side arches over the shadow as the traced disc's does (its camera is the 3D camera). At 0
   it is thrown out to the sky's Einstein ring, far too high; a track from 0 to 1 lifts it into place.
+- Every image holds the light its area does: the field's particles are brighter on the arch, a flow's strokes
+  and a star's trace wider there. Each is drawn a second time, the light that went round the hole the other
+  way: an arc under the shadow for a disc seen from above its rim, a thin line round the shadow's edge for
+  what stands in front of the hole.

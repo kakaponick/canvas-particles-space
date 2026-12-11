@@ -113,25 +113,171 @@ export const SIDE_ROWS = {
 // The line shaders take the side of each end of a piece: the composite pass lays the front layer over the
 // holes unbent and reads the other through the lens. One draw writes both (the line fragment shader),
 // a piece in the band behind the hole into both at their shares, which run from the one end's to the
-// other's along it, so a piece that crosses the boundary passes from one layer into the other where it does
+// other's along it, so a piece that crosses the boundary passes from one layer into the other where it does.
+// What the holes' rays move (Ray Image: the orbits' traces, the flows) is drawn at both its images, the
+// second in a draw of its own (u_second), each as the rays carry the line there: its ends where they show
+// them (pieceImage), its width and its round ends through their map beside each end (pieceCorner)
 const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
+  uniform float u_second;     // 1 while the draw is of the pieces' second images, the rays the other way round a hole (Ray Image)
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
 ${BEHIND_GLSL}
-  // The side of an end of a piece "away" from the camera that lands at "at" in the layer: x the share in
-  // front, y and z the way the holes' rays move it there (Ray Image, by "imaged" of it: 0 for what is laid
-  // on the sheet, which is drawn on a diagram's surface)
-  vec3 sideOf (float away, vec2 at, float imaged) {
-    if (u_side_on <= 0.0) return vec3(0.0);
-    float behind = behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), vec2(u_sideShape_spins, u_sideShape_spinTurn));
-    if (u_sideEye_rayImage * imaged <= 0.0) return vec3(1.0 - behind, 0.0, 0.0);
-    vec3 moved = rayMove(at, away, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), u_sideEye_rayImage * imaged, vec2(u_sideShape_spins, u_sideShape_spinTurn));
-    return vec3(1.0 - behind * (1.0 - moved.z), moved.xy);
+  // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
+  // front of the holes
+  float frontShare (float away, vec2 at) {
+    if (u_side_on <= 0.0) return 0.0;
+    return 1.0 - behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), vec2(u_sideShape_spins, u_sideShape_spinTurn));
   }
 
-  // Whether the rays tear a piece whose ends took these sides (rayTorn): it is not drawn
-  bool tornBy (vec3 side, vec3 other) {
-    return rayTorn(side.yz, other.yz, max(u_sideMain_radius, u_sideSecond_radius));
+  // A piece of a line at one of its images (Ray Image; docs/scene/front.md, "The image"): in "moved" the way
+  // the holes' rays move its two ends (xy the first's, zw the last's), "from" and "to" on the picture, "away"
+  // from the camera (x the first's, y the last's), and in "shape" the rays' map of the picture beside the end
+  // this corner of its quad stands at ("own": 0 the first, 1 the last): where a step of one pixel along the
+  // picture's x from that end is seen (xy), and one along its y (zw). The map is the image's two stretches,
+  // whose product is the light the image holds as a multiple of the line's own (imageGain): along the line
+  // from the hole's centre, how far the image moves for a step of the end outward (IMAGE_NUDGE), and across
+  // it, the image's distance from the centre over the end's, which grows without end as the end nears the
+  // centre: held to the image's distance over "least", and to 1 where that is under 1 (a line wider than its
+  // image stands from the centre keeps its width). The second image stands on the far side of the centre, so
+  // its map turns the picture round.
+  // The primary image is moved by every hole, Ray Image's share "image" of the way, its map that share of the
+  // way from none. The second ("other") is the ray the other way round the hole the piece's last end stands
+  // nearer in that hole's own radii (imagedBy), as a particle's is (stroke in step_stroke.ts). Comes back the
+  // share of its light the image is drawn with: 1 the primary's, Ray Image's share the second's, 0 for one
+  // not drawn: a piece the rays tear (rayTorn, the second image's from the centre as it is seen there), a
+  // second image where Ray Image draws none.
+  // Every solve is one call in one loop, so the card's compiler writes imageShift out once
+  // (docs/frame_cost.md, "Kerr's law written out once"): each end by each hole that images it, then the
+  // place a step beyond this corner's end, from that end's own b (imageImpact's seed). The ends are solved
+  // with no seed, so two pieces of a line meet at one place
+  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape) {
+    moved = vec4(0.0);
+    shape = vec4(1.0, 0.0, 0.0, 1.0);
+    float near = rayNear(main, second, image);
+    if (near <= 0.0) return other ? 0.0 : 1.0;
+    int which = imagedBy(to, away.y, main, second, eye);
+    vec4 hole = which == 0 ? main : second;
+    bool last = own > 0.5;
+    vec2 end = last ? to : from;
+    vec2 across = end - hole.xy;
+    float offset = length(across);
+    vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
+    float nudge = IMAGE_NUDGE * hole.z;
+    vec2 beyond = end + outward * nudge;
+    int holes = other || second.z <= 0.0 ? 1 : 2;
+    vec2 ownMove = vec2(0.0);
+    vec2 beyondMove = vec2(0.0);
+    float ownSeed = 0.0;
+    for (int k = 0; k <= 2 * holes; k++) {
+      bool past = k == 2 * holes;
+      int by = past || other ? which : k / 2;
+      bool atLast = past ? last : k != 2 * (k / 2);
+      float seed = past ? ownSeed : 0.0;
+      vec2 move = imageShift(past ? beyond : atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed);
+      if (past) beyondMove = move;
+      else {
+        if (atLast) moved.zw += move;
+        else moved.xy += move;
+        if (by == which && atLast == last) {
+          ownMove = move;
+          ownSeed = seed;
+        }
+      }
+    }
+    // A step outward goes where the place beyond is seen from where the end is; a step across the line from
+    // the centre turns round it with the image, by no more than carries "least" as far as the image stands
+    // from the centre, or than the line's own where that is the more
+    vec2 radial = outward + (beyondMove - ownMove) / nudge;
+    float reach = dot(across + ownMove, outward);
+    float most = max(abs(reach) / least, 1.0);
+    float turned = clamp(reach / max(offset, 0.0001), -most, most);
+    vec2 beside = vec2(-outward.y, outward.x);
+    shape = vec4(radial * outward.x + turned * beside * beside.x, radial * outward.y + turned * beside * beside.y);
+    if (other) return rayTorn(from + moved.xy - hole.xy, to + moved.zw - hole.xy, hole.z) ? 0.0 : near;
+    moved *= near;
+    shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, near);
+    return rayTorn(moved.xy, moved.zw, max(main.z, second.z)) ? 0.0 : 1.0;
+  }
+
+  // A corner of the quad a piece is drawn in, in the layer's pixels: the piece runs from "first" to "last"
+  // (where its ends are drawn), "toLast" is the end the corner stands at (0 or 1) and "side" the side of the
+  // line (-1 or 1), "width" the line's own. "shape" is the map that carries the line to its image beside that
+  // end (pieceImage; none: 1, 0, 0, 1): the line is a disc of its width drawn along its path, and its image
+  // the disc's, an ellipse, along the image's path, so the quad is the map's picture of the line's own quad,
+  // and what the fragment shader is handed ("lie": v_ends, v_across, v_halfWidth) measures the line's own
+  // capsule there, in pixels of the image across the line. The image's light is then its area's, as light
+  // keeps its brightness along a ray, and two pieces of a line meet in the image as they do on the line.
+  // An image under a pixel wide is drawn a pixel wide, and a round end shorter than a pixel a pixel long,
+  // and dimmed by the area they would cover: "light" is the share of its light a pixel of it then takes. An
+  // image the rays fold flat (a map without area) holds none
+  vec2 pieceCorner (vec2 first, vec2 last, float toLast, float side, float width, vec4 shape, out vec4 lie, out float light) {
+    lie = vec4(0.0);
+    light = 0.0;
+    vec2 path = last - first;
+    float len = length(path);
+    float area = shape.x * shape.w - shape.z * shape.y;
+    if (abs(area) < 0.000001) return toLast > 0.5 ? last : first;
+    // The line's own direction, whose image is the path's, and the way across it
+    vec2 back = vec2(shape.w * path.x - shape.z * path.y, shape.x * path.y - shape.y * path.x) / area;
+    float own = length(back);
+    vec2 direction = own > 0.0001 ? back / own : vec2(1.0, 0.0);
+    vec2 normal = vec2(-direction.y, direction.x);
+    vec2 alongImage = shape.xy * direction.x + shape.zw * direction.y;
+    vec2 acrossImage = shape.xy * normal.x + shape.zw * normal.y;
+    // The image's stretch along its path and, from its area, across it
+    float along = length(alongImage);
+    float across = abs(area) / along;
+    float seen = width * across;
+    float drawWidth = max(seen, 1.0);
+    float halfWidth = drawWidth * 0.5;
+    float extent = halfWidth + ${STROKE_REACH};
+    // How far the round end reaches along the path
+    float cap = max(0.5 * width * along, 0.5);
+    // The path's way in the image, the way across it on the side the line's own width goes to, and how far
+    // along the path that width leans there, for each pixel of it. A line drawn wider than its image takes
+    // the pixels it lacks across its path: widened in its own measure it would lean a needle along it
+    vec2 ahead = alongImage / along;
+    vec2 beside = vec2(-ahead.y, ahead.x) * (area < 0.0 ? -1.0 : 1.0);
+    float lean = dot(acrossImage, ahead) * 0.5 * width / halfWidth;
+    float way = toLast * 2.0 - 1.0;
+    vec2 corner = (toLast > 0.5 ? last : first) +
+      ahead * (way * extent * cap / halfWidth) + (beside + ahead * lean) * (side * extent);
+    // Along the piece the fragment shader measures only past its ends, in the round end's own measure
+    float whole = len * halfWidth / cap + extent;
+    lie = vec4(toLast > 0.5 ? vec2(whole, -extent) : vec2(-extent, whole), side * extent, halfWidth);
+    float targetArea = len * seen + 3.14159265 * width * width * 0.25 * abs(area);
+    float drawnArea = len * drawWidth + 3.14159265 * (halfWidth * halfWidth + 1.0 / 12.0) * cap / halfWidth;
+    light = targetArea / drawnArea;
+    return corner;
+  }
+
+  // Where a piece is drawn: the share of each end in front of the holes ("front": x the first's, y the
+  // last's), and where the holes' rays move it (Ray Image, by "imaged" of it: 0 for what is laid on the
+  // sheet, which is drawn on a diagram's surface), its ends' moves and the rays' map beside this corner's
+  // end (pieceImage; "width" the line's, in the layer's pixels), at the image this draw is of (u_second).
+  // Comes back the share of its light the piece is drawn with, 0 for one not drawn.
+  // The rays stretch a line's width no farther than a twelfth of a turn round its hole's centre, as a piece
+  // is drawn no farther round it than a sixth (rayTorn): "least" is its half width over the tangent of that,
+  // and what an end nearer the centre sweeps round the ring past it is not drawn
+  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, out vec4 moved, out vec2 front, out vec4 shape) {
+    moved = vec4(0.0);
+    front = vec2(0.0);
+    shape = vec4(1.0, 0.0, 0.0, 1.0);
+    bool other = u_second > 0.0;
+    if (u_side_on <= 0.0) return other ? 0.0 : 1.0;
+    vec2 spin = vec2(u_sideShape_spins, u_sideShape_spinTurn);
+    float image = u_sideEye_rayImage * imaged;
+    float near = rayNear(u_sideMain, u_sideSecond, image);
+    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, moved, shape);
+    // A second image stands in front of the holes whole, and so does what Ray Image takes whole
+    front = vec2(1.0);
+    if (!other && near < 1.0) {
+      vec4 band = vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve);
+      front -= (1.0 - near) * vec2(
+        behindShare(away.x, from, u_sideMain, u_sideSecond, band, spin),
+        behindShare(away.y, to, u_sideMain, u_sideSecond, band, spin));
+    }
+    return lit;
   }
 `
 
@@ -153,8 +299,6 @@ ${SIDE_GLSL}
   varying float v_across;
   varying float v_halfWidth;
   varying vec4 v_color;
-
-  const float PI = 3.14159265359;
 
   // A point of an orbit, in device pixels from the black hole, as the 3D camera sees it: each point in its
   // own perspective, the hole standing off the line of sight by its place from the vanishing point
@@ -180,8 +324,6 @@ ${SIDE_GLSL}
       return;
     }
 
-    vec2 start;
-    vec2 delta;
     if (u_turnY_depth < 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -189,39 +331,34 @@ ${SIDE_GLSL}
     v_front = 0.0;
     v_cut = vec2(0.0);
     // Each end takes its side of the holes, and the stretch runs from the one share to the other, each end
-    // where the holes' rays show it (Ray Image)
+    // where the holes' rays show it, at the image this draw is of (Ray Image)
     vec3 from = a_from.xyz * u_orbit_unit;
     vec3 to = a_to.xyz * u_orbit_unit;
     vec2 first = u_zoom_centre + (u_orbit_hole + seenOrbit(from) - u_zoom_centre) * u_zoom_zoom;
     vec2 last = u_zoom_centre + (u_orbit_hole + seenOrbit(to) - u_zoom_centre) * u_zoom_zoom;
-    vec3 sideFirst = sideOf(awayOf(from), first, 1.0);
-    vec3 sideLast = sideOf(awayOf(to), last, 1.0);
-    if (tornBy(sideFirst, sideLast)) {
+    float width = u_orbit_width * u_zoom_zoom;
+    float toLast = a_position.x * 0.5 + 0.5;
+    vec4 moved;
+    vec2 front;
+    vec4 shape;
+    float lit = pieceSide(first, last, vec2(awayOf(from), awayOf(to)), toLast, 1.0, width, moved, front, shape);
+    if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    start = first + sideFirst.yz;
-    delta = last + sideLast.yz - start;
-    v_front = a_position.x < 0.0 ? sideFirst.x : sideLast.x;
-    float len = length(delta);
-    vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
-    vec2 normal = vec2(-direction.y, direction.x);
+    v_front = a_position.x < 0.0 ? front.x : front.y;
+    // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
+    shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
+    // The line as the rays carry it there; one thinner than a pixel is drawn a pixel wide and dimmed by the
+    // area it would cover
+    vec4 lie;
+    float light;
+    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, toLast, a_position.y, width, shape, lie, light);
 
-    float width = u_orbit_width * u_zoom_zoom;
-    float drawWidth = max(width, 1.0);
-    float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + ${STROKE_REACH};
-    float along = mix(-extent, len + extent, a_position.x * 0.5 + 0.5);
-    float across = a_position.y * extent;
-    vec2 pixel = start + direction * along + normal * across;
-
-    float targetArea = len * width + PI * width * width * 0.25;
-    float drawnArea = len * drawWidth + PI * (halfWidth * halfWidth + 1.0 / 12.0);
-
-    v_ends = vec2(along, len - along);
-    v_across = across;
-    v_halfWidth = halfWidth;
-    v_color = vec4(a_color.rgb, min(brightness * targetArea / drawnArea, 1.0));
+    v_ends = lie.xy;
+    v_across = lie.z;
+    v_halfWidth = lie.w;
+    v_color = vec4(a_color.rgb, min(lit * brightness * light, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
@@ -316,7 +453,7 @@ ${DENT_GLSL}
     // is a diagram of space, bent by its own law (bent), so the holes' rays do not move it (Ray Image)
     vec2 startPx = onLayer(first);
     vec2 delta = onLayer(last) - startPx;
-    v_front = a_position.x < 0.0 ? sideOf(first.z, startPx, 0.0).x : sideOf(last.z, startPx + delta, 0.0).x;
+    v_front = a_position.x < 0.0 ? frontShare(first.z, startPx) : frontShare(last.z, startPx + delta);
     v_cut = vec2(0.0);
     float len = length(delta);
     vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
@@ -513,41 +650,36 @@ ${RIDE_GLSL}${SIDE_GLSL}
     vec2 start = u_zoom_centre + (from.xy - u_zoom_centre) * u_zoom_zoom;
     vec2 finish = u_zoom_centre + (to.xy - u_zoom_centre) * u_zoom_zoom;
     // A particle goes wholly to one side, past a share of its own, as the field's do, each end of its stroke
-    // by its own depth, and each end is drawn where the holes' rays show it (Ray Image)
+    // by its own depth, and each end is drawn where the holes' rays show it, at the image this draw is of
+    // (Ray Image)
     float own = fract(a_flowSeed.w * 29.0 + a_flowSeed.x * 17.0);
-    vec3 sideOlder = sideOf(awayOlder, start, imaged);
-    vec3 sideNewer = sideOf(awayNewer, finish, imaged);
-    if (tornBy(sideOlder, sideNewer)) {
+    float width = u_place_width * u_zoom_zoom;
+    float toNewer = 1.0 - a_flowCorner.x;
+    vec4 moved;
+    vec2 front;
+    vec4 shape;
+    float lit = pieceSide(start, finish, vec2(awayOlder, awayNewer), toNewer, imaged, width, moved, front, shape);
+    if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    float frontOlder = sideOlder.x > own ? 1.0 : 0.0;
-    float frontNewer = sideNewer.x > own ? 1.0 : 0.0;
-    start += sideOlder.yz;
-    vec2 delta = finish + sideNewer.yz - start;
-    v_cut = vec2(0.0);
-    float len = length(delta);
-    vec2 direction = len > 0.0001 ? delta / len : vec2(1.0, 0.0);
-    vec2 normal = vec2(-direction.y, direction.x);
-
-    // Lines thinner than a pixel are drawn one pixel wide and dimmed by the area they would cover
-    float width = u_place_width * u_zoom_zoom;
-    float drawWidth = max(width, 1.0);
-    float halfWidth = drawWidth * 0.5;
-    float extent = halfWidth + ${STROKE_REACH};
-    float toNewer = 1.0 - a_flowCorner.x;
+    float frontOlder = front.x > own ? 1.0 : 0.0;
+    float frontNewer = front.y > own ? 1.0 : 0.0;
     v_front = mix(frontOlder, frontNewer, toNewer);
-    float along = mix(-extent, len + extent, toNewer);
-    float across = a_flowCorner.y * extent;
-    vec2 pixel = start + direction * along + normal * across;
-    float targetArea = len * width + PI * width * width * 0.25;
-    float drawnArea = len * drawWidth + PI * (halfWidth * halfWidth + 1.0 / 12.0);
+    v_cut = vec2(0.0);
+    // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
+    shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
+    // The line as the rays carry it there; one thinner than a pixel is drawn a pixel wide and dimmed by the
+    // area it would cover
+    vec4 lie;
+    float light;
+    vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, toNewer, a_flowCorner.y, width, shape, lie, light);
 
-    float light = u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, toNewer) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
-    v_ends = vec2(along, len - along);
-    v_across = across;
-    v_halfWidth = halfWidth;
-    v_color = vec4(u_light_colour, min(light * targetArea / drawnArea, 1.0));
+    float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, toNewer) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
+    v_ends = lie.xy;
+    v_across = lie.z;
+    v_halfWidth = lie.w;
+    v_color = vec4(u_light_colour, min(lightOwn * light, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `

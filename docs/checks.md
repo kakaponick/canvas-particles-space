@@ -20,7 +20,8 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   A row's inputs hold the knobs' ends from its first run (the farthest camera Size gives, a slider's ends, a
   ray skimming the shadow): a ray march of 48 even steps held 0.5% round the default hole and missed by 40%
   to 5 000% from a camera 770 r_s off. The model cannot tell what a driver says of a shader, nor what the
-  step does on the card.
+  step does on the card, nor how the pieces a shader draws meet on the picture: a drawn shape is seen on a
+  still beside its law, a line that turns near a hole among its scenes.
 - **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
   `shaders` builds every program cold and prints the driver's log of one that fails: `pnpm build` passes
   with a shader that does not compile. `mirrors` runs the rows on the card itself; `step` runs the field's
@@ -37,7 +38,10 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
 - **Where a frame's time goes is measured**: `node scripts/bench.mjs passes` times every draw on the card
   and adds them up by pass, which a frame rate cannot tell apart; `node scripts/bench.mjs advance` times the
   main thread's part in Node on the laws' stand-in, the trees in turn, which the page's count cannot tell on
-  a busy machine. The step's cost is the record read and written for each particle, not its arithmetic.
+  a busy machine. The step's cost is the record read and written for each particle, not its arithmetic. A
+  change that makes a pass dearer (a draw more, a wider quad) reads again the widths frame time ended in that
+  pass (`docs/frame_cost.md`, "Where a width's frame time ends it"), and moves the spec's end with them: F19's
+  second draw took a flow's Size from 181 to 168, and showed a rule that narrowed a line 2 400 px wide.
 - **Where the card's clock cannot be read** (`passes` stops when every pass reads 0.0, as on an integrated
   card), `node scripts/step_pair.mjs same <the text before>` runs both texts of the step in turn on the
   page's records and gives their ratio by the page's clock; `passes --readback 8` times a pass drawn over

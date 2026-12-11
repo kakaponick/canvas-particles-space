@@ -103,26 +103,6 @@ round a pair (`blast_echo.ts`: `echoPull`, `echoTable`, `echoPairGrain`; `docs/s
   geodesic followed finely; the composite's time while a blast runs round a moving pair, against master, is in
   the commit.
 
-### F19. The lines' second image, and the light of both their images
-
-Sources: F3 (10.12.2026); `docs/scene/front.md`, "The image".
-
-- **Now.** The field's particles are drawn at both their images, each with the light its area holds (F3). The
-  lines (the orbits' traces, the flows) are moved to their primary image alone (`sideOf`, `rayMove` in
-  `line_shaders.ts`) and keep their light: a trace that passes behind the hole has no arc under the shadow,
-  and its arch over the shadow is no brighter than the line.
-- **Law.** Every image of a point carries the light its area holds, b / b0 times |db / db0| (`imageGain`); the
-  second image stands on the far side of the centre, where the camera sees the ray that goes the other way
-  round (`imageShift` of `BEHIND_GLSL`, "other").
-- **Target.** Each line program that Ray Image moves (the orbits, the flows) draws its second image in a draw
-  of its own, as the field's stamp does (`drawParticles`): its ends solved by `imageShift`, a piece the rays
-  tear dropped (`rayTorn`), and both images' light by `imageGain`. Its cost: a solve is the step's unit, 0.6
-  ns a particle at 200 000 for a particle's six (`docs/frame_cost.md`, "The camera's leg is the images'
-  arithmetic"); a line's vertex solves its ends at each of its four corners, some sixteen solves a piece for
-  both images and their light. The lines' passes are timed first: `docs/frame_cost.md` has no Now for them.
-- **Done when.** A still of a flow round the hole: its second image under the shadow and its arch over it
-  brighter, as the traced disc's map of the same flow shows them.
-
 ### F20. The orbiting stars and the flows drawn as strokes take the shift
 
 Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
@@ -175,3 +155,40 @@ Sources: F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
   pass's microseconds before and after in `docs/frame_cost.md`.
 - **Done when.** A law reads a ring's pixel over a lit sky off the composite's text: its light the sum of the
   ring's and the sky's, within the card's rounding; a still of the defaults beside master in the commit.
+
+### F23. An image's stretch along the line from the centre, taken about the point
+
+Sources: F19's law (11.12.2026, `scripts/laws/rays.mjs`, waiting); `docs/scene/front.md`, "The image".
+
+- **Now.** `imageGain` (`BEHIND_GLSL`) takes an image's stretch along the line from the hole's centre one way,
+  from the point to a place a twentieth of the shadow's radius farther out (`IMAGE_NUDGE`; a smaller step falls
+  within a row of Ray Image's table), and F3's law holds it against the rays' images of those two places. Where
+  the stretch changes within that step, close to a hole and nearly straight behind it, the light is off the
+  rays' own stretch about the point: 1.32 of the point's light against 1.10 at 1.8 r_s and 170 degrees round
+  from the default camera, 2.81 against 2.72 at 4 r_s and 170 degrees from a camera 12 r_s off, over 0.01 of
+  the point's light at 23 of the law's 94 images. The lines' map of a piece (`pieceImage`) takes the same
+  step.
+- **Law.** An image's light is its area over the point's: db / db0 at the point itself.
+- **Target.** The stretch taken either side of the point (one more solve an image: a particle's six become
+  eight, a line's corner's three four), or read off the table's own slopes where its rows are fine enough; the
+  step's and the lines' microseconds before and after in `docs/frame_cost.md`.
+- **Done when.** The waiting law holds: each image of a point within 0.01 of the point's own light of what
+  the rays' stretch about it gives.
+
+### F24. A line that sweeps round a hole's ring is drawn along its arc
+
+Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.2026); `docs/scene/front.md`,
+"The image".
+
+- **Now.** A piece of a line (a flow's stroke, a stretch of a star's trace) is drawn straight between its two
+  ends' images, and one whose ends the rays move more than a sixth of a turn apart is dropped (`rayTorn`).
+  Matter nearly straight behind a hole sweeps round its ring faster than its pieces are short: the Traced Disc
+  preset's flow drawn as strokes has a notch in its arch over the shadow and in its second image under it,
+  where the traced disc is whole, and the pieces left beside the notch cross it as straight bars, as wide
+  as their images since F19.
+- **Law.** The image of a path is the curve of its points' images.
+- **Target.** A piece cut where its image turns: more pieces of a trail near a hole (a flow's `FLOW_SEGMENTS`
+  are even in time), or a quad bent along its image by more corners; none dropped while its image stands
+  outside the shadow. The flows' and the orbits' microseconds before and after in `docs/frame_cost.md`.
+- **Done when.** A still of the Traced Disc preset at Traced Disc 0: its arch and its second image whole, as
+  the traced disc's are.
