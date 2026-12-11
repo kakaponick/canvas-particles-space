@@ -132,3 +132,23 @@ for `prepare`; the sheet table's program 3.6 s, the still table's 1.0. With the 
 157.9, both 173.3, where the same without it read 20.1, 22.5, 33.2 and 38.1 in that run (on `d240c395`, 114 to
 160 against master's 24 to 32), and the sheet table's program in some 35 s against 3.6: `prepare` starts them at
 load, so a blast round a moving pair in the first two to three minutes of a cold cache waits for its variant.
+
+**The traced disc's variant** (11.12.2026, on `cd2c9748`): `lab.mjs shaders` read it 23.0 s, the star's 13.3 (0.58
+of it, 0.80 to 0.83 before F7's Kerr ray), with every program `prepare` starts at once; with only the three
+one-part variants started, 14.0, 8.7 and the echo's 13.1. Alone in a Chrome of its own it takes 8.7 s, the plain
+composite 5.4, the disc's text before F7 7.9: the 23 s is the queue, the disc's part of it some 3 s. FXC on
+ANGLE's HLSL of the variant (`ps_5_0`, `/O2`, ANGLE's loop macro) counts 8 518 slots, 6 898 without the disc:
+Schwarzschild's closed form 818, Kerr's ray 491, the gas's shift 157, its heat 140. Skipping FXC's optimizer
+compiles it in 1.7 s against 8.5 to 9.8 at any level, so the seconds are the optimizer's; they follow the text's
+size, not its slots, and no one part holds them: each part taken out saved 0.5 to 1 s. A reshape is read so:
+slots point at the part, FXC's seconds over five rounds in turn decide, and the lab's ratio to the star's variant
+of its own run says what the page gains.
+- **One call of `discJacobi` a crossing** (`discRadii`): 214 slots fewer, FXC 0.3 to 0.6 s faster in each of five
+  rounds, the composite with the Traced Disc preset at Disc Heat 1 568 to 623 µs against master's 470 to 648
+  (`bench.mjs passes --rate 60`, four runs each in two orders), within the card's noise. With it, on `b921949a`,
+  `lab.mjs shaders` read the variant 18.0 s and the star's 13.0 (0.72), while F27's four `ECHO_MOVING`
+  variants, started beside them, took 119 to 154 s.
+- Not cuts: the 32-step loop of Kerr's ray stays a loop (1, 8 and 32 steps compile alike); its four rates written
+  once, in a loop over the stages, 21 slots; the crossing's refinement is 118 slots; the crossings of
+  `discRadii` kept rolled by a mask (their components are written by index, which FXC can only write out) 158
+  slots and no second; the crossings kept in a struct a step (V1) 10.9 s against 8.7.

@@ -154,13 +154,17 @@ export const DISC_GLSL = `
       rising[i] = (turns ? phi < start : inward) ? 1.0 : -1.0;
       float inverse;
       bool still;
+      // One call of discJacobi, on the argument the ray's kind takes: the compiler writes a call out where it
+      // stands, and this loop out for each crossing, and two calls took the traced disc's cold compile 5% longer
+      // (docs/composite_cost.md, "The traced disc's variant")
+      float w = start + rate * phi;
+      vec2 jacobi = discJacobi(turns ? quarter - rate * (phi - start) : w, meanA, meanB, meanEnd);
       if (turns) {
-        float sn = discJacobi(quarter - rate * (phi - start), meanA, meanB, meanEnd).x;
+        float sn = jacobi.x;
         inverse = u1 + scale * sn * sn;
         still = phi < end && inverse > 0.0;
       } else {
-        float w = start + rate * phi;
-        float cn = discJacobi(w, meanA, meanB, meanEnd).y;
+        float cn = jacobi.y;
         inverse = u1 + scale * (1.0 - cn) / max(1.0 + cn, 1e-20);
         still = w < end && w > 0.0 && (inward ? inverse <= 1.0 : inverse > 0.0);
       }
