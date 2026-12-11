@@ -25,7 +25,9 @@
 //                                  them in 256ths, the least Direct3D 11 filters with
 // The second is a model of the card, not the card: its logarithm and power are JavaScript's rounded to a
 // float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
-// as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
+// as they part from nature's, by a different number; and its atan of two arguments is JavaScript's atan2
+// rounded to a float, where the compiler writes a polynomial there too. So a row whose text reads
+// `atan(y, x)` is believed once the card holds it: `node scripts/lab.mjs mirrors <row>` runs the rows on
 // the card itself.
 
 export const CARD = { single: true, direct3d: true }

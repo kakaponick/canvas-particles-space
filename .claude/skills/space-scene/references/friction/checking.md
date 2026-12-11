@@ -2,6 +2,22 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Five rows of the pair that `pnpm test` holds and the card does not (2026-12-11)
+- Wanted / got: `lab.mjs mirrors` on the RTX 3070 with every row standing, run once the laws' runner changed;
+  `pairPull`, `pairPace`, `pairSpun`, `pairSpunPace` and `pairHoleAt` do not, each at the turning pair (`w 2,
+  before 1.5`): `pairHoleAt` 0.000106 of its 0.00001, `pairPull` 0.00118 and `pairSpun` 0.00130 of 0.0001, the
+  two paces 0.000014 of 0.00001. The commit before the runner's stands the same, line for line; `pnpm test`
+  holds all five.
+- Cause: `pairTurn` reads the pair's turn as `atan(sine, cosine) / frame`, and the model of the card takes an
+  atan of two arguments as JavaScript's `atan2`, where the compiler writes a polynomial. With the model's taken
+  as its one-argument polynomial of the ratio, the five card laws break in Node by the card's own gaps
+  (`pairHoleAt` 0.000105854 where the card gives 0.0001056735, `pairPull` 0.00120 where it gives 0.00118).
+- Missing: the model's `atan(y, x)` worked as the compiler writes it, its quadrants too, read off the card as
+  its sine was; a check that owes `lab.mjs mirrors <rows>` to a change of a row's text, which no line of
+  "Checking a change" does; then the five rows repaired or given `waits`, the pair's package to say.
+- Where: `scripts/mirrors/glsl_run.mjs` (`atan` of its functions; the habit, in its header), `pairTurn` of
+  `src/lib/step_pair.ts`, the five rows of `scripts/mirrors/rows.mjs`.
+
 ### The laws' run still takes four and a half minutes (2026-12-11)
 - Wanted / got: `pnpm test` in a minute or two; from 1 239 s in one process it came to 270 s in three, 769 s of
   the processor: 281 s of them one law's five scenes on the step's model (its scene round a pair 125 s alone),
