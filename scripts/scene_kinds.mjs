@@ -45,7 +45,7 @@ const LAWS = {
   ],
   'the picture of matter: a particle\'s stroke, the lines': ['step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
-    'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
+    'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
     'composite_bodies.ts'
   ],
   'space and light on the sheet': [

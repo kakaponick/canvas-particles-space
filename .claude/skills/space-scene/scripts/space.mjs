@@ -24,9 +24,9 @@
 // It draws the dist/ the checkout last built and says nothing of when: `pnpm build` before the first still
 // of a change, and a still that disagrees with a law of `pnpm test` is drawn again from a fresh build before
 // anything else is suspected. To draw the build before a change while the change is built, copy dist/ aside
-// first and name the copy with SPACE_DIST=<folder>. check and describe open the page too, so they wait in the
-// machine's turn behind any measurement: plan.mjs answers a check from Node, and a slider's range is read in
-// src/lib/simulation_specs.ts.
+// first and name the copy with SPACE_DIST=<folder>. check, describe and guide open the page too, so they wait in
+// the machine's turn behind any measurement (a still's film needs no guide: the skill's tracer is its shape):
+// plan.mjs answers a check from Node, and a slider's range is read in src/lib/simulation_specs.ts.
 //
 // A preview and a still are JPEG at 0.9 and a render H.264, which smooth away what lies under about two 8-bit
 // levels: a dither or a faint grain is judged in a frame of the render (`ffmpeg -ss <second> -i film.mp4

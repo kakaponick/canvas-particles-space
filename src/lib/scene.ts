@@ -46,8 +46,10 @@ import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kic
 import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
+import { CRITICAL_IMPACT, LAST_ORBIT, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, holeTime, layHole, layLight, lightAcross, noReturn } from './units'
 import { lastOrbit } from './kerr_orbit'
+import { discHeatPeak, discSpin } from './disc_heat'
+import { discAxisOfSpin } from './disc_kerr'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
@@ -548,6 +550,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const spins = new Float64Array(6)
   // A direction worked out on the way: the pair's plane's after precession, the orbit laid on the sheet
   const turned = new Float64Array(3)
+  // The traced disc's axis in its spin's frame (discAxisOfSpin)
+  const discAxis = new Float64Array(3)
   // A point of the scene as the camera sees it: CSS pixels and its distance in front of the camera
   const seen = { x: 0, y: 0, depth: 1 }
 
@@ -636,6 +640,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discHeatScale: 1,
       discReach: 1,
       discTurn: new Float32Array(9),
+      discLast: LAST_ORBIT,
+      discPeak: discHeatPeak(LAST_ORBIT),
+      discSpin: 0,
       spin: 0,
       spinTilt: 0,
       spinAxis: 0,
@@ -1724,6 +1731,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the part along the swirl turns the way Orbital Force does
     settings.sheetLastOrbit = lastOrbit(spin * spinAlongSwirl * orbitSense, 1)
     settings.companionSheetLastOrbit = lastOrbit(companionSpin * secondAlongSwirl * orbitSense, 1)
+    // The hottest ring's flux of each, which a disc's heat is measured from (discHeatPeak in disc_heat.ts)
+    settings.heatPeak = discHeatPeak(settings.lastOrbit)
+    settings.companionHeatPeak = discHeatPeak(settings.companionLastOrbit)
+    settings.sheetHeatPeak = discHeatPeak(settings.sheetLastOrbit)
+    settings.companionSheetHeatPeak = discHeatPeak(settings.companionSheetLastOrbit)
     // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
     // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
     // there by the shortest turn, so a plane that does not tilt keeps its places
@@ -2575,6 +2587,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.discHeat = Math.max(state.flowTraceHeat, 0)
     composite.discKelvin = state.discKelvin
     composite.discHeatScale = heatScale(state.discKelvin, heatScratch)
+    // The disc's gas: its inner edge is the last stable orbit of the disc's tilt round the spin, its axis in the
+    // spin's frame (discAxisOfSpin), whose z is the cosine of that tilt; its heat Page and Thorne's at the
+    // equator's spin with that edge (disc_heat.ts)
+    if (composite.discShare > 0) {
+      const turn = composite.discTurn
+      discAxis[0] = turn[6]
+      discAxis[1] = turn[7]
+      discAxis[2] = turn[8]
+      discAxisOfSpin(discAxis, spinTilt, spinAxis, discAxis)
+      composite.discLast = spin > 0 ? lastOrbit(spin, discAxis[2]) : LAST_ORBIT
+      composite.discPeak = discHeatPeak(composite.discLast)
+      composite.discSpin = discSpin(composite.discLast)
+    }
     // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt

@@ -19,12 +19,12 @@ Gated:
 
 ## Matter in orbit is lit as a disc's gas
 
-With Orbit Heat above 0, matter born in orbit and a torn star's debris while the nearer hole holds them, and what lives on the sheet, take a thin disc's heat at their distance from the nearer hole (`discHeat`, in doublings of Disc Temperature, the traced disc's law of `disc_glsl.ts`): a black body, its fourth power in brightness (`heated`) and its colour Planck's at the heat seen, its heat times the shift of the well (`climbed`) and of Doppler (docs/scene/light.md, "One shift of light"). A stroke off the picture (`offPicture`) is dropped before any of this.
+With Orbit Heat above 0, matter born in orbit and a torn star's debris while the nearer hole holds them, and what lives on the sheet, take a thin disc's heat at their distance from the nearer hole (`discHeat`, in doublings of Disc Temperature, the traced disc's law of `disc_glsl.ts`): Novikov and Thorne's, black at the last stable orbit of the hole's spin along the swirl and none inside it, hottest at 9.55 M round no spin (`disc_heat.ts`, the hottest ring's flux worked out by the main thread when the orbit changes, `s_heatPeak`): a black body, its fourth power in brightness (`heated`) and its colour Planck's at the heat seen, its heat times the shift of the well (`climbed`) and of Doppler (docs/scene/light.md, "One shift of light"). A stroke off the picture (`offPicture`) is dropped before any of this.
 
 Changes with it:
 
 - A new thing that shifts a particle's light adds its doublings to the step's `did.shift`; one that heats it, to `did.heat`.
-- `discHeat` is one text, `DISC_HEAT_GLSL` of `disc_glsl.ts`, which the step and the traced disc both run; a law of `scripts/laws/heat.mjs` holds it, as each calls it, to the thin disc's T (`pnpm test`).
+- `discHeat` is one text, `DISC_HEAT_GLSL` of `disc_glsl.ts`, which the step and the traced disc both run; a law of `scripts/laws/heat.mjs` holds it, as each calls it, to `disc_heat.ts`, and that to Page and Thorne's integral (`pnpm test`).
 
 ## Matter in orbit is born at its age
 

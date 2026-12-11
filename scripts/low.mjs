@@ -8,7 +8,9 @@
 // process it starts are born below normal (Windows hands that class on to a child; elsewhere a child inherits
 // its parent's niceness), its output is this one's, and this one exits with its status: cmd's `start
 // /belownormal /wait` hands back its own, 0 when the check failed, and loses the quotes round a word.
-// `pnpm test` needs none of it: scripts/laws.mjs lowers itself.
+// `pnpm test` needs none of it: scripts/laws.mjs lowers itself. A run of your own is stopped by its PID or by a
+// path only it names (your worktree, your scratch folder), never by the command's words, which every agent's
+// run of the same tool shares.
 import os from 'node:os'
 import process from 'node:process'
 import { spawnSync } from 'node:child_process'

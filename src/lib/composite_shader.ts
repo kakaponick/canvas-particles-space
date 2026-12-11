@@ -15,7 +15,7 @@ import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
-import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { SHIFT_GLSL } from './shift_light'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
@@ -254,10 +254,8 @@ ${declareRows(FILM_ROWS)}
   const int STARS_PER_CELL = ${STARS_PER_CELL};
   const int STAR_RINGS = ${STAR_RINGS};
   // Nature's constants (units.ts), in Schwarzschild radii: the impact parameter of the photon sphere, under
-  // which a ray falls in, the photon sphere, the last stable orbit and the shadow's radius
+  // which a ray falls in, and the shadow's radius
   const float CRITICAL_IMPACT = ${CRITICAL_IMPACT};
-  const float PHOTON_SPHERE = ${PHOTON_SPHERE.toFixed(1)};
-  const float LAST_ORBIT = ${LAST_ORBIT.toFixed(1)};
   const float SHADOW_RADII = ${SHADOW_RADII};
   // Farthest a traced ray reads the scene, in focal lengths across the picture: a ray that comes from 90
   // degrees or more off the camera's axis has no place on it (cameraPoint in composite_lens.ts)

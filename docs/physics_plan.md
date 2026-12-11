@@ -64,7 +64,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E37 | From q = 4 to 6 the surrogate's share stands for what the spins in the plane add | | `companion.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
-| F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | | `step_stroke.ts`, `simulation_specs.ts` |
 | F20 | The orbiting stars and the flows drawn as strokes take the shift | | `orbiters.ts`, `line_shaders.ts` |

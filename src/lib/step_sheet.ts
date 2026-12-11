@@ -379,7 +379,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // inner edge is its last stable orbit there
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit), did.heat);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit, bySecond ? s_companionSheetHeatPeak : s_sheetHeatPeak), did.heat);
       did.hot = true;
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the

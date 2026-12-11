@@ -4,7 +4,8 @@
 // tabulated ones, and sRGB's matrix carries them to the screen's linear primaries. And one shift of light
 // (src/lib/shift_light.ts): the brightness every program gives a shifted light, and a black body seen shifted.
 // A thin disc's heat (discHeat, DISC_HEAT_GLSL of src/lib/disc_glsl.ts), the one text the traced disc and the
-// field's step both run, is held against the law it is written for, cut out of each shader and run in Node.
+// field's step both run: Novikov and Thorne's disc, its closed form held against Page and Thorne's integral,
+// and the text cut out of each shader and run in Node against disc_heat.ts.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf } from './stand_in.mjs'
@@ -151,22 +152,89 @@ export default function heat ({ law }, m) {
     t.within('the luminance of gas at the hottest ring, unshifted', lightLuma(heatColor(hottest, scratch)) * scale, 1, 1e-12)
   })
 
-  law('A thin disc\'s heat, one text for the traced disc and the field\'s step, is T ~ r^(-3/4) (1 - sqrt(r_in / r))^(1/4) in doublings of its hottest, at 49/36 of the inner edge, and that hottest inside it', t => {
+  // Novikov and Thorne's disc (disc_heat.ts): Page and Thorne's flux in closed form (their eq. 15n) against the
+  // integral it is worked from (eq. 15a), f = -Omega' / (E - Omega L)^2 times the integral from the last stable
+  // orbit of (E - Omega L) L' dr, F ~ f / r, over Kerr's circular orbits in the equator (Bardeen, Press and
+  // Teukolsky 1972), in M, its rates by differences and its integral by Simpson's rule
+  const { discFlux, discHeat: heatOf, discHeatPeak, discSpin } = m.disc_heat
+  const { lastOrbit } = m.kerr_orbit
+  const circle = (r, a) => {
+    const x = Math.sqrt(r)
+    const free = Math.sqrt(r * x - 3 * x + 2 * a)
+    const root = Math.pow(r, 0.75)
+    return { omega: 1 / (r * x + a), energy: (r * x - 2 * x + a) / (root * free), turn: (r * r - 2 * a * x + a * a) / (root * free) }
+  }
+  const rate = (r, a, key) => (circle(r * (1 + 1e-6), a)[key] - circle(r * (1 - 1e-6), a)[key]) / (2e-6 * r)
+  const kept = (r, a) => {
+    const c = circle(r, a)
+    return (c.energy - c.omega * c.turn) * rate(r, a, 'turn')
+  }
+  const integralFlux = (r, a, edge) => {
+    if (r <= edge) return 0
+    const steps = 4000
+    const h = (r - edge) / steps
+    let sum = kept(edge, a) + kept(r, a)
+    for (let k = 1; k < steps; k++) sum += (k % 2 === 1 ? 4 : 2) * kept(edge + k * h, a)
+    const c = circle(r, a)
+    return -rate(r, a, 'omega') / (c.energy - c.omega * c.turn) ** 2 * sum * h / 3 / r
+  }
+  // The top of a flux between the edge and four times it, by golden sections
+  const top = (flux, edge) => {
+    const gold = 0.5 * (Math.sqrt(5) - 1)
+    let low = edge
+    let high = 4 * edge
+    while (high - low > 1e-7 * edge) {
+      const left = high - gold * (high - low)
+      const right = low + gold * (high - low)
+      if (flux(left) < flux(right)) low = left
+      else high = right
+    }
+    return 0.5 * (low + high)
+  }
+  law('A thin disc\'s heat is Novikov and Thorne\'s: Page and Thorne\'s flux in closed form is their integral within 1e-5 of its top at spins 0, 0.5, 0.9 and 0.998 with the disc and 0.9 against it, 0 at the last stable orbit, at its most where the integral has it within 1% (9.55 M round no spin)', t => {
+    for (const [spin, sense] of [[0, 1], [0.5, 1], [0.9, 1], [0.998, 1], [0.9, -1]]) {
+      const last = lastOrbit(spin, sense)
+      const edge = 2 * last
+      const a = discSpin(last)
+      t.near(`the equator's spin with the inner edge of spin ${spin} going ${sense > 0 ? 'with' : 'against'} it`, a, spin * sense, 1e-9)
+      const closed = r => discFlux(Math.sqrt(r), a, Math.sqrt(edge))
+      const integral = r => integralFlux(r, a, edge)
+      const closedTop = top(closed, edge)
+      const integralTop = top(integral, edge)
+      t.within(`where the flux is at its most, spin ${spin * sense}, in M`, closedTop, integralTop, 0.01)
+      if (spin === 0) t.within('where it is at its most round no spin, in M', closedTop, 9.55, 0.01)
+      t.is(`the closed form's flux at the last stable orbit, spin ${spin * sense}`, closed(edge), 0)
+      // Gas let go at the edge passes no torque on, so the flux starts from 0 as (r - r_in)^2: a ten-thousandth
+      // of the edge's radius out it is the integral's within a ten-millionth of its top
+      t.near(`a ten-thousandth of the edge's radius out, as a share of its top, spin ${spin * sense}`, closed(edge * 1.0001) / closed(closedTop), integral(edge * 1.0001) / integral(integralTop), 1e-7)
+      const peakClosed = closed(closedTop)
+      const peakIntegral = integral(integralTop)
+      for (const share of [1.001, 1.01, 1.1, 1.36, 2, 4, 10, 40]) {
+        const r = share * edge
+        t.near(`the flux at ${share} of the edge as a share of its top, spin ${spin * sense}`, closed(r) / peakClosed, integral(r) / peakIntegral, 1e-5)
+      }
+    }
+  })
+
+  law('A disc\'s heat, one text for the traced disc and the field\'s step, is the fourth root of that flux in doublings of its hottest ring, the coldest the floor, as disc_heat.ts gives it', t => {
     // The one text of discHeat (DISC_HEAT_GLSL), cut out of each shader that carries it and called as its caller
-    // calls it: the traced disc with a distance in Schwarzschild radii and its last stable orbit, the step with a
-    // distance beside a shadow's radius in pixels and the disc's inner edge, round a spin nearer than 3
-    const composite = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discHeat', ['SHADOW_RADII', 'LAST_ORBIT']).text)
+    // calls it: the traced disc with a distance in Schwarzschild radii, the step with a distance beside a
+    // shadow's radius in pixels, each with the disc's inner edge and its hottest flux
+    const composite = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discHeat', ['SHADOW_RADII']).text)
     const step = readGlsl(cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'discHeat').text)
-    const { SHADOW_RADII, LAST_ORBIT } = m.units
-    const shape = x => Math.pow(x, -0.75) * Math.pow(1 - 1 / Math.sqrt(x), 0.25)
-    const doublings = (r, last) => Math.log2(shape(Math.max(r / last, 49 / 36)) / shape(49 / 36))
-    // The hottest is written to five figures, 0.48787 of the law's scale: what that rounding leaves, in doublings
-    const FIGURES = 2e-5
-    for (const r of [1.2, 3, 4.0833, 4.5, 6, 10, 30, 100, 1000]) {
-      t.near(`the traced disc's at ${r} r_s`, composite({ r }, '', ['discHeat(r, SHADOW_RADII, LAST_ORBIT)'])[0], doublings(r, LAST_ORBIT), FIGURES)
-      for (const last of [LAST_ORBIT, 1.2]) {
+    const { SHADOW_RADII } = m.units
+    const { DISC_COLD } = m.disc_heat
+    for (const last of [3, lastOrbit(0.9, 1), lastOrbit(0.998, 1), lastOrbit(0.9, -1)]) {
+      const peak = discHeatPeak(last)
+      const x0 = Math.sqrt(2 * last)
+      const a = discSpin(last)
+      const hottest = top(r => discFlux(Math.sqrt(r), a, x0), 2 * last)
+      t.near(`the hottest ring's heat, the inner edge ${last.toFixed(4)} r_s out`, heatOf(hottest / 2, last, peak), 0, 1e-9)
+      for (const r of [0.5 * last, 0.999 * last, 1.01 * last, 1.2 * last, 2 * last, 10, 100, 1000]) {
+        const law = r <= last ? DISC_COLD : Math.max(0.25 * Math.log2(discFlux(Math.sqrt(2 * r), a, x0) / discFlux(Math.sqrt(hottest), a, x0)), DISC_COLD)
+        t.near(`the traced disc's at ${r.toFixed(3)} r_s, the inner edge ${last.toFixed(4)} out`, composite({ r, last, peak }, '', ['discHeat(r, SHADOW_RADII, last, peak)'])[0], law, 1e-6)
         const shadow = 36
-        t.near(`the step's at ${r} r_s, the inner edge ${last} r_s out`, step({ dist: r * shadow / SHADOW_RADII, shadow, last }, '', ['discHeat(dist, shadow, last)'])[0], doublings(r, last), FIGURES)
+        t.near(`the step's at ${r.toFixed(3)} r_s`, step({ dist: r * shadow / SHADOW_RADII, shadow, last, peak }, '', ['discHeat(dist, shadow, last, peak)'])[0], law, 1e-6)
       }
     }
   })

@@ -18,27 +18,6 @@ Sources: light 2.9.
 - **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
   GM / c³ within 10%, in the scene's own light (`world.light`).
 
-### F7. A disc's heat is Novikov and Thorne's, with the spin's inner edge
-
-Sources: light 2.7, 2.8; step 2.8.
-
-- **Now.** `discHeat` (one text, `DISC_HEAT_GLSL`): T goes as r^(-3/4) (1 - sqrt(r_in / r))^(1/4), Newton's thin
-  disc, with r_in the spin's last orbit in the step (`s_lastOrbit`) and 3 r_s at any spin in the traced disc
-  (`LAST_ORBIT`), and the heat held at its most inside 49/36 of r_in, where a real disc goes dark; a law of
-  `scripts/laws/heat.mjs` holds that form. The traced disc follows Schwarzschild's ray (`discRadii`) even when
-  the sky is traced through Kerr, shifts its light as a circular orbit's seen from far away, and keeps the orbit
-  a circle inside the last stable one (`DISC_CLOSEST_ORBIT`).
-- **Law.** Page and Thorne 1974: the flux of a thin disc round a Kerr hole in closed form, zero at the last
-  stable orbit, at its most near 9.5 GM / c² for no spin (check the number in the paper). Inside that orbit
-  the gas falls with the energy and angular momentum it had there.
-- **Target.** `discHeat(r, a)` read from a row of numbers the main thread works out when the spin changes, as
-  `updateShadowShape` does its outline, in the one text both callers run (`DISC_HEAT_GLSL`), whose law in
-  `heat.mjs` it replaces. Inside the last orbit the plunge's velocity for the shift. The disc's crossings by the
-  Kerr ray in the composite's `TRACED_DISC` program, its pass measured. The disc's tilt takes the spin's last
-  orbit (`lastOrbit` in `kerr_orbit.ts`, `s_lastOrbit`).
-- **Done when.** A law: the table's flux is 0 at the last stable orbit and at its most where the paper has it,
-  within 1%, at spins 0, 0.5 and 0.9; on a still at spin 0.9 the disc's inner edge is at 1.16 r_s.
-
 ### F9. Light round a ringing horizon is bent at its own distance
 
 Sources: shadow ringing to first order round a hole without spin (arXiv 2509.24479); `ring_modes.ts`, and the

@@ -166,7 +166,9 @@ export interface CompositeSettings {
   // doubling of the shift turns, the power of a thin disc's heat (0: none, the flows' own colours), the heat
   // of its hottest ring, kelvin, and what its black body's colour is multiplied by (heatScale), its map's
   // reach in black hole radii, and the equator's two directions and the axis the disc turns about
-  // (anticlockwise seen from its tip) as the camera sees them, row by row
+  // (anticlockwise seen from its tip) as the camera sees them, row by row; its gas's inner edge, the last
+  // stable orbit of its tilt round the spin, in Schwarzschild radii, log2 of its hottest ring's flux and the
+  // spin of the equator's disc with that edge (disc_heat.ts)
   discShare: number
   discHide: number
   discDoppler: number
@@ -176,6 +178,9 @@ export interface CompositeSettings {
   discHeatScale: number
   discReach: number
   discTurn: Float32Array
+  discLast: number
+  discPeak: number
+  discSpin: number
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
   // of the axis on the screen from up, radians; the outline of its shadow (kerr_shadow.ts)
   spin: number
@@ -2355,6 +2360,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'mapScale', 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
       put4(gl, u.discLook, 'tint', settings.discTint, 'heat', settings.discHeat, 'kelvin', settings.discKelvin, 'scale', settings.discHeatScale)
+      put4(gl, u.discOrbit, 'last', settings.discLast, 'peak', settings.discPeak, 'spin', settings.discSpin, '', 0)
       const turn = settings.discTurn
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])

@@ -51,7 +51,7 @@ const STEP_KEYS = [
   'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint', 'discKelvin',
   'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius', 'burstIndex', 'burstBodyVX', 'burstBodyVY',
   'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'sheetLastOrbit',
-  'companionSheetLastOrbit'
+  'companionSheetLastOrbit', 'heatPeak', 'companionHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'
 ] as const satisfies readonly (keyof StepSettings)[]
 const DERIVED_KEYS = [
   'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight'

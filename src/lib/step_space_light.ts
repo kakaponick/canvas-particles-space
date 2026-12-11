@@ -69,7 +69,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
       float holder = cooler ? secondRadius : heavy;
       if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst)) {
-        shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit), did.heat);
+        shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit, cooler ? s_companionHeatPeak : s_heatPeak), did.heat);
         did.hot = true;
       }
     }

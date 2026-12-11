@@ -23,7 +23,7 @@
 // as 1 less something near 1 here: it is gap / (u3 - u1) for a ray that turns, and n^2 / (2 A (A + m - u1))
 // for one that does not, both small by themselves as the ray nears the photon sphere.
 import { carlsonRF } from './lens_trace'
-import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
+import { CRITICAL_IMPACT } from './units'
 
 // How many crossings a ray is followed through: the disc's direct picture, the one of light that went
 // round under the hole, and the first of the thin rings
@@ -38,9 +38,6 @@ export const DISC_MEANS = 6
 // cover on the screen seen nearly edge on, so its fill is the disc's price: 2048 was four times it, 2.2 ms
 // a frame more at 1920x1080 for a disc of 30 000 particles, for streaks a little sharper
 export const DISC_MAP_SIZE = 1024
-// The nearest a disc's matter has a circular orbit for its colour and its shift, Schwarzschild radii: just
-// outside the photon sphere, where the orbit's speed reaches that of light
-export const DISC_CLOSEST_ORBIT = 1.55
 
 // The chain of means for a parameter of this complement: the a's and the square roots of the b's it took,
 // and its last mean; K = PI / (2 end)
@@ -195,12 +192,41 @@ export function discCrossings (slope: number, u: number, across: number, ahead: 
 }
 
 /**
- * The shift of light from matter on a circular orbit r Schwarzschild radii from the hole, received far away:
- * g = sqrt(1 - 1.5 / r) / (1 - Omega L), Omega = sqrt(0.5 / r^3) the orbit's rate as seen from afar and L the
- * photon's angular momentum about the orbit's axis, in units of its energy; above 1 bluer and brighter.
- * Inside DISC_CLOSEST_ORBIT the orbit is taken there
+ * Whether the light that crosses the equator `phi` radians round from the camera climbs out of the hole on its
+ * way there (1) or falls toward it (-1): the ray followed back from the camera is then falling in, or climbing
+ * out. A ray that turns falls before its closest approach and climbs after it; one that does not keeps its way
  */
-export function discShift (r: number, angularMomentum: number) {
-  const radius = Math.max(r, DISC_CLOSEST_ORBIT)
-  return Math.sqrt(1 - PHOTON_SPHERE / radius) / (1 - Math.sqrt(0.5 / (radius * radius * radius)) * angularMomentum)
+export function discRising (ray: DiscRay, phi: number) {
+  if (ray.turns) return phi < ray.start ? 1 : -1
+  return ray.inward ? 1 : -1
+}
+
+/**
+ * The shift g of light from a disc's gas `r` M from the hole, received far away, above 1 bluer and brighter,
+ * for a photon whose angular momentum about the orbit's axis is `ell` and whose p_r is `pr` (per unit of its
+ * energy at infinity, + climbing out), round the equator's spin `a` along that axis whose last stable orbit is
+ * at x0^2 M (disc_heat.ts, discSpin). Outside it the gas is on a circular orbit, g = r^(3/4) sqrt(r^(3/2) - 3
+ * r^(1/2) + 2 a) / (r^(3/2) + a - ell) (Cunningham 1975); inside it the gas plunges with the energy E and angular
+ * momentum L of that last orbit, and g = 1 / (u^t - p_r u^r - ell u^phi), its u^t, u^phi and u^r Kerr's for E and
+ * L in the equator (Bardeen, Press and Teukolsky 1972). The two meet at the last orbit, where u^r is 0. 0 where
+ * Delta is: the gas there sends nothing out
+ */
+export function discShift (r: number, ell: number, pr: number, a: number, x0: number) {
+  const x = Math.sqrt(r)
+  if (x >= x0) return x * Math.sqrt(x * (x * x * x - 3 * x + 2 * a)) / (x * x * x + a - ell)
+  const scale = x0 * Math.sqrt(x0 * (x0 * x0 * x0 - 3 * x0 + 2 * a))
+  const energy = (x0 * x0 * x0 - 2 * x0 + a) / scale
+  const turn = (x0 * x0 * x0 * x0 - 2 * a * x0 + a * a) / scale
+  // Delta as (r - r+)(r - r-), which keeps its digits beside the horizon
+  const outer = 1 + Math.sqrt(1 - a * a)
+  const delta = (r - outer) * (r - a * a / outer)
+  if (delta <= 0) return 0
+  const time = ((r * r + a * a + 2 * a * a / r) * energy - 2 * a * turn / r) / delta
+  const around = ((1 - 2 / r) * turn + 2 * a * energy / r) / delta
+  // R(r) of the plunge, [E (r^2 + a^2) - a L]^2 - Delta [r^2 + (L - a E)^2], is r (1 - E^2)(r_ms - r)^3: a
+  // triple root at the last orbit, where R, its rate and its curvature are 0, and 1 - E^2 = 2 / (3 r_ms) there.
+  // Written so, it is no difference of two large numbers beside the last orbit
+  const edge = x0 * x0
+  const fall = -Math.sqrt(Math.max(r * 2 / (3 * edge) * (edge - r) ** 3, 0)) / (r * r)
+  return Math.max(1 / (time - pr * fall - ell * around), 0)
 }

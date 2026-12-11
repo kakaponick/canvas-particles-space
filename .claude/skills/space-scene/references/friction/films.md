@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### The film's guide waited in the machine's turn (2026-12-11)
+- Wanted / got: the shape of a one-still film for F7's stills; `space.mjs guide` printed nothing for two
+  minutes, behind another agent's check, though the guide is a text; the shape was read off the skill's
+  tracer instead (SKILL.md, "The tracer").
+- Cause: `guide` goes through the space server and its Chrome, and so waited behind the turn as `check` does.
+- Missing: `space.mjs guide` printing FILM_GUIDE from Node with no page.
+- Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: a still's film is the skill's
+  tracer, `{ "duration": 2, "size": "1080p", "warmup": 2, "preset": "<name>", "settings": { ... } }`).
+
 ### A check that draws nothing waited ten minutes for the turn, and a reel made with the browser forbidden (2026-12-08)
 - Wanted / got: `space.mjs check` and `describe` of a lab film stood ten minutes behind a measurement holding
   the turn alone. With the browser forbidden (the operator, 2026-11-29), `describe`, a reel's plan

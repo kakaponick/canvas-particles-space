@@ -267,6 +267,13 @@ alternated): the default scene 370.2 and 332.1 (master 337.4 and 342.4), the Tra
 (559.4 and 560.0), a second hole of Size 0.7, 381.5 and 327.6 (342.1 and 338.2), each within the card's noise.
 On 11.12.2026 (B6 on `8248b81e`, the traced disc's heat in the step's text), two runs each, alternated: the default
 scene 318 to 329 (master 318 to 336), the Traced Disc preset at Disc Heat 1 575 to 583 (571 to 575), within the noise.
+On 11.12.2026 (F7 on `d240c395`, `--rate 60`, two runs each, alternated): the Traced Disc preset at Disc Heat 1,
+Novikov and Thorne's heat, 596.2 and 603.6 (master 576.0; its first, cold run 1 395.2); the same at Spin 0.9 with
+the disc in the spin's equator, the disc on Kerr's ray (`discKerr`, 32 steps of four rates a pixel of the disc),
+2 142.2 and 2 179.4 where master's Schwarzschild ray there read 1 231.5 and 1 256.9: **0.92 ms of a frame for the
+disc's own rays round a spin**; the step with Orbit Heat 1 129.6 and 129.7 (132.5 and 129.9). The variant with
+the traced disc compiles cold in 25.0 s, the composite in 8.7 s (`lab.mjs shaders`), built the first time the disc
+is traced.
 On 11.12.2026 (F16 on `b8df2787`, `--rate 60`, two runs each, alternated): a blast's light out round a pair of Size
 0.7 that turns (`ECHO_MOVING`) 6 976 and 7 597, where master's still pair read 1 470 and 1 683; with spins 0.9 and
 0.7 (`"blackHoleSpin":0.9,"companionOwnSpin":0.7`) 13 580 and 13 590 (2 142 and 2 165); held still, the main hole at

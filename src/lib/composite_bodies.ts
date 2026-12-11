@@ -22,7 +22,11 @@ export const DISC_ROWS = {
   // The disc's look: the share of the flows' colour a doubling of the shift turns, the power of a thin disc's
   // heat its light takes (0: none, the flows' own colours), the heat of its hottest ring, kelvin, and what its
   // black body's colour is multiplied by (heatScale in shift_light.ts)
-  discLook: ['tint', 'heat', 'kelvin', 'scale']
+  discLook: ['tint', 'heat', 'kelvin', 'scale'],
+  // The disc's gas: its inner edge, the last stable orbit of the disc's tilt round the spin, in Schwarzschild
+  // radii; log2 of its hottest ring's flux (discHeatPeak in disc_heat.ts); the spin of the equator's disc with
+  // that edge, a / M along the axis the gas turns about (discSpin)
+  discOrbit: ['last', 'peak', 'spin', '']
 } as const satisfies UniformRows
 
 // The bodies' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -221,67 +225,114 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
 export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
-  // Where the ray crosses the equator (disc_glsl.ts): discRadii(slope, u, phi0, out b, out there)
+  // Where the ray crosses the equator (disc_glsl.ts): discRadii(slope, u, phi0, out b, out there, out rising)
+  // round a hole that does not spin, discKerr round one that does
   ${DISC_GLSL}
 
   // The traced disc seen through a pixel "offset" from the hole, "dist" from it in the lens's measure: the
-  // ray the Ray Traced lens follows for the pixel crosses the equator at most DISC_CROSSINGS times, and at
-  // each the map of the flows that lie there (u_discMap) is read, nearest the camera first, each crossing
+  // ray the Ray Traced lens follows for the pixel crosses the disc's plane at most DISC_CROSSINGS times, and
+  // at each the map of the flows that lie there (u_discMap) is read, nearest the camera first, each crossing
   // hiding what lies behind it by its own coverage times u_disc_hide. Returns the light the disc sends, to be
   // added, and in w the share of what lies behind it that comes through.
-  // The lens's camera looks at the hole: hole to camera is -ahead, and the ray's plane is spanned by that and
-  // the pixel's direction on the screen. The matter turns on a circular orbit at nature's speed about
-  // u_discAxis, and its light is shifted by g (discShift) raised to the Doppler multiple, brighter as
-  // shiftLight gives (g^Beaming). With Disc Heat the gas is a black body at the heat a thin disc has there
-  // (discHeat, to the power u_discLook_heat), seen at that heat times g; without, the flows' own colours turn
-  // toward the ring's approaching and receding colours by u_discLook_tint for each doubling of g
+  // The lens's camera looks at the hole: hole to camera is -ahead. Round a hole that does not spin the ray's
+  // plane is spanned by that and the pixel's direction on the screen, and the crossings are in closed form
+  // (discRadii); round one that spins the ray is followed as the lens's own (discKerr), in the frame of its
+  // spin, u_spin. The gas turns about u_discAxis on a circular orbit outside its last stable one and plunges
+  // inside it (discShift, round the equator's spin with the disc's inner edge, u_discOrbit), and its light is
+  // shifted by that g raised to the Doppler multiple, brighter as shiftLight gives (g^Beaming). With Disc Heat
+  // the gas is a black body at the heat Novikov and Thorne's disc has there (discHeat, to the power
+  // u_discLook_heat), seen at that heat times g; without, the flows' own colours turn toward the ring's
+  // approaching and receding colours by u_discLook_tint for each doubling of g
   vec4 discLight (vec2 offset, float dist) {
     // The pixel's angle from the hole is atan(dist / F) through the scene's camera; the crossings take its
     // half angle's tangent
     float seen = dist / u_trace_scale;
     float slope = seen / (1.0 + sqrt(1.0 + seen * seen));
-    // A ray never comes nearer the hole than its impact parameter less one Schwarzschild radius, so one that
-    // passes the map's reach by more than that crosses nothing on it. Its neighbours that do read the map
-    // read it at its edge, where nothing is
+    // A ray never comes nearer the hole than its impact parameter less one Schwarzschild radius, and half a
+    // radius more round a spinning hole, whose drag moves a ray that much at most; so one that passes the
+    // map's reach by more than that crosses nothing on it. Its neighbours that do read the map read it at its
+    // edge, where nothing is
     float aim = seen / (sqrt(1.0 + seen * seen) * u_trace_camera * sqrt(1.0 - u_trace_camera));
-    if (aim > 0.5 / u_disc_mapScale + 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
+    if (aim > 0.5 / u_disc_mapScale + 1.0 + 0.5 * u_spin_a) return vec4(0.0, 0.0, 0.0, 1.0);
     vec2 across = offset / max(length(offset), 0.0001);
-    // Where the plane is crossed: cos(phi) toward + sin(phi) side = 0, first in (0, pi]
-    vec2 first = vec2(dot(across, u_discAxis.xy), u_discAxis.z);
-    first = vec2(-first.x, -first.y);
-    if (first.y < 0.0) first = -first;
-    float phi0 = atan(first.y, first.x);
-    if (phi0 <= 0.0) {
-      phi0 += PI;
-      first = -first;
-    }
-    first /= max(length(first), 0.000001);
-    float b;
+    // Each crossing's place in the camera's right, down and ahead, in Schwarzschild radii, and its radius,
+    // the photon's angular momentum about the disc's axis and its p_r there, in M
+    vec3 at0;
+    vec3 at1;
+    vec3 at2;
+    vec3 radii;
     vec3 there;
-    vec3 radii = discRadii(slope, u_trace_camera, phi0, b, there);
-    // The photon's angular momentum about the axis the matter turns about
-    float spin = -b * (across.y * u_discAxis.x - across.x * u_discAxis.y);
+    vec3 momentum;
+    vec3 climb;
+    if (u_spin_a > 0.0) {
+      // The pixel as the lens takes it (composite_lens.ts), and the disc's axis in the frame of the spin:
+      // x toward the camera's meridian, y the way the hole turns there, z along the spin (discAxisOfSpin)
+      vec2 psi = vec2(seen, 1.0) / sqrt(1.0 + seen * seen);
+      vec2 side = vec2(across.x, -across.y);
+      vec2 axis = vec2(cos(u_spin_turn), sin(u_spin_turn));
+      vec2 chi = vec2(side.y * axis.x - side.x * axis.y, side.x * axis.x + side.y * axis.y);
+      float right = axis.x * u_discAxis.x - axis.y * u_discAxis.y;
+      float up = -axis.y * u_discAxis.x - axis.x * u_discAxis.y;
+      vec3 normal = vec3(-u_spin_cos * up - u_spin_sin * u_discAxis.z, right, u_spin_sin * up - u_spin_cos * u_discAxis.z);
+      vec3 place0;
+      vec3 place1;
+      vec3 place2;
+      discKerr(psi, chi, vec4(u_spin_a, u_spin_cos, u_spin_sin, u_trace_camera), normal, radii, there, place0, place1, place2, momentum, climb);
+      // Each place to the lens's right, up and forward, then to the screen's right and down, its radius in
+      // Schwarzschild radii
+      vec3 lens0 = vec3(place0.y, u_spin_sin * place0.z - u_spin_cos * place0.x, -(u_spin_sin * place0.x + u_spin_cos * place0.z));
+      vec3 lens1 = vec3(place1.y, u_spin_sin * place1.z - u_spin_cos * place1.x, -(u_spin_sin * place1.x + u_spin_cos * place1.z));
+      vec3 lens2 = vec3(place2.y, u_spin_sin * place2.z - u_spin_cos * place2.x, -(u_spin_sin * place2.x + u_spin_cos * place2.z));
+      at0 = 0.5 * radii.x * vec3(lens0.x * axis.x - lens0.y * axis.y, -(lens0.x * axis.y + lens0.y * axis.x), lens0.z);
+      at1 = 0.5 * radii.y * vec3(lens1.x * axis.x - lens1.y * axis.y, -(lens1.x * axis.y + lens1.y * axis.x), lens1.z);
+      at2 = 0.5 * radii.z * vec3(lens2.x * axis.x - lens2.y * axis.y, -(lens2.x * axis.y + lens2.y * axis.x), lens2.z);
+    } else {
+      // Where the plane is crossed: cos(phi) toward + sin(phi) side = 0, first in (0, pi]
+      vec2 first = vec2(dot(across, u_discAxis.xy), u_discAxis.z);
+      first = vec2(-first.x, -first.y);
+      if (first.y < 0.0) first = -first;
+      float phi0 = atan(first.y, first.x);
+      if (phi0 <= 0.0) {
+        phi0 += PI;
+        first = -first;
+      }
+      first /= max(length(first), 0.000001);
+      float b;
+      vec3 rising;
+      vec3 rs = discRadii(slope, u_trace_camera, phi0, b, there, rising);
+      // Each crossing a half turn past the one before, on the other side of the hole
+      vec3 toward = vec3(first.y * across, -first.x);
+      at0 = rs.x * toward;
+      at1 = -rs.y * toward;
+      at2 = rs.z * toward;
+      // In M: the photon's angular momentum about the axis the matter turns about, and p_r = sqrt(R) / Delta
+      // as it travels forward, + where it climbs out
+      radii = 2.0 * rs;
+      momentum = vec3(-2.0 * b * (across.y * u_discAxis.x - across.x * u_discAxis.y));
+      vec3 v = 1.0 / max(radii, vec3(1e-6));
+      float b2 = 4.0 * b * b;
+      climb = rising * sqrt(max(1.0 - b2 * v * v + 2.0 * b2 * v * v * v, 0.0)) / max(1.0 - 2.0 * v, vec3(1e-4));
+    }
     vec3 light = vec3(0.0);
     float through = 1.0;
+    float x0 = sqrt(2.0 * u_discOrbit_last);
     for (int i = 0; i < DISC_CROSSINGS; i++) {
-      float r = radii[i];
-      float side = mod(float(i), 2.0) < 0.5 ? 1.0 : -1.0;
-      // The crossing in the camera's right, down and ahead, and in the equator's own two directions. The map
-      // is read by every pixel, where the ray is no longer there too, and what it holds counts only where
-      // it is and inside the map
-      vec3 at = r * side * vec3(first.y * across, -first.x);
+      // The map is read by every pixel, where the ray is no longer there too, and what it holds counts only
+      // where it is and inside the map
+      vec3 at = i == 0 ? at0 : (i == 1 ? at1 : at2);
       vec2 onMap = 0.5 + vec2(dot(at, u_discX), dot(at, u_discY)) * u_disc_mapScale;
       vec4 matter = texture2D(u_discMap, onMap);
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
+        float r = radii[i];
         // The doublings of g there
-        float shift = u_disc_doppler * log2(discShift(r, spin));
+        float shift = u_disc_doppler * log2(max(discShift(r, momentum[i], climb[i], u_discOrbit_spin, x0), 1e-12));
         // The map holds the screen's numbers, which the composite adds the disc in
         if (u_discLook_heat > 0.0) {
           // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the
           // fourth power of its heat and g^Beaming, seen at its heat times g (heatColor): at the hottest ring,
           // unshifted, as bright to the eye as the flows' own light there. Worked out in light, then made the
           // screen's numbers
-          float heat = u_discLook_heat * discHeat(r, SHADOW_RADII, LAST_ORBIT);
+          float heat = u_discLook_heat * discHeat(0.5 * r, SHADOW_RADII, u_discOrbit_last, u_discOrbit_peak);
           vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
           float flows = dot(pow(matter.rgb, vec3(SCREEN_GAMMA)), LUMA);
           light += through * pow(hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam)), vec3(1.0 / SCREEN_GAMMA)) * u_disc_share;
@@ -294,6 +345,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     return vec4(light, through);
   }
 #endif`
+
 
 export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset from its hole and dist from it in the shadow's own measure,
   // seen at scale pixels of tan(angle) from the hole about an axis turned axisTurn on the screen: psi

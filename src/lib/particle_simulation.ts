@@ -2,6 +2,7 @@
 // graphics card (field_step.ts, field_feedback.ts): this file makes a particle when the field grows and
 // holds what the step's shader is told.
 import type { ParticleColor } from '../store/particle_store'
+import { discHeatPeak } from './disc_heat'
 import type { RingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
@@ -186,6 +187,12 @@ export interface StepSettings {
   // stepSheet in step_sheet.ts), 3 with none
   sheetLastOrbit: number
   companionSheetLastOrbit: number
+  // log2 of the hottest ring's flux of a disc whose inner edge is each of those four, which its heat is
+  // measured from (discHeatPeak in disc_heat.ts)
+  heatPeak: number
+  companionHeatPeak: number
+  sheetHeatPeak: number
+  companionSheetHeatPeak: number
   // 1 while what falls into it lights its own ring, which needs the ring fed (`ringEnergy`) too
   companionFed: number
   // Collects the light of matter falling in or skimming past; null leaves the photon ring unfed
@@ -1198,6 +1205,10 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionLastOrbit: 3,
     sheetLastOrbit: 3,
     companionSheetLastOrbit: 3,
+    heatPeak: discHeatPeak(3),
+    companionHeatPeak: discHeatPeak(3),
+    sheetHeatPeak: discHeatPeak(3),
+    companionSheetHeatPeak: discHeatPeak(3),
     companionFed: 0,
     ringEnergy,
     ringCaptureEnergy: 0.9,

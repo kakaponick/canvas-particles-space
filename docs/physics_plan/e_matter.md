@@ -14,7 +14,7 @@ Sources: step 2.9, 2.10.
 - **Law.** A disc's viscosity is a torque between rings: the sum of L holds, the inner gas falls, the outer
   takes the momentum away, and the heat is what the shear dissipates.
 - **Target.** Collisions is the disc's viscosity and stands above 0 by default; Viscosity is named a drag
-  with `real: 0`. `discHeat` stays as what a steady thin disc radiates (F7 gives it its true form), and its
+  with `real: 0`. `discHeat` stays as what a steady thin disc radiates (Novikov and Thorne's), and its
   section of `docs/scene/` says it is that law and not a measure of the gas.
 - **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum holds
   within 0.1% over 3 000 steps.

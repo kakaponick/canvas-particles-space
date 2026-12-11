@@ -124,7 +124,11 @@ export function mirrorRows (m) {
     'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, -s2 / (s1 + s2), before, v1, w1, j1); ' +
     'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, s1 / (s1 + s2), before, v2, w2, j2);'
 
-  const { DISC_CROSSINGS, discRadius, discRay } = m.disc_trace
+  const { DISC_CROSSINGS, discRadius, discRay, discRising, discShift } = m.disc_trace
+  const { DISC_KERR_CROSSINGS, DISC_KERR_FLOATS, kerrDiscCrossings } = m.disc_kerr
+  const { discHeat, discHeatPeak } = m.disc_heat
+  const { lastOrbit } = m.kerr_orbit
+  const { SHADOW_RADII } = m.units
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
   const { shadowAngle, traceSweep } = m.lens_trace
   const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
@@ -365,7 +369,6 @@ export function mirrorRows (m) {
     }
   }
   const { dent, sheetSlow, sheetSpace, sheetDepthAt, spaceScale } = m.space_grid
-  const { SHADOW_RADII } = m.units
   const { flightKick, hubbleDrag } = m.base_speed
   const dragged = new Float64Array(3)
   const { RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
@@ -435,6 +438,56 @@ export function mirrorRows (m) {
       }
     }
   }
+
+  // Rays past a spinning hole that cross a traced disc: spins 0.5, 0.9 and 0.998; the camera near the axis, off
+  // it and near the equator, 20 and 1000 r_s away; the disc in the spin's equator going with it, against it,
+  // and tilted from it; pixels from inside the shadow to four times it, round the hole. A ray is read where it
+  // is settled (discKerrSettled): a millionth of its angle either way leaves each crossing there or gone and
+  // moves it by under a tenth of the tolerance, as floats move it (beside the horizon the drag winds a ray
+  // round without end, and its place there is no float's)
+  const discKerrSettled = input => {
+    const { sinPsi, cosPsi, sinChi, cosChi, spin, cosIncl, sinIncl, u, nx, ny, nz } = input
+    const runs = [-1e-6, 0, 1e-6].map(share => {
+      const psi = Math.atan2(sinPsi, cosPsi) * (1 + share)
+      const out = new Float64Array(DISC_KERR_CROSSINGS * DISC_KERR_FLOATS + 4)
+      kerrDiscCrossings(Math.sin(psi), Math.cos(psi), sinChi, cosChi, spin, cosIncl, sinIncl, u, [nx, ny, nz], out)
+      return out
+    })
+    for (let i = 0; i < DISC_KERR_CROSSINGS; i++) {
+      const at = i * DISC_KERR_FLOATS
+      const there = runs[1][at + 6]
+      for (const run of [runs[0], runs[2]]) {
+        if (run[at + 6] !== there) return false
+        if (there > 0 && Math.abs(1 / run[at] - 1 / runs[1][at]) > 1e-5) return false
+        for (let k = 1; k <= 3; k++) if (Math.abs(run[at] * run[at + k] - runs[1][at] * runs[1][at + k]) > 3e-4) return false
+        // Within a thousandth of the horizon's radius of it the drag and p_r have no end, a step ends past the
+        // horizon, and its light comes out shifted to g^4 under 1e-6: no float's
+        if (there > 0 && runs[1][at] < 1.001 * (1 + Math.sqrt(1 - spin * spin))) return false
+        // du/dtau, as the row reads it
+        const climb = out => out[at + 5] * (1 - 2 / Math.max(out[at], 1) + spin * spin / Math.max(out[at] * out[at], 1))
+        if (there > 0 && Math.abs(climb(run) - climb(runs[1])) > 1e-5) return false
+      }
+    }
+    return true
+  }
+  const discKerrRays = later(() => {
+    const rays = []
+    const tilted = [0.3, 0.2, Math.sqrt(1 - 0.13)]
+    for (const { spin, incl, u, normal } of each({ spin: [0.5, 0.9, 0.998], incl: [0.3, 1.2, 1.5], u: [0.05, 0.001], normal: [[0, 0, 1], [0, 0, -1], tilted] })) {
+      const shadow = shadowAngle(u)
+      for (const share of [0.6, 0.9, 1.3, 1.7, 2.5, 4]) {
+        for (const chi of [0.4, 2.0, 3.6, 5.2]) {
+          const psi = share * shadow
+          const ray = {
+            sinPsi: Math.sin(psi), cosPsi: Math.cos(psi), sinChi: Math.sin(chi), cosChi: Math.cos(chi),
+            spin, cosIncl: Math.cos(incl), sinIncl: Math.sin(incl), u, nx: normal[0], ny: normal[1], nz: normal[2]
+          }
+          if (discKerrSettled(ray)) rays.push(ray)
+        }
+      }
+    }
+    return rays
+  })
 
   // Rays past a hole that does not spin, for cameras 1 / u Schwarzschild radii away, by their angle from
   // the hole: shares of its shadow from 2% outside it (inside, the shadow covers the ray and the sweep is
@@ -702,17 +755,20 @@ export function mirrorRows (m) {
     },
     {
       name: 'discRadii',
-      law: 'how far from the hole a ray crosses the equator, at its first three crossings',
+      law: 'how far from the hole a ray crosses the equator, at its first three crossings, and whether its light climbs out there on its way to the camera',
       // 1 / the radius, which is what the orbit's equation gives, and 0 where the ray is no longer there
       sides: [
         glsl('composite with the traced disc', 'discRadii', {
-          run: 'float impact; vec3 there; vec3 radii = discRadii(slope, u, phi0, impact, there);',
-          gives: ['there.x / radii.x', 'there.y / radii.y', 'there.z / radii.z', 'there.x', 'there.y', 'there.z']
+          run: 'float impact; vec3 there; vec3 rising; vec3 radii = discRadii(slope, u, phi0, impact, there, rising);',
+          gives: ['there.x / radii.x', 'there.y / radii.y', 'there.z / radii.z', 'there.x', 'there.y', 'there.z', 'there.x * rising.x', 'there.y * rising.y', 'there.z * rising.z']
         }),
-        ts('disc_trace.ts', 'discRay, discRadius', ({ slope, u, phi0 }) => {
+        ts('disc_trace.ts', 'discRay, discRadius, discRising', ({ slope, u, phi0 }) => {
           const ray = discRay(slope, u)
           const radii = Array.from({ length: DISC_CROSSINGS }, (_, i) => discRadius(ray, phi0 + i * Math.PI))
-          return [...radii.map(radius => (radius > 0 ? 1 / radius : 0)), ...radii.map(radius => (radius > 0 ? 1 : 0))]
+          return [
+            ...radii.map(radius => (radius > 0 ? 1 / radius : 0)), ...radii.map(radius => (radius > 0 ? 1 : 0)),
+            ...radii.map((radius, i) => (radius > 0 ? discRising(ray, phi0 + i * Math.PI) : 0))
+          ]
         })
       ],
       inputs: each({ slope: [0.01, 0.03, 0.08, 0.12, 0.2, 0.35, 0.6, 0.9, 1.1, 1.6, 3, 8], u: [0.5, 0.2, 0.1, 0.03, 0.003], phi0: [0.2, 0.9, 1.6, 2.4, 3.1] }).filter(discSettled),
@@ -720,6 +776,83 @@ export function mirrorRows (m) {
       // the sides, by 0.0000011 on the card (0.00004 while the roots took its arcsine). At the disc's edge, 15
       // radii out, 0.00001 is a four-hundredth of a radius, an eightieth of a texel of its map
       tolerance: 0.00001
+    },
+    {
+      name: 'discKerr',
+      law: 'where a ray past a spinning hole crosses the traced disc\'s plane, at its first three crossings: how far from the hole, where on the sphere, and the photon\'s angular momentum about the disc\'s axis and its p_r there',
+      // M / the radius, 0 where the ray is no longer there; the place in M as a share of 30 M, about the farthest
+      // a disc's map reaches; the momentum over the shadow's impact parameter's size, 5.2 M, and p_r times
+      // Delta / r^2, du/dtau, which stays finite at the horizon where p_r does not, each where the ray is there
+      sides: [
+        glsl('composite with the traced disc', 'discKerr', {
+          run: 'vec3 radii; vec3 there; vec3 p0; vec3 p1; vec3 p2; vec3 mo; vec3 cl; ' +
+            'discKerr(vec2(sinPsi, cosPsi), vec2(sinChi, cosChi), vec4(spin, cosIncl, sinIncl, u), vec3(nx, ny, nz), radii, there, p0, p1, p2, mo, cl);',
+          gives: [
+            'there.x / max(radii.x, 1e-6)', 'there.y / max(radii.y, 1e-6)', 'there.z / max(radii.z, 1e-6)',
+            'radii.x * p0.x / 30.0', 'radii.x * p0.y / 30.0', 'radii.x * p0.z / 30.0', 'radii.y * p1.x / 30.0', 'radii.y * p1.y / 30.0', 'radii.y * p1.z / 30.0',
+            'radii.z * p2.x / 30.0', 'radii.z * p2.y / 30.0', 'radii.z * p2.z / 30.0',
+            'there.x * mo.x / 5.2', 'there.y * mo.y / 5.2', 'there.z * mo.z / 5.2',
+            'there.x * cl.x * (1.0 - 2.0 / max(radii.x, 1.0) + spin * spin / max(radii.x * radii.x, 1.0))', 'there.y * cl.y * (1.0 - 2.0 / max(radii.y, 1.0) + spin * spin / max(radii.y * radii.y, 1.0))',
+            'there.z * cl.z * (1.0 - 2.0 / max(radii.z, 1.0) + spin * spin / max(radii.z * radii.z, 1.0))'
+          ]
+        }),
+        ts('disc_kerr.ts', 'kerrDiscCrossings', ({ sinPsi, cosPsi, sinChi, cosChi, spin, cosIncl, sinIncl, u, nx, ny, nz }) => {
+          const out = new Float64Array(DISC_KERR_CROSSINGS * DISC_KERR_FLOATS + 4)
+          kerrDiscCrossings(sinPsi, cosPsi, sinChi, cosChi, spin, cosIncl, sinIncl, u, [nx, ny, nz], out)
+          const at = i => i * DISC_KERR_FLOATS
+          const there = i => out[at(i) + 6]
+          return [
+            ...[0, 1, 2].map(i => (there(i) > 0 ? 1 / out[at(i)] : 0)),
+            ...[0, 1, 2].flatMap(i => [1, 2, 3].map(k => out[at(i)] * out[at(i) + k] / 30)),
+            ...[0, 1, 2].map(i => there(i) * out[at(i) + 4] / 5.2),
+            ...[0, 1, 2].map(i => there(i) * out[at(i) + 5] * (1 - 2 / Math.max(out[at(i)], 1) + spin * spin / Math.max(out[at(i)] * out[at(i)], 1)))
+          ]
+        })
+      ],
+      inputs: discKerrRays,
+      // M / r, a place's parts in 30 M, the momentum in the shadow's impact parameters and du/dtau: floats through
+      // 32 steps of the ray part the two, and settled rays alone are read (discKerrSettled). 0.0001 of 30 M is
+      // 0.003 M, a twentieth of a texel of a map reaching 30 M. du/dtau is sqrt(Q) at the crossing: taken as the
+      // rate of the step's cubic it parted the two by 3.6e-4 of its 3.3 on the card
+      tolerance: 0.0001
+    },
+    {
+      name: 'discShift',
+      law: 'the shift of light from a disc\'s gas, on a circular orbit outside its last stable one and plunging inside it, round a spin along its axis or against it',
+      sides: [
+        glsl('composite with the traced disc', 'discShift', { run: 'float g = discShift(r, ell, pr, a, x0);', gives: ['g'] }),
+        ts('disc_trace.ts', 'discShift', ({ r, ell, pr, a, x0 }) => [discShift(r, ell, pr, a, x0)])
+      ],
+      // Radii from far out to just outside the horizon, either side of the last orbit; photons coming on, going
+      // away and square to the orbit, climbing out and falling; spins 0, 0.9 with the orbit and 0.9 against it
+      inputs: [0, 0.9, -0.9].flatMap(a => {
+        const x0 = Math.sqrt(2 * lastOrbit(Math.abs(a), a < 0 ? -1 : 1))
+        const horizon = 1 + Math.sqrt(1 - a * a)
+        return [horizon * 1.05, horizon * 1.5, 0.95 * x0 * x0, x0 * x0, 1.2 * x0 * x0, 10, 40].flatMap(r =>
+          [-6, -2, 0, 3, 7].flatMap(ell => [-0.5, 0, 0.5].map(pr => ({ r, ell, pr, a, x0 }))))
+      }),
+      // g from 0 near the horizon to a few. Beside the horizon the plunge's g is the difference of u^t and ell
+      // u^phi, each some thirty times it, and floats part the two by 5e-6 of g there (1.3e-5 at 1.05 r+ round
+      // spin 0.9); its light goes as g^4. A constant changed on one side moves g by a share of itself
+      tolerance: 0.0001
+    },
+    {
+      name: 'discHeat',
+      law: 'how hot a thin disc\'s gas is at its distance from the hole, Novikov and Thorne\'s, in doublings of its hottest ring, the one text the step and the traced disc call',
+      sides: [
+        glsl('step', 'discHeat', { run: 'float heat = discHeat(dist, shadow, last, peak);', gives: ['heat'] }),
+        ts('disc_heat.ts', 'discHeat', ({ dist, shadow, last }) => [discHeat(dist * SHADOW_RADII / shadow, last, discHeatPeak(last))])
+      ],
+      // Inner edges round no spin, 0.9 and 0.998 with the disc and 0.998 against it, from just outside each to
+      // far out, a shadow of 36 pixels
+      inputs: [3, lastOrbit(0.9, 1), lastOrbit(0.998, 1), lastOrbit(0.998, -1)].flatMap(last =>
+        [1.001, 1.01, 1.1, 1.36, 1.6, 2, 4, 10, 100].map(share => ({ dist: share * last * 36 / SHADOW_RADII, shadow: 36, last, peak: discHeatPeak(last) }))),
+      // Doublings of the heat: the card's acos, four digits, moves x1 by its share, which one step of Newton's
+      // method squares. Near the inner edge the flux goes as (x - x0)^2, and at a thousandth of the edge's radius
+      // out round spin 0.998 the bracket is 1e-7 of its terms: written as what each logarithm keeps past its
+      // first order (logRest), floats leave it 0.003 of a doubling there (0.014 as a plain sum of logarithms),
+      // 2e-5 from a hundredth out
+      tolerance: 0.005
     },
     {
       name: 'echoGrain, straight light',

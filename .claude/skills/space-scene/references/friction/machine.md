@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A run of my own stopped by its command's words, and another agent's with it (2026-12-11)
+- Wanted / got: F7's three stills, started before a rebuild, stopped to draw them again; the pattern
+  `*low.mjs node .claude/skills/space-scene/scripts/space.mjs still*` stopped another agent's still's wrapper as
+  well (its own still ran on, orphaned of the status its shell waited for).
+- Cause: every agent's runs share the command's words; only a path of one's own (the worktree, a scratch
+  folder) or a PID tells them apart.
+- Missing: `scripts/low.mjs` writing the PID of what it starts beside a name it is given (`--tag f7-stills`)
+  and `node scripts/low.mjs --stop f7-stills`, which stops that tree alone.
+- Where: `scripts/low.mjs` (the habit, in its header: match a path only your run names, or its PID).
+
 ### One number changed by `sed -i`, and every line of the file with it (2026-12-11)
 - Wanted / got: `CELLS` of `newborn_fall.ts` from 1024 to 1536; `git diff` showed the whole file changed.
 - Cause: Git Bash's `sed -i` writes the file with LF ends, and the working copies are CRLF

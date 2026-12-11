@@ -67,15 +67,14 @@ numbers or on a still.
   image alone, within Image Reach 6, for Kerr from Schwarzschild's table. The law: each point has its own
   b(r, ψ) and its second images; honestly, `rayShift` at each end of a stroke and a second pass for the
   second image.
-- **2.7 The traced disc knows neither the spin nor the flow's speed.** The sky goes through `kerrRayFrom`
-  under a spin, the disc through Schwarzschild's `discRadii`. `discShift = sqrt(1 - 1.5/r) / (1 - ΩL)` is
-  exact for a Keplerian orbit and a far observer, and reads neither Swirl nor the flow's drift. Inside the
-  last stable orbit the orbit stays circular down to `DISC_CLOSEST_ORBIT = 1.55`, where nature falls.
-- **2.8 Disc Heat is a Newtonian disc with a plateau**: T ~ r^(-3/4) (1 - sqrt(r_in/r))^(1/4), r_in = 3 r_s at
-  any spin, the heat held at its most inside 49/36 r_in. Nature: Novikov and Thorne, r_in down to 0.62 r_s
-  with the spin, T → 0 at the last stable orbit and a dark gap to the ring. Absent: the angle of emission,
-  limb darkening, returning radiation, thickness. Its colour is a mix toward the ring's two colours, not a
-  black body.
+- **2.7 The traced disc's gas knows not the flow's speed.** Round a spin the disc is seen along Kerr's ray
+  (`discKerr`, F7) and its gas turns on Kerr's circle, plunging inside the last stable orbit with that orbit's
+  energy and angular momentum (`discShift`); it reads neither Swirl nor the flow's drift. A disc tilted out of
+  the spin's equator takes the equator's spin with its inner edge for its speed and heat (the yes of
+  11.12.2026 over `disc_heat.ts`).
+- **2.8 Disc Heat is Novikov and Thorne's** (F7): Page and Thorne's flux, 0 at the last stable orbit of the
+  spin and the disc's tilt and none inside it. Absent: the angle of emission, limb darkening, returning
+  radiation, thickness.
 - **2.9 The picture is a snapshot of one coordinate time.** Every order of image reads the current frame;
   each half turn round the photon sphere adds about 16 GM/c³. Only the Horizon Grid and the light on the
   sheet count a delay. [inferred]
@@ -95,7 +94,7 @@ numbers or on a still.
 - **3.6 Numbers of the picture with no knob.** `rayTorn`'s quarter radius and sixth of a turn; the lens's
   core for the waves `0.5 * u_horizon`; the wave's near zone `share * share`; the ring's Doppler (0.5, the
   cube, the squared contrast); `shiftedLight`'s octave either way and floor `max(…, 0.2)`; the Lensed Grid's
-  decades; `DISC_CLOSEST_ORBIT`, r_in = 3 and the plateau of 49/36; Light Front's zone (its outer tenth and
+  decades; Light Front's zone (its outer tenth and
   "halfway"); `FIELD_RING_DASHES`, `FIELD_RING_FILL`; the ring's blur and saturation (`ring_energy.ts`); the
   planet's terminator; `TITLE_HALO_GAIN`, `TITLE_FALL_GAIN`, `* 1.15`. Keeping the rule, with a comment on
   cost or precision: `TRACE_FAR`, `1.00001`, `TAKEN_AT`, `FIELD_FLOOR`, `2.03`/`0.6`, `DISC_MAP_SIZE`.

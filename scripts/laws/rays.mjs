@@ -559,9 +559,12 @@ export default function rays ({ law, waiting }, m) {
     }
     // A ring pixel's ray has an angular momentum of b sin(tilt) about the axis, + on the side the gas comes
     // toward the camera; its light goes as g^4
+    // (discShift in M: the radius and the momentum twice their Schwarzschild radii, no spin, its last orbit at
+    // 6 M)
     const b = CRITICAL_IMPACT
     for (const r of [LAST_ORBIT, 6, DISC_OUT]) {
-      const sides = (discShift(r, b * Math.sin(80 * DEGREE)) / discShift(r, -b * Math.sin(80 * DEGREE))) ** 4
+      const shift = side => discShift(2 * r, 2 * side * b * Math.sin(80 * DEGREE), 0, 0, Math.sqrt(2 * LAST_ORBIT))
+      const sides = (shift(1) / shift(-1)) ** 4
       t.above(`the ring's light on the approaching side over the receding at ${r} r_s, seen 10 degrees above the disc`, sides, 1)
     }
     // The scene: the Traced Disc preset's flow, drawn into the map, and the drawn ring's light with nothing
@@ -574,5 +577,202 @@ export default function rays ({ law, waiting }, m) {
       t.near(`the drawn ring's light with nothing falling in at Traced Disc ${share}`, composite.ringBase, base * (1 - share), 1e-12)
       t.is(`the second hole's ring's at Traced Disc ${share}, which no crossing goes round`, composite.companionRingBase, base)
     }
+  })
+  // F7: round a spinning hole the traced disc follows Kerr's ray (disc_kerr.ts), stepped in Mino time. Held
+  // against the closed forms it must meet: the ray's direction at infinity (kerrRayFrom, Carlson's integrals and
+  // Jacobi's functions) and, round no spin, the equator's crossings (disc_trace.ts, held to the ray followed
+  // directly above); and the shader's 32 steps against the same ray taken a hundred times finer
+  const { kerrDiscCrossings, DISC_KERR_FLOATS, DISC_KERR_CROSSINGS } = m.disc_kerr
+  const { kerrRayFrom } = m.kerr_trace
+  const { shadowAngle } = m.lens_trace
+  const KERR_OUT = DISC_KERR_CROSSINGS * DISC_KERR_FLOATS + 4
+  const FINE = [3200, 0.0035]
+  const pixelOf = (psi, chi, spin, incl, u, normal, out, steps, stride) =>
+    kerrDiscCrossings(Math.sin(psi), Math.cos(psi), Math.sin(chi), Math.cos(chi), spin, Math.cos(incl), Math.sin(incl), u, normal, out, steps, stride)
+  const TILTED = [0.3, 0.2, Math.sqrt(1 - 0.13)]
+
+  law('Round a spinning hole the traced disc follows Kerr\'s ray: taken in fine steps it leaves toward kerrRayFrom\'s direction within 1e-7 at spins 0.5, 0.9 and 0.998, and round no spin it crosses the equator where the closed form does within 1e-6 of a radius or of the share of the pixel\'s angle that moves it as far', t => {
+    const fine = new Float64Array(KERR_OUT)
+    const from = [0, 0, 0]
+    let widest = 0
+    let rays = 0
+    for (const spin of [0.5, 0.9, 0.998]) {
+      for (const incl of [0.3, 1.2, 1.55]) {
+        for (const u of [0.05, 0.001]) {
+          const shadow = shadowAngle(u)
+          for (const share of [1.6, 2.5, 6]) {
+            for (const chi of [0.4, 2.0, 3.6, 5.2]) {
+              const psi = share * shadow
+              if (!kerrRayFrom(Math.sin(psi), Math.cos(psi), Math.sin(chi), Math.cos(chi), spin, Math.cos(incl), Math.sin(incl), u, from)) continue
+              pixelOf(psi, chi, spin, incl, u, TILTED, fine, 6000, 0.004)
+              const end = DISC_KERR_CROSSINGS * DISC_KERR_FLOATS
+              const [x, y, z] = [fine[end], fine[end + 1], fine[end + 2]]
+              // The frame's place to the camera's right, up and forward, as kerrRayFrom gives its direction
+              const lens = [y, Math.sin(incl) * z - Math.cos(incl) * x, -(Math.sin(incl) * x + Math.cos(incl) * z)]
+              widest = Math.max(widest, Math.hypot(lens[0] - from[0], lens[1] - from[1], lens[2] - from[2]))
+              rays++
+            }
+          }
+        }
+      }
+    }
+    t.below(`the farthest a ray's end stands from kerrRayFrom's direction, over ${rays} rays`, widest, 1e-7)
+    // Round no spin (a ten-millionth), the disc in the equator: each crossing within 30 r_s against the closed
+    // form's, for cameras 20, 333 and 100 000 r_s away and rays from inside the shadow to four times it
+    let apartMost = 0
+    let crossings = 0
+    let unmatched = 0
+    for (const u of [0.05, 0.003, 1e-5]) {
+      for (const incl of [0.2, 0.8, 1.3, 1.5]) {
+        for (const share of [0.5, 0.95, 1.001, 1.05, 1.6, 4]) {
+          for (const degrees of [5, 95, 230, 355]) {
+            const psi = Math.asin(Math.min(share * CRITICAL_IMPACT * u * Math.sqrt(1 - u), 1))
+            const chi = degrees * DEGREE
+            pixelOf(psi, chi, 1e-7, incl, u, [0, 0, 1], fine, ...FINE)
+            // The equator's axis along the pixel's direction on the screen and along the line to the camera
+            const closedAt = angle => m.disc_trace.discCrossings(Math.tan(angle / 2), u, Math.sin(incl) * Math.sin(chi), Math.cos(incl))
+            const closed = closedAt(psi)
+            const moved = closedAt(psi * (1 + 1e-7))
+            for (let i = 0; i < DISC_KERR_CROSSINGS; i++) {
+              const kerr = fine[i * DISC_KERR_FLOATS] / 2
+              const near = closed[i].radius
+              const inKerr = kerr > 0 && kerr < 30
+              const inClosed = near > 0 && near < 30
+              if (inKerr !== inClosed) unmatched++
+              if (inKerr && inClosed && moved[i].radius > 0) {
+                // As the share of the pixel's angle that moves the closed form's crossing as far: beside the
+                // photon sphere a ray's crossings move without bound with its angle
+                const rate = Math.abs(moved[i].radius - near) / 1e-7
+                apartMost = Math.max(apartMost, Math.abs(kerr - near) / Math.max(rate, near))
+                crossings++
+              }
+            }
+          }
+        }
+      }
+    }
+    t.is('crossings one finds within 30 r_s and the other does not', unmatched, 0)
+    t.below(`the widest share of a radius, or of the pixel's angle, the two part by, over ${crossings} crossings`, apartMost, 1e-6)
+  })
+
+  law('The traced disc\'s 32 steps hold each crossing of a spinning hole\'s ray within a thousandth of the pixel\'s angle from the hole, a pixel of a shadow 1000 pixels in radius: where the ray taken a hundred times finer crosses as far from there', t => {
+    const coarse = new Float64Array(KERR_OUT)
+    const fine = new Float64Array(KERR_OUT)
+    const finer = [new Float64Array(KERR_OUT), new Float64Array(KERR_OUT)]
+    const placeOf = (out, i) => [1, 2, 3].map(k => out[i * DISC_KERR_FLOATS] * out[i * DISC_KERR_FLOATS + k])
+    let widest = 0
+    let read = 0
+    let unmatched = 0
+    for (const spin of [1e-7, 0.9, 0.998]) {
+      for (const normal of [[0, 0, 1], [0, 0, -1], TILTED]) {
+        for (const incl of [0.3, 1.2, 1.5]) {
+          const u = 0.003
+          const shadow = shadowAngle(u)
+          for (const share of [0.6, 0.85, 1.02, 1.1, 1.3, 1.7, 2.5, 4]) {
+            for (const chi of [0.4, 1.7, 3.0, 4.3, 5.6]) {
+              const psi = share * shadow
+              pixelOf(psi, chi, spin, incl, u, normal, coarse)
+              pixelOf(psi, chi, spin, incl, u, normal, fine, ...FINE)
+              pixelOf(psi * (1 - 1e-5), chi, spin, incl, u, normal, finer[0], ...FINE)
+              pixelOf(psi * (1 + 1e-5), chi, spin, incl, u, normal, finer[1], ...FINE)
+              for (let i = 0; i < DISC_KERR_CROSSINGS; i++) {
+                const at = i * DISC_KERR_FLOATS
+                // Within 60 M of the hole and a tenth of its horizon's radius off it, where the drag winds the place
+                // round without end; and settled, its neighbours a hundred-thousandth of the angle either way there
+                // too. One step finds a crossing the other does not where the fine one lies well inside that
+                const horizon = 1 + Math.sqrt(1 - spin * spin)
+                const within = (out, low, high) => out[at + 6] > 0 && out[at] > low * horizon && out[at] < high
+                if (within(fine, 1.2, 50) && within(finer[0], 1.2, 50) && within(finer[1], 1.2, 50) && coarse[at + 6] === 0) unmatched++
+                if (coarse[at + 6] > 0 && within(coarse, 1.2, 50) && fine[at + 6] === 0) unmatched++
+                if (!within(fine, 1.1, 60) || !within(finer[0], 1.1, 60) || !within(finer[1], 1.1, 60) || !within(coarse, 1.1, 60)) continue
+                const rate = placeOf(finer[1], i).map((value, k) => (value - placeOf(finer[0], i)[k]) / 2e-5)
+                const gap = placeOf(coarse, i).map((value, k) => value - placeOf(fine, i)[k])
+                widest = Math.max(widest, Math.hypot(...gap) / Math.max(Math.hypot(...rate), 1e-9))
+                read++
+              }
+            }
+          }
+        }
+      }
+    }
+    t.is('settled crossings the 32 steps find and the fine steps do not, or the other way', unmatched, 0)
+    t.below(`the widest gap of the 32 steps' place from the fine one's, as the share of the pixel's angle that moves it as far, over ${read} crossings`, widest, 1e-3)
+  })
+
+  law('A disc\'s gas shifts light as Kerr\'s metric says, 1 / (-p . u), within 1e-9: on a circular orbit outside its last stable one and plunging inside it with that orbit\'s energy and angular momentum, round spins 0, 0.9 with it and 0.9 against it; the two meet at the last orbit, and the plunge\'s light goes to nothing at the horizon', t => {
+    const { discShift } = m.disc_trace
+    const { lastOrbit } = m.kerr_orbit
+    // Kerr's metric in the equator, in M, and its inverse in t and phi: its determinant there is -Delta
+    const metric = (r, a) => ({ tt: -(1 - 2 / r), tp: -2 * a / r, pp: r * r + a * a + 2 * a * a / r, delta: r * r - 2 * r + a * a })
+    const circleOf = (r, a) => {
+      const x = Math.sqrt(r)
+      const free = Math.sqrt(r * x - 3 * x + 2 * a)
+      return { energy: (r * x - 2 * x + a) / (Math.pow(r, 0.75) * free), turn: (r * r - 2 * a * x + a * a) / (Math.pow(r, 0.75) * free) }
+    }
+    const shiftByMetric = (r, a, edge, ell, pr) => {
+      const g = metric(r, a)
+      const upTT = -g.pp / g.delta
+      const upTP = g.tp / g.delta
+      const upPP = -g.tt / g.delta
+      const upRR = g.delta / (r * r)
+      if (r >= edge) {
+        const omega = 1 / (Math.pow(r, 1.5) + a)
+        const time = 1 / Math.sqrt(-(g.tt + 2 * omega * g.tp + omega * omega * g.pp))
+        return 1 / (time * (1 - omega * ell))
+      }
+      // The plunge: u_t = -E, u_phi = L of the last orbit, u_r from u . u = -1, falling
+      const { energy, turn } = circleOf(edge, a)
+      const ur2 = (-1 - upTT * energy * energy + 2 * upTP * energy * turn - upPP * turn * turn) / upRR
+      const ur = -Math.sqrt(Math.max(ur2, 0))
+      const dot = upTT * energy + upTP * (-turn - ell * energy) + upPP * ell * turn + upRR * pr * ur
+      return 1 / -dot
+    }
+    for (const [spin, sense] of [[0, 1], [0.9, 1], [0.9, -1]]) {
+      const a = spin * sense
+      const edge = 2 * lastOrbit(spin, sense)
+      const x0 = Math.sqrt(edge)
+      const horizon = 1 + Math.sqrt(1 - a * a)
+      for (const r of [horizon * 1.02, horizon * 1.3, 0.9 * edge, 0.999 * edge, edge, 1.5 * edge, 20]) {
+        for (const ell of [-5, 0, 3]) {
+          // A photon in the equator with this momentum, climbing out or falling: p_r^2 = R / Delta^2, where R
+          // is not below 0, ...
+          const delta = r * r - 2 * r + a * a
+          const R = (r * r + a * a - a * ell) ** 2 - delta * (ell - a) ** 2
+          // ... and that goes forward in time there: inside the ergosphere a photon of energy 1 against the
+          // drag's turn has p^t below 0, and no light of the camera's is such
+          const g = metric(r, a)
+          const ahead = (g.pp + g.tp * ell) / g.delta
+          if (R < 0 || ahead <= 0) continue
+          for (const side of [1, -1]) {
+            const pr = side * Math.sqrt(R) / delta
+            t.within(`g at ${r.toFixed(3)} M, spin ${a}, momentum ${ell}, p_r ${pr.toFixed(3)}`, discShift(r, ell, pr, a, x0), shiftByMetric(r, a, edge, ell, pr), 1e-9)
+          }
+        }
+      }
+      const inside = discShift(edge * (1 - 1e-7), 2, 0.3, a, x0)
+      t.within(`the plunge's g against the circle's at the last orbit, spin ${a}`, inside, discShift(edge, 2, 0.3, a, x0), 1e-5)
+      t.below(`g at a millionth of the horizon's radius outside it, spin ${a}`, discShift(horizon * (1 + 1e-6), 2, 0.3, a, x0), 0.01)
+    }
+  })
+
+  law('advance hands the traced disc its gas\'s inner edge, the last stable orbit of the disc\'s tilt round the spin (1.16 r_s at Spin 0.9 in its equator going with it), its hottest flux and the equator\'s spin with that edge, and the step those of its own discs', t => {
+    const { lastOrbit } = m.kerr_orbit
+    const { discHeatPeak, discSpin } = m.disc_heat
+    const DISC = { fieldEnabled: false, cameraYaw: 0, cameraPitch: -80, flowA: 1, flowACount: 3000, flowAFrom: 4.5, flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowAThick: 0, flowTrace: 1 }
+    const cases = [
+      ['no spin', {}, 3],
+      ['Spin 0.9, its axis along the line of flight, the disc going with it', { blackHoleSpin: 0.9, spinTilt: 180 }, lastOrbit(0.9, 1)],
+      ['the same, the disc going against it', { blackHoleSpin: 0.9, spinTilt: 180, flowASwirl: -0.6 }, lastOrbit(0.9, -1)]
+    ]
+    for (const [name, sets, last] of cases) {
+      const frame = frameOf(m, { ...DISC, ...sets })
+      const composite = frame.composite
+      t.near(`the disc's inner edge, ${name}, r_s`, composite.discLast, last, 1e-6)
+      t.near(`its hottest flux's log2`, composite.discPeak, discHeatPeak(composite.discLast), 1e-12)
+      t.near('the equator\'s spin with that edge', composite.discSpin, discSpin(composite.discLast), 1e-12)
+      t.near('the step\'s hottest flux round the main hole', frame.step.heatPeak, discHeatPeak(frame.step.lastOrbit), 1e-12)
+      t.near('on the sheet', frame.step.sheetHeatPeak, discHeatPeak(frame.step.sheetLastOrbit), 1e-12)
+    }
+    t.near('the inner edge at Spin 0.9 going with it, r_s', lastOrbit(0.9, 1), 1.16, 0.005)
   })
 }

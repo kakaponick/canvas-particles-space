@@ -264,6 +264,23 @@ function kerrAim (sinPsi: number, cosPsi: number, sinChi: number, cosChi: number
   aimEta = aimPolar * aimPolar + ci * ci * (ell * ell - a2)
 }
 
+/**
+ * The numbers a ray keeps, for the pixel (psi, chi) of a camera at `sinIncl` (floored) from the axis of a hole
+ * spinning at `a`, 1 / u Schwarzschild radii from it, into `out`: lambda, eta, lambda / sin(incl), p_theta at
+ * the camera and R there (kerrAim), for a caller that follows the ray itself (the traced disc, disc_kerr.ts)
+ */
+export function kerrAimInto (
+  sinPsi: number, cosPsi: number, sinChi: number, cosChi: number, a: number, cosIncl: number, sinIncl: number, u: number,
+  out: Float64Array
+) {
+  kerrAim(sinPsi, cosPsi, sinChi, cosChi, a, cosIncl, Math.max(sinIncl, SIN_FLOOR), u)
+  out[0] = aimLambda
+  out[1] = aimEta
+  out[2] = aimEll
+  out[3] = aimPolar
+  out[4] = aimRadial
+}
+
 // The same from the sines and cosines, which is what a pixel has at hand
 export function kerrRayFrom (
   sinPsi: number, cosPsi: number, sinChi: number, cosChi: number,

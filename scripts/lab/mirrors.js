@@ -4,6 +4,8 @@
 // prints.
 import * as base_speed from '../../src/lib/base_speed'
 import * as black_body from '../../src/lib/black_body'
+import * as disc_heat from '../../src/lib/disc_heat'
+import * as disc_kerr from '../../src/lib/disc_kerr'
 import * as disc_trace from '../../src/lib/disc_trace'
 import * as field_step from '../../src/lib/field_step'
 import * as jet_table from '../../src/lib/jet_table'
@@ -36,7 +38,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { base_speed, black_body, blast_echo, blast_echo_moving, disc_trace, field_step, jet_table, kerr_orbit, kerr_trace, lens_trace, light_front, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_metric, photon_program, photons, ray_image, ring_modes, sheet_kerr, shift_light, space_grid, star_surface, step_laws, tidal_debris, units, webgl_shaders }
+const m = { base_speed, black_body, blast_echo, blast_echo_moving, disc_heat, disc_kerr, disc_trace, field_step, jet_table, kerr_orbit, kerr_trace, lens_trace, light_front, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_metric, photon_program, photons, ray_image, ring_modes, sheet_kerr, shift_light, space_grid, star_surface, step_laws, tidal_debris, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:

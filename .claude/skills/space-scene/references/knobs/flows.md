@@ -57,5 +57,8 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
   the lens's mirrored copy. It turns the way its brightest flow does, and flows turning the other way are
   shifted as if they turned with it. It lies over everything the lens shows, the ring's line too, under the
   3D layer in front of the holes; a second hole's lens does not bend it, and `flowAThick` does not reach
-  it. With spin and `orbitalSpinFollow` its equator turns to face the spin's axis. Its framing, NASA's
+  it. With spin and `orbitalSpinFollow` its equator turns to face the spin's axis. Round a spin it is seen
+  along Kerr's own rays and its gas turns on Kerr's circles, plunging inside the last stable orbit
+  (particles.md gives its radii); under `flowTraceHeat` the gas there is black, Novikov and Thorne's disc
+  being 0 at that orbit and hottest at 1.6 times its radius round no spin. Its framing, NASA's
   picture: craft/field.md, "Flows: a look that is said".
