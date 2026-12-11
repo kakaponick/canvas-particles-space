@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A table's base64 decoded in 14 ms (2026-12-11)
+- Wanted / got: E15's table, 188 KB, decoded once a page by `Uint8Array.from(atob(text), c => c.charCodeAt(0))`,
+  as the magnetosphere's is; it took 14 ms in Node 24, where a loop over `charCodeAt` into the array takes 0.7.
+- Cause: `from` with a function walks the string as an iterable and calls the function for each byte.
+- Missing: one decoder of a base64 table in `src/lib/`, by the loop, for `decodeMagnetosphere`
+  (`magnetosphere.ts`, 137 KB) and `decode` and `placesOf` of `merger_fits.ts` (218 KB of phases) too: they
+  still map a function over each byte, their time not measured.
+- Where: `src/lib/remnant_fit.ts` (`decodeRemnant`, the habit), `docs/frame_cost.md` ("The main thread's part").
+
 ### A step timed in a scene the main thread was still placing (2026-12-11)
 - Wanted / got: E23's step under the stream at 200 000 with no flight; master's build read every pass 0.0 at 60
   frames a second, the main thread placing the stream's own state past the 6 s `passes` lets a scene settle.

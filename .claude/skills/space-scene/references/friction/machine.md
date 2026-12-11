@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A script of the Windows drive run under WSL from Git Bash (2026-12-11)
+- Wanted / got: E15's `wsl.exe -d Ubuntu -- bash /mnt/c/<checkout>/scripts/remnant/fetch.sh` from Git Bash;
+  Linux's bash was handed `C:/Program Files/Git/mnt/c/...` and found no such file.
+- Cause: Git Bash turns an argument that starts with a slash into a Windows path under its own folder before a
+  Windows program, `wsl.exe` among them, receives it.
+- Missing: the runner the WSL entry below asks for, taking a script of the checkout by its path there. Meanwhile
+  `wsl.exe` is called from PowerShell, which hands `/mnt/c/...` over as written.
+- Where: `scripts/remnant/fetch.sh` (the habit, in its header), the shells of this machine.
+
 ### A check run at below-normal priority, its exit status read (2026-12-11)
 - Wanted / got: D4's checks at below-normal priority, as a brief asked while the machine was loaded;
   `cmd /c "start /belownormal /b /wait node scripts/laws.mjs ..."` returned 0 for a law that printed BROKEN,

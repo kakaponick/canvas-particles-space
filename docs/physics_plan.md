@@ -31,7 +31,9 @@ Its section goes in its letter's file (Sources, Now, Law, Target, Done when) and
 is the next free on master: several agents write packages at once, so name it after `git fetch` against
 `git show master:docs/physics_plan.md` and the `docs/physics_plan.md` of every worktree beside it (`git worktree
 list`), where a package not yet landed may hold the next number, and look again after the rebase. An operator's decision on a package
-is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md).
+is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md). A stand-in its Target
+takes (one state standing for another, a closed form for a solve) is marked `[inferred]` until a number says
+what it leaves out, so whoever takes the package measures it before building on it (step 3).
 
 ## Order
 
@@ -52,7 +54,9 @@ Packages that edit one file take turns; the rest run side by side.
 | E22 | Orbital Force's past round a second hole and a spin, and where a circle holds matter | | `newborn_swirl.ts`, `particle_simulation.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
-| E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
+| E27 | The kick reads the spins and the axis as they stood 100 M before the merger | | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
+| E28 | Past the surrogate's reach the kick points where the wave's momentum does | E27 | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
+| E29 | The hole two leave has the surrogate's mass and spin where numerical relativity holds them | E27 | `companion.ts`, `scene.ts`, `merger_fits.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |

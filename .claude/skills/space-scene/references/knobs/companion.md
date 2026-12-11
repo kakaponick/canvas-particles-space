@@ -19,8 +19,10 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   far to 0 over a film is a merger (the in ease on its last key). At `companionSpeed` 1 a turn takes many
   seconds: a short film wants about 2 to show the pair circling.
 - At 0 they are one hole that rings, sends a last wave and flies off at the kick the waves give it: a pixel a
-  second or less without spin, some 18 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
-  degrees to the orbit, their spins in its plane opposed along the line they meet on).
+  second or less without spin, some 16 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
+  degrees to the orbit, their spins' parts in its plane opposed). A superkick's size goes with the angle from
+  the line they meet on to those parts, round the way the pair turns: largest near 125 and 305 degrees, up
+  the orbit's axis and down it, none near 50 and 230. Under `merger`, `companionPhase` turns the line.
 - `companionInspiral` merges the pair by itself. Pick the gap for the turns and the multiple for the
   seconds: `companionInspiral` 30 merges equal holes from 8 radii in 12.5 s after 1.3 turns; from 4 radii
   nature's own rate takes 23 s and 6.8 turns. With it above 0 the gap is the pair's state: a shape drawn

@@ -37,6 +37,7 @@ import { copyMedium, mediumKerr } from './light_front'
 import { createBeamSettings } from './beams'
 import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
+import type { Remnant } from './remnant_fit'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SWIRL, createFlowSettings, gravityPace, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
@@ -267,6 +268,10 @@ export interface Scene {
   // before a twisted star is shown: the scene reads no network, and its first script carries none of it.
   // Until it comes a twisted star's loops are not drawn; an untwisted star's need none
   setMagnetosphere: (table: Magnetosphere) => void
+  // Takes the surrogate of the hole two leave (remnant_fit.ts), read by the page once a second hole is shown, or
+  // by a film with one before its first frame: the scene reads no network, and its first script carries none of
+  // it. Until it comes a merger's kick is the fit's alone (kickPair in companion.ts)
+  setRemnant: (table: Remnant) => void
   // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
   // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
   // holds nothing. It keeps each kind's last for its life
@@ -348,6 +353,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // A neutron star's twisted magnetosphere, the main thread's: handed to Sheet Marks each frame, never kept in
   // a copy of the scene (save), so a seek to a frame from before it came does not lose it
   let magnetosphere: Magnetosphere | null = null
+  // The surrogate of the hole two leave (remnant_fit.ts), the main thread's too, and no part of a copy either
+  let remnant: Remnant | null = null
   const jetHeld: (JetField | null)[] = JET_KINDS.map(() => null)
   // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
   // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
@@ -416,6 +423,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const mergerAsked = new Float64Array(13)
   const mergerFrom = new Float64Array(13)
   let mergerBuilt = 0
+  // The kick of the hole they leave (kickPair) is worked out once they are one and again only when what it is
+  // worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
+  // orbit's axis and the line they met on), or the surrogate's table comes or a copy of the scene is put back
+  // (`kickHeld` false): the surrogate's sum over its runs is some 0.1 ms
+  const kickAsked = new Float64Array(13)
+  const kickFrom = new Float64Array(13)
+  let kickHeld = false
   const pairOval = new Float64Array(6)
   const holeShape = new Float64Array(11)
   // What the merger's table was laid for: the ring's build and the sheet's directions
@@ -960,6 +974,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     jetHeld[field.kind] = field
   }
 
+  // The surrogate of the hole two leave is the main thread's: the next frame of a merged pair works its kick out
+  // by it
+  function setRemnant (table: Remnant) {
+    remnant = table
+    kickHeld = false
+  }
+
   function setShape (written: string, table: ShapeTable | null, kept = false) {
     shapeLibrary.delete(written)
     shapeLibrary.set(written, table)
@@ -1222,21 +1243,35 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       leaveMass(pair, pairRatio, chi1, chi2)
     }
     // Once they are one, the waves have kicked the hole they leave (kickPair): its frame turned with the line
-    // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned
+    // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned. Worked out
+    // when those, the masses or the spins move, and kept meanwhile
     if (pair.companion > 0 && pair.since >= 0) {
       const sense = state.companionSize <= 1 ? -1 : 1
       const cos = Math.cos(pair.mergedPhase)
       const sin = Math.sin(pair.mergedPhase)
-      kickPair(
-        pair, state.companionSize, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
-        pairTurn * pairPlane[6], pairTurn * pairPlane[7], pairTurn * pairPlane[8],
-        sense * (cos * pairPlane[0] + sin * pairPlane[3]), sense * (cos * pairPlane[1] + sin * pairPlane[4]),
-        sense * (cos * pairPlane[2] + sin * pairPlane[5])
-      )
+      kickAsked[0] = state.companionSize
+      for (let part = 0; part < 6; part++) kickAsked[1 + part] = spins[part]
+      for (let part = 0; part < 3; part++) {
+        kickAsked[7 + part] = pairTurn * pairPlane[6 + part]
+        kickAsked[10 + part] = sense * (cos * pairPlane[part] + sin * pairPlane[3 + part])
+      }
+      let moved = !kickHeld
+      for (let part = 0; part < kickAsked.length; part++) {
+        if (kickAsked[part] !== kickFrom[part]) moved = true
+        kickFrom[part] = kickAsked[part]
+      }
+      if (moved) {
+        kickPair(
+          pair, kickAsked[0], kickAsked[1], kickAsked[2], kickAsked[3], kickAsked[4], kickAsked[5], kickAsked[6],
+          kickAsked[7], kickAsked[8], kickAsked[9], kickAsked[10], kickAsked[11], kickAsked[12], remnant
+        )
+        kickHeld = true
+      }
     } else {
       pair.kickX = 0
       pair.kickY = 0
       pair.kickZ = 0
+      kickHeld = false
     }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
@@ -3328,6 +3363,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
     putHeld(copy.held)
+    // The pair put back may have been kicked before the surrogate's table came
+    kickHeld = false
     if (copy.title && copy.title !== titleSprite) {
       titleSprite = copy.title
       renderer.setTitle(copy.title)
@@ -3379,6 +3416,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     useTitle,
     setPlanetMap,
     setMagnetosphere,
+    setRemnant,
     setJetField,
     setShape,
     hasShape: (written) => written.length === 0 || shapeLibrary.has(written),

@@ -31,9 +31,9 @@ const LAWS = {
     'units.ts', 'random.ts', 'scene_color.ts', 'camera_pose.ts', 'state_copy.ts', 'base_speed.ts', 'gl_program.ts',
     'uniform_rows.ts', 'gl_uniforms.ts', 'texture_units.ts'
   ],
-  'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, the ringing, a merger\'s ringing and its numbers, what stands in the hole\'s stead': [
+  'the bodies: a hole on the screen, the pair and its metric, the stars and what their tides leave, the ringing, a merger\'s ringing and its numbers, the hole it leaves by numerical relativity, what stands in the hole\'s stead': [
     'black_hole_motion.ts', 'companion.ts', 'pair_metric.ts', 'orbiters.ts', 'ringdown.ts', 'ringdown_table.ts', 'ring_strain_table.ts', 'ring_modes.ts', 'merger_fits.ts', 'merger_phases.ts',
-    'merger_ring.ts', 'hole_stead.ts', 'star_surface.ts', 'magnetosphere.ts', 'tidal_debris.ts'
+    'merger_ring.ts', 'remnant_fit.ts', 'hole_stead.ts', 'star_surface.ts', 'magnetosphere.ts', 'tidal_debris.ts'
   ],
   'spin': ['kerr_trace.ts', 'kerr_shadow.ts', 'kerr_glsl.ts', 'kerr_orbit.ts'],
   'matter: the field as it is born, its newborn\'s past carried by their fall or placed in the stream\'s state, and the step\'s numbers, the flows, the blast': [

@@ -19,6 +19,8 @@ import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphic
 import { readPlanetMap } from './planet_map'
 import { readMagnetosphereTable } from './magnetosphere_load'
 import type { Magnetosphere } from './magnetosphere'
+import { readRemnantTable } from './remnant_load'
+import type { Remnant } from './remnant_fit'
 import { filmJetKinds, readJetField } from './jet_load'
 import type { JetField } from './jet_table'
 import { makeShapeTable } from './shape_table'
@@ -218,11 +220,13 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // the planet's map and the places of each shape of the field
   let planetMap: ImageBitmap | null = null
   let magnetosphere: Magnetosphere | null = null
+  let remnant: Remnant | null = null
   const jetFields: JetField[] = []
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
     if (magnetosphere) target.setMagnetosphere(magnetosphere)
+    if (remnant) target.setRemnant(remnant)
     for (const field of jetFields) target.setJetField(field)
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
@@ -242,6 +246,11 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const twisted = (key: 'neutronStar' | 'neutronTwist') => plan.settings[key] > 0 ||
       plan.tracks.some(track => track.key === key && track.target === 'settings' && track.values.some(value => value > 0))
     if (twisted('neutronStar') && twisted('neutronTwist')) magnetosphere = await readMagnetosphereTable()
+    // The surrogate of the hole two leave too, for a film that ever has a second hole (remnant_load.ts), so its
+    // merger is kicked alike at every render
+    const paired = plan.settings.companionSize > 0 ||
+      plan.tracks.some(track => track.key === 'companionSize' && track.target === 'settings' && track.values.some(value => value > 0))
+    if (paired) remnant = await readRemnantTable()
     // The jets' tables of every kind of field the film names (jet_load.ts)
     const jetTracked = plan.tracks.filter(track => track.key === 'magnet' && track.target === 'settings').flatMap(track => track.values)
     for (const kind of filmJetKinds(plan.settings.magnet, jetTracked)) jetFields.push(await readJetField(kind))
