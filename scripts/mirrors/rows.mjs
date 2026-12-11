@@ -1209,6 +1209,36 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'pairTurned',
+      law: 'the axis and the rate at which the line between a pair\'s holes turned over a frame: the angle from where it stood to where it stands, an arctangent, over the frame\'s time',
+      sides: [
+        glsl('step', 'pairTurned', {
+          run: 'vec4 turned = pairTurned(vec3(ax, ay, az), vec3(bx, by, bz), vec3(0.0), vec3(ux, uy, uz), frame);',
+          gives: ['turned.x', 'turned.y', 'turned.z', 'turned.w * frame / angle']
+        }),
+        ts('pair_metric.ts', 'pairTurned', ({ ax, ay, az, bx, by, bz, ux, uy, uz, frame, angle }) => {
+          const turned = m.pair_metric.pairTurned([ax, ay, az], [bx, by, bz], [0, 0, 0], [ux, uy, uz], frame)
+          return [turned[0], turned[1], turned[2], turned[3] * frame / angle]
+        })
+      ],
+      // The main hole at the origin and off it, as far as a scene puts one, the second 6 and 300 from it along a
+      // line of no axis; the line turned a millionth of a radian a frame, a slow pair's, to 3 radians, which
+      // takes the angle through each of its eighths of a turn and both sides of tan(pi / 8) (a half turn has
+      // no axis); frames of a quarter, one and three 60 Hz frames
+      inputs: [[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[310, -120, 45], [0.6, 0.64, 0.48], [-0.8, 0.48, 0.36]], [[-37.5, 410.2, -250.7], [0.36, -0.48, 0.8], [0.8, 0.6, 0]]]
+        .flatMap(([first, line, across]) => each({ gap: [6, 300], angle: [1e-6, 1e-4, 0.01, 0.1, 0.39, 0.4, 0.7, 0.8, 1.2, 1.57, 1.6, 2.2, 2.7, 3], frame: [0.25, 1, 3] })
+          .map(({ gap, angle, frame }) => {
+            // The second hole now, and its mean speed from where the line stood, turned back by the angle
+            const [bx, by, bz] = line.map((part, i) => first[i] + gap * part)
+            const [ux, uy, uz] = line.map((part, i) => gap * (part * (1 - Math.cos(angle)) + across[i] * Math.sin(angle)) / frame)
+            return { ax: first[0], ay: first[1], az: first[2], bx, by, bz, ux, uy, uz, frame, angle }
+          })),
+      // The rate as a share of the angle handed, so a slow pair's is held as a fast one's: a float's digits
+      // through a cross product and the arctangent's series. A card's own atan there is 0.00013 short of a small
+      // angle, and the line crossed with where it stood a frame before left a turn of 0.0001 0.0004 off
+      tolerance: 0.00001
+    },
+    {
       name: 'pairHoleAt',
       law: 'where each hole of a pair stands a while before the frame\'s end, and its speed, acceleration and the acceleration\'s rate there: the centre drifting at what the holes\' momenta give, the line between them turned back about its axis at the rate it turned over the frame',
       sides: [

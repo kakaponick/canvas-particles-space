@@ -21,10 +21,17 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   ray skimming the shadow): a ray march of 48 even steps held 0.5% round the default hole and missed by 40%
   to 5 000% from a camera 770 r_s off. The model cannot tell what a driver says of a shader, nor what the
   step does on the card, nor how the pieces a shader draws meet on the picture: a drawn shape is seen on a
-  still beside its law, a line that turns near a hole among its scenes.
+  still beside its law, a line that turns near a hole among its scenes. It takes a built-in function as the
+  card does only once that one was read off the card: the pair's turn through `atan(y, x)` held here for a
+  day, JavaScript's `atan2` standing in for the compiler's polynomial, while the card stood 1.4 to 13
+  tolerances off.
 - **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
   `shaders` builds every program cold and prints the driver's log of one that fails: `pnpm build` passes
-  with a shader that does not compile. `mirrors` runs the rows on the card itself; `step` runs the field's
+  with a shader that does not compile. `mirrors` runs the rows on the card itself, a line a row with its
+  widest gap beside the tolerance it may be, and ends in the rows that do not stand. A row that stands in
+  `pnpm test` and not here is two findings: the text's, repaired by arithmetic a card rounds as Node does
+  (never by the tolerance), and the model's, whose function is read off the card on a sweep of inputs and
+  written as the compiler writes it, by its bits (`glsl_run.mjs`, `atan2`). `step` runs the field's
   step on made-up records, where a law of the step gets its numbers; `disc` fails a traced disc's map that is
   empty or holds its light in its middle, a texture the composite reads and no frame does, which stood empty
   for a day while every other check passed.

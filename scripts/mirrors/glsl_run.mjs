@@ -18,17 +18,20 @@
 //   readGlsl(text, CARD)           as a card under Direct3D does: every result rounded to a 32-bit float,
 //                                  and asin, acos and atan the short polynomials the shader compiler writes
 //                                  out in their stead (Abramowitz and Stegun 4.4.45 and 4.4.47), good to
-//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675; sin and cos good to
+//                                  0.00007 and 0.00001, so that asin(0) is 0.0000675, atan of two arguments
+//                                  the same polynomial, 0.00013 short of a small angle; sin and cos good to
 //                                  an absolute 2^-23, not to a share of the number, cut toward 0 (sinCos
 //                                  below), so that sin(1e-7) is 0; a table sent as half floats holds each
 //                                  number to a half float's 11 bits, and a read between its points weighs
 //                                  them in 256ths, the least Direct3D 11 filters with
 // The second is a model of the card, not the card: its logarithm and power are JavaScript's rounded to a
 // float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
-// as they part from nature's, by a different number; and its atan of two arguments is JavaScript's atan2
-// rounded to a float, where the compiler writes a polynomial there too. So a row whose text reads
-// `atan(y, x)` is believed once the card holds it: `node scripts/lab.mjs mirrors <row>` runs the rows on
-// the card itself.
+// as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
+// the card itself, which a change to a mirror's text or to this model owes (CLAUDE.md, "Checking a change").
+// A built-in the model takes otherwise than the card is read off the card: a function of one line that calls
+// it, run through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6
+// to 1e6, the ends), its floats handed back as their bits, and the compiler's expansion fitted to them here
+// until it gives those bits (atan2 below: its multiply-adds in one rounding, its ratio by the inverse).
 
 export const CARD = { single: true, direct3d: true }
 
@@ -316,16 +319,31 @@ const direct3d = round => {
     return round(round(Math.sqrt(round(1 - size))) * series)
   }
   const HALF = round(Math.PI / 2)
-  const within = x => {
-    const square = round(x * x)
-    const series = round(round(round(round(round(round(round(round(0.0208351 * square) - 0.0851330) * square) + 0.1801410) * square) - 0.3302995) * square) + 0.9998660)
-    return round(x * series)
+  const WHOLE = round(Math.PI)
+  // a * b + c in one rounding, as the card works a multiply-add out
+  const fused = (a, b, c) => round(a * b + c)
+  const TERMS = [0.0208351, -0.085133, 0.180141, -0.3302995, 0.999866].map(round)
+  // atan(y, x): the polynomial of the lesser of |y| and |x| times the greater's inverse, taken from pi / 2 where
+  // |y| is the greater and from pi where x is below 0, the sign y's; ANGLE hands (0, 0) over as (0, 1). Read
+  // off the RTX 3070 on 12 544 pairs of every quadrant and size (11.12.2026): 12 474 give the card's bits, the
+  // rest its last digit, where the card's 1 / x is a digit off; 0.0000116 of a radian from nature's at worst,
+  // and 0.000134 of the angle where it is small. With every multiply-add rounded twice 11 794 gave them, with
+  // the lesser divided by the greater 11 412. atan(x) is atan(x, 1): 1 270 of 1 314 the card's bits
+  const atan2 = (y, x) => {
+    if (x === 0 && y === 0) x = 1
+    const across = Math.abs(x)
+    const up = Math.abs(y)
+    const t = round(Math.min(across, up) * round(1 / Math.max(across, up)))
+    const square = round(t * t)
+    const series = fused(square, fused(square, fused(square, fused(square, TERMS[0], TERMS[1]), TERMS[2]), TERMS[3]), TERMS[4])
+    const angle = round(fused(t, series, across < up ? fused(round(series * t), -2, HALF) : 0) + (x < 0 ? -WHOLE : 0))
+    return Math.min(x, y) < 0 && Math.max(x, y) >= 0 ? -angle : angle
   }
-  const atan = x => (Math.abs(x) <= 1 ? within(x) : round((x < 0 ? -HALF : HALF) - within(round(1 / x))))
   return {
     asin: x => (x < 0 ? -round(HALF - sweep(x)) : round(HALF - sweep(x))),
     acos: x => (x < 0 ? round(round(Math.PI) - sweep(x)) : sweep(x)),
-    atan
+    atan: x => atan2(x, 1),
+    atan2
   }
 }
 
@@ -340,7 +358,7 @@ const direct3d = round => {
 export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
   const round = single ? Math.fround : value => value
   const { functions, globals } = parser(tokens(text)).program()
-  const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan }
+  const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2 }
   const sine = polynomials ? sinCos(Math.sin) : Math.sin
   const cosine = polynomials ? sinCos(Math.cos) : Math.cos
 
@@ -411,7 +429,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     log: each(Math.log), log2: each(Math.log2), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
     sinh: each(Math.sinh), asinh: each(Math.asinh),
     fract: each(x => x - Math.floor(x)), radians: each(x => x * Math.PI / 180), degrees: each(x => x * 180 / Math.PI),
-    atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(Math.atan2(float(y, 'atan'), float(x, 'atan')))),
+    atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(inverse.atan2(float(y, 'atan'), float(x, 'atan')))),
     pow: both(Math.pow), min: least, max: most, mod: both((a, b) => a - b * Math.floor(a / b)), step: both((edge, x) => (x < edge ? 0 : 1)),
     clamp: (x, low, high) => least(most(x, low), high),
     mix: (a, b, share) => add(times(a, less(1, share)), times(b, share)),

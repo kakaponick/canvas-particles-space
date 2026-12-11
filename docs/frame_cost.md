@@ -47,6 +47,10 @@ A horizon taking at 1.001 of its radius, a piece's room round a still hole under
 pace (E14, 11.12.2026, against master `ea602ddb`, two runs each, alternated): the defaults 105.0 and 105.0
 (master 103.2 and 103.0); Spin 0.9, 108.7 and 110.0 (111.2 and 110.7); the close pair 148.5 and 150.5 (146.4
 and 144.9); the spinning close pair 283.2 and 286.7 (276.0 and 276.1).
+With the pair's turn an arctangent worked out by arithmetic (`angleOf`, 11.12.2026, against master `c6b6c2d8`,
+two runs each, alternated): the close pair without spin 143.9 and 144.6 (master 146.1 and 145.4); the spinning
+close pair 281.5 and 280.8 (278.1 and 285.3); with an image's angle through it too, the defaults 102.2 and 103.8
+(master `e7d2349e` 102.8 and 102.4).
 A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.

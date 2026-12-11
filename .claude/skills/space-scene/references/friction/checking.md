@@ -2,6 +2,27 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A row the card holds by a three-hundredth of its tolerance (2026-12-11)
+- Wanted / got: every row standing on the RTX 3070 with room to spare; `pairSpun` stands at 0.0000997 of its
+  0.0001 (Node's model of the card 0.0000718), at one number of 3 024: a.x 0.743 of an acceleration 62 long, a
+  body half a radius off the second hole's floor moving at 14. The gap is 1.6e-6 of the vector, a float's
+  digits through sums of terms hundreds across; a change to `pairSpun`'s order of sums may tip it over.
+- Cause: a row's numbers are read each against itself or 1 (`apart`), so a vector's small part is held to
+  digits the vector does not carry.
+- Missing: a row's gives read as shares of their vector's length (a measure a side names), the tolerance
+  what the law holds of the whole acceleration.
+- Where: `apart` and `gapsOf` in `scripts/mirrors/rows.mjs`, the rows `pairSpun` and `pairPull`.
+
+### A built-in function of the card read off it for the model (2026-12-11)
+- Wanted / got: the model of the card taking `atan(y, x)` as the RTX 3070 does; no command reads a built-in off
+  the card, so a throwaway page ran a one-line function through `floatProgram` on 12 544 pairs and a throwaway
+  script fitted the compiler's expansion to the bits (four forms tried: 12 474 the card's bits, 11 794, 11 412,
+  10 904). The one-argument `atan` read beside it showed the model's own a digit off in 304 of 1 314.
+- Missing: `node scripts/lab.mjs builtins`, each built-in the model writes out (asin, acos, atan of one and two
+  arguments, sin, cos, a division) read off the card on a sweep and held to the model by its bits, how many the
+  same and the widest gap, so the model's claim of a function is a check and a new card's is read in a minute.
+- Where: `scripts/mirrors/glsl_run.mjs` (`direct3d`, `sinCos`; the habit, in its header), `scripts/lab/glsl.js`.
+
 ### A pass's uniforms sent to names its text does not hold (2026-12-11)
 - Wanted / got: F16's sheet table traced for the pair as it stood at the blast; its uniforms were asked for as
   `u_u_sheet...` (`getUniforms` adds the `u_`), each place was null, each value dropped, and the table read 0
@@ -15,22 +36,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `rowUniforms` as `getUniforms`' type now holds its own prefix.
 - Where: `src/lib/gl_uniforms.ts` (the habit: `getUniforms` refuses a name with its `u_`),
   `scripts/laws/stand_in.mjs`, `scripts/laws/echo.mjs` (the sheet pass's own law).
-
-### Five rows of the pair that `pnpm test` holds and the card does not (2026-12-11)
-- Wanted / got: `lab.mjs mirrors` on the RTX 3070 with every row standing, run once the laws' runner changed;
-  `pairPull`, `pairPace`, `pairSpun`, `pairSpunPace` and `pairHoleAt` do not, each at the turning pair (`w 2,
-  before 1.5`): `pairHoleAt` 0.000106 of its 0.00001, `pairPull` 0.00118 and `pairSpun` 0.00130 of 0.0001, the
-  two paces 0.000014 of 0.00001. The commit before the runner's stands the same, line for line; `pnpm test`
-  holds all five.
-- Cause: `pairTurn` reads the pair's turn as `atan(sine, cosine) / frame`, and the model of the card takes an
-  atan of two arguments as JavaScript's `atan2`, where the compiler writes a polynomial. With the model's taken
-  as its one-argument polynomial of the ratio, the five card laws break in Node by the card's own gaps
-  (`pairHoleAt` 0.000105854 where the card gives 0.0001056735, `pairPull` 0.00120 where it gives 0.00118).
-- Missing: the model's `atan(y, x)` worked as the compiler writes it, its quadrants too, read off the card as
-  its sine was; a check that owes `lab.mjs mirrors <rows>` to a change of a row's text, which no line of
-  "Checking a change" does; then the five rows repaired or given `waits`, the pair's package to say.
-- Where: `scripts/mirrors/glsl_run.mjs` (`atan` of its functions; the habit, in its header), `pairTurn` of
-  `src/lib/step_pair.ts`, the five rows of `scripts/mirrors/rows.mjs`.
 
 ### The laws' run still takes four and a half minutes (2026-12-11)
 - Wanted / got: `pnpm test` in a minute or two; from 1 239 s in one process it came to 270 s in three, 769 s of

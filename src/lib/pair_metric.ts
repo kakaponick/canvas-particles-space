@@ -855,10 +855,11 @@ const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Vec3 => [a[1] * b[2]
  */
 export function pairTurned (first: ArrayLike<number>, second: ArrayLike<number>, firstSpeed: ArrayLike<number>, secondSpeed: ArrayLike<number>, frame: number) {
   const apart = [second[0] - first[0], second[1] - first[1], second[2] - first[2]]
-  const was = [apart[0] - (secondSpeed[0] - firstSpeed[0]) * frame, apart[1] - (secondSpeed[1] - firstSpeed[1]) * frame, apart[2] - (secondSpeed[2] - firstSpeed[2]) * frame]
-  const normal = cross(was, apart)
+  const moved = [(secondSpeed[0] - firstSpeed[0]) * frame, (secondSpeed[1] - firstSpeed[1]) * frame, (secondSpeed[2] - firstSpeed[2]) * frame]
+  // The line where it stood crossed with the line now, which is the line crossed with its move
+  const normal = cross(apart, moved)
   const sine = Math.hypot(normal[0], normal[1], normal[2])
-  const rate = frame > 0 ? Math.atan2(sine, dot(was, apart)) / frame : 0
+  const rate = frame > 0 ? Math.atan2(sine, dot([apart[0] - moved[0], apart[1] - moved[1], apart[2] - moved[2]], apart)) / frame : 0
   return sine > 0 ? [normal[0] / sine, normal[1] / sine, normal[2] / sine, rate] : [0, 0, 0, rate]
 }
 

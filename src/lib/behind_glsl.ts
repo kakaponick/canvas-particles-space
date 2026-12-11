@@ -22,6 +22,31 @@ import { SHADOW_RADII } from './units'
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
   uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and its second image's b, as a multiple of sqrt(b2w^2 + b_c^2) (ray_image.ts): rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
 
+  // The angle, 0 to pi, whose sine and cosine are "sine" and "cosine" times one length, "sine" never below 0:
+  // the arctangent by arithmetic alone. A card's own atan of two arguments is a polynomial its compiler writes
+  // out, good to 0.000012 of a radian and to 0.00013 of a small angle (Direct3D, read off the RTX 3070 on
+  // 11.12.2026): the pair's rate read through it stood that far from the law's (pairTurned of step_pair.ts),
+  // and the light of an image of a point 10 000 r_s off, a difference of two such angles, 1.4% (imageShift).
+  // The lesser of the two over the greater is a tangent of 1 at most; past tan(pi / 8) it is taken as the
+  // tangent of what the angle is past pi / 4, so the arctangent's series is summed below 0.4143, where its
+  // nine terms leave out under 3e-9. The turns are pi / 4, pi / 2 and pi
+  float angleOf (float sine, float cosine) {
+    float along = abs(cosine);
+    float greater = max(sine, along);
+    if (greater <= 0.0) return 0.0;
+    float t = min(sine, along) / greater;
+    float from = 0.0;
+    if (t > 0.41421356) {
+      t = (t - 1.0) / (t + 1.0);
+      from = 0.78539816;
+    }
+    float sq = t * t;
+    float angle = from + t * (1.0 - sq * (1.0 / 3.0 - sq * (1.0 / 5.0 - sq * (1.0 / 7.0 - sq * (1.0 / 9.0 - sq * (1.0 / 11.0 -
+      sq * (1.0 / 13.0 - sq * (1.0 / 15.0 - sq / 17.0))))))));
+    if (sine > along) angle = 1.5707963 - angle;
+    return cosine < 0.0 ? 3.1415927 - angle : angle;
+  }
+
   // How far a shadow of "radius" reaches toward "from" on the picture: round, or while "spin.x" is 1 the
   // outline of a spinning hole whose axis is turned "spin.y" on the picture (the second hole does not spin)
   float shadowToward (vec2 from, float radius, vec2 spin) {
@@ -170,7 +195,7 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     float far = max(length(from.xyz) / unit, 1.0);
     float apart = length(centre);
     float camera = max(apart / unit, CLOSEST_CAMERA);
-    float psi = atan(length(cross(from.xyz, centre)), -dot(from.xyz, centre));
+    float psi = angleOf(length(cross(from.xyz, centre)), -dot(from.xyz, centre));
     // The thin lens's two images of the point, from its straight line's b and its depth behind the hole's
     // plane: where the secant starts
     float straight = camera * length(cross(point, centre)) / (length(point) * apart);

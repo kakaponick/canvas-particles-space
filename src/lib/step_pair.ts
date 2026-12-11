@@ -231,13 +231,17 @@ export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far ca
 
   // The axis and the rate, in .w, at which the line from "first" to "second" turned over the frame's "frame",
   // the holes having moved at "firstSpeed" and "secondSpeed" on the average over it: the angle from where it
-  // stood to where it stands, so a circular pair's rate is its own whatever the frame's length
+  // stood to where it stands (angleOf of behind_glsl.ts, an arctangent by arithmetic: a card's own atan stood
+  // the rate 0.00013 off), so a circular pair's rate is its own whatever the frame's length. The line where
+  // it stood crossed with the line now is the line crossed with its move: so written, a slow pair's turn keeps
+  // a float's digits, where the two lines, nearly one, crossed left a turn of 0.001 a frame 0.00002 of itself
+  // off and one of 0.0001 a frame 0.0004, its axis as far astray
   vec4 pairTurned (vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, float frame) {
     vec3 apart = second - first;
-    vec3 was = apart - (secondSpeed - firstSpeed) * frame;
-    vec3 normal = cross(was, apart);
+    vec3 moved = (secondSpeed - firstSpeed) * frame;
+    vec3 normal = cross(apart, moved);
     float sine = length(normal);
-    return vec4(sine > 0.0 ? normal / sine : vec3(0.0), frame > 0.0 ? atan(sine, dot(was, apart)) / frame : 0.0);
+    return vec4(sine > 0.0 ? normal / sine : vec3(0.0), frame > 0.0 ? angleOf(sine, dot(apart - moved, apart)) / frame : 0.0);
   }
 
 ${PAIR_HOLE_GLSL}

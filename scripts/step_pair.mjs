@@ -20,7 +20,11 @@
 // uniforms and the same textures, into buffers of its own: once with the page's own program and once with a
 // program made of the other text. It compares what the three wrote, float for float by their bits, and times
 // the two runs by the page's clock, each waited for (gl.finish before, a read of the buffer after), in turn.
-// So a busy card weighs on both alike, and their ratio reads where no microsecond does. A uniform one text
+// So a busy card weighs on both alike, and their ratio reads where no microsecond does. Where the bytes differ
+// it tells the float of the record the two stand farthest apart in, a float that is no number (a NaN, an
+// infinity) the farthest of all, and how many such each text wrote: a NaN a change brings is so told from
+// those the step throws already (round a close pair it wrote 2 such records in 1.5 million, 11.12.2026).
+// A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
 // same starts timing three seconds after --set, while the page still grows the field and carries its
@@ -181,6 +185,9 @@ function pairInPage () {
     floatsDiffering: 0,
     largest: 0,
     first: null,
+    // Where the two stand farthest apart, and the floats that are no numbers, this build's and the other text's
+    farthest: null,
+    unsound: [0, 0],
     // The kinds of particle and the strokes of the last step made again
     held: null,
     ownMs: [],
@@ -319,12 +326,18 @@ function pairInPage () {
     let unsteady = false
     for (let i = 0; i < words; i++) {
       if (page[i] !== rerun[i]) unsteady = true
+      if (!Number.isFinite(floats.page[i])) pair.unsound[0]++
+      if (!Number.isFinite(floats.other[i])) pair.unsound[1]++
       if (page[i] === other[i]) continue
       differing++
       const apart = Math.abs(floats.page[i] - floats.other[i])
       // Two that are no numbers, or one, are as far apart as can be
       const far = Number.isNaN(apart) ? Infinity : apart
-      if (far > pair.largest) pair.largest = far
+      if (far > pair.largest || !pair.farthest) {
+        pair.largest = far
+        // As words: JSON has none for what is no number
+        pair.farthest = { float: i % (made.stride / 4), page: String(floats.page[i]), other: String(floats.other[i]) }
+      }
       if (!pair.first) {
         const perParticle = made.stride / 4
         pair.first = { step: pair.steps, particle: Math.floor(i / perParticle), float: i % perParticle, page: floats.page[i], other: floats.other[i] }
@@ -455,10 +468,11 @@ async function same (otherFile) {
       console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, on a line of the magnetic field ${line}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
       if (read.unmatched.length > 0) console.log(`  uniforms one text keeps and the other does not, left at 0: ${read.unmatched.join(', ')}`)
       if (read.unsteady > 0) console.log(`  the page's own program, run again, wrote other bytes in ${read.unsteady} steps: this card does not repeat itself`)
+      if (read.unsound[0] + read.unsound[1] > 0) console.log(`  floats that are no numbers: ${read.unsound[0]} of this build's, ${read.unsound[1]} of the other text's`)
       if (read.differing === 0) console.log(`  the same bytes: ${read.floats} floats in ${read.steps} steps`)
       else {
         const { step, particle, float, page, other: theirs } = read.first
-        console.log(`  DIFFERS in ${read.differing} of ${read.steps} steps: ${read.floatsDiffering} of ${read.floats} floats, the farthest apart by ${read.largest}; the first in step ${step}, particle ${particle}, float ${float} of its record: ${page} here, ${theirs} by the other text`)
+        console.log(`  DIFFERS in ${read.differing} of ${read.steps} steps: ${read.floatsDiffering} of ${read.floats} floats, the farthest apart by ${read.largest ?? 'all there is'} (float ${read.farthest.float} of a record: ${read.farthest.page} here, ${read.farthest.other} by the other text); the first in step ${step}, particle ${particle}, float ${float} of its record: ${page} here, ${theirs} by the other text`)
       }
       console.log(`  a step, ms by the page's clock: this build ${own.toFixed(3)} (${least(read.ownMs).toFixed(3)}-${most(read.ownMs).toFixed(3)}), the other text ${others.toFixed(3)} (${least(read.otherMs).toFixed(3)}-${most(read.otherMs).toFixed(3)}); this build takes ${(own / others).toFixed(3)} of the other`)
       console.log(`  the other text compiled in ${(read.compileMs / 1000).toFixed(1)} s, beside the page`)
