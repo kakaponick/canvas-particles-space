@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A spin along the line of flight read with exact zeros (2026-12-11)
+- Wanted / got: E22, the stream's own state round a spin whose axis is the line of flight; at Spin Tilt 180 the
+  step held Spin Up 1.1e-16 and the swirl's y -1.4e-16, and a test of exact zeros refused the scene.
+- Cause: the scene turns the spin's axis and the swirl's by Spin Tilt's sine and cosine, and sin(pi) is 1.2e-16.
+- Missing: the spin's axis and the swirl's laid exactly along the line of flight at Spin Tilt 0 and 180 (and
+  exactly across it at 90), so a branch that asks "along" needs no tolerance.
+- Where: the spin's and the swirl's axes in `scene.ts`; `along` in `src/lib/newborn_swirl.ts` (the habit: read an
+  axis along a line within 1e-12 of its size).
+
 ### A floor inside the sphere Kerr's terms are held at (2026-12-10)
 - Wanted / got: F12, the sheet's bottom at the circle light runs round with the spin, 0.537 r_s round 0.998; a
   plunge there gained 1.6% of its energy a frame over its last 0.02 r_s, in doubles too.

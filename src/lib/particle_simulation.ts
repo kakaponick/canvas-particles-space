@@ -880,8 +880,8 @@ function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
 /**
  * Where the pull leaves Expansion's span measured on the step's model (scripts/laws/birth.mjs, "Where space grows
  * or shrinks"): a pull or a push at any Pull Falloff, any Inertia, a second hole where the step keeps the two
- * holes' energy (flowSpeed). Not round a spin or with Orbital Force, which the model does not carry for the
- * flight's matter, nor with matter in a shape; nor round a second hole off nature's knobs, which keeps its whole
+ * holes' energy (flowSpeed). Not round a spin or with Orbital Force, which the model has not measured it under for
+ * the flight's matter, nor with matter in a shape; nor round a second hole off nature's knobs, which keeps its whole
  * past (the decision of 10.12.2026: no stand-in where the knobs leave nature), though on the model at Pull
  * Falloff 6, Relativity 0.5, a close pair, the last first particle went within 0.60 of the span
  */

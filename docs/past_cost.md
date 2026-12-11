@@ -47,13 +47,16 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Orbital Force 10, Base Speed 0, placed | none | 1.39 s (0.12) | |
 | | Relativity 0, Orbital Force 40, Base Speed 0, placed | none | 7.0 to 8.6 s (0.12) | |
 | | Orbital Force −1 000, Base Speed 0, placed | none | 11.0 s (1 024 falls) | |
+| **Round a spin, on rings** (E22, 11.12.2026, master: the falls, 459 or 85 374, cut, or 1 024 falls) | Orbital Force 40, Base Speed 0, Spin 0.9 along the flight, placed | none | 4.14 s (0.77) | |
+| | Orbital Force 1 000, Base Speed 0, Inertia 0.5, Swirl Speed 1.5, Relativity 0, placed on its ring | none | 11.8 s (14.5) | |
+| | Orbital Force −40, Base Speed 0, Swirl Speed 1.3 (a ring that flings), placed | none | 1.89 s (60.9) | |
 | **A piece bounded by its room round a spin, 96 a frame** (now 128) (11.12.2026, `bench.mjs passes` from the settings' call, master `15b7585f`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0) | 10.4 s (2.0) |
 | | Spin 0.9 | | | 2.8 s (1.4) |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
 a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
 98 to 144 while the stream's own state is placed, the main thread busy 92 to 98% of it, and one task of 89 ms in one
-of three runs at Relativity 0, none in the other two). The stream's state is all the main thread's: some 466 to 3 500
+of three runs at Relativity 0, none in the other two; 113 to 136 round a spin along the flight and on a ring, the main thread busy 97 to 99%, no task of 50 ms). The stream's state is all the main thread's: some 466 to 3 500
 of the law's evaluations a newborn, 0.16 to 0.24 µs each (`swirlSpent`, newborn_swirl.ts), so its wait goes as the
 particles, 8.4 times at 200 000.
 
