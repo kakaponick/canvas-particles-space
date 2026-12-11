@@ -2,7 +2,7 @@
 // Research 1 033015, arXiv:1905.09300; evaluated as surfinBH's Fit7dq4 evaluates it). Seven fits, the remnant's
 // mass in the pair's, its spin's three parts and its kick's three in c, each a Gaussian process regression over
 // the same 1 528 precessing runs of numerical relativity, trained to q = 4 and spins of 0.8 and extrapolating to
-// q = 6 and spins of 1. The scene's kick reads the kick's three (kickPair in companion.ts).
+// q = 6 and spins of 1. The scene reads all seven for the hole a merger leaves (kickPair in companion.ts).
 //
 // A fit's value at a pair is
 //
@@ -21,8 +21,9 @@
 // The frame is the model's: the spins are read, and the remnant's spin and kick given, in the coorbital frame
 // 100 M before the peak of the pair's wave (of its whole amplitude), its z along the orbit's angular momentum, its
 // x from the lighter hole to the heavier, y = z cross x. The scene has a pair as the two meet, at the peak of
-// |h_22|: `kickAsMet` carries that state back to the model's moment by the dynamics of NRSur7dq4, the waveform
-// surrogate the frame is defined by (last_stretch.ts), reads the kick there and brings it back. Where on the
+// |h_22|: `leftAsMet` carries that state back to the model's moment by the dynamics of NRSur7dq4, the waveform
+// surrogate the frame is defined by (last_stretch.ts), reads the hole there and brings its spin and its kick
+// back. Where on the
 // model's clock the two meet is named by their orbital frequency, as a binary's epoch is: `meetRate` is the
 // orbital frequency at which the (2,2) of the pair with the same spins along the orbit peaks, 0.13 to 0.23 rad a
 // M, read off NRSur7dq4's wave and its dynamics on a grid over q 1 to 6 and both spins to 0.998
@@ -141,50 +142,6 @@ export function remnantFit (remnant: Remnant, fit: number, q: number, ax: number
   return value
 }
 
-/**
- * The kick, in c along the model's x, y and z, into `out` at `offset`: its three fits in one pass over the
- * runs, some 4 600 exponentials (docs/advance_cost.md, "The main thread's part": once a merger).
- */
-export function remnantKick (
-  remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array, offset: number
-) {
-  layInputs(q, ax, ay, az, bx, by, bz)
-  const { count, inputs, scales, slopes, offsets, weights } = remnant
-  const fromX = REMNANT_KICK * INPUTS
-  const fromY = fromX + INPUTS
-  const fromZ = fromY + INPUTS
-  const weightX = REMNANT_KICK * count
-  const weightY = weightX + count
-  const weightZ = weightY + count
-  let x = offsets[REMNANT_KICK]
-  let y = offsets[REMNANT_KICK + 1]
-  let z = offsets[REMNANT_KICK + 2]
-  for (let input = 0; input < INPUTS; input++) {
-    x += slopes[fromX + input] * params[input]
-    y += slopes[fromY + input] * params[input]
-    z += slopes[fromZ + input] * params[input]
-  }
-  for (let run = 0; run < count; run++) {
-    const row = run * INPUTS
-    let apartX = 0
-    let apartY = 0
-    let apartZ = 0
-    for (let input = 0; input < INPUTS; input++) {
-      const off = params[input] - inputs[row + input]
-      const square = off * off
-      apartX += scales[fromX + input] * square
-      apartY += scales[fromY + input] * square
-      apartZ += scales[fromZ + input] * square
-    }
-    x += weights[weightX + run] * Math.exp(-apartX)
-    y += weights[weightY + run] * Math.exp(-apartY)
-    z += weights[weightZ + run] * Math.exp(-apartZ)
-  }
-  out[offset] = x
-  out[offset + 1] = y
-  out[offset + 2] = z
-}
-
 // Lagrange's weights of the cubic through the four nodes about a value, each of the turn's three inputs in turn
 const shares = new Float64Array(12)
 
@@ -271,28 +228,37 @@ export function meetMoment (remnant: Remnant, q: number, ax: number, ay: number,
   return meetsBefore(stretch, q, meetRate(remnant, q, az, bz), 0, 0, az, 0, 0, bz) + shift / (heavy * light)
 }
 
-// A pair carried back (carryBack): both spins 100 M before the peak, and that frame's axes in the one they meet in
+// A pair carried back (carryBack): both spins 100 M before the peak, and that frame's axes in the one they meet
+// in; and the model's seven fits there
 const carried = new Float64Array(15)
+const fitted = new Float64Array(REMNANT_FITS)
 
 /**
- * The kick of a pair from its state as the two meet, in c along the axes of the frame they meet in, into `out`
- * at `offset`: its x the line from the lighter hole to the heavier, its z the orbit's axis, y = z cross x; `q`
- * the heavier's mass over the lighter's, `a` the heavier's spin and `b` the lighter's in that frame. The state is
- * carried back over the pair's last 100 M to the frame the model reads (carryBack), and the model's kick, given
- * in that frame, is laid along its axes as they stand in this one.
+ * The hole a pair leaves, from its state as the two meet, into `out` from `offset` in the fits' order: its mass
+ * in the pair's whole, then its spin (a/M) and its kick in c, both along the axes of the frame they meet in: its
+ * x the line from the lighter hole to the heavier, its z the orbit's axis, y = z cross x; `q` the heavier's mass
+ * over the lighter's, `a` the heavier's spin and `b` the lighter's in that frame. The state is carried back over
+ * the pair's last 100 M to the frame the model reads (carryBack), and the model's spin and kick, given in that
+ * frame, are laid along its axes as they stand in this one. Seven sums over the model's 1 528 runs, some 10 700
+ * exponentials (docs/advance_cost.md, "The main thread's part": once a merger).
  */
-export function kickAsMet (
+export function leftAsMet (
   remnant: Remnant, q: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: Float64Array, offset: number
 ) {
   const met = meetMoment(remnant, q, ax, ay, az, bx, by, bz)
   carryBack(remnant.stretch, q, met, ax, ay, az, bx, by, bz, carried)
-  remnantKick(remnant, q, carried[0], carried[1], carried[2], carried[3], carried[4], carried[5], out, offset)
-  const x = out[offset]
-  const y = out[offset + 1]
-  const z = out[offset + 2]
-  out[offset] = x * carried[6] + y * carried[9] + z * carried[12]
-  out[offset + 1] = x * carried[7] + y * carried[10] + z * carried[13]
-  out[offset + 2] = x * carried[8] + y * carried[11] + z * carried[14]
+  for (let fit = 0; fit < REMNANT_FITS; fit++) {
+    fitted[fit] = remnantFit(remnant, fit, q, carried[0], carried[1], carried[2], carried[3], carried[4], carried[5])
+  }
+  out[offset + REMNANT_MASS] = fitted[REMNANT_MASS]
+  for (let vector = REMNANT_SPIN; vector < REMNANT_FITS; vector += 3) {
+    const x = fitted[vector]
+    const y = fitted[vector + 1]
+    const z = fitted[vector + 2]
+    out[offset + vector] = x * carried[6] + y * carried[9] + z * carried[12]
+    out[offset + vector + 1] = x * carried[7] + y * carried[10] + z * carried[13]
+    out[offset + vector + 2] = x * carried[8] + y * carried[11] + z * carried[14]
+  }
 }
 
 /**

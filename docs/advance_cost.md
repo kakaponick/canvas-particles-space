@@ -14,7 +14,10 @@ stars 323 (332); 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 
 busy machine): the defaults 101 (master 111); Light Front, Photons and Light Path on 89 (136): the light's medium made
 each frame (`grid.medium`) costs nothing the clock tells. E27's (11.12.2026, against master `ea602ddb`, medians of
 three runs, a busy machine): the defaults 98 (master 105); two equal holes of spin 0.9 merged 389 (381), each
-build's runs within the other's, the kick kept while its inputs stand. E26's (11.12.2026, against master `f7ff3ec9`, medians of
+build's runs within the other's, the kick kept while its inputs stand. E29's (11.12.2026, against master `b52f2438`, medians of
+three runs, a busy machine): the defaults 68 (master 76); two equal holes of spin 0.9 merged 265 (278); the same two
+a radius and a half apart, their shadows overlapping, 381 (423), each build's runs touching the other's: the hole a
+merger leaves is worked out when its inputs move, as its kick was. E26's (11.12.2026, against master `f7ff3ec9`, medians of
 three runs, a busy machine): 128 stars round a close pair (Size 0.5, Distance 4, Orbit Size 8) where both spin
 (Spin 0.9, Own Spin 0.7), on the pair's own metric, 2 566 (1 665 by each hole's own Kerr law), 1.54; the same pair
 without spin 1 069 (1 045); the defaults 93.5 (92.5). Flying, the stars on the spinning pair's metric allocate
@@ -58,12 +61,13 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   second hole the stars had collected their young heap once in 12 frames, `sphereMet` not folded into the loop and
   boxing its seven numbers; handed through an array it collects none, and the two pulls added ran 0.89 of their time.
 - The second hole's ring (`ringRatio`) is worked out again on each frame its distance moves: 16.6 µs.
-- **A merger's kick by the surrogate** (`kickPair`, E15, E27 and E34): the moment the two meet on the model's
+- **The hole a merger leaves by the surrogate** (`kickPair`, E15, E27, E34 and E29): the moment the two meet on the model's
   clock, the orbital frequency's fit at twenty-two nodes and where it comes up to the one sought, 15 µs (45 past
   spins of 0.8, read four times: `meetMoment`); the pair's last 100 M run back by NRSur7dq4's dynamics
-  (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.9 ms; then its three fits summed over the
-  model's 1 528 runs in one pass, 77 µs: 1 ms a kick, twice that near equal masses, where the pair is read by
-  both its names; the fit alone took 0.07 µs. It is worked out on the frame its masses, spins, axis or line move
+  (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.8 ms; then its seven fits, the hole's mass,
+  its spin and its kick, each summed over the model's 1 528 runs, 0.2 ms (E29; the kick's three alone took 86 µs
+  in one pass): 1.0 ms a merger, twice that near equal masses, where the pair is read by both its names; the fit
+  alone took 0.07 µs. It is worked out on the frame its masses, spins, axis or line move
   and kept meanwhile (`kickFrom`, `scene.ts`), so a film that moves a spin after the merger pays it each frame.
   One step a node of the dynamics is the same kick as four to 0.1 km/s. The table's base64 is decoded by a loop
   over `charCodeAt` and its dynamics' terms laid out, 2 ms once a page (5 the first time, cold):

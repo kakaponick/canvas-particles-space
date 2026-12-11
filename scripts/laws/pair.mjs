@@ -43,7 +43,7 @@ export function leftRing (m, spins, met) {
   const fits = m.merger_fits.createMergerFits()
   m.merger_fits.fitMerger(1, chi, chi, fits)
   const ring = m.merger_ring.createMergerRing()
-  m.merger_ring.buildMergerRing(ring, fits, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, -Math.cos(met), -Math.sin(met), 0)
+  m.merger_ring.buildMergerRing(ring, fits, fits.finalMass, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, -Math.cos(met), -Math.sin(met), 0)
   return { left, ring, chi }
 }
 
@@ -338,7 +338,8 @@ export default function pair ({ law, waiting }, m) {
       const left = seen(settings)
       const mass = left.shadow / alone.shadow
       const q = size <= 1 ? 1 / size : size
-      // The ringing's mass: the fit SEOBNRv5HM's merger-ringdown takes, which buildMergerRing reads as fits.finalMass
+      // The ringing's mass: the fit SEOBNRv5HM's merger-ringdown takes, the scene's own without the surrogate's table
+      // (pair.remnant, which buildMergerRing is handed)
       const ringing = (1 + size) * finalMass(q, chi, chi)
       if (chi === 0) t.within(`${name}: its mass in the main hole's, against (1 + q) (1 - E / M) by Barausse, Morozova and Rezzolla`, mass, (1 + size) * (1 - radiated(size)), 1e-3)
       t.within(`${name}: its shadow's mass, against the mass its ringing is worked out for`, mass, ringing, 1e-9)
@@ -446,19 +447,35 @@ export default function pair ({ law, waiting }, m) {
     return [pair.kickX, pair.kickY, pair.kickZ].map(v => v * C_KM_S)
   }
   // The surrogate's kick alone for the heavier's mass over the lighter's q, in km/s: the pair as it meets carried
-  // back over its last 100 M, the model's vector read there and brought back (kickAsMet), along the scene's axes
+  // back over its last 100 M, the model's vector read there and brought back (leftAsMet), along the scene's axes
   const surrogateKick = (q, heavy, light, axis, line) => {
     const across = cross(axis, line)
-    const out = new Float64Array(3)
-    R.kickAsMet(remnant, q, dot(heavy, line), dot(heavy, across), dot(heavy, axis), dot(light, line), dot(light, across), dot(light, axis), out, 0)
-    return [0, 1, 2].map(i => (out[0] * line[i] + out[1] * across[i] + out[2] * axis[i]) * C_KM_S)
+    const out = new Float64Array(R.REMNANT_FITS)
+    R.leftAsMet(remnant, q, dot(heavy, line), dot(heavy, across), dot(heavy, axis), dot(light, line), dot(light, across), dot(light, axis), out, 0)
+    const kick = out.subarray(R.REMNANT_KICK)
+    return [0, 1, 2].map(i => (kick[0] * line[i] + kick[1] * across[i] + kick[2] * axis[i]) * C_KM_S)
   }
   const told = p => `q ${p.q.toFixed(3)}, spins of ${Math.hypot(...(p.chiA ?? p.heavy)).toFixed(2)} and ${Math.hypot(...(p.chiB ?? p.light)).toFixed(2)}`
+  // The hole the scene leaves for a pair as it meets, as advance reads it (kickPair, then mergeSpins and
+  // leaveMass): its mass in the pair's whole, its spin (a/M) along the scene's axes at Merger Spin `orbit`, its
+  // kick in km/s, and what the surrogate adds to the closed forms' mass and spin; by the surrogate's table or,
+  // with none, by the closed forms alone
+  const leftBy = (table, size, main, second, axis, line, orbit = 1) => {
+    const pair = createPair()
+    m.companion.kickPair(pair, size, ...main, ...second, ...axis, ...line, table)
+    m.companion.mergeSpins(pair, size, orbit, ...main, ...second, ...axis)
+    const mainHeavier = size <= 1
+    m.companion.leaveMass(pair, mainHeavier ? 1 / size : size, dot(mainHeavier ? main : second, axis), dot(mainHeavier ? second : main, axis))
+    return {
+      mass: pair.remnant, spin: [pair.spinX, pair.spinY, pair.spinZ].map(v => v * pair.spin), kick: [pair.kickX, pair.kickY, pair.kickZ].map(v => v * C_KM_S),
+      massOff: pair.massOff, spinOff: [pair.spinOffX, pair.spinOffY, pair.spinOffZ]
+    }
+  }
+  const leanBetween = (a, b) => Math.acos(Math.min(1, dot(a, b) / Math.hypot(...a) / Math.hypot(...b))) / DEG
 
   law('Where numerical relativity holds it the hole two leave is NRSur7dq4Remnant\'s (Varma et al. 2019): its mass, its spin and its kick read from the scene\'s table against surfinBH\'s own evaluation, at twelve pairs of the range the model is trained in and six of the range it extrapolates to, within a millionth of each fit\'s own error estimate', t => {
     t.is('pairs of the trained range, q to 4 and spins to 0.8', CHECKS.points.filter(p => p.trained).length, 12)
     t.is('pairs of the range it extrapolates to, q to 6 and spins to 1', CHECKS.points.filter(p => !p.trained).length, 6)
-    const kick = new Float64Array(3)
     for (const p of CHECKS.points) {
       const spins = [...p.chiA, ...p.chiB]
       const got = Array.from({ length: R.REMNANT_FITS }, (_, fit) => R.remnantFit(remnant, fit, p.q, ...spins))
@@ -466,9 +483,6 @@ export default function pair ({ law, waiting }, m) {
       const error = [p.mass_error, ...p.spin_error, ...p.kick_error]
       const name = `${told(p)}${p.trained ? '' : ', extrapolated'} (a kick of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)} km/s, the fit's error ${(Math.hypot(...p.kick_error) * C_KM_S).toFixed(0)})`
       t.below(`${name}: the most one of the seven fits parts from surfinBH's, in its own error estimate`, Math.max(...got.map((v, i) => Math.abs(v - want[i]) / error[i])), 1e-6)
-      R.remnantKick(remnant, p.q, ...spins, kick, 0)
-      // The two sum each fit's 1 528 terms alike but for the order of a row's seven inputs: their rounding
-      t.near(`${name}: the kick's three fits in one pass against each alone, km/s`, Math.hypot(...[0, 1, 2].map(i => kick[i] - got[R.REMNANT_KICK + i])) * C_KM_S, 0, 1e-6)
     }
   })
 
@@ -549,7 +563,7 @@ export default function pair ({ law, waiting }, m) {
     t.above('pairs with a spin past 0.9 along the orbit either way', points.filter(p => Math.max(Math.abs(p.chi1), Math.abs(p.chi2)) > 0.9).length, 8)
   })
 
-  law('Past q = 4 the surrogate\'s share of the kick falls smoothly to none at q = 6, where the fit stands alone: a step of a thousandth in q moves the kick by under a five-hundredth of what the two disagree by at q = 4, and the blend never carries the kick farther from the surrogate\'s than that; at equal masses the kick is the same whichever hole Size calls the heavier', t => {
+  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the fit and the closed forms stand alone: a step of a thousandth in q moves the kick by under a five-hundredth of what the two disagree by at q = 4, and the blend never carries the kick farther from the surrogate\'s than that; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
     const SETS = [
@@ -557,34 +571,53 @@ export default function pair ({ law, waiting }, m) {
       ['spins of 0.8 in the plane, opposed along the line', [0.8, 0, 0], [-0.8, 0, 0]], ['spins of 0.99 any way', [0.6, -0.5, 0.6], [-0.55, 0.6, 0.55]]
     ]
     for (const [name, heavy, light] of SETS) {
-      const blend = q => tableKick(1 / q, heavy, light, axis, line)
+      const blend = q => leftBy(remnant, 1 / q, heavy, light, axis, line)
       const fit = q => sceneKick(1 / q, heavy, light, axis, line)
       const alone = q => surrogateKick(q, heavy, light, axis, line)
       const disagree = apart(fit(4), alone(4))
-      t.near(`${name}: at q = 4 the kick against the surrogate's alone, km/s`, apart(blend(4), alone(4)), 0, 1e-6)
-      t.near(`${name}: at q = 6 the kick against the fit's alone, km/s`, apart(blend(6), fit(6)), 0, 1e-6)
+      const whole = blend(4)
+      const none = blend(6)
+      t.near(`${name}: at q = 4 the kick against the surrogate's alone, km/s`, apart(whole.kick, alone(4)), 0, 1e-6)
+      t.near(`${name}: at q = 6 the kick against the fit's alone, km/s`, apart(none.kick, fit(6)), 0, 1e-6)
+      t.near(`${name}: at q = 6 what the surrogate adds to the closed forms' mass and spin`, Math.hypot(none.massOff, ...none.spinOff), 0, 1e-15)
       let step = 0
+      let massStep = 0
+      let spinStep = 0
       let carried = 0
+      // The most the surrogate's mass and spin stand off the closed forms' while it has a share worth dividing by:
+      // what it adds over its share
+      let massApart = Math.abs(whole.massOff)
+      let spinApart = Math.hypot(...whole.spinOff)
       let last = blend(3.9)
       for (let n = 1; n <= 2200; n++) {
         const q = 3.9 + n * 0.001
         const now = blend(q)
-        step = Math.max(step, apart(now, last))
-        if (q > 4 && q < 6) carried = Math.max(carried, apart(now, alone(q)))
+        step = Math.max(step, apart(now.kick, last.kick))
+        massStep = Math.max(massStep, Math.abs(now.massOff - last.massOff))
+        spinStep = Math.max(spinStep, apart(now.spinOff, last.spinOff))
+        if (q > 4 && q < 6) carried = Math.max(carried, apart(now.kick, alone(q)))
+        if (q > 4 && q < 5.5) {
+          massApart = Math.max(massApart, Math.abs(now.massOff) / R.remnantShare(q))
+          spinApart = Math.max(spinApart, Math.hypot(...now.spinOff) / R.remnantShare(q))
+        }
         last = now
       }
       t.below(`${name}: the largest step of 0.001 in q from 3.9 to 6.1, a share of the ${disagree.toFixed(0)} km/s the two disagree by at q = 4`, step / disagree, 0.002)
       t.below(`${name}: the farthest the blend carries the kick from the surrogate's, the same share`, carried / disagree, 1)
+      t.below(`${name}: the largest step of what the surrogate adds to the mass, a share of the ${massApart.toExponential(1)} of the pair's mass the two disagree by at most from q = 4 to 5.5 (${Math.abs(whole.massOff).toExponential(1)} at 4)`, massStep / massApart, 0.002)
+      t.below(`${name}: the largest step of what it adds to the spin, a share of the ${spinApart.toExponential(1)} they disagree by at most (${Math.hypot(...whole.spinOff).toExponential(1)} at 4)`, spinStep / spinApart, 0.002)
     }
     // Two equal holes: a hair either side of Size 1 the heavier's name passes from the main hole to the second,
     // and the line from the lighter to the heavier turns round with it
     for (const [name, main, second] of SETS.slice(1)) {
-      const mainHeavier = tableKick(1 - 1e-9, main, second, axis, line)
-      const secondHeavier = tableKick(1 + 1e-9, main, second, axis, line.map(v => -v))
+      const mainHeavier = leftBy(remnant, 1 - 1e-9, main, second, axis, line)
+      const secondHeavier = leftBy(remnant, 1 + 1e-9, main, second, axis, line.map(v => -v))
       // The surrogate's own two names, which the scene's kick is the mean of
       const one = surrogateKick(1, main, second, axis, line)
       const other = surrogateKick(1, second, main, axis, line.map(v => -v))
-      t.near(`${name}: the kick a hair either side of Size 1, km/s (the model's two names ${apart(one, other).toFixed(1)} km/s apart, of ${Math.hypot(...one).toFixed(0)})`, apart(mainHeavier, secondHeavier), 0, 1e-5)
+      t.near(`${name}: the kick a hair either side of Size 1, km/s (the model's two names ${apart(one, other).toFixed(1)} km/s apart, of ${Math.hypot(...one).toFixed(0)})`, apart(mainHeavier.kick, secondHeavier.kick), 0, 1e-5)
+      t.near(`${name}: the mass a hair either side of Size 1, of the pair's`, mainHeavier.mass, secondHeavier.mass, 1e-9)
+      t.near(`${name}: the spin a hair either side of Size 1`, apart(mainHeavier.spin, secondHeavier.spin), 0, 1e-8)
     }
     // Without spin they are kicked by nothing: in the plane the two names cancel, and along the axis the model's
     // own residue is left, within its error estimate there
@@ -661,8 +694,61 @@ export default function pair ({ law, waiting }, m) {
     t.above('the rms the spins in the plane move the moment by, M', Math.sqrt(moved / pairs.length), 0.6)
   })
 
-  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not and past the surrogate\'s reach, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick', t => {
+  law('Where numerical relativity holds it the hole two leave has the surrogate\'s mass and spin for the state the pair meets in: pairs laid 100 M before the peak and followed to the moment they meet by NRSur7dq4\'s own dynamics leave, from the axis, the line and the spins they reach, the mass and the spin the surrogate gives the state they started from, the mass within the fit\'s own error estimate and the spin within 0.004, four of the fit\'s, which is what the run back leaves it; the closed forms, which the scene reads until the two are one, stand ten times farther with spins in the plane', t => {
+    const pairs = STRETCH.pairs
+    t.is('pairs, 24 with their spins along the orbit and 24 with spins any way', pairs.length, 48)
+    let massMost = 0
+    let spinMost = 0
+    let closedMass = 0
+    let closedSpin = 0
+    let closedLean = 0
+    for (const p of pairs) {
+      const got = leftBy(remnant, 1 / p.q, p.heavy, p.light, p.axis, p.line)
+      const closed = leftBy(null, 1 / p.q, p.heavy, p.light, p.axis, p.line)
+      const spinError = Math.hypot(...p.spin_error)
+      t.below(`${told(p)}: the mass it leaves off the surrogate's, of ${p.mass.toFixed(4)} of the pair's (the fit's error ${p.mass_error.toExponential(1)})`, Math.abs(got.mass - p.mass), p.mass_error)
+      t.below(`${told(p)}: its spin off the surrogate's, of ${Math.hypot(...p.spin).toFixed(3)} (the fit's error ${spinError.toExponential(1)})`, apart(got.spin, p.spin), 0.004)
+      massMost = Math.max(massMost, Math.abs(got.mass - p.mass) / p.mass_error)
+      spinMost = Math.max(spinMost, apart(got.spin, p.spin) / spinError)
+      if (!p.along) {
+        closedMass = Math.max(closedMass, Math.abs(closed.mass - p.mass))
+        closedSpin = Math.max(closedSpin, apart(closed.spin, p.spin))
+        closedLean = Math.max(closedLean, leanBetween(closed.spin, p.spin))
+      }
+    }
+    t.below('the most the mass is off, in the fit\'s own error estimate', massMost, 1)
+    t.below('the most the spin is off, in the fit\'s own error estimate', spinMost, 4)
+    t.above('with spins any way, the most the closed forms\' mass stands off the surrogate\'s', closedMass, 0.001)
+    t.above('the most the closed forms\' spin stands off it', closedSpin, 0.03)
+    t.above('the most the closed forms\' spin leans from it, degrees', closedLean, 3)
+  })
+
+  law('Merger Spin multiplies what the orbit leaves the hole, the surrogate\'s reading of it where numerical relativity holds one: at 0 the hole keeps the two\'s own spins as they add, each by the square of its share of the mass, the table there or not; at 1 its spin is the surrogate\'s; between and past, what the surrogate adds to the closed form goes as Merger Spin; and no spin passes Thorne\'s 0.998', t => {
+    const axis = unit([0.3, -0.5, 0.8])
+    const line = unit(cross(axis, [0.2, 1, 0.4]))
+    for (const [name, size, main, second] of [
+      ['two equal holes, spins of 0.5 and 0.6 any way', 1, [0.3, -0.2, 0.35], [-0.4, 0.3, 0.33]], ['a second hole of 0.4, spins of 0.7 and 0.3', 0.4, [0.5, 0.4, -0.3], [0.1, -0.2, 0.2]],
+      ['a second hole 3 times the main one, spins of 0.6 and 0.75', 3, [-0.3, 0.5, 0.1], [0.6, 0.1, 0.44]]
+    ]) {
+      const kept = main.map((v, i) => (v + second[i] * size * size) / (1 + size) ** 2)
+      const by = orbit => ({ table: leftBy(remnant, size, main, second, axis, line, orbit).spin, closed: leftBy(null, size, main, second, axis, line, orbit).spin })
+      const none = by(0)
+      const real = by(1)
+      const added = real.table.map((v, i) => v - real.closed[i])
+      t.near(`${name}: at Merger Spin 0, with the table, the spin against the two's own as they add (${Math.hypot(...kept).toFixed(3)})`, apart(none.table, kept), 0, 1e-12)
+      t.near(`${name}: the same without the table`, apart(none.closed, kept), 0, 1e-12)
+      t.above(`${name}: at Merger Spin 1 the surrogate's spin stands off the closed form's (${Math.hypot(...real.table).toFixed(3)} against ${Math.hypot(...real.closed).toFixed(3)})`, Math.hypot(...added), 1e-4)
+      for (const orbit of [0.5, 1.3]) {
+        const got = by(orbit)
+        t.near(`${name}: at Merger Spin ${orbit}, what the surrogate adds to the closed form against ${orbit} times what it adds at 1`, apart(got.table.map((v, i) => v - got.closed[i]), added.map(v => v * orbit)), 0, 1e-12)
+      }
+      t.near(`${name}: at Merger Spin 29.7, the top, the spin`, Math.hypot(...by(29.7).table), m.units.THORNE_SPIN, 1e-12)
+    }
+  })
+
+  law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not and past the surrogate\'s reach, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick; the hole\'s mass and spin are the surrogate\'s with its kick and the closed forms\' without, and the closed forms\' until the two are one', t => {
     const speed = m.particle_store.useParticleStore.getState().companionSpeed
+    const mergerSpin = m.particle_store.useParticleStore.getState().companionSpin
     // Two equal holes one from the start, seen straight on with 3D off: the plane they turn in is the picture's,
     // its axis the scene's z the way they turned. Their spins of 0.9 at 51 degrees to it, their parts in the
     // plane opposed along the picture's right: a superkick, along the axis, toward or from the camera. A second
@@ -713,6 +799,16 @@ export default function pair ({ law, waiting }, m) {
       t.near(`${name}: the second hole it took in moved with it, scene units`, Math.hypot(...after.second.map((v, i) => v - before.second[i] - moved[i])), 0, 1e-9 * Math.hypot(...want))
       const onScreen = after.screen.map((v, i) => v - before.screen[i])
       t.near(`${name}: the pair's centre moved on the screen with the hole, px`, Math.hypot(...after.centre.map((v, i) => v - before.centre[i] - onScreen[i])), 0, 1e-9)
+      // Its mass and its spin through the frame: the closed forms' where the table had not come or does not
+      // reach, the surrogate's where it had
+      const size = settings.companionSize
+      const main = laid(settings.blackHoleSpin, settings.spinTilt ?? 0, settings.spinAxis ?? 0)
+      const second = laid(settings.companionOwnSpin, settings.companionSpinTilt ?? 0, settings.companionSpinAxis ?? 0)
+      const line = [-Math.cos(met), -Math.sin(met), 0].map(v => size <= 1 ? v : -v)
+      const leaves = leftBy(handed ? remnant : null, size, main, second, [0, 0, 1], line, mergerSpin)
+      const shown = scene.measure().pair
+      t.near(`${name}: the hole's mass in the pair's whole, against ${settings === TENTH ? 'the closed form\'s' : handed ? 'the surrogate\'s' : 'the closed form\'s'}`, shown.growth / (1 + size), leaves.mass, 1e-12)
+      t.near(`${name}: its spin, the same`, shown.spin, Math.hypot(...leaves.spin), 1e-12)
       if (settings !== SUPER || !handed) continue
       // The table handed in mid flight moves no hole: the two were kicked by the fit and fly on at it. Parted
       // and met again with the table there, they are kicked by the surrogate; and a copy of the scene made before
@@ -731,6 +827,13 @@ export default function pair ({ law, waiting }, m) {
       const lateMoved = flight(late, 120)
       t.above('the fit\'s kick and the surrogate\'s for this pair part, a share of the surrogate\'s', apart(fitWant, want) / Math.hypot(...want), 0.1)
       t.near('the table handed half a second after the merger: the hole\'s way over the next 2 s, against the fit\'s it was kicked by', Math.hypot(...lateMoved.map((v, i) => v - fitWant[i])) / Math.hypot(...fitWant), 0, 1e-9)
+      // Its mass and its spin with it: the closed forms' it was left with, which the surrogate's stand off
+      const closedLeft = leftBy(null, size, main, second, [0, 0, 1], line, mergerSpin)
+      const lateShown = late.scene.measure().pair
+      t.above('the surrogate\'s mass and the closed form\'s for this pair part, of the pair\'s mass', Math.abs(leaves.mass - closedLeft.mass), 1e-4)
+      t.above('the surrogate\'s spin and the closed form\'s part', apart(leaves.spin, closedLeft.spin), 1e-3)
+      t.near('the table handed half a second after the merger: the hole\'s mass, against the closed form\'s it was left with', lateShown.growth / (1 + size), closedLeft.mass, 1e-12)
+      t.near('its spin, the same', lateShown.spin, Math.hypot(...closedLeft.spin), 1e-12)
       t.is('a copy of the scene made before the table came is put back', kept !== null && late.scene.load(kept), true)
       const keptMoved = flight(late, 120)
       t.near('the copy put back with the table there: the hole\'s way over the next 2 s, against the fit\'s', Math.hypot(...keptMoved.map((v, i) => v - fitWant[i])) / Math.hypot(...fitWant), 0, 1e-9)
@@ -749,6 +852,21 @@ export default function pair ({ law, waiting }, m) {
       const turnedWant = owed(turned, met, true).map(flown)
       t.above('the main hole\'s spin turned a quarter round after the merger: the kick it owes moved, a share of it', apart(turnedWant, want) / Math.hypot(...want), 0.1)
       t.near('its way over the next 2 s, against the surrogate\'s for the spins as they now lie', Math.hypot(...turnedMoved.map((v, i) => v - turnedWant[i])) / Math.hypot(...turnedWant), 0, 1e-9)
+      // Until the two are one the hole they would leave is the closed forms', the table there or not: two whose
+      // shadows overlap, half a second on
+      const apartStill = { ...settings, companionDistance: 1 }
+      const without = sceneOf(m, apartStill)
+      const withTable = sceneOf(m, apartStill)
+      withTable.scene.setRemnant(remnant)
+      for (let frame = 0; frame < 30; frame++) {
+        without.scene.advance(1 / 60, without.input)
+        withTable.scene.advance(1 / 60, withTable.input)
+      }
+      const overlapping = withTable.scene.measure().pair
+      t.above('two a radius apart: how far they have become one', overlapping.merged, 0.1)
+      t.below('the seconds since they met', overlapping.since, 0)
+      t.near('the main hole\'s growth with the table, against without it', overlapping.growth, without.scene.measure().pair.growth, 1e-15)
+      t.near('the spin they would leave, the same', overlapping.spin, without.scene.measure().pair.spin, 1e-15)
     }
   })
 

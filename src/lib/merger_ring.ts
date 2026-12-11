@@ -329,12 +329,13 @@ const leak = new Float64Array(2)
 
 /**
  * Builds the merger's terms and samples its strain about the remnant's spin: `fits` for the binary
- * (fitMerger), the remnant's `spin` (a / M) along the unit axis `k`, the orbit's angular momentum along the
+ * (fitMerger), the remnant's `mass` in the binary's, which its tones are as slow as, and its `spin` (a / M)
+ * along the unit axis `k`, the orbit's angular momentum along the
  * unit axis `l`, and `u`, the unit direction from the lighter hole to the heavier at the peak, at right angles
  * to l. Run once a merger, and again only when what it is built from moves.
  */
 export function buildMergerRing (
-  ring: MergerRing, fits: MergerFits, spin: number, kx: number, ky: number, kz: number,
+  ring: MergerRing, fits: MergerFits, mass: number, spin: number, kx: number, ky: number, kz: number,
   lx: number, ly: number, lz: number, ux: number, uy: number, uz: number
 ) {
   ring.version++
@@ -380,7 +381,6 @@ export function buildMergerRing (
 
   // The scale that holds (2,2) at the peak to the unit oval, and the scene's sign of the strain
   const scale = -UNIT_OVAL / (nu * fits.amplitude[MODE_22])
-  const mass = fits.finalMass
   let count = 0
   let after = LEAST_AFTER
   for (let source = 0; source < MERGER_MODES; source++) {

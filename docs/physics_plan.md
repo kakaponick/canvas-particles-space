@@ -56,7 +56,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E22 | Orbital Force's past round a spin whose axis is not the swirl's | | `newborn_swirl.ts`, `particle_simulation.ts`, `field_step.ts` |
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E28 | Past the surrogate's reach the kick points where the wave's momentum does | | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
-| E29 | The hole two leave has the surrogate's mass and spin where numerical relativity holds them | | `companion.ts`, `scene.ts`, `merger_fits.ts` |
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E32 | Round a hole in a growing space the horizon is Schwarzschild and de Sitter's | | `step_laws.ts`, `step_light.ts`, `units.ts` |

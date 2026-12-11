@@ -215,7 +215,7 @@ export default function merger ({ law, waiting }, m) {
     for (const point of CHECKS.checks.filter(check => check.ringdown)) {
       fitMerger(point.q, point.chi1, point.chi2, fits)
       fits.phase.set(point.rel)
-      buildMergerRing(ring, fits, point.finalSpin, ...L, ...L, ...u)
+      buildMergerRing(ring, fits, fits.finalMass, point.finalSpin, ...L, ...L, ...u)
       const scale = -UNIT_OVAL / (fits.nu * fits.amplitude[0])
       const turned = (mode, re, im) => {
         const angle = MERGER_M[mode] * point.turn
@@ -273,8 +273,8 @@ export default function merger ({ law, waiting }, m) {
     const orbitModes = new Float64Array(SPHERE_MODES * 2)
     for (const [q, chi1, chi2, spin, angle] of [[3, 0.6, -0.4, 0.75, 0.7], [1.5, 0.9, 0.9, 0.9, 2.4], [8, -0.5, 0.3, 0.4, Math.PI / 2]]) {
       fitMerger(q, chi1, chi2, fits)
-      buildMergerRing(tilted, fits, spin, ...lean(angle), ...L, ...u)
-      buildMergerRing(aligned, fits, spin, ...L, ...L, ...u)
+      buildMergerRing(tilted, fits, fits.finalMass, spin, ...lean(angle), ...L, ...u)
+      buildMergerRing(aligned, fits, fits.finalMass, spin, ...L, ...L, ...u)
       // l to 4 at the peak, where every mode but (5,5) starts; l = 5 at (5,5)'s start, 10 M before
       for (const [time, ls] of [[0, [2, 3, 4]], [-10, [5]]]) {
         mergerModes(tilted, time, false, spinModes)
@@ -299,7 +299,7 @@ export default function merger ({ law, waiting }, m) {
     const ring = createMergerRing()
     for (const spin of [0, 0.6, -0.9]) {
       fitMerger(1, spin, spin, fits)
-      buildMergerRing(ring, fits, 0.7, ...L, ...L, ...u)
+      buildMergerRing(ring, fits, fits.finalMass, 0.7, ...L, ...L, ...u)
       let odd = 0
       let even = 0
       for (let sample = 0; sample < MERGER_SAMPLES; sample++) {
@@ -324,7 +324,7 @@ export default function merger ({ law, waiting }, m) {
     const ring = createMergerRing()
     for (const [q, chi1, chi2] of [[1, 0, 0], [3, 0, 0], [10, 0.5, -0.3]]) {
       fitMerger(q, chi1, chi2, fits)
-      buildMergerRing(ring, fits, 0.6, ...L, ...L, ...u)
+      buildMergerRing(ring, fits, fits.finalMass, 0.6, ...L, ...L, ...u)
       t.above(`q ${q}: along the line, a share of its radius`, mergerShapeAlong(ring, 0, ...u), 2 / 3)
       t.below(`q ${q}: across it in the orbit's plane`, mergerShapeAlong(ring, 0, ...cross(L, u)), -2 / 3)
       t.near(`q ${q}: along the orbit's axis`, mergerShapeAlong(ring, 0, ...L), 0, 1e-12)
@@ -337,7 +337,7 @@ export default function merger ({ law, waiting }, m) {
     const fits = createMergerFits()
     const buildInto = (ring, q, chi1, chi2, spin, leaning) => {
       fitMerger(q, chi1, chi2, fits)
-      buildMergerRing(ring, fits, spin, ...lean(leaning), ...L, ...u)
+      buildMergerRing(ring, fits, fits.finalMass, spin, ...lean(leaning), ...L, ...u)
       return ring
     }
     // A hole made anew for each read, so nothing of it is kept from a read before
@@ -392,7 +392,7 @@ export default function merger ({ law, waiting }, m) {
     const fits = createMergerFits()
     const ring = createMergerRing()
     fitMerger(3, 0.6, -0.4, fits)
-    buildMergerRing(ring, fits, 0.75, ...lean(0.7), ...L, ...u)
+    buildMergerRing(ring, fits, fits.finalMass, 0.75, ...lean(0.7), ...L, ...u)
     const a = randomUnit()
     const b = unit(cross(cross(a, randomUnit()), a))
     const table = new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4)

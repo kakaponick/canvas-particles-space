@@ -207,6 +207,16 @@ def main ():
         own = float(phases[met] - phases[start])
         moment = stretch.moment(dynamics, grid, q, heavy, light)
         scene, spins_off = carried(moment)
+        # The hole they leave, as the scene reads it: the mass and the spin the surrogate gives the state carried
+        # back, the spin brought back along that frame's axes, against the ones it gives the state they started
+        # from; and both read from the state as they meet, which is what the carry-back is for
+        back_a, back_b, frame, _ = stretch.carry(dynamics, q, moment, heavy, light)
+        left_mass, mass_error = remnant.mf(q, chiA, chiB)
+        left_spin, spin_error = remnant.chif(q, chiA, chiB)
+        laid_out = lambda v: v[0] * line + v[1] * across + v[2] * axis
+        spun = laid_out(remnant.chif(q, back_a, back_b)[0] @ frame)
+        spun_met = laid_out(remnant.chif(q, heavy, light)[0])
+        lean = lambda u, v: math.degrees(math.acos(min(1.0, float(u @ v) / float(np.linalg.norm(u) * np.linalg.norm(v)))))
         right, _ = carried(before_peak)
         aligned, _ = carried(met_of(q, heavy[2], light[2]))
         # Each spin's turn in the frame that follows the plane, from its part in the plane there
@@ -225,10 +235,14 @@ def main ():
             'spins_off': float(spins_off), 'moment_off': moment - before_peak, 'aligned_off': met_of(q, heavy[2], light[2]) - before_peak, 'own_turn': own, 'spinA_turn': turned[0], 'spinB_turn': turned[1],
             'tilt': math.acos(min(1.0, axis[2])), 'met_before_peak': before_peak, 'laid': float(laid), 'crossings': crossings,
             'in_plane': float(max(np.hypot(chiA[0], chiA[1]), np.hypot(chiB[0], chiB[1]))),
+            'mass_off': abs(float(remnant.mf(q, back_a, back_b)[0] - left_mass)), 'mass_as_met': abs(float(remnant.mf(q, heavy, light)[0] - left_mass)),
+            'spin_off': float(np.linalg.norm(spun - left_spin)), 'spin_as_met': float(np.linalg.norm(spun_met - left_spin)), 'spin_lean': lean(spun, left_spin),
+            'mass_error': float(mass_error), 'spin_error': float(np.linalg.norm(spin_error)),
             # For the laws: the state as they meet, in the frame the pair was laid in, and the kick it owes
             'state': {
                 'q': q, 'along': bool(along), 'met': before_peak, 'axis': axis.tolist(), 'line': line.tolist(), 'heavy': sA.tolist(), 'light': sB.tolist(),
                 'started': {'chiA': chiA.tolist(), 'chiB': chiB.tolist()},
+                'mass': float(left_mass), 'mass_error': float(mass_error), 'spin': left_spin.tolist(), 'spin_error': spin_error.tolist(),
                 'kick': truth.tolist(), 'kick_error': remnant.vf(q, chiA, chiB)[1].tolist()
             }
         })
@@ -248,6 +262,11 @@ def main ():
                           ('met_before_peak', 'they meet before the whole peak, M'), ('laid', 'the epoch, off')):
             values = np.array([r[key] for r in group])
             print(f'  {what}: {np.median(values):+.4f} (median), {values.min():+.4f} to {values.max():+.4f}, rms {math.sqrt(np.mean(values ** 2)):.4f}')
+        for key, what in (("mass_off", "the mass the scene leaves, off"), ("mass_as_met", "the mass read from the state as they meet, off"), ("mass_error", "the mass's error estimate"),
+                          ("spin_off", "the spin the scene leaves, off"), ("spin_as_met", "the spin read from the state as they meet, off"), ("spin_error", "the spin's error estimate"),
+                          ("spin_lean", "the scene's spin leans from the model's by, degrees")):
+            values = np.array([r[key] for r in group])
+            print(f"  {what}: {np.median(values):.2e} (median), {np.percentile(values, 90):.2e} (nine in ten), {values.max():.2e} at most")
         print(f'  pairs whose own orbital frequency passes the one they meet at more than once: {sum(1 for r in group if r["crossings"] != 1)}')
 
     told('spins along the orbit', [r for r in rows if r['along']])
@@ -261,7 +280,7 @@ def main ():
         kept = [r['state'] for r in rows if r['along']][:args.checks] + [r['state'] for r in rows if not r['along']][:args.checks]
         with open(os.path.join(HERE, 'last_stretch.json'), 'w', newline='\n') as file:
             json.dump({
-                'source': f'NRSur7dq4 (gwsurrogate {getattr(gwsurrogate, "__version__", "")}) and NRSur7dq4Remnant (surfinBH {surfinBH.__version__}): pairs laid 100 M before the peak (`started`, the spins in the coorbital frame there, q the heavier\'s mass over the lighter\'s), followed by the surrogate\'s own dynamics to the moment they meet, where the pair\'s orbital frequency comes up to the one at which the (2,2) of the pair with the same spins along the orbit peaks, `met` M before the peak of the whole amplitude; the orbit\'s axis, the line from the lighter to the heavier and both spins there, in the frame the pair was laid in, and the kick the remnant\'s surrogate gives the pair as it was laid, in c, with its error estimate',
+                'source': f'NRSur7dq4 (gwsurrogate {getattr(gwsurrogate, "__version__", "")}) and NRSur7dq4Remnant (surfinBH {surfinBH.__version__}): pairs laid 100 M before the peak (`started`, the spins in the coorbital frame there, q the heavier\'s mass over the lighter\'s), followed by the surrogate\'s own dynamics to the moment they meet, where the pair\'s orbital frequency comes up to the one at which the (2,2) of the pair with the same spins along the orbit peaks, `met` M before the peak of the whole amplitude; the orbit\'s axis, the line from the lighter to the heavier and both spins there, in the frame the pair was laid in, and the kick, the mass (in the pair\'s) and the spin the remnant\'s surrogate gives the pair as it was laid, the kick in c, each with its error estimate',
                 'pairs': kept
             }, file, indent=1)
             file.write('\n')

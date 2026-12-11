@@ -40,8 +40,8 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 - Unequal masses ring in odd m too: `companionSize` 0.33 or 3 (q = 3) leaves one end standing out where the
   heavier hole was and three-, four- and five-fold ripples a few hundredths of the radius deep at Wobble
   Size 0.1. Spins laid across the orbit (`spinTilt` and `companionSpinTilt` near 90) lean the merged spin:
-  two equal holes spinning 0.8 the same way in the orbit's plane leave 0.79 leaning 30 degrees, and the
-  oval wobbles, its radius breathes, the wave goes uneven. Spins along the orbit (`spinTilt` 180, the pair
+  two equal holes spinning 0.8 the same way in the orbit's plane leave some 0.76 leaning 20 to 26 degrees,
+  as the line they meet on lies, and the oval wobbles, its radius breathes, the wave goes uneven. Spins along the orbit (`spinTilt` 180, the pair
   turning the default way) keep the oval turning on. A hole left spinning against the pair's turn rings
   mostly in its m = -2 tone.
 - How far the merged hole is drawn out is `ringdownAmplitude` (ringdown.md) times `companionOval`. It keeps

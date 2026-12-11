@@ -14,7 +14,7 @@
 // one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { finalMass } from './merger_fits'
-import { type Remnant, kickAsMet, mirrorShare, remnantShare } from './remnant_fit'
+import { type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, leftAsMet, mirrorShare, remnantShare } from './remnant_fit'
 import { kerrTone } from './ringdown'
 import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN } from './units'
 
@@ -84,6 +84,13 @@ export interface Pair {
   kickX: number
   kickY: number
   kickZ: number
+  // What numerical relativity's reading of the hole they leave adds to the closed forms', by the surrogate's
+  // share (kickPair): to `remnant`, and to the spin as a vector along the scene's x, y and z at Merger Spin 1.
+  // None while the two are apart or the closed forms stand alone
+  massOff: number
+  spinOffX: number
+  spinOffY: number
+  spinOffZ: number
   mainX: number
   mainY: number
   companionX: number
@@ -122,7 +129,7 @@ export interface Pair {
 
 export function createPair (): Pair {
   return {
-    phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
+    phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     precessed: 0, precessX: 0, precessY: 0, precessZ: 1, stepFrom: 0, closing: 0
   }
@@ -280,12 +287,13 @@ export function stepPair (
  * hole's mass apart and (1 + its size) (1 - E_rad / M) once they are one, E_rad what their waves carry away by the fit
  * SEOBNRv5HM's merger-ringdown takes (Jimenez-Forteza et al. 2017, finalMass), for the heavier's mass over
  * the lighter's `ratio` and the two spins along the orbit's axis, the heavier's `chi1` and the lighter's `chi2`,
- * as the ringing reads them (scene.ts), so the hole drawn, its pull and its ringing have one mass. The main
- * hole grows toward it as the two overlap (`pair.merged`): from 1 to that, while the second hole's own mass
- * goes from whole to none. The waves' kick is kickPair's.
+ * as the ringing reads them (scene.ts), and from the frame they are one, where numerical relativity holds it,
+ * what NRSur7dq4Remnant's mass adds to that (`pair.massOff`, kickPair), so the hole drawn, its pull and its
+ * ringing have one mass. The main hole grows toward it as the two overlap (`pair.merged`): from 1 to that,
+ * while the second hole's own mass goes from whole to none. The waves' kick is kickPair's.
  */
 export function leaveMass (pair: Pair, ratio: number, chi1: number, chi2: number) {
-  pair.remnant = finalMass(ratio, chi1, chi2)
+  pair.remnant = finalMass(ratio, chi1, chi2) + pair.massOff
   pair.growth = 1 + pair.merged * ((1 + pair.companion) * pair.remnant - 1)
 }
 
@@ -303,8 +311,11 @@ const KICK_VA = 2481.21
 const KICK_VB = 1792.45
 const KICK_VC = 1506.52
 
-// The surrogate's kick in its own frame (remnantKick)
-const kicked = new Float64Array(3)
+// The hole the surrogate leaves, in the frame the two meet in (leftAsMet), by the pair's name and by its other
+const left = new Float64Array(REMNANT_FITS)
+const leftOther = new Float64Array(REMNANT_FITS)
+// The closed form's spin (hofmannSpin): its size, then its axis
+const closed = new Float64Array(4)
 
 /**
  * The kick the waves give the hole a pair leaves, as a velocity in c along the scene's x, y and z, into
@@ -312,12 +323,16 @@ const kicked = new Float64Array(3)
  * `main` and `second` along the scene's axes, the orbit's angular momentum along the unit `axis`, and the unit
  * `line` from the lighter hole to the heavier as they meet, at the peak of their wave.
  *
+ * With the surrogate's table it says too what the model's mass and spin of that hole add to the closed forms
+ * the scene reads every frame (`pair.massOff`, `pair.spinOff`: leaveMass, mergeSpins), by the same share and the
+ * same two names; nothing without it.
+ *
  * Where numerical relativity holds it, to the heavier at 4 times the lighter, it is NRSur7dq4Remnant's vector
  * (`remnant`, remnant_fit.ts; null where the fit below stands alone: the scene says which a merger is kicked
  * by). The model reads the spins and gives the kick in the coorbital frame 100 M before the peak. Over those
- * 100 M the line turns 6.5 to 13.8 rad, both spins turn about the axis and the axis tilts: the state as the two
+ * 100 M the line turns 6.4 to 12.9 rad, both spins turn about the axis and the axis tilts: the state as the two
  * meet, the spins along `line`, the axis and the axis across the line, is carried back by the dynamics of
- * NRSur7dq4, the model that frame is defined by (kickAsMet, last_stretch.ts), and the kick brought back along
+ * NRSur7dq4, the model that frame is defined by (leftAsMet, last_stretch.ts), and the kick brought back along
  * the same axes. Past 4 its share falls smoothly to none at 6, as far as it extrapolates (remnantShare), and the
  * fit takes the rest; and near equal masses it is read by both names of the pair, either hole the heavier
  * (mirrorShare), so no move of a knob makes the kick jump.
@@ -378,30 +393,48 @@ export function kickPair (
   // The surrogate's share: its q is the heavier's mass over the lighter's, without bound as the lighter goes to
   // nothing, where its share is long none
   const share = remnant && q > 0 ? remnantShare(1 / q) : 0
+  pair.massOff = 0
+  pair.spinOffX = 0
+  pair.spinOffY = 0
+  pair.spinOffZ = 0
   if (remnant && share > 0) {
     // The spins in the frame the two meet in: its x the line, its y the axis across it, its z the axis. The
-    // surrogate carries them back over the last 100 M and brings its kick back along these axes (kickAsMet)
+    // surrogate carries them back over the last 100 M and brings its spin and its kick back along these axes
+    // (leftAsMet)
     const heavyOn = heavyX * lineX + heavyY * lineY + heavyZ * lineZ
     const heavyAcross = heavyX * acrossX + heavyY * acrossY + heavyZ * acrossZ
     const lightOn = lightX * lineX + lightY * lineY + lightZ * lineZ
     const lightAcross = lightX * acrossX + lightY * acrossY + lightZ * acrossZ
-    kickAsMet(remnant, 1 / q, heavyOn, heavyAcross, heavyAlong, lightOn, lightAcross, lightAlong, kicked, 0)
-    let onLine = kicked[0]
-    let onAcross = kicked[1]
-    let onAxis = kicked[2]
+    leftAsMet(remnant, 1 / q, heavyOn, heavyAcross, heavyAlong, lightOn, lightAcross, lightAlong, left, 0)
     // Near equal masses the pair is read by both its names, either hole the heavier (mirrorShare). With the
     // lighter named the heavier the line runs the other way, so that frame is this one turned half round about
-    // the axis, and its kick's parts in the plane come back with their signs turned
+    // the axis, and its spin's and its kick's parts in the plane come back with their signs turned
     const mirrored = mirrorShare(1 / q)
     if (mirrored > 0) {
-      kickAsMet(remnant, q, -lightOn, -lightAcross, lightAlong, -heavyOn, -heavyAcross, heavyAlong, kicked, 0)
-      onLine += mirrored * (-kicked[0] - onLine)
-      onAcross += mirrored * (-kicked[1] - onAcross)
-      onAxis += mirrored * (kicked[2] - onAxis)
+      leftAsMet(remnant, q, -lightOn, -lightAcross, lightAlong, -heavyOn, -heavyAcross, heavyAlong, leftOther, 0)
+      left[REMNANT_MASS] += mirrored * (leftOther[REMNANT_MASS] - left[REMNANT_MASS])
+      for (let vector = REMNANT_SPIN; vector < REMNANT_FITS; vector += 3) {
+        left[vector] += mirrored * (-leftOther[vector] - left[vector])
+        left[vector + 1] += mirrored * (-leftOther[vector + 1] - left[vector + 1])
+        left[vector + 2] += mirrored * (leftOther[vector + 2] - left[vector + 2])
+      }
     }
+    const onLine = left[REMNANT_KICK]
+    const onAcross = left[REMNANT_KICK + 1]
+    const onAxis = left[REMNANT_KICK + 2]
     kickX += share * (onLine * lineX + onAcross * acrossX + onAxis * axisX - kickX)
     kickY += share * (onLine * lineY + onAcross * acrossY + onAxis * axisY - kickY)
     kickZ += share * (onLine * lineZ + onAcross * acrossZ + onAxis * axisZ - kickZ)
+    // Its mass and its spin against the closed forms', which the scene reads every frame and adds these to
+    // (leaveMass; mergeSpins, whose orbit's part at Merger Spin 1 this stands against)
+    pair.massOff = share * (left[REMNANT_MASS] - finalMass(mainHeavier ? 1 / size : size, heavyAlong, lightAlong))
+    hofmannSpin(size, 1, mainX, mainY, mainZ, secondX, secondY, secondZ, axisX, axisY, axisZ, closed)
+    const spunOn = left[REMNANT_SPIN]
+    const spunAcross = left[REMNANT_SPIN + 1]
+    const spunAxis = left[REMNANT_SPIN + 2]
+    pair.spinOffX = share * (spunOn * lineX + spunAcross * acrossX + spunAxis * axisX - closed[0] * closed[1])
+    pair.spinOffY = share * (spunOn * lineY + spunAcross * acrossY + spunAxis * axisY - closed[0] * closed[2])
+    pair.spinOffZ = share * (spunOn * lineZ + spunAcross * acrossZ + spunAxis * axisZ - closed[0] * closed[3])
   }
   pair.kickX = kickX
   pair.kickY = kickY
@@ -423,19 +456,17 @@ function slanted (cos: number) {
 }
 
 /**
- * The spin of the hole a pair leaves (Hofmann, Barausse and Rezzolla 2016), from the holes' own spins (a/M,
+ * The spin of the hole a pair leaves by the closed form (Hofmann, Barausse and Rezzolla 2016), into `out`: its
+ * size (a/M), then the unit axis it points along in the scene's x, y and z. From the holes' own spins (a/M,
  * `main` and `second`, along the scene's x, y and z) and the way the orbit's angular momentum points
  * (`normal`, a unit vector), for a second hole of `size` times the main one's mass. The hole keeps both
  * spins, each by the square of its share of the mass, and the orbit leaves |l| times the symmetric mass ratio
  * along its own axis, `orbitShare` (Merger Spin) times what nature leaves. Its size is theirs with the spins
- * read at their effective angles, held to Thorne's 0.998; it points the way the two add up. Sets
- * `pair.spin`, its axis, and the tone of the mode that carries the most of its ringing: m = 2 about its spin
- * where it spins the way the pair turned, -2 where it spins against it. It rings in every mode of l = 2 to 5
- * about its spin (merger_ring.ts), the more in the others the more its spin leans from the pair's axis.
+ * read at their effective angles, held to Thorne's 0.998; it points the way the two add up.
  */
-export function mergeSpins (
-  pair: Pair, size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
-  secondX: number, secondY: number, secondZ: number, normalX: number, normalY: number, normalZ: number
+function hofmannSpin (
+  size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
+  secondX: number, secondY: number, secondZ: number, normalX: number, normalY: number, normalZ: number, out: Float64Array
 ) {
   const mass = 1 + size
   const weight = 1 / (mass * mass)
@@ -461,15 +492,50 @@ export function mergeSpins (
   const keptY = (mainY + secondY * size * size) * weight
   const keptZ = (mainZ + secondZ * size * size) * weight
   const kept = keptX * keptX + keptY * keptY + keptZ * keptZ
-  pair.spin = Math.min(Math.sqrt(Math.max(kept + 2 * orbit * total + orbit * orbit, 0)), THORNE_SPIN)
+  out[0] = Math.min(Math.sqrt(Math.max(kept + 2 * orbit * total + orbit * orbit, 0)), THORNE_SPIN)
   const x = keptX + orbit * normalX
   const y = keptY + orbit * normalY
   const z = keptZ + orbit * normalZ
   const length = Math.hypot(x, y, z)
-  pair.spinX = length > 0 ? x / length : normalX
-  pair.spinY = length > 0 ? y / length : normalY
-  pair.spinZ = length > 0 ? z / length : normalZ
-  kerrTone(pair.spin, 2, x * normalX + y * normalY + z * normalZ < 0 ? -2 : 2, tone)
+  out[1] = length > 0 ? x / length : normalX
+  out[2] = length > 0 ? y / length : normalY
+  out[3] = length > 0 ? z / length : normalZ
+}
+
+/**
+ * The spin of the hole a pair leaves, into `pair.spin` and its axis: the closed form's (hofmannSpin, its
+ * numbers this one's), and from the frame the two are one, where numerical relativity holds it, what
+ * NRSur7dq4Remnant's spin adds to that (`pair.spinOff`, kickPair), a vector that stands against the orbit's
+ * part at Merger Spin 1 and so is multiplied by `orbitShare` with it: at 1 the hole's spin is the surrogate's,
+ * at 0 the holes' own two as they add. Held to Thorne's 0.998. Sets with it the tone of the mode that carries
+ * the most of its ringing: m = 2 about its spin where it spins the way the pair turned, -2 where it spins
+ * against it. It rings in every mode of l = 2 to 5 about its spin (merger_ring.ts), the more in the others the
+ * more its spin leans from the pair's axis.
+ */
+export function mergeSpins (
+  pair: Pair, size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
+  secondX: number, secondY: number, secondZ: number, normalX: number, normalY: number, normalZ: number
+) {
+  hofmannSpin(size, orbitShare, mainX, mainY, mainZ, secondX, secondY, secondZ, normalX, normalY, normalZ, closed)
+  let spin = closed[0]
+  let x = closed[1]
+  let y = closed[2]
+  let z = closed[3]
+  if (pair.spinOffX !== 0 || pair.spinOffY !== 0 || pair.spinOffZ !== 0) {
+    x = spin * x + orbitShare * pair.spinOffX
+    y = spin * y + orbitShare * pair.spinOffY
+    z = spin * z + orbitShare * pair.spinOffZ
+    const length = Math.hypot(x, y, z)
+    spin = Math.min(length, THORNE_SPIN)
+    x = length > 0 ? x / length : normalX
+    y = length > 0 ? y / length : normalY
+    z = length > 0 ? z / length : normalZ
+  }
+  pair.spin = spin
+  pair.spinX = x
+  pair.spinY = y
+  pair.spinZ = z
+  kerrTone(spin, 2, x * normalX + y * normalY + z * normalZ < 0 ? -2 : 2, tone)
   pair.ringPitch = tone.pitch / STILL.pitch
   pair.ringLength = STILL.fade / tone.fade
 }

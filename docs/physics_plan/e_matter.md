@@ -163,33 +163,6 @@ Sources: E15's change (the second simplification over `kickPair`; `docs/scene/wa
   degrees, and from q = 4 to 6 the kick's size lies between the two's; the table's angle is the waveforms' at a
   dozen pairs off its grid.
 
-### E29. The hole two leave has the surrogate's mass and spin where numerical relativity holds them
-
-Sources: E15's and E27's changes (`remnant_fit.ts`: the table holds the mass's fit and the spin's three beside the
-kick's, `REMNANT_MASS` and `REMNANT_SPIN`; `carryBack` in `last_stretch.ts` lays a pair as it meets in the frame
-they read); `finalMass` in `merger_fits.ts`, `mergeSpins` and `leaveMass` in `companion.ts`.
-
-- **Now.** The merged hole's mass is Jimenez-Forteza et al.'s fit (2017) and its spin Hofmann, Barausse and
-  Rezzolla's (2016), closed forms, the ones SEOBNRv5HM takes, whose wave the merger's tables hold. At the 18
-  pairs of E15's checks (`scripts/remnant/checks.json`) they part from NRSur7dq4Remnant by up to 0.0046 of the
-  pair's mass with spins in the plane (0.00005 with the spins along the orbit), by up to 0.031 in the spin and 6.7
-  degrees in its lean. `advance` reads both every frame a second hole is there, before the two meet too: the main
-  hole grows toward the mass and takes the spin by the share the merger has come (`pair.merged`), and Merger Spin
-  scales the orbit's part of the spin.
-- **Law.** NRSur7dq4Remnant's mass and spin (Varma et al. 2019), fitted to the runs its kick is, to q = 4 and
-  spins of 0.8, read at the pair carried back over its last 100 M as the kick is (`kickAsMet`).
-- **Target.** Within the surrogate's range the hole two leave has its mass and its spin, the spin brought back
-  along the model's frame as the kick is; past q = 4 their share falls to none at q = 6 (`remnantShare`), and
-  near equal masses the pair is read by both names (`mirrorShare`). Three things are decided first, each written
-  here with its date: what the hole reads before the two meet, the carry-back being 0.9 ms and the spins still
-  precessing then (the closed forms until the frame they meet, or the surrogate each frame a spin moves); what
-  Merger Spin scales once the spin is the surrogate's whole vector; and whether the ringing's tones follow the
-  surrogate's mass and spin where the wave they are attached to is SEOBNRv5HM's with its own. The merger keeps
-  the law it was given, as the kick does (`kickLaw`).
-- **Done when.** Laws hold the scene's merged mass and spin to surfinBH's at E15's checks carried forwards as
-  E27's pairs are, within the fits' error estimates, and no step of a thousandth in q from 4 to 6 moves either
-  by over 0.2% of what the two disagree by at q = 4; the laws of the ringing's tones hold on the new spin.
-
 ### E33. The turn of space taken as a turn between two holes, on the sheet and for the stars
 
 Sources: the readings of 11.12.2026 in the commit that entered this package (the step's model under each rule

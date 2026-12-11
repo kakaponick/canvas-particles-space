@@ -270,8 +270,8 @@ export interface Scene {
   setMagnetosphere: (table: Magnetosphere) => void
   // Takes the surrogate of the hole two leave (remnant_fit.ts), read by the page once a second hole is shown, or
   // by a film with one before its first frame: the scene reads no network, and its first script carries none of
-  // it. Two that become one before it comes are kicked by the fit alone (kickPair in companion.ts) and keep that
-  // kick while they are one: the table moves no kick already given
+  // it. Two that become one before it comes leave the closed forms' hole, kicked by the fit alone (kickPair in
+  // companion.ts), and keep it while they are one: the table moves no hole already left
   setRemnant: (table: Remnant) => void
   // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
   // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
@@ -341,8 +341,8 @@ export interface Scene {
   dispose: () => void
 }
 
-// The law a merger is kicked by (kickLaw in createScene): none while the two are apart, the fit alone, or the
-// surrogate where numerical relativity holds one
+// The law the hole a merger leaves is read by, its kick, its mass and its spin (kickLaw in createScene): none
+// while the two are apart, the closed forms alone, or the surrogate where numerical relativity holds one
 const KICK_NONE = 0
 const KICK_FIT = 1
 const KICK_SURROGATE = 2
@@ -427,14 +427,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // harmonics of the angle, the struck hole's and the pair's (`holeShape`)
   const mergerFits = createMergerFits()
   const merged = createMergerRing()
-  const mergerAsked = new Float64Array(13)
-  const mergerFrom = new Float64Array(13)
+  const mergerAsked = new Float64Array(14)
+  const mergerFrom = new Float64Array(14)
   let mergerBuilt = 0
-  // The kick of the hole they leave (kickPair) is worked out once they are one and again only when what it is
-  // worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
+  // The kick of the hole they leave, and what the surrogate adds to its mass and its spin (kickPair), is worked
+  // out once they are one and again only when what it is worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
   // orbit's axis and the line they met on), or a copy of the scene is put back (`kickHeld` false): the
-  // surrogate's last 100 M and its sum over its runs are some 0.9 ms. `kickLaw` is the law this merger is kicked
-  // by, taken the frame the two become one and kept while they are: KICK_FIT where the surrogate's table had not
+  // surrogate's last 100 M and its sums over its runs are some 1.2 ms. `kickLaw` is the law this merger's hole is
+  // read by, taken the frame the two become one and kept while they are: KICK_FIT where the surrogate's table had not
   // come, KICK_SURROGATE where it had, so a table that comes in mid flight moves no hole; KICK_NONE while they
   // are two. It goes with a copy of the scene
   const kickAsked = new Float64Array(13)
@@ -997,7 +997,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     jetHeld[field.kind] = field
   }
 
-  // The surrogate of the hole two leave is the main thread's: the next two to become one are kicked by it
+  // The surrogate of the hole two leave is the main thread's: the next two to become one leave its hole
   // (`kickLaw`)
   function setRemnant (table: Remnant) {
     remnant = table
@@ -1236,20 +1236,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       precessed(pair, spins[0], spins[1], spins[2], spins, 0)
       precessed(pair, spins[3], spins[4], spins[5], spins, 3)
     }
-    // The spin the two leave as they become one, from their own spins as precession has turned them and the
-    // orbit's angular momentum: a pair turning the way its plane's angles run (clockwise to the eye at no tilt)
-    // turns about the way the plane faces, its third direction
-    if (pair.companion > 0) {
-      const turn = pair.omega > 0 ? 1 : -1
-      mergeSpins(
-        pair, state.companionSize, state.companionSpin, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
-        turn * pairPlane[6], turn * pairPlane[7], turn * pairPlane[8]
-      )
-    }
     // The pair as the model reads it: the heavier hole's mass over the lighter's, and each one's spin along the
-    // orbit's axis; the main hole is the heavier while the second is no larger. The mass they leave comes of it
-    // (leaveMass), and the main hole grows toward that mass as their shadows overlap, so the hole drawn, its
-    // lens, its pull and its ringing weigh what the ringing's fits leave, the pair less what its waves carried
+    // orbit's axis; the main hole is the heavier while the second is no larger
     let pairRatio = 1
     let pairTurn = 1
     let chi1 = 0
@@ -1262,11 +1250,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const secondAlong = pairTurn * (spins[3] * pairPlane[6] + spins[4] * pairPlane[7] + spins[5] * pairPlane[8])
       chi1 = mainHeavier ? mainAlong : secondAlong
       chi2 = mainHeavier ? secondAlong : mainAlong
-      leaveMass(pair, pairRatio, chi1, chi2)
     }
-    // Once they are one, the waves have kicked the hole they leave (kickPair): its frame turned with the line
-    // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned. Worked out
-    // when those, the masses or the spins move, and kept meanwhile, by the law the merger was first kicked by
+    // Once they are one, the waves have kicked the hole they leave, and where numerical relativity holds it its
+    // mass and its spin are the surrogate's (kickPair): its frame turned with the line they met on, from the
+    // lighter hole to the heavier, and the orbit's axis the way they turned. Worked out when those, the masses
+    // or the spins move, and kept meanwhile, by the law the merger was first read by. Before the spin and the
+    // mass below, which take what it adds to the closed forms the frame it is worked out
     if (pair.companion > 0 && pair.since >= 0) {
       if (kickLaw === KICK_NONE) kickLaw = remnant ? KICK_SURROGATE : KICK_FIT
       const sense = state.companionSize <= 1 ? -1 : 1
@@ -1295,8 +1284,34 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pair.kickX = 0
       pair.kickY = 0
       pair.kickZ = 0
+      pair.massOff = 0
+      pair.spinOffX = 0
+      pair.spinOffY = 0
+      pair.spinOffZ = 0
       kickHeld = false
       kickLaw = KICK_NONE
+    }
+    // The spin the two leave as they become one, from their own spins as precession has turned them and the
+    // orbit's angular momentum: a pair turning the way its plane's angles run (clockwise to the eye at no tilt)
+    // turns about the way the plane faces, its third direction, and once they are one about the way they turned as
+    // they met. The mass they leave comes of the pair as the
+    // model reads it (leaveMass), and the main hole grows toward that mass as their shadows overlap, so the hole
+    // drawn, its lens, its pull and its ringing weigh what the two leave, the pair less what its waves carried.
+    // Both are the closed forms' until the two are one, and from that frame what the surrogate adds to them.
+    // A simplification, with its three facts, taken on 11.12.2026 under the operator's standing word
+    // (09.12.2026): what it leaves out is the line they will meet on, which the surrogate's mass and spin move
+    // with (4e-4 of the pair's mass and 0.005 of the spin, the medians; 0.8% and 5 degrees of lean for two equal
+    // holes of spin 0.8 the same way in the plane) about as far as the closed forms stand from them. Where it stops holding: spins in the plane, while the shadows overlap; at
+    // the frame they meet the hole's mass steps by 1.4e-4 of the pair's (the median; 2.3e-3 at most), its spin by
+    // 0.025 (0.07) and 2.3 degrees (5.7; 10 for those two). What nature's would cost: nature has no such hole until they meet; the
+    // surrogate read each frame of the overlap as if they met then is 1 ms a frame, 2 near equal masses, and
+    // wobbles with the line
+    if (pair.companion > 0) {
+      mergeSpins(
+        pair, state.companionSize, state.companionSpin, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
+        pairTurn * pairPlane[6], pairTurn * pairPlane[7], pairTurn * pairPlane[8]
+      )
+      leaveMass(pair, pairRatio, chi1, chi2)
     }
     // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
     const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
@@ -1359,7 +1374,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const acrossZ = cos * pairPlane[5] - sin * pairPlane[2]
       if (sinceMerger >= 0) {
         // The hole they leave, built once they are one and again only when what it is built from moves: the
-        // pair, the spin it leaves, the orbit's axis and the line from the lighter hole to the heavier
+        // pair, the mass and the spin it leaves, the orbit's axis and the line from the lighter hole to the heavier
         const sense = mainHeavier ? -1 : 1
         mergerAsked[0] = ratio
         mergerAsked[1] = chi1
@@ -1374,6 +1389,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         mergerAsked[10] = sense * lineX
         mergerAsked[11] = sense * lineY
         mergerAsked[12] = sense * lineZ
+        mergerAsked[13] = pair.remnant
         let moved = mergerBuilt === 0
         for (let part = 0; part < mergerAsked.length; part++) {
           if (mergerAsked[part] !== mergerFrom[part]) moved = true
@@ -1382,7 +1398,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         if (moved) {
           fitMerger(ratio, chi1, chi2, mergerFits)
           buildMergerRing(
-            merged, mergerFits, pair.spin, pair.spinX, pair.spinY, pair.spinZ, axisX, axisY, axisZ,
+            merged, mergerFits, pair.remnant, pair.spin, pair.spinX, pair.spinY, pair.spinZ, axisX, axisY, axisZ,
             sense * lineX, sense * lineY, sense * lineZ
           )
           mergerBuilt++
@@ -3412,7 +3428,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
     putHeld(copy.held)
-    // The pair put back is kicked by its own law, worked out anew
+    // The hole the pair put back left is read by its own law, worked out anew
     kickHeld = false
     if (copy.title && copy.title !== titleSprite) {
       titleSprite = copy.title
