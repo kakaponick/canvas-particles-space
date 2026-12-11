@@ -16,7 +16,7 @@ Changes with it:
 
 Read along the lens's rays, never drawn on the screen. With Traced Disc (`flowTrace`) above 0, the Ray Traced lens on and a hole in front of the camera, the untilted flows off the sheet are drawn, by the share `flowTrace` takes, into a map of the equator seen from above (`drawDiscMap`, `DISC_MAP_SIZE` texels a side, mipmapped each draw) instead of the layers of lines.
 
-- The composite's `discLight` (gated by `u_disc_share`) follows the pixel's ray to its equator crossings (`discRadii` in `disc_glsl.ts`, closed form in Jacobi's functions), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor and, with Disc Heat, by a thin disc's heat at that radius (`discHeat`).
+- The composite's `discLight` (gated by `u_disc_share`) follows the pixel's ray to its equator crossings (`discRadii` in `disc_glsl.ts`, closed form in Jacobi's functions), reads the map there nearest first, each crossing hiding what lies behind it, and shifts the light by the orbit's Doppler factor; with Disc Heat the gas is a black body at a thin disc's heat at that radius (`discHeat`), seen at that heat times g (docs/scene/light.md, "One shift of light").
 - It reads the map in uniform control flow, every pixel and crossing alike, so the level of detail holds; a missing crossing is masked after the read.
 - The disc's composite is a program of its own (`compositeDiscFragmentShaderSource`, the same text with `TRACED_DISC`), built the first time the disc is traced: carried in the one program, gated or not, it cost the default scene a third of its frame rate.
 

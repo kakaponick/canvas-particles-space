@@ -86,7 +86,7 @@ export {
 export { JET_FLOATS, fillJet } from './step_jet'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET, FIELD_SEGMENT_OFFSET,
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET, FIELD_SEGMENT_OFFSET,
   FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS
 } from './step_record'
 export { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
@@ -147,6 +147,7 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
     rushed = 0.0;
     secondStroke = vec4(0.0);
     secondLight = 0.0;
+    heat = 0.0;
     uint tick = ${steps ? 'u_tick + taken' : 'u_tick'};
     seed = (uint(gl_VertexID) * 2654435761u) ^ (tick * 2246822519u + 3266489917u);
     chance();
@@ -234,6 +235,7 @@ ${steps ? '    }\n' : ''}
     v_rushed = rushed;
     v_secondStroke = secondStroke;
     v_secondLight = secondLight;
+    v_heat = heat;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
 `

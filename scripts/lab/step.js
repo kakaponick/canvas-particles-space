@@ -201,7 +201,7 @@ export function stepField (gl, opts = {}) {
   }, opts.engine
     ? {
         width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, holeDepth: 1500, holeWorldZ: 1500,
-        farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 3, shiftTint: 1, companionX: 800, companionY: 450
+        farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 4, shiftTint: 1, companionX: 800, companionY: 450
       }
     : {}, opts.settings ?? {})
   // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,

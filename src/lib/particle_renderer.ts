@@ -161,16 +161,18 @@ export interface CompositeSettings {
   traceScale: number
   traceShare: number
   // The traced disc (disc_trace.ts): its share (0 = off, and the flows are drawn as strokes), how much of what
-  // is behind it a stroke hides, the Doppler shift as a multiple of nature's, the power of the shift its
-  // brightness goes as and the share of its colour a doubling of the shift turns, its map's reach in black
-  // hole radii, and the equator's two directions and the axis the disc turns about (anticlockwise seen from
-  // its tip) as the camera sees them, row by row
+  // is behind it a stroke hides, the Doppler shift as a multiple of nature's, the share of its colour a
+  // doubling of the shift turns, the power of a thin disc's heat (0: none, the flows' own colours), the heat
+  // of its hottest ring, kelvin, and what its black body's colour is multiplied by (heatScale), its map's
+  // reach in black hole radii, and the equator's two directions and the axis the disc turns about
+  // (anticlockwise seen from its tip) as the camera sees them, row by row
   discShare: number
   discHide: number
   discDoppler: number
-  discBeam: number
   discTint: number
   discHeat: number
+  discKelvin: number
+  discHeatScale: number
   discReach: number
   discTurn: Float32Array
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
@@ -221,6 +223,8 @@ export interface CompositeSettings {
   ringDoppler: number
   // Radians
   ringSide: number
+  // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts)
+  beam: number
   // Radians the energy pattern has turned
   ringPhase: number
   ringBase: number
@@ -697,6 +701,9 @@ export interface FrameInput extends FieldInput {
   // (going): the photon ring's Approaching Side and Receding Side
   shiftToward: SceneColor
   shiftAway: SceneColor
+  // What the colour of a disc's gas, a black body at the heat it is seen at (heatColor), is multiplied by:
+  // (Disc Temperature / 1e6 K)^4 over the luminance of a black body at Disc Temperature (heatScale)
+  heatScale: number
   tintGradient: number
   tintLimit: number
   // Vanishing point of the particle field in CSS pixels, then the line of flight the doppler tint is
@@ -915,7 +922,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
       a_segment: ATTRIBUTE_LOCATIONS.segment,
       a_style: ATTRIBUTE_LOCATIONS.style,
       a_color: ATTRIBUTE_LOCATIONS.color,
-      a_secondLight: ATTRIBUTE_LOCATIONS.secondLight
+      a_secondLight: ATTRIBUTE_LOCATIONS.secondLight,
+      a_heat: ATTRIBUTE_LOCATIONS.heat
     }),
     // A trace's start and end take the places of a stroke's segment and style
     orbit: startProgram(gl, orbitVertexShaderSource, lineFragmentShaderSource, {
@@ -1017,7 +1025,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const fadeUniforms = rowUniforms(gl, fadeProgram, FADE_ROWS)
   const particleUniforms = {
-    ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'energy', 'second'] as const),
+    ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second'] as const),
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
   const orbitUniforms = {
@@ -1027,7 +1035,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   const COMPOSITE_UNIFORMS = [
     'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
-    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
+    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
@@ -1224,6 +1232,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 1)
   gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 1)
+  gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.heat, 1)
 
   // The lines of the space sheet never change: the grid vertex shader places them
   const gridBuffer = gl.createBuffer()
@@ -1623,8 +1632,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put4(gl, particleUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
     put4(gl, particleUniforms.zoomFrom, 'centre.x', fromZoomX * ratio, 'centre.y', fromZoomY * ratio, 'zoom', fromZoom, '', 0)
     setUniform1f(gl, particleUniforms.second, 0)
+    setUniform1f(gl, particleUniforms.heatScale, frame.heatScale)
     field.bindStrokes()
     for (const location of INSTANCED_ATTRIBUTES) gl.enableVertexAttribArray(location)
+    gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.heat)
     gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, field.count())
     if (frame.step.rayImage > 0 && frame.step.frontAway > 0) {
@@ -1635,6 +1646,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.secondLight)
     }
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.heat)
     for (const location of INSTANCED_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
 
@@ -2194,7 +2206,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'doppler', settings.discDoppler,
       'mapScale', 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
-      put3(gl, u.discLook, 'beam', settings.discBeam, 'tint', settings.discTint, 'heat', settings.discHeat)
+      put4(gl, u.discLook, 'tint', settings.discTint, 'heat', settings.discHeat, 'kelvin', settings.discKelvin, 'scale', settings.discHeatScale)
       const turn = settings.discTurn
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])
@@ -2242,6 +2254,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.ringGlow, settings.ringGlow)
     setUniform1f(gl, u.ringDoppler, settings.ringDoppler)
     setUniform1f(gl, u.ringSide, settings.ringSide)
+    setUniform1f(gl, u.beam, settings.beam)
     setUniform1f(gl, u.ringPhase, settings.ringPhase)
     setUniform1f(gl, u.ringField, ringLit ? 1 : 0)
     setUniform1f(gl, u.ringBase, settings.ringBase)
@@ -3201,6 +3214,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ringDrawer?.dispose()
     for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 0)
+    gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.heat, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.gridLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.latticeLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 0)

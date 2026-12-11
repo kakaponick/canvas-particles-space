@@ -379,7 +379,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // inner edge is its last stable orbit there
     if (hasHole && s_heat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit), did.shift);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit), did.heat);
+      did.hot = true;
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps and the turn of space
@@ -389,8 +390,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       vec3 velocity = u_sheetU_to * moving.x + u_sheetV_to * moving.y;
       vec3 place3 = u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at;
       float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
-      light *= exp2(s_beam * shift);
-      did.shift += shift * s_shiftTint;
+      light *= shiftLight(shift, s_beam);
+      did.shift += shift;
     }
     did.shown = light;
     did.fromBlast = length(hole + to - vec2(s_revealX, s_revealY));

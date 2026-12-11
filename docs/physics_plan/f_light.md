@@ -3,32 +3,6 @@
 Matter is drawn on the screen and bent afterwards as if it were sky, and every place that colours light does
 it its own way.
 
-### F1. One shift of light, one function
-
-Sources: light 3.2, 2.16, 2.10; step 2.12.
-
-- **Now.** A shift g becomes a colour and a brightness in several places:
-  - `shiftedLight` (the Horizon Grid alone), a power of 4 written in, held within an octave;
-  - a mix toward the ring's two side colours: the stroke shader, the traced disc, the ring;
-  - the stars: dimmed, never coloured, and no Doppler at all;
-  - a mix toward the ember colour, twice in the composite;
-  - `blackBody` (`grade.ts`), which only the grade's white reads;
-  - `blackBodyLight` (`black_body.ts`, the mirror `blackBodyLight`), Planck's law in the screen's primaries
-    from 420 K to past 10^7 K, which a neutron star's surface reads at g T (`neutronLight`). It is the colour
-    this package's target gives what has a heat; `SHIFT_GLSL` takes it, and the grade's Kim fit folds into it.
-
-  The powers: the ring a cube written in, the particles a knob at 3, the disc a knob at 4, the well's climb
-  (1 - r_s / r)², which is g^4. A particle's g is taken along the straight line to the eye.
-- **Law.** I / nu³ is the same for every observer: a surface seen g times bluer is g^4 times brighter, and a
-  black body at T is seen as one at g T.
-- **Target.** One GLSL text, `SHIFT_GLSL`, read by every caller: the brightness g to the power of one knob, 4
-  by default; the colour, for what has a heat (Orbit Heat, Disc Heat), the black body's at g T; for a particle
-  of the palette, which has no heat, the tint toward two colours stays, as a look with `real: 'none'`. The
-  stars and the flows drawn as strokes take the same shift. Later, a package of its own: the direction light
-  leaves along, from the table Ray Image reads, in place of the straight line.
-- **Done when.** A mirror: at the defaults every caller's brightness is g^4 at g = 0.5, 1 and 2; `grep` finds
-  one place that turns a shift into a colour.
-
 ### F4. Light takes time, where it is free
 
 Sources: light 2.9.
@@ -57,7 +31,7 @@ Sources: light 2.11.
 - **Target.** With Traced Disc on, the ring is the disc's later crossings, which `discRadii` already finds;
   the drawn ring's base light is then 0 and what remains of it (the captures' glow) is a look with
   `real: 'none'`. Its side follows the spin (`ringSpinFollow`, its default by Q1) and its shift goes through
-  F1.
+  `SHIFT_GLSL` (`shift_light.ts`), as every shifted light's does.
 - **Done when.** Traced Disc on and Ring off: a still shows a ring at the shadow's edge from the disc's light
   alone, brighter on the approaching side.
 
@@ -164,3 +138,56 @@ Sources: F3 (10.12.2026); `docs/scene/front.md`, "The image".
   both images and their light. The lines' passes are timed first: `docs/frame_cost.md` has no Now for them.
 - **Done when.** A still of a flow round the hole: its second image under the shadow and its arch over it
   brighter, as the traced disc's map of the same flow shows them.
+
+### F20. The orbiting stars and the flows drawn as strokes take the shift
+
+Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
+
+- **Now.** F1 gave every shifted light one text, `SHIFT_GLSL`, and left out two that are not shifted at all.
+  The orbiting stars (`orbiters.ts`, the orbit program of `line_shaders.ts`) are dimmed by the climb alone,
+  (1 - r_s / r)^(2 Redshift), which is g^4 at Redshift 1 but takes no Beaming, and are never coloured and
+  never Doppler shifted, though a star near the hole moves at half light's speed. The flows drawn as strokes
+  (`flowVertexShaderSource`) are not shifted, where the same flows in the traced disc are (`discShift`).
+- **Law.** A star or a flow's matter moving at beta toward n is seen shifted by g = sqrt(1 - beta^2) /
+  (1 - beta . n), and by the climb; its light g^Beaming, its colour as F1's (the palette's turned by
+  `shiftTint`, a flow's gas under Disc Heat a black body at g T).
+- **Target.** Each stretch of a star carries its g at both ends (its velocity is the main thread's), and the
+  orbit program lights and tints it through `SHIFT_GLSL`; the climb's power is Redshift times Beaming over 2,
+  as the step's `climbedBy`. The flow program takes the circular orbit's g where it draws a piece, as
+  `discShift` does, through the same text.
+- **Done when.** A law: a star's light at the defaults is g^4 of its unshifted light at g = 0.5, 1 and 2, its
+  climb included; a still of a flow drawn as strokes and the same flow traced shows the same bright side.
+
+### F21. The shift of a particle's light along the ray that reaches the eye
+
+Sources: light 2.16; step 2.12.
+
+- **Now.** `dopplerShift` (`step_light.ts`) takes g = sqrt(1 - beta^2) / (1 - beta . n) with n the straight
+  line from the particle to the camera. Near a hole the light that reaches the camera leaves along the bent
+  ray, and on the second image (Ray Image) along the ray that goes the other way round.
+- **Law.** n is the direction the null geodesic from the particle to the camera leaves it along, one for each
+  image.
+- **Target.** The step reads the direction a ray leaves along from the table Ray Image reads (`ray_image.ts`),
+  for each image, in place of the straight line; the second image's stroke takes its own shift, a float of
+  the record beside its light.
+- **Done when.** A law: the shift of matter on a circular orbit at 6 r_s seen edge on, by both images, against
+  the null geodesic followed directly (`scripts/laws/direct.mjs`), within 1%; the step's microseconds before
+  and after in `docs/frame_cost.md`.
+
+### F22. What the composite draws adds in light
+
+Sources: F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
+
+- **Now.** The composite reads the particles' layer in light and makes it the screen's numbers at once
+  (`scene` in `composite_shader.ts`, `pow(..., 1 / 2.2)`); all it draws after, the sky's stars, the rings, the
+  Horizon Grid, the traced disc, the planet, the blast's show, is added to those numbers, not to light. Two
+  lights of 0.5 each in the screen's numbers make 1.0 there, where in light they make 0.69. Only the front
+  layer (`u_front_on`) and a neutron star are added in light. F1 keeps a shift's power right on what is added
+  so (`shiftScreen`), not the sum.
+- **Law.** Light adds: two sources on one pixel give the sum of their lights.
+- **Target.** The composite works in light from the layer's read to the film's knee, every body's light added
+  there, and the gamma taken once before the knee and the grade (`composite_film.ts`); the colours a setting
+  gives in the screen's numbers made light where they are read. `shiftScreen` leaves for `shiftLight`. The
+  pass's microseconds before and after in `docs/frame_cost.md`.
+- **Done when.** A law reads a ring's pixel over a lit sky off the composite's text: its light the sum of the
+  ring's and the sky's, within the card's rounding; a still of the defaults beside master in the commit.

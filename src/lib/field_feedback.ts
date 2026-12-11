@@ -20,7 +20,7 @@ import { laySwirl, placeSwirl, prepareSwirl, swirlLaid, swirlSpent } from './new
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
   FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
   fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
@@ -1191,6 +1191,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_SEGMENT_OFFSET)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_STYLE_OFFSET)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, FIELD_STRIDE, FIELD_COLOR_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.heat, 1, gl.FLOAT, false, FIELD_STRIDE, FIELD_HEAT_OFFSET)
   }
 
   function bindSecondStrokes () {

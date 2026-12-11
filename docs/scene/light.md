@@ -1,8 +1,21 @@
 # A particle's light
 
-## A particle's light is shifted by its own motion
+## One shift of light
 
-With Doppler above 0 the step works out the Doppler factor of a particle's speed, the flight's with it, seen through this frame's pose (`dopplerShift`), lights it by its power Beaming and writes the doublings times Doppler Tint into the stroke (`v_style.w`), which the stroke shader turns toward the ring's two side colours. A particle that does not move is not shifted.
+Light seen g times bluer is g^Beaming times brighter, 4 nature's (I / nu^3 is the same for every observer), and a black body at T is seen as one at g T. One GLSL text, `SHIFT_GLSL` (`shift_light.ts`), turns a shift into light and colour for every program that draws one: the step, the stroke, the composite.
+
+- A shift is its doublings, log2 g, so a particle's Doppler (`dopplerShift`), its climb out of a well (`climbedBy`) and Expansion's stretch (`stretched`) add. Each lights it by `shiftLight`.
+- What has a heat is a black body: a disc's gas under Orbit Heat and Disc Heat at its share of Disc Temperature, the step handing the stroke the heat seen (`v_heat`, kelvin), which it colours by `heatColor`; a neutron star's surface by `shiftedHeat`.
+- What has none, a colour of the palette, a ring's or the grid's, turns toward the ring's two side colours by `shiftTint`, a look: Doppler Tint for a particle (`v_style.w`), Disc Tint, the ring's contrast squared, Horizon Shift. The blast's show turns its colours toward the ember's by it too.
+- The composite adds the rings, the Horizon Grid and the traced disc in the screen's numbers, so they take `shiftScreen`, whose light is still g^Beaming; heat's light is worked out in light and then made the screen's numbers.
+
+Reads: Beaming (`particleBeam`, `s_beam`, `u_beam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
+
+Changes with it: a new light that is shifted reads these functions; a colour turned by a shift anywhere else is a second writing. `g` is taken along the straight line to the eye (F21 of `docs/physics_plan.md`), the orbiting stars and the flows drawn as strokes are not shifted yet (F20), and what the composite draws adds in the screen's numbers, not in light (F22).
+
+Checked: `pnpm test`, the law "One shift of light" (`scripts/laws/heat.mjs`: g^4 at g = 0.5, 1 and 2 in every program at the defaults, the climb's g^4, a disc's gas Planck's at g T), and the mirror rows `shiftLight`, `shiftTint`, `heatColor` and `neutronLight`.
+
+Gated: `u_heatScale` costs a branch on `a_heat`; Disc Heat's black body only under `u_discLook_heat > 0`.
 
 ## A particle's light adds
 

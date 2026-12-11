@@ -227,9 +227,10 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         float arrived = smoothstep(-u_lightWidth, u_lightWidth, u_lightRadius - sourceDist);
         float shown = mix(1.0, arrived, u_titleReveal);
         float flash = lit >= 0.0 ? u_titleReveal * exp(-lit / u_titleCooling) : 0.0;
-        // Dust falling into the hole reddens and dims, as the collapsing core did
-        // On the way it heats up first, brightest in the middle of its fall
-        vec3 warm = mix(u_colorTitle, u_colorEmber, u_titleRedshift * infall) * (1.0 - 0.5 * u_titleRedshift * infall) *
+        // Dust falling into the hole reddens and dims, as the collapsing core did: its colour, which has no
+        // heat, turns toward the ember's as a shift redder (shiftTint). On the way it heats up first, brightest
+        // in the middle of its fall
+        vec3 warm = shiftTint(u_colorTitle, -u_titleRedshift * infall, u_colorEmber, u_colorEmber) * (1.0 - 0.5 * u_titleRedshift * infall) *
           (1.0 + u_titleHeat * infall * (1.0 - infall));
         vec3 light = warm * u_titleGlow * shown + u_colorLight * u_titleFlash * flash;
         light = mix(light, u_colorEmber * u_titleBurnShape_rim, burnRim);
@@ -338,9 +339,12 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud;
     }
     if (u_remnantGlow > 0.0) {
-      // White-hot, then the ember colour, then the same colour deep and dark
-      vec3 remnantColor = mix(mix(u_colorFlash, mix(u_colorEmber, u_colorFlash, u_remnantShape_white), smoothstep(0.0, u_remnantShape_emberAt, u_remnantRedshift)),
-        u_remnantShape_deep * u_colorEmber * u_colorEmber, smoothstep(u_remnantShape_emberAt, 1.0, u_remnantRedshift));
+      // White-hot, then the ember colour, then the same colour deep and dark: colours with no heat, turned
+      // as a shift redder (shiftTint) as its redshift grows
+      vec3 ember = mix(u_colorEmber, u_colorFlash, u_remnantShape_white);
+      vec3 remnantColor = shiftTint(u_colorFlash, -smoothstep(0.0, u_remnantShape_emberAt, u_remnantRedshift), ember, ember);
+      vec3 deep = u_remnantShape_deep * u_colorEmber * u_colorEmber;
+      remnantColor = shiftTint(remnantColor, -smoothstep(u_remnantShape_emberAt, 1.0, u_remnantRedshift), deep, deep);
       emitted += remnantColor * u_remnantGlow * (1.0 - u_remnantShape_dim * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius));
     }`
 

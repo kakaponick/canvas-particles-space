@@ -68,7 +68,10 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
       float holder = cooler ? secondRadius : heavy;
-      if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst)) shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit), did.shift);
+      if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst)) {
+        shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit), did.heat);
+        did.hot = true;
+      }
     }
     // and shifted by its own motion as the camera sees it, the speed it keeps (the flight's with it) and the
     // turn of space that carries it: the side of an orbit coming toward the camera bluer and brighter, the
@@ -77,8 +80,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 moving = kept + carried / lived;
       vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
       float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
-      shown *= exp2(s_beam * shift);
-      did.shift += shift * s_shiftTint;
+      shown *= shiftLight(shift, s_beam);
+      did.shift += shift;
     }
     if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z, did.shift);
     did.farShare = min(seenTo.z / s_farZ, 1.0);

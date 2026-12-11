@@ -56,4 +56,5 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
 - **A check at below-normal priority**, when the machine is loaded: `$p = Start-Process -FilePath node
   -ArgumentList 'scripts/laws.mjs','"<words>"' -NoNewWindow -PassThru -RedirectStandardOutput <log>`, then
   `$p.PriorityClass = 'BelowNormal'`, `$p.WaitForExit()` and `$p.ExitCode`; cmd's `start /belownormal /wait`
-  hands back its own status, 0 when the check failed.
+  hands back its own status, 0 when the check failed. pnpm is a script shim: its `-FilePath` is `$env:ComSpec`,
+  `-ArgumentList '/c','pnpm','<script>'`.

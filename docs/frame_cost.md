@@ -33,7 +33,9 @@ alternated): 71.6 to 111.0, master 58.3 to 75.1 (median 1.47 of it); at 200 000,
 0.9 and Own Spin 0.9) on its metric (E18, 11.12.2026, against master `f292879d`, two runs each, a busy card): 158.3
 and 159.8 (master 109.0 and 109.5), 1.46 of it; at 200 000, 838.1 and 841.5 (516.3 and 539.2), 1.59; the defaults
 and the close pair without spin within master's spread (254.0 and 274.0 against 256.2 and 356.4; 342.3 and 364.1
-against 309.1 and 417.0).
+against 309.1 and 417.0). With one shift of light and the heat a disc's gas is seen at in the record, 29 floats (F1,
+11.12.2026, against master `0911cd5c`, two runs each, alternated, on the card's full clock): the defaults 102.3 and
+105.2 (master 107.9 and 101.4); 200 000 in orbit at Orbit Heat 1, 452.6 and 462.1 (504.4 and 448.1).
 A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.
@@ -229,6 +231,9 @@ the default scene 391 to 401 (master 386 to 454) and a blast round a hole that d
 526 to 563), each within the card's noise.
 On 10.12.2026 (F3 on `fd7e4313`, a comment of its text alone), RTX: the default scene by its clock 339 to 453 against
 master's 343 to 470 over two runs, and read back with 60 Hz strokes 416 to 453 against 446 to 470, within the noise.
+On 11.12.2026 (F1 on `0911cd5c`, two runs each, alternated): the default scene 356.4 and 297.6 (master 340.5 and
+294.3); the Traced Disc preset at Disc Heat 1, its gas a black body worked out in light, 585.2 and 595.7 (559.4 and
+541.6), 1.05 to 1.07 of it.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
@@ -241,8 +246,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   code for a rare scene goes into a variant (`VARIANT_SOURCES` in `particle_renderer.ts`), which `prepare` starts.
 - **Constants that stay constants.** Twenty-five numbers made uniforms cost the composite 14% in a scene that draws
   none of their effects (05.12, a day that read five times high); the nineteen kept read within the control's
-  spread. Three stay constants, each with a comment: the power of the planet's air toward its rim (2.5), the power
-  of the ring's Doppler factor (3), and the square of a star's brightness, the pass's hottest loop.
+  spread. Two stay constants, each with a comment: the power of the planet's air toward its rim (2.5), and the
+  square of a star's brightness, the pass's hottest loop; the power of the ring's Doppler factor is Beaming since F1.
 - What is the same for every pixel is worked out once a frame and sent: the hole's frame worked out a pixel cost
   15 µs (30 with a blast), sent as `u_holeAhead`, `u_holeRight` and `u_holeDown` nothing (D2, **The lens sees
   through the scene's camera**).

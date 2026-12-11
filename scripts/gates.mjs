@@ -143,6 +143,14 @@ const SCENES = {
   ...Object.fromEntries(['spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisHead', 'dragRingPace'].map(key => [key, { blackHoleSpin: 0.9, cameraPitch: 50 }])),
   ...Object.fromEntries(['gridRideDepth', 'gridRideSoft', 'gridRideFar', 'gridRideWave', 'gridRideCut'].map(key => [key, { lensingEnabled: false, ...SHEET_SEEN }])),
   gravityWaveGain: { gridSky: 0.6, ringing: 0.5, ringdownAmplitude: 0.1 },
+  // A disc's heat needs a disc: matter in orbit, lit by its heat
+  discKelvin: { fieldOrbit: 0.6, fieldOrbitHeat: 1 },
+  // The traced disc's tint needs its sides moving toward and away from the camera: the Traced Disc preset's
+  // flow, ten degrees above its plane
+  flowTraceTint: {
+    fieldEnabled: false, blackHoleSize: 2.5, cameraZoom: 4, cameraYaw: 0, cameraPitch: -80, flowA: 1, flowACount: 30000, flowAFrom: 4.5,
+    flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowALife: 40, flowATrail: 3, flowASize: 1, flowAThick: 0, flowTrace: 1
+  },
   // A star torn as it is born, the Sun round a hole of a million Suns (r_t 23 r_s, past the default orbits): the
   // default star, a white dwarf, is swallowed whole and leaves no debris
   ...Object.fromEntries(['orbitTidalShare', 'orbitStarIndex', 'orbitTidalSpread'].map(key => [key, { orbitStarRadius: -0.63, orbitStarMass: -6 }])),

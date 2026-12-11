@@ -58,11 +58,13 @@ export interface ParticleState extends FlowState {
   fieldPressure: number
   // How far matter in orbit glows by the heat of a thin disc at its radius: redder and dimmer outward
   fieldOrbitHeat: number
-  // A particle's light shifted by its motion: the power of nature's Doppler factor, of the brightness, and
-  // the turn of its colour per doubling
+  // A particle's light shifted by its motion: the power of nature's Doppler factor, of the brightness (every
+  // shifted light's, Beaming), and the turn of its colour per doubling
   particleDoppler: number
   particleBeam: number
   particleDopplerTint: number
+  // The heat of a disc's hottest ring, kelvin: Orbit Heat's and Disc Heat's gas is a black body at a share of it
+  discKelvin: number
   // Visible black hole: radius of its shadow, % of the viewport's short side. The photon ring,
   // the lens and the strength and reach of gravity scale with it
   blackHoleSize: number
@@ -561,7 +563,6 @@ export interface ParticleState extends FlowState {
   flowTrace: number
   flowTraceHide: number
   flowTraceDoppler: number
-  flowTraceBeam: number
   flowTraceTint: number
   // The power of a thin disc's heat the traced disc's light and colour take: 1 is the law, 0 none
   flowTraceHeat: number
@@ -894,8 +895,9 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   fieldPressure: 0,
   fieldOrbitHeat: 0,
   particleDoppler: 1,
-  particleBeam: 3,
+  particleBeam: 4,
   particleDopplerTint: 1,
+  discKelvin: 20000,
   blackHoleSize: 8,
   horizonScale: 1,
   blackHoleSpin: 0,
@@ -1320,7 +1322,6 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   flowTrace: 0,
   flowTraceHide: 1,
   flowTraceDoppler: 1,
-  flowTraceBeam: 4,
   flowTraceTint: 1,
   flowTraceHeat: 0,
   blast: 0,

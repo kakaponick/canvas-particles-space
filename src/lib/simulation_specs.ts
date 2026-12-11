@@ -567,12 +567,18 @@ export const SIMULATION_SETTING_SPECS = {
     gravityRedshift: curved(spoken(spec('Redshift', 0, 24, 0.01, times(2), 'Light lost leaving the well; 1 = nature', { real: 1, gate: ['fieldEnabled|orbitCount'] }), 'Gravitational Redshift'), 3),
     // Ends: 0, none; 12, where the picture stops: 24 moves the frame 19% as much as the default to 3 does
     particleDoppler: curved(spoken(spec('Doppler', 0, 12, 0.01, times(2), 'Light shifted by its speed; 1 = nature', { real: 1, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Doppler'), 2),
-    // Ends: 0, none: the Doppler factor shifts only the colour; 48, where the picture stops: 96 moves the frame
-    // 24% as much as the default to 6 does
-    particleBeam: curved(spoken(spec('Beaming', 0, 48, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Beaming'), 3),
+    // Ends: 0, none: a shift moves only the colour; 48, where the picture stops: 96 moves the frame 24% as
+    // much as 3 to 6 does. No gate: every shifted light reads it (shift_light.ts), the field's, the traced
+    // disc's, the rings', the Horizon Grid's and a neutron star's
+    particleBeam: curved(spoken(spec('Beaming', 0, 48, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4 }), 'Beaming'), 3),
     // Ends: 0, no tint; 4, where the picture stops: past it every shift past a fifth of a doubling is wholly
     // turned (to 8 moves the frame by under a level)
-    particleDopplerTint: spoken(spec('Doppler Tint', 0, 4, 0.05, times(2), 'Colour turned per doubling of the shift', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Doppler Tint'),
+    particleDopplerTint: spoken(spec('Doppler Tint', 0, 4, 0.05, times(2), 'Colour turned per doubling of the shift', { real: 'none', gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Doppler Tint'),
+    // Ends: 1 000, nature's: the coldest discs that shine, round a young star; 10 000 000, nature's: a stellar
+    // hole's disc near its Eddington rate, and where the picture stops, the whole disc out to a hundred inner
+    // edges then in Rayleigh and Jeans's tail, one blue white. No real value: a disc's heat is its hole's mass
+    // and feeding, which the scene does not have
+    discKelvin: curved(spec('Disc Temperature', 1000, 10000000, 100, kelvin(0), 'Heat of a disc\'s hottest ring', { gate: ['fieldOrbitHeat|flowTraceHeat'] }), 3),
     // Ends: 0, all alike; 24, where the picture stops: 30 moves it 9%, a doubling about a quarter, of what the
     // default to 3 does
     particleLightSpread: curved(spoken(spec('Light Spread', 0, 24, 0.01, plain(2), 'How much the particles differ in light', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Light Spread'), 3),
@@ -976,12 +982,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, none: no shift of light by its speed; 4, where the picture stops: the side going away is dark, and
     // 8 moves the frame 24.6% as much as the default to 4 does (1080p stills of the Traced Disc preset)
     flowTraceDoppler: spec('Disc Doppler', 0, 4, 0.01, times(2), 'Beaming and redshift; 1 = nature', { real: 1, gate: ['flowTrace'] }),
-    // Ends: 0, none: both sides alike bright, the shift kept in the colour alone; 32, where the picture stops: 64
-    // moves the frame 11% as much as the default to 32 does (1080p stills of the Traced Disc preset)
-    flowTraceBeam: curved(spec('Disc Beaming', 0, 32, 0.05, plain(2), 'Brightness as this power of the shift', { real: 4, gate: ['flowTrace'] }), 2),
     // Ends: 0, none: no tint; 8, where the picture stops: 16 moves the frame 23% as much as the default to 8 does
     // (1080p stills of the Traced Disc preset)
-    flowTraceTint: curved(spec('Disc Tint', 0, 8, 0.05, times(2), 'Colour turned per doubling of the shift', { gate: ['flowTrace'] }), 2),
+    flowTraceTint: curved(spec('Disc Tint', 0, 8, 0.05, times(2), 'Colour turned per doubling of the shift', { real: 'none', gate: ['flowTrace', '!flowTraceHeat'] }), 2),
     flowTraceHeat: spec('Disc Heat', 0, 1, 0.01, share(0), 'Outer disc redder, dimmer; 100% = real', { real: 1, gate: ['flowTrace'] })
   }),
   ...within('supernova', {

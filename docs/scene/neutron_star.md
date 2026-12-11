@@ -61,7 +61,7 @@ Checked:
 
 ## Its light is a black body's, reddened by the climb and shifted by its turn
 
-Each place sends a black body's light at its heat (`blackBodyLight`, `black_body.ts`), seen from afar sqrt(1 - r_s / R) as hot by Surface Bend's share of the depth, and shifted by its turn's Doppler factor; its limb darkens as an atmosphere's, I(mu) = I(1) (1 - u (1 - mu)), Limb Darkening u (`neutronLight`, `surfaceLight`).
+Each place sends a black body's light at its heat (`blackBodyLight`, `black_body.ts`), seen from afar sqrt(1 - r_s / R) as hot by Surface Bend's share of the depth, and shifted by its turn's Doppler factor (`shiftedHeat`, docs/scene/light.md, "One shift of light"); its limb darkens as an atmosphere's, I(mu) = I(1) (1 - u (1 - mu)), Limb Darkening u (`neutronLight`, `surfaceLight`).
 
 - The black body is Planck's law at one wavelength for each screen primary (638.8, 547.5, 437.2 nm), close to Planck's spectrum through the CIE 1931 observer from 3000 K up; above some 100 000 K all visible light is Rayleigh–Jeans: one blue white, as bright as the heat.
 - Neutron Star is the pole's black body at the face's middle (`u_neutronHeat_scale`, 1 / its luminance), made screen numbers after the light is summed, as the planet's is.

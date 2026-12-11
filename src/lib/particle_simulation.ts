@@ -364,10 +364,12 @@ export interface StepSettings {
   companionVelY: number
   companionVelZ: number
   // A particle's light shifted by its own motion: the power of nature's Doppler factor, the power of the
-  // shift its brightness goes as, and how far the colour turns per doubling (to the ring's two colours)
+  // shift its brightness goes as (Beaming, shift_light.ts), how far a palette's colour turns per doubling (to
+  // the ring's two colours), and the heat of a disc's hottest ring, kelvin, a disc's gas being a black body
   doppler: number
   beam: number
   shiftTint: number
+  discKelvin: number
   // A star torn apart this step (Tidal Radius): the share of the field set where it came apart (0 none),
   // its place in Schwarzschild radii and velocity in the speed of light, from the main hole in the scene's
   // axes, its radius and polytropic index, the velocity of the hole that tore it, the kick its pieces are
@@ -1297,8 +1299,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionVelY: 0,
     companionVelZ: 0,
     doppler: 0,
-    beam: 3,
+    beam: 4,
     shiftTint: 0,
+    discKelvin: 20000,
     burst: 0,
     burstX: 0,
     burstY: 0,

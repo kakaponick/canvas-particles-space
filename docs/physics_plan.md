@@ -57,14 +57,16 @@ Packages that edit one file take turns; the rest run side by side.
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E15 | The kick's whole vector where numerical relativity holds it | | `companion.ts`, a script reading `fit_7dq4.h5` |
 | **`f_light.md`** | | | |
-| F1 | One shift of light, one function | | `composite_bodies.ts`, `field_step.ts` |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
-| F5 | The photon ring is the light of what shines | F1 | `composite_bodies.ts`, `ring_energy.ts` |
+| F5 | The photon ring is the light of what shines | | `composite_bodies.ts`, `ring_energy.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | B6 | `disc_glsl.ts`, `disc_trace.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | E14 | `step_stroke.ts`, `simulation_specs.ts` |
 | F16 | A blast's light echo round a pair that moves or spins | | `blast_echo.ts`, `composite_show.ts` |
 | F19 | The lines' second image, and the light of both their images | | `line_shaders.ts`, `particle_renderer.ts` |
+| F20 | The orbiting stars and the flows drawn as strokes take the shift | E26 | `orbiters.ts`, `line_shaders.ts` |
+| F21 | The shift of a particle's light along the ray that reaches the eye | | `step_light.ts`, `ray_image.ts` |
+| F22 | What the composite draws adds in light | | `composite_shader.ts`, `composite_bodies.ts`, `composite_sky.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

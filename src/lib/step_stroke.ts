@@ -272,6 +272,9 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       if (front) opacity *= gain;
     }
     segment = vec4(start, end);
-    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.shift);
+    // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
+    // is the palette's, its colour turned by Doppler Tint for each doubling
+    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : did.shift * s_shiftTint);
+    heat = did.hot ? s_discKelvin * exp2(did.heat + did.shift) : 0.0;
   }
 `

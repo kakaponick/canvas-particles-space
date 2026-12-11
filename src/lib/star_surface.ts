@@ -31,6 +31,7 @@
 // Lengths are in the star's own radius unless a name says otherwise; `depth` is r_s / R.
 
 import { blackBodyLight, lightLuma } from './black_body'
+import { shiftedHeat } from './shift_light'
 import { createSceneColor, type SceneColor } from './scene_color'
 
 // Eddington's grey atmosphere: the share of its light the limb loses toward the rim, I(0) = 2/5 of I(1)
@@ -216,9 +217,11 @@ export interface SurfaceNumbers {
   spotInside: number
   spotOutside: number
   spotHeat: number
-  // The equator's speed, the Doppler shift's multiple of nature's, the limb's darkening
+  // The equator's speed, the Doppler shift's multiple of nature's, Beaming (shift_light.ts), the limb's
+  // darkening
   speed: number
   doppler: number
+  beam: number
   darkening: number
   // The spin's axis and the magnetic north pole, unit vectors in the camera's right, up and toward it
   spin: readonly number[]
@@ -244,7 +247,7 @@ export function surfaceLight (at: readonly number[], mu: number, lean: number, s
   }
   // The limb's darkening goes by the angle in the surface's own frame, which its motion turns (aberration)
   const limb = limbLight(shift * mu, s.darkening)
-  blackBodyLight(kelvin * shift, into)
+  shiftedHeat(kelvin, Math.log2(Math.max(shift, 0.000001)), s.beam, into)
   into.r *= limb * s.scale
   into.g *= limb * s.scale
   into.b *= limb * s.scale

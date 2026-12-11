@@ -299,6 +299,7 @@ function SettingsBody () {
             <SettingsGroup label="Shift">
               <SettingSlider field="particleBeam" />
               <SettingSlider field="particleDopplerTint" />
+              <SettingSlider field="discKelvin" />
             </SettingsGroup>
             {/* The tint of a fast flight, the same shift seen over the whole field: its colors, then where and
               when it shows */}
@@ -638,7 +639,6 @@ function SettingsBody () {
             <SettingsGroup label="Traced Disc">
               <SettingSlider field="flowTraceHide" />
               <SettingSlider field="flowTraceDoppler" />
-              <SettingSlider field="flowTraceBeam" />
               <SettingSlider field="flowTraceTint" />
               <SettingSlider field="flowTraceHeat" />
             </SettingsGroup>

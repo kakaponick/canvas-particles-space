@@ -9,9 +9,10 @@
 // a hotter body from a cooler one.
 //
 // A body seen through a shift g (its light's frequency at the eye over its own) is a black body at g T: the
-// light a surface with a heat sends, shifted, is this function read at the shifted heat. That is the law F1
-// of docs/physics_plan.md gives the light of what has a heat; the neutron star's surface reads it
-// (composite_bodies.ts), and the mirror `blackBodyLight` holds the two texts together.
+// light a surface with a heat sends, shifted, is this function read at the shifted heat. One shift of light
+// (shift_light.ts) reads it so for every light with a heat, a neutron star's surface and a disc's gas, and
+// joins its GLSL to every program that draws shifted light; the mirror `blackBodyLight` holds the two texts
+// together.
 
 import type { SceneColor } from './scene_color'
 

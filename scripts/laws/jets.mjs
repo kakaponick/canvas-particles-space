@@ -289,7 +289,7 @@ export default function jets ({ law }, m) {
     t.is('a jet\'s matter let go at 100 r_g at half light\'s speed, not bound', at(50, 0.5 / Math.sqrt(0.75), 0).held, false)
     t.is('with no pull (no light) everything is, as before the jets', at(50, 5, 0, 0).held, true)
     // Who reads it: the heat of the step, and the gas's census and its meeting through gasBound
-    t.is('the step\'s disc heat warms only what boundTo holds', (step.match(/if \(boundTo\([^;]*\)\) shown \*= heated\(/g) ?? []).length, 1)
+    t.is('the step\'s disc heat warms only what boundTo holds', (step.match(/if \(boundTo\([^;]*\)\) \{\s*shown \*= heated\(/g) ?? []).length, 1)
     t.is('the step meets the gas only where gasBound holds', (step.match(/!gasBound\(from, velocity, shadow\)\) return gas;/g) ?? []).length, 1)
     t.is('the census counts only what gasBound holds', (m.field_step.gasCensusVertexShaderSource.match(/!gasBound\(from, velocity, shadow\)\) return;/g) ?? []).length, 1)
   })

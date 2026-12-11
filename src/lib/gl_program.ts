@@ -16,7 +16,8 @@ export const ATTRIBUTE_LOCATIONS = {
   fieldDrift: 9,
   fieldLook: 10,
   fieldDeposit: 11,
-  secondLight: 12
+  secondLight: 12,
+  heat: 13
 } as const
 
 // A program handed to the driver and not yet asked how it went (startProgram, finishProgram)

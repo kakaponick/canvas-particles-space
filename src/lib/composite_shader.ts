@@ -15,6 +15,7 @@ import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLS
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE } from './units'
+import { SHIFT_GLSL } from './shift_light'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
 // holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
@@ -115,6 +116,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform float u_ringGlow;      // strength of the soft light around the line; 0 leaves the bare line
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
+  uniform float u_beam;          // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts), 4 nature's
   uniform sampler2D u_ringEnergy; // light left around the ring by the orbiting stars and the flows
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
   uniform float u_ringField;      // 1 while the field's light is kept
@@ -276,6 +278,8 @@ ${declareRows(FILM_ROWS)}
   }
 
 ${LENS_GLOBALS}
+
+${SHIFT_GLSL}
 
 ${DUST_GLSL}
 

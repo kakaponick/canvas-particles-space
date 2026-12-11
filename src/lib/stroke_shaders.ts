@@ -7,6 +7,7 @@
 // and the sheet's (grid_shaders.ts), the photons' and Sheet Marks' by the same quad as well
 
 import { declareRows, type UniformRows } from './uniform_rows'
+import { SHIFT_GLSL } from './shift_light'
 
 // The fade's packed uniform (uniform_rows.ts): the share of the light a frame's fade takes, and the light it
 // takes besides, both 0 on a frame that takes none
@@ -128,9 +129,10 @@ export const brightestFragmentShaderSource = `#version 300 es
 export const particleVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the segment end, y the side
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
-  attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer)
-  attribute vec4 a_color;     // rgb as normalized bytes
+  attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer), 0 for a disc's gas
+  attribute vec4 a_color;     // rgb as normalized bytes, the palette's
   attribute float a_secondLight;  // the second image's light (step_record.ts), read while u_second is 1
+  attribute float a_heat;     // the heat a disc's gas is seen at, kelvin (step_record.ts); 0 for the palette's particles
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
@@ -145,6 +147,7 @@ ${declareRows(PARTICLE_ROWS)}
   uniform vec3 u_tintBehind;  // its colour straight behind, which the edge colour turns to past a quarter turn,
   uniform vec3 u_shiftToward; // the colour a particle's light turns toward as its own motion brings it nearer,
   uniform vec3 u_shiftAway;   // and as it carries it away (the photon ring's two sides)
+  uniform float u_heatScale;  // what the colour of a disc's gas is multiplied by (heatScale in shift_light.ts)
   // The light a particle of light 1 lays on each device pixel of its disc over this frame, in linear light:
   // Light Energy, times the frame's share of a 60 Hz frame and the mean of the trails' fade over it
   uniform float u_energy;
@@ -155,6 +158,8 @@ ${declareRows(PARTICLE_ROWS)}
   varying vec4 v_color;
   varying float v_front;      // the share of a stroke drawn in front of the black holes: a particle's is 0 or 1, at its start
   varying vec2 v_cut;         // how far past the point the stroke crosses to the other side, device pixels along it; 1 while it does
+
+${SHIFT_GLSL}
 
   void main () {
     // A particle that draws nothing this frame has no opacity; one in front of the holes has it below 0
@@ -192,13 +197,14 @@ ${declareRows(PARTICLE_ROWS)}
     float across = a_position.y * extent;
     vec2 pixel = start + direction * along + normal * across;
 
+    // A disc's gas is a black body at the heat it is seen at, its light lit by the step already (heatColor);
+    // a particle of the palette turns by its own motion's shift (Particle Doppler), a whole turn of the colour
+    // at Doppler Tint doublings, toward the ring's two colours (shiftTint)
+    vec3 tinted = shiftTint(a_color.rgb, a_style.w, u_shiftToward, u_shiftAway);
     // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
     // Measured by the angle from the line of flight, as the tangent of it in half screen diagonals at the
     // focal length; straight on that is the distance from the vanishing point
-    vec3 tinted = a_color.rgb;
-    // Its own motion's shift (Particle Doppler), a whole turn of the colour at Doppler Tint doublings
-    if (a_style.w != 0.0) tinted = mix(tinted, a_style.w > 0.0 ? u_shiftToward : u_shiftAway, min(abs(a_style.w), 1.0));
-    if (u_doppler > 0.0) {
+    if (u_doppler > 0.0 && a_heat <= 0.0) {
       vec3 toward = vec3((a_segment.zw - u_center) / u_flight_focal, 1.0);
       float ahead = dot(toward, u_flight_to);
       float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
@@ -207,7 +213,7 @@ ${declareRows(PARTICLE_ROWS)}
       // Past a quarter turn off the line of flight (3D, a camera that looks back) the edge colour turns to
       // the colour behind, by the cosine of the angle beyond it
       vec3 edge = ahead < 0.0 ? mix(u_tintEdge, u_tintBehind, min(-ahead * inversesqrt(dot(toward, toward)), 1.0)) : u_tintEdge;
-      tinted = mix(tinted, shift > 0.0 ? u_tintAhead : edge, min(abs(shift), u_tint_limit));
+      tinted = shiftTint(tinted, sign(shift) * min(abs(shift), u_tint_limit), u_tintAhead, edge);
     }
 
     // A stroke that crosses the boundary of the holes passes to the other layer where it does
@@ -219,7 +225,8 @@ ${declareRows(PARTICLE_ROWS)}
     // whatever its size, so its light goes as its area, and one drawn wider than it is spreads its area's
     // light over the disc drawn
     float spread = width < 1.0 ? width * width : 1.0;
-    v_color = vec4(pow(tinted, vec3(2.2)) * (opacity * u_energy * spread), 0.0);
+    vec3 shines = a_heat > 0.0 ? heatColor(a_heat) * u_heatScale : pow(tinted, vec3(2.2));
+    v_color = vec4(shines * (opacity * u_energy * spread), 0.0);
 
     // Rows stay top-down in the scene texture, which is the layout the composite pass samples
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);

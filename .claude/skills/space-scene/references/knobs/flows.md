@@ -18,7 +18,7 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
 | Flow C | `flowC`, `flowCCount`, `flowCFrom`, `flowCTo`, `flowCSpread`, `flowCSwirl`, `flowCLife`, `flowCTrail`, `flowCSize`, `flowCPair`, `flowCTilt`, `flowCNode`, `flowCThick`, `flowCFall`, `flowCFalloff`, `flowCFace`, `flowCFlare`, `flowCBell`, `flowCArms`, `flowCArmWidth`, `flowCArmPitch`, `flowCMetres`, `flowCColor` |
 | Shared: the pair's plane, the heights' draw, fades, the near camera, the seed | `flowPairPlane`, `flowLiftPower`, `flowPhaseSpread`, `flowLiftRenew`, `flowFadeIn`, `flowFadeOut`, `flowDimmest`, `flowTrailFade`, `flowNearFade`, `flowNearGone`, `flowSeed` |
 | Shared: the ring it feeds, Kepler's pace, the first arm | `flowRingFeed`, `flowRingFlicker`, `flowGravity`, `flowArmTurn` |
-| Shared: the traced disc | `flowTrace`, `flowTraceHide`, `flowTraceDoppler`, `flowTraceBeam`, `flowTraceTint`, `flowTraceHeat` |
+| Shared: the traced disc | `flowTrace`, `flowTraceHide`, `flowTraceDoppler`, `flowTraceTint`, `flowTraceHeat`; its heat `discKelvin`, its brightness by the shift `particleBeam` |
 
 - The two radii are the shape: `flowATo` equal to `flowAFrom` is a ring placed where it is asked, no
   warm-up (a disc with a wide `flowASpread`); below it a fall, below 1 into the shadow; above it an outflow.

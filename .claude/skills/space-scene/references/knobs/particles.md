@@ -63,7 +63,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 | The share born in orbit; their band, height and speed scatter | `fieldOrbit`, `fieldOrbitRadius`, `fieldOrbitSpread`, `fieldOrbitThick`, `fieldOrbitScatter` |
 | The share born round the second hole | `fieldOrbitSecond` |
 | Draining it; a gas of it | `fieldViscosity`, `fieldCollisions`, `fieldPressure` |
-| A thin disc's heat | `fieldOrbitHeat` |
+| A thin disc's heat, a black body as hot as Disc Temperature in its hottest ring | `fieldOrbitHeat`, `discKelvin` |
 | The jets (below) | `magnet`, `jetLoading`, `jetShape`, `jetLength` |
 
 - Born in the main hole's equator (in 3D across the swirl's axis; flat, the screen), turning the way

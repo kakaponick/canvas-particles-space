@@ -42,7 +42,7 @@ numbers or on a still.
   relaxes a particle toward its cell's mean; `gasPush` pushes with a sound speed of Pressure times a circular
   orbit's speed. No energy, no height, nothing round the second hole.
 - **2.12 Light.** `dopplerShift` is exact but takes the straight line to the eye, and its light is
-  `exp2(s_beam * shift)`; `heated` is the fourth power of `discHeat`.
+  `shiftLight` of it (`shift_light.ts`); `heated` is the fourth power of `discHeat`.
 - **2.14 Expansion's redshift is its own knob.** `expanded` carries a particle from the field's middle by
   `exp(s_expansion * s_frameScale)`; `stretched` takes 1 + z = 1 + Far Redshift times the share of Field
   Depth, whatever `s_expansion` is.
@@ -81,7 +81,6 @@ numbers or on a still.
 - **2.9 The picture is a snapshot of one coordinate time.** Every order of image reads the current frame;
   each half turn round the photon sphere adds about 16 GM/c³. Only the Horizon Grid and the light on the
   sheet count a delay. [inferred]
-- **2.10 g⁴ and T⁴ act on screen values**, about g^8.8 in light. [inferred]
 - **2.11 The photon ring is drawn**, a line at the shadow's edge (the right place) lit from the captures, its
   Doppler at a free angle (F5's Now). Nature: the n ≥ 1 images of the matter that shines, the azimuth moved
   by nπ, brighter where the gas comes on.
@@ -90,10 +89,8 @@ numbers or on a still.
   arrival alone; neither the spin nor the second hole bends this light. `tracePhotons` is handed neither
   Strength nor the field: above Light Front's Strength 1 the photons and the band part.
 - **2.16 A stroke's shift; bodies with no lens of their own.** g = sqrt(1 − β²) / (1 − β·n) is exact, but n is
-  the straight line to the eye, not the bent ray. `particleBeam` is 3 by default, the disc's 4: a surface's
-  brightness goes as g⁴, as the disc's knob has it. The flows drawn as strokes and the orbiting stars have no
+  the straight line to the eye, not the bent ray. The flows drawn as strokes and the orbiting stars have no
   Doppler.
-- **3.2 A shift into colour, five ways** (F1's Now lists them). The clean form: one `shifted(colour, g)`.
 - **3.5 "One medium for light" is a convention**: three copies of the medium and three strengths
   (`gridFrontStrength`, held at 1 or more; `lightPathStrength`; none for the photons).
 - **3.6 Numbers of the picture with no knob.** `rayTorn`'s quarter radius and sixth of a turn; the lens's

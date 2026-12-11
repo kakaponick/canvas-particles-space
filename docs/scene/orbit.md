@@ -19,11 +19,11 @@ Gated:
 
 ## Matter in orbit is lit as a disc's gas
 
-With Orbit Heat above 0, matter born in orbit and a torn star's debris while the nearer hole holds them, and what lives on the sheet, take a thin disc's heat at their distance from the nearer hole (`discHeat`, in doublings of the disc's hottest, the traced disc's law of `disc_glsl.ts`): its fourth power in brightness and the heat in the doublings of the stroke's shift (`heated`), beside the well's reddening (`climbed`) and Doppler's. A stroke off the picture (`offPicture`) is dropped before any of this.
+With Orbit Heat above 0, matter born in orbit and a torn star's debris while the nearer hole holds them, and what lives on the sheet, take a thin disc's heat at their distance from the nearer hole (`discHeat`, in doublings of Disc Temperature, the traced disc's law of `disc_glsl.ts`): a black body, its fourth power in brightness (`heated`) and its colour Planck's at the heat seen, its heat times the shift of the well (`climbed`) and of Doppler (docs/scene/light.md, "One shift of light"). A stroke off the picture (`offPicture`) is dropped before any of this.
 
 Changes with it:
 
-- A new thing that changes a particle's colour adds its doublings to `strokeShift`.
+- A new thing that shifts a particle's light adds its doublings to the step's `did.shift`; one that heats it, to `did.heat`.
 - `discHeat` is written twice, the step's and `disc_glsl.ts`'s: the mirror row `discHeat` holds them (`pnpm test`).
 
 ## Matter in orbit is born at its age

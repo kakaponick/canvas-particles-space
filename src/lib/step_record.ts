@@ -9,22 +9,24 @@
 // its opacity, whose sign is the side of the black holes its start is on: below 0 in front of them, the
 // share of the way along it crosses to the other side, 0 when it does not, and how far its light is shifted,
 // the doublings of its frequency times Doppler Tint), the light it leaves in the ring (where round the
-// hole, how much), how much of the frame its pieces ran out before (rushed), and its second image's stroke,
-// its ends and its light, which lies in front of the holes (docs/scene/front.md, "The image"). The speed
-// share of a particle born in orbit is 0 (it does not fly), and of one torn from a star below 0
-export const FIELD_FLOATS = 28
+// hole, how much), how much of the frame its pieces ran out before (rushed), its second image's stroke,
+// its ends and its light, which lies in front of the holes (docs/scene/front.md, "The image"), and the heat
+// a disc's gas is seen at, kelvin (0: none). The speed share of a particle born in orbit is 0 (it does not
+// fly), and of one torn from a star below 0
+export const FIELD_FLOATS = 29
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
-// Where in the record the colour's four bytes, the stroke, its style, the ring's light and the second
-// image's stroke and light lie, in bytes
+// Where in the record the colour's four bytes, the stroke, its style, the ring's light, the second image's
+// stroke and light and the heat seen lie, in bytes
 export const FIELD_COLOR_OFFSET = 40
 export const FIELD_SEGMENT_OFFSET = 44
 export const FIELD_STYLE_OFFSET = 60
 export const FIELD_DEPOSIT_OFFSET = 76
 export const FIELD_SECOND_OFFSET = 92
 export const FIELD_SECOND_LIGHT_OFFSET = 108
+export const FIELD_HEAT_OFFSET = 112
 // What the feedback writes, in the record's order
-export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight']
+export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight', 'v_heat']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
 // passes on bit for bit
 export const COLOR_KEPT = 0x40000000
@@ -100,6 +102,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace, sheetFall), 0 when the pieces were enough
   out vec4 v_secondStroke;    // its second image's stroke, the ray the other way round a hole (Ray Image): where it starts and ends, CSS pixels
   out float v_secondLight;  // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing)
+  out float v_heat;     // the heat its light is seen at, kelvin, when it is a disc's gas (both strokes' colour); 0 when it has none
 
 ${KINDS_GLSL}
   // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it
@@ -113,6 +116,7 @@ ${KINDS_GLSL}
   float rushed;
   vec4 secondStroke;
   float secondLight;
+  float heat;
 
   // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
   // draws its stroke (stroke)
@@ -142,12 +146,15 @@ ${KINDS_GLSL}
     float fromBlast;
     // The particle lives on the sheet (stepSheet): its stroke lies on the surface whole
     bool sheetLaid;
-    // The doublings of the frequency the particle's light is seen shifted by this step, times Doppler Tint
+    // The doublings of the frequency the particle's light is seen shifted by this step (log2 g)
     float shift;
+    // A disc's gas has a heat (hot, heated): its heat, in doublings of Disc Temperature, before the shift
+    bool hot;
+    float heat;
   };
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, false, 0.0);
   }
 `

@@ -6,7 +6,6 @@
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
 import { RAY_IMAGE_SIDE } from './ray_image'
-import { BLACK_BODY_GLSL } from './black_body'
 import { LEAN_CELLS } from './star_surface'
 import type { UniformRows } from './uniform_rows'
 
@@ -20,9 +19,10 @@ export const DISC_ROWS = {
   // The traced disc: its share (0 = off), how much of what is behind it a stroke hides, the Doppler shift as
   // a multiple of nature's, 1 / twice its map's reach in Schwarzschild radii
   disc: ['share', 'hide', 'doppler', 'mapScale'],
-  // The disc's look: the power of the shift its brightness goes as, the share of its colour a doubling of the shift turns, the
-  // power of a thin disc's heat its light takes (0: none)
-  discLook: ['beam', 'tint', 'heat']
+  // The disc's look: the share of the flows' colour a doubling of the shift turns, the power of a thin disc's
+  // heat its light takes (0: none, the flows' own colours), the heat of its hottest ring, kelvin, and what its
+  // black body's colour is multiplied by (heatScale in shift_light.ts)
+  discLook: ['tint', 'heat', 'kelvin', 'scale']
 } as const satisfies UniformRows
 
 // The bodies' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -119,8 +119,6 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
     return vec2(sin(psi), cos(psi));
   }
 
-${BLACK_BODY_GLSL}
-
   // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c
   // (surfaceHeat in star_surface.ts): heat leaves the crust along the field, so the surface is as hot as the
   // field stands upright there (Greenstein and Hartke). The field leans from the normal by tan theta / 2 in
@@ -154,7 +152,7 @@ ${BLACK_BODY_GLSL}
       shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
     }
     float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
-    return blackBodyLight(kelvin * shift) * (limb * u_neutronHeat_scale);
+    return shiftedHeat(kelvin, log2(max(shift, 0.000001)), u_beam) * (limb * u_neutronHeat_scale);
   }
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
@@ -232,10 +230,10 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // added, and in w the share of what lies behind it that comes through.
   // The lens's camera looks at the hole: hole to camera is -ahead, and the ray's plane is spanned by that and
   // the pixel's direction on the screen. The matter turns on a circular orbit at nature's speed about
-  // u_discAxis, and its light is shifted by g (discShift) raised to the Doppler multiple, brighter as g to
-  // the power u_discLook_beam (4 is a surface's light) and turned toward the ring's approaching and receding
-  // colours by u_discLook_tint for each doubling of g, and by the heat a thin disc has there (discHeat) to the
-  // power u_discLook_heat
+  // u_discAxis, and its light is shifted by g (discShift) raised to the Doppler multiple, brighter as
+  // shiftLight gives (g^Beaming). With Disc Heat the gas is a black body at the heat a thin disc has there
+  // (discHeat, to the power u_discLook_heat), seen at that heat times g; without, the flows' own colours turn
+  // toward the ring's approaching and receding colours by u_discLook_tint for each doubling of g
   vec4 discLight (vec2 offset, float dist) {
     // The pixel's angle from the hole is atan(dist / F) through the scene's camera; the crossings take its
     // half angle's tangent
@@ -274,14 +272,21 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       vec2 onMap = 0.5 + vec2(dot(at, u_discX), dot(at, u_discY)) * u_disc_mapScale;
       vec4 matter = texture2D(u_discMap, onMap);
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
-        float shift = pow(discShift(r, spin), u_disc_doppler);
-        // Disc Heat: the gas there is that share of the disc's hottest, its colour's frequency goes as its
-        // heat and its light as the fourth power, so the colour seen is the shift's times the heat's
-        float warm = 1.0;
-        if (u_discLook_heat > 0.0) warm = exp2(u_discLook_heat * discHeat(r));
-        float seen = shift * warm;
-        vec3 toward = (seen > 1.0 ? u_ringApproaching : u_ringReceding) * max(matter.r, max(matter.g, matter.b));
-        light += through * mix(matter.rgb, toward, min(abs(log2(seen)) * u_discLook_tint, 1.0)) * pow(shift, u_discLook_beam) * (warm * warm * warm * warm) * u_disc_share;
+        // The doublings of g there
+        float shift = u_disc_doppler * log2(discShift(r, spin));
+        // The map holds the screen's numbers, which the composite adds the disc in
+        if (u_discLook_heat > 0.0) {
+          // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the
+          // fourth power of its heat and g^Beaming, seen at its heat times g (heatColor): at the hottest ring,
+          // unshifted, as bright to the eye as the flows' own light there. Worked out in light, then made the
+          // screen's numbers
+          float heat = u_discLook_heat * discHeat(r);
+          vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
+          float flows = dot(pow(matter.rgb, vec3(SCREEN_GAMMA)), LUMA);
+          light += through * pow(hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam)), vec3(1.0 / SCREEN_GAMMA)) * u_disc_share;
+        } else {
+          light += through * shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding) * (shiftScreen(shift, u_beam) * u_disc_share);
+        }
         through *= 1.0 - matter.a * u_disc_hide * u_disc_share;
       }
     }
@@ -352,17 +357,7 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
     vec4 aim = kerrAim(psi, chi, u_spin_a, u_horizonAxis_cos, max(u_horizonAxis_sin, 1e-5), u_horizonGrid_camera, radial);
     return 1.0 / max(1.0 - u_horizonTurn_rate * aim.x, 0.2);
   }
-
-  // A colour as light shifted by g: its three channels taken as a spectrum of three bins and moved toward
-  // blue for g above 1, toward red below, a bin an octave at most, and brightened as g^4, the light of every
-  // frequency together; all of it by the share given, 0 leaving the colour as it is
-  vec3 shiftedLight (vec3 c, float g, float share) {
-    float t = clamp(log2(g), -1.0, 1.0) * share;
-    vec3 moved = t > 0.0
-      ? vec3(c.r * (1.0 - t), c.g * (1.0 - t) + c.r * t, c.b + c.g * t)
-      : vec3(c.r - c.g * t, c.g * (1.0 + t) - c.b * t, c.b * (1.0 + t));
-    return moved * pow(g, 4.0 * share);
-  }`
+`
 
 // main: the shadows, the Horizon Grid, a white hole's light and the two photon rings
 export const BODIES_MAIN = `    // Each black hole's shadow also hides the part of the other's ring that lies behind it: the nearer one's
@@ -389,7 +384,13 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float lines = horizonLines(offset, dist, oval, px, vec4(u_spin_a, u_horizonAxis_cos, u_horizonAxis_sin, u_horizonGrid_camera),
           vec4(u_horizonGrid_scale, u_horizonAxis_turn, u_horizonTurn_meridian, u_horizonTurn_rate));
         vec3 gridLight = u_gridColor;
-        if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) gridLight = shiftedLight(u_gridColor, horizonShift(offset, dist), u_horizonLook_shift);
+        if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) {
+          // The doublings of g, as far as Horizon Shift says: the colour, which has no heat, turns toward the
+          // ring's two colours a whole turn a doubling, and its light goes as g^Beaming (shiftScreen, the grid
+          // being added in the screen's numbers)
+          float shift = u_horizonLook_shift * log2(horizonShift(offset, dist));
+          gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding) * shiftScreen(shift, u_beam);
+        }
         color += gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole);
         gridShade = u_horizonGrid_light * lines;
       }
@@ -425,10 +426,10 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         vec3 tint = u_ringColor;
         float boost = 1.0;
         if (u_companionRing_doppler > 0.0) {
+          // Its sides shifted as the main ring's are
           float side = cos(companionAngle - u_companionRing_side);
-          boost = (1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler);
-          boost *= boost * boost;
-          tint = mix(u_ringColor, side > 0.0 ? u_ringApproaching : u_ringReceding, abs(side) * u_companionRing_doppler * u_companionRing_doppler);
+          boost = shiftScreen(log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler)), u_beam);
+          tint = shiftTint(u_ringColor, side * u_companionRing_doppler * u_companionRing_doppler, u_ringApproaching, u_ringReceding);
         }
         color += tint * u_ring * boost * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0));
       }
@@ -463,14 +464,16 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         }
         line *= u_ringBase + u_ringFeed * infall;
 
-        // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder
+        // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder.
+        // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming (shiftScreen, the
+        // ring being added in the screen's numbers), scaled so the bright side peaks at the ring's brightness:
+        // clipping to white would thicken the line
         float side = cos(ringAngle - u_ringSide);
-        // Scaled so the bright side peaks at the ring's brightness: clipping to white would thicken the line
-        float boost = (1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler);
-        // The colour follows the square of the contrast: a mild one only brightens and dims the sides of
-        // a white ring, a strong one also turns them blue and red
-        vec3 tint = mix(u_ringColor, side > 0.0 ? u_ringApproaching : u_ringReceding, abs(side) * u_ringDoppler * u_ringDoppler);
-        color += tint * u_ring * boost * boost * boost * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0));
+        float boost = shiftScreen(log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)), u_beam);
+        // The colour, which has no heat, turns by the square of the contrast: a mild one only brightens and
+        // dims the sides of a white ring, a strong one also turns them blue and red
+        vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);
+        color += tint * u_ring * boost * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0));
       }
     }`
 

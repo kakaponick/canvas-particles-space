@@ -226,6 +226,7 @@ export function mirrorRows (m) {
   const dragged = new Float64Array(3)
   const { RAY_IMAGE_SIDE, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, surfaceDepth, surfaceEdge } = m.ray_image
   const { blackBodyLight } = m.black_body
+  const { heatColor, shiftLight, shiftTint } = m.shift_light
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
@@ -349,9 +350,9 @@ export function mirrorRows (m) {
       return { mx: frame[3], my: frame[4], mz: frame[5] }
     })
     const heats = [1e6, 4000].flatMap(pole => [
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1, twist: 0 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1, twist: 0.5 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2, twist: 0.94 }
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1, beam: 4, twist: 0 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1, beam: 4, twist: 0.5 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2, beam: 3, twist: 0.94 }
     ])
     return faces.flatMap(face => poles.flatMap(pole => heats.map(heat => ({
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
@@ -1077,6 +1078,62 @@ export function mirrorRows (m) {
       tolerance: 0.00002
     },
     {
+      name: 'shiftLight',
+      law: 'the share of its light a source seen shifted by g sends: g to the power Beaming (one shift of light, shift_light.ts)',
+      // Its logarithm, as a power of g spans many powers of ten
+      sides: [
+        glsl('step', 'shiftLight', { run: 'float lit = shiftLight(doublings, beam);', gives: ['log2(lit)'] }),
+        ts('shift_light.ts', 'shiftLight', ({ doublings, beam }) => [Math.log2(shiftLight(doublings, beam))])
+      ],
+      // Shifts of a sixteenth to sixteen times at Beaming 0, 3, nature's 4 and 12, and of a half to twice at the
+      // slider's end, 48, past which a single float overflows
+      inputs: [
+        ...[-4, -1, -0.25, 0, 0.5, 1, 4].flatMap(doublings => [0, 3, 4, 12].map(beam => ({ doublings, beam }))),
+        ...[-1, 1].map(doublings => ({ doublings, beam: 48 }))
+      ],
+      // exp2 and log2 on a card are good to some 2e-7 of the value, so to some 3e-7 of the logarithm
+      tolerance: 0.00001
+    },
+    {
+      name: 'shiftTint',
+      law: 'a colour with no heat turned by a shift toward one of two colours, taken at its brightest channel, wholly at a turn of 1',
+      sides: [
+        glsl('composite', 'shiftTint', {
+          run: 'vec3 c = shiftTint(vec3(cr, cg, cb), turn, vec3(tr, tg, tb), vec3(ar, ag, ab));',
+          gives: ['c.r', 'c.g', 'c.b']
+        }),
+        ts('shift_light.ts', 'shiftTint', ({ cr, cg, cb, turn, tr, tg, tb, ar, ag, ab }) => {
+          const c = shiftTint({ source: '', r: cr, g: cg, b: cb }, turn, { source: '', r: tr, g: tg, b: tb }, { source: '', r: ar, g: ag, b: ab }, { source: '', r: 0, g: 0, b: 0 })
+          return [c.r, c.g, c.b]
+        })
+      ],
+      // A bright colour and a dim one, turned either way by none, a part and past the whole
+      inputs: [[1, 0.6, 0.2], [0.1, 0.3, 0.05]].flatMap(([cr, cg, cb]) => [-1.5, -0.4, 0, 0.3, 1, 2].map(turn => ({
+        cr, cg, cb, turn, tr: 0.55, tg: 0.75, tb: 1, ar: 1, ag: 0.35, ab: 0.12
+      }))),
+      tolerance: 0.00001
+    },
+    {
+      name: 'heatColor',
+      law: 'the light of a black body per its whole light, (T / 1e6 K)^4: the colour of what has a heat, seen at its heat times its shift',
+      // As blackBodyLight's: its colour as the green's share of the red and the blue, and its brightness as the
+      // logarithm of the green
+      sides: [
+        glsl('composite', 'heatColor', {
+          run: 'vec3 light = heatColor(kelvin);',
+          gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)']
+        }),
+        ts('shift_light.ts', 'heatColor', ({ kelvin }) => {
+          const light = heatColor(kelvin, { source: '', r: 0, g: 0, b: 0 })
+          return [light.r / light.g, light.b / light.g, Math.log(light.g)]
+        })
+      ],
+      // From the coldest heat read, a disc's coldest Disc Temperature halved twice, to its hottest doubled
+      inputs: [420, 1000, 3000, 6500, 20000, 1e5, 1e6, 1e7, 4e7].map(kelvin => ({ kelvin })),
+      // As blackBodyLight's, and the fourth power of the heat's share, some 4e-7 of the logarithm
+      tolerance: 0.00002
+    },
+    {
       name: 'neutronHeat',
       law: 'the share of its pole\'s fourth power of heat a place of a neutron star\'s surface has: Greenstein and Hartke\'s law, the field leaning from the normal as its table says, the untwisted dipole\'s or a twisted one\'s, and the hot spot',
       // The heat alone, which neutronLight below takes through a fourth root and the light of a black body:
@@ -1115,7 +1172,8 @@ export function mirrorRows (m) {
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
-            u_neutronMagnet: [input.mx, input.my, input.mz]
+            u_neutronMagnet: [input.mx, input.my, input.mz],
+            u_beam: [input.beam]
           })
         }),
         ts('star_surface.ts', 'surfaceLight', input => {

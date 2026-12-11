@@ -15,6 +15,7 @@ import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
+import { heatScale } from './shift_light'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -59,6 +60,8 @@ export type { SceneMeasure } from './scene_measure'
 // The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
 // turns by this many radians at Dust Swirl 1
 const TITLE_REFERENCE_GRAVITY = 1
+// The black body at Disc Temperature, which the heat scale of a disc's gas is worked out in
+const heatScratch = createSceneColor()
 // The Orbital Force at which Dust Swirl 1 turns the dust by TITLE_SWIRL_RADIANS, the knob's unit; at nature's
 // 0, the default, the dust falls straight
 const TITLE_REFERENCE_ORBIT = 40
@@ -563,6 +566,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     tintBehind: createSceneColor(),
     shiftToward: createSceneColor(),
     shiftAway: createSceneColor(),
+    heatScale: 1,
     tintGradient: 1.7,
     tintLimit: 0.8,
     vanishX: 0,
@@ -598,9 +602,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discShare: 0,
       discHide: 1,
       discDoppler: 1,
-      discBeam: 4,
       discTint: 1,
       discHeat: 0,
+      discKelvin: 20000,
+      discHeatScale: 1,
       discReach: 1,
       discTurn: new Float32Array(9),
       spin: 0,
@@ -634,6 +639,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ringGlow: 0,
       ringDoppler: 0,
       ringSide: 0,
+      beam: 4,
       ringPhase: 0,
       ringBase: 1,
       ringFeed: 0,
@@ -1855,6 +1861,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.doppler = state.particleDoppler
     settings.beam = state.particleBeam
     settings.shiftTint = state.particleDopplerTint
+    settings.discKelvin = state.discKelvin
     settings.burst = 0
     // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
     // which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
@@ -2318,6 +2325,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A particle's light shifted by its own motion turns toward the photon ring's two colours
     readSceneColor(frame.shiftToward, state.ringColorApproaching)
     readSceneColor(frame.shiftAway, state.ringColorReceding)
+    frame.heatScale = heatScale(state.discKelvin, heatScratch)
     frame.tintGradient = state.flightTintGradient
     frame.tintLimit = state.flightTintLimit
     readBackground(state)
@@ -2478,9 +2486,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.discReach = discReach * 1.02
     composite.discHide = Math.min(Math.max(state.flowTraceHide, 0), 1)
     composite.discDoppler = Math.max(state.flowTraceDoppler, 0)
-    composite.discBeam = Math.max(state.flowTraceBeam, 0)
     composite.discTint = Math.max(state.flowTraceTint, 0)
     composite.discHeat = Math.max(state.flowTraceHeat, 0)
+    composite.discKelvin = state.discKelvin
+    composite.discHeatScale = heatScale(state.discKelvin, heatScratch)
     // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt
@@ -2550,6 +2559,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // A rolling 3D camera turns the bright side with the rest of the picture
     composite.ringDoppler = state.ringDoppler
     composite.ringSide = roll === 0 ? state.ringSide : state.ringSide + roll
+    composite.beam = state.particleBeam
     // Follow Spin takes the bright side from the spin as the camera sees it, the circle, the head, the roll
     // and a merger's spin included: the limb coming toward the camera lies a half turn from the axis on the
     // screen, and the contrast grows as the sine of the axis's angle to the line of sight, Doppler Contrast
