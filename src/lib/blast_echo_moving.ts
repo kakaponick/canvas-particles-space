@@ -7,11 +7,14 @@
 // Light's pull is the step's own law in light's limit. A body's acceleration on the metric's geodesic is
 // -Gamma(u, u), a square form of its four-velocity (dt / dl, u), and its dt / dl comes of g(u, u) = -c^2; at a
 // speed so far past light's that c^2 is lost in the last digit of c^2 + u h u, g(u, u) is 0 and the path is
-// light's. So light's pull at a velocity v is pairMotion's (pairPull's, pairSpun's on the card) at LIGHT_LIMIT v,
-// over LIGHT_LIMIT squared, and its clock, dt / dl, 1 over LIGHT_LIMIT times the pace it gives (pairPace's,
-// pairSpunPace's): a power of two, so the scaling rounds nothing, and no text of the metric is written again for
-// light. The camera's ray is followed back from the camera, against light: the same curve with the velocity
-// turned round, whose dt / dl is the root's other sign, so the pull is asked at -v and the clock runs back.
+// light's. So light's pull at a velocity v is pairMotion's at LIGHT_LIMIT v, over LIGHT_LIMIT squared, and its
+// clock, dt / dl, 1 over LIGHT_LIMIT times the pace it gives: a power of two, so the scaling rounds nothing, and
+// these laws' text of the metric is not written again for light. The card's is, once: its pull and its clock are
+// one function written for light (LIGHT_PULL_GLSL), the step's own with c^2 out of the clock's root, so a stage
+// lays the metric once where the step's pull and pace asked in turn laid it twice; a mirror's row holds each to
+// the step's text asked at ECHO_LIGHT_LIMIT v. The camera's ray is followed back from the camera, against light:
+// the same curve with the velocity turned round, whose dt / dl is the root's other sign, so the pull is asked at
+// -v and the clock runs back.
 //
 // The pair turns while the light runs: about its centre of mass, where the blast stands, at the frame's rate, a
 // circle's motion (pairHoleAt's, the step's), each hole's spin standing as it stands; what closes the gap
@@ -45,13 +48,14 @@ import {
   PAIR_FALLS, PAIR_FLOORS, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMetric, pairMotion
 } from './pair_metric'
 import { TURN_GLSL } from './step_laws'
-import { PAIR_FIELD_GLSL } from './step_pair'
+import { PAIR_HOLE_GLSL, PAIR_PULL_GLSL } from './step_pair'
+import { PAIR_KERR_GLSL } from './step_pair_kerr'
 import { CRITICAL_IMPACT, PHOTON_SPHERE, horizonRadius } from './units'
 
-// How far past light's speed the pull is asked, here in doubles (2^30: c^2 is lost under 2^-53 of the square) and
-// on the card in floats (2^14, under 2^-24)
+// How far past light's speed the pull is asked, here in doubles (2^30: c^2 is lost under 2^-53 of the square), and
+// in the rows that hold the card's own text of light's pull to the step's, in floats (2^14, under 2^-24)
 const LIGHT_LIMIT = 2 ** 30
-const ECHO_LIGHT_LIMIT = 2 ** 14
+export const ECHO_LIGHT_LIMIT = 2 ** 14
 // The table over the sheet: its angles round the foot of the blast, a whole turn, at the spacing the still
 // pair's table has over its half turn; the shots a texel is aimed with at most. A shot is taken where it lands
 // within the still pair's miss (ECHO_LEG_AIM of the distance), its time carried to the place along the ray by
@@ -1142,23 +1146,168 @@ export function sheetCell (out: Float64Array | number[], shape: ArrayLike<number
 
 // The pair's field of step_pair.ts and step_pair_kerr.ts as the composite and the table's pass take it, GLSL ES
 // 1.00: a loop there runs to a count the compiler is told, so the holes' loops, which the step runs to a count it
-// is not told (a cold compile's cut, docs/frame_cost.md), run to 2
+// is not told (a cold compile's cut, docs/frame_cost.md), run to 2. Light takes a hole's place at a moment and
+// the parts the step's pull is made of (pairOwn, pairMoving, pairHeld, pairKerr and theirs)
 const PAIR_LIGHT_GLSL = `${TURN_GLSL}
 
-${PAIR_FIELD_GLSL.split('k < two;').join('k < 2;')}`
+${[PAIR_HOLE_GLSL, PAIR_PULL_GLSL, PAIR_KERR_GLSL.trimEnd()].join('\n\n').split('k < two;').join('k < 2;')}`
 
-const LIMIT = ECHO_LIGHT_LIMIT.toFixed(1)
 const SHEET_SIZE = `vec2(${ECHO_SHEET_ANGLES.toFixed(1)}, ${ECHO_TABLE_RADII.toFixed(1)})`
 
+// Light's own pull and clock in that field, written for light alone: the step's pairPull with its pace (pairPace),
+// and pairSpun with pairSpunPace where a hole spins, at c 1 and in light's limit, where the body's own c^2 leaves
+// the root of its clock and no other term does. One function hands back both, so the metric where the light
+// stands is worked out once a stage and not a second time for the clock (the step's two asked one after the
+// other cost the composite a tenth more and the sheet's table an eighth to a fifth, docs/frame_cost.md, "The
+// composite"). A second text of the metric's geodesic: scripts/mirrors/rows.mjs holds each to the step's own,
+// asked at ECHO_LIGHT_LIMIT v and taken over its square ("lightPull" and "lightSpun")
+export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by its affine parameter where L = -g_00 is "lapseSq", the shift "shift"
+  // and "stretched" its v h v, c 1: g u u = 0 solved, L T^2 - 2 T (B . v) - v h v = 0, pairTime's root with the
+  // body's own c^2 gone, in the same two forms and held where they are
+  float lightTime (float lapseSq, vec3 shift, vec3 velocity, float stretched) {
+    float along = dot(shift, velocity);
+    if (along > 0.0) {
+      float lapse = max(lapseSq, 0.000001);
+      return (along + sqrt(along * along + lapse * stretched)) / lapse;
+    }
+    return stretched / max(sqrt(max(along * along + lapseSq * stretched, 0.0)) - along, ${(0.000001 / ECHO_LIGHT_LIMIT).toExponential(4)});
+  }
+
+  // Light's acceleration by its affine parameter between two holes that move, into "pull", and its clock, dt / dl,
+  // returned: pairPull's -h^-1 Q - b (Q_0 - b . Q) / N^2 at c 1 with lightTime's dt / dl, and that dt / dl in
+  // place of pairPace. "at" where the light stands and "velocity" its dx / dl; the holes as pairPull takes them
+  float lightPull (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
+    vec3 firstJerk, vec3 secondJerk, vec4 sizes, out vec3 pull) {
+    vec3 d1 = at - first;
+    vec3 d2 = at - second;
+    vec3 n1 = d1 / max(length(d1), 0.000001);
+    vec3 n2 = d2 / max(length(d2), 0.000001);
+    float r1 = max(length(d1), sizes.z);
+    float r2 = max(length(d2), sizes.w);
+    float a1 = sizes.x / (r1 - sizes.x);
+    float a2 = sizes.y / (r2 - sizes.y);
+    float f1 = 1.0 - sizes.x / r1;
+    float f2 = 1.0 - sizes.y / r2;
+    vec3 apart = first - second;
+    float gap = max(length(apart), 0.000001);
+    float shared = sizes.x * sizes.y / (2.0 * gap);
+    float across = 0.5 * sizes.x * sizes.y;
+    float k = dot(n1, n2);
+    float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
+    vec3 line = -apart / gap;
+    vec3 lineRate = (secondSpeed - firstSpeed - line * dot(line, secondSpeed - firstSpeed)) / gap;
+    // The lapse squared, its gradient and its rate where the light stands; the shift and its rate
+    vec3 own1 = pairOwn(n1, n2, r1, sizes.x, f2, shared, across, k, inverseSq, line, -1.0);
+    vec3 own2 = pairOwn(n2, n1, r2, sizes.y, f1, shared, across, k, inverseSq, line, 1.0);
+    vec3 more1;
+    vec3 more2;
+    float rate1;
+    float rate2;
+    vec3 shift1;
+    vec3 shift2;
+    vec3 shiftRate1;
+    vec3 shiftRate2;
+    float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) +
+      pairMoving(n1, r1, sizes.x, firstSpeed, firstFall, firstJerk, own1, 1.0, more1, rate1, shift1, shiftRate1) +
+      pairMoving(n2, r2, sizes.y, secondSpeed, secondFall, secondJerk, own2, 1.0, more2, rate2, shift2, shiftRate2);
+    vec3 gradient = own1 + own2 + more1 + more2;
+    float rate = -shared * dot(apart, firstSpeed - secondSpeed) / (gap * gap) * (1.0 / r1 + 1.0 / r2) +
+      across * (dot(n2, lineRate) / (r2 * r2) - dot(n1, lineRate) / (r1 * r1)) + rate1 + rate2;
+    vec3 shift = shift1 + shift2;
+    float along1 = dot(n1, velocity);
+    float along2 = dot(n2, velocity);
+    float speedSq = dot(velocity, velocity);
+    float time = lightTime(lapseSq, shift, velocity, speedSq + a1 * along1 * along1 + a2 * along2 * along2);
+    // Q, and Q_0
+    float still1;
+    float still2;
+    vec3 held = time * time * (shiftRate1 + shiftRate2 + 0.5 * gradient) +
+      pairHeld(n1, r1, sizes.x, a1, -a1 / (r1 - sizes.x), firstSpeed, velocity, speedSq, time, still1) +
+      pairHeld(n2, r2, sizes.y, a2, -a2 / (r2 - sizes.y), secondSpeed, velocity, speedSq, time, still2);
+    float still = -0.5 * time * time * rate - time * dot(velocity, gradient) + still1 + still2;
+    vec3 b = spaceSolve(shift, n1, n2, a1, a2);
+    pull = -spaceSolve(held, n1, n2, a1, a2) - b * ((still - dot(b, held)) / max(lapseSq + dot(b, shift), 0.000001));
+    return time;
+  }
+
+  // The same where a hole spins, "firstSpin" and "secondSpin" chi along each one's axis: pairSpun's acceleration
+  // at c 1 with lightTime's dt / dl, and that dt / dl in place of pairSpunPace, each hole's own field Kerr's
+  float lightSpun (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
+    vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, out vec3 pull) {
+    vec3 n1; float r1; vec3 kerr1; vec3 m1; vec3 lapse1; vec4 parts1; vec4 byR1; vec4 byJ1;
+    vec3 n2; float r2; vec3 kerr2; vec3 m2; vec3 lapse2; vec4 parts2; vec4 byR2; vec4 byJ2;
+    pairKerr(at - first, sizes.x, sizes.z, firstSpin, n1, r1, kerr1, m1, lapse1, parts1, byR1, byJ1);
+    pairKerr(at - second, sizes.y, sizes.w, secondSpin, n2, r2, kerr2, m2, lapse2, parts2, byR2, byJ2);
+    vec3 apart = first - second;
+    float gap = max(length(apart), 0.000001);
+    float shared = sizes.x * sizes.y / (2.0 * gap);
+    float across = 0.5 * sizes.x * sizes.y;
+    float cosine = dot(n1, n2);
+    float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
+    vec3 line = -apart / gap;
+    vec3 lineRate = (secondSpeed - firstSpeed - line * dot(line, secondSpeed - firstSpeed)) / gap;
+    // The still lapse squared, the product of the holes' own with the interaction and the gauge's term, and its
+    // rate; through each hole its gradient, its turn of space and motion, and its space
+    float lapseSq = lapse1.x * lapse2.x + shared * (1.0 / r1 + 1.0 / r2) - across * (cosine * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2));
+    float rate = -shared * dot(apart, firstSpeed - secondSpeed) / (gap * gap) * (1.0 / r1 + 1.0 / r2) +
+      across * (dot(n2, lineRate) / (r2 * r2) - dot(n1, lineRate) / (r1 * r1));
+    vec3 gradient = vec3(0.0);
+    vec3 shift = vec3(0.0);
+    vec3 shiftRate = vec3(0.0);
+    vec3 hx = vec3(1.0, 0.0, 0.0);
+    vec3 hy = vec3(0.0, 1.0, 0.0);
+    vec3 hz = vec3(0.0, 0.0, 1.0);
+    for (int k = 0; k < 2; k++) {
+      bool one = k == 0;
+      vec3 n = one ? n1 : n2;
+      vec3 kerr = one ? kerr1 : kerr2;
+      vec3 m = one ? m1 : m2;
+      vec3 lapse = one ? lapse1 : lapse2;
+      vec4 parts = one ? parts1 : parts2;
+      vec3 v = one ? firstSpeed : secondSpeed;
+      vec3 w = one ? firstFall : secondFall;
+      vec3 own = pairOwn(n, one ? n2 : n1, one ? r1 : r2, 0.0, 0.0, shared, across, cosine, inverseSq, line, one ? -1.0 : 1.0) +
+        (one ? lapse2.x : lapse1.x) * (n * lapse.y + kerr * lapse.z);
+      vec3 grown; float turn; vec3 turning; vec3 turningRate;
+      lapseSq += pairTurning(m, kerr, parts.w, n * (one ? byR1.w : byR2.w) + kerr * (one ? byJ1.w : byJ2.w), v, w, 1.0, grown, turn, turning, turningRate);
+      vec3 more; float moreRate; vec3 moving; vec3 movingRate;
+      lapseSq += pairMoving(n, one ? r1 : r2, one ? sizes.x : sizes.y, v, w, one ? firstJerk : secondJerk, own + grown, 1.0, more, moreRate, moving,
+        movingRate);
+      gradient += own + grown + more;
+      rate += moreRate + turn;
+      shift += turning + moving;
+      shiftRate += turningRate + movingRate;
+      hx += vec3(parts.y, 0.0, 0.0) + n * (parts.x * n.x) + m * (parts.z * m.x);
+      hy += vec3(0.0, parts.y, 0.0) + n * (parts.x * n.y) + m * (parts.z * m.y);
+      hz += vec3(0.0, 0.0, parts.y) + n * (parts.x * n.z) + m * (parts.z * m.z);
+    }
+    float speedSq = dot(velocity, velocity);
+    float time = lightTime(lapseSq, shift, velocity, dot(velocity, hx * velocity.x + hy * velocity.y + hz * velocity.z));
+    // Q, and Q_0
+    vec3 held = time * time * (shiftRate + 0.5 * gradient);
+    float still = -0.5 * time * time * rate - time * dot(velocity, gradient);
+    for (int k = 0; k < 2; k++) {
+      bool one = k == 0;
+      float part;
+      held += pairSpunHeld(one ? n1 : n2, one ? r1 : r2, one ? sizes.x : sizes.y, one ? kerr1 : kerr2, one ? m1 : m2, one ? parts1 : parts2,
+        one ? byR1 : byR2, one ? byJ1 : byJ2, one ? firstSpeed : secondSpeed, velocity, speedSq, time, 1.0, part);
+      still += part;
+    }
+    vec3 b = pairSolve(shift, hx, hy, hz);
+    pull = -pairSolve(held, hx, hy, hz) - b * ((still - dot(b, held)) / max(lapseSq + dot(b, shift), 0.000001));
+    return time;
+  }`
+
 export const ECHO_MOVING_GLSL = `${PAIR_LIGHT_GLSL}
+
+${LIGHT_PULL_GLSL}
 
   // Light in the field of a pair that moves or spins (blast_echo_moving.ts): the pull on light at x moving at v
   // by its affine parameter, with it where "sense" is 1 and against it where it is -1, and its clock, dt / dl,
   // returned; -1 at a horizon. The pair stands "after" its own moment: the holes at "first" and "second" then
   // turned about "centre" by "turned" (the axis, and the rate in .w), sizes.xy their r_s and sizes.zw the nearest
-  // a distance from each is taken, its horizon met; each one's spin chi along its axis. The pull is the step's
-  // own in light's limit: asked at ${LIMIT} v, where c^2 is lost in a float's last digit beside v h v, and taken
-  // over that squared; "near" is the distance from each hole
+  // a distance from each is taken, its horizon met; each one's spin chi along its axis. The pull and the clock are
+  // light's own (lightPull, lightSpun where a hole spins); "near" is the distance from each hole
   float echoMovingPull (vec3 x, vec3 v, float after, float sense, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned,
     vec3 firstSpin, vec3 secondSpin, out vec3 pull, out vec2 near) {
     pull = vec3(0.0);
@@ -1174,17 +1323,10 @@ export const ECHO_MOVING_GLSL = `${PAIR_LIGHT_GLSL}
     vec3 at2 = pairHoleAt(second, vec3(0.0), apart, turned, dot(second - centre, apart) / whole, -after, speed2, fall2, jerk2);
     near = vec2(length(x - at1), length(x - at2));
     if (near.x <= sizes.z || near.y <= sizes.w) return -1.0;
-    vec3 u = sense * ${LIMIT} * v;
-    float pace;
     if (dot(firstSpin, firstSpin) + dot(secondSpin, secondSpin) > 0.0) {
-      pull = pairSpun(x, u, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, firstSpin, secondSpin, sizes, 1.0, 2);
-      pace = pairSpunPace(x, u, at1, at2, speed1, speed2, fall1, fall2, firstSpin, secondSpin, sizes, 1.0, 2);
-    } else {
-      pull = pairPull(x, u, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, sizes, 1.0);
-      pace = pairPace(x, u, at1, at2, speed1, speed2, fall1, fall2, sizes, 1.0);
+      return lightSpun(x, sense * v, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, firstSpin, secondSpin, sizes, pull);
     }
-    pull /= ${LIMIT} * ${LIMIT};
-    return 1.0 / (${LIMIT} * pace);
+    return lightPull(x, sense * v, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, sizes, pull);
   }
 
   // Light followed from x0 moving at v0 through that pair, which stands t0 after its moment as the light sets

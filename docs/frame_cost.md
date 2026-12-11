@@ -262,6 +262,15 @@ On 11.12.2026 (F16 on `b8df2787`, `--rate 60`, two runs each, alternated): a bla
 spin 0.9 (`"companionSpeed":0`) 11 145 and 15 136 (2 350 and 2 429); the default scene 423, and 1 002 on a card busy
 with its compiles (408 and 440). Its sheet table, traced on each of those frames (`echo sheet table`): 1 705 to
 1 709, with both spins 2 802 to 2 806, held still 1 110 to 1 120.
+With light's own pull (11.12.2026, on `e7d2349e`, `--rate 60`, two runs each, alternated, master's in brackets): the
+pair that turns 6 733 and 6 771 (7 560, 7 617), its sheet table 1 496 and 1 501 (1 698, 1 702), a frame's draws
+8 537 and 8 565 (9 552, 9 622); with both spins 12 194 and 12 377 (13 595, 13 608), the table 2 264 and 2 292
+(2 798, 2 806), a frame's draws 15 642 and 15 788 (17 546, 17 569). The pair held still at Orbit Speed 0 does not
+repeat from run to run in either build (master 7 548 to 15 136 over four runs, the step's time the same) and
+decides nothing. The default scene against master before F16 (`424e9dea`), three runs each in turn: 359 and 367
+where the step read its usual 105 to 116 (390), and 3 661 (839, 2 648) where a busy card read the step at 2 to 11
+times that, as in the run that read 1 002; of the plain composite the compiler keeps five uniforms more, which it
+never reads.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
@@ -288,8 +297,10 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   its rays that pass close to a hole. The table of the blast's light, 128 by 128 shots, is traced only when the
   pair's shape changes: a still pair's frames hold none, and a pair its waves close (Inspiral 50) traces it on
   43 to 69% of its frames, some 730 µs a trace, 316 to 503 a frame (`echo table` among the passes).
-- Round a pair that moves or spins the march's pull is the step's own in light's limit (F16), some five times the
-  still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most. Its table over the sheet, 256
+- Round a pair that moves or spins the march's pull is light's own text of the step's (`lightPull`, `lightSpun`,
+  F16), some five times the still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most;
+  asked as the step's pull and its pace in turn it cost the composite a tenth more and the table an eighth to a
+  fifth. Its table over the sheet, 256
   by 128 shots of up to 24 marches each, is traced whenever the pair as it stood at the blast or the sheet changes:
   on every frame under Camera Float, whose sheet turns 2 to 3e-5 rad a frame, and with a Blast Clock held or run
   off the scene's pace. A trace costs the main thread the blast's own shot to the camera too, 0.45 ms (`sheetHere`).

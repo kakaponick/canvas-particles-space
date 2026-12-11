@@ -23,8 +23,8 @@ import { PAIR_KERR_GLSL } from './step_pair_kerr'
 // came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
 
 // The pair's field as functions of plain values, each a text of its own: the step joins them below where they
-// stood, and the light of a blast round a pair that moves or spins takes them in light's limit
-// (PAIR_FIELD_GLSL, blast_echo_moving.ts)
+// stood, and the light of a blast round a pair that moves or spins takes a hole's place and the pull's parts for
+// a pull of its own (LIGHT_PULL_GLSL, blast_echo_moving.ts)
 export const PAIR_HOLE_GLSL = `  // A hole of the pair "before" the frame's end, standing at "own" now: moved back by the centre's "drift" and by
   // "share" (its share of the mass, signed toward the line's end it stands at) of the line "apart"'s turn
   // "turned"; its speed, its acceleration and that one's rate there, each the line's own rate of change at
@@ -199,9 +199,6 @@ export const PAIR_PACE_GLSL = `  // The rate of a far camera's clock at which th
     float stretched = dot(velocity, velocity) + sizes.x / (r1 - sizes.x) * along1 * along1 + sizes.y / (r2 - sizes.y) * along2 * along2;
     return 1.0 / pairTime(lapseSq, shift, velocity, stretched, light);
   }`
-
-// A hole's place at a moment, the pull, Kerr's where a hole spins, and the clock: the field with no loop's glue
-export const PAIR_FIELD_GLSL = [PAIR_HOLE_GLSL, PAIR_PULL_GLSL, PAIR_KERR_GLSL.trimEnd(), PAIR_PACE_GLSL].join('\n\n')
 
 export const PAIR_GLSL = `  // A pair where it stands at a moment, by the far camera's clock: each hole's place, velocity, acceleration
   // and the acceleration's rate of change (pairAt), as the loop carries it, and its spin, chi along its axis
