@@ -61,6 +61,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E32 | Round a hole in a growing space the horizon is Schwarzschild and de Sitter's | | `step_laws.ts`, `step_light.ts`, `units.ts` |
 | E33 | The turn of space taken as a turn between two holes, on the sheet and for the stars | | `step_pair_kerr.ts`, `step_space.ts`, `pair_metric.ts`, `step_sheet.ts`, `orbiters.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
+| E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |

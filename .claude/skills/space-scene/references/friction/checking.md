@@ -2,6 +2,18 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### The step's model run on one scene from a shell (2026-12-11)
+- Wanted / got: `measure().fastest` of 7e9 c round a moving pair read on the step's model, body by body; no
+  command runs the model on a scene, so a throwaway script bundled `src/lib` as `scripts/laws.mjs` does (its
+  short list of modules failed on `m.base_speed`, the whole `MODULES` list ran), and a second drove it a frame
+  at a time from `sceneOf`, the model laid anew from each frame's step as the pair moved, naming each body past
+  50 c with its distance from both holes. It found the bodies at 1.12 r_s of the second hole in two minutes,
+  where the card's `measure()` waited 20 minutes for its turn.
+- Missing: `node scripts/lab.mjs model --set '<json>' [--frames] [--fine]`, the step's model on a scene's first
+  particles frame by frame, printing the fastest each `--every` steps and each body that passes a speed, with its
+  distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's.
+- Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
+
 ### A row the card holds by a three-hundredth of its tolerance (2026-12-11)
 - Wanted / got: every row standing on the RTX 3070 with room to spare; `pairSpun` stands at 0.0000997 of its
   0.0001 (Node's model of the card 0.0000718), at one number of 3 024: a.x 0.743 of an acceleration 62 long, a

@@ -246,7 +246,11 @@ function spaceSolve (from: Float64Array, at: number, to: Float64Array, toAt: num
 }
 
 // The body's velocity in the coordinates, U = u + F T, F the frame's, and dt / dtau = T into its fourth place,
-// from g U U = -c^2: (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0
+// from g U U = -c^2: (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0, by the root the
+// step's pairTime takes (step_pair.ts says how it is written and held). It holds where L falls below 0 outside a
+// moving hole's horizon (along its motion, out to 1.021 r_s at 0.119 c and 1.066 at 0.21 c), as round a boosted
+// hole, where nature's lab clock does too; held at L 1e-6 there, the stars and the step's model took a clock the
+// card's step does not
 const moving = new Float64Array(4)
 function timeOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   const lightSq = row[PAIR_LIGHT] * row[PAIR_LIGHT]
@@ -275,9 +279,16 @@ function timeOf (row: ArrayLike<number>, body: ArrayLike<number>) {
     bf += point[SHIFT + c] * f
   }
   const stretched = uu + a1 * nu1 * nu1 + a2 * nu2 * nu2
-  const lead = Math.max(point[L] - (2 * bf + ff + a1 * nf1 * nf1 + a2 * nf2 * nf2) / lightSq, 0.000001) * lightSq
+  const lead = (point[L] - (2 * bf + ff + a1 * nf1 * nf1 + a2 * nf2 * nf2) / lightSq) * lightSq
   const along = bu + fu + a1 * nf1 * nu1 + a2 * nf2 * nu2
-  const time = (along + Math.sqrt(along * along + lead * (lightSq + stretched))) / lead
+  const free = lightSq + stretched
+  let time
+  if (along > 0) {
+    const held = Math.max(lead, 0.000001 * lightSq)
+    time = (along + Math.sqrt(along * along + held * free)) / held
+  } else {
+    time = free / Math.max(Math.sqrt(Math.max(along * along + lead * free, 0)) - along, 0.000001 * lightSq)
+  }
   for (let c = 0; c < 3; c++) moving[c] = body[3 + c] + row[PAIR_FRAME_SPEED + c] * time
   moving[3] = time
 }

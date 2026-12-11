@@ -187,6 +187,35 @@ export default function measure ({ law }, m) {
     t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(kept)).field.fastest, null)
   })
 
+  // Round a moving pair the step wrote speeds past a float's range (11.12.2026, E36 of docs/physics_plan.md):
+  // the fastest read NaN or Infinity, which crosses JSON as null and read as no hole in scripts/measure.mjs, and
+  // such a record counted as nearer the hole than any bin
+  law('A record whose place or speed is no number is counted apart, and the fastest, the distances, the momentum and the flight read the others alone', t => {
+    const hole = [100, -50, DEPTH]
+    const near = [hole[0] + 300, hole[1], hole[2]]
+    const c = LIGHT * PER_PIXEL
+    const fine = [
+      { share: 1.3, place: near, speed: [0, 0, -0.5 * c] },
+      { share: 0, place: near, speed: [0, 0.8 * c, 0] }
+    ]
+    const wild = [
+      { share: 1.3, place: near, speed: [Infinity, 0, 0] },
+      { share: 1.3, place: [NaN, hole[1], hole[2]], speed: [0, 0, 0] },
+      { share: 0, place: near, speed: [0, -Infinity, 0] },
+      { share: -1, place: near, speed: [NaN, 0, 0] }
+    ]
+    const step = stepOf({ at: hole })
+    const alone = measured(step, recordsOf(fine)).field
+    const among = measured(step, recordsOf([...fine, ...wild])).field
+    t.is('the records that are no number', among.unfinite, 4)
+    t.is('those of a field with none', alone.unfinite, 0)
+    t.within('the fastest of the others, c', among.fastest, 0.8, 1e-5)
+    t.within('the flight\'s mean speed of the others, c', among.flight, 0.5, 1e-5)
+    t.within('the momentum of the others, r_s c', among.momentum, alone.momentum, 1e-9)
+    t.is('the others nearer than the first bin, which hold no record that is no number', FIELD_KINDS.reduce((total, kind) => total + among.distances.nearer[kind], 0), 0)
+    t.is('the kinds, which count every record', FIELD_KINDS.reduce((total, kind) => total + among.kinds[kind], 0), 6)
+  })
+
   law('The flight\'s speed is the mean speed toward the camera of the flight\'s matter, in the speed of light, in the camera\'s frame whatever the hole\'s own speed', t => {
     const toward = c => [0, 0, -c * LIGHT * PER_PIXEL]
     const flying = [{ share: 1.3, speed: toward(0.05) }, { share: 1.6, speed: toward(0.08) }, { share: 16, speed: [0.3, 0.2, toward(0.6)[2]] }]

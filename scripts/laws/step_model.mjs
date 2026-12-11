@@ -65,6 +65,13 @@
 // model reads the step's own precision, and a law reads the step's law where finer pieces no longer move what
 // it holds. Its chances are its own, drawn as the card draws its own from the particle's number, the step's
 // and the seed (step_chance.ts): the same laws, other draws.
+//
+// A number the card's field reads wrong (a fastest past light's thousands, a float that is no number) is found
+// here a frame at a time: a scene from sceneOf (stand_in.mjs) advanced a sixtieth each frame, the model laid anew
+// from each frame's step (a pair moves), the first particles born as birth.mjs's laws bear them, and each body
+// past a speed named with its distance from both holes and its history; `fine` 4 and 16 then tell the pieces'
+// share from the law's. So E36 was found (11.12.2026): bodies at 1.12 r_s of a moving hole, gaining 2.5 times
+// their speed a frame at every fineness.
 
 // A record: place (x, y, z and the speed share) and drift (the speed kept, x, y, z, and alpha)
 export const RECORD = 8

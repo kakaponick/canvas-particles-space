@@ -1191,6 +1191,48 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
+  // E36: a moving hole's own field is laid unboosted, Schwarzschild's space r_s / (r - r_s) n n beside motion terms
+  // of first order in v, which part from the boosted hole's where r_s v / c nears r - r_s. There a body moving
+  // with the hole has to outrun light: out to 1.116 r_s round a hole alone at 0.119 c (the second of the default
+  // pair; 1.126 beside its main hole) and 1.202 round one at 0.21 c (the closest pair's), at Spin 0.9 1.03 and 1.08
+  // r_s where the boosted Kerr hole lets a body move with it, outside PAIR_FLOOR and the sphere a horizon takes at; bodies
+  // cling to it for good by the far camera's clock, their speed by their own clock growing 2.4 to 2.7 times a frame
+  // (1.5e16 c over 180 steps of the step's model, past a float's range on the card). Nature's hole carries its
+  // field: the vector it moves along, (1, v / c), is null where its own g_00 is, at its horizon, or round a spin
+  // at its ergosphere, both of them contracted along v and nowhere farther out
+  waiting('E36', 'A body can move with a moving hole of a pair wherever it can round that hole boosted: g(k, k) < 0 for the hole\'s k = (1, v / c) at every place from PAIR_FLOOR of its horizon out to 3 r_s where the Lorentz-boosted Schwarzschild or Kerr metric has it below 0, a hole alone at the speeds of the default pair\'s second hole (0.119 c) and of the closest pair\'s (0.21 c), at no spin and at Spin 0.9', t => {
+    const size = 1
+    const out = new Float64Array(10)
+    const ways = []
+    for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of [-1, 0, 1]) if (a || b || c) ways.push(unit([a, b, c]))
+    for (const chi of [0, 0.9]) {
+      const axis = [0, 0, 1]
+      const floor = m.units.PAIR_FLOOR * m.units.horizonRadius(chi) * size
+      for (const speed of [0.119, 0.21]) {
+        const beta = [0, speed, 0]
+        const row = m.pair_metric.pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [size, 1e-12], floors: [0, 0], spins: [axis.map(c => c * chi), [0, 0, 0]], speeds: [beta, [0, 0, 0]] }, 1)
+        let wrong = 0
+        let farthest = 0
+        for (const way of ways) {
+          for (let r = floor; r <= 3 * size; r += 0.002 * size) {
+            const x = way.map(c => c * r)
+            m.pair_metric.pairMetric(row, x, out)
+            const ours = out[0] + 2 * (out[1] * beta[0] + out[2] * beta[1] + out[3] * beta[2]) + out[4] * beta[0] ** 2 + out[7] * beta[1] ** 2 + out[9] * beta[2] ** 2 +
+              2 * (out[5] * beta[0] * beta[1] + out[6] * beta[0] * beta[2] + out[8] * beta[1] * beta[2])
+            const g = kerrMetric(x, size, chi * size / 2, axis, beta)
+            const k = [1, ...beta]
+            const nature = FOUR.reduce((sum, i) => sum + FOUR.reduce((inner, j) => inner + g[i][j] * k[i] * k[j], 0), 0)
+            if (ours >= 0 && nature < 0) {
+              wrong++
+              farthest = Math.max(farthest, r / size)
+            }
+          }
+        }
+        t.is(`Spin ${chi}, ${speed} c: the places a body cannot move with the hole where it can round the boosted hole (the farthest ${farthest.toFixed(3)} r_s)`, wrong, 0)
+      }
+    }
+  })
+
   law('A still pair stands exactly where it stands through the frame, and its field is the still metric\'s: pairAt with neither hole moving puts each where it is, with no speed, acceleration or shift', t => {
     const first = [1.25, -3.5, 1500.75]
     const second = [-40.125, 17, 1499.5]

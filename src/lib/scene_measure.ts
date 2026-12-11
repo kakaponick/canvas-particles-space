@@ -144,6 +144,11 @@ export interface FieldMeasure {
   // long) with time left, which the last piece took whole, longer in the particle's own time than its
   // room allows (fieldRoom, stepSpace): 0 while every piece was short enough
   rushed: number
+  // How many of them hold a place or a speed that is no number (NaN or past a float's range), which no step
+  // of nature's writes: a defect of the step, counted apart. Every number below reads the other particles
+  // alone, so one such record neither turns a sum into NaN nor reads as nearer the hole than any bin (a NaN
+  // or an Infinity crosses JSON as null, which a fastest of `null` would read as no hole)
+  unfinite: number
   // Their distances from the main hole, as the loop that moves each counts them: the true distance, on the
   // sheet the distance in the equator. Null while there is no hole
   distances: DistanceMeasure | null
@@ -393,20 +398,30 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   let momentum = 0
   let fastest = 0
   let rushed = 0
+  let unfinite = 0
   let toward = 0
+  let flying = 0
   for (let i = 0; i < particles; i++) {
     const o = i * FIELD_FLOATS
     const kind = fieldKind(records[o + FIELD_SHARE_FLOAT], records[o + FIELD_CLAIM_FLOAT])
     kinds[kind]++
     if (records[o + FIELD_RUSHED_FLOAT] > 0) rushed++
-    if (kind === 'flight') toward -= records[o + FIELD_DRIFT_FLOAT + 2] / (lightStep * worldPerPixel)
-    if (!distances) continue
     const x = records[o + FIELD_PLACE_FLOAT]
     const y = records[o + FIELD_PLACE_FLOAT + 1]
     const z = records[o + FIELD_PLACE_FLOAT + 2]
     const vx = records[o + FIELD_DRIFT_FLOAT]
     const vy = records[o + FIELD_DRIFT_FLOAT + 1]
     const vz = records[o + FIELD_DRIFT_FLOAT + 2]
+    // A place or a speed that is no number is counted apart, and read by nothing else
+    if (!Number.isFinite(x + y + z + vx + vy + vz)) {
+      unfinite++
+      continue
+    }
+    if (kind === 'flight') {
+      toward -= vz / (lightStep * worldPerPixel)
+      flying++
+    }
+    if (!distances) continue
     let distance: number
     if (kind === 'sheet') {
       distance = Math.hypot(x, y) * SHADOW_RADII
@@ -432,8 +447,8 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     else distances.counts[kind][Math.min(Math.floor(Math.log(distance / near) * binsPerLog), DISTANCE_BINS - 1)]++
   }
   return {
-    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
-    flight: kinds.flight > 0 ? toward / kinds.flight : null,
+    particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, unfinite, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
+    flight: flying > 0 ? toward / flying : null,
     debris: distances ? debrisOf(energies) : null
   }
 }

@@ -98,6 +98,12 @@ export function mirrorRows (m) {
   const PAIR_INPUTS = [6, 20].flatMap(apart => [1, 0.5].flatMap(s2 => [[0, 0, 0], [2, 0, 1.5], [5, 1.5, 0]].flatMap(([w, dx, before]) =>
     [...PAIR_PLACES, [apart + 1.5, 0.3, -0.2], [apart / 2, 9, -7]].flatMap(([x, y, z]) => PAIR_SPEEDS.map(([vx, vy, vz]) =>
       ({ x, y, z, vx, vy, vz, apart, s1: 2, s2, f1: 2.1, f2: 1.05 * s2, light: 20, w, dx, before }))))))
+  // Beside a second hole at 0.185 and 0.254 of light's speed, along its motion just outside its floor, where
+  // -g_00 falls below 0 as round a boosted hole and the clock is the root that runs on (pairTime), each way: the
+  // clock's row reads them. The pull there is the difference of terms a lapse near 0 divides (up to 2e6 where it is
+  // tens elsewhere), which the two texts' sums for L, equal and in another order, leave 5e-6 apart in doubles
+  const PAIR_FAST = [6, 20].flatMap(apart => [1.06, 1.08].flatMap(r => [[0, 5, 0], [0, 30, 0], [0, -5, 0], [3, 12, -2]].map(([vx, vy, vz]) =>
+    ({ x: apart, y: r, z: 0, vx, vy, vz, apart, s1: 2, s2: 1, f1: 2.1, f2: 1.05, light: 20, w: 8, dx: 0, before: 0 }))))
   // The pair as pairAt places it: the holes' chords over a frame of 1, the main hole at the origin and the second
   // at apart along x, each moving across the line by its share of w, and both along it by dx
   const pairHolesOf = ({ apart, s1, s2, w, dx, before }) => m.pair_metric.pairAt([0, 0, 0], [apart, 0, 0], [dx, -w * s2 / (s1 + s2), 0], [dx, w * s1 / (s1 + s2), 0], [s1, s2], 1, before)
@@ -1150,7 +1156,7 @@ export function mirrorRows (m) {
         glsl('step', 'pairPace', { run: PAIR_RUN, gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, vec4(s1, s2, f1, f2), light)'] }),
         ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
       ],
-      inputs: PAIR_INPUTS,
+      inputs: [...PAIR_INPUTS, ...PAIR_FAST],
       // A share between 0 and 1
       tolerance: 0.00001
     },

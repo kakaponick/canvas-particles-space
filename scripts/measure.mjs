@@ -13,12 +13,14 @@
 // window.space.set, lets --settle frames pass and then measures: once, and again every --every steps of the
 // field until it has made --frames steps more (0: the one measure). A line a measure: the field's steps, the
 // scene's seconds, how many particles are of each kind, the angular momentum of matter in orbit, the share
-// of the field whose step ran out of pieces with time left (rushed, docs/scene.md), how many particles stand
+// of the field whose step ran out of pieces with time left (rushed, docs/scene.md), how many hold a place or a
+// speed that is no number (`unfinite`, a defect of the step, which no other column reads), how many particles stand
 // nearer the main hole than --from Schwarzschild radii, the fastest speed a particle keeps by its own clock,
 // in the speed of light (`fastest` of measure(), which says how a far camera sees it), and the mean speed
 // toward the camera of the flight's matter in it (`flight`), and a torn star's debris's energy about the main hole
 // (`debris`): its mean, standard deviation and half-width in c^2 and the share of it bound. It ends with what
-// the kinds add up to beside Particles (exit 1 when they differ) and how far the momentum left its first value.
+// the kinds add up to beside Particles and how many records were no number (exit 1 when they differ or any was)
+// and how far the momentum left its first value.
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
 // whole. --then sets these settings in the same breath as the first measure is read, so the next measures
 // read the change from the step it happens in (with --every 1, step by step).
@@ -183,8 +185,9 @@ const line = measure => [
   ...KINDS.map(kind => String(measure.field.kinds[kind]).padStart(7)),
   (measure.field.momentum === null ? 'no hole' : measure.field.momentum.toFixed(3)).padStart(16),
   `${(measure.field.rushed * 100).toFixed(3)}%`.padStart(9),
+  String(measure.field.unfinite).padStart(8),
   nearer(measure).padStart(9),
-  (measure.field.fastest === null ? 'no hole' : measure.field.fastest.toFixed(3)).padStart(9),
+  (measure.field.fastest === null ? 'no hole' : measure.field.fastest < 1e4 ? measure.field.fastest.toFixed(3) : measure.field.fastest.toExponential(2)).padStart(9),
   (measure.field.flight == null ? 'none' : measure.field.flight.toFixed(4)).padStart(9),
   measure.field.debris == null
     ? 'none'
@@ -259,7 +262,7 @@ async function run () {
     console.log(`world: the shadow's radius ${first.world.shadow.toFixed(2)} px, r_s ${first.world.rs.toFixed(2)} px, light ${first.world.light.toFixed(1)} px a second`)
     console.log(`pair: ${JSON.stringify(first.pair)}; stars: ${first.stars.length}`)
     const near = `< ${first.field.distances?.from ?? 1} r_s`
-    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${near.padStart(9)} ${'fastest c'.padStart(9)} ${'flight c'.padStart(9)} debris: mean, deviation, half-width c^2, bound`)
+    console.log(`${'steps'.padStart(7)} ${'seconds'.padStart(8)} ${KINDS.map(kind => kind.padStart(7)).join(' ')} ${'momentum, r_s c'.padStart(16)} ${'rushed'.padStart(9)} ${'unfinite'.padStart(8)} ${near.padStart(9)} ${'fastest c'.padStart(9)} ${'flight c'.padStart(9)} debris: mean, deviation, half-width c^2, bound`)
     console.log(line(first))
     if (then !== undefined) console.log(`then set ${then}`)
     // The page's frames are waited for, and under a frame-rate cap not every one steps the field: `pace` is
@@ -279,12 +282,14 @@ async function run () {
     const last = measures.at(-1)
     const sum = KINDS.reduce((total, kind) => total + last.field.kinds[kind], 0)
     console.log(`kinds: ${sum} particles in all, Particles is ${particles}${sum === particles ? '' : ': they differ'}`)
+    const unfinite = Math.max(...measures.map(measure => measure.field.unfinite))
+    if (unfinite > 0) console.log(`records that are no number: ${unfinite} at most, a defect of the step`)
     if (measures.length > 1 && first.field.momentum !== null && first.field.momentum !== 0) {
       const most = Math.max(...measures.map(measure => Math.abs(measure.field.momentum / first.field.momentum - 1)))
       console.log(`momentum: ${first.field.momentum.toFixed(3)} at first, within ${(most * 100).toFixed(4)}% of it over ${last.field.steps - first.field.steps} steps (${(last.time - first.time).toFixed(2)} s of the scene)`)
     }
     if (written) fs.writeFileSync(written, JSON.stringify(measures, null, 2))
-    if (sum !== particles) process.exitCode = 1
+    if (sum !== particles || unfinite > 0) process.exitCode = 1
   } finally {
     release()
     await close()
