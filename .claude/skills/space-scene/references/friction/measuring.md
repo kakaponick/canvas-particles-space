@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A dormant branch of the step that cost every frame (2026-12-11)
+- Wanted / got: E22's passes gated by `u_redrawSpan`, nothing a frame; the frame's step took 1.04 and 1.07 of
+  master's, and only the compiled code said why (a division by the uniform flattened after `stepSpace`).
+- Missing: `lab.mjs hlsl`, the step's HLSL as ANGLE writes it and the assembly `fxc` makes of it, beside
+  another text's (the temporaries, the divisions, the branches), so a gate's cost is read before a bench.
+- Where: `docs/render.md` ("The step is its parts", the habit: the browser flag and the compiler's line).
+
 ### Thirteen page timings, each waiting its own turn (2026-12-11)
 - Wanted / got: E22's past timed in seven scenes on the change's build and five on master's, `measure.mjs --born`
   a run each; each waited 1 to 19 minutes for the machine's turn behind other agents' checks, and the batch

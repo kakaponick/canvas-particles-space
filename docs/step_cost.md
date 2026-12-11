@@ -13,9 +13,10 @@ twice these.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 98.0 and 96.6 (106.0 and 102.0), 0.94 of it | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e`, alternated, without E22's passes, which read 1.04 of that master here and 1.07 at 200 000 (107.4 and 108.4; 470.1 and 471.5); 32.8 to 45.5 on a quiet card (`e80a0e8`) |
+| The defaults, 24 000 particles | 98.0 and 96.6 (106.0 and 102.0), 0.94 of it | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e`, alternated, without E22's passes, which cost a frame nothing since (the row below); 32.8 to 45.5 on a quiet card (`e80a0e8`) |
 | The defaults at 200 000, in flight | 399.3 and 402.7 (438.3 and 440.6), 0.91 of it | the same |
 | A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | the same |
+| E22's passes in the text, run by no frame: the defaults; at 200 000 | 111.8, 113.4 and 112.7 (104.8, 113.0 and 112.4); 459.7, 471.5 and 469.5 (459.0, 467.5 and 470.1), 1.00 of it | E22's gate, 11.12.2026, against `d240c395`, before them, three runs each, alternated; as first landed, a division after `stepSpace` that Direct3D flattened, 1.04 and 1.07 (docs/render.md, "The step is its parts") |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |
 | Expansion 1 and −1, Hubble's drag on | 45.8 to 47.2 (44.9 to 46.4); Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2) | Hubble's drag, 10.12.2026 |
 | Orbital Force 40 with no flight | 98.7 and 107.6 (118.6 and 92.9); at 200 000 in flight, 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it | E23, 11.12.2026, against `c9b2bc77`, alternated |

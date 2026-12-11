@@ -38,8 +38,8 @@
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
 //                    coloured from; orbitWaits, the step of a past a birth in orbit waits for (u_orbitFrom,
-//                    u_orbitSpan); redrawStands, redrawEnded and redrawFirst, the passes of a past that leave
-//                    the stream's own state (u_redrawFrom, u_redrawSpan, u_redrawPasses)
+//                    u_orbitSpan); redrawStands, redrawStand, redrawWaits and redrawFirst, the passes of a past
+//                    that leave the stream's own state (u_redrawFrom, u_redrawSpan, u_redrawPasses)
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
 // Light
@@ -240,12 +240,10 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       else if (place.w > 0.0 && inOrbit && orbitWaits(tick)) {}
       else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) did.reborn = 1;
       // In a past run in passes the flight's matter (what is left above 0 here) waits its turn, goes its cycle
-      // or stands kept (redrawStands), and one whose cycle ends waits for the next pass (redrawEnded)
-      else if (u_redrawSpan > 0u && place.w > 0.0 && redrawStands(tick, did)) {}
-      else {
-        stepSpace(gas, did);
-        if (u_redrawSpan > 0u && place.w > 0.0) redrawEnded(tick, did);
-      }
+      // or stands kept (redrawStands, redrawStand), and one whose cycle ends waits for the next pass (redrawWaits,
+      // in rebirth): nothing of a pass is live through stepSpace, so a frame's step, which runs none, pays for none
+      else if (u_redrawSpan > 0u && place.w > 0.0 && redrawStands(tick)) redrawStand(tick, did);
+      else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
       if (did.reborn > 0) rebirth(onSheet, did);

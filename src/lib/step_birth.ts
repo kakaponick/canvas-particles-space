@@ -3,7 +3,7 @@
 // palette (rebirth), which hands what belongs on the sheet or in orbit to that birth. The palette goes up as a table of colours (u_palette)
 // and its size (u_paletteSize), whose two numbers are named here once (PALETTE). And when one is born in a past:
 // matter in orbit at its own step (orbitWaits), the flight's matter in the passes that leave the stream's own
-// state (redrawStands)
+// state (redrawStands, redrawStand, redrawWaits)
 import type { PaletteSampler } from './particle_simulation'
 import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
@@ -84,20 +84,22 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // cycle ends first (a horizon takes it, or it leaves) waits again, for the next pass; one still going as the
   // next pass opens is kept and stands from then on (STREAM_KEPT): a body in a cycle drawn by its length at an
   // age drawn evenly over it, which is the stream's state. The past's last step takes the marks away, and what
-  // still waits then is born at the far end. u_redrawSpan is 0 on a frame's own step and in any other past
+  // still waits then is born at the far end. u_redrawSpan is 0 on a frame's own step and in any other past. A draw
+  // ends with its pass (field_feedback.ts), so it is told its pass (u_redrawPass) and the step of the pass its first
+  // step stands at (u_redrawAt), and no step divides by the pass's length
   uniform uint u_redrawFrom;
   uniform uint u_redrawSpan;
   uniform uint u_redrawPasses;
+  uniform uint u_redrawPass;
+  uniform uint u_redrawAt;
   const float STREAM_WAITS = 1.0 / ${STREAM_KEPT.toFixed(1)};
   const float STREAM_KEPT = ${STREAM_KEPT.toFixed(1)};
   const float STREAM_WAITS_BELOW = 1.0 / ${(1 / STREAM_WAITS_BELOW).toFixed(1)};
   const float STREAM_KEPT_FROM = ${STREAM_KEPT_FROM.toFixed(1)};
 
-  // Where among the passes the step numbered "tick" stands: its pass (x) and its step of that pass (y)
+  // Where among the passes the step numbered "tick" of this draw stands: its pass (x) and its step of that pass (y)
   uvec2 redrawAt (uint tick) {
-    uint since = tick - u_redrawFrom;
-    uint pass = since / u_redrawSpan;
-    return uvec2(pass, since - pass * u_redrawSpan);
+    return uvec2(u_redrawPass, u_redrawAt + (tick - u_tick));
   }
 
   // The step of pass "pass" this particle is born in, drawn anew each pass from its own number and the pass's
@@ -120,31 +122,39 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     return own >= at.y && own - at.y < first ? own - at.y : first;
   }
 
-  // What a pass does with the flight's matter at the step numbered "tick" before its loop moves it: whether it
-  // stands this step. What goes its cycle moves, and is kept once the next pass opens with it still going; what
-  // is kept stands, its mark taken away at the past's last step; what waits is born at the far end at its own
-  // step of the pass, and at the past's last step whichever its own ("did")
-  bool redrawStands (uint tick, inout Stepped did) {
+  // Whether a pass has the flight's matter stand at the step numbered "tick" instead of its loop moving it: all
+  // that waits or is kept, and what goes its cycle as the next pass opens, which is kept from then on. It
+  // changes nothing, so its branch alone is asked of a frame's step, where no pass runs (u_redrawSpan 0); what a
+  // pass does with the particle is redrawStand's, and its pass's state stays out of the rest of main
+  bool redrawStands (uint tick) {
+    if (place.w < STREAM_WAITS_BELOW || place.w >= STREAM_KEPT_FROM) return true;
     uvec2 at = redrawAt(tick);
-    bool last = at.x + 1u >= u_redrawPasses && at.y + 1u == u_redrawSpan;
-    if (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM) {
-      if (at.y > 0u || at.x == 0u) return false;
-      place.w *= STREAM_KEPT;
-    }
-    if (place.w >= STREAM_KEPT_FROM) {
-      if (last) place.w *= STREAM_WAITS;
-      return true;
-    }
-    if (last || at.y == redrawStep(at.x)) did.reborn = 1;
-    return true;
+    return at.y == 0u && at.x > 0u;
   }
 
-  // What a pass does with it once its loop has moved it: one whose cycle ended (a horizon took it, or it left)
-  // waits where it stood, for the next pass; in the last pass it is made anew at the far end, as any step makes it
-  void redrawEnded (uint tick, inout Stepped did) {
-    if (did.reborn == 0 || redrawAt(tick).x + 1u >= u_redrawPasses) return;
-    did.reborn = 0;
+  // What a pass does with what stands: what goes its cycle as the next pass opens is kept; what is kept stands,
+  // its mark taken away at the past's last step; what waits is born at the far end at its own step of the pass,
+  // and at the past's last step whichever its own ("did")
+  void redrawStand (uint tick, inout Stepped did) {
+    uvec2 at = redrawAt(tick);
+    bool last = at.x + 1u >= u_redrawPasses && at.y + 1u == u_redrawSpan;
+    if (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM) place.w *= STREAM_KEPT;
+    if (place.w >= STREAM_KEPT_FROM) {
+      if (last) place.w *= STREAM_WAITS;
+      return;
+    }
+    if (last || at.y == redrawStep(at.x)) did.reborn = 1;
+  }
+
+  // Whether a pass has the flight's matter whose cycle ended (a horizon took it, or it left) wait where it stood,
+  // for the next pass, instead of being made anew (rebirth asks it first): what goes its cycle, not in a slot of
+  // the sheet or of orbit, before the last pass. The draw's pass tells which (u_redrawPass), so a frame's step
+  // keeps nothing of the pass's state for it
+  bool redrawWaits (bool onSheet) {
+    if (onSheet || place.w < STREAM_WAITS_BELOW || place.w >= STREAM_KEPT_FROM || u_redrawPass + 1u >= u_redrawPasses) return false;
+    if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && s_gravityStrength > 0.0) return false;
     place.w *= STREAM_WAITS;
+    return true;
   }
 
   // Where a particle is born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc
@@ -301,6 +311,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // swallow the whole field: a few places are tried, then it is put on the horizon's rim. "did" is what its
   // loop handed on: what became of it, and the horizon that took it
   void rebirth (bool onSheet, Stepped did) {
+    // In a past run in passes the flight's matter whose cycle ended may wait for the next pass instead
+    if (u_redrawSpan > 0u && redrawWaits(onSheet)) return;
     // A field that flies away from the camera (s_speed below 0) is made anew just in front of it instead, where
     // a field flying in leaves, somewhere within one step of its flight: the same field run backward
     // (a flight toward the camera draws no number here, so its field is the one it always was)

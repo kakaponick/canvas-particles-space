@@ -96,7 +96,14 @@ texture, program or per-particle value joins it.
   doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
   so a loop over the holes runs to `holes`, a number it is not told (`docs/step_cost.md`, "Kerr's law written
-  out once"). The page and the labs import what they read of the step from `field_step.ts`.
+  out once"). The page and the labs import what they read of the step from `field_step.ts`. A branch on a
+  uniform costs a frame's step nothing only where the compiler keeps it a branch: Direct3D's flattens a small one,
+  so what it works out runs for every particle, and a value kept for after a loop stays live through it. E22's
+  passes cost the step 4 to 7% so, a division by a uniform after `stepSpace`; what the uniform gates is worked
+  out on the main thread (`u_redrawPass`), and what must wait for a loop's end is asked in a branch already taken
+  rarely (`rebirth`). ANGLE's HLSL (`WEBGL_debug_shaders`, in a browser started with
+  `--enable-privileged-webgl-extensions`) compiled by the Windows SDK's `fxc /T vs_5_0 /O3` shows such a branch
+  without the card.
 - **Motion is frame-rate independent.** The scene keeps one time: `advance` takes the frame's seconds, `dt`,
   and works out `frameScale` (60 Hz frames, capped at 6 on the page) for what the step reads a frame at a
   time; `frame_pacing.ts` treats a one-off stall as a normal frame. What `advance` moves itself is solved

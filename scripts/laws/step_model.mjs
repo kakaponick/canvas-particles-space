@@ -62,7 +62,7 @@
 // Drag 2, Drag Falloff 1 and a spin tilted off the swirl's axis, three particles ten frames as the card's step
 // stepped them (`node scripts/lab.mjs step --records`) within 7e-5 of a place and 2.3e-6 of a speed (11.12.2026).
 // Round a pair the flight's matter is here only where both holes pull it at nature's knobs (above).
-// A past run in passes is here too (run's redrawSpan; redrawStands and redrawEnded of step_birth.ts): the
+// A past run in passes is here too (run's redrawSpan; redrawStands, redrawStand and redrawWaits of step_birth.ts): the
 // flight's matter marked as waiting is born at its own step of each pass, waits again where its cycle ends and
 // stands once a pass ends with it still going, which leaves the stream's own state where no meridian plane holds.
 //
@@ -1565,7 +1565,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
     // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). With `redrawSpan`, as in a past run in
-    // passes (redrawStands and redrawEnded of step_birth.ts): `redrawPasses` passes of that many steps from the
+    // passes (redrawStands, redrawStand and redrawWaits of step_birth.ts): `redrawPasses` passes of that many steps from the
     // step numbered `redrawFrom` on, in which the flight's matter marked as waiting is born at its own step of
     // each pass, waits again where its cycle ends, and stands once a pass ends with it still going; the last
     // step takes the marks away. `born`, when given, is told the number of each particle made anew, `rushes` of

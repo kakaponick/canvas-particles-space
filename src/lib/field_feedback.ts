@@ -342,6 +342,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         redrawFrom: uniform('u_redrawFrom'),
         redrawSpan: uniform('u_redrawSpan'),
         redrawPasses: uniform('u_redrawPasses'),
+        redrawPass: uniform('u_redrawPass'),
+        redrawAt: uniform('u_redrawAt'),
         ride: uniform('u_ride'),
         equator: uniform('u_equator'),
         sheetU: uniform('u_sheetU'),
@@ -912,7 +914,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     if (spread > 0) gl.uniform1ui(target.uniforms.orbitFrom, (seeded + spreadFrom) >>> 0)
     // A past run in passes: `passes` passes of `passSpan` steps from the one numbered `passFrom` on (redrawStands
-    // in step_birth.ts); a frame's own step and any other past run none
+    // in step_birth.ts), the draw told its pass and the step of it the draw opens at, since it ends with its pass
+    // (carry); a frame's own step and any other past run none
     if (passSpan !== target.redrawSpanSent) {
       gl.uniform1ui(target.uniforms.redrawSpan, passSpan)
       target.redrawSpanSent = passSpan
@@ -920,6 +923,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     if (passSpan > 0) {
       gl.uniform1ui(target.uniforms.redrawFrom, (seeded + passFrom) >>> 0)
       gl.uniform1ui(target.uniforms.redrawPasses, passes)
+      const pass = Math.floor((tick - passFrom) / passSpan)
+      gl.uniform1ui(target.uniforms.redrawPass, pass)
+      gl.uniform1ui(target.uniforms.redrawAt, tick - passFrom - pass * passSpan)
     }
     // The field round the shape is counted only for a step that may claim some of it
     let taken = target.past ? steps : 1

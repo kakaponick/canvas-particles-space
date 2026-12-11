@@ -435,6 +435,11 @@ export function stepField (gl, opts = {}) {
     }
     gl.useProgram(stepProgram)
     gl.uniform1ui(at('u_tick'), f + (opts.tick ?? 0))
+    // (a draw ends with its pass, and is told it and the step of it it opens at)
+    if (passSpan > 0) {
+      gl.uniform1ui(at('u_redrawPass'), Math.floor((f - 1) / passSpan))
+      gl.uniform1ui(at('u_redrawAt'), (f - 1) % passSpan)
+    }
     if (past) gl.uniform1ui(at('u_steps'), taken)
     // --before: the first step is the frame the flight changes in, and pushes every particle by it
     if (opts.before !== undefined && f <= 2) {
