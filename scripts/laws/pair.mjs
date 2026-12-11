@@ -1097,7 +1097,7 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
-  // The field of two holes (pair_metric.ts, the step's pairPull and pairSpun): a pair of masses 1 and 0.5 (G = 1) 10
+  // The field of two holes (pair_metric.ts, the step's pairPull and pairWhirled): a pair of masses 1 and 0.5 (G = 1) 10
   // apart about their centre at the origin, on Kepler's circle, at twice its rate, or standing still, each hole
   // spinning at `spins` (chi along its axis) or not; its metric at a time and a place, as a 4 x 4 in (c t, x, y, z).
   // Kepler's circle has (G M / c^2) / gap of 0.0015 at light 10, its holes at 2.6% and 5.2% of light's speed: first
@@ -1278,6 +1278,87 @@ export default function pair ({ law, waiting }, m) {
     t.above('the bodies read inside the ergosphere, moving as one can there', inside, 12)
     t.below('the farthest pairMotion lay from the geodesic there, as a share of it', off, 1e-7)
     t.below('the farthest its clock\'s rate lay from c / u^0 there, as a share', clockOff, 1e-12)
+  })
+
+  // The step's whirled pieces (E33) keep a body's speed beside space's own, w = u + b T = h^-1 p, which stays of the
+  // order of light's where u, by the body's own clock, grows without bound toward a horizon, and take w's rate from
+  // pairWhirled. Along the geodesic pairMotion follows, w's own change is that rate: read here by differences of the
+  // body's own time, the pair carried on by the far camera's time meanwhile
+  law('Where a hole of a pair spins, the rate of the speed a body keeps beside space\'s own, w = u + b T, is the geodesic\'s: pairWhirled with no turn taken out against the change of w along the path pairMotion gives, by differences of the body\'s own time, round a pair turning at 1.3 times Kepler\'s rate and a still one, their spins along the orbit\'s axis and tilted, and inside the ergosphere of a spin of 0.998 for a body of energy above 0, within a millionth; and w is the momentum over the space, h w = p, its dt / dtau the four-velocity\'s', t => {
+    const { pairWhirled, pairField, pairFieldTime, pairOwnTime, pairMotion, pairMomenta, pairRow, fieldStretch, PAIR_FIELD, PAIR_FIELD_CARRY } = m.pair_metric
+    const field = new Float64Array(PAIR_FIELD)
+    const out = [0, 0, 0, 0]
+    const momenta = [0, 0, 0, 0]
+    // How far the rate of w lies from its change along the geodesic for a body at `place` keeping `w` at the moment
+    // `time`, `rowAt` the pair's row at a moment; how far h w lies from p; and -g_00 there
+    const offOf = (rowAt, time, light, place, w) => {
+      const row = rowAt(time)
+      pairField(row, place, field)
+      const lapseSq = field[0]
+      const T = pairOwnTime(field, light, w, 0)
+      const u = w.map((c, i) => c - field[PAIR_FIELD_CARRY + i] * T)
+      const hw = [0, 0, 0]
+      fieldStretch(field, w, 0, hw, 0)
+      pairMomenta(row, [...place, ...u], momenta)
+      const momentumOff = Math.hypot(hw[0] - momenta[1], hw[1] - momenta[2], hw[2] - momenta[3]) / Math.max(Math.hypot(momenta[1], momenta[2], momenta[3]), light)
+      pairMotion(row, [...place, ...u], out)
+      const clockOff = Math.abs(out[3] * T - 1)
+      const a = [out[0], out[1], out[2]]
+      const d = 1e-5 * Math.hypot(...place.map((c, i) => c - row[i])) / Math.max(Math.hypot(...u), light)
+      const besideAt = sign => {
+        const rowThen = rowAt(time + sign * d * T)
+        const at = place.map((c, i) => c + sign * d * u[i] + 0.5 * d * d * a[i])
+        const moving = u.map((c, i) => c + sign * d * a[i])
+        pairField(rowThen, at, field)
+        const then = pairFieldTime(field, light, moving, 0)
+        return moving.map((c, i) => c + field[PAIR_FIELD_CARRY + i] * then)
+      }
+      const [plus, minus] = [besideAt(1), besideAt(-1)]
+      const rate = plus.map((c, i) => (c - minus[i]) / (2 * d))
+      const pull = [0, 0, 0]
+      pairWhirled(row, place, [...w], false, [1, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], 1, field, pull)
+      return { off: Math.hypot(pull[0] - rate[0], pull[1] - rate[1], pull[2] - rate[2]) / Math.hypot(...rate), momentumOff, clockOff, lapseSq }
+    }
+    const SPEEDS = [[0, 0, 0], [1, 0.5, 0], [-2, 1, 1.5], [0.3, -3, 0.2]]
+    for (const [spun, spins] of SPUN.slice(1)) {
+      for (const [name, turn] of [['turning at 1.3 times Kepler\'s rate', 1.3], ['standing still', 0]]) {
+        const light = 4
+        const { holesAt } = fieldOf(light, turn, spins)
+        let [off, momentumOff, clockOff] = [0, 0, 0]
+        for (const place of [[3, 1, 0], [-6, 2, 1], [8, -1, -2], [0.5, 4, 0.2], [-6.4, 0.3, 0.4], [3.6, -0.1, 0.5]]) {
+          for (const w of SPEEDS) {
+            const got = offOf(time => pairRow(holesAt(time), light), 7.1, light, place, w)
+            off = Math.max(off, got.off)
+            momentumOff = Math.max(momentumOff, got.momentumOff)
+            clockOff = Math.max(clockOff, got.clockOff)
+          }
+        }
+        t.below(`${spun}, ${name}: the farthest the rate of w lay from its change along the geodesic, as a share of it`, off, 1e-6)
+        t.below(`${spun}, ${name}: the farthest h w lay from the momentum, as a share of it (of light's speed at least)`, momentumOff, 1e-12)
+        t.below(`${spun}, ${name}: the farthest dt / dtau of w lay from pairMotion's, as a share`, clockOff, 1e-12)
+      }
+    }
+    // Between the horizon of a spin of 0.998 (1.06) and its ergosphere's surface (2 in the equator). There g u u =
+    // -c^2 has two roots that run forward for one u, the body's energy above 0 and below it: w tells them apart
+    // and u does not, and pairMotion and the step's u made w (pairTime) take the one a body come from outside is
+    // on, its energy above 0. A w of energy below 0 is left out here: its u would be read as the other body's
+    const light = 3
+    const lone = pairRow({ first: [0, 0, 0], second: [1e9, 0, 0], sizes: [2, 1e-12], floors: [0, 0], spins: [[0, 0, 0.998], [0, 0, 0]] }, light)
+    let [inside, off, momentumOff, clockOff] = [0, 0, 0, 0]
+    for (const place of [[1.5, 0, 0], [0, 1.3, 0.2], [-1.2, 0.6, -0.3], [0.9, -1.4, 0.1], [1.17, 0, 0.05]]) {
+      for (const w of SPEEDS) {
+        const got = offOf(() => lone, 0, light, place, w)
+        if (!(got.lapseSq < 0) || got.clockOff > 1e-6) continue
+        inside++
+        off = Math.max(off, got.off)
+        momentumOff = Math.max(momentumOff, got.momentumOff)
+        clockOff = Math.max(clockOff, got.clockOff)
+      }
+    }
+    t.above('the bodies read inside the ergosphere of a spin of 0.998', inside, 12)
+    t.below('the farthest the rate of w lay from its change along the geodesic there, as a share of it', off, 1e-6)
+    t.below('the farthest h w lay from the momentum there, as a share of it (of light\'s speed at least)', momentumOff, 1e-10)
+    t.below('the farthest dt / dtau of w lay from pairMotion\'s there, as a share', clockOff, 1e-10)
   })
 
   law('A spinning hole that moves carries its turn of space boosted: the spin\'s part of g_00 (the field with the spin less without) is the Lorentz-boosted Kerr metric\'s to first order in the hole\'s speed, off by its square, 4 times less at half the speed, where the spin\'s part of a still hole\'s parts from it at first order, 2 times less', t => {

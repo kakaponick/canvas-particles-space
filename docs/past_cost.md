@@ -54,7 +54,7 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Spin 0.9 | 18 of 1 620 | 1.66 s (0.13) | 11.9 s, 21 of 1 620 |
 | | Spin 0.9, Spin Tilt 60, Relativity 0 | 16 of 9 932 | 5.71 s (0.22) | |
 | | Spin 0.5, Inertia 0.5 | 15 of 64 952 | 33.8 s (12.1, 85 374 steps) | |
-| **A piece bounded by its room round a spin, 96 a frame** (now 128) (11.12.2026, `bench.mjs passes` from the settings' call, master `15b7585f`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0) | 10.4 s (2.0) |
+| **The whirl between two holes ridden whole** (E33, 11.12.2026, `bench.mjs passes` from the settings' call, four runs each, master `b52f2438`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0 to 0.2) | 3.3 to 3.5 s (10.8 to 11.8) |
 | | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
@@ -76,8 +76,8 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 **What sets it.**
 - **A body plunging into a spin takes its pieces** (`fieldRoom`, `FIELD_STEPS` 128): a step of the past is 6 frames,
   so a body near a horizon takes up to 768 pieces in it, and its warp waits for it. The close spinning pair's past
-  at 200 000 took 10.4 s where at 8 pieces a frame, its bodies there rushed and thrown, it took 2.0 (E33 of
-  docs/physics_plan.md). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
+  at 200 000 takes 3.3 to 3.5 s with the whirl ridden whole, where the chords took 10.8 to 11.8 and 8 pieces a
+  frame, its bodies there rushed and thrown, 2.0 (E33 of docs/physics_plan.md, the past's draw by thread). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
   near the hole takes 20 rounds on average and 87 at most round Spin 0.9 (35 and 175 with the turn's speed bounded by
   the room; 23 and 67 round 0.998, where 131 and 590): Spin 0.9's past at 200 000 took 2.0 and 1.6 s, master's 4.1
   and 2.3 (docs/frame_cost.md, "A lone spinning hole's turn bounds a piece by the distance").

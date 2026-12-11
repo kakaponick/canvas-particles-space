@@ -1,10 +1,11 @@
 // The field of two holes, still or moving, either or both spinning: pairPull, pairPace and pairAt of step_pair.ts,
-// and where a hole spins pairSpun and pairSpunPace of step_pair_kerr.ts (below, "Where a hole spins"), written
+// and where a hole spins pairWhirled of step_pair_whirl.ts (below, "Where a hole spins" and pairWhirled), written
 // again in TypeScript (pairClosed's round is the model's, scripts/laws/step_model.mjs), which the step moves a
 // body by where both pull (its header says what the metric is), the metric itself, for a law that it solves
 // Einstein's equations, and the energy and momentum a body has in it. The orbiting stars move by pairMotion
-// (orbiters.ts), the field by its twin, so one law moves both; scripts/laws/step_model.mjs steps its model by
-// it, and scripts/mirrors/rows.mjs holds it to the shader's text. Lengths and speeds in any one unit, with
+// (orbiters.ts), the field by its twin, and where a hole spins by the same geodesic written for the speed beside
+// space's own (pairWhirled, which scripts/laws/pair.mjs holds to pairMotion), so one law moves both;
+// scripts/laws/step_model.mjs steps its model by them, and scripts/mirrors/rows.mjs holds them to the shader's text. Lengths and speeds in any one unit, with
 // light's speed `light`, and time in that unit's length over that speed; a hole is its place, its size
 // (2 G M / c^2), its floor (the nearest a distance from it is taken) and its spin (chi along its axis, as the
 // scene's spin is), and when it moves its velocity, acceleration and their rate of change, by the far camera's
@@ -420,7 +421,7 @@ export function pairMetric (row: ArrayLike<number>, place: ArrayLike<number>, ou
   }
 }
 
-// Where a hole spins (pairSpun and pairSpunPace of step_pair_kerr.ts): each hole's own field is Kerr's in Boyer and
+// Where a hole spins (the field pairWhirled of step_pair_whirl.ts lays): each hole's own field is Kerr's in Boyer and
 // Lindquist's coordinates, r the distance from the hole and theta the angle from its axis, as the step's Kerr law
 // has it: its space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = J x r n with
 // J Kerr's a along the axis (chi r_s / 2), laid together as Schwarzschild's are above; its lapse squared F = 1 - r_s
@@ -846,6 +847,247 @@ function spunMetric (row: ArrayLike<number>, place: ArrayLike<number>, out: Floa
   let o = 4
   for (let i = 0; i < 3; i++) {
     for (let j = i; j < 3; j++) out[o++] = spun[S_H + 3 * i + j]
+  }
+}
+
+// The field of a spinning pair where a body stands, as the step's loop keeps it for a round (pairWhirled of
+// step_pair_whirl.ts): the lapse squared L and its gradient, the shift B, the space h by rows, b = h^-1 B (space's
+// own velocity there is -b), N^2 = L + b . B / c^2, the turn of space, and each hole's own field (OWN numbers)
+export const PAIR_FIELD = 23 + 2 * OWN
+const F_L = 0
+const F_GRAD = 1
+const F_SHIFT = 4
+const F_H = 7
+const F_CARRY = 16
+const F_LAPSE = 19
+const F_TURN = 20
+const F_OWN = 23
+/** Where a field holds b = h^-1 B and its turn, three numbers each, and N^2 */
+export const PAIR_FIELD_CARRY = F_CARRY
+export const PAIR_FIELD_TURN = F_TURN
+export const PAIR_FIELD_LAPSE = F_LAPSE
+
+/**
+ * The field of the spinning pair `row` at `place`, into `field` (PAIR_FIELD numbers; the field pairWhirled of
+ * step_pair_whirl.ts lays). Its turn is each hole's own turn of space summed, c phi J / (1 + W + V m^2): Kerr's omega
+ * about its axis, at which -b turns about a lone hole.
+ */
+export function pairField (row: ArrayLike<number>, place: ArrayLike<number>, field: Float64Array) {
+  spunPointOf(row, place)
+  const light = row[PAIR_LIGHT]
+  field[F_L] = spun[S_L]
+  for (let c = 0; c < 3; c++) {
+    field[F_GRAD + c] = spun[S_GRAD + c]
+    field[F_SHIFT + c] = spun[S_SHIFT + c]
+    field[F_TURN + c] = 0
+  }
+  for (let i = 0; i < 9; i++) field[F_H + i] = spun[S_H + i]
+  spunSolve(spun, S_SHIFT, field, F_CARRY)
+  let carried = 0
+  for (let c = 0; c < 3; c++) carried += field[F_CARRY + c] * spun[S_SHIFT + c]
+  field[F_LAPSE] = spun[S_L] + carried / (light * light)
+  for (let a = 0; a < 2; a++) {
+    const o = a * OWN
+    const mm = kerr[o + O_M] * kerr[o + O_M] + kerr[o + O_M + 1] * kerr[o + O_M + 1] + kerr[o + O_M + 2] * kerr[o + O_M + 2]
+    const omega = light * kerr[o + O_PHI] / (1 + kerr[o + O_W] + kerr[o + O_V] * mm)
+    for (let c = 0; c < 3; c++) field[F_TURN + c] += omega * kerr[o + O_J + c]
+  }
+  field.set(kerr, F_OWN)
+}
+
+/** h y of the field `field`, y three numbers of `from` at `at`, into `to` at `toAt` */
+export function fieldStretch (field: ArrayLike<number>, from: ArrayLike<number>, at: number, to: Float64Array | number[], toAt: number) {
+  const y0 = from[at]
+  const y1 = from[at + 1]
+  const y2 = from[at + 2]
+  for (let i = 0; i < 3; i++) to[toAt + i] = field[F_H + 3 * i] * y0 + field[F_H + 3 * i + 1] * y1 + field[F_H + 3 * i + 2] * y2
+}
+
+/** h^-1 y of the field `field` (pairSolve of step_pair_kerr.ts), y three numbers of `from` at `at`, into `to` at `toAt` */
+export function fieldSolve (field: ArrayLike<number>, from: ArrayLike<number>, at: number, to: Float64Array | number[], toAt: number) {
+  const h = F_H
+  const c0x = field[h + 4] * field[h + 8] - field[h + 5] * field[h + 7]
+  const c0y = field[h + 5] * field[h + 6] - field[h + 3] * field[h + 8]
+  const c0z = field[h + 3] * field[h + 7] - field[h + 4] * field[h + 6]
+  const c1x = field[h + 7] * field[h + 2] - field[h + 8] * field[h + 1]
+  const c1y = field[h + 8] * field[h] - field[h + 6] * field[h + 2]
+  const c1z = field[h + 6] * field[h + 1] - field[h + 7] * field[h]
+  const c2x = field[h + 1] * field[h + 5] - field[h + 2] * field[h + 4]
+  const c2y = field[h + 2] * field[h + 3] - field[h] * field[h + 5]
+  const c2z = field[h] * field[h + 4] - field[h + 1] * field[h + 3]
+  const inWhole = 1 / (field[h] * c0x + field[h + 1] * c0y + field[h + 2] * c0z)
+  const y0 = from[at]
+  const y1 = from[at + 1]
+  const y2 = from[at + 2]
+  to[toAt] = (c0x * y0 + c1x * y1 + c2x * y2) * inWhole
+  to[toAt + 1] = (c0y * y0 + c1y * y1 + c2y * y2) * inWhole
+  to[toAt + 2] = (c0z * y0 + c1z * y1 + c2z * y2) * inWhole
+}
+
+/**
+ * dt / dtau of a body in the field `field` whose speed beside space's own, w = u + b T = h^-1 p, is the three
+ * numbers of `speed` at `at` (pairOwnTime of step_pair_whirl.ts): sqrt(c^2 + w h w) / (c N), which holds inside a
+ * spin's ergosphere as it stands, N^2 being above 0 down to the horizon.
+ */
+export function pairOwnTime (field: ArrayLike<number>, light: number, speed: ArrayLike<number>, at: number) {
+  let whw = 0
+  for (let i = 0; i < 3; i++) {
+    whw += speed[at + i] * (field[F_H + 3 * i] * speed[at] + field[F_H + 3 * i + 1] * speed[at + 1] + field[F_H + 3 * i + 2] * speed[at + 2])
+  }
+  return Math.sqrt(light * light + whw) / (light * Math.sqrt(Math.max(field[F_LAPSE], 0.000001)))
+}
+
+/** dt / dtau of a body in the field `field` moving at the three numbers of `u` at `at` by its own clock (pairTime of step_pair.ts) */
+export function pairFieldTime (field: ArrayLike<number>, light: number, u: ArrayLike<number>, at: number) {
+  const lightSq = light * light
+  let uhu = 0
+  let along = 0
+  for (let i = 0; i < 3; i++) {
+    uhu += u[at + i] * (field[F_H + 3 * i] * u[at] + field[F_H + 3 * i + 1] * u[at + 1] + field[F_H + 3 * i + 2] * u[at + 2])
+    along += field[F_SHIFT + i] * u[at + i]
+  }
+  const free = lightSq + uhu
+  if (along > 0) {
+    const held = Math.max(field[F_L], 0.000001)
+    return (along + Math.sqrt(along * along + held * lightSq * free)) / (held * lightSq)
+  }
+  return free / Math.max(Math.sqrt(Math.max(along * along + field[F_L] * lightSq * free, 0)) - along, 0.000001 * lightSq)
+}
+
+/**
+ * The rate of a body's momentum p_i = h u + B T by its own clock in the field `field` of the pair `row`, the body
+ * moving at the three numbers of `u` at `at` with dt / dtau `time`, into `out` (pairPushed of step_pair_whirl.ts):
+ * the Lagrangian's slope where the body stands, -c^2 T^2 grad(L) / 2 + T grad(B . u) + grad(u h u) / 2, u and T
+ * held. A moving pair's field changes under the body and asks no more of it here: its rate is the energy's.
+ */
+export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, at: number, time: number, out: Float64Array | number[]) {
+  const light = row[PAIR_LIGHT]
+  const ux = u[at]
+  const uy = u[at + 1]
+  const uz = u[at + 2]
+  const uSq = ux * ux + uy * uy + uz * uz
+  for (let c = 0; c < 3; c++) out[c] = -0.5 * light * light * time * time * field[F_GRAD + c]
+  for (let a = 0; a < 2; a++) {
+    const o = F_OWN + a * OWN
+    const v = PAIR_SPEEDS + 3 * a
+    const s = row[PAIR_SIZES + a]
+    const r = field[o + O_R]
+    let nu = 0
+    let mu = 0
+    let q = 0
+    let vu = 0
+    for (let c = 0; c < 3; c++) {
+      nu += field[o + O_N + c] * u[at + c]
+      mu += field[o + O_M + c] * u[at + c]
+      q += field[o + O_N + c] * row[v + c]
+      vu += row[v + c] * u[at + c]
+    }
+    const P = field[o + O_P]
+    const V = field[o + O_V]
+    const phi = field[o + O_PHI]
+    // u x J
+    const cross0 = uy * field[o + O_J + 2] - uz * field[o + O_J + 1]
+    const cross1 = uz * field[o + O_J] - ux * field[o + O_J + 2]
+    const cross2 = ux * field[o + O_J + 1] - uy * field[o + O_J]
+    for (let c = 0; c < 3; c++) {
+      const n = field[o + O_N + c]
+      const crossed = c === 0 ? cross0 : c === 1 ? cross1 : cross2
+      // The gradient of u K u of its space, of its motion's shift on u and of its turn of space on u
+      const slope = nu * nu * field[o + O_GP + c] + 2 * P * nu * (u[at + c] - nu * n) / r + uSq * field[o + O_GW + c] + mu * mu * field[o + O_GV + c] + 2 * V * mu * crossed
+      const motion = s / (r * r) * (n * vu + 3 * q * nu * n - row[v + c] * nu - q * u[at + c])
+      const turned = -light * (field[o + O_GPHI + c] * mu + phi * crossed)
+      out[c] += time * (motion + turned) + 0.5 * slope
+    }
+  }
+}
+
+/**
+ * The rate of the space h on `w` (three numbers at `wAt`) as a body moving at `u` (at `uAt`) with dt / dtau `time`
+ * meets it in the field `field` of the pair `row`, into `out`: (d h / dtau) w, each hole's (d . grad)(K w) with d the
+ * body's velocity less the hole's, which carries its space (pairCarried of step_pair_kerr.ts).
+ */
+export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, uAt: number, time: number, w: ArrayLike<number>, wAt: number, out: Float64Array | number[]) {
+  out[0] = 0
+  out[1] = 0
+  out[2] = 0
+  for (let a = 0; a < 2; a++) {
+    const o = F_OWN + a * OWN
+    const v = PAIR_SPEEDS + 3 * a
+    const dx = u[uAt] - time * row[v]
+    const dy = u[uAt + 1] - time * row[v + 1]
+    const dz = u[uAt + 2] - time * row[v + 2]
+    const jx = field[o + O_J]
+    const jy = field[o + O_J + 1]
+    const jz = field[o + O_J + 2]
+    const tx = jy * dz - jz * dy
+    const ty = jz * dx - jx * dz
+    const tz = jx * dy - jy * dx
+    let nw = 0
+    let mw = 0
+    let nd = 0
+    let dw = 0
+    let dP = 0
+    let dW = 0
+    let dV = 0
+    for (let c = 0; c < 3; c++) {
+      const wc = w[wAt + c]
+      const dc = c === 0 ? dx : c === 1 ? dy : dz
+      nw += field[o + O_N + c] * wc
+      mw += field[o + O_M + c] * wc
+      nd += field[o + O_N + c] * dc
+      dw += dc * wc
+      dP += field[o + O_GP + c] * dc
+      dW += field[o + O_GW + c] * dc
+      dV += field[o + O_GV + c] * dc
+    }
+    const tw = tx * w[wAt] + ty * w[wAt + 1] + tz * w[wAt + 2]
+    const r = field[o + O_R]
+    const P = field[o + O_P]
+    const V = field[o + O_V]
+    const towardN = dP * nw + P * (dw - 2 * nd * nw) / r
+    const towardD = P * nw / r
+    const towardM = dV * mw + V * tw
+    const towardT = V * mw
+    out[0] += towardN * field[o + O_N] + towardD * dx + dW * w[wAt] + towardM * field[o + O_M] + towardT * tx
+    out[1] += towardN * field[o + O_N + 1] + towardD * dy + dW * w[wAt + 1] + towardM * field[o + O_M + 1] + towardT * ty
+    out[2] += towardN * field[o + O_N + 2] + towardD * dz + dW * w[wAt + 2] + towardM * field[o + O_M + 2] + towardT * tz
+  }
+}
+
+const whirlSpeed = [0, 0, 0]
+const whirlOwn = [0, 0, 0]
+const whirlPush = [0, 0, 0]
+const whirlSlid = [0, 0, 0]
+
+/**
+ * The field of the spinning pair `row` at `at`, into `field`, and the rate of the speed a body keeps beside space's
+ * own there, w = u + b T, less the turn `turned` its piece's ride gives it, into `out` (pairWhirled of
+ * step_pair_whirl.ts): h^-1 (F - (dh / dtau) w) - T turned x w, at the speed the closing kick leaves, `rounds` of it
+ * from `kept` carried by the shares `closing` with the flight `flow` and the rest of the push `rest`; 0 rounds for
+ * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place.
+ */
+export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
+  rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[]) {
+  pairField(row, at, field)
+  const light = row[PAIR_LIGHT]
+  if (own) {
+    const time = pairFieldTime(field, light, kept, 0)
+    for (let c = 0; c < 3; c++) kept[c] += field[F_CARRY + c] * time
+  }
+  out[0] = 0
+  out[1] = 0
+  out[2] = 0
+  for (let pass = 0; pass < rounds; pass++) {
+    for (let c = 0; c < 3; c++) whirlSpeed[c] = pass === 0 ? kept[c] : kept[c] * closing[0] + flow[c] * closing[1] + (rest[c] + out[c]) * closing[2]
+    const time = pairOwnTime(field, light, whirlSpeed, 0)
+    for (let c = 0; c < 3; c++) whirlOwn[c] = whirlSpeed[c] - field[F_CARRY + c] * time
+    pairPush(row, field, whirlOwn, 0, time, whirlPush)
+    pairSlid(row, field, whirlOwn, 0, time, whirlSpeed, 0, whirlSlid)
+    for (let c = 0; c < 3; c++) whirlPush[c] -= whirlSlid[c]
+    fieldSolve(field, whirlPush, 0, out, 0)
+    out[0] -= time * (turned[1] * whirlSpeed[2] - turned[2] * whirlSpeed[1])
+    out[1] -= time * (turned[2] * whirlSpeed[0] - turned[0] * whirlSpeed[2])
+    out[2] -= time * (turned[0] * whirlSpeed[1] - turned[1] * whirlSpeed[0])
   }
 }
 

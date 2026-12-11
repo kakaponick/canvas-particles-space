@@ -2,9 +2,10 @@
 // the camera sees each particle through its pose, which with 3D off is the pose with no turn. A law of the
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
-// its text that step_space_light.ts holds, and the time a piece takes one that step_space_clock.ts holds, joined
-// where they stand
+// its text that step_space_light.ts holds, the time a piece takes one that step_space_clock.ts holds, and the piece
+// of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, joined where they stand
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
+import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 
 export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
@@ -145,18 +146,31 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     float turning[2] = float[2](0.0, 0.0);
     float spanS = 0.0;
     vec3 turnOpen = vec3(0.0);
+    // Where both holes of a spinning pair pull it the speed it keeps is counted beside space's own, w = u + b T
+    // (pairWhirled; "beside" says that kept is w), and a piece rides space's velocity where it opens, a rigid
+    // motion turning at "turnedBy", which took it round by "rode"; the pair's field where the round stands: b,
+    // N^2, the turn of space and the space's rows
+    bool beside = false;
+    vec3 rode = vec3(0.0), turnedBy = vec3(0.0), carry = vec3(0.0), turnHere = vec3(0.0), hx = vec3(0.0), hy = vec3(0.0), hz = vec3(0.0);
+    float lapse = 1.0;
     int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
     for (int i = 0; i <= pieces; i++) {
       // A horizon takes what the last move carried within it, as it ran past the hole that moved meanwhile: the
       // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere
       vec3 stood[2] = centres;
       if (hasSecond) { pair = pairAt(turn, left); centres = vec3[2](pair.first, pair.second); }
-      float metMain = hasHole ? horizonMet(moveFrom + centres[0] - stood[0], at, centres[0], captures[0]) : -1.0;
-      float metSecond = hasSecond ? horizonMet(moveFrom + centres[1] - stood[1], at, centres[1], captures[1]) : -1.0;
+      // (a whirled piece rode space's rigid motion round the hole, which keeps its distance: its move is tested
+      // from where that turn alone would have put its start)
+      bool rodeIt = rode != vec3(0.0);
+      vec3 fromMain = rodeIt ? centres[0] + turnAbout(moveFrom - stood[0], normalize(rode), length(rode)) : moveFrom + centres[0] - stood[0];
+      vec3 fromSecond = rodeIt ? centres[1] + turnAbout(moveFrom - stood[1], normalize(rode), length(rode)) : moveFrom + centres[1] - stood[1];
+      rode = vec3(0.0);
+      float metMain = hasHole ? horizonMet(fromMain, at, centres[0], captures[0]) : -1.0;
+      float metSecond = hasSecond ? horizonMet(fromSecond, at, centres[1], captures[1]) : -1.0;
       if (metMain >= 0.0 || metSecond >= 0.0) {
         bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
         taken = byFirst ? 1 : 2;
-        at = mix(moveFrom, at, byFirst ? metMain : metSecond);
+        at = mix(rodeIt ? (byFirst ? fromMain : fromSecond) : moveFrom, at, byFirst ? metMain : metSecond);
         break;
       }
 
@@ -187,6 +201,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
           tied = true;
           nearMain = true;
           kept = own + holeSpeed;
+          beside = false;
           if (left <= 0.0) break;
           moving += holeSpeed;
           float piece = left;
@@ -248,7 +263,17 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
-      if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, pair, pairSizes, light, holes);
+      // Where a hole of the pair spins, the pair's field where the round stands and the rate of w in it: the speed
+      // kept is made w as it comes into both holes' reach, and its own speed again as it leaves
+      bool whirled = paired && pairSpins(pair);
+      if (whirled || beside) {
+        vec3 pull = pairWhirl(at, kept, whirled && inertial && !beside, shut, flow, force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0,
+          carry, lapse, turnHere, hx, hy, hz);
+        if (!whirled) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
+        beside = whirled && inertial;
+        force += pull;
+      } else if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, pair, pairSizes, light, holes);
+      if (!whirled) turnedBy = vec3(0.0);
       bool byMain = by[0];
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
@@ -284,7 +309,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         turnSpeed += abs(drag * turn.x + s_relativity * turn.y) * (light / schwarzschild) * length(cross(axes[k], from));
       }
 
-${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
+${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
@@ -296,6 +321,8 @@ ${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the sp
       lived += span;
       left -= piece;
     }
+    // What it kept beside space's own is its own speed again where the frame ends
+    if (beside) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
     // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;

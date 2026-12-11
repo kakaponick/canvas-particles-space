@@ -58,7 +58,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E32 | Round a hole in a growing space the horizon is Schwarzschild and de Sitter's | | `step_laws.ts`, `step_light.ts`, `units.ts` |
-| E33 | The turn of space taken as a turn between two holes, on the sheet and for the stars | | `step_pair_kerr.ts`, `step_space.ts`, `pair_metric.ts`, `step_sheet.ts`, `orbiters.ts` |
+| E33 | Round a spin: a piece's bound on the sheet, a star's whirl by its geodesic, the past's draw by thread | | `step_sheet.ts`, `orbiters.ts`, `step_kerr.ts`, `field_feedback.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
 | E37 | From q = 4 to 6 the surrogate's share stands for what the spins in the plane add | | `companion.ts` |

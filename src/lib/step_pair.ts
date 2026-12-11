@@ -13,10 +13,11 @@
 // field turns rigidly with it, E - Omega J (the helical symmetry), where each hole's own term summed kept neither.
 // It is Newton's pull of each hole at Pull Falloff 2, Relativity 1 and Gravity 1, where the step's law near a hole
 // is Schwarzschild's; past them the step keeps each hole's own term. Where a hole spins (at Frame Drag 1 and Drag
-// Falloff 0, nature's) each hole's own field is Kerr's, laid together as Schwarzschild's are here (pairSpun and
-// pairSpunPace of step_pair_kerr.ts, which pairClosed and pairClock pick).
+// Falloff 0, nature's) each hole's own field is Kerr's, laid together as Schwarzschild's are here, and the loop
+// keeps a body's speed beside space's own there (pairWhirled of step_pair_whirl.ts, which pairWhirl hands the pair).
 // pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
+import { PAIR_WHIRL_GLSL } from './step_pair_whirl'
 // A hole's "size" here is its Schwarzschild radius as its pull gives it, 2 G M / c^2, and its "floor" the
 // nearest a distance from it is taken: its capture radius, and never nearer than PAIR_FLOOR of its size (units.ts,
 // which says why), nearer than which its field is held as it stands there (at Event Horizon 0 the capture radius is
@@ -268,9 +269,16 @@ ${PAIR_HOLE_GLSL}
 ${PAIR_PULL_GLSL}
 
 ${PAIR_KERR_GLSL}
-  // Whether a hole of the pair spins, which asks pairSpun and pairSpunPace
+${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins, which asks the loop's whirled pieces (pairWhirled)
   bool pairSpins (Pair pair) {
     return dot(pair.firstSpin, pair.firstSpin) + dot(pair.secondSpin, pair.secondSpin) > 0.0;
+  }
+
+  // pairWhirled of the pair as the loop carries it
+  vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light, int two, int rounds,
+    out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
+    return pairWhirled(at, kept, own, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
+      pair.firstSpin, pair.secondSpin, sizes, light, two, rounds, carry, lapse, turn, hx, hy, hz);
   }
 
   // The pull a body "at" is given where a piece closes, beside the rest of what pushes it ("rest"): it asks
@@ -280,16 +288,13 @@ ${PAIR_KERR_GLSL}
   // at pieces 4 times finer, a close pair's by up to 0.5 in 40 steps; one round more moves it as their square,
   // 13 times less, by 0.04 at the step's own pieces, as one hole's does (0.05). "twice" is 2, a count the
   // compiler is not told: a loop of a count it knows it writes out once a pass, and pairPull written twice
-  // compiled slower in every round, a median 16.2 s against 15.8 (docs/frame_cost.md, "The step's cold compile"); pairSpun
-  // takes it for its two holes
+  // compiled slower in every round, a median 16.2 s against 15.8 (docs/frame_cost.md, "The step's cold compile"). Where a
+  // hole spins the loop takes pairWhirled in its place
   vec3 pairClosed (vec3 at, vec3 kept, vec3 closing, vec3 flow, vec3 rest, Pair pair, vec4 sizes, float light, int twice) {
     vec3 pull = vec3(0.0);
-    bool spins = pairSpins(pair);
     for (int turn = 0; turn < twice; turn++) {
       vec3 speed = turn == 0 ? kept : kept * closing.x + flow * closing.y + (rest + pull) * closing.z;
-      if (spins) pull = pairSpun(at, speed, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
-        pair.firstJerk, pair.secondJerk, pair.firstSpin, pair.secondSpin, sizes, light, twice);
-      else pull = pairPull(at, speed, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall, pair.firstJerk,
+      pull = pairPull(at, speed, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall, pair.firstJerk,
         pair.secondJerk, sizes, light);
     }
     return pull;
@@ -297,11 +302,8 @@ ${PAIR_KERR_GLSL}
 
 ${PAIR_PACE_GLSL}
 
-  // pairPace of the pair as the loop carries it, pairSpunPace's where a hole spins, "two" its holes, 2, a count the
-  // compiler is not told (pairSpunPace)
-  float pairClock (vec3 at, vec3 velocity, Pair pair, vec4 sizes, float light, int two) {
-    return pairSpins(pair) ? pairSpunPace(at, velocity, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
-      pair.firstSpin, pair.secondSpin, sizes, light, two) : pairPace(at, velocity, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall,
-      pair.secondFall, sizes, light);
+  // pairPace of the pair as the loop carries it; where a hole spins a whirled piece reads its own clock (pairOwnTime)
+  float pairClock (vec3 at, vec3 velocity, Pair pair, vec4 sizes, float light) {
+    return pairPace(at, velocity, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall, sizes, light);
   }
 `

@@ -118,6 +118,24 @@ export function mirrorRows (m) {
   const PAIR_AXES = [[0.48, -0.6, 0.64], [0, 0.8, 0.6]]
   const SPUN_INPUTS = [[0.998, 0], [0.5, 0.9], [0, 0.7]].flatMap(([chi1, chi2]) => PAIR_INPUTS.map(input => ({ ...input, chi1, chi2 })))
   const PAIR_SPINS = `vec3(${PAIR_AXES[0].map(c => c.toFixed(2)).join(', ')}) * chi1, vec3(${PAIR_AXES[1].map(c => c.toFixed(2)).join(', ')}) * chi2`
+  // What a closing kick hands pairWhirled: its shares of the speed kept, of the flight and of the push (kickOver; a
+  // hundredth of a frame, as a piece near a hole is: the pull changes by some 17 a frame for each unit of speed there,
+  // and a kick of 0.4 of a frame handed its own rounding back seven times over), the
+  // flight, the rest of the push and the turn of the piece it closes; and the twin's numbers for a row, the pull,
+  // then b, N^2, the turn of space and dt / dtau (own: the speed made w, then N^2)
+  const WHIRL = { closing: [0.98, 0.01, 0.01], flow: [0, 0, -0.5], rest: [0.3, -0.2, 0.1], turned: [0.01, 0.02, -0.015] }
+  const WHIRL_KICK = Object.values(WHIRL).map(v => `vec3(${v.map(c => c.toFixed(3)).join(', ')})`).join(', ')
+  const whirledOf = (input, own, rounds) => {
+    const { x, y, z, vx, vy, vz, s1, s2, f1, f2, light, chi1 = 0, chi2 = 0 } = input
+    const { pairWhirled, pairOwnTime, pairRow, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_LAPSE, PAIR_FIELD_TURN } = m.pair_metric
+    const spins = [PAIR_AXES[0].map(c => c * chi1), PAIR_AXES[1].map(c => c * chi2)]
+    const field = new Float64Array(PAIR_FIELD)
+    const kept = [vx, vy, vz]
+    const pull = [0, 0, 0]
+    pairWhirled(pairRow({ ...pairHolesOf(input), sizes: [s1, s2], floors: [f1, f2], spins }, light), [x, y, z], kept, own, WHIRL.closing, WHIRL.flow, WHIRL.rest, WHIRL.turned, rounds, field, pull)
+    if (own) return [...pull, ...kept, field[PAIR_FIELD_LAPSE]]
+    return [...pull, ...field.subarray(PAIR_FIELD_CARRY, PAIR_FIELD_CARRY + 3), field[PAIR_FIELD_LAPSE], ...field.subarray(PAIR_FIELD_TURN, PAIR_FIELD_TURN + 3), pairOwnTime(field, light, kept, 0)]
+  }
   // The same pair in GLSL, for a row's run
   const PAIR_RUN = 'vec4 turned = pairTurned(vec3(0.0), vec3(apart, 0.0, 0.0), vec3(dx, -w * s2 / (s1 + s2), 0.0), vec3(dx, w * s1 / (s1 + s2), 0.0), 1.0); ' +
     'vec3 v1; vec3 w1; vec3 j1; vec3 v2; vec3 w2; vec3 j2; ' +
@@ -1317,6 +1335,35 @@ export function mirrorRows (m) {
       inputs: SPUN_INPUTS,
       // A share between 0 and 1
       tolerance: 0.00001
+    },
+    {
+      name: 'pairWhirled',
+      law: 'the field of two holes where either spins, still or moving, and the rate in it of the speed a body keeps beside space\'s own, w = u + b T, at the speed a closing kick leaves and less the turn its piece\'s ride gives it: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, laid together as pairPull lays Schwarzschild\'s; with it b = h^-1 B, N^2, the turn of space and the body\'s dt / dtau',
+      sides: [
+        glsl('step', 'pairWhirled', {
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 2, carry, lapse, turn, hx, hy, hz);`,
+          gives: ['a.x', 'a.y', 'a.z', 'carry.x', 'carry.y', 'carry.z', 'lapse', 'turn.x', 'turn.y', 'turn.z', 'pairOwnTime(kept, hx, hy, hz, lapse, light)']
+        }),
+        ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, false, 2))
+      ],
+      inputs: SPUN_INPUTS,
+      // pairPull's, through Kerr's terms besides
+      tolerance: 0.0001
+    },
+    {
+      name: 'pairWhirled as a body comes in',
+      law: 'a body that comes into both holes\' reach where either spins: its own speed u made the speed beside space\'s own, w = u + b T, T its dt / dtau by the root of g u u = -c^2 that holds inside an ergosphere, and the field asked alone, as a piece\'s middle asks it',
+      sides: [
+        glsl('step', 'pairWhirled', {
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
+          gives: ['a.x', 'a.y', 'a.z', 'kept.x', 'kept.y', 'kept.z', 'lapse']
+        }),
+        ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, true, 0))
+      ],
+      inputs: SPUN_INPUTS,
+      // Speeds up to some 30 scene units a frame and their dt / dtau: a card's single floats, through a 3 x 3
+      // inverse, keep them to some millionths of themselves
+      tolerance: 0.0001
     },
     {
       name: 'fieldRoom',

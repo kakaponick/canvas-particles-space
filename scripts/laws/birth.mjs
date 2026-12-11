@@ -1814,21 +1814,30 @@ export default function birth ({ law, waiting }, m) {
   // distance from the hole's centre spans the whole gap there: a fall into a companion of 0.998 ended a step of
   // the past 2 rooms from its geodesic and E^2 5.8 off, and the bodies that needed more pieces than FIELD_STEPS
   // were rushed, 169 off at every fineness. The room (fieldRoom) and FIELD_STEPS 128 end both (at 96 one step in
-  // 60 000 of the 0.998 pair's was rushed): within a fifth of the room and 0.41, 0.031 at pieces 4 times finer
-  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole and outside the sphere the metric is held at (PAIR_FLOOR of a horizon) ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved outside that sphere falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less)', t => {
+  // 60 000 of the 0.998 pair's was rushed): within a fifth of the room and 0.41, 0.031 at pieces 4 times finer.
+  // That speed, 5 to 35 c, is nearly all the whirl, space's own velocity times dt / dtau, and with it in the speed
+  // the room bounds the pieces followed the whirl round as chords: 19, 27 and 21 rounds a step near a hole and
+  // up to 324, 367 and 465, E^2 moving 0.045, 0.14 and 0.41. The step now keeps the speed beside space's own, w,
+  // and rides space's velocity where a piece opens as a rigid motion (pairWhirled; E33): 16, 22 and 18 rounds, up
+  // to 109, 103 and 304, E^2 moving 0.018, 0.016 and 0.019, and a step ends within 0.045, 0.009 and 0.035 of its
+  // room of the geodesic (0.046, 0.031 and 0.19 before)
+  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less). The whirl, space\'s own velocity, is ridden whole and asks no pieces of its own: that E^2 moves by under 0.03 at the step\'s own pieces, and a step that ends within 3 horizon radii of a hole takes under 25 rounds of the loop on average', t => {
     for (const settings of SPUN_PAIRS) {
-      const { placeOff, most, rushed } = nearSpin(settings)
+      const { placeOff, most, rushed, rounds } = nearSpin(settings)
       t.is(`${JSON.stringify(settings)}: the steps whose last piece ran past its bound`, rushed, 0)
       t.below('the farthest a step ended from the geodesic, as a share of its room', placeOff, 0.25)
       t.above(`the most a body near a spin's horizon moved its E^2 at the step's own pieces, ${most[0].toExponential(2)}, over the most at pieces 4 times finer`, most[0] / most[1], 8)
+      t.below('the most a body near a spin\'s horizon moved its E^2 at the step\'s own pieces', most[0], 0.03)
+      t.below('the rounds a step that ends within 3 horizon radii of a hole took on average', rounds, 25)
     }
   })
 
   // On the step's model over 40 steps of a still close pair's first particles at `settings`: how many steps took
   // their last piece past its bound at the step's own pieces; the farthest a step ending within 3 horizon radii of
   // a hole ended from the geodesic followed by RK4 from its start (pairMotion, the far camera's time in 1 000
-  // parts), as a share of the room there; and at the step's own pieces and at pieces 4 times finer the most E^2
-  // moved of a body that came within 1.5 horizon radii of a spinning hole
+  // parts), as a share of the room there; the rounds of the loop such a step took on average; and at the step's own
+  // pieces and at pieces 4 times finer the most E^2 moved of a body that came within 1.5 horizon radii of a
+  // spinning hole
   function nearSpin (pairSettings) {
     const settings = { ...pairSettings, numParticles: 1500 }
     const { scene, input } = sceneOf(m, settings)
@@ -1868,6 +1877,9 @@ export default function birth ({ law, waiting }, m) {
     const speed = new Float32Array(3)
     let placeOff = 0
     let rushed = 0
+    let ends = 0
+    let rounds = 0
+    const took = new Int32Array(1500)
     const most = []
     let near = null
     for (const fine of [1, 4]) {
@@ -1883,7 +1895,7 @@ export default function birth ({ law, waiting }, m) {
       const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
       for (let s = 0; s < 40; s++) {
         const before = fine === 1 ? records.slice() : null
-        model.run(records, 1500, 1, SETTLE_SCALE, s, { born: i => { alive[i] = 0 }, rushes: () => { if (fine === 1) rushed++ } })
+        model.run(records, 1500, 1, SETTLE_SCALE, s, { born: i => { alive[i] = 0 }, rushes: () => { if (fine === 1) rushed++ }, took: (i, n) => { took[i] = n } })
         for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
           if (!alive[i]) continue
           const y = stateOf(records, o)
@@ -1894,6 +1906,8 @@ export default function birth ({ law, waiting }, m) {
           if (!alive[i]) continue
           moved[i] = Math.max(moved[i], Math.abs(m.pair_metric.pairEnergySq(row, y) - first[i]))
           if (!before || Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) > 3) continue
+          ends++
+          rounds += took[i]
           const exact = geodesic(stateOf(before, o))
           if (exact) placeOff = Math.max(placeOff, Math.hypot(y[0] - exact[0], y[1] - exact[1], y[2] - exact[2]) / room(exact))
         }
@@ -1901,7 +1915,7 @@ export default function birth ({ law, waiting }, m) {
       near ??= nearest.map(n => n < 1.5)
       most.push(Math.max(...Array.from(moved).filter((_, i) => near[i])))
     }
-    return { placeOff, most, rushed }
+    return { placeOff, most, rushed, rounds: rounds / Math.max(ends, 1) }
   }
 
   // Round a lone spinning hole the step takes the hole's turn of a piece whole, a turn of place and speed about

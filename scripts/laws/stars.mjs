@@ -425,7 +425,7 @@ export default function stars ({ law }, m) {
     star.fly(1e-6)
     const after = stateOf(star)
     const along = [0, 1, 2].reduce((sum, c) => sum + (after[c] - before[c]) * before[3 + c], 0) / [3, 4, 5].reduce((sum, c) => sum + before[c] * before[c], 0)
-    t.within(`its own time over the far camera's, against pairSpunPace (${out[3].toFixed(6)})`, along / 1e-6, out[3], 1e-5)
+    t.within(`its own time over the far camera's, against pairMotion's (${out[3].toFixed(6)})`, along / 1e-6, out[3], 1e-5)
   })
 
   // A star is born round a spinning main hole with Kerr's w, the velocity each hole's own law moves it by: in the

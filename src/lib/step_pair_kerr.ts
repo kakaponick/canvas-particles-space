@@ -11,7 +11,10 @@
 // its own field with it, adds the motion's terms of step_pair.ts and its turn of space boosted, 2 v . B / c^2 in
 // the lapse squared: spin and orbit's term, of the order the turn of space pulls at, which the Lorentz boost of
 // Kerr's metric gives (without it the spin's part of a moving hole's g_00 parted from the boost's at first order
-// in v). A body moves on the metric's exact geodesic, so round a still pair it keeps its energy, E = -p_t.
+// in v). A body moves on the metric's exact geodesic, so round a still pair it keeps its energy, E = -p_t. The
+// step's loop follows that geodesic written for the speed beside space's own (pairWhirled, step_pair_whirl.ts);
+// pairSpun and pairSpunPace, the same by the body's own speed, are what the blast's echo is made of in light's limit
+// (blast_echo_moving.ts) and what the mirrors hold light and the twin to.
 // pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
 
 export const PAIR_KERR_GLSL = `  // One hole's own field where a body stands "from" it, Kerr's in Boyer and Lindquist's r: "size" its r_s,

@@ -14,6 +14,22 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's.
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
 
+### The step's model of the sheet stood behind the step's text (2026-12-11)
+- Wanted / got: E33 tried the turn's rule of the sheet's fall on the model first, and found `stepSheet` and
+  `stepSheetKerr` taking 24 pieces a frame, each 0.04 of the distance, where `sheetFall` since F12 takes 96 of
+  its room. The laws of the sheet's past read that model "at its own pieces" and hold on both.
+- Cause: the model's numbers stood written beside the shader's, and F12 changed the text alone.
+- Missing: a law that steps the same records a frame by `sheetFall`'s text (`readGlsl`, as
+  `scripts/laws/sheet_matter.mjs` reads it) and by the model's `stepSheet`, the two ending at one place.
+- Where: `scripts/laws/step_model.mjs` (it reads `SHEET_STEPS`, `SHEET_PIECE` and `SHEET_ROOM` from the
+  step's text now), `scripts/laws/sheet_matter.mjs`.
+
+### A setting named by the step's word, taken by the laws' stand-in without a word (2026-12-11)
+- Wanted / got: the pair's law at Far Clock 0 on the step's model; `sceneOf(m, { farClock: 0 })` ran at Far
+  Clock 1, the store's key being `gravityFarClock`, and three probes read alike before the key was looked up.
+- Missing: `sceneOf` refusing a key the page's store does not hold.
+- Where: `scripts/laws/stand_in.mjs` (the habit, in its header).
+
 ### A row the card holds by a three-hundredth of its tolerance (2026-12-11)
 - Wanted / got: every row standing on the RTX 3070 with room to spare; `pairSpun` stands at 0.0000997 of its
   0.0001 (Node's model of the card 0.0000718), at one number of 3 024: a.x 0.743 of an acceleration 62 long, a
@@ -86,6 +102,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   card's records alone, so a throwaway law laying the lab's settings into the model was written, and it found the
   card 1e-4 off where master's step held 1e-6: the card's sine of a piece's small angle. A follow-up read a
   place 1.3e-5 off, the seven digits a record prints.
+  E33 wrote it again for the whirled pieces of a spinning pair (seven scenes, a place 1.6e-4 of its distance off
+  at most): there the model refuses a body outside both holes' reaches, so its comparer hands the model only
+  the records inside them.
 - Missing: `lab.mjs step --records --model`, the model run on the same records and settings, the two side by
   side with how far apart, from the floats themselves.
 - Where: `scripts/lab.mjs` (the habit, in its header), `scripts/lab/step.js`, `scripts/laws/step_model.mjs`.

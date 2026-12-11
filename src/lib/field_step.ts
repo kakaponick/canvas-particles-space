@@ -19,12 +19,16 @@
 //   step_pair.ts     pairPull, pairPace, pairAt, pairClosed, pairClock: the field of two holes, still or moving,
 //                    and where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
 //   step_pair_kerr.ts pairSpun, pairSpunPace, pairKerr: the same field where a hole spins, each hole's own Kerr's,
-//                    joined into step_pair.ts's text before pairClosed, which picks it
+//                    joined into step_pair.ts's text before pairClosed
+//   step_pair_whirl.ts pairWhirled: the rate, in that field, of the speed a body keeps beside space's own, which the
+//                    loop moves it by where a hole spins, joined into step_pair.ts's text after it
 //   step_stream.ts   streamOf, streamKick, streamMove: Orbital Force's medium and the stream's turn a piece is
 //                    split about, joined into step_laws.ts's text after kickOver
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
 //   step_space_clock.ts  the time a piece of stepSpace takes and a spinning hole's turn of it, read where its move
 //                    is halfway: a block of stepSpace's text joined into step_space.ts's text where it stands
+//   step_space_whirl.ts  the piece of a body both holes of a spinning pair pull, which rides space's own velocity:
+//                    a block of stepSpace's text joined into step_space.ts's text where it stands
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops

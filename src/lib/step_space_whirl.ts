@@ -1,0 +1,82 @@
+// A whirled piece of the field's loop in space (stepSpace, step_space.ts), a block of its text that step_space.ts
+// joins where it stands, so the step's text is the one the loop would hold whole: the piece of a body both holes
+// of a spinning pair pull (E33; pairWhirled of step_pair_whirl.ts says what the speed kept is there, w, the speed
+// beside space's own). It reads the loop's own names (where the particle stands and what it keeps, the push
+// that opens the piece, the pair, the field where the round stands: carry, lapse, turnHere and the space's rows)
+// and leaves the loop the place and the speed the piece ends with, its own time, and the turn it rode (rode).
+//
+// Space's own velocity where the piece opens, -b, turning at the turn of space there, is a rigid motion, and
+// the body rides it: the law's two parts, that ride and the rest (the body's own motion at w less what space's
+// velocity differs from the ride's by, and the rate of w less the ride's turn of it), sum to the geodesic
+// whatever rigid motion is taken, so the piece is of the second order as the leapfrog is, and round a lone still
+// hole the ride is the hole's own symmetry and costs no precision at all. The ride is taken whole, a helix, half
+// before the move and half after it, over the far camera's time of the piece: its own time times dt / dtau where
+// the move is halfway, read there with the field. So the whirl asks no pieces of its own: the room bounds the
+// body's own motion alone, and the ride's speed by the body's own clock the piece by the distance.
+export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a spinning pair pull, the body rides space's own velocity where
+      // the piece opens, turning at the turn of space there, half before its move and half after it, and moves
+      // between at its own velocity, w less what space's velocity there differs from the ride's by. The pull the
+      // closing kick took was less the turn of the piece it closed; the opening one is less this piece's. Its
+      // clock where it starts bounds the piece, its own motion by its room and the ride by the distance (pieceSpan,
+      // w the speed it reads: the whirl is the ride's); then the middle of its move is found, once, and twice
+      // while Far Clock makes its own time the clock's: the field there gives its clock, which the ride's far
+      // time is counted by, and its own velocity. The last round moves it by the field the round before read
+      if (whirled) {
+        float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
+        vec3 opens = force + time * cross(turnedBy - turnHere, kept) + swirlAim;
+        turnedBy = turnHere;
+        vec3 rides = -carry;
+        float piece = left;
+        float pace = mix(1.0, 1.0 / time, s_farClock);
+        if (inertial) {
+          float bound = pieceSpan(kept, length(opens - swirlAim), toward, room, wide, nearest, length(rides) * time, pace);
+          if (i < pieces - 1) piece = min(left, bound);
+          else rushed = max(left - bound, 0.0);
+        }
+        float own = piece * pace;
+        int middles = s_farClock > 0.0 ? 2 : 1;
+        vec3 beside;
+        vec3 going;
+        vec3 from;
+        vec3 there = at;
+        float ridden;
+        vec3 carryMid; float lapseMid; vec3 turnMid; vec3 mx; vec3 my; vec3 mz;
+        for (int k = 0; k <= middles; k++) {
+          beside = streamKick(kept, flow, opens, 0.5 * own, orbiting, swirlRate, turnOpen);
+          ridden = own * time;
+          vec3 ride = rides;
+          from = at + streamMove(ride, turnedBy, 0.5 * ridden);
+          streamMove(beside, turnedBy, 0.5 * ridden);
+          // w where the move is halfway, the stream's turn of the piece half taken
+          vec3 middle = beside;
+          streamMove(middle, turnOpen, 0.5 * own);
+          if (k == 0) going = middle;
+          if (k < middles) {
+            vec3 start = going;
+            streamMove(start, -turnOpen, 0.5 * own);
+            there = from + streamMove(start, turnOpen, 0.5 * own);
+            vec3 none = vec3(0.0);
+            pairWhirl(there, none, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), pairAt(turn, left - 0.5 * piece), pairSizes, light, holes, 0, carryMid,
+              lapseMid, turnMid, mx, my, mz);
+          }
+          time = pairOwnTime(middle, mx, my, mz, lapseMid, light);
+          going = middle - (carryMid + rides + cross(turnedBy, there - at)) * time;
+          if (k < middles) own = piece * mix(1.0, 1.0 / time, s_farClock);
+        }
+        vec3 start = going;
+        streamMove(start, -turnOpen, 0.5 * own);
+        moveFrom = at;
+        at = from + streamMove(start, turnOpen, own);
+        streamMove(beside, turnOpen, own);
+        vec3 ride = rides + cross(turnedBy, at - moveFrom);
+        at += streamMove(ride, turnedBy, 0.5 * ridden);
+        streamMove(beside, turnedBy, 0.5 * ridden);
+        if (inertial) kept = beside;
+        rode = turnedBy * ridden;
+        closeSpan = 0.5 * own;
+        lived += own;
+        left -= piece;
+        continue;
+      }
+
+`

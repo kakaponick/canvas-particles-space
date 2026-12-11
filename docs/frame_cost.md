@@ -35,8 +35,10 @@ and 159.8 (master 109.0 and 109.5), 1.46 of it; at 200 000, 838.1 and 841.5 (516
 and the close pair without spin within master's spread (254.0 and 274.0 against 256.2 and 356.4; 342.3 and 364.1
 against 309.1 and 417.0). With one shift of light and the heat a disc's gas is seen at in the record, 29 floats (F1,
 11.12.2026, against master `0911cd5c`, two runs each, alternated, on the card's full clock): the defaults 102.3 and
-105.2 (master 107.9 and 101.4); 200 000 in orbit at Orbit Heat 1, 452.6 and 462.1 (504.4 and 448.1). A piece bounded by its room round a spin, at 96 pieces a frame, now 128
-(11.12.2026, against master `15b7585f`, after the past): the spinning close pair 279.2 (master 163.9), 1.70 of it; at 200 000, 3 938.8 (852.5), 4.6; the defaults and a close pair without spin within master's spread.
+105.2 (master 107.9 and 101.4); 200 000 in orbit at Orbit Heat 1, 452.6 and 462.1 (504.4 and 448.1). With the whirl between two holes ridden whole (E33, 11.12.2026, against master `b52f2438`, two runs each, alternated, after the
+past): the spinning close pair 150.9 and 149.0 (master 254.9 and 288.4), 0.55 of it; at 200 000, 1 099.9 and 1 121.4 (4 102.7 and
+4 103.3), 0.27. At 60 Hz frames (`--rate 60`): 571.0 and 574.5 (1 641.9 and 1 324.8), 0.39; at 200 000, 3 831.5 and 3 851.1
+(8 961.3 and 8 997.3), 0.43, a whole step by the page's clock 4.26 and 4.28 ms (8.86 and 8.91). STILL_ROW
 With a lone spinning hole's turn bounding a piece by the distance (11.12.2026, against master `b8df2787`, two runs
 each, alternated, after the past): Spin 0.9 at 200 000,
 480.7 and 486.4 (master 781.1 and 808.3), 0.61 of it; at 24 000, 106.6 and
@@ -94,11 +96,12 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
 - **A body plunging into a spin takes its pieces**: each a tenth (`FIELD_PIECE`) of its room, round a spin its
   distance from the horizon (`fieldRoom`), up to `FIELD_STEPS`, 128, a 60 Hz frame (timed at 96); at 8 a body that
   needed more was rushed and thrown (docs/scene/step.md). A group of the card's 32 threads waits for its deepest
-  body: on the step's model (`took` of its `run`) 97% of a spinning close pair's records take 2 rounds of the loop a
-  60 Hz frame, and a group pays 6.1 a record. A piece's bound is a time, so its pieces go as the
-  frame's length: the page's free frames hold a tenth of them and less, `--rate 60` all. Between two holes the whirl
-  round a spinning hole is in the speed the room bounds: 1.70 of the step before the room at 24 000 and 4.6 at
-  200 000 (E33 of docs/physics_plan.md). Without a spin and at the defaults nothing moves.
+  body. A piece's bound is a time, so its pieces go as the frame's length: the page's free frames hold a tenth of
+  them and less, `--rate 60` all. Between two holes the step rides the whirl round a spinning hole whole
+  (docs/scene/companion.md, "Where a hole spins the step keeps a body's speed beside space's own"): the spinning
+  close pair's step takes 0.55 of the chords' at 24 000 and 0.27 at 200 000, 0.39 and 0.43 at 60 Hz frames, where a
+  group still waits for its deepest body (E33 of docs/physics_plan.md, the past's draw and a piece's width).
+  Without a spin and at the defaults nothing moves.
 - **A lone spinning hole's turn bounds a piece by the distance** (docs/scene/step.md, "A frame is cut in pieces"): a
   group then pays 3.5 rounds a record a 60 Hz frame round Spin 0.9 and 4.3 round 0.998 on the model, where it paid
   6.9 and 21: 0.30 and 0.18 of the step's time at 60 Hz frames.

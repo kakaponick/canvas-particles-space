@@ -14,6 +14,9 @@
 // - frameOf takes a number as it is handed, where a film takes it to its slider's step: a tracer placed by it
 //   gives its settings on their sliders' steps first (describe gives each step), or the still and the
 //   stand-in part by the step (D6's second hole 4.9 pixels off at Position Y 0.755).
+// - A setting is named by the store's key (`gravityFarClock`; `farClock` is the step's word for it): a key the
+//   store does not hold is carried and changes nothing, so read `scene.frame.step` back once for a knob a
+//   probe turns.
 
 // `calls`, when given, gets each call the scene makes as [its name, its arguments]
 function standIn (width, height, calls = null) {
