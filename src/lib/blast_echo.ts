@@ -1093,7 +1093,7 @@ export function echoTable (shape: ArrayLike<number>, steps: PairSteps = LEG_CARD
 
 // The places of the frame of a pair's echo (echoPairFrame) in its array
 export const ECHO_PAIR_FRAME = {
-  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, length: 39
+  first: 0, second: 4, blast: 8, sheet: 12, look: 16, shared: 25, d1: 26, d2: 27, turn: 28, slow: 31, firstSpin: 32, secondSpin: 35, here: 38, axis: 39, length: 42
 } as const
 
 /**

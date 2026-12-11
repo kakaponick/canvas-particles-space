@@ -1190,9 +1190,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let echoBent = 0
   // The same round a pair that moves or spins (the sheet's table in blast_echo_moving.ts, F16): a texel an angle
   // and a distance round the foot of the blast on the dust's sheet, read at its texels' centres. Its pass traces
-  // it when the shape it is traced for changes: the pair as it stood at the blast, which every frame of a
-  // circular pair turns back to alike, and the sheet, which stands square to the camera's line to the blast and
-  // so turns with a camera that moves. Its program is started by prepare
+  // it when the shape it is traced for moves a ten-thousandth in the sheet's own frame, which a camera turning
+  // about itself does not turn (echoSheetShape): the pair as it stood at the blast, which every frame of a
+  // circular pair turns back to alike, the sheet's depth, or the line of sight past the pair. Its program is
+  // started by prepare
   const echoSheetTexture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoSheet)
   gl.bindTexture(gl.TEXTURE_2D, echoSheetTexture)
@@ -2180,9 +2181,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function prepareMovingEcho (settings: CompositeSettings) {
     layMovingEcho(settings)
     echoSheetShape(sheetWanted, echoFrame, settings.echoDepth, settings.echoSince)
-    let held = true
-    for (let i = 0; i < sheetWanted.length; i++) held &&= sheetWanted[i] === sheetHeld[i]
-    if (!held) {
+    // The table holds for the whole shape but the camera's place, which the blast's own shot to the camera alone
+    // takes: a camera that has moved off along its line of sight asks the shot again and no trace
+    let traced = true
+    let shot = true
+    for (let i = 0; i < sheetWanted.length; i++) {
+      if (sheetWanted[i] === sheetHeld[i]) continue
+      shot = false
+      if (i < ECHO_SHEET.camera || i >= ECHO_SHEET.camera + 3) traced = false
+    }
+    if (!shot) {
       if (echoSheetProgram === undefined) {
         echoSheetProgram = echoSheetBuild ? finishProgram(gl, echoSheetBuild) : createProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
         echoSheetBuild = null
@@ -2193,31 +2201,36 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (here < 0) return
       echoHere = here
       layMovingEcho(settings)
-      const S = ECHO_SHEET
-      const turn = Math.hypot(sheetWanted[S.turn], sheetWanted[S.turn + 1], sheetWanted[S.turn + 2])
-      gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
-      gl.viewport(0, 0, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
-      gl.disable(gl.BLEND)
-      gl.useProgram(echoSheetProgram)
-      setUniform4f(gl, echoSheetUniforms.sheetFirst, sheetWanted[S.first], sheetWanted[S.first + 1], sheetWanted[S.first + 2], 0)
-      setUniform4f(gl, echoSheetUniforms.sheetSecond, sheetWanted[S.second], sheetWanted[S.second + 1], sheetWanted[S.second + 2], 0)
-      setUniform4f(gl, echoSheetUniforms.sheetSizes, sheetWanted[S.sizes], sheetWanted[S.sizes + 1],
-        lightFloor(sheetWanted[S.sizes], sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2]),
-        lightFloor(sheetWanted[S.sizes + 1], sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5]))
-      setUniform4f(gl, echoSheetUniforms.sheetTurn, turn > 0 ? sheetWanted[S.turn] / turn : 0, turn > 0 ? sheetWanted[S.turn + 1] / turn : 0,
-        turn > 0 ? sheetWanted[S.turn + 2] / turn : 1, turn)
-      setUniform4f(gl, echoSheetUniforms.sheetFirstSpin, sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2], sheetWanted[S.slow])
-      setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5], sheetWanted[S.span])
-      setUniform4f(gl, echoSheetUniforms.sheetNormal, sheetWanted[S.normal], sheetWanted[S.normal + 1], sheetWanted[S.normal + 2], sheetWanted[S.depth])
-      setUniform4f(gl, echoSheetUniforms.sheetAxis, sheetWanted[S.axis], sheetWanted[S.axis + 1], sheetWanted[S.axis + 2], sheetWanted[S.r0])
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-      gl.enable(gl.BLEND)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-      gl.viewport(0, 0, width, height)
+      if (!traced) traceSheet()
       sheetHeld.set(sheetWanted)
     }
     echoBent = 1
     echoMovingOn = 1
+  }
+  // The sheet table's pass, for the shape wanted. Leaves the screen bound
+  function traceSheet () {
+    if (!echoSheetProgram || !echoSheetUniforms) return
+    const S = ECHO_SHEET
+    const turn = Math.hypot(sheetWanted[S.turn], sheetWanted[S.turn + 1], sheetWanted[S.turn + 2])
+    gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
+    gl.viewport(0, 0, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
+    gl.disable(gl.BLEND)
+    gl.useProgram(echoSheetProgram)
+    setUniform4f(gl, echoSheetUniforms.sheetFirst, sheetWanted[S.first], sheetWanted[S.first + 1], sheetWanted[S.first + 2], 0)
+    setUniform4f(gl, echoSheetUniforms.sheetSecond, sheetWanted[S.second], sheetWanted[S.second + 1], sheetWanted[S.second + 2], 0)
+    setUniform4f(gl, echoSheetUniforms.sheetSizes, sheetWanted[S.sizes], sheetWanted[S.sizes + 1],
+      lightFloor(sheetWanted[S.sizes], sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2]),
+      lightFloor(sheetWanted[S.sizes + 1], sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5]))
+    setUniform4f(gl, echoSheetUniforms.sheetTurn, turn > 0 ? sheetWanted[S.turn] / turn : 0, turn > 0 ? sheetWanted[S.turn + 1] / turn : 0,
+      turn > 0 ? sheetWanted[S.turn + 2] / turn : 1, turn)
+    setUniform4f(gl, echoSheetUniforms.sheetFirstSpin, sheetWanted[S.spins], sheetWanted[S.spins + 1], sheetWanted[S.spins + 2], sheetWanted[S.slow])
+    setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, sheetWanted[S.spins + 3], sheetWanted[S.spins + 4], sheetWanted[S.spins + 5], sheetWanted[S.span])
+    setUniform4f(gl, echoSheetUniforms.sheetNormal, sheetWanted[S.normal], sheetWanted[S.normal + 1], sheetWanted[S.normal + 2], sheetWanted[S.depth])
+    setUniform4f(gl, echoSheetUniforms.sheetAxis, sheetWanted[S.axis], sheetWanted[S.axis + 1], sheetWanted[S.axis + 2], sheetWanted[S.r0])
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.enable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, width, height)
   }
 
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
@@ -2569,7 +2582,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'span', echoBent > 0 ? (echoMoves ? sheetHeld[ECHO_SHEET.span] : echoHeld[ECHO_TABLE_SHAPE.span]) : 1)
     if (echoRound && echoMoves) {
       const F = ECHO_PAIR_FRAME
-      const S = ECHO_SHEET
       const turn = Math.hypot(echoFrame[F.turn], echoFrame[F.turn + 1], echoFrame[F.turn + 2])
       put4(gl, u.echoTurn, 'x', turn > 0 ? echoFrame[F.turn] / turn : 0, 'y', turn > 0 ? echoFrame[F.turn + 1] / turn : 0, 'z', turn > 0 ? echoFrame[F.turn + 2] / turn : 1, 'rate', turn)
       put4(gl, u.echoMoving, 'slow', echoFrame[F.slow], 'here', echoFrame[F.here],
@@ -2577,7 +2589,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'secondFloor', lightFloor(echoFrame[F.second + 3], echoFrame[F.secondSpin], echoFrame[F.secondSpin + 1], echoFrame[F.secondSpin + 2]))
       put3(gl, u.echoFirstSpin, 'x', echoFrame[F.firstSpin], 'y', echoFrame[F.firstSpin + 1], 'z', echoFrame[F.firstSpin + 2])
       put3(gl, u.echoSecondSpin, 'x', echoFrame[F.secondSpin], 'y', echoFrame[F.secondSpin + 1], 'z', echoFrame[F.secondSpin + 2])
-      put3(gl, u.echoSheetAxis, 'x', sheetHeld[S.axis], 'y', sheetHeld[S.axis + 1], 'z', sheetHeld[S.axis + 2])
+      put3(gl, u.echoSheetAxis, 'x', echoFrame[F.axis], 'y', echoFrame[F.axis + 1], 'z', echoFrame[F.axis + 2])
     }
     if (echoRound) {
       const F = ECHO_PAIR_FRAME

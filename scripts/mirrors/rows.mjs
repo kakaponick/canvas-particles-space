@@ -241,7 +241,7 @@ export function mirrorRows (m) {
   // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
-    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine, sheetCell, sheetHere, sheetTexel
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, echoMovingFrame, echoMovingTraced, echoSheetShape, lightFloor, movingLegFine, sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
   const movingRate = ({ size, gap }) => Math.sqrt((1 + size) / 2) / gap ** 1.5
   // The pair as the echo's march lays it for a stage (echoMovingPull): the main hole of r_s 1 and a second of
@@ -327,7 +327,7 @@ export function mirrorRows (m) {
     const data = new Float32Array(ECHO_SHEET_ANGLES * ECHO_TABLE_RADII).fill(m.blast_echo.ECHO_NONE)
     const grain = movingGrainSeen(input)
     if (grain) {
-      const cell = sheetCell([0, 0], shape, grain[0] - frame[F.blast], grain[1] - frame[F.blast + 1], grain[2] - frame[F.blast + 2])
+      const cell = sheetCell([0, 0], shape, ...sheetRel([0, 0, 0], frame, grain[0], grain[1], grain[2]))
       for (let row = Math.max(Math.floor(cell[1]) - 1, 0); row <= Math.min(Math.floor(cell[1]) + 2, ECHO_TABLE_RADII - 1); row++) {
         for (let k = -1; k <= 2; k++) {
           const column = ((Math.floor(cell[0]) + k) % ECHO_SHEET_ANGLES + ECHO_SHEET_ANGLES) % ECHO_SHEET_ANGLES
@@ -354,7 +354,7 @@ export function mirrorRows (m) {
       u_echoMoving: [frame[F.slow], here, lightFloor(frame[F.first + 3], ...three(F.firstSpin)), lightFloor(frame[F.second + 3], ...three(F.secondSpin))],
       u_echoFirstSpin: three(F.firstSpin),
       u_echoSecondSpin: three(F.secondSpin),
-      u_echoSheetAxis: Array.from(shape.subarray(S.axis, S.axis + 3)),
+      u_echoSheetAxis: three(F.axis),
       u_echoSheetTable: table(ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, data)
     }
   }

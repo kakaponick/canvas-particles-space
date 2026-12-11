@@ -33,9 +33,11 @@
 // its table is laid over the dust's sheet itself, where every grain a pixel shows lies: an angle round the foot
 // of the blast on the sheet and a distance from it (ECHO_SHEET_ANGLES by ECHO_TABLE_RADII), each texel light
 // shot from the blast through the pair as it stood when the star exploded and turned on from there, aimed in two
-// angles (movingLeg). It is traced when what it is traced for changes: the pair as it stood at the blast, which
-// a circular pair's frames all give alike, and the sheet, which stands square to the camera's line to the blast
-// and so turns with a camera that moves.
+// angles (movingLeg). It is laid in the sheet's own frame, the blast's direction from the camera and the main
+// hole's from the blast as it stood then, which a camera turning about itself does not turn, and traced when
+// what it is traced for moves a ten-thousandth there (echoSheetShape): the pair as it stood at the blast, which
+// a circular pair's frames all give alike, the sheet's depth, or the line of sight past the pair. The camera's
+// distance along that line asks the blast's own shot to the camera again (sheetHere) and no trace.
 //
 // Lengths in the main hole's Schwarzschild radii, times in them over the world's light, places in the frame of
 // the sky's camera (composite_lens.ts), as blast_echo.ts has them.
@@ -857,15 +859,29 @@ function roundVector (out: Float64Array, to: number, x: number, y: number, z: nu
   out[to + 2] = length > 0 ? Math.round(z / length * 10000) / 10000 * rounded : 0
 }
 
+// The pair as it stood at the blast, in the camera's frame, while a shape is laid
+const atBlast = new Float64Array(6)
+
 /**
  * The shape of the table a frame's moving pair wants (the frame echoPairFrame and echoMovingFrame laid), into
- * `out` (ECHO_SHEET's places), allocating nothing: the pair turned back from the frame's moment to the blast's,
- * `since` r_s / c of the world's light before, each hole's place from the blast, the turn, the light's pace and
- * the spins rounded to a ten-thousandth, so a circular pair, which every frame turns back to one place, keeps one
- * table, and a frame's table is the same whatever frame came before it; the sheet and the camera as they stand;
- * r0 a quarter of the gap and the distances out to four times the camera's, the sheet's and the gap's together,
- * rounded up to a power of two, as the still pair's (echoTableShape). With `exact` nothing is rounded: the pair
- * the reference follows.
+ * `out` (ECHO_SHEET's places), allocating nothing; and into the frame (its `axis`) the direction the table's
+ * angles are counted from, in the camera's frame.
+ *
+ * The shape is laid in the sheet's own frame, which a camera that turns about itself does not turn: z the sheet's
+ * normal, the blast's direction from the camera; y the main hole's direction from the blast as it stood when the
+ * star exploded, laid into the sheet; x square to both, a quarter turn before it. (Where that hole stands on the
+ * line of sight, y is the turn's axis laid into the sheet, and with no turn the camera's right.) The table's
+ * angles are counted from x, so the two holes' sides of the sheet, where a texel's shots are many, lie in the
+ * middle of the table's halves: counted from the hole's side, those texels across the table's seam, a trace read
+ * 3% longer on the card (docs/frame_cost.md). In that frame: the pair turned back from the
+ * frame's moment to the blast's, `since` r_s / c of the world's light before, each hole's place from the blast,
+ * the turn, the light's pace and the spins, rounded to a ten-thousandth, so a circular pair, which every frame
+ * turns back to one place, keeps one table however the camera sways, and a frame's table is the same whatever
+ * frame came before it; the sheet's depth and the camera's distance rounded so too, the sheet's normal (0, 0, 1)
+ * and its axis (1, 0, 0); r0 a quarter of the gap and the distances out to four times the camera's, the sheet's
+ * and the gap's together, rounded up to a power of two, as the still pair's (echoTableShape). The rounding moves
+ * the light-time read at a grain by 0.0002 r_s / c and the blast's own to the camera by 0.00019, of the table's
+ * bar of 0.02 (scripts/laws/echo.mjs). With `exact` nothing is rounded: the pair the reference follows.
  */
 export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: number, since: number, exact = false) {
   const F = ECHO_PAIR_FRAME
@@ -885,40 +901,89 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
     const ry = frame[from + 1] - frame[F.blast + 1]
     const rz = frame[from + 2] - frame[F.blast + 2]
     const along = (nx * rx + ny * ry + nz * rz) * (1 - cos)
-    const px = rx * cos + (ny * rz - nz * ry) * sin + nx * along
-    const py = ry * cos + (nz * rx - nx * rz) * sin + ny * along
-    const pz = rz * cos + (nx * ry - ny * rx) * sin + nz * along
-    if (exact) {
-      out[S.first + 3 * a] = px
-      out[S.first + 3 * a + 1] = py
-      out[S.first + 3 * a + 2] = pz
-    } else roundVector(out, S.first + 3 * a, px, py, pz)
-    out[S.sizes + a] = exact ? frame[from + 3] : roundLength(frame[from + 3])
-    const spin = a === 0 ? F.firstSpin : F.secondSpin
-    for (let c = 0; c < 3; c++) out[S.spins + 3 * a + c] = exact ? frame[spin + c] : Math.round(frame[spin + c] * 10000) / 10000
+    atBlast[3 * a] = rx * cos + (ny * rz - nz * ry) * sin + nx * along
+    atBlast[3 * a + 1] = ry * cos + (nz * rx - nx * rz) * sin + ny * along
+    atBlast[3 * a + 2] = rz * cos + (nx * ry - ny * rx) * sin + nz * along
   }
-  if (exact) {
-    out[S.turn] = ox
-    out[S.turn + 1] = oy
-    out[S.turn + 2] = oz
-  } else roundVector(out, S.turn, ox, oy, oz)
-  out[S.slow] = exact ? frame[F.slow] : roundLength(frame[F.slow])
-  // The sheet: its normal, how far it lies from the blast, and the direction its angles are counted from, the
-  // camera's right as it lies in the sheet
+  // The sheet's frame: its normal f, and the first of the main hole's place, the turn's axis, the camera's right
+  // and its down that stands a millionth of itself off the line of sight, laid into the sheet
   const fx = frame[F.sheet]
   const fy = frame[F.sheet + 1]
   const fz = frame[F.sheet + 2]
-  out[S.normal] = fx
-  out[S.normal + 1] = fy
-  out[S.normal + 2] = fz
-  out[S.depth] = depth
-  const lean = Math.sqrt(1 - fx * fx)
-  out[S.axis] = (1 - fx * fx) / lean
-  out[S.axis + 1] = -fx * fy / lean
-  out[S.axis + 2] = -fx * fz / lean
-  out[S.camera] = -frame[F.blast]
-  out[S.camera + 1] = -frame[F.blast + 1]
-  out[S.camera + 2] = -frame[F.blast + 2]
+  let ax = 0
+  let ay = 0
+  let az = 0
+  for (let pick = 0; pick < 4; pick++) {
+    const vx = pick === 0 ? atBlast[0] : pick === 1 ? ox : pick === 2 ? 1 : 0
+    const vy = pick === 0 ? atBlast[1] : pick === 1 ? oy : pick === 2 ? 0 : 1
+    const vz = pick === 0 ? atBlast[2] : pick === 1 ? oz : 0
+    const along = vx * fx + vy * fy + vz * fz
+    const wx = vx - along * fx
+    const wy = vy - along * fy
+    const wz = vz - along * fz
+    const across = Math.sqrt(wx * wx + wy * wy + wz * wz)
+    if (across > 0.000001 * Math.sqrt(vx * vx + vy * vy + vz * vz)) {
+      ax = wx / across
+      ay = wy / across
+      az = wz / across
+      break
+    }
+  }
+  // That direction is the frame's y, and its x a quarter turn before it (y cross f), which keeps the two holes'
+  // sides of the sheet off the table's seam
+  const bx = ax
+  const by = ay
+  const bz = az
+  ax = by * fz - bz * fy
+  ay = bz * fx - bx * fz
+  az = bx * fy - by * fx
+  frame[F.axis] = ax
+  frame[F.axis + 1] = ay
+  frame[F.axis + 2] = az
+  for (let a = 0; a < 2; a++) {
+    const px = atBlast[3 * a]
+    const py = atBlast[3 * a + 1]
+    const pz = atBlast[3 * a + 2]
+    const x = px * ax + py * ay + pz * az
+    const y = px * bx + py * by + pz * bz
+    const z = px * fx + py * fy + pz * fz
+    if (exact) {
+      out[S.first + 3 * a] = x
+      out[S.first + 3 * a + 1] = y
+      out[S.first + 3 * a + 2] = z
+    } else roundVector(out, S.first + 3 * a, x, y, z)
+    const from = a === 0 ? F.first : F.second
+    out[S.sizes + a] = exact ? frame[from + 3] : roundLength(frame[from + 3])
+    const spin = a === 0 ? F.firstSpin : F.secondSpin
+    const sx = frame[spin]
+    const sy = frame[spin + 1]
+    const sz = frame[spin + 2]
+    const spun = S.spins + 3 * a
+    out[spun] = sx * ax + sy * ay + sz * az
+    out[spun + 1] = sx * bx + sy * by + sz * bz
+    out[spun + 2] = sx * fx + sy * fy + sz * fz
+    if (!exact) for (let c = 0; c < 3; c++) out[spun + c] = Math.round(out[spun + c] * 10000) / 10000
+  }
+  const tx = ox * ax + oy * ay + oz * az
+  const ty = ox * bx + oy * by + oz * bz
+  const tz = ox * fx + oy * fy + oz * fz
+  if (exact) {
+    out[S.turn] = tx
+    out[S.turn + 1] = ty
+    out[S.turn + 2] = tz
+  } else roundVector(out, S.turn, tx, ty, tz)
+  out[S.slow] = exact ? frame[F.slow] : roundLength(frame[F.slow])
+  out[S.normal] = 0
+  out[S.normal + 1] = 0
+  out[S.normal + 2] = 1
+  out[S.depth] = exact || depth === 0 ? depth : Math.sign(depth) * roundLength(Math.abs(depth))
+  out[S.axis] = 1
+  out[S.axis + 1] = 0
+  out[S.axis + 2] = 0
+  // The camera stands the blast's distance back along the sheet's normal
+  out[S.camera] = 0
+  out[S.camera + 1] = 0
+  out[S.camera + 2] = -(exact ? frame[F.blast + 3] : roundLength(frame[F.blast + 3]))
   const d1 = Math.sqrt(out[S.first] * out[S.first] + out[S.first + 1] * out[S.first + 1] + out[S.first + 2] * out[S.first + 2])
   const d2 = Math.sqrt(out[S.second] * out[S.second] + out[S.second + 1] * out[S.second + 1] + out[S.second + 2] * out[S.second + 2])
   const r0 = 0.25 * (d1 + d2)
@@ -928,8 +993,29 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   return out
 }
 
+/**
+ * A place of the camera's frame as the sheet's table has it (the frame echoSheetShape laid its axis into): from
+ * the blast, along the sheet's axis, across it and along its normal, into `out`.
+ */
+export function sheetRel (out: Float64Array | number[], frame: ArrayLike<number>, x: number, y: number, z: number) {
+  const F = ECHO_PAIR_FRAME
+  const rx = x - frame[F.blast]
+  const ry = y - frame[F.blast + 1]
+  const rz = z - frame[F.blast + 2]
+  const fx = frame[F.sheet]
+  const fy = frame[F.sheet + 1]
+  const fz = frame[F.sheet + 2]
+  const ax = frame[F.axis]
+  const ay = frame[F.axis + 1]
+  const az = frame[F.axis + 2]
+  out[0] = rx * ax + ry * ay + rz * az
+  out[1] = rx * (fy * az - fz * ay) + ry * (fz * ax - fx * az) + rz * (fx * ay - fy * ax)
+  out[2] = rx * fx + ry * fy + rz * fz
+  return out
+}
+
 /** The pair a sheet's shape holds, as light meets it (LIGHT_PAIR), the blast at the origin, into `out`. */
-function sheetPair (out: Float64Array, shape: ArrayLike<number>) {
+export function sheetPair (out: Float64Array, shape: ArrayLike<number>) {
   const P = LIGHT_PAIR
   const S = ECHO_SHEET
   for (let c = 0; c < 3; c++) {
@@ -1085,6 +1171,7 @@ const tracedShape = new Float64Array(ECHO_SHEET.length)
 const tracedPair = new Float64Array(LIGHT_PAIR.length)
 const tracedHit = new Float64Array(MOVING_HIT.length)
 const tracedLook = new Float64Array(3)
+const tracedRel = new Float64Array(3)
 
 /**
  * The reference echoMovingGrain is held to: the grain the camera's ray along `look` meets round a moving or
@@ -1114,7 +1201,8 @@ export function echoMovingTraced (frame: Float64Array, look: readonly number[], 
   const y = tracedHit[H.place + 1]
   const z = tracedHit[H.place + 2]
   const time = tracedHit[H.time]
-  const there = movingLegFine(tracedPair, x - frame[F.blast], y - frame[F.blast + 1], z - frame[F.blast + 2])
+  sheetRel(tracedRel, frame, x, y, z)
+  const there = movingLegFine(tracedPair, tracedRel[0], tracedRel[1], tracedRel[2])
   if (there < 0) return null
   const from = Math.hypot(x - frame[F.blast], y - frame[F.blast + 1], z - frame[F.blast + 2])
   return [x, y, z, from, from + there + time - far - here]

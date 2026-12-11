@@ -279,6 +279,14 @@ decides nothing. The default scene against master before F16 (`424e9dea`), three
 where the step read its usual 105 to 116 (390), and 3 661 (839, 2 648) where a busy card read the step at 2 to 11
 times that, as in the run that read 1 002; of the plain composite the compiler keeps five uniforms more, which it
 never reads.
+With the sheet's table held in its own frame (11.12.2026, on `0500e9b4`, `--rate 60`, master's in brackets): a pair
+held still at Orbit Speed 0 round a hole of Spin 0.9 traces its table once under Hand Float, and the pass leaves
+the frame (905 and 908 a frame); a turning pair whose Blast Clock is held traces it on each frame as before, 1 561
+a trace (1 501 to 1 520), with both spins 2 320 (2 265 to 2 315), a frame's draws 8 559 (7 827 to 8 605) and
+15 894 (15 633 to 15 810), the composite 6 648 (5 992 to 6 749) and 12 401 (12 154 to 12 372). With the table's
+angles counted from the main hole's side, the texels behind a hole across its seam, a trace read 1 614 and 2 385
+to 2 401. The default scene, seven runs with the step at 125 to 130: 235 to 322 (308 to 454), the card's clock
+between a light frame's draws and no build's own.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
@@ -309,9 +317,13 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   F16), some five times the still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most;
   asked as the step's pull and its pace in turn it cost the composite a tenth more and the table an eighth to a
   fifth. Its table over the sheet, 256
-  by 128 shots of up to 24 marches each, is traced whenever the pair as it stood at the blast or the sheet changes:
-  on every frame under Camera Float, whose sheet turns 2 to 3e-5 rad a frame, and with a Blast Clock held or run
-  off the scene's pace. A trace costs the main thread the blast's own shot to the camera too, 0.45 ms (`sheetHere`).
+  by 128 shots of up to 24 marches each, is traced when its shape moves a ten-thousandth in the sheet's own frame
+  (`echoSheetShape`): once for a pair that stood one way at the blast, however the camera turns about itself (Hand
+  Float turned the sheet 2 to 3e-5 rad a frame, and a trace with it), and on every frame with a Blast Clock held
+  or run off the scene's pace, or where a spin turns the orbit's plane (F27). A trace costs the main thread the
+  blast's own shot to the camera too, 0.45 ms (`sheetHere`), and reads 3% longer on the card where the texels
+  behind a hole, whose shots are many, lie across the table's seam: its angles start a quarter turn before the
+  main hole's side.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The

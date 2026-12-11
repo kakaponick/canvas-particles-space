@@ -11,7 +11,7 @@
 import { christoffel, FOUR } from './pair.mjs'
 import { sceneOf } from './stand_in.mjs'
 
-export default function echo ({ law }, m) {
+export default function echo ({ law, waiting }, m) {
   const E = m.blast_echo_moving
   const P = E.LIGHT_PAIR
   const H = E.MOVING_HIT
@@ -335,6 +335,84 @@ export default function echo ({ law }, m) {
     t.within('Light Crossing sent', (sent.get('u_sheetFirstSpin') ?? [0, 0, 0, 0])[3], seen.echoSlow, 1e-3)
     t.above('the gap between the holes sent, r_s', Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]), 1)
     t.within('r0 sent, a quarter of the holes\' distances from the blast', (sent.get('u_sheetAxis') ?? [0, 0, 0, 0])[3], 0.25 * (Math.hypot(first[0], first[1], first[2]) + Math.hypot(second[0], second[1], second[2])), 1e-6)
+  })
+
+  law('The sheet\'s table is traced for a shape rounded to a ten-thousandth and read at a grain of the frame\'s own sheet: the rounding moves the blast\'s light-time read at the grain, and the blast\'s own to the camera, by under a tenth of the table\'s bar of 0.02 r_s', t => {
+    const { ECHO_PAIR_FRAME: F, echoPairFrame } = m.blast_echo
+    const S = E.ECHO_SHEET
+    const exact = new Float64Array(S.length)
+    const held = new Float64Array(S.length)
+    const pairExact = new Float64Array(P.length)
+    const pairHeld = new Float64Array(P.length)
+    const grain = [0, 0, 0]
+    const read = [0, 0, 0]
+    const cell = [0, 0]
+    let widest = 0
+    let widestHere = 0
+    let lit = 0
+    // The closest equal pair seen from the default hole's camera with the sheet at the blast, and the default
+    // pair's gap with the sheet 13 r_s in front, each 25 r_s / c after its blast, seen along three lines of sight
+    // leaned off the frame's own so the rounding falls where it falls; grains from 3 to 70 r_s round the blast
+    for (const { size, gap, far, depth } of [{ size: 1, gap: 5.7, far: 28.9, depth: 0 }, { size: 0.7, gap: 20.8, far: 31, depth: 13 }]) {
+      for (const [leanX, leanY] of [[0.0123, -0.0071], [-0.0317, 0.0229], [0.0541, 0.0387]]) {
+        const seen = ([x, y, z]) => {
+          const length = Math.hypot(x + leanX * z, y + leanY * z, z)
+          return [(x + leanX * z) / length, (y + leanY * z) / length, z / length, length]
+        }
+        const first = seen([-gap * size / (1 + size), 0, far])
+        const second = seen([gap / (1 + size), 0, far])
+        const frame = new Float64Array(F.length)
+        echoPairFrame(frame, first[0], first[1], first[2], first[3], 1, second[0], second[1], second[2], second[3], size, depth)
+        E.echoMovingFrame(frame, 0, 0, Math.sqrt((1 + size) / 2) / gap ** 1.5, 1, 0, 0, 0, 0, 0, 0, 0)
+        E.echoSheetShape(exact, frame, depth, 25, true)
+        E.echoSheetShape(held, frame, depth, 25)
+        E.sheetPair(pairExact, exact)
+        E.sheetPair(pairHeld, held)
+        widestHere = Math.max(widestHere, Math.abs(E.sheetHere(held) - E.sheetHere(exact)))
+        for (const column of [10.3, 77.7, 150.2, 230.9]) {
+          for (const row of [28, 45, 62, 80, 95]) {
+            E.sheetPlace(grain, exact, column, row)
+            const own = E.movingLegFine(pairExact, grain[0], grain[1], grain[2])
+            E.sheetCell(cell, held, grain[0], grain[1], grain[2])
+            E.sheetPlace(read, held, cell[0], cell[1])
+            const got = E.movingLegFine(pairHeld, read[0], read[1], read[2])
+            if (own < 0 || got < 0) continue
+            lit++
+            widest = Math.max(widest, Math.abs(got - own))
+          }
+        }
+      }
+    }
+    t.above('grains lit both ways, of 120', lit, 100)
+    t.below('the blast\'s light-time read for a grain, off the grain\'s own, r_s / c', widest, 0.002)
+    t.below('the blast\'s own light-time to the camera, off its own, r_s / c', widestHere, 0.002)
+  })
+
+  // The sheet table's passes in 60 frames of a pair with a blast out, the Blast Clock held, or run with the scene
+  // where `runs`: the pass sets the viewport to its own size, its angles by its distances
+  function sheetTraces (settings, runs = false) {
+    const calls = []
+    const { scene, input } = sceneOf(m, { companionSize: 0.7, blast: 3, ...settings }, { calls })
+    for (let frame = 0; frame < 60; frame++) {
+      scene.advance(1 / 60, input)
+      if (runs) input.settings.blast += 1 / 60
+    }
+    if (scene.frame.composite.echoMoving !== 1) return -1
+    return calls.filter(([name, args]) => name === 'viewport' && args[2] === E.ECHO_SHEET_ANGLES && args[3] === m.blast_echo.ECHO_TABLE_RADII).length
+  }
+
+  law('The sheet\'s table is traced when its shape moves in the sheet\'s own frame, which a camera turning about itself leaves alone: a pair that stood one way at the blast is traced once under the camera\'s sway, and one whose Blast Clock is held, a blast at another moment each frame, on every frame', t => {
+    t.is('traces in 60 frames, a spinning hole\'s pair still (Orbit Speed 0) and the camera still (Hand Float 0)', sheetTraces({ blackHoleSpin: 0.9, companionSpeed: 0, cameraFloat: 0 }), 1)
+    t.is('traces in 60 frames, that pair still under the default Hand Float', sheetTraces({ blackHoleSpin: 0.9, companionSpeed: 0 }), 1)
+    t.is('traces in 60 frames, a pair turning and the Blast Clock running with the scene, under the default Hand Float', sheetTraces({}, true), 1)
+    t.is('traces in 60 frames, that pair turning and the Blast Clock held', sheetTraces({}), 60)
+  })
+
+  // The frame's pair is turned back to the blast about the frame's own axis, so where the main hole's spin turns
+  // the orbit's plane (Precession 1, nature's: 5e-5 rad a frame at Spin 0.9) the pair at the blast reads as another
+  // each frame and its table is traced each frame; with Precession 0 it is traced once (11.12.2026)
+  waiting('F27', 'A pair whose plane its hole\'s spin turns stood one way at the blast: with the Blast Clock running with the scene its sheet\'s table is traced once', t => {
+    t.is('traces in 60 frames, a pair turning round a main hole of Spin 0.9, the Blast Clock running', sheetTraces({ blackHoleSpin: 0.9 }, true), 1)
   })
 
   function cross (a, b) {
