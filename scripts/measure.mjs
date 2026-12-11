@@ -49,6 +49,12 @@
 //   It names no part of the frame: to find one, time the parts (renderFrame, settleSlice, begin, carry, the
 //   send) with performance.now() into a global of a scratch build and read it back by an evaluate added here,
 //   both undone after; a task that comes in some runs and not others is read over five or more.
+// - The fewest frames a second it reads meanwhile are the card's: a slice of the past the card took several
+//   frames over shows there and in no task (11 to 19 a second while a past in passes was sliced by the particles
+//   it held, 11.12.2026). A past's pacing is judged by both.
+// - Each run waits its own turn on the machine, a minute to twenty behind other agents' checks: a ledger's rows
+//   are taken in as few runs as tell them apart, the slowest scene last, and a batch of them is started with
+//   room for that wait (thirteen runs and a bench outlasted two hours, 11.12.2026).
 // - A first field's distances are read at its first measure (--from 1 --to 200 --json) before it is
 //   modelled: a field born at one place shows only in bins from 1 r_s.
 // - A birth is held to a stream born at the far end alone, over three times the past's span, read past the

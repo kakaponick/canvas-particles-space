@@ -8,7 +8,7 @@ import {
   createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
-import { swirlCarries } from './newborn_swirl'
+import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newborn_swirl'
 import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PENDING, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan, orbitSpent, sheetKind, sheetSpan } from './orbit_age'
 import { POSE_SLOTS, cameraPose, turnOnto } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
@@ -564,6 +564,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     fieldSettle: 0,
     fieldPaced: false,
     fieldPlaced: 0,
+    fieldRedrawn: false,
     fieldOrbitPlaced: false,
     fieldSheetPlaced: false,
     fieldWork: Infinity,
@@ -2162,9 +2163,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
     // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
     // as they go up (newborn_fall.ts), and under Orbital Force with no flight it places them in the stream's
-    // state (newborn_swirl.ts): the card runs none of it
+    // state (newborn_swirl.ts): the card runs none of it. Where no meridian plane holds there (a spin's axis or
+    // the swirl's off the line of flight) the card runs the stream's state in passes, whose steps the far end's
+    // births give as the newborn go up (fieldRedrawn)
     const pastSteps = settleSteps(settings, spawn)
-    const placed = fallCarries(settings, spawn, pastSteps) || swirlCarries(settings, spawn)
+    const fell = fallCarries(settings, spawn, pastSteps)
+    const stream = fell ? STREAM_NONE : streamKind(settings, spawn)
+    const placed = fell || stream === STREAM_PLACED
     // Matter in orbit and on the sheet each ask a past of their own (orbit_age.ts), worked out only as newborn go
     // up: placed at their age on the main thread, carried by the card over their own span, or the field's whole
     // past, the falls. The field's past is the longest its classes ask. A frame of the past (settle) works them
@@ -2177,6 +2182,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.fieldPending = orbit === ORBIT_PENDING || sheet === ORBIT_PENDING
     frame.fieldSettle = Math.max(placed ? 0 : pastSteps, classPast(orbit, orbitSpan()), classPast(sheet, sheetSpan()))
     frame.fieldPlaced = placed ? Math.max(pastSteps, 1) : 0
+    frame.fieldRedrawn = stream === STREAM_REDRAWN
     frame.fieldOrbitPlaced = orbit === ORBIT_PLACED
     frame.fieldSheetPlaced = sheet === ORBIT_PLACED
 

@@ -73,6 +73,12 @@
 //   --before <flight>       the flight the field last flew at, scene units a frame: the first step is the frame
 //                           the flight changes in, from this to the step's own (speed), and pushes every
 //                           particle by it (flightKick); the steps after it fly on at the step's own
+//   --passes '[<span>,<n>]' the stream's own state instead: 2 000 particles of the flight (--count) with no
+//                           flight, each waiting at the far end, carried through n passes of span steps from
+//                           the first step on (redrawStands in step_birth.ts); a draw of --steps ends with its
+//                           pass. Told by how many wait, go their cycle and stand kept at each reading; with
+//                           --frames span times n none waits and none is kept at the last. The far end stands
+//                           past the lab's Gravity Reach, 180 px: --set '{"gravityReach":1500,"orbitalStrength":40}'
 //   --records '<json>'      steps these particles instead of the ring, each [x, y, z, its share of the
 //                           flight, the speed it keeps (x, y, z), alpha, pulse, claim, colour], and prints
 //                           each one's record as the step wrote it: place, drift, look, segment, style, deposit
@@ -136,7 +142,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
-const STEP_JSON = { set: 'settings', records: 'records', equator: 'equator' }
+const STEP_JSON = { set: 'settings', records: 'records', equator: 'equator', passes: 'passes' }
 
 function stepOptions (args) {
   const opts = {}
@@ -161,6 +167,7 @@ function stepOptions (args) {
   }
   if (opts.records && !(Array.isArray(opts.records) && opts.records.every(Array.isArray))) throw new Error('--records takes a list of particles, each a list of numbers')
   if (opts.equator && !(Array.isArray(opts.equator) && opts.equator.length === 9 && opts.equator.every(Number.isFinite))) throw new Error('--equator takes nine numbers')
+  if (opts.passes && !(Array.isArray(opts.passes) && opts.passes.length === 2 && opts.passes.every(n => Number.isInteger(n) && n > 0))) throw new Error('--passes takes a pass\'s steps and the passes, two whole numbers: [450,8]')
   return opts
 }
 

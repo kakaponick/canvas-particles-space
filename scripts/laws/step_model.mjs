@@ -60,6 +60,9 @@
 // Drag 2, Drag Falloff 1 and a spin tilted off the swirl's axis, three particles ten frames as the card's step
 // stepped them (`node scripts/lab.mjs step --records`) within 7e-5 of a place and 2.3e-6 of a speed (11.12.2026).
 // Round a pair the flight's matter is here only where both holes pull it at nature's knobs (above).
+// A past run in passes is here too (run's redrawSpan; redrawStands and redrawEnded of step_birth.ts): the
+// flight's matter marked as waiting is born at its own step of each pass, waits again where its cycle ends and
+// stands once a pass ends with it still going, which leaves the stream's own state where no meridian plane holds.
 //
 // Its pieces are the step's (FIELD_PIECE and FIELD_STEPS of step_laws.ts) cut `fine` times finer: at 1 the
 // model reads the step's own precision, and a law reads the step's law where finer pieces no longer move what
@@ -1347,18 +1350,58 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
 
   // Where among a past's steps particle i is born in orbit (ownBirth of step_chance.ts)
   const ownBirth = i => drawn(Math.imul(i, 3812015801) + 1500450271)
+  // The marks of a past run in passes on the flight's speed share, and the shares they stand below and from
+  // (step_birth.ts)
+  const { STREAM_WAITS, STREAM_KEPT, STREAM_WAITS_BELOW, STREAM_KEPT_FROM } = m.step_birth
 
   return {
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
-    // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). `born`, when given, is told the number of
-    // each particle made anew, `rushes` of each whose step of the flight or of orbit round a spin took its last
-    // piece past its bound (the step's rushed), and `took` of each one stepped and the rounds its loop ran, its
-    // pieces and the round that closes the last: what a card pays for a group of its threads is the most among them
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null } = {}) {
+    // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). With `redrawSpan`, as in a past run in
+    // passes (redrawStands and redrawEnded of step_birth.ts): `redrawPasses` passes of that many steps from the
+    // step numbered `redrawFrom` on, in which the flight's matter marked as waiting is born at its own step of
+    // each pass, waits again where its cycle ends, and stands once a pass ends with it still going; the last
+    // step takes the marks away. `born`, when given, is told the number of each particle made anew, `rushes` of
+    // each whose step of the flight or of orbit round a spin took its last piece past its bound (the step's
+    // rushed), and `took` of each one stepped and the rounds its loop ran, its pieces and the round that closes
+    // the last: what a card pays for a group of its threads is the most among them
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0 } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
+          if (redrawSpan > 0 && records[o + 3] > 0 && !onSheet(i) && !inOrbit(i)) {
+            const since = tick + s - redrawFrom
+            const pass = Math.floor(since / redrawSpan)
+            const at = since - pass * redrawSpan
+            const lastPass = pass + 1 >= redrawPasses
+            const last = lastPass && at + 1 === redrawSpan
+            // Still going as the next pass opens, it is kept
+            if (records[o + 3] >= STREAM_WAITS_BELOW && records[o + 3] < STREAM_KEPT_FROM && at === 0 && pass > 0) records[o + 3] *= STREAM_KEPT
+            if (records[o + 3] >= STREAM_KEPT_FROM) {
+              if (last) records[o + 3] *= STREAM_WAITS
+              continue
+            }
+            if (records[o + 3] < STREAM_WAITS_BELOW) {
+              // Its own step of the pass, drawn anew each pass (redrawStep)
+              const own = Math.min(Math.floor(drawn(Math.imul(i, 3812015801) ^ (Math.imul(redrawFrom + pass + seed, 2246822519) + 1500450271)) * redrawSpan), redrawSpan - 1)
+              if (last || at === own) {
+                rebirth(records, o, 1, i, tick + s, 0)
+                if (born) born(i)
+              }
+              continue
+            }
+            rushed = false
+            ran = 0
+            const how = stepOne(records, o, scale, i)
+            if (how > 0 && !lastPass) records[o + 3] *= STREAM_WAITS
+            else if (how > 0) {
+              rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
+              if (born) born(i)
+            }
+            if (rushed && rushes) rushes(i)
+            if (took) took(i, ran)
+            continue
+          }
           // A slot of the sheet is the sheet's before it is in orbit; what its slot is not is made anew
           const sheetPlace = records[o + 3] === SHEET_SHARE
           rushed = false

@@ -68,6 +68,9 @@ With the images solved from the camera's own leg (F3, two runs each against mast
 (240.7 to 241.3). With every particle of the field imaged (F3, against master `079feb98`, two runs each): 93.7 to
 112.7 (91.6 to 105.3); 200 000 in flight 368.2 to 425.1 (370.0 to 388.6); the disc 373.5 to 412.0 (384.5 to 398.5):
 the imaged already lay in nearly every group of threads.
+With the passes of a past round a tilted spin in the text, the frame's step running none (E22, 11.12.2026, two runs
+each alternated against master `e7d2349e`): the defaults 107.4 and 108.4 (master 103.4 and 103.1), 1.04 of it; at
+200 000, 470.1 and 471.5 (440.7 and 442.6), 1.07; the same bytes, by the page's clock 0.97 to 1.00.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"numParticles":200000,"fieldOrbit":1,"fieldOrbitHeat":1,"baseSpeed":0}'

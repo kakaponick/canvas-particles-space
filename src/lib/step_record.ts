@@ -12,7 +12,9 @@
 // hole, how much), how much of the frame its pieces ran out before (rushed), its second image's stroke,
 // its ends and its light, which lies in front of the holes (docs/scene/front.md, "The image"), and the heat
 // a disc's gas is seen at, kelvin (0: none). The speed share of a particle born in orbit is 0 (it does not
-// fly), and of one torn from a star below 0
+// fly), and of one torn from a star below 0; while a past run in passes carries the flight's matter its share
+// rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT in step_birth.ts), which the past's last
+// step takes away
 export const FIELD_FLOATS = 29
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 

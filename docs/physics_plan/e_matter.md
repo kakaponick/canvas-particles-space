@@ -88,31 +88,30 @@ cases keep the whole past today).
   no proof holds that a bound body finds no orbit to keep, a field born inside a horizon is no scene a film
   makes, and the census's runs at a half fall from rest toward a pair and keep their whole past under it too.
 
-### E22. Orbital Force's past round a spin whose axis is not the swirl's
+### E22. Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's
 
 Sources: E22's readings of 10.12.2026 and 11.12.2026 (their commits); the waiting law of `scripts/laws/birth.mjs`
-under E22; `swirlCarries` and `ringsOf` in `newborn_swirl.ts`, `orbitalSpan` in `particle_simulation.ts`.
+under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redrawStands` in `step_birth.ts`.
 
-- **Now.** With no flight under Orbital Force the newborn go up in the stream's own state round one hole whose
-  spin, if any, lies along the swirl's axis and the line of flight (Spin Tilt 0 or 180), whether rings of the
-  swirl's plane hold matter or not (docs/scene/birth.md, "The stream's own state"); round a second hole the past
-  without Orbital Force reads as one four times as old (2.97 standard deviations, 300 particles, a law). Round a
-  spin whose axis is not the swirl's, which the scene's default Spin Tilt (80) and Swirl Follows Spin give, the
-  stream's law turns no meridian plane and the past is the falls: 6.1, 11.8 and 17.3 standard deviations off a field
-  four times as old at Spin 0.5 and 0.9, Spin Tilt 80 and 60 (the waiting law). With the field past Gravity Reach,
-  `ORBIT_FALLS` falls where measured. With a flight, below Inertia 1, at Pull Falloff other than 2 and round a second
-  hole, the past without Orbital Force (at Inertia 0.5 it reads 1.9 off a field four times as old).
+- **Now.** With no flight under Orbital Force the newborn go up in the stream's own state round one hole: placed on
+  the main thread where the swirl's axis and a spin's lie along the line of flight, whether rings of the swirl's
+  plane hold matter or not, and run in passes on the card where either axis is off that line, where every far-end
+  birth's cycle ends (docs/scene/birth.md, "The stream's own state"). Where one does not, a ring holding matter that
+  the spin turns off the swirl's plane (Frame Drag 3 at Far Clock 0 round a spin of 0.9 at the default tilt: a
+  far-end birth still going after `SPACE_PIECES_MOST` pieces of `carrySpace`), the past is the falls, 9.9 standard
+  deviations off a field four times as old (the waiting law). With the field past Gravity Reach, `ORBIT_FALLS`
+  falls where measured. With a flight, below Inertia 1, at Pull Falloff other than 2 and round a second hole, the
+  past without Orbital Force (at Inertia 0.5 it reads 1.9 off a field four times as old).
 - **Law.** The stream's drag (`kickOver`) round a spin, Kerr's pull with the body's constants and the hole's turn of
-  its place about the spin's axis, the stream's rate, push and turn counted in s by Sigma / r^2 (stepSpace; the
-  step's model carries it for the flight's matter round one hole since 11.12.2026, held to the card's step within
-  7e-5 of a place and 2e-6 of a speed).
-- **Target.** The renewal's state in three dimensions: a birth and an age drawn evenly and a birth whose cycle ends
-  first drawn again, as `newborn_swirl.ts` draws them, with the far end's cycles laid over two dimensions of the disc.
-  Its cost decides where it runs. On the main thread a body that circles needs pieces of its turn, not of its
-  distance as in the meridian plane, some ten times the work: estimated 1 to 17 ms a newborn, 24 to 400 s at
-  24 000. On the card, each newborn waiting at the far end until its own step of the past (as `orbitWaits` holds
-  matter in orbit) gives the state of a renewal started evenly over the past, off the stationary one by some longest
-  cycle over the past's length; drawn again where the card finds its cycle ended, by passes of the past, exact.
+  its place about the spin's axis, the stream's rate, push and turn counted in s by Sigma / r^2 (stepSpace;
+  `carrySpace` is its law in three dimensions, held to the step's model within 0.5% of a cycle). A ring holds matter
+  where the stream's drag and the pull balance and the balance goes from out to in; a past as old as the stream
+  leaves every body on such a ring, by the share of the birth disc whose births settle on each.
+- **Target.** The rings found in three dimensions: a far-end birth carried until its place and speed come back to
+  themselves a turn on (a closed orbit the stream holds, tilted or precessing as the hole's turn leaves it
+  [inferred: which of the two, read on the step's model first]), each newborn sent up on a ring the far end's
+  births settle on, at a phase drawn evenly, as `newborn_swirl.ts` sets them on a ring of the swirl's plane; where
+  only some births settle, the rest made anew until one does.
 - **Done when.** E22's waiting law holds and is entered as a law; the page's wait where it changes is in
   `docs/past_cost.md`.
 ### E25. A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says

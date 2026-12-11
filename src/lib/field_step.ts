@@ -32,7 +32,8 @@
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
 //                    coloured from; orbitWaits, the step of a past a birth in orbit waits for (u_orbitFrom,
-//                    u_orbitSpan)
+//                    u_orbitSpan); redrawStands, redrawEnded and redrawFirst, the passes of a past that leave
+//                    the stream's own state (u_redrawFrom, u_redrawSpan, u_redrawPasses)
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
 // Light
@@ -77,7 +78,7 @@ import { SHEET_STEP_GLSL } from './step_sheet'
 import { SPACE_GLSL } from './step_space'
 import { STROKE_GLSL } from './step_stroke'
 
-export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, fillPalette, fillPaletteSize } from './step_birth'
+export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
 export {
   SHAPE_CENSUS_SIDE, shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource,
   shapeTallyFragmentShaderSource
@@ -109,6 +110,17 @@ export const fieldStepFragmentShaderSource = `#version 300 es
 // many steps"). A program of its own (field_feedback.ts): a frame's step is one, and the loop round it cost a
 // frame's step 7 to 23% more of the card's time on the integrated card, the same bytes written
 const PAST_STEPS_GLSL = `  uniform uint u_steps;   // the steps this draw takes, numbered from u_tick on; a program never told takes one
+`
+// The loop of that step: in a past run in passes, what stands through the draw takes none of its steps
+// (redrawFirst in step_birth.ts) and draws nothing, so the record it writes is laid out before the loop
+const PAST_LOOP_GLSL = `    segment = vec4(0.0);
+    style = vec4(0.0);
+    deposit = vec3(0.0);
+    rushed = 0.0;
+    secondStroke = vec4(0.0);
+    secondLight = 0.0;
+    heat = 0.0;
+    for (uint taken = redrawFirst(max(u_steps, 1u)); taken < max(u_steps, 1u); taken++) {
 `
 
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
@@ -143,7 +155,7 @@ ${steps ? PAST_STEPS_GLSL : ''}  void main () {
     place = a_place;
     drift = a_drift;
     look = a_look;
-${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : ''}    segment = vec4(0.0);
+${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
@@ -221,7 +233,13 @@ ${steps ? '    for (uint taken = 0u; taken < max(u_steps, 1u); taken++) {\n' : '
       // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)
       else if (place.w > 0.0 && inOrbit && orbitWaits(tick)) {}
       else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) did.reborn = 1;
-      else stepSpace(gas, did);
+      // In a past run in passes the flight's matter (what is left above 0 here) waits its turn, goes its cycle
+      // or stands kept (redrawStands), and one whose cycle ends waits for the next pass (redrawEnded)
+      else if (u_redrawSpan > 0u && place.w > 0.0 && redrawStands(tick, did)) {}
+      else {
+        stepSpace(gas, did);
+        if (u_redrawSpan > 0u && place.w > 0.0) redrawEnded(tick, did);
+      }
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
       if (did.reborn > 0) rebirth(onSheet, did);

@@ -39,8 +39,9 @@
 // - numbers that leave STEP_KEYS: master's text with its block of u_step and #define s_<name> lines given
 //   the new text's, each number that left defined from what the page still hands
 //   (`#define s_threeD (s_focal > 0.0 ? 1.0 : 0.0)`), so no branch of it folds away
-// Take master's lab lines (`lab.mjs step`, which bundles the source at each run) before the step's text is
-// touched, or from a worktree of master.
+// Take master's lab lines (`lab.mjs step`, which bundles the source at each run) in master's own checkout or a
+// worktree of it, in one sitting with the change's own: taken in the task's worktree before the step's text is
+// touched, a run in the queue holds that text still for as long as the queue lasts (25 minutes, 11.12.2026).
 //
 // compile makes a program of each text in a context of its own on a blank page, the two in turn for --rounds
 // rounds, each text with a line added that no cache has seen, and times it from linkProgram to the driver's

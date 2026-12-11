@@ -16,7 +16,7 @@ import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newborn_fall'
-import { laySwirl, placeSwirl, prepareSwirl, swirlLaid, swirlSpent } from './newborn_swirl'
+import { SWIRL_NODES, layStream, laySwirl, placeSwirl, prepareStream, prepareSwirl, streamKept, streamPasses, streamSpan, streamToLay, swirlLaid, swirlSpent } from './newborn_swirl'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
@@ -25,7 +25,7 @@ import {
   fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
   shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
-  GAS_FLOATS, JET_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, fillGas, fillJet, fillPaletteSize, fillRide, fillShape
+  GAS_FLOATS, JET_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, STREAM_WAITS, fillGas, fillJet, fillPaletteSize, fillRide, fillShape
 } from './field_step'
 import { createJetStep, type JetField, type JetTable } from './jet_table'
 
@@ -121,6 +121,10 @@ export interface FieldInput {
   // through instead, by the fall itself (newborn_fall.ts), before they go up; under Orbital Force with no flight
   // above 0 where it places them in the stream's state (newborn_swirl.ts). `fieldSettle` is then 0
   fieldPlaced: number
+  // Under Orbital Force with no flight where no meridian plane holds (streamKind in newborn_swirl.ts gave
+  // STREAM_REDRAWN): the card carries the stream's state itself, in passes whose steps and number the far end's
+  // births give once laid, and `fieldSettle` becomes theirs as the past begins
+  fieldRedrawn: boolean
   // Where matter in orbit is placed at its age on the main thread (orbitKind in orbit_age.ts gave
   // ORBIT_PLACED), each of its newborn goes up so, by placeOrbit
   fieldOrbitPlaced: boolean
@@ -213,6 +217,18 @@ export const PAST_PROGRAM_FROM = 50_000_000
 // the card counts the steps from the first of them as a signed 32-bit word (2^31 steps of 24 000 particles
 // take it some three days)
 const ORBIT_SPREAD_MOST = 2 ** 31 - 1
+// The most steps a past run in passes takes (redrawStands in step_birth.ts): the card counts the steps from its
+// first as an unsigned 32-bit word. A longer one stays the past without the passes
+const REDRAW_STEPS_MOST = 2 ** 32 - 1
+// A paced past run in passes is sliced by the particles that move, not by those it holds: at a step of a pass
+// only those born in it whose cycle has not ended go their cycle (passShare), from none as the pass opens to
+// the share it keeps, of ever fewer left to draw, and the rest stand at the cost of their record's reading, which
+// PASS_SHARE_LEAST of a particle's step stands for. The share is read a stretch of the pass ahead, PASS_STRETCHES
+// to a pass, since it grows along one. Sliced by the particles held, the slices sized on a pass's first steps
+// ran on into its last at sixteen times their cost, and the page drew 11 to 19 frames a second in such a slice
+// (RTX, Spin 0.9, 11.12.2026)
+const PASS_SHARE_LEAST = 1 / 32
+const PASS_STRETCHES = 16
 const PAST_BUDGET_FIRST = 4_000_000
 const PAST_BUDGET_LEAST = 50_000
 const PAST_BUDGET_MOST = 64_000_000
@@ -323,6 +339,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         steps: past ? uniform('u_steps') : null,
         orbitFrom: uniform('u_orbitFrom'),
         orbitSpan: uniform('u_orbitSpan'),
+        redrawFrom: uniform('u_redrawFrom'),
+        redrawSpan: uniform('u_redrawSpan'),
+        redrawPasses: uniform('u_redrawPasses'),
         ride: uniform('u_ride'),
         equator: uniform('u_equator'),
         sheetU: uniform('u_sheetU'),
@@ -368,7 +387,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       // The steps a draw it was last told takes (u_steps), 0 before it is told: a program never told takes one
       stepsSent: 0,
       // The steps it was last told a past's births in orbit are spread over (u_orbitSpan), 0 on a frame's own
-      orbitSpanSent: 0
+      orbitSpanSent: 0,
+      // The steps of a pass it was last told (u_redrawSpan), 0 on a frame's own step and in a past with no passes
+      redrawSpanSent: 0
     }
   }
   type StepProgram = ReturnType<typeof stepProgramOf>
@@ -436,6 +457,12 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let pastLeft = 0
   let pastTick = 0
   let pastInput: FieldInput | null = null
+  // Where the past is the stream's state run in passes (redrawStands in step_birth.ts): a pass's steps and the
+  // passes, 0 in any other past
+  let redrawSpan = 0
+  let redrawPasses = 0
+  // and the share of its draws a pass keeps (streamKept), which a paced past sizes its slices by (passShare)
+  let redrawKept = 0
   // The newborn being placed before their past, a slice a paced frame (begin): `placeFrom` to `placeTo`, the
   // next to place, the frame that began it, the past they then go through, the work the last call spent, and
   // which laying of the fall's tables or the stream's nodes (fallLaid and swirlLaid, summed) their placing reads
@@ -447,6 +474,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let placeSettle = 0
   let placeSpent = 0
   let placeLaid = -1
+  // Whether the placing's newborn go up marked as waiting, for a past run in passes
+  let placeMarked = false
   // Whether the fall's tables or the stream's nodes of the placing are still being laid, a slice at a time
   let fallLaying = false
   // The newborn of the placing sent up to the card so far: up to here
@@ -663,21 +692,29 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const field = input.field
     const step = input.step
     const placed = input.fieldPlaced > 0
-    // Under Orbital Force the stream's state carries them (swirlCarries, the only past placed there)
+    // Under Orbital Force the stream's state carries them (streamKind, the only past placed there)
     const swirled = placed && step.orbitalStrength !== 0
+    // Where no meridian plane holds the card carries the stream's state in passes, and the main thread lays the
+    // far end's births alone, for the passes' numbers (prepareStream)
+    const redrawn = !placed && input.fieldRedrawn
+    const laid = placed || redrawn
     // The fall's tables or the stream's nodes, laid again where another scene has laid its own since this
     // placing began, and laid a slice of work at a time: no newborn is placed until they all are
     const fallBefore = fallSpent() + swirlSpent()
-    if (placed && ((at === from && !fallLaying) || fallLaid() + swirlLaid() !== placeLaid)) {
-      if (swirled) prepareSwirl(step, input.spawnRadius, input.speedVariance, 0)
+    if (laid && ((at === from && !fallLaying) || fallLaid() + swirlLaid() !== placeLaid)) {
+      if (redrawn) prepareStream(step, input.spawnRadius, input.speedVariance, 0)
+      else if (swirled) prepareSwirl(step, input.spawnRadius, input.speedVariance, 0)
       else prepareFall(step, input.spawnRadius, input.speedVariance, field, from, to, input.fieldPlaced, 0)
       placeLaid = fallLaid() + swirlLaid()
     }
-    fallLaying = placed && !(swirled ? laySwirl(work) : layFall(work))
+    fallLaying = laid && !(redrawn ? layStream(work) : swirled ? laySwirl(work) : layFall(work))
     if (fallLaying) {
       placeSpent += fallSpent() + swirlSpent() - fallBefore
       return at
     }
+    // The flight's newborn go up marked as waiting where the passes carry them (passesFor): each is born at the
+    // far end at its own step of a pass, wherever the scene made it
+    if (at === from) placeMarked = redrawn && passesFor(input, to - from) > 0
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
       const grown = new Float32Array(Math.ceil(floats * 1.5))
@@ -701,6 +738,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         staging[o + 1] = field.y[i]
         staging[o + 2] = field.z[i]
         staging[o + 3] = field.speedMultiplier[i]
+        // (a slot of the sheet or of orbit is born there at its own step, orbitWaits)
+        if (placeMarked && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.orbitShare > 0 && ownOrbit(i, step.orbitShare))) staging[o + 3] *= STREAM_WAITS
         bornSpeed(step, field, i, staging, o + 4)
         staging[o + 7] = field.alpha[i]
         staging[o + 8] = field.pulsePhase[i]
@@ -715,6 +754,16 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     }
     placeSpent += orbitSpent() - spentBefore + fallSpent() + swirlSpent() - fallBefore + (i - at) * (placed ? FALL_WORK : SEND_WORK)
     return i
+  }
+
+  // The passes of the stream's state for `newborn` newborn of `input` (streamPasses, the far end's births laid),
+  // no fewer than the past the field's other classes ask takes; 0 where the past is not run in passes: a far-end
+  // birth's cycle does not end, or the passes take more steps than a step's number counts
+  function passesFor (input: FieldInput, newborn: number) {
+    const span = streamSpan()
+    if (!(span > 0)) return 0
+    const passes = Math.max(streamPasses(newborn), Math.ceil(input.fieldSettle / span), 1)
+    return passes * span <= REDRAW_STEPS_MOST ? passes : 0
   }
 
   // Sends the newborn placed into `staging` up to the card, from `placeFrom` to `placeTo`, from where the last
@@ -850,7 +899,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // counted first, all `count` of it, since no step after it in the draw could read the field it left. The step
   // reads one buffer and the feedback writes the other, from the same place; nothing is drawn. Returns the
   // steps taken
-  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0) {
+  function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0, passFrom = 0, passSpan = 0, passes = 0) {
     const settings = input.step
     const target = active
     const seeded = Math.imul(input.fieldSeed | 0, 0x9e3779b1)
@@ -862,6 +911,16 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       target.orbitSpanSent = spread
     }
     if (spread > 0) gl.uniform1ui(target.uniforms.orbitFrom, (seeded + spreadFrom) >>> 0)
+    // A past run in passes: `passes` passes of `passSpan` steps from the one numbered `passFrom` on (redrawStands
+    // in step_birth.ts); a frame's own step and any other past run none
+    if (passSpan !== target.redrawSpanSent) {
+      gl.uniform1ui(target.uniforms.redrawSpan, passSpan)
+      target.redrawSpanSent = passSpan
+    }
+    if (passSpan > 0) {
+      gl.uniform1ui(target.uniforms.redrawFrom, (seeded + passFrom) >>> 0)
+      gl.uniform1ui(target.uniforms.redrawPasses, passes)
+    }
     // The field round the shape is counted only for a step that may claim some of it
     let taken = target.past ? steps : 1
     if (sendShape(settings.shape)) {
@@ -929,6 +988,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       placeInput = input
       placeSettle = input.fieldSettle
       fallLaying = false
+      placeMarked = false
       sentTo = placeFrom
       input.fieldBorn = Number.MAX_SAFE_INTEGER
     }
@@ -947,6 +1007,16 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     } else {
       newbornFrom = Math.min(newbornFrom, from)
       newbornFlight = input.step.speed
+    }
+    // The stream's state on the card: the past is its passes, which the newborn went up marked for (send), and
+    // the frame is told their steps
+    redrawSpan = 0
+    redrawPasses = 0
+    if (placeMarked) {
+      redrawSpan = Math.max(streamSpan(), 1)
+      redrawPasses = Math.max(passesFor(input, count - from), 1)
+      redrawKept = Math.min(Math.max(streamKept(), 0), 1)
+      input.fieldSettle = redrawSpan * redrawPasses
     }
     const steps = input.fieldSettle
     // With no past to run they are the field's at once, so a copy taken before any frame steps them (a film's
@@ -973,12 +1043,25 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     // holds
     const spread = Math.min(pastSteps, ORBIT_SPREAD_MOST)
     for (let done = 0; done < steps; draws++) {
-      const took = stepOnce(input, pastFrom, pastTo, pastTick + pastSteps - pastLeft, Math.min(steps - done, most), pastTick + pastSteps - spread, spread)
+      const stood = pastSteps - pastLeft
+      // A draw of a past run in passes ends with its pass: the past's program reads where a particle stands in
+      // its pass once a draw (redrawFirst in step_birth.ts)
+      const inPass = redrawSpan > 0 ? redrawSpan - stood % redrawSpan : Infinity
+      const took = stepOnce(input, pastFrom, pastTo, pastTick + stood, Math.min(steps - done, most, inPass), pastTick + pastSteps - spread, spread, pastTick, redrawSpan, redrawPasses)
       pastLeft -= took
       done += took
     }
     if (pastLeft === 0) held = pastTo
     return draws
+  }
+
+  // The share of a past's particles that go their cycle `ahead` steps on from its step `stood`, in a past run in
+  // passes: those still to draw as the pass opened, (1 - kept) of them a pass, that were born by then and whose
+  // cycle has not ended, which comes to the share a pass keeps; PASS_SHARE_LEAST at least
+  function passShare (stood: number, ahead: number) {
+    const pass = Math.floor(stood / redrawSpan)
+    const at = Math.min(stood % redrawSpan + ahead, redrawSpan)
+    return Math.max(Math.pow(1 - redrawKept, pass) * Math.min(at / redrawSpan, redrawKept), PASS_SHARE_LEAST)
   }
 
   // Whether a paced past may hand the card its next slice: it holds fewer than two, or is done with the older.
@@ -1036,13 +1119,17 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       const mapped = gasMapped(input.step)
       if (!mapped && particles * pastLeft > PAST_PROGRAM_FROM) startPast()
       const own = mapped ? null : pastProgramReady()
-      const most = own ? Math.max(Math.floor(PAST_DRAW_MOST / particles), 1) : 1
-      const room = paced ? Math.floor(budget / (particles + PAST_DRAW / most)) : pastLeft
+      // A past run in passes is taken a stretch of a pass at a time, weighed by the particles that move in it
+      const stood = pastSteps - pastLeft
+      const stretch = redrawSpan > 0 ? Math.min(Math.ceil(redrawSpan / PASS_STRETCHES), redrawSpan - stood % redrawSpan) : pastLeft
+      const moving = redrawSpan > 0 ? particles * passShare(stood, stretch) : particles
+      const most = own ? Math.max(Math.floor(PAST_DRAW_MOST / moving), 1) : 1
+      const room = paced ? Math.floor(budget / (moving + PAST_DRAW / most)) : pastLeft
       if (room <= 0 && carried) break
-      const steps = Math.min(pastLeft, Math.max(room, 1))
+      const steps = Math.min(pastLeft, Math.max(room, 1), stretch)
       const draws = carry(input, steps, own ?? frameStep, most)
       carried = true
-      if (paced) budget -= steps * particles + draws * PAST_DRAW
+      if (paced) budget -= steps * moving + draws * PAST_DRAW
     }
     if (pastLeft === 0) pastInput = null
     if (paced && carried) {
@@ -1287,7 +1374,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // The steps of the past still to run, and in all: while newborn are being placed, those their past will take
   // (one at least) and a step for each newborn still to place, so a placing of seconds (the stream's state,
   // newborn_swirl.ts) is seen going down
-  const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt : 0
-  const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom : 0
+  // and, while the far end's births are laid for a past run in passes, a step for each still to lay (streamToLay)
+  const laying = () => placeInput !== null && placeInput.fieldRedrawn && fallLaying
+  const past = () => pastLeft > 0 ? pastLeft : placing ? Math.max(placeSettle, 1) + placeTo - placeAt + (laying() ? streamToLay() : 0) : 0
+  const pastSpan = () => pastLeft > 0 ? pastSteps : placing ? Math.max(placeSettle, 1) + placeTo - placeFrom + (laying() ? SWIRL_NODES : 0) : 0
   return { settle, past, pastSpan, placeSpent: () => placeSpent, preparePast: startPast, step, lightRing, ringKept, count: () => held, bindStrokes, bindSecondStrokes, save, load, drop, read, dispose }
 }

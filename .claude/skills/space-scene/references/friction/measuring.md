@@ -2,6 +2,33 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### Thirteen page timings, each waiting its own turn (2026-12-11)
+- Wanted / got: E22's past timed in seven scenes on the change's build and five on master's, `measure.mjs --born`
+  a run each; each waited 1 to 19 minutes for the machine's turn behind other agents' checks, and the batch
+  with its bench outlasted the two hours a background command is given.
+- Missing: `measure.mjs` taking several `--set` scenes and builds in one turn, a page loaded for each in turn, as
+  `bench.mjs passes` takes several builds.
+- Where: `scripts/measure.mjs` (the habit, in its header: the scenes of a ledger's rows in as few runs as tell
+  them apart, the slowest last).
+
+### A slice of the past that held the card, read off the fewest frames a second (2026-12-11)
+- Wanted / got: E22's past in passes on the page, judged by `--born`'s longest task, none of 50 ms; the page drew
+  11 to 19 frames a second in some slices, which only the line's lowest count said, and not where in the past.
+- Cause: a paced past sized its slices by the particles it held, and a pass's steps cost from nothing to their
+  whole along it.
+- Missing: `--born` naming the longest gap between two frames and the steps of the past left when it fell, so a
+  slice the card was held by is found without a scratch build.
+- Where: `scripts/measure.mjs` (the habit, in its header), `carryPast` and `passShare` in
+  `src/lib/field_feedback.ts`.
+
+### The lab's lines before a change, queued while the step's text waited (2026-12-11)
+- Wanted / got: `lab.mjs step` on master's text before E22's change to the step, run in the task's worktree; two
+  of four runs waited 25 minutes behind another agent's `measure.mjs`, the step's text untouched meanwhile, and
+  were given up.
+- Missing: `lab.mjs step --at <commit>`, the step's source of another commit bundled beside this checkout's, so
+  the lines before and after come from one run in the queue.
+- Where: `scripts/lab.mjs`, `scripts/step_pair.mjs` (the habit, in its header).
+
 ### A change's rows put into a ledger that stood at its bound (2026-12-11)
 - Wanted / got: the step's numbers before and after into `docs/frame_cost.md`; it stood at 38.4 KB of the 40 `pnpm lint`
   allows, another change landed 0.7 KB meanwhile, and the rows took five rounds of cutting other rows to fit.

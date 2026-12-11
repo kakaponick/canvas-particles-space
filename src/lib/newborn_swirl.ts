@@ -4,7 +4,10 @@
 // at the far end and falls nearly as the last did, so a field carried on the card from its first births stays in
 // step with itself for thousands of falls before it reads as the stream. The field whose past is whole is the
 // stream's stationary state, and that has a closed form: each newborn goes up in it, worked out here on the main
-// thread, and the card runs none of its past.
+// thread, and the card runs none of its past. Where the spin's axis or the swirl's is off the line of flight no
+// meridian plane holds: there the card runs the past in passes that leave the same state, and this module lays
+// the far end's births alone, in three dimensions, for the passes' numbers ("In three dimensions", below;
+// streamKind says which).
 //
 // The law: the step's (stepSpace, kickOver, pullAt, wellPull, ownClock). By its own clock a body's speed goes
 // as dv / dtau = -a v + b (F + rate (w - v)), F the pull with relativity's term, w the stream's speed round the
@@ -91,9 +94,9 @@ const RING_SAMPLES = 32
 
 // The law's numbers, in place (a number handed to a function or returned by one the engine does not fold into
 // its caller is a box made at each call: docs/render.md, "The per-frame path allocates nothing")
-const LAW_NUMBERS = 30
+const LAW_NUMBERS = 39
 const law = new Float64Array(LAW_NUMBERS)
-// The same, worked out for a frame's question (swirlCarries), which leaves a placing under way alone
+// The same, worked out for a frame's question (streamKind), which leaves a placing under way alone
 const asked = new Float64Array(LAW_NUMBERS)
 const K = 0 // the pull is K r^-n
 const N = 1
@@ -125,6 +128,18 @@ const DRAG = 26 // Frame Drag
 const DRAG_FALLOFF = 27
 const HEAVY = 28 // the hole's shadow, the measure of its mass
 const RINGS = 29 // 1 where rings of the swirl's plane hold matter (ringsOf), every circle (HELD) or some
+// In three dimensions (carrySpace): the swirl's unit axis and the spin's in the scene's axes (the step's swirl and
+// spinFirst), the spin's chi whatever its axis (0 where it turns nothing), the share of a pass's draws the stream
+// keeps (layStream), and 1 where a far-end birth's cycle did not end
+const SWIRL_X = 30
+const SWIRL_Y = 31
+const SWIRL_Z = 32
+const SPIN_X = 33
+const SPIN_Y = 34
+const SPIN_ALONG = 35
+const SPUN = 36
+const KEPT = 37
+const UNENDING = 38
 
 // The body carried, in the hole's meridian plane: its distance from the swirl's axis and height along it from
 // the hole, its speeds along them, its angular momentum about the axis (the way the axis turns), its angle
@@ -233,6 +248,17 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   const plain = spin === 0 || (step.relativity === 0 && step.frameDrag === 0)
   into[HELD] = inertia >= 1 && step.relativity === 0 && step.swirlSpeed === 1 && plain ? 1 : 0
   into[RINGS] = 0
+  // The axes as they stand in the scene (stepSpace's swirl and spinFirst), for a body carried in three dimensions
+  into[SWIRL_X] = step.swirlX
+  into[SWIRL_Y] = step.swirlY
+  into[SWIRL_Z] = step.swirlZ
+  const spun = Math.sqrt(step.spinRight * step.spinRight + step.spinUp * step.spinUp + step.spinToward * step.spinToward)
+  into[SPUN] = step.gravityStrength > 0 && into[LIGHT] > 0 ? spun : 0
+  into[SPIN_X] = spun > 0 ? step.spinRight / spun : 0
+  into[SPIN_Y] = spun > 0 ? -step.spinUp / spun : 0
+  into[SPIN_ALONG] = spun > 0 ? -step.spinToward / spun : 0
+  into[KEPT] = 0
+  into[UNENDING] = 0
 }
 
 // Frame Drag's share at `away` from the hole (dragAt of step_kerr.ts)
@@ -368,29 +394,40 @@ function onRing (k: number) {
 const ACROSS_LEAST = 1e-12
 const along = (x: number, y: number, z: number) => Math.abs(x) <= ACROSS_LEAST * Math.abs(z) && Math.abs(y) <= ACROSS_LEAST * Math.abs(z)
 
+// How the newborn's past is carried under Orbital Force with no flight (streamKind): not as the stream's state;
+// placed in it on the main thread, in the hole's meridian plane; or run on the card in passes that leave it
+export const STREAM_NONE = 0
+export const STREAM_PLACED = 1
+export const STREAM_REDRAWN = 2
+
 /**
- * Whether the stream's state is placed here: the flight's matter with no flight (Base Speed 0) under Orbital
- * Force round one hole that pulls, the swirl's axis the line of flight and a spin's axis too, no Expansion, none
- * in a shape, no gas (matter in orbit under Collisions or Pressure, whose push the step gives the flight's matter
- * too), the field within Gravity Reach, the birth disc clear of the capture radius, a capture outside the radius
- * whose lapse is 0 (round a spin its horizon), and the balance on the swirl's circles nowhere nothing but where every circle holds (ringsOf).
+ * How the stream's state carries the newborn's past here: the flight's matter with no flight (Base Speed 0) under
+ * Orbital Force round one hole that pulls, no Expansion, none in a shape, no gas (matter in orbit under Collisions
+ * or Pressure, whose push the step gives the flight's matter too), the field within Gravity Reach, the birth disc
+ * clear of the capture radius, a capture outside the radius whose lapse is 0 (round a spin its horizon). With the
+ * swirl's axis the line of flight and a spin's axis too it is placed on the main thread (STREAM_PLACED), where the
+ * balance on the swirl's circles is nowhere nothing but where every circle holds (ringsOf); with either axis off
+ * that line the card runs it in passes (STREAM_REDRAWN; prepareStream says whether every cycle ends there).
+ * Elsewhere STREAM_NONE.
  */
-export function swirlCarries (step: StepSettings, spawn: SpawnSettings) {
-  if (step.orbitalStrength === 0 || step.speed !== 0 || !(step.gravityStrength > 0)) return false
+export function streamKind (step: StepSettings, spawn: SpawnSettings) {
+  if (step.orbitalStrength === 0 || step.speed !== 0 || !(step.gravityStrength > 0)) return STREAM_NONE
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return false
-  if (!(step.inertia >= 0) || step.expansion !== 0 || step.companionRadius > 0 || step.shape.held > 0) return false
-  if (!along(step.spinRight, step.spinUp, step.spinToward) || step.swirlZ === 0 || !along(step.swirlX, step.swirlY, step.swirlZ)) return false
-  if ((step.gasCollisions > 0 || step.gasPressure > 0) && step.orbitShare > 0) return false
+  if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return STREAM_NONE
+  if (!(step.inertia >= 0) || step.expansion !== 0 || step.companionRadius > 0 || step.shape.held > 0) return STREAM_NONE
+  if ((step.gasCollisions > 0 || step.gasPressure > 0) && step.orbitShare > 0) return STREAM_NONE
+  const plane = along(step.spinRight, step.spinUp, step.spinToward) && step.swirlZ !== 0 && along(step.swirlX, step.swirlY, step.swirlZ)
   setLaw(asked, step, spawn.radius, spawn.speedVariance)
   // (round a spin its horizon, inside which Kerr's clock has no meaning)
-  const horizon = asked[HORIZON] * (asked[SPIN] > 0 ? horizonRadius(asked[SPIN]) : 1)
-  if (!(asked[CAPTURE] > horizon * (1 + 1e-6)) || !(asked[EDGE_SQ] < asked[REACH] * asked[REACH])) return false
+  const spin = plane ? asked[SPIN] : asked[SPUN]
+  const horizon = asked[HORIZON] * (spin > 0 ? horizonRadius(spin) : 1)
+  if (!(asked[CAPTURE] > horizon * (1 + 1e-6)) || !(asked[EDGE_SQ] < asked[REACH] * asked[REACH])) return STREAM_NONE
   const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
   const deep = step.farZ - step.holeWorldZ
-  if (!(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep > asked[CAPTURE] * asked[CAPTURE])) return false
-  return ringsOf(asked) !== RINGS_UNPLACED
+  if (!(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep > asked[CAPTURE] * asked[CAPTURE])) return STREAM_NONE
+  if (!plane) return STREAM_REDRAWN
+  return ringsOf(asked) !== RINGS_UNPLACED ? STREAM_PLACED : STREAM_NONE
 }
 
 // The push and the rate on a body `r` from the axis and `h` along it from the hole, moving at `vr` and `vh`
@@ -711,7 +748,7 @@ const atFarEnd = (x: number, y: number) => standAt(x, y, law[FAR], 0, 0, 0)
 
 /**
  * Readies the stream's state for `step`, the frame's numbers, with a birth disc of `disc` scene units and Speed
- * Variance `variance` (swirlCarries first): lays the far end's births for `work` of the law's evaluations
+ * Variance `variance` (where streamKind gave STREAM_PLACED): lays the far end's births for `work` of the law's evaluations
  * (laySwirl), all of them where none is given. Whether all are laid.
  */
 export function prepareSwirl (step: StepSettings, disc: number, variance: number, work = Infinity) {
@@ -938,4 +975,442 @@ export function swirlFate (x: number, y: number, out: Float64Array) {
   out[3] = 0
   out[7] = body[T]
   return how === CIRCLED
+}
+
+// ---- In three dimensions: the far end's births where no meridian plane holds ----
+//
+// Round a spin whose axis is not the swirl's, or a swirl whose axis is not the line of flight (the scene's
+// default Spin Tilt and Swirl Follows Spin give both), the pull, the stream and the spin turn about no one axis:
+// a body that circles takes pieces of its turn where the meridian plane's law took pieces of its distance, and
+// a field placed so would hold the page for minutes (1 to 17 ms a newborn). There the card carries the past
+// itself, in passes that leave the same state (redrawStands in step_birth.ts): in a pass each newborn still to
+// draw is born at the far end at a step of the pass drawn evenly and falls until the pass ends, a birth and an
+// age drawn evenly; one whose cycle ends first is drawn again in the next pass, and one still going stands from
+// then on. The main thread lays the far end's births alone, SWIRL_NODES of them evenly over the birth disc, each
+// carried by the law in the scene's three axes until its cycle ends (carrySpace), for the two numbers the
+// passes take: a pass's steps, MARGIN over the longest cycle (streamSpan), and the share of its draws a pass
+// keeps, the mean cycle over that span (streamKept), which gives the passes that leave no newborn undrawn
+// (streamPasses).
+//
+// The law is the one above with no axis taken out: dv / ds = -g v + b P by the exponential midpoint, P the pull
+// (Kerr's with the body's constants where it stands, or Newton's with relativity's term) and the stream's rate
+// times its speed round the swirl's axis, the hole's turn of the place and the speed kept about the spin's axis,
+// the clocks as there. A piece is held to FINE of the time the body takes to cross its distance from the hole,
+// which on a circle is that share of a radian: 80 to 4 200 pieces a birth, 0.1 to 6 ms.
+// Checked (scripts/laws/birth.mjs, "carried in three dimensions"): a far-end birth's cycle against the step's
+// model, within 0.5% in fourteen scenes; at Relativity 0 round a spin of 0.9 tilted 60, where circles nearly
+// hold and a cycle is 6 000 steps, one birth in three 8% long and within 0.1% at a quarter of the pieces. The
+// passes take the cycles' longest with MARGIN over it and their mean, so that precision is enough for them.
+
+// The most pieces a far-end birth is carried in three dimensions: one still going then is taken as held for good
+// (a ring that holds matter, turned by the spin: Frame Drag 3 at Far Clock 0), where the stream's state is no
+// renewal's and the past stays the one without Orbital Force (E22). A cycle of 16 scenes took 4 200 at most
+// (11.12.2026: Relativity 0 round a spin of 0.9 tilted 60, 6 000 steps); the bound costs some 0.2 s, once
+const SPACE_PIECES_MOST = 2 ** 18
+// The work a piece costs in three dimensions, in the law's evaluations (PIECE_WORK): two pushes, each Kerr's
+// constants, pull and turn, and two paces, each Kerr's constants and clock, some 1 microsecond in all where a
+// piece of the meridian plane takes a third of one
+const SPACE_PIECE_WORK = 12
+// The chance that some newborn of the field is still undrawn when the last pass ends (streamPasses): it then
+// goes up at its birth, as the last of SWIRL_TRIES draws does. A cut for the page's wait, taken on 11.12.2026
+// under the operator's standing word (09.12.2026). It leaves out the draws past the last pass: in one field of a
+// hundred, at any setting, one newborn stands at its birth where the state would have it along its cycle. No
+// draw left out takes passes without end; a tenth of this chance takes three passes more, a sixth of the past
+const REDRAW_LEFT = 0.01
+// A carry that stopped for its budget of work, to go on from where it stands
+const PAUSED = 3
+// The angle between two births of the far end laid evenly over the disc (a sunflower's)
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+// The body carried in three dimensions: its place from the hole and the speed it keeps, along the scene's axes,
+// and the far camera's time since its birth, frames (T)
+const free = new Float64Array(7)
+const PX = 0
+const PY = 1
+const PZ = 2
+const UX = 3
+const UY = 4
+const UZ = 5
+// What moves its speed where it stands (pushSpace): the push along the scene's axes, the pull and the stream's
+// rate times its speed, the rate the stream draws at (RATE), s's pace against its own clock (SPACE), and the
+// hole's turn of its place about the spin's axis, radians a unit of s (TURN)
+const force = new Float64Array(6)
+const TURN = 5
+// The law solved over a span (solvedSpace): the move, then the speed at its end; and the push's change (carrySpace)
+const stepped = new Float64Array(6)
+const changed = new Float64Array(3)
+// The pieces the birth being carried has taken, and whether one stands part carried (layStream)
+let piecesTaken = 0
+let nodeOpen = false
+
+// The push and the rate on a body at (x, y, z) from the hole keeping (ux, uy, uz), within Gravity Reach (pushAt
+// in three dimensions: stepSpace's force, closeForce and swirlAim, the last two counted in s)
+function pushSpace (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
+  force[0] = 0
+  force[1] = 0
+  force[2] = 0
+  force[RATE] = 0
+  force[SPACE] = 1
+  force[TURN] = 0
+  const distSq = x * x + y * y + z * z
+  if (!(distSq < law[REACH] * law[REACH])) return
+  const away = Math.sqrt(Math.max(distSq, 1))
+  const circling = law[K] * Math.pow(away, -law[N]) / away
+  let pace = 1
+  if (law[SPUN] > 0) {
+    const rs = law[HORIZON]
+    const light = law[LIGHT]
+    const ax = law[SPIN_X]
+    const ay = law[SPIN_Y]
+    const az = law[SPIN_ALONG]
+    kerrHeld(x / rs, y / rs, z / rs, ux / light, uy / light, uz / light, ax, ay, az, law[SPUN], held)
+    kerrPull(x / rs, y / rs, z / rs, ax, ay, az, law[SPUN], held, shares)
+    const drag = dragAt(law, away)
+    const share = 1 + law[RELATIVITY] * shares[0] + (law[INERTIA] > 0 ? drag * (1 + law[DRAG_FALLOFF] / 3) : 0) * shares[1]
+    const along = away * law[RELATIVITY] * shares[2]
+    force[0] = -(x * share + ax * along) * circling
+    force[1] = -(y * share + ay * along) * circling
+    force[2] = -(z * share + az * along) * circling
+    const lean = 0.5 * law[SPUN] * rs * (x * ax + y * ay + z * az) / (away * away)
+    pace = 1 + law[RELATIVITY] * lean * lean
+    kerrTurn(x / rs, y / rs, z / rs, ax, ay, az, law[SPUN], held, turnOf)
+    force[TURN] = (drag * turnOf[0] + law[RELATIVITY] * turnOf[1]) * (light / rs)
+  } else {
+    let well = 1
+    if (law[RELATIVITY] > 0 && law[LIGHT] > 0 && law[INERTIA] > 0) {
+      const cx = y * uz - z * uy
+      const cy = z * ux - x * uz
+      const cz = x * uy - y * ux
+      well = 1 + 3 * law[RELATIVITY] * (cx * cx + cy * cy + cz * cz) / Math.max(law[LIGHT] * law[LIGHT] * away * away, 1e-6)
+    }
+    const pull = circling * well
+    force[0] = -x * pull
+    force[1] = -y * pull
+    force[2] = -z * pull
+  }
+  // The stream's rate times its speed, round the swirl's axis at Swirl Speed of the circular rate (streamOf)
+  const aim = law[SCALE] * law[SWIRL] * circling * pace
+  force[0] += (law[SWIRL_Y] * z - law[SWIRL_Z] * y) * aim
+  force[1] += (law[SWIRL_Z] * x - law[SWIRL_X] * z) * aim
+  force[2] += (law[SWIRL_X] * y - law[SWIRL_Y] * x) * aim
+  force[RATE] = Math.abs(law[SCALE]) * Math.sqrt(circling) * pace
+  force[SPACE] = pace
+}
+
+// The pace of its clock against the far camera's, Far Clock's share of it (paceAt in three dimensions)
+function paceSpace (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
+  if (law[CLOCK] <= 0) return 1
+  const light = law[LIGHT]
+  const speedSq = ux * ux + uy * uy + uz * uz
+  const distSq = x * x + y * y + z * z
+  if (!(distSq < law[REACH] * law[REACH])) {
+    return light > 0 ? 1 + (1 / Math.sqrt(1 + speedSq / (light * light)) - 1) * law[CLOCK] : 1
+  }
+  if (law[SPUN] > 0) {
+    const rs = law[HORIZON]
+    const ax = law[SPIN_X]
+    const ay = law[SPIN_Y]
+    const az = law[SPIN_ALONG]
+    kerrHeld(x / rs, y / rs, z / rs, ux / light, uy / light, uz / light, ax, ay, az, law[SPUN], held)
+    kerrClock(x / rs, y / rs, z / rs, ax, ay, az, law[SPUN], held, clockOf)
+    return 1 + (clockOf[0] - 1) * law[CLOCK]
+  }
+  const away = Math.max(Math.sqrt(Math.max(distSq, 1)), law[CAPTURE])
+  const lapse = Math.max(1 - law[HORIZON] / away, 0)
+  let along = 0
+  let aroundSq = 0
+  if (light > 0) {
+    along = (ux * x + uy * y + uz * z) / (light * away)
+    aroundSq = Math.max(speedSq / (light * light) - along * along, 0)
+  }
+  const own = lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
+  return 1 + (own - 1) * law[CLOCK]
+}
+
+// The law over `span` of s from the body's speed with the push and rate in `force` held (solved in three
+// dimensions), into `stepped`; with `changing`, `force` is the push halfway and `changed` its change
+function solvedSpace (span: number, changing = false) {
+  const g = law[A] + law[B] * force[RATE]
+  const gs = g * span
+  const keep = Math.exp(-gs)
+  const gained = gs < 1e-3 ? span * (1 - gs * (0.5 - gs / 6)) : (1 - keep) / g
+  const lag = gs < 1e-3 ? span * span * (0.5 - gs * (1 / 6 - gs / 24)) : (span - gained) / g
+  const b = law[B]
+  const late = !changing ? 0 : b * (gs < 1e-3 ? span * span * gs * (1 / 12 - gs / 24) : lag - 0.5 * span * gained)
+  for (let c = 0; c < 3; c++) {
+    stepped[c] = free[UX + c] * gained + b * force[c] * lag
+    stepped[3 + c] = free[UX + c] * keep + b * force[c] * gained + (changing ? changed[c] * late : 0)
+  }
+}
+
+// At Inertia 0 the speed the pull and the stream give a body at (x, y, z), into the body (paced in three
+// dimensions)
+function pacedSpace (x: number, y: number, z: number) {
+  for (let round = 0; round < (law[SPUN] > 0 ? 2 : 1); round++) {
+    if (round === 0) pushSpace(x, y, z, 0, 0, 0)
+    else pushSpace(x, y, z, free[UX], free[UY], free[UZ])
+    const share = 1 / (1 + force[RATE])
+    free[UX] = force[0] * share
+    free[UY] = force[1] * share
+    free[UZ] = force[2] * share
+  }
+}
+
+// How far along the move from (x, y, z) by (mx, my, mz) it first comes within the capture radius, or -1
+// (horizonMet)
+function metSpace (x: number, y: number, z: number, mx: number, my: number, mz: number) {
+  const capture = law[CAPTURE]
+  const moveSq = mx * mx + my * my + mz * mz
+  const line = moveSq > 0 ? -(x * mx + y * my + z * mz) / moveSq : 0
+  const along = Math.min(Math.max(line, 0), 1)
+  const nx = x + mx * along
+  const ny = y + my * along
+  const nz = z + mz * along
+  if (nx * nx + ny * ny + nz * nz >= capture * capture) return -1
+  const px = x + mx * line
+  const py = y + my * line
+  const pz = z + mz * line
+  return moveSq > 0 ? Math.max(line - Math.sqrt(Math.max(capture * capture - (px * px + py * py + pz * pz), 0) / moveSq), 0) : 0
+}
+
+// Turns the three numbers of the body from `o` on about the spin's axis by `angle` (turnAbout)
+function turnFree (o: number, angle: number) {
+  const ax = law[SPIN_X]
+  const ay = law[SPIN_Y]
+  const az = law[SPIN_ALONG]
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const vx = free[o]
+  const vy = free[o + 1]
+  const vz = free[o + 2]
+  const along = (ax * vx + ay * vy + az * vz) * (1 - c)
+  free[o] = vx * c + (ay * vz - az * vy) * s + ax * along
+  free[o + 1] = vy * c + (az * vx - ax * vz) * s + ay * along
+  free[o + 2] = vz * c + (ax * vy - ay * vx) * s + az * along
+}
+
+/**
+ * Carries the body in `free` on by the law in three dimensions until the far camera's time since its birth is
+ * `until` frames, for `work` of the law's evaluations at most: RAN, ENDED where a horizon takes it or it leaves
+ * the field (free[T] the time it did, to a piece), PAUSED where the work ran out, or CIRCLED once it has taken
+ * SPACE_PIECES_MOST pieces.
+ */
+function carrySpace (until: number, work = Infinity) {
+  const damped = law[INERTIA] <= 0
+  const before = spent
+  while (free[T] < until) {
+    if (piecesTaken >= SPACE_PIECES_MOST) return CIRCLED
+    if (spent - before >= work) return PAUSED
+    piecesTaken++
+    spent += SPACE_PIECE_WORK
+    const x = free[PX]
+    const y = free[PY]
+    const z = free[PZ]
+    if (damped) pacedSpace(x, y, z)
+    else pushSpace(x, y, z, free[UX], free[UY], free[UZ])
+    const ux = free[UX]
+    const uy = free[UY]
+    const uz = free[UZ]
+    const away = Math.sqrt(Math.max(x * x + y * y + z * z, 1))
+    // The fastest it goes over the piece (carry), and the hole's turn of its place besides
+    const speed = Math.sqrt(ux * ux + uy * uy + uz * uz)
+    const pushed = Math.sqrt(force[0] * force[0] + force[1] * force[1] + force[2] * force[2])
+    const draw = law[A] + law[B] * force[RATE]
+    const freely = Math.sqrt(pushed * away)
+    const own = damped ? speed : Math.max(speed, draw > 0 ? Math.min(freely, law[B] * pushed / draw) : freely)
+    const fast = Math.max(own, Math.abs(force[TURN]) * away)
+    let bound = fast > 0 ? away / fast : Infinity
+    const back = Math.sqrt(pushed / away)
+    if (back > 0 && !damped) bound = Math.min(bound, Math.max(back, draw) / (back * back))
+    const sPace = force[SPACE]
+    const start = paceSpace(x, y, z, ux, uy, uz)
+    const left = until - free[T]
+    const span = bound < Infinity && start > 0 ? Math.min(left, fineness * FINE * bound * sPace / start) : left
+    if (!(span < Infinity)) return RAN
+    let lived = 0
+    if (damped) {
+      const half = 0.5 * span * start / sPace
+      const hx = x + ux * half
+      const hy = y + uy * half
+      const hz = z + uz * half
+      const mine = span * paceSpace(hx, hy, hz, ux, uy, uz)
+      pacedSpace(hx, hy, hz)
+      lived = mine / force[SPACE]
+      stepped[0] = free[UX] * lived
+      stepped[1] = free[UY] * lived
+      stepped[2] = free[UZ] * lived
+    } else {
+      solvedSpace(0.5 * span * start / sPace)
+      const hx = x + stepped[0]
+      const hy = y + stepped[1]
+      const hz = z + stepped[2]
+      const mine = span * paceSpace(hx, hy, hz, stepped[3], stepped[4], stepped[5])
+      changed[0] = force[0]
+      changed[1] = force[1]
+      changed[2] = force[2]
+      pushSpace(hx, hy, hz, stepped[3], stepped[4], stepped[5])
+      lived = mine / force[SPACE]
+      const halfway = 0.5 * lived
+      changed[0] = (force[0] - changed[0]) / halfway
+      changed[1] = (force[1] - changed[1]) / halfway
+      changed[2] = (force[2] - changed[2]) / halfway
+      solvedSpace(lived, true)
+      free[UX] = stepped[3]
+      free[UY] = stepped[4]
+      free[UZ] = stepped[5]
+    }
+    const met = metSpace(x, y, z, stepped[0], stepped[1], stepped[2])
+    if (met >= 0) {
+      free[T] += met * span
+      return ENDED
+    }
+    free[PX] = x + stepped[0]
+    free[PY] = y + stepped[1]
+    free[PZ] = z + stepped[2]
+    const out = leftSpace(x, y, z, damped)
+    if (out >= 0) {
+      free[T] += out * span
+      return ENDED
+    }
+    // The hole turns the place and the speed kept about its axis, by the turn halfway
+    const angle = force[TURN] * lived
+    if (angle !== 0) {
+      turnFree(PX, angle)
+      if (!damped) turnFree(UX, angle)
+    }
+    free[T] += span
+  }
+  return RAN
+}
+
+// How far along the move from (x, y, z) to where the body stands it has left the field, or -1 (leaving in three
+// dimensions): past the camera's plane, past the far end going away, or past the column's farthest place going
+// away (stepSpace, leftAside), going at the speed it keeps at the move's end; what keeps none (`damped`) goes
+// away from nothing
+function leftSpace (x: number, y: number, z: number, damped: boolean) {
+  const mx = free[PX] - x
+  const my = free[PY] - y
+  const mz = free[PZ] - z
+  const deep = law[HOLE_Z] + free[PZ]
+  if (deep <= 0) return mz < 0 ? Math.min(Math.max((law[HOLE_Z] + z) / -mz, 0), 1) : 1
+  if (damped) return -1
+  if (deep > law[FAR] && free[UZ] > 0) return mz > 0 ? Math.min(Math.max((law[FAR] - law[HOLE_Z] - z) / mz, 0), 1) : 1
+  const outward = free[PX] * free[UX] + free[PY] * free[UY] + free[PZ] * free[UZ]
+  if (free[PX] * free[PX] + free[PY] * free[PY] + free[PZ] * free[PZ] > law[EDGE_SQ] && outward > 0) {
+    // Where the move crosses the sphere: a t^2 + b t + c = 0 from inside
+    const a = mx * mx + my * my + mz * mz
+    const b = 2 * (x * mx + y * my + z * mz)
+    const c = x * x + y * y + z * z - law[EDGE_SQ]
+    if (c >= 0 || !(a > 0)) return 0
+    return Math.min(Math.max((-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a), 0), 1)
+  }
+  return -1
+}
+
+// Stands the body at the far end at (x, y) of the scene, at rest, newly born, in three dimensions
+function standSpace (x: number, y: number) {
+  free[PX] = x - law[HOLE_X]
+  free[PY] = y - law[HOLE_Y]
+  free[PZ] = law[FAR] - law[HOLE_Z]
+  free[UX] = 0
+  free[UY] = 0
+  free[UZ] = 0
+  free[T] = 0
+  piecesTaken = 0
+}
+
+/**
+ * Readies the passes of the stream's state for `step`, the frame's numbers, with a birth disc of `disc` scene
+ * units and Speed Variance `variance` (streamKind gave STREAM_REDRAWN): lays the far end's births in three
+ * dimensions for `work` of the law's evaluations (layStream), all of them where none is given. Whether all are
+ * laid.
+ */
+export function prepareStream (step: StepSettings, disc: number, variance: number, work = Infinity) {
+  laid++
+  setLaw(law, step, disc, variance)
+  nodesLaid = 0
+  nodeOpen = false
+  return layStream(work)
+}
+
+/**
+ * Lays the far end's births in three dimensions for `work` of the law's evaluations at most, from where the last
+ * call stopped, a birth part carried too: each one's cycle in steps. Whether all are, and with them a pass's
+ * steps (streamSpan) and the share of its draws it keeps (streamKept), or that a birth's cycle did not end
+ * (streamSpan 0).
+ */
+export function layStream (work = Infinity) {
+  const before = spent
+  while (nodesLaid < SWIRL_NODES && law[UNENDING] === 0) {
+    if (!nodeOpen) {
+      // Evenly over the birth disc by area: node j the square root of its share out, a golden angle on
+      const r = law[DISC] * Math.sqrt((nodesLaid + 0.5) / SWIRL_NODES)
+      standSpace(Math.cos(nodesLaid * GOLDEN_ANGLE) * r, Math.sin(nodesLaid * GOLDEN_ANGLE) * r)
+      nodeOpen = true
+    }
+    const how = carrySpace(Infinity, work - (spent - before))
+    if (how === PAUSED) return false
+    nodeOpen = false
+    if (how !== ENDED) {
+      law[UNENDING] = 1
+      break
+    }
+    nodeCycle[nodesLaid] = Math.floor(free[T] / SETTLE_SCALE) + 1
+    nodesLaid++
+  }
+  law[LONGEST] = 0
+  law[KEPT] = 0
+  if (law[UNENDING] > 0) return true
+  let longest = 1
+  let sum = 0
+  for (let j = 0; j < SWIRL_NODES; j++) {
+    longest = Math.max(longest, nodeCycle[j])
+    sum += nodeCycle[j]
+  }
+  law[LONGEST] = Math.ceil(MARGIN * longest)
+  // A birth of cycle c is kept where the steps it has fallen by the pass's end, drawn evenly up to the span,
+  // are fewer than c
+  law[KEPT] = Math.min(sum / SWIRL_NODES / law[LONGEST], 1)
+  return true
+}
+
+/** The far end's births still to lay (prepareStream, layStream). */
+export const streamToLay = () => law[UNENDING] > 0 ? 0 : SWIRL_NODES - nodesLaid
+/** The steps of a pass of the stream's state, once the far end's births are laid (layStream); 0 where one's cycle did not end. */
+export const streamSpan = () => law[UNENDING] > 0 ? 0 : law[LONGEST]
+/** The share of its draws a pass keeps (layStream). */
+export const streamKept = () => law[KEPT]
+
+/**
+ * The passes that leave none of `count` newborn undrawn (layStream first): each keeps the share streamKept of
+ * what it draws, so after k of them a newborn is still undrawn with chance (1 - kept)^k, and the chance that any
+ * of the field is falls below REDRAW_LEFT.
+ */
+export function streamPasses (count: number) {
+  const kept = law[KEPT]
+  if (!(kept > 0) || !(count > 0)) return 0
+  if (kept >= 1) return 1
+  return Math.max(Math.ceil(Math.log(count / REDRAW_LEFT) / -Math.log(1 - kept)), 1)
+}
+
+/**
+ * Carries a body born at the far end at (x, y), at rest, by the law in three dimensions (prepareStream first)
+ * for `until` frames of the far camera's time, or until it ends, and writes its place and speed into `out` (x,
+ * y, z, then from 4 on its speed) and the time since its birth into out[7]: whether it ended, at that time. For
+ * the laws, which hold a body so carried against the step's model, at pieces `fine` times finer.
+ */
+export function streamCarry (x: number, y: number, until: number, out: Float64Array, fine = 1) {
+  standSpace(x, y)
+  fineness = 1 / fine
+  const how = carrySpace(until)
+  fineness = 1
+  out[0] = law[HOLE_X] + free[PX]
+  out[1] = law[HOLE_Y] + free[PY]
+  out[2] = law[HOLE_Z] + free[PZ]
+  out[3] = 0
+  out[4] = free[UX]
+  out[5] = free[UY]
+  out[6] = free[UZ]
+  out[7] = free[T]
+  return how === ENDED
 }

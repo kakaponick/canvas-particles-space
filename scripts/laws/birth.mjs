@@ -1198,13 +1198,190 @@ export default function birth ({ law, waiting }, m) {
   })
 
   // Round a spin whose axis is not the swirl's (the swirl along the line of flight, or turned partway toward the
-  // spin's axis by Swirl Follows Spin) the stream's law turns no meridian plane, and the past is the falls: 6.1,
-  // 11.8 and 17.3 standard deviations off on the step's model (11.12.2026)
-  waiting('E22', 'Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model', t => {
-    for (const settings of [{ orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityRelativity: 1 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, spinTilt: 60, gravityRelativity: 0 }]) {
-      const { steps, most } = againstOlder(settings, 300)
-      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+  // spin's axis by Swirl Follows Spin) the stream's law turns no meridian plane, and the card runs the past in
+  // passes that leave the stream's state (redrawStands in step_birth.ts; newborn_swirl.ts, "In three
+  // dimensions"). The past without Orbital Force, the falls, read 6.1, 11.8 and 17.3 standard deviations off a
+  // field four times as old there (11.12.2026)
+  const TILTED = [{ orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityRelativity: 1 },
+    { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, spinTilt: 60, gravityRelativity: 0 }]
+
+  // The scene at `settings` with the far end's births laid in three dimensions (prepareStream), and the passes
+  // they give `particles` newborn
+  function streamScene (settings, particles = 100) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
+    // (the span is kept and none of the past run, nor the births laid by the frame: the laws lay them and run the
+    // past on the step's model)
+    let falls = 0
+    Object.defineProperty(scene.frame, 'fieldSettle', { get: () => 0, set: steps => { falls = steps } })
+    Object.defineProperty(scene.frame, 'fieldRedrawn', { get: () => false, set: () => {} })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const kind = m.newborn_swirl.streamKind(frame.step, { radius: frame.spawnRadius, speedVariance: frame.speedVariance })
+    m.newborn_swirl.prepareStream(frame.step, frame.spawnRadius, frame.speedVariance)
+    const span = m.newborn_swirl.streamSpan()
+    const passes = m.newborn_swirl.streamPasses(particles)
+    const model = (fine = 1) => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+    return { frame, step: frame.step, model, kind, span, passes, falls }
+  }
+
+  // A far-end birth's cycle on the step's model, steps: from its birth at (x, y) at rest to the step it is taken
+  // or leaves in, `most` at most
+  function modelCycle (stepped, step, x, y, most = 200000) {
+    const record = new Float64Array(RECORD)
+    record.set([x, y, step.farZ, 1, 0, 0, 0, 1])
+    let ended = false
+    let cycle = 0
+    while (!ended && cycle < most) {
+      stepped.run(record, 1, 1, SETTLE_SCALE, cycle, { born: () => { ended = true } })
+      cycle++
     }
+    return ended ? cycle : Infinity
+  }
+
+  law('Under Orbital Force with no flight, with the swirl\'s axis or a spin\'s off the line of flight, a far-end birth carried in three dimensions keeps the step\'s law: born a fifth, half and four fifths of the birth disc out, a third of a turn apart, it ends in the step the step\'s model ends it in within 0.5% of its cycle; round a spin of 0.5, 0.9 and 0.998 tilted 20 to 160 degrees with the swirl following it or not, at Orbital Force 5, -200 and 1 000, Inertia 0.5 and 0, Swirl Speed 1.3, Pull Falloff 4, a hole of Size 5 and the hole aside; and at Relativity 0 round a spin of 0.9 tilted 60, where circles nearly hold, within 10%, and within 0.1% at a quarter of its pieces', [
+    { blackHoleSpin: 0.5 }, { blackHoleSpin: 0.9 }, { blackHoleSpin: 0.998, spinTilt: 20 }, { blackHoleSpin: 0.9, spinTilt: 160 }, { blackHoleSpin: 0.7, spinTilt: 90, orbitalSpinFollow: 0 },
+    { blackHoleSpin: 0.9, gravityInertia: 0.5 }, { blackHoleSpin: 0.9, gravityInertia: 0 }, { blackHoleSpin: 0.9, orbitalStrength: -200 }, { blackHoleSpin: 0.9, orbitalStrength: 5 },
+    { blackHoleSpin: 0.9, orbitalStrength: 1000 }, { blackHoleSpin: 0.9, orbitalSwirlSpeed: 1.3 }, { blackHoleSpin: 0.9, blackHoleX: 0.3 }, { blackHoleSpin: 0.9, gravityFalloff: 4 },
+    { blackHoleSpin: 0.9, blackHoleSize: 5 }, { blackHoleSpin: 0.9, spinTilt: 60, gravityRelativity: 0 }
+  ], (t, settings) => {
+    const { step, frame, model, kind } = streamScene({ orbitalStrength: 40, baseSpeed: 0, ...settings })
+    const nearly = settings.gravityRelativity === 0
+    t.is(`${JSON.stringify(settings)}: run in passes on the card (streamKind)`, kind, m.newborn_swirl.STREAM_REDRAWN)
+    const stepped = model()
+    const out = new Float64Array(8)
+    const cycleBy = (x, y, fine) => m.newborn_swirl.streamCarry(x, y, Infinity, out, fine) ? Math.floor(out[7] / SETTLE_SCALE) + 1 : Infinity
+    for (const [k, share] of [0.2, 0.5, 0.8].entries()) {
+      const x = Math.cos(k * 2 * Math.PI / 3) * frame.spawnRadius * share
+      const y = Math.sin(k * 2 * Math.PI / 3) * frame.spawnRadius * share
+      const cycle = modelCycle(stepped, step, x, y)
+      const what = `${JSON.stringify(settings)}, born ${share} of the disc out`
+      // (a cycle of a step or two is held to a step)
+      t.near(`${what}: the step it ends in, against the model's`, cycleBy(x, y, 1), cycle, Math.max((nearly ? 0.1 : 0.005) * cycle, 1))
+      if (nearly) t.near(`${what}: the step it ends in at a quarter of its pieces, against the model's`, cycleBy(x, y, 4), cycle, Math.max(0.001 * cycle, 1))
+    }
+  })
+
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the passes of the newborn\'s past take the far end\'s births\' numbers: a pass is MARGIN over the longest cycle of the births laid, no shorter than the longest cycle of 48 births drawn over the disc on the step\'s model, and the share of its draws it keeps is their mean cycle over it within a tenth; the passes leave any of 24 000 newborn undrawn with a chance under 1 in 100, and one pass fewer does not; at Spin 0.5 and 0.9, Spin Tilt 80 and 60', TILTED, (t, settings) => {
+    const { step, frame, model, span } = streamScene(settings)
+    const stepped = model()
+    let word = 4711
+    const draw = () => {
+      word = (Math.imul(word, 1103515245) + 12345) >>> 0
+      return word / 4294967296
+    }
+    let longest = 0
+    let sum = 0
+    const births = 48
+    for (let b = 0; b < births; b++) {
+      const angle = draw() * 2 * Math.PI
+      const r = frame.spawnRadius * Math.sqrt(draw())
+      const cycle = modelCycle(stepped, step, Math.cos(angle) * r, Math.sin(angle) * r)
+      longest = Math.max(longest, cycle)
+      sum += cycle
+    }
+    const what = JSON.stringify(settings)
+    let laid = 0
+    for (let j = 0; j < m.newborn_swirl.SWIRL_NODES; j++) laid = Math.max(laid, m.newborn_swirl.swirlCycle(j))
+    t.is(`${what}: a pass's steps, MARGIN over the longest of the births laid`, span, Math.ceil(1.5 * laid))
+    t.above(`${what}: a pass's steps over the longest cycle of ${births} births on the model, ${longest} steps`, span / longest, 1)
+    const kept = m.newborn_swirl.streamKept()
+    t.within(`${what}: the share of its draws a pass keeps, against the model's mean cycle over the pass`, kept, sum / births / span, 0.1)
+    const passes = m.newborn_swirl.streamPasses(24000)
+    t.below(`${what}: the chance that any of 24 000 is undrawn after the ${passes} passes`, 24000 * (1 - kept) ** passes, 0.01)
+    t.above(`${what}: the same after one pass fewer`, 24000 * (1 - kept) ** (passes - 1), 0.01)
+  })
+
+  // The field the passes leave at `settings`, on the step's model as the card runs them: `particles` newborn sent
+  // as the scene made them with the flight's marked as waiting (send in field_feedback.ts), carried through the
+  // passes; the records, and how many are left marked or still at the far end at rest
+  function passedField (settings, particles) {
+    const scene = streamScene(settings, particles)
+    const { frame, step, span, passes } = scene
+    const { STREAM_WAITS, STREAM_WAITS_BELOW, STREAM_KEPT_FROM } = m.step_birth
+    const records = new Float64Array(particles * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < particles; i++, o += RECORD) {
+      bornSpeed(step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i] * STREAM_WAITS, speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    const stepped = scene.model()
+    stepped.run(records, particles, span * passes, SETTLE_SCALE, 0, { redrawFrom: 0, redrawSpan: span, redrawPasses: passes })
+    let marked = 0
+    for (let o = 0; o < records.length; o += RECORD) if (!(records[o + 3] >= STREAM_WAITS_BELOW && records[o + 3] < STREAM_KEPT_FROM)) marked++
+    return { ...scene, records, stepped, marked }
+  }
+
+  // (1 000 carried on: at 300 a fluctuation of the draws read as a drift, 3.39 standard deviations where 1 000
+  // read 2.00 and 1 500 1.34, 11.12.2026)
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 1 000 newborn, none left marked, read as themselves carried on three times the falls again, and the first 300 of them as 300 of the model\'s own far-end births each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Spin 0.5 and 0.9, Spin Tilt 80 and 60', TILTED, (t, settings) => {
+    const particles = 1000
+    const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, particles)
+    const what = JSON.stringify(settings)
+    t.is(`${what}: the newborn left marked after ${passes} passes of ${span} steps`, marked, 0)
+    const own = fieldReading(step, records)
+    // Against the stationary field the model's own births make: a birth and an age drawn evenly up to the pass's
+    // span, kept where its cycle lasts that long
+    const sampled = 300
+    const made = new Float64Array(sampled * RECORD)
+    const record = new Float64Array(RECORD)
+    const fresh = model()
+    let word = 12345
+    const draw = () => {
+      word = (Math.imul(word, 1103515245) + 12345) >>> 0
+      return word / 4294967296
+    }
+    for (let i = 0; i < sampled; i++) {
+      for (;;) {
+        const angle = draw() * 2 * Math.PI
+        const r = frame.spawnRadius * Math.sqrt(draw())
+        const age = Math.floor(draw() * span)
+        record.set([Math.cos(angle) * r, Math.sin(angle) * r, step.farZ, 1, 0, 0, 0, 1])
+        let ended = false
+        for (let s = 0; s < age && !ended; s++) fresh.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
+        if (ended) continue
+        made.set(record, i * RECORD)
+        break
+      }
+    }
+    t.below(`${what}: its first ${sampled} against the model's own stationary field, standard deviations at the widest`, readingsApart(fieldReading(step, records.subarray(0, sampled * RECORD)), fieldReading(step, made)), 3.5)
+    // Against itself carried on: the falls, the past without Orbital Force, three times (the length the law
+    // waited at)
+    stepped.run(records, particles, 3 * falls, SETTLE_SCALE, span * passes)
+    t.below(`${what}: carried on ${3 * falls} steps, standard deviations at the widest`, readingsApart(own, fieldReading(step, records)), 3.5)
+  })
+
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the scene hands the card the passes: the past it carries is the passes times a pass\'s steps, the far end\'s births laid a slice a frame first, and it ends with every newborn the field\'s; where a far-end birth\'s cycle does not end (Frame Drag 3 at Far Clock 0, a ring the spin turns), the past stays the one without Orbital Force', t => {
+    // The past the scene carries at `settings`, a slice a frame: the most steps the frame was told of it, and
+    // the slices it took
+    const carried = settings => {
+      const { scene, input } = sceneOf(m, settings)
+      let told = 0
+      let most = 0
+      Object.defineProperty(scene.frame, 'fieldSettle', { get: () => told, set: steps => { told = steps; most = Math.max(most, steps) } })
+      let slices = 0
+      while (scene.settle(input) > 0 && slices < 100000) slices++
+      return { most, slices, left: scene.past(input.settings) }
+    }
+    const settings = { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.5, fieldOrbit: 0, numParticles: 500 }
+    const { span, passes } = streamScene(settings, 500)
+    const tilted = carried(settings)
+    t.is(`the steps of the past the scene carries, ${passes} passes of ${span}`, tilted.most, passes * span)
+    t.above('the slices the past took, the births laid first', tilted.slices, 1)
+    t.is('the past left once it is through', tilted.left, 0)
+    const held = { orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityFarClock: 0, frameDrag: 3, fieldOrbit: 0, numParticles: 500 }
+    const ring = streamScene(held, 500)
+    t.is('with Frame Drag 3 at Far Clock 0, run in passes by its axes (streamKind)', ring.kind, m.newborn_swirl.STREAM_REDRAWN)
+    t.is('a pass\'s steps there, a far-end birth\'s cycle not ending', ring.span, 0)
+    const stays = carried(held)
+    t.is('the steps of the past the scene carries there, the falls', stays.most, ring.falls)
+    t.is('the past left there once it is through', stays.left, 0)
+  })
+
+  // Where a ring holds matter round a spin whose axis is not the swirl's (a far-end birth's cycle does not end),
+  // the stream's state is no renewal's and the past stays the falls
+  waiting('E22', 'Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, where a ring holds matter for good (Frame Drag 3 at Far Clock 0), the field the newborn\'s past leaves reads as one four times as old, on the step\'s model', t => {
+    const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityFarClock: 0, frameDrag: 3 }, 300)
+    t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
   })
 
   // Matter in orbit (E13c, orbit_age.ts). A field of it alone at `settings` on the step's model: the scene's

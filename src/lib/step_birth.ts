@@ -1,7 +1,9 @@
 // How a particle is made anew on the card (field_step.ts joins it): born in orbit (orbitBirth), on the sheet
 // where sheetBorn puts it, torn from a star (burstBirth), or at the far end of the field with a colour of the
 // palette (rebirth), which hands what belongs on the sheet or in orbit to that birth. The palette goes up as a table of colours (u_palette)
-// and its size (u_paletteSize), whose two numbers are named here once (PALETTE)
+// and its size (u_paletteSize), whose two numbers are named here once (PALETTE). And when one is born in a past:
+// matter in orbit at its own step (orbitWaits), the flight's matter in the passes that leave the stream's own
+// state (redrawStands)
 import type { PaletteSampler } from './particle_simulation'
 import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
@@ -16,6 +18,13 @@ export const RESPAWN_TRIES = 4
 // The nearest the camera a particle flying away from it, or born at every depth under Expansion, is made anew,
 // in scene units: a place at depth 0 has no picture
 export const NEAREST_BIRTH = 1
+// The marks of a past run in passes (redrawStands) on the speed share of the flight's matter, which is 1 at least
+// and 301 at most (rebirth, at Speed Variance's far end): a power of two times it keeps every bit of it. A share
+// below STREAM_WAITS_BELOW waits for its step of a pass, one from STREAM_KEPT_FROM on is kept
+export const STREAM_WAITS = 2 ** -20
+export const STREAM_KEPT = 2 ** 20
+export const STREAM_WAITS_BELOW = 2 ** -5
+export const STREAM_KEPT_FROM = 2 ** 15
 
 /**
  * Writes the palette for the shader: for each colour its three bytes and the weight summed up to it.
@@ -65,6 +74,77 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   uniform float u_orbitSpan;
   bool orbitWaits (uint tick) {
     return u_orbitSpan > 0.0 && float(int(tick - u_orbitFrom)) + 1.0 < ownBirth() * u_orbitSpan;
+  }
+
+  // The stream's own state on the card (E22; docs/scene/birth.md, "The stream's own state"). Under Orbital Force
+  // with no flight where no meridian plane holds, a past is run in u_redrawPasses passes of u_redrawSpan steps
+  // from the step numbered u_redrawFrom on, and the flight's newborn go up waiting (their speed share times
+  // STREAM_WAITS). In a pass one that waits is born at the far end at its own step of the pass, drawn anew each
+  // pass (redrawStep), and falls from there until the pass ends: a birth and an age drawn evenly. One whose
+  // cycle ends first (a horizon takes it, or it leaves) waits again, for the next pass; one still going as the
+  // next pass opens is kept and stands from then on (STREAM_KEPT): a body in a cycle drawn by its length at an
+  // age drawn evenly over it, which is the stream's state. The past's last step takes the marks away, and what
+  // still waits then is born at the far end. u_redrawSpan is 0 on a frame's own step and in any other past
+  uniform uint u_redrawFrom;
+  uniform uint u_redrawSpan;
+  uniform uint u_redrawPasses;
+  const float STREAM_WAITS = 1.0 / ${STREAM_KEPT.toFixed(1)};
+  const float STREAM_KEPT = ${STREAM_KEPT.toFixed(1)};
+  const float STREAM_WAITS_BELOW = 1.0 / ${(1 / STREAM_WAITS_BELOW).toFixed(1)};
+  const float STREAM_KEPT_FROM = ${STREAM_KEPT_FROM.toFixed(1)};
+
+  // Where among the passes the step numbered "tick" stands: its pass (x) and its step of that pass (y)
+  uvec2 redrawAt (uint tick) {
+    uint since = tick - u_redrawFrom;
+    uint pass = since / u_redrawSpan;
+    return uvec2(pass, since - pass * u_redrawSpan);
+  }
+
+  // The step of pass "pass" this particle is born in, drawn anew each pass from its own number and the pass's
+  uint redrawStep (uint pass) {
+    float share = drawn((uint(gl_VertexID) * 3812015801u) ^ ((u_redrawFrom + pass) * 2246822519u + 1500450271u));
+    return min(uint(share * float(u_redrawSpan)), u_redrawSpan - 1u);
+  }
+
+  // The first of the "steps" steps of a draw, numbered from u_tick on, in which a pass has this particle do
+  // anything: 0 for what goes its cycle and where no pass runs; for what stands marked, its own step of the pass
+  // where it waits, or the past's last step, or "steps" where the draw holds neither. A draw ends with its pass
+  // (field_feedback.ts), so a record that stands through a draw is read and written and none of its steps taken
+  uint redrawFirst (uint steps) {
+    if (u_redrawSpan == 0u || place.w <= 0.0 || (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM)) return 0u;
+    uvec2 at = redrawAt(u_tick);
+    uint closing = u_redrawSpan - 1u - at.y;
+    uint first = at.x + 1u >= u_redrawPasses && closing < steps ? closing : steps;
+    if (place.w >= STREAM_KEPT_FROM) return first;
+    uint own = redrawStep(at.x);
+    return own >= at.y && own - at.y < first ? own - at.y : first;
+  }
+
+  // What a pass does with the flight's matter at the step numbered "tick" before its loop moves it: whether it
+  // stands this step. What goes its cycle moves, and is kept once the next pass opens with it still going; what
+  // is kept stands, its mark taken away at the past's last step; what waits is born at the far end at its own
+  // step of the pass, and at the past's last step whichever its own ("did")
+  bool redrawStands (uint tick, inout Stepped did) {
+    uvec2 at = redrawAt(tick);
+    bool last = at.x + 1u >= u_redrawPasses && at.y + 1u == u_redrawSpan;
+    if (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM) {
+      if (at.y > 0u || at.x == 0u) return false;
+      place.w *= STREAM_KEPT;
+    }
+    if (place.w >= STREAM_KEPT_FROM) {
+      if (last) place.w *= STREAM_WAITS;
+      return true;
+    }
+    if (last || at.y == redrawStep(at.x)) did.reborn = 1;
+    return true;
+  }
+
+  // What a pass does with it once its loop has moved it: one whose cycle ended (a horizon took it, or it left)
+  // waits where it stood, for the next pass; in the last pass it is made anew at the far end, as any step makes it
+  void redrawEnded (uint tick, inout Stepped did) {
+    if (did.reborn == 0 || redrawAt(tick).x + 1u >= u_redrawPasses) return;
+    did.reborn = 0;
+    place.w *= STREAM_WAITS;
   }
 
   // Where a particle is born on the sheet: evenly in radius, so as much more crowded toward the hole as a disc

@@ -11,7 +11,9 @@
 // edge from a lopsided ring. With `records` it steps those particles instead and returns each one's
 // record as the step wrote it. Each reading ends in the records' bytes as one number, which tells two texts
 // of the step apart: with `steps` the step of the newborn's past runs instead, that many steps a draw, and
-// leaves the same number a draw a step does when it writes the same bytes.
+// leaves the same number a draw a step does when it writes the same bytes. With `passes` the flight's particles
+// stand waiting at the far end and the steps are a past run in passes (redrawStands in step_birth.ts), each
+// reading told by how many wait, go their cycle and stand kept.
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
@@ -169,6 +171,30 @@ function recordLines (back, count, steps) {
   return lines
 }
 
+// A past run in passes after `steps` steps: how many of its particles wait for their step of a pass, go their
+// cycle and stand kept, by the marks on their speed share (step_birth.ts), and of those not waiting how many stand
+// within 6 and within 30 of the hole's radii
+function passLine (back, count, steps, settings) {
+  let waiting = 0
+  let kept = 0
+  let near = 0
+  let middle = 0
+  const unit = settings.holeDepth / settings.focal
+  for (let i = 0; i < count; i++) {
+    const o = i * step.FIELD_FLOATS
+    const share = back[o + 3]
+    if (share > 0 && share < step.STREAM_WAITS_BELOW) {
+      waiting++
+      continue
+    }
+    if (share >= step.STREAM_KEPT_FROM) kept++
+    const away = Math.hypot(back[o] - settings.holeWorldX, back[o + 1] - settings.holeWorldY, back[o + 2] - settings.holeWorldZ) / (settings.holeRadius * unit)
+    if (away < 6) near++
+    if (away < 30) middle++
+  }
+  return `${steps} steps: ${waiting} waiting, ${count - waiting - kept} going their cycle, ${kept} kept; of those not waiting ${near} within 6 radii of the hole, ${middle} within 30`
+}
+
 export function stepField (gl, opts = {}) {
   gl.getExtension('EXT_color_buffer_float')
   gl.getExtension('EXT_float_blend')
@@ -222,6 +248,10 @@ export function stepField (gl, opts = {}) {
       }
     : null
   if (aim) Object.assign(settings, { inertia: opts.slide ? 0 : 1, orbitShare: 0, speed: opts.slide ? aim.speed : 0 }, opts.settings ?? {})
+  // --passes: the flight's matter with no flight, every particle waiting at the far end for its step of a pass
+  // (the mark a past run in passes sends its newborn up with), none born in orbit
+  const [passSpan, passCount] = opts.passes ?? [0, 0]
+  if (passSpan > 0) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: 0 }, opts.settings ?? {})
   if (aim && opts.sheet) settings.light = aim.speed * R / 0.9
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
@@ -229,7 +259,7 @@ export function stepField (gl, opts = {}) {
   // The particles: those handed over, those aimed through the hole, or a ring four radii out, each on its
   // circular orbit
   const given = opts.records ?? null
-  const count = given ? given.length : opts.count ?? (aim ? 1000 : 24000)
+  const count = given ? given.length : opts.count ?? (aim ? 1000 : passSpan > 0 ? 2000 : 24000)
   const half = opts.half ?? 0.15
   const records = new Float32Array(count * FLOATS)
   let seed = opts.seed ?? 7
@@ -243,6 +273,10 @@ export function stepField (gl, opts = {}) {
       // x, y, z, its share of the flight; the speed it keeps, its alpha; pulse, claim, colour
       const [x = 0, y = 0, z = settings.holeDepth, share = 0, dx = 0, dy = 0, dz = 0, alpha = 1, pulse = 0, claim = 0, colour = 0] = given[i]
       records.set([x, y, z, share, dx, dy, dz, alpha, pulse, claim, colour], i * FLOATS)
+      continue
+    }
+    if (passSpan > 0) {
+      records.set([0, 0, settings.farZ, step.STREAM_WAITS, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
       continue
     }
     if (aim && opts.sheet) {
@@ -356,6 +390,12 @@ export function stepField (gl, opts = {}) {
   gl.uniform4fv(at('u_palette'), new Float32Array(step.FIELD_PALETTE * 4).fill(255))
   gl.uniform4fv(at('u_paletteSize'), packedNumbers(step.PALETTE_SIZE_FLOATS, step.fillPaletteSize, 1, 255))
   gl.uniform4fv(at('u_step'), numbers)
+  // --passes: the passes run from the first step on
+  if (passSpan > 0) {
+    gl.uniform1ui(at('u_redrawFrom'), 1 + (opts.tick ?? 0))
+    gl.uniform1ui(at('u_redrawSpan'), passSpan)
+    gl.uniform1ui(at('u_redrawPasses'), passCount)
+  }
   gl.enable(gl.BLEND)
 
   const lines = []
@@ -373,7 +413,7 @@ export function stepField (gl, opts = {}) {
     const gas = f >= gasFrom && gassy
     taken = gas || (opts.before !== undefined && f <= 2)
       ? 1
-      : Math.min(most, frames - f + 1, every - (f - 1) % every, gassy ? gasFrom - f : Infinity)
+      : Math.min(most, frames - f + 1, every - (f - 1) % every, gassy ? gasFrom - f : Infinity, passSpan > 0 ? passSpan - (f - 1) % passSpan : Infinity)
     if (gas) {
       gl.useProgram(census)
       gl.uniform4fv(censusStep, numbers)
@@ -418,7 +458,9 @@ export function stepField (gl, opts = {}) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
       gl.getBufferSubData(gl.ARRAY_BUFFER, 0, back)
       gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      if (passSpan > 0) lines.push(passLine(back, count, done, settings))
       if (given) lines.push(...recordLines(back, count, done))
+      else if (passSpan > 0) {}
       else if (aim) lines.push(...aimLines(back, count, aim, done))
       else lines.push(...ringLines(back, count, settings, R, done), wholeLine(ringSums(back, count, settings, R), start, done))
       lines.push(`  the records after ${done} steps${past ? `, up to ${most} a draw` : ''}: ${recordsHash(back)}`)
