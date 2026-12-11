@@ -61,7 +61,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E33 | Round a spin: a piece's bound on the sheet, a star's whirl by its geodesic, the past's draw by thread | | `step_sheet.ts`, `orbiters.ts`, `step_kerr.ts`, `field_feedback.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
-| E37 | From q = 4 to 6 the surrogate's share stands for what the spins in the plane add | | `companion.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

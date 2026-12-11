@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A build's stray file folded into a package's commit (2026-12-11)
+- Wanted / got: E37's commit, its task's files alone; it carried `tsconfig.tsbuildinfo`, which a `tsc -b`
+  left in the worktree before a work-in-progress commit staged everything (`git add -A`), and the landing's
+  checks then deleted it, so the next rebase stopped on a deleted tracked file.
+- Cause: nothing ignores the strays `pnpm build` and `tsc -b` leave in the root (`vite.config.js`,
+  `vite.config.d.ts`, `*.tsbuildinfo`; CLAUDE.md says to delete them), so `git add -A` takes them.
+- Missing: the three in `.gitignore` (the main checkout holds an uncommitted change of the operator's to it, so
+  the change waits for theirs). Meanwhile: delete the strays before any commit, and read `git diff --stat
+  master HEAD` before folding.
+- Where: `.gitignore`, CLAUDE.md's line on the strays.
+
 ### A run of my own stopped by its command's words, and another agent's with it (2026-12-11)
 - Wanted / got: F7's three stills, started before a rebuild, stopped to draw them again; the pattern
   `*low.mjs node .claude/skills/space-scene/scripts/space.mjs still*` stopped another agent's still's wrapper as

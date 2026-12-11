@@ -15,7 +15,7 @@
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { finalMass } from './merger_fits'
 import {
-  type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
+  type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
 } from './remnant_fit'
 import { kerrTone } from './ringdown'
 import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN } from './units'
@@ -326,8 +326,12 @@ function massesKick (q: number) {
 // The hole the surrogate leaves, in the frame the two meet in (leftAsMet), by the pair's name and by its other
 const left = new Float64Array(REMNANT_FITS)
 const leftOther = new Float64Array(REMNANT_FITS)
-// The wave's kick in the orbit's plane, along the line and across it (waveKick)
+// The wave's kick in the orbit's plane, along the line and across it (waveKick), at the pair's q and at
+// REMNANT_TRAINED; and the surrogate's hole for the pair with the same spins along the orbit at both
 const waved = new Float64Array(2)
+const wavedTrained = new Float64Array(2)
+const aligned = new Float64Array(REMNANT_FITS)
+const alignedTrained = new Float64Array(REMNANT_FITS)
 // The closed form's spin (hofmannSpin): its size, then its axis
 const closed = new Float64Array(4)
 
@@ -348,8 +352,11 @@ const closed = new Float64Array(4)
  * meet, the spins along `line`, the axis and the axis across the line, is carried back by the dynamics of
  * NRSur7dq4, the model that frame is defined by (leftAsMet, last_stretch.ts), and the kick brought back along
  * the same axes. Past 4 its share falls smoothly to none at 6, as far as it extrapolates (remnantShare), and
- * what stands past its reach takes the rest; and near equal masses it is read by both names of the pair, either
- * hole the heavier (mirrorShare), so no move of a knob makes the kick jump.
+ * what stands past its reach takes the rest. There the wave's model holds the pair with the same spins along the
+ * orbit, so the share stands for what the spins in the plane add alone: the surrogate's kick for the pair less
+ * its kick for that aligned pair, laid on the wave's kick with what it stood off the wave's by at
+ * REMNANT_TRAINED, where it is trained, so the kick passes that q without a step. Near equal masses it is read by
+ * both names of the pair, either hole the heavier (mirrorShare), so no move of a knob makes the kick jump.
  *
  * Past its reach the kick in the orbit's plane is the momentum the pair's wave carries off (Ruiz et al. 2008):
  * NRHybSur3dq8's wave for the pair with the same spins along the orbit, laid on the line as the two meet
@@ -466,9 +473,21 @@ export function kickPair (
         left[vector + 2] += mirrored * (leftOther[vector + 2] - left[vector + 2])
       }
     }
-    const onLine = left[REMNANT_KICK]
-    const onAcross = left[REMNANT_KICK + 1]
-    const onAxis = left[REMNANT_KICK + 2]
+    let onLine = left[REMNANT_KICK]
+    let onAcross = left[REMNANT_KICK + 1]
+    let onAxis = left[REMNANT_KICK + 2]
+    // Past the q it is trained to the surrogate extrapolates, and the wave's model holds the kick of the pair with
+    // the same spins along the orbit: there the surrogate stands for what the spins in the plane add alone, its
+    // kick for the pair less its kick for that aligned pair, laid on the wave's, with what it stood off the
+    // wave's by at REMNANT_TRAINED, so the kick passes that q without a step
+    if (q * REMNANT_TRAINED < 1) {
+      leftAsMet(remnant, 1 / q, 0, 0, heavyAlong, 0, 0, lightAlong, aligned, 0)
+      leftAsMet(remnant, REMNANT_TRAINED, 0, 0, heavyAlong, 0, 0, lightAlong, alignedTrained, 0)
+      waveKick(remnant, REMNANT_TRAINED, heavyAlong, lightAlong, wavedTrained)
+      onLine += first - aligned[REMNANT_KICK] + alignedTrained[REMNANT_KICK] - wavedTrained[0]
+      onAcross += second - aligned[REMNANT_KICK + 1] + alignedTrained[REMNANT_KICK + 1] - wavedTrained[1]
+      onAxis += alignedTrained[REMNANT_KICK + 2] - aligned[REMNANT_KICK + 2]
+    }
     kickX += share * (onLine * lineX + onAcross * acrossX + onAxis * axisX - kickX)
     kickY += share * (onLine * lineY + onAcross * acrossY + onAxis * axisY - kickY)
     kickZ += share * (onLine * lineZ + onAcross * acrossZ + onAxis * axisZ - kickZ)

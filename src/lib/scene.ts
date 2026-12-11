@@ -435,7 +435,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The kick of the hole they leave, and what the surrogate adds to its mass and its spin (kickPair), is worked
   // out once they are one and again only when what it is worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
   // orbit's axis and the line they met on), or a copy of the scene is put back (`kickHeld` false): the
-  // surrogate's last 100 M and its sums over its runs are some 1.2 ms. `kickLaw` is the law this merger's hole is
+  // surrogate's last 100 M and its sums over its runs are some 1.2 ms, 3.2 past q = 4. `kickLaw` is the law this merger's hole is
   // read by, taken the frame the two become one and kept while they are: KICK_FIT where the surrogate's table had not
   // come, KICK_SURROGATE where it had, so a table that comes in mid flight moves no hole; KICK_NONE while they
   // are two. It goes with a copy of the scene

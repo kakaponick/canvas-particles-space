@@ -586,7 +586,7 @@ export default function pair ({ law, waiting }, m) {
     t.above('pairs with a spin past 0.9 along the orbit either way', points.filter(p => Math.max(Math.abs(p.chi1), Math.abs(p.chi2)) > 0.9).length, 8)
   })
 
-  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
+  law('Past q = 4 the surrogate\'s share of the kick, and of the mass and the spin of the hole two leave, falls smoothly to none at q = 6, where the wave\'s kick with the fit\'s superkick and the closed forms stand alone, past q = 4 its reading of the kick what the spins in the plane add, laid on the wave\'s: a step of a thousandth in q moves the kick by no more than the two\'s own steps and a five-hundredth of the most they disagree by from q = 4 to 6, the blend never carries the kick farther from the surrogate\'s reading than the other stands, and without spin the kick\'s size never leaves the span between the two\'s by a km/s; what the surrogate adds to the mass and to the spin steps by under a five-hundredth of the most the two disagree by from q = 4 to 5.5; at equal masses the kick, the mass and the spin are the same whichever hole Size calls the heavier', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
     const SETS = [
@@ -596,7 +596,21 @@ export default function pair ({ law, waiting }, m) {
     SETS.forEach(([name, heavy, light], index) => {
       const blend = q => leftBy(remnant, 1 / q, heavy, light, axis, line)
       const beyond = q => beyondKick(q, heavy, light, axis, line)
-      const alone = q => surrogateKick(q, heavy, light, axis, line)
+      // The surrogate's reading: its kick to q = 4; past it what the spins in the plane add by its reading (its kick
+      // less the aligned pair's), laid on the wave's kick with what it stood off that by at q = 4
+      const across = cross(axis, line)
+      const heavyAlong = axis.map(v => v * dot(heavy, axis))
+      const lightAlong = axis.map(v => v * dot(light, axis))
+      const waveLaid = q => { const w = wavePlane(q, dot(heavy, axis), dot(light, axis)); return line.map((v, i) => w[0] * v + w[1] * across[i]) }
+      const alone = q => {
+        const kick = surrogateKick(q, heavy, light, axis, line)
+        if (q <= R.REMNANT_TRAINED) return kick
+        const off = surrogateKick(q, heavyAlong, lightAlong, axis, line)
+        const offTrained = surrogateKick(R.REMNANT_TRAINED, heavyAlong, lightAlong, axis, line)
+        const wave = waveLaid(q)
+        const waveTrained = waveLaid(R.REMNANT_TRAINED)
+        return kick.map((v, i) => v + wave[i] - off[i] + offTrained[i] - waveTrained[i])
+      }
       const atFour = apart(beyond(4), alone(4))
       const whole = blend(4)
       const none = blend(6)
@@ -642,7 +656,7 @@ export default function pair ({ law, waiting }, m) {
         lastBeyond = other
       }
       t.below(`${name}: the most a step of 0.001 in q from 3.9 to 6.1 moves the kick past the two's own steps, a share of the ${disagree.toFixed(1)} km/s they disagree by at most from q = 4 to 6 (${atFour.toFixed(1)} at 4)`, step / disagree, 0.002)
-      t.below(`${name}: the farthest the blend carries the kick from the surrogate's, a share of what the two stand apart there`, carried, 1 + 1e-9)
+      t.below(`${name}: the farthest the blend carries the kick from the surrogate's reading, a share of what the two stand apart there`, carried, 1 + 1e-9)
       if (index === 0) t.below(`${name}: the most the kick's size leaves the span between the two's from q = 4 to 6, km/s`, left, 1)
       t.below(`${name}: the largest step of what the surrogate adds to the mass, a share of the ${massApart.toExponential(1)} of the pair's mass the two disagree by at most from q = 4 to 5.5 (${Math.abs(whole.massOff).toExponential(1)} at 4)`, massStep / massApart, 0.002)
       t.below(`${name}: the largest step of what it adds to the spin, a share of the ${spinApart.toExponential(1)} they disagree by at most (${Math.hypot(...whole.spinOff).toExponential(1)} at 4)`, spinStep / spinApart, 0.002)
@@ -712,7 +726,7 @@ export default function pair ({ law, waiting }, m) {
     t.below('a hole of 1/1100 of the main one\'s mass, spins of 1 opposed in the plane: km/s', Math.hypot(...tableKick(1 / 1100, spinAt(1, 51 * DEG, Math.PI), spinAt(1, 51 * DEG, 0), up, out)), 1)
   })
 
-  waiting('E37', 'From q = 4 to 6 a pair with its spins along the orbit is kicked as its wave kicks it, the surrogate\'s share standing for what the spins in the plane add alone: the scene\'s kick never stands farther from the wave\'s than the two models stand apart at q = 4, where the surrogate is trained', t => {
+  law('From q = 4 to 6 a pair with its spins along the orbit is kicked as its wave kicks it, the surrogate\'s share standing for what the spins in the plane add alone: the scene\'s kick never stands farther from the wave\'s than the two models stand apart at q = 4, where the surrogate is trained', t => {
     const axis = [0, 0, 1]
     const line = [1, 0, 0]
     for (const [heavy, light] of [[0, 0], [-0.8, -0.8], [0.7, -0.5], [0.8, 0.8]]) {

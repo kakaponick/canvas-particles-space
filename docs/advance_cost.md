@@ -66,7 +66,8 @@ node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' -
   spins of 0.8, read four times: `meetMoment`); the pair's last 100 M run back by NRSur7dq4's dynamics
   (`carryBack`), some 170 nodes' fits and 0.9 million products, 0.8 ms; then its seven fits, the hole's mass,
   its spin and its kick, each summed over the model's 1 528 runs, 0.2 ms (E29; the kick's three alone took 86 µs
-  in one pass): 1.0 ms a merger, twice that near equal masses, where the pair is read by both its names; the fit
+  in one pass): 1.0 ms a merger, twice that near equal masses, where the pair is read by both its names, and 3.2 from
+  q = 4 to 6, where the pair with the same spins along the orbit is read too, at its q and at 4 (E37); the fit
   alone took 0.07 µs, and the wave's kick past q = 4, a cubic through 64 nodes of its grid (`waveKick`), takes
   0.2 µs, all a merger past q = 6 pays. It is worked out on the frame its masses, spins, axis or line move
   and kept meanwhile (`kickFrom`, `scene.ts`), so a film that moves a spin after the merger pays it each frame.
