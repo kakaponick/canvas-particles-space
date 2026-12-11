@@ -97,6 +97,9 @@
 // only its last frame, and a frame not shown skips what is drawn only to be seen (the composite, the flows), so
 // a whole step leaves those out: a flow of 6 000 at Size 384 read 0.8 ms a whole step and 72 ms a draw by the
 // RTX 3070's clock. Time them by their draws.
+// Work that goes as the frame's length is timed by --rate 60 too: a piece of the field's step is bounded by a time, so
+// a body near a horizon takes its pieces by the frame's length, and the free frames, a tenth of a 60 Hz frame and less,
+// hold as few (Spin 0.9 at 200 000 read 781 to 808 us at the free rate and 2 951 to 2 987 a 60 Hz frame, 11.12.2026).
 // Variants of one build (a stamp's parts told apart) go into one throwaway build that picks its variant from
 // a global set before the page's scripts (Page.addScriptToEvaluateOnNewDocument, the variant in the address),
 // all timed in one turn, not a build and a place in the queue each. A change to the composite's arithmetic, a

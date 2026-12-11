@@ -58,6 +58,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E14 | A body is taken at its horizon | | `units.ts`, the step's capture (`horizonMet`) |
 | E28 | Past the surrogate's reach the kick points where the wave's momentum does | | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
 | E29 | The hole two leave has the surrogate's mass and spin where numerical relativity holds them | | `companion.ts`, `scene.ts`, `merger_fits.ts` |
+| E33 | The turn of space taken as a turn between two holes, on the sheet and for the stars | | `step_pair_kerr.ts`, `step_space.ts`, `pair_metric.ts`, `step_sheet.ts`, `orbiters.ts` |
 | E34 | Two with spins in the orbit's plane meet where their own wave says | | `remnant_fit.ts`, `merger_fits.ts`, `scripts/remnant/` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
@@ -79,6 +80,7 @@ Packages that edit one file take turns; the rest run side by side.
 | G9 | Numbers that shape the picture have a name | | many |
 | G10 | The scene's state in one place | | `scene.ts`, `space_grid.ts` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
+| G16 | The frame's ledger is a file to each pass | | `docs/frame_cost.md`, `docs/step_cost.md`, comments of `src/lib` |
 
 ## Left as it is, with the reason
 

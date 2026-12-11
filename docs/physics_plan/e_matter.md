@@ -234,3 +234,48 @@ Sources: E27's change (11.12.2026: the simplification over `meetsBefore` in `rem
   Past q = 4 and spins of 0.8 it falls back to the aligned pair's by the surrogate's share.
 - **Done when.** A law holds the scene's moment to NRSur7dq4's own for 24 pairs with spins any way within a
   tenth of an M, and the kick's laws of E27 hold on pairs followed forwards to that moment.
+
+### E33. The turn of space taken as a turn between two holes, on the sheet and for the stars
+
+Sources: the readings of 11.12.2026 in the commit that entered this package (the step's model under each rule
+tried); `scripts/laws/birth.mjs`, "Near a spinning hole of a pair" and "Near a lone spinning hole"; `pairSpun` in
+`step_pair_kerr.ts`, `step_space_clock.ts`, `sheetFall` in `step_sheet.ts`, `stepOrbiters` in `orbiters.ts`.
+
+- **Now.** Round a lone spinning hole the field's step takes the turn of space whole, at its rate where the
+  piece's clock is read, and the room bounds the body's own motion alone (docs/scene/step.md, "A frame is cut in
+  pieces"). Between two holes at nature's knobs the turn of space is the shift of the pair's metric, so it is part
+  of the speed a body keeps: near a spinning hole's horizon that speed is 5 to 35 c by the body's own clock, nearly
+  all of it the whirl round the hole, which the pieces follow round as chords, each no longer than a tenth of the
+  room. On the step's model of a spinning close pair (Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9) 97%
+  of the records take 2 rounds of the loop a frame, and a group of 32, which a card runs together, pays for its
+  deepest: 6.1 rounds a record a frame and 27 a step of the past, where the records themselves take 2.15 and 3.1.
+  The step there costs 1.70 of the step before the room at 24 000 particles and 4.6 at 200 000, and the past
+  10.4 s (docs/frame_cost.md, docs/past_cost.md). Tried on the model at the pair's law, the farthest a step of
+  the past ends from the geodesic as a share of its room (0.096, 0.031 and 0.19 by the room, the law's bound a
+  quarter): the room bounding the move along the radius alone and the distance the rest, 0.82 to 8.5; with the
+  move turning as the pull turns the speed, 1.5 to 12, and 0.43 to 0.86 at the room's own pieces; the clock read
+  at the path's middle and not the chord's, 0.12 and 0.20 at the room's pieces; a tenth of the mean of room and
+  distance, 0.15 and 0.71. Each is of the second order, and the error is the whirl's phase, across the radius.
+  The sheet's fall and the orbiting stars' substeps still sum the turn from a piece's two ends beside a clock
+  read at its middle and bound the turn's speed with the body's own: "At Far Clock 0 matter on the sheet near a
+  fast spin is rushed" of docs/physics_plan.md is that bound.
+- **Law.** The pair's metric (E18, docs/scene/companion.md, "The field of two holes"). In its 3 + 1 form a body
+  moves by dx/dt = alpha v - beta: v its speed beside the space that turns, and beta each spinning hole's turn of
+  space, a turn about its axis at omega(r, theta), which carries place and momentum round and is no force. v and
+  the momentum beside the turning space stay finite to the horizon (E = alpha gamma + omega L), where the
+  coordinate speed by the body's own clock does not.
+- **Target.** Where both holes pull, the step keeps the speed beside the turning space, takes each spinning
+  hole's turn of space as a turn of place and speed about its axis, omega where the piece's clock is read times
+  the piece's far time, and kicks by the rest of the geodesic, the two holes' turns in halves about the move; the
+  room then bounds the body's own motion as round one hole. Or, near one hole, Kerr's branch with the other
+  hole's field as a force on the body's constants. The record's speed is converted where a body passes between
+  the pair's law and one hole's (w). `pair_metric.ts` and the stars' `pairMotion` with it, the mirror rows, the
+  step's model. The sheet's fall and the stars' substeps take the turn at the clock's middle and bound its speed
+  by the distance, as `stepSpace` does. A draw of the past whose threads each take their own steps one after
+  another, so a group pays the most of its threads' sums and not the sum of their mosts, is the past's part.
+- **Done when.** "Near a spinning hole of a pair" holds at its thresholds and a step that ends near a hole takes
+  under 30 rounds on average on the model, the lone hole's bound; `FIELD_STEPS` is what the pair then needs with
+  no step rushed; the spinning close pair's step and past, by `bench.mjs passes`, replace their rows of
+  docs/frame_cost.md and docs/past_cost.md; `measure().field.rushed` reads 0 for matter on the sheet 0.68 r_s
+  from Spin 0.998 at Far Clock 0 and its entry of "Left as it is" goes; a law holds a star's whirl near a horizon
+  to its geodesic.

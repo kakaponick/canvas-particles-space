@@ -150,3 +150,19 @@ into the page's first script; how a planet's map is handed to the scene (`setPla
   frame, never a stall). The laws read the tables as now.
 - **Done when.** The first script is smaller by the tables' size (the build's output, before and after),
   `pnpm test` holds, and a film with a merger renders the same bytes as before.
+
+### G16. The frame's ledger is a file to each pass
+
+Sources: `scripts/doc_sizes.mjs`; the change that entered this package, whose rows put `docs/frame_cost.md` at 40.3 KB
+of its 40 once the rows they replaced were out; friction/measuring.md, "A change's rows put into a ledger that stood
+at its bound".
+
+- **Now.** `docs/frame_cost.md` stands at its bound, and every change that times a pass adds to that pass's
+  **Now**. The field's step and its cold compile are 17 KB of it, the step's **Now** a paragraph of every change's
+  runs since 06.12.2026. Some 25 comments of `src/lib` and lines of the docs cite its bold titles by the file's name.
+- **Target.** The step's two sections are `docs/step_cost.md`, as the newborn's past is `docs/past_cost.md`, the
+  ledger pointing there in the words of who reaches for it (a change to the step's text, its laws or its record).
+  Each **Now** is a table by scene, a row a scene with its last measure, which a change replaces. Every citation
+  of a title that moved names its new file; the step's text keeps its bytes but for those comments.
+- **Done when.** `pnpm lint` holds with `docs/frame_cost.md` out of `WAITING` (`scripts/doc_sizes.mjs`); no
+  citation names a title under a file it has left; the friction entry goes.

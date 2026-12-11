@@ -1630,6 +1630,76 @@ export default function birth ({ law, waiting }, m) {
     return { placeOff, most, rushed }
   }
 
+  // Round a lone spinning hole the step takes the hole's turn of a piece whole, a turn of place and speed about
+  // its axis, so the turn asks no pieces of its own: only its rate, which grows as 1 / Delta toward the horizon,
+  // has to be summed over the piece, and a far camera's time grows there the same way. Read at one place, where
+  // the piece's move is halfway, the two leave the turn a far camera sees as smooth as nature has it. Summed from
+  // the piece's two ends beside a clock read at its middle, the two rules' errors added (a quarter of the square of
+  // the share of its room a piece crossed, in the turn's rate), and the turn's speed bounded by the room, pieces a
+  // hundredth of the room long, hid it: 35 and 131 rounds a step near the hole on average and up to 175 and 590,
+  // for 0.020 and 0.014 of the room; now 20 and 23, up to 87 and 67, for 0.0069 and 0.0061
+  law('Near a lone spinning hole the step takes the turn of space whole, at its rate where the piece\'s clock is read, and bounds by the room the body\'s own motion alone: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, no step takes its last piece past its bound; every step that ends within 3 horizon radii of the hole ends within a fiftieth of its room of where the same step ends at pieces 32 times finer, the precision the turn\'s speed bounded by the room gave, and 8 times nearer or more at pieces 4 times finer (16 for a scheme of the second order); and such a step takes under 30 rounds of the loop on average and none more than FIELD_STEPS, a sixth of what a step of the past may take', t => {
+    for (const spin of [0.9, 0.998]) {
+      const { off, rushed, rounds, most } = nearLone(spin)
+      t.is(`Spin ${spin}: the steps whose last piece ran past its bound`, rushed, 0)
+      t.below('the farthest a step ended from where pieces 32 times finer end it, as a share of its room', off[0], 0.02)
+      t.above(`that, ${off[0].toExponential(2)}, over the farthest at pieces 4 times finer`, off[0] / off[1], 8)
+      t.below('the rounds a step that ends near the hole took on average', rounds, 30)
+      t.below('the most rounds one took', most, m.step_laws.FIELD_STEPS + 1)
+    }
+  })
+
+  // On the step's model over 40 steps of the past of the flight's first particles round a lone hole of `spin`: at
+  // the step's own pieces and at pieces 4 times finer, the farthest a step that ended within 3 horizon radii ended
+  // from the same step at pieces 32 times finer, as a share of the room there; how many steps took their last piece
+  // past its bound; and the rounds such a step's loop ran, on average and at most
+  function nearLone (spin) {
+    const { scene, input } = sceneOf(m, { blackHoleSpin: spin, fieldOrbit: 0, numParticles: 1500 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const field = frame.field
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const hole = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
+    const horizon = step.holeRadius * step.holeMass * unit / SHADOW_RADII * m.units.horizonRadius(spin)
+    const awayOf = (records, o) => Math.hypot(records[o] - hole[0], records[o + 1] - hole[1], records[o + 2] - hole[2])
+    const records = new Float64Array(1500 * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+      bornSpeed(step, field, i, speed, 0)
+      records.set([field.x[i], field.y[i], field.z[i], field.speedMultiplier[i], speed[0], speed[1], speed[2], field.alpha[i]], o)
+    }
+    const about = { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }
+    const [own, finer, finest] = [1, 4, 32].map(fine => stepModel(m, step, about, { fine }))
+    const off = [0, 0]
+    let rushed = 0
+    let rounds = 0
+    let near = 0
+    let most = 0
+    const alive = new Uint8Array(1500).fill(1)
+    const took = new Int32Array(1500)
+    for (let s = 0; s < 40; s++) {
+      const exact = records.slice()
+      const fourth = records.slice()
+      const gone = new Uint8Array(1500)
+      finest.run(exact, 1500, 1, SETTLE_SCALE, s, { born: i => { gone[i] = 1 } })
+      finer.run(fourth, 1500, 1, SETTLE_SCALE, s, { born: i => { gone[i] = 1 } })
+      own.run(records, 1500, 1, SETTLE_SCALE, s, { born: i => { alive[i] = 0 }, rushes: i => { if (alive[i]) rushed++ }, took: (i, n) => { took[i] = n } })
+      for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+        if (!alive[i] || gone[i]) continue
+        const away = awayOf(exact, o)
+        if (away > 3 * horizon) continue
+        const room = away - horizon
+        off[0] = Math.max(off[0], Math.hypot(records[o] - exact[o], records[o + 1] - exact[o + 1], records[o + 2] - exact[o + 2]) / room)
+        off[1] = Math.max(off[1], Math.hypot(fourth[o] - exact[o], fourth[o + 1] - exact[o + 1], fourth[o + 2] - exact[o + 2]) / room)
+        rounds += took[i]
+        most = Math.max(most, took[i])
+        near++
+      }
+    }
+    return { off, rushed, rounds: rounds / near, most }
+  }
+
   // A hole's metric has no meaning inside r_s: the step reads it no nearer than LEAST_CAPTURE of a hole's size
   // where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone it threw a body
   // let go 4 r_s from a hole to 84 c, 45 000 c and NaN. Nature takes such a body at r_s; held, the metric's pull

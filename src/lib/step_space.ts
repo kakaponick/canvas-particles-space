@@ -2,7 +2,9 @@
 // the camera sees each particle through its pose, which with 3D off is the pose with no turn. A law of the
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
-// its text that step_space_light.ts holds, joined where they stand
+// its text that step_space_light.ts holds, and the time a piece takes one that step_space_clock.ts holds, joined
+// where they stand
+import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 
 export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
@@ -137,7 +139,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     vec3 moveFrom = was;
     float closeSpan = -1.0;
     // Per spinning hole while a piece is open: whether the hole opened it, the body's constants it opened with,
-    // and the half of the piece's turn about the hole's axis its start gave; and the piece's length in s
+    // and the piece's turn about the hole's axis; and the piece's length in s
     bool opened[2] = bool[2](false, false);
     vec4 held[2] = vec4[2](vec4(0.0), vec4(0.0));
     float turning[2] = float[2](0.0, 0.0);
@@ -158,20 +160,17 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         break;
       }
 
-      // A spinning hole turns the place and the speed kept by the whole of the piece's turn: the half its start
-      // gave and the half its end gives, with the constants it opened with. A turn about an axis through the
-      // hole and the straight move commute, so the turn is taken here, once the move was tested against the
-      // horizons, as near the hole as it leaves it
+      // A spinning hole turns the place and the speed kept by the whole of the piece's turn (turning, which the
+      // piece's clock found where it read its pace). A turn about an axis through the hole and the straight move
+      // commute, so the turn is taken here, once the move was tested against the horizons, as near the hole as it
+      // leaves it
       for (int k = 0; k < holes; k++) {
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
-        float schwarzschild = shadows[k] / SHADOW_RADII;
-        vec2 turn = kerrTurn(from / schwarzschild, axes[k], spins[k], held[k]);
-        float angle = turning[k] + (dragAt(max(length(from), 1.0), shadows[k]) * turn.x + s_relativity * turn.y) * (light / schwarzschild) * 0.5 * spanS;
-        vec3 swept = turnAbout(from, axes[k], angle);
+        vec3 swept = turnAbout(from, axes[k], turning[k]);
         carried += swept - from;
         at = centres[k] + swept;
-        if (inertial) kept = turnAbout(kept, axes[k], angle);
+        if (inertial) kept = turnAbout(kept, axes[k], turning[k]);
       }
 
       // Where the jets' field holds it (sigma above 1, or below it the table's gas that leaves for good, or
@@ -266,10 +265,9 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 
-      // A spinning hole opens the next piece with the body's constants as the kick left it: its pull and the
-      // turn the piece's start gives
+      // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the
+      // speed its turn carries the body round at where the piece starts, which bounds the piece
       vec3 openForce = vec3(0.0);
-      float rates[2] = float[2](0.0, 0.0);
       float turnSpeed = 0.0;
       for (int k = 0; k < holes; k++) {
         opened[k] = by[k] && spins[k] > 0.0 && !paired;
@@ -282,66 +280,18 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         held[k] = kerrHeld(there, kept / light, axes[k], spins[k]);
         openForce += spunPull(from, away, axes[k], spins[k], held[k], schwarzschild, inertial ? drag * (1.0 + s_dragFalloff / 3.0) : 0.0, pullAt(away, shadows[k], worldPerPixel) / away);
         vec2 turn = kerrTurn(there, axes[k], spins[k], held[k]);
-        rates[k] = (drag * turn.x + s_relativity * turn.y) * (light / schwarzschild);
-        turnSpeed += abs(rates[k]) * length(cross(axes[k], from));
+        turnSpeed += abs(drag * turn.x + s_relativity * turn.y) * (light / schwarzschild) * length(cross(axes[k], from));
       }
 
-      // The piece it takes, of the far camera's time, and its own time and its time s in it. Its own clock
-      // runs at a pace of the far camera's (ownClock, round a spinning hole kerrClock; at Far Clock's share)
-      // and s at 1 / sPace of its own, and both change along the piece: so its own time is the far camera's
-      // at the pace where its move is halfway, the move at the speed the opening kick of that time leaves,
-      // and a round finds that middle from the time the round before gave. The first round is where the
-      // piece starts, whose pace bounds its own time (the turn of space carries it round besides); while a
-      // clock changes, two more at its middle follow. Near a horizon the pace falls two or three times over a
-      // piece: the pace where it starts ended a fall from rest there 0.5 to 2 frames before the geodesic's far
-      // camera does, a middle found once (from that pace) lay deeper than the move reached and ended it up to
-      // 5 frames late, and a middle found twice ends it within 0.3 of a frame. A middle is taken no nearer a
-      // hole that does not spin than the sphere that takes what reaches it, inside which its clock stops
-      float piece = left;
-      float guess = 0.0;
-      vec2 clock = vec2(1.0);
-      int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && (opened[0] || opened[1])) ? 2 : 0;
-      for (int k = 0; k <= rounds; k++) {
-        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * guess, orbiting, swirlRate, turnOpen);
-        vec3 there = at + moving * (0.5 * guess);
-        clock = vec2(1.0);
-        for (int h = 0; h < holes; h++) {
-          if (!by[h]) continue;
-          vec3 from = there - centres[h];
-          float away = max(length(from), 1.0);
-          if (spins[h] > 0.0 && !paired) {
-            if (s_farClock > 0.0) clock.x *= mix(1.0, kerrClock(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]).x, s_farClock);
-            float lean = 0.5 * spins[h] * (shadows[h] / SHADOW_RADII) * dot(from, axes[h]) / (away * away);
-            clock.y *= 1.0 + s_relativity * lean * lean;
-          } else if (s_farClock > 0.0) {
-            clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light), s_farClock);
-          }
-        }
-        if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
-        // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
-        // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
-        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairClock(there, moving,
-          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_farClock) :
-          clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
-        if (k == 0 && inertial && nearest < 1.0e17) {
-          float fast = max(max(length(kept), sqrt(length(force + openForce) * nearest)), turnSpeed);
-          float bound = FIELD_PIECE * room / max(fast * clock.x / clock.y, 0.000001);
-          if (i < pieces - 1) piece = min(left, bound);
-          else rushed = max(left - bound, 0.0);
-        }
-        guess = piece * clock.x / clock.y;
-      }
-      float span = piece * clock.x;
-      spanS = guess;
-      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
+${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
       at += streamMove(moving, turnOpen, spanS);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;
-      turning[0] = rates[0] * 0.5 * spanS;
-      turning[1] = rates[1] * 0.5 * spanS;
+      turning[0] = middle[0] * spanS;
+      turning[1] = middle[1] * spanS;
       lived += span;
       left -= piece;
     }

@@ -2,6 +2,23 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A change's rows put into a ledger that stood at its bound (2026-12-11)
+- Wanted / got: the step's numbers before and after into `docs/frame_cost.md`; it stood at 38.4 KB of the 40 `pnpm lint`
+  allows, another change landed 0.7 KB meanwhile, and the rows took five rounds of cutting other rows to fit.
+- Missing: G16 of docs/physics_plan.md: the step's section in a file of its own, as the newborn's past has
+  (`docs/past_cost.md`), each **Now** a table by scene.
+- Where: `docs/frame_cost.md` ("The field's step"), `WAITING` in `scripts/doc_sizes.mjs`.
+
+### A step's deep bodies timed at the page's free frame rate (2026-12-11)
+- Wanted / got: what bodies near a spin's horizon cost a 60 Hz frame; `bench.mjs passes` at its free frame rate read
+  Spin 0.9 at 200 000 at 781 to 808 us and its repair at 0.61 of it, where `--rate 60` read 2 951 to 2 987 and 0.30.
+- Cause: a piece's bound is a time, so the pieces a body takes go as the frame's length, and the free frames are a
+  tenth of a 60 Hz frame and less; a group of the card's threads waits for its deepest body.
+- Missing: `passes` printing its frames' length in 60 Hz frames beside a pass's time, and a count of the rounds the
+  step's loop ran on the card (the record holds only what ran out, `rushed`).
+- Where: `scripts/bench.mjs` (the habit, in its header: `--rate 60` for work that goes as the frame's length); `took`
+  of `run` in `scripts/laws/step_model.mjs` (the rounds a record took, read by groups of 32).
+
 ### A table's base64 decoded in 14 ms (2026-12-11)
 - Wanted / got: E15's table, 188 KB, decoded once a page by `Uint8Array.from(atob(text), c => c.charCodeAt(0))`,
   as the magnetosphere's is; it took 14 ms in Node 24, where a loop over `charCodeAt` into the array takes 0.7.

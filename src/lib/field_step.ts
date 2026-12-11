@@ -23,6 +23,8 @@
 //   step_stream.ts   streamOf, streamKick, streamMove: Orbital Force's medium and the stream's turn a piece is
 //                    split about, joined into step_laws.ts's text after kickOver
 //   step_space.ts    stepSpace, the field's loop: the holes are points of the scene, the horizon a sphere
+//   step_space_clock.ts  the time a piece of stepSpace takes and a spinning hole's turn of it, read where its move
+//                    is halfway: a block of stepSpace's text joined into step_space.ts's text where it stands
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops

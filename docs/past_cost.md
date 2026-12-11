@@ -51,7 +51,7 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Orbital Force 1 000, Base Speed 0, Inertia 0.5, Swirl Speed 1.5, Relativity 0, placed on its ring | none | 11.8 s (14.5) | |
 | | Orbital Force −40, Base Speed 0, Swirl Speed 1.3 (a ring that flings), placed | none | 1.89 s (60.9) | |
 | **A piece bounded by its room round a spin, 96 a frame** (now 128) (11.12.2026, `bench.mjs passes` from the settings' call, master `15b7585f`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0) | 10.4 s (2.0) |
-| | Spin 0.9 | | | 2.8 s (1.4) |
+| | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
 a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
@@ -71,7 +71,11 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 **What sets it.**
 - **A body plunging into a spin takes its pieces** (`fieldRoom`, `FIELD_STEPS` 128): a step of the past is 6 frames,
   so a body near a horizon takes up to 768 pieces in it, and its warp waits for it. The close spinning pair's past
-  at 200 000 took 10.4 s where at 8 pieces a frame, its bodies there rushed and thrown, it took 2.0.
+  at 200 000 took 10.4 s where at 8 pieces a frame, its bodies there rushed and thrown, it took 2.0 (E33 of
+  docs/physics_plan.md). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
+  near the hole takes 20 rounds on average and 87 at most round Spin 0.9 (35 and 175 with the turn's speed bounded by
+  the room; 23 and 67 round 0.998, where 131 and 590): Spin 0.9's past at 200 000 took 2.0 and 1.6 s, master's 4.1
+  and 2.3 (docs/frame_cost.md, "A lone spinning hole's turn bounds a piece by the distance").
 - **The past in draws of many steps.** A step of the past costs the card what a frame's step does, a record read
   and written for each particle, so the past goes up in draws of many steps by a program of its own: a quarter of
   a step a draw (the integrated card: 0.064 ms a step of 24 000 and 0.54 of 200 000, against 0.27 to 0.40 and

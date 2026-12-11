@@ -51,7 +51,10 @@
 // Round a spinning hole (E13e): matter in orbit by stepSpace's spinning branch (stepOrbitKerr) and matter on the
 // sheet by sheetFall's (stepSheetKerr), each from the step's laws' twins in kerr_orbit.ts (kerrHeld, kerrPull,
 // kerrTurn, kerrClock), with its piece's constants held from where it opens to where it closes, and born at the
-// speed the step's orbitSpeed gives. The flight's matter round one spinning hole (E22) by the same branch in
+// speed the step's orbitSpeed gives. In space a piece's turn about the axis is its rate where the piece's clock is
+// read, at its middle, times its s, and the turn's speed bounds the piece by the distance, the body's own motion
+// by the room (stepSpace); on the sheet the turn is the half its start gave and the half its end gives
+// (sheetFall). The flight's matter round one spinning hole (E22) by the same branch in
 // stepFlight, beside Inertia, the flight and the stream, whose rate, push and turn s counts as the step's sPace
 // does; at Orbital Force 40 and -300, Inertia 1 and 0.5, Swirl Speed 1.3, Relativity 0.5 and 1, Far Clock 1, Frame
 // Drag 2, Drag Falloff 1 and a spin tilted off the swirl's axis, three particles ten frames as the card's step
@@ -358,8 +361,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // Matter in orbit round a spin (stepSpace of step_space.ts, its spin's branch, one hole): Kerr's law from
   // kerr_orbit.ts, the twins of the step's kerrHeld, kerrPull, kerrTurn and kerrClock, its speed all kept. A piece
   // opens with the body's constants as the kick before left it; its clock is Far Clock's share of Kerr's and s
-  // runs at Sigma / r^2 of its own time (sPace); it closes with the turn of those constants about the axis and
-  // their pull
+  // runs at Sigma / r^2 of its own time (sPace); it closes with its turn about the axis, the turn's rate where the
+  // clock was read at its middle with those constants, times its s, and with their pull
   const spinVec = [step.spinRight, -step.spinUp, -step.spinToward]
   const spinSize = Math.hypot(...spinVec)
   const spinAxis = spinVec.map(c => spinSize > 0 ? c / spinSize : 0)
@@ -447,6 +450,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let left = scale
     const pieces = Math.ceil(most * Math.max(scale, 1))
     for (let i = 0; i <= pieces; i++) {
+      ran = i + 1
       // The horizon takes what the move carried within its sphere
       const mx = oAt[0] - fromX
       const my = oAt[1] - fromY
@@ -458,11 +462,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         return 2
       }
       if (opened) {
-        const away = Math.max(Math.hypot(oAt[0], oAt[1], oAt[2]), 1)
-        kerrO.kerrTurn(oAt[0] / holeRs, oAt[1] / holeRs, oAt[2] / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
-        const angle = turning + (dragAtO(away, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs) * 0.5 * spanS
-        turnAbout(oAt, angle)
-        turnAbout(oKept, angle)
+        turnAbout(oAt, turning)
+        turnAbout(oKept, turning)
       }
       const away = Math.sqrt(Math.max(oAt[0] * oAt[0] + oAt[1] * oAt[1] + oAt[2] * oAt[2], 1))
       const sPace = sPaceAt(oAt[0], oAt[1], oAt[2], away)
@@ -487,7 +488,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let guess = 0
       let clockX = 1
       let clockY = 1
-      const rounds = step.farClock > 0 || step.relativity > 0 ? 2 : 0
+      // The piece's middle is found twice while a clock changes, and once for the turn where none does
+      const rounds = step.farClock > 0 || step.relativity > 0 ? 2 : 1
+      let middle = 0
       for (let k = 0; k <= rounds; k++) {
         const vx = oKept[0] + ox * 0.5 * guess
         const vy = oKept[1] + oy * 0.5 * guess
@@ -502,9 +505,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           clockX = 1 + (oClock[0] - 1) * step.farClock
         }
         clockY = sPaceAt(tx, ty, tz, tAway)
+        // The turn's rate where the clock is read, with the constants the piece opened with
+        if (k === rounds) {
+          kerrO.kerrTurn(tx / holeRs, ty / holeRs, tz / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
+          middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
+        }
         if (k === 0) {
-          const fast = Math.max(Math.hypot(oKept[0], oKept[1], oKept[2]), Math.sqrt(Math.hypot(ox, oy, oz) * away), turnSpeed)
-          const bound = piece * fieldRoom(away, capture, holeRs, spinSize) / Math.max(fast * clockX / clockY, 1e-6)
+          // Its own motion by the room, the turn, taken whole, by the distance
+          const fast = Math.max(Math.hypot(oKept[0], oKept[1], oKept[2]), Math.sqrt(Math.hypot(ox, oy, oz) * away))
+          let bound = piece * fieldRoom(away, capture, holeRs, spinSize) / Math.max(fast * clockX / clockY, 1e-6)
+          if (turnSpeed > 0) bound = Math.min(bound, piece * away / Math.max(turnSpeed * clockX / clockY, 1e-6))
           if (i < pieces - 1) chunk = Math.min(left, bound)
           else if (left > bound) rushed = true
         }
@@ -521,7 +531,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       oAt[1] += oKept[1] * spanS
       oAt[2] += oKept[2] * spanS
       closing = 0.5 * spanS
-      turning = rate * 0.5 * spanS
+      turning = middle * spanS
       opened = true
       lived += chunk * clockX
       left -= chunk
@@ -554,6 +564,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   let takenBy = 0
   // Whether the record last stepped took its last piece past its bound, as the step's rushed records it
   let rushed = false
+  // The rounds the loop of the record last stepped ran: its pieces and the round that closes the last
+  let ran = 0
   const byHole = [false, false]
   // The kick that closes a piece and the one that opens the next: the shares kickOver gives
   const shut = new Float64Array(3)
@@ -661,6 +673,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     if (pairMoves) placePair(pair, scale, scale)
     const stood = [[0, 0, 0], [0, 0, 0]]
     for (let i = 0; i <= pieces; i++) {
+      ran = i + 1
       for (let k = 0; k < holes.length; k++) for (let c = 0; c < 3; c++) stood[k][c] = holes[k].at[c]
       if (pairMoves) placePair(pair, scale, left)
       if (hasHole) {
@@ -676,15 +689,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         if (met >= 0) return 2
       }
       if (carriedOut) return 1
-      // A spinning hole turns the place and the speed kept by the whole of the piece's turn, the half its start
-      // gave and the half its end gives with the constants it opened with
+      // A spinning hole turns the place and the speed kept by the whole of the piece's turn, its rate where the
+      // piece's clock was read with the constants it opened with, times its s
       if (spunOpen) {
         spinAt[0] = x - hole[0]
         spinAt[1] = y - hole[1]
         spinAt[2] = z - hole[2]
-        const away = Math.max(Math.hypot(spinAt[0], spinAt[1], spinAt[2]), 1)
-        kerrO.kerrTurn(spinAt[0] / holeRs, spinAt[1] / holeRs, spinAt[2] / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
-        const angle = spinTurn + (dragAtO(away, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs) * 0.5 * spanS
+        const angle = spinTurn
         turnAbout(spinAt, angle)
         x = hole[0] + spinAt[0]
         y = hole[1] + spinAt[1]
@@ -825,7 +836,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       wy = turning ? swirl[1] * spin * sPace * sPace / rate : 0
       wz = turning ? swirl[2] * spin * sPace * sPace / rate : 0
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, which the
-      // opening kick takes, and the turn the piece's start gives
+      // opening kick takes, and the speed its turn carries the body round at where the piece starts, which bounds
+      // the piece by the distance
       let gx = fx
       let gy = fy
       let gz = fz
@@ -868,7 +880,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let span = left
       let lived = 0
       let pace = 1
-      for (let round = 0; round <= (step.farClock > 0 || (step.relativity > 0 && spunOpen) ? 2 : 0); round++) {
+      // The middle is found once for a spinning hole's turn where no clock changes
+      const rounds = step.farClock > 0 || (step.relativity > 0 && spunOpen) ? 2 : (spunOpen ? 1 : 0)
+      let middle = 0
+      for (let round = 0; round <= rounds; round++) {
         opening(0.5 * lived, moving)
         const [mx, my, mz] = moving
         if (pairMoves) placePair(midPair, scale, left - (lived > 0 ? 0.5 * span : 0))
@@ -882,11 +897,19 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
             kerrO.kerrClock((tx - hole[0]) / holeRs, (ty - hole[1]) / holeRs, (tz - hole[2]) / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oClock)
             pace = 1 + (oClock[0] - 1) * step.farClock
           }
-          sOver = sPaceAt(tx - hole[0], ty - hole[1], tz - hole[2], Math.max(Math.hypot(tx - hole[0], ty - hole[1], tz - hole[2]), 1))
+          const tAway = Math.max(Math.hypot(tx - hole[0], ty - hole[1], tz - hole[2]), 1)
+          sOver = sPaceAt(tx - hole[0], ty - hole[1], tz - hole[2], tAway)
+          // The turn's rate where the clock is read, with the constants the piece opened with
+          if (round === rounds) {
+            kerrO.kerrTurn((tx - hole[0]) / holeRs, (ty - hole[1]) / holeRs, (tz - hole[2]) / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
+            middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
+          }
         } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair)
         if (round === 0 && inertial && nearest < 1e17) {
-          const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(gx, gy, gz) * nearest), turnSpeed)
-          const bound = piece * room / Math.max(fast * pace / sOver, 1e-6)
+          // Its own motion by the room; a spinning hole's turn, taken whole, by the distance
+          const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(gx, gy, gz) * nearest))
+          let bound = piece * room / Math.max(fast * pace / sOver, 1e-6)
+          if (turnSpeed > 0) bound = Math.min(bound, piece * nearest / Math.max(turnSpeed * pace / sOver, 1e-6))
           if (i < pieces - 1) span = Math.min(left, bound)
           else if (left > bound) rushed = true
         }
@@ -917,7 +940,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       closeSpan = 0.5 * lived
       spanS = lived
-      spinTurn = spinRate * 0.5 * lived
+      spinTurn = middle * lived
       livedAll += span * pace
       left -= span
     }
@@ -1302,21 +1325,24 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Runs `steps` steps of `scale` frames over the first `count` records, their numbers from `tick` on. With
     // `spread`, as in a past: matter of the flight in a slot of orbit stands until its own step of the `spread`
     // steps numbered from `spreadFrom` on (orbitWaits of step_birth.ts). `born`, when given, is told the number of
-    // each particle made anew, and `rushes` of each whose step of the flight or of orbit round a spin took its last
-    // piece past its bound (the step's rushed)
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null } = {}) {
+    // each particle made anew, `rushes` of each whose step of the flight or of orbit round a spin took its last
+    // piece past its bound (the step's rushed), and `took` of each one stepped and the rounds its loop ran, its
+    // pieces and the round that closes the last: what a card pays for a group of its threads is the most among them
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
           // A slot of the sheet is the sheet's before it is in orbit; what its slot is not is made anew
           const sheetPlace = records[o + 3] === SHEET_SHARE
           rushed = false
+          ran = 0
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
           if (how > 0) {
             rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
             if (born) born(i)
           }
           if (rushed && rushes) rushes(i)
+          if (took) took(i, ran)
         }
       }
     }
