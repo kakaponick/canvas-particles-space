@@ -1,7 +1,7 @@
 // Light past a hole without spin: the Ray Traced lens (src/lib/lens_trace.ts), the traced disc
 // (src/lib/disc_trace.ts) and the image of matter near a hole (src/lib/ray_image.ts), each against the same
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
-import { impactThrough, rayAt, ringThrough, shadowThrough, slopeFrom, sweepFrom } from './direct.mjs'
+import { impactThrough, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
 import { frameOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
@@ -160,8 +160,8 @@ export default function rays ({ law }, m) {
   // stretch its own solve hands back
   const shaderImages = (how, D, x, z) => {
     const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
-    const call = (other, stretch) => `imageShift(vec2(ax, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), ${other}, seed, true, ${stretch})`
-    const run = `float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec2 a = ${call('false', 'stretchA')}; seed = 0.0; vec2 b = ${call('true', 'stretchB')};`
+    const call = (other, stretch) => `imageShift(vec2(ax, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), ${other}, seed, true, ${stretch}, leaving)`
+    const run = `float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec3 leaving = vec3(0.0); vec2 a = ${call('false', 'stretchA')}; seed = 0.0; vec2 b = ${call('true', 'stretchB')};`
     const gain = (moved, stretch) => `imageGain(vec2(ax, 0.0), ${moved}, ${stretch}, 0.0)`
     const [one, two, gainOne, gainTwo] = imageRuns[how](inputs, run, ['a.x', 'b.x', gain('a', 'stretchA'), gain('b', 'stretchB')])
     return [inputs.ax + one, inputs.ax + two, gainOne, gainTwo]
@@ -233,6 +233,84 @@ export default function rays ({ law }, m) {
       const where = `a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
       t.near(`${where}: the primary image's light, a multiple of the point's`, one, direct[2], 0.01)
       t.near('the second image\'s', two, direct[3], 0.01)
+    }
+  })
+
+  // A particle's shift as the field's step takes it, as a card rounds it: the climb out of the well
+  // (climbedBy), its motion as the observer at rest beside it counts it (heldStill) and the Doppler factor
+  // along the way its light leaves it (motionShift), which for each image is the way imageShift hands back,
+  // its own ray's, and with no image the straight line to the camera. The hole straight ahead of a camera D
+  // r_s off, a point r from it psi round it in the camera's plane, moving at u (light's speed, by its own clock,
+  // its part along the radius dr / dtau) in that plane; the doublings of each image's light, and of the
+  // straight line's, at Redshift 1, nature's
+  const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+  const shiftRun = readGlsl(cutFunction(stepText, 'motionShift', ['heldStill', 'wellOf', 'climbedBy', 'imageShift']).text, { ...CARD, uniforms: imageTable })
+  const shiftNumbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+  shiftNumbers[m.field_step.STEP_SLOTS.redshift] = 1
+  shiftNumbers[m.field_step.STEP_SLOTS.beam] = 4
+  const shaderShifts = (D, r, psi, ux, uz) => {
+    const x = r * Math.sin(psi)
+    const z = D - r * Math.cos(psi)
+    const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, px: x, pz: z - D, ux, uz }
+    const run = [
+      'float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec3 leaveA = vec3(0.0); vec3 leaveB = vec3(0.0);',
+      'vec4 hole = vec4(0.0, 0.0, hz, hw); vec3 eye = vec3(0.0, 0.0, ez);',
+      'vec2 a = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), false, seed, true, stretchA, leaveA); seed = 0.0;',
+      'vec2 b = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), true, seed, true, stretchB, leaveB);',
+      'vec3 from = vec3(px, 0.0, pz); float climb = wellOf(length(from), SHADOW_RADII, 0.0);',
+      'float shifted = 0.0; float kept = climbedBy(climb, shifted);',
+      'vec3 motion = heldStill(vec3(ux, 0.0, uz), from, climb, vec3(0.0));'
+    ].join(' ')
+    return shiftRun(inputs, run, ['shifted + motionShift(motion, leaveA)', 'shifted + motionShift(motion, leaveB)', 'shifted + motionShift(motion, -normalize(vec3(px, 0.0, pz + hw)))'], { u_step: shiftNumbers })
+  }
+  // The same body's shift by the null geodesic followed directly from the camera to it: a photon of energy 1
+  // and angular momentum p = -b round the hole toward the camera for the primary image, b the other way for
+  // the second, b the ray's that sweeps to the body, and along the radius p_r = +-sqrt(1 - (1 - 1 / r) b^2 /
+  // r^2) / (1 - 1 / r), outward while the ray, followed from the camera, still closes on the hole there. A body
+  // of energy E moving dr / dtau = ur and r dpsi / dtau = ut meets it at -p . u = E / (1 - 1 / r) - p ut / r -
+  // p_r ur, and the camera's frequency over the body's is its inverse: the shift a far clock counts, as the
+  // scene's does (the camera's own well is no part of it)
+  const directShift = (D, r, psi, other, E, ur, ut) => {
+    const camera = 1 / D
+    const sweep = other ? 2 * Math.PI - psi : psi
+    const theta = seenThrough(D, r, sweep)
+    const b = Math.sin(theta) / (camera * Math.sqrt(1 - camera))
+    const ray = [camera, slopeFrom(camera, theta)]
+    const steps = Math.ceil(sweep / 1e-3)
+    for (let i = 0; i < steps; i++) stepRay(ray, sweep / steps)
+    const well = 1 - 1 / r
+    const outward = Math.sign(ray[1]) * Math.sqrt(Math.max(1 - well * b * b / (r * r), 0)) / well
+    return 1 / (E / well - (other ? b : -b) * ut / r - outward * ur)
+  }
+
+  law('A particle\'s light is shifted along the ray that reaches the eye, by its motion as the observer at rest beside it counts it: matter on a circular orbit at 6 r_s seen edge on and a fall from rest far away seen along its radius, by both images, as the null geodesics followed directly from the camera shift them, and the fall as (1 - r_s / r) / (1 + sqrt(r_s / r)) down to where a horizon takes it, each g to 1%, as a card rounds it', t => {
+    // A circular orbit at 6 r_s: E = (1 - 1 / r) / sqrt(1 - 1.5 / r) and L = sqrt(r / 2) / sqrt(1 - 1.5 / r), its
+    // speed round the hole by its own clock L / r, turning away from the camera's side (sense 1) and toward it
+    const r = 6
+    const E = (1 - 1 / r) / Math.sqrt(1 - 1.5 / r)
+    const L = Math.sqrt(r / 2) / Math.sqrt(1 - 1.5 / r)
+    for (const D of [29, 12]) {
+      for (const degrees of [10, 45, 90, 135, 170]) {
+        const psi = degrees * DEGREE
+        for (const sense of [1, -1]) {
+          const speed = sense * L / r
+          const [one, two] = shaderShifts(D, r, psi, speed * Math.cos(psi), speed * Math.sin(psi))
+          t.within(`the orbit at 6 r_s from ${D} r_s, ${degrees} degrees round, turning ${sense > 0 ? 'away from' : 'toward'} the camera: g of the primary image`, 2 ** one, directShift(D, r, psi, false, E, 0, speed), 0.01)
+          t.within('g of the second', 2 ** two, directShift(D, r, psi, true, E, 0, speed), 0.01)
+        }
+      }
+    }
+    // A fall from rest far away, E = 1 and dr / dtau = -sqrt(r_s / r), seen from in front of the hole a tenth
+    // of a degree off the camera's way, so its primary image's light leaves along the radius by every way of
+    // taking it; the step's least climb, LEAST_CLIMB, is where a horizon takes it
+    const least = 1 / (1 - m.units.LEAST_CLIMB)
+    for (const fall of [20, 6, 3, 1.5, 1.1, 1.01, least]) {
+      const psi = 0.1 * DEGREE
+      const speed = -Math.sqrt(1 / fall)
+      const [one, two, straight] = shaderShifts(29, fall, psi, speed * Math.sin(psi), -speed * Math.cos(psi))
+      t.within(`a fall from rest, ${fall.toPrecision(6)} r_s from the hole, from 29 r_s: g of its primary image, against (1 - r_s / r) / (1 + sqrt(r_s / r))`, 2 ** one, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
+      t.within('and along the straight line, with no image', 2 ** straight, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
+      t.within('g of its second image, against the ray followed directly', 2 ** two, directShift(29, fall, psi, true, 1, speed, 0), 0.01)
     }
   })
 

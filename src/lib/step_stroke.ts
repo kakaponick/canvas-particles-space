@@ -171,6 +171,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     }
     bool front = false;
     float cut = 0.0;
+    // The doublings the primary image's own ray adds to the particle's shift (Ray Image, below)
+    float rayShift = 0.0;
     if (s_frontAway > 0.0) {
       vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
       vec4 secondHole = vec4(s_companionX, s_companionY, s_companionSeen, s_companionFront);
@@ -204,6 +206,12 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       float primaryStretch = 1.0;
       float secondStretch = 1.0;
       float seed = 0.0;
+      // Each image's light left the particle along its own ray, which Ray Image's solve of the end by the hole
+      // whose image it is hands back (imageShift's "leaving"), not along the straight line its loop shifted it
+      // by: the motion's shift is taken anew along each ray, the primary's by Ray Image's share of the way, as
+      // its place is moved, the second's whole, as it has no straight line (0 for no motion: motionShift of
+      // none is 0, as is the loop's doppler then)
+      float secondShift = 0.0;
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
         int by = primary ? k / 2 : which;
@@ -211,19 +219,22 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         // The end's own b seeds the start's
         if (!fromStart) seed = 0.0;
         float stretch;
-        vec2 move = imageShift(fromStart ? start : end, fromStart ? away.x : away.y, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch);
+        vec3 leaving;
+        vec2 move = imageShift(fromStart ? start : end, fromStart ? away.x : away.y, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch, leaving);
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;
           if (!fromStart && by == which) {
             primaryTo = move;
             primaryStretch = stretch;
+            rayShift = near.x * (s_doppler * motionShift(did.motion, leaving) - did.doppler);
           }
         }
         else if (fromStart) secondFrom = move;
         else {
           secondTo = move;
           secondStretch = stretch;
+          secondShift = s_doppler * motionShift(did.motion, leaving) - did.doppler;
         }
       }
       shifted *= near.xxyy;
@@ -247,7 +258,9 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
           secondStroke = vec4(start + secondFrom, end + secondTo);
-          secondLight = opacity * near.y * imageGain(across, secondTo, secondStretch, least);
+          float secondTone = did.shift + secondShift;
+          secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_beam),
+            did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_shiftTint);
         }
         gain = mix(1.0, imageGain(across, primaryTo, primaryStretch, least), near.y);
       }
@@ -261,13 +274,16 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       float after = behind.y - ownSide;
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
-      // The image's light is its area's, as the lens's own is for what it reads behind the holes
+      // The image's light is its area's, as the lens's own is for what it reads behind the holes, shifted along
+      // its own ray
       if (front) opacity *= gain;
+      if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_beam);
     }
     segment = vec4(start, end);
     // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
     // is the palette's, its colour turned by Doppler Tint for each doubling
-    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : did.shift * s_shiftTint);
-    heat = did.hot ? s_discKelvin * exp2(did.heat + did.shift) : 0.0;
+    float tone = did.shift + rayShift;
+    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : tone * s_shiftTint);
+    heat = did.hot ? s_discKelvin * exp2(did.heat + tone) : 0.0;
   }
 `

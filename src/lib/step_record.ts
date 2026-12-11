@@ -10,23 +10,24 @@
 // share of the way along it crosses to the other side, 0 when it does not, and how far its light is shifted,
 // the doublings of its frequency times Doppler Tint), the light it leaves in the ring (where round the
 // hole, how much), how much of the frame its pieces ran out before (rushed), its second image's stroke,
-// its ends and its light, which lies in front of the holes (docs/scene/front.md, "The image"), and the heat
+// its ends, its light, which lies in front of the holes (docs/scene/front.md, "The image"), and its colour
+// (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint), and the heat
 // a disc's gas is seen at, kelvin (0: none). The speed share of a particle born in orbit is 0 (it does not
 // fly), and of one torn from a star below 0; while a past run in passes carries the flight's matter its share
 // rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT in step_birth.ts), which the past's last
 // step takes away
-export const FIELD_FLOATS = 29
+export const FIELD_FLOATS = 30
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
 // Where in the record the colour's four bytes, the stroke, its style, the ring's light, the second image's
-// stroke and light and the heat seen lie, in bytes
+// stroke, its light and colour, and the heat seen lie, in bytes
 export const FIELD_COLOR_OFFSET = 40
 export const FIELD_SEGMENT_OFFSET = 44
 export const FIELD_STYLE_OFFSET = 60
 export const FIELD_DEPOSIT_OFFSET = 76
 export const FIELD_SECOND_OFFSET = 92
 export const FIELD_SECOND_LIGHT_OFFSET = 108
-export const FIELD_HEAT_OFFSET = 112
+export const FIELD_HEAT_OFFSET = 116
 // What the feedback writes, in the record's order
 export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight', 'v_heat']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
@@ -103,7 +104,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
   out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace, sheetFall), 0 when the pieces were enough
   out vec4 v_secondStroke;    // its second image's stroke, the ray the other way round a hole (Ray Image): where it starts and ends, CSS pixels
-  out float v_secondLight;  // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing)
+  out vec2 v_secondLight;   // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing), and its colour: shifted along its own ray, the heat it is seen at for a disc's gas (kelvin), else its shift times Doppler Tint, as v_style's
   out float v_heat;     // the heat its light is seen at, kelvin, when it is a disc's gas (both strokes' colour); 0 when it has none
 
 ${KINDS_GLSL}
@@ -117,7 +118,7 @@ ${KINDS_GLSL}
   vec3 deposit;
   float rushed;
   vec4 secondStroke;
-  float secondLight;
+  vec2 secondLight;
   float heat;
 
   // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
@@ -150,6 +151,11 @@ ${KINDS_GLSL}
     bool sheetLaid;
     // The doublings of the frequency the particle's light is seen shifted by this step (log2 g)
     float shift;
+    // Its motion as the observer at rest beside it counts it (heldStill), u in light's speed in the camera's
+    // frame, and the doublings that motion added to "shift" along the straight line to the camera (Doppler's
+    // power with them), which the stroke turns onto the ray of each image (0: none)
+    vec3 motion;
+    float doppler;
     // A disc's gas has a heat (hot, heated): its heat, in doublings of Disc Temperature, before the shift
     bool hot;
     float heat;
@@ -157,6 +163,6 @@ ${KINDS_GLSL}
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), 0.0, false, 0.0);
   }
 `

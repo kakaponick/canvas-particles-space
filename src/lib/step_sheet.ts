@@ -385,12 +385,12 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
     // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps and the turn of space
-    // that carries it
+    // that carries it, as the observer at rest beside it counts it by each hole that does not spin (heldStill)
     if (s_doppler > 0.0 && hasHole) {
-      vec2 moving = lived > 0.0 ? speed + carried / lived : speed;
-      vec3 velocity = u_sheetU_to * moving.x + u_sheetV_to * moving.y;
-      vec3 place3 = u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at;
-      float shift = dopplerShift(velocity, -normalize(place3), lightIn(1.0 / max(s_holeRadius, 0.000001)));
+      vec3 motion = vec3((lived > 0.0 ? speed + carried / lived : speed) / lightIn(toRadii), 0.0);
+      if (spin == 0.0) motion = heldStill(motion, vec3(at, 0.0), wellOf(r, s_holeMass, s_holeLift), vec3(0.0));
+      if (secondRadius > 0.0 && secondSpin == 0.0) motion = heldStill(motion, vec3(at - second, 0.0), wellOf(length(at - second), secondRadius, 0.0), vec3(0.0));
+      float shift = s_doppler * motionShift(u_sheetU_to * motion.x + u_sheetV_to * motion.y, -normalize(u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at));
       light *= shiftLight(shift, s_beam);
       did.shift += shift;
     }

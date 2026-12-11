@@ -68,11 +68,12 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F10 | A particle's light falls as the inverse square of its distance | | `step_stroke.ts`, `simulation_specs.ts` |
 | F20 | The orbiting stars and the flows drawn as strokes take the shift | | `orbiters.ts`, `line_shaders.ts` |
-| F21 | The shift of a particle's light along the ray that reaches the eye | | `step_light.ts`, `ray_image.ts` |
 | F22 | What the composite draws adds in light | | `composite_shader.ts`, `composite_bodies.ts`, `composite_sky.ts` |
 | F24 | A line that sweeps round a hole's ring is drawn along its arc | | `line_shaders.ts`, `flows.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
+| F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
+| F29 | A camera in a hole's well sees every light bluer by its own climb | | `step_light.ts`, `line_shaders.ts`, `composite_shader.ts`, `scene.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

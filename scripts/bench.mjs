@@ -31,7 +31,9 @@
 // (window.space.opening.skip, so the scene measured is the one that stands, not the blast's afterglow), waits
 // 7 s and counts rAF ticks over 4 s; main thread a frame is CDP's TaskDuration over that time divided by the
 // ticks. The builds take turns run by run, so a busy machine weighs on both alike.
-// --set '{"threeD":true,"cameraYaw":40}' measures another scene than the default: the settings go through
+// --set '{"threeD":true,"cameraYaw":40}' measures another scene than the default (a knob of the 3D view acts
+// in 3D alone: Ray Image is '{"threeD":true,"threeDImage":1}', and whether it drew is read in the record, as
+// step_pair.mjs same reads it): the settings go through
 // window.space.set a second before the count; against a commit, name only settings both builds have.
 // A setting a build refuses stops the run: two scenes are not timed against each other. Every run starts
 // from the page's defaults, since the page keeps a --set from one load to the next.

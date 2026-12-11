@@ -13,8 +13,8 @@ twice these.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 98.0 and 96.6 (106.0 and 102.0), 0.94 of it | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e`, alternated, without E22's passes, which cost a frame nothing since (the row below); 32.8 to 45.5 on a quiet card (`e80a0e8`) |
-| The defaults at 200 000, in flight | 399.3 and 402.7 (438.3 and 440.6), 0.91 of it | the same |
+| The defaults, 24 000 particles | 143.3, 148.9 and 117.3 (107.9, 120.0 and 147.3), 1.09 of it; master's text on F21's record (its float more) 97.2, 122.1 and 130.0 | F21's shift along each image's ray, 11.12.2026, against `ebf34ac1` and that control, three runs each in turn; F23's row before it: 98.0 and 96.6 (106.0 and 102.0), 0.94 of it |
+| The defaults at 200 000, in flight | 472.8, 468.8 and 458.2 (396.5, 418.9 and 422.6), 1.13 of it; the control 423.8, 419.5 and 466.5, 1.06; Ray Image on in 3D read as off, master too | the same |
 | A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | the same |
 | E22's passes in the text, run by no frame: the defaults; at 200 000 | 111.8, 113.4 and 112.7 (104.8, 113.0 and 112.4); 459.7, 471.5 and 469.5 (459.0, 467.5 and 470.1), 1.00 of it | E22's gate, 11.12.2026, against `d240c395`, before them, three runs each, alternated; as first landed, a division after `stepSpace` that Direct3D flattened, 1.04 and 1.07 (docs/render.md, "The step is its parts") |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |

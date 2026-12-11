@@ -172,7 +172,9 @@ ${BEHIND_GLSL}
       bool mapped = by == which && atLast == last;
       float seed = 0.0;
       float stretch;
-      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed, mapped, stretch);
+      // The way the light leaves the line, which the line's shift does not read yet (F20)
+      vec3 leaving;
+      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed, mapped, stretch, leaving);
       if (atLast) moved.zw += move;
       else moved.xy += move;
       if (mapped) {

@@ -73,15 +73,36 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         did.hot = true;
       }
     }
-    // and shifted by its own motion as the camera sees it, the speed it keeps (the flight's with it) and the
-    // turn of space that carries it: the side of an orbit coming toward the camera bluer and brighter, the
-    // side going away redder and dimmer, and all of it dimmed by the transverse shift
+    // and shifted by its own motion, the speed it keeps (the flight's with it) and the turn of space that
+    // carries it, as the observer at rest beside it counts it (heldStill), the one the climb above is taken
+    // by: by each hole that does not spin, along that hole's radius. The side of an orbit coming toward the
+    // camera bluer and brighter, the side going away redder and dimmer, all of it dimmed by the transverse
+    // shift, and a fall into a horizon seen from outside reddened to (1 - r_s / r) / (2 E) with the climb,
+    // whatever way it falls. Along the straight line to the camera here; the stroke turns it onto the ray of
+    // each image Ray Image draws (rayShift in stroke, step_stroke.ts), from the motion it hands on.
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+    // decision is taken as recommended), 11.12.2026, F21 of docs/physics_plan.md. What it leaves out: below
+    // Ray Image 1 the bend of the ray the light leaves along, by the share 1 - Ray Image, all of it at Ray
+    // Image 0, the default, where no image is solved; the second image, which Ray Image 0 draws none of; and
+    // the sheet's particles, a diagram no image draws (stepSheet). Where it stops holding: within some 10 r_s
+    // of a hole, outside the shadow's disc on the picture, g stands up to 25% off the ray's for a fall from
+    // rest 3 r_s beside the hole and 12% for matter on a circular orbit at 6 r_s, 150 degrees round from the
+    // camera's way (29 and 12 r_s off), 6% at 10 r_s; within 1% only in front of the hole or far from it.
+    // What nature's law would cost: the primary image's solve for every particle a frame at Ray Image 0, one
+    // of the four Ray Image takes (imageShift), where a frame with Ray Image off is to take no more time
+    // than before
     if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || carried != vec3(0.0))) {
-      vec3 moving = kept + carried / lived;
-      vec3 seenVelocity = vec3(dot(u_pose[0].xyz, moving), dot(u_pose[1].xyz, moving), dot(u_pose[2].xyz, moving));
-      float shift = dopplerShift(seenVelocity, -normalize(seenTo), light);
-      shown *= shiftLight(shift, s_beam);
-      did.shift += shift;
+      vec3 motion = (kept + carried / lived) / light;
+      for (int k = 0; k < holes; k++) {
+        if (spins[k] > 0.0) continue;
+        vec3 from = at - centres[k];
+        vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
+        motion = heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+      }
+      did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
+      did.doppler = s_doppler * motionShift(did.motion, -normalize(seenTo));
+      shown *= shiftLight(did.doppler, s_beam);
+      did.shift += did.doppler;
     }
     if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z, did.shift);
     did.farShare = min(seenTo.z / s_farZ, 1.0);

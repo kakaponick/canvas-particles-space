@@ -1290,7 +1290,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function bindSecondStrokes () {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[current])
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_OFFSET)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.secondLight, 1, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_LIGHT_OFFSET)
+    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.secondLight, 2, gl.FLOAT, false, FIELD_STRIDE, FIELD_SECOND_LIGHT_OFFSET)
   }
 
   // A copy holds a field through its past: what is left of a past under way runs first. A paced past is the

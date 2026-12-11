@@ -43,7 +43,7 @@
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
 // Light
-//   step_light.ts    dopplerShift, climbed, discHeat and heated, stretched
+//   step_light.ts    heldStill and motionShift, climbed, discHeat and heated, stretched
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture
@@ -127,7 +127,7 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
     secondStroke = vec4(0.0);
-    secondLight = 0.0;
+    secondLight = vec2(0.0);
     heat = 0.0;
     for (pastTaken = redrawFirst(max(u_steps, 1u)); pastTaken < max(u_steps, 1u); pastTaken++) {
 `
@@ -169,7 +169,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
     secondStroke = vec4(0.0);
-    secondLight = 0.0;
+    secondLight = vec2(0.0);
     heat = 0.0;
     uint tick = ${steps ? 'u_tick + pastTaken' : 'u_tick'};
     seed = (uint(gl_VertexID) * 2654435761u) ^ (tick * 2246822519u + 3266489917u);

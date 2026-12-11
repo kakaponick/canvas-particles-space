@@ -20,6 +20,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   another text's (the temporaries, the divisions, the branches), so a gate's cost is read before a bench.
 - Where: `docs/render.md` ("The step is its parts", the habit: the browser flag and the compiler's line).
 
+### A scene timed with Ray Image that drew no image (2026-12-11)
+- Wanted / got: F21's step timed with Ray Image on, `bench.mjs passes --set '{"threeDImage":1}'` at the defaults
+  and at 200 000; both read as the scenes without it, run after run, and only a third bench after a 48-minute
+  wait for the turn showed it: Ray Image draws only in 3D (`{"threeD":true,"threeDImage":1,"lensingEnabled":true}`
+  drew at 24 000 under `step_pair.mjs same`, the second image's light in the record), and the same scene at
+  200 000 under `passes` still read as the scene without it, for master too, three runs each, unexplained.
+- Missing: `passes` printing beside each scene the step's numbers its knobs were to move (`rayImage`, `frontAway`)
+  as the frame handed them, so a scene whose knob acts on nothing is told before its runs are spent.
+- Where: `scripts/bench.mjs` (the habit, in its header: a Ray Image scene sets `threeD` too).
+
 ### Thirteen page timings, each waiting its own turn (2026-12-11)
 - Wanted / got: E22's past timed in seven scenes on the change's build and five on master's, `measure.mjs --born`
   a run each; each waited 1 to 19 minutes for the machine's turn behind other agents' checks, and the batch

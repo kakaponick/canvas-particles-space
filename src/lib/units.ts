@@ -33,9 +33,11 @@ export const CRITICAL_IMPACT = SHADOW_RADII
 // horizon: it comes ever closer and dims, and here the picture has lost it, so a horizon takes it here
 // (leastCapture). What that leaves out is under the frame's precision at nature's knobs alone: a body lit
 // past white, Redshift under 1 or Beaming under 4, and a screen of more than 8 bits (a level of 10 bits is
-// lost at a climb of 0.0002) still show a body here; and the shift of its motion is the step's own, taken
-// along the straight line to the eye (F21 of docs/physics_plan.md), which lights what falls toward the
-// camera. Nature's law, no body ever taken, would hold every particle that fell at its horizon for good.
+// lost at a climb of 0.0002) still show a body here. The shift of its motion reddens it further: every ray
+// that leaves a body near a horizon leaves it outward, (1 - r_s / r) / (2 E) with the climb whichever way it
+// falls (motionShift in step_light.ts); along the straight line, which Ray Image 0 takes, it is lit only
+// where that line runs into the hole, inside the shadow's disc on the picture, which covers it. Nature's
+// law, no body ever taken, would hold every particle that fell at its horizon for good.
 // Taken by E14 of the plan, on the operator's standing word (CLAUDE.md, "Working here": a decision is taken
 // as recommended), 11.12.2026
 export const LEAST_CLIMB = 0.001

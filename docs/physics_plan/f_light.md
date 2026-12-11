@@ -81,31 +81,6 @@ Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light
 - **Done when.** A law: a star's light at the defaults is g^4 of its unshifted light at g = 0.5, 1 and 2, its
   climb included; a still of a flow drawn as strokes and the same flow traced shows the same bright side.
 
-### F21. The shift of a particle's light along the ray that reaches the eye
-
-Sources: light 2.16; step 2.12.
-
-- **Now.** `dopplerShift` (`step_light.ts`) takes g = sqrt(1 - beta^2) / (1 - beta . n) with n the straight
-  line from the particle to the camera. Near a hole the light that reaches the camera leaves along the bent
-  ray, and on the second image (Ray Image) along the ray that goes the other way round. And its beta is the
-  speed the body's own clock counts in Schwarzschild's r, u / sqrt(1 + u^2), where the observer at rest
-  there, by whose clock the climb is taken, counts the part along the radius 1 / sqrt(1 - r_s / r) times as
-  large: near a horizon a fall's shift is understated, and along the straight line it lights what falls
-  toward the camera, g up to 2.4 times the climb's for a fall from rest far away and 4.2 for a disc's plunge
-  (E14, 11.12.2026: where a horizon takes a body lit white the climb alone leaves under half a level of the
-  screen, the step's shift 2.4 and 6.4 levels).
-- **Law.** n is the direction the null geodesic from the particle to the camera leaves it along, one for each
-  image, and beta the speed the observer at rest at the particle measures: together
-  g = (1 - r_s / r) / (E - u_r n_r - sqrt(1 - r_s / r) u_t . n_t) for a body of energy E, which near a horizon
-  is (1 - r_s / r) / (2 E) for every ray that leaves, whichever way the body falls.
-- **Target.** The step reads the direction a ray leaves along from the table Ray Image reads (`ray_image.ts`),
-  for each image, in place of the straight line; the second image's stroke takes its own shift, a float of
-  the record beside its light.
-- **Done when.** A law: the shift of matter on a circular orbit at 6 r_s seen edge on, by both images, against
-  the null geodesic followed directly (`scripts/laws/direct.mjs`), within 1%, and of a fall from rest far
-  away seen along its radius, (1 - r_s / r) / (1 + sqrt(r_s / r)), within 1% down to where a horizon takes
-  it; the step's microseconds before and after in `docs/step_cost.md`.
-
 ### F22. What the composite draws adds in light
 
 Sources: F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
@@ -186,3 +161,42 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
 - **Done when.** A law at products of 10 and 20 round the closest pair: every place that shots over the whole
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
+
+### F28. Round a spinning hole a particle's shift takes the speed the observer who turns with space measures
+
+Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`, "One shift of light".
+
+- **Now.** Round a hole that does not spin a particle's Doppler takes its motion as the observer at rest
+  beside it counts it (`heldStill`), the one the climb is taken by. Round a hole that spins the climb is the
+  clock that does not turn against space (`kerrLapse`, the observer who turns with space), but `heldStill`
+  leaves the motion as the step keeps it: Kerr's w, dr / ds along the radius with ds = (r^2 / Sigma) dtau, and
+  the turn of space that carries it (`carried / lived`), which near the horizon understates a fall's speed
+  as the bare dr / dtau did round a still hole, where it lit a fall from rest 26 times too blue at
+  `LEAST_CLIMB` [inferred: not measured round a spin]. The way the light leaves is Ray Image's table, a still
+  hole's, in the measure of the spinning hole's outline.
+- **Law.** g = 1 / (-p . u) for a photon of energy 1 at the camera, which with the observer who turns with
+  space is alpha / (gamma (1 - v . n)): v the body's speed that observer measures (along the radius
+  sqrt(Sigma / Delta) dr / dtau, along theta sqrt(Sigma) dtheta / dtau, round the axis its turn less the
+  frame's, omega, times A sin(theta) / sqrt(Sigma)), n the way Kerr's ray to the camera leaves it there.
+- **Target.** `heldStill`'s twin for a spinning hole from the constants a piece holds (`kerrHeld`), and the
+  way the light leaves from Kerr's ray to the camera (the lens's `kerrAim`), for each image.
+- **Done when.** A law: the shift of matter on Kerr's prograde and retrograde circular orbits in the equator
+  at spins 0.5 and 0.9, seen edge on, against Kerr's null geodesics followed directly (`kerrSky` in
+  `scripts/laws/direct.mjs`), within 1%; the step's microseconds before and after in `docs/step_cost.md`.
+
+### F29. A camera in a hole's well sees every light bluer by its own climb
+
+Sources: F21 (11.12.2026: its law counts the shift a far clock does, "the camera's own well is no part of
+it").
+
+- **Now.** Every shift the scene draws is the one a camera far away would see: the field's step
+  (`climbedBy`, `motionShift`), the lines, the traced disc (`discShift`), the rings. The 3D camera stands at
+  rest D from the hole, 29 r_s by default, where its clock runs sqrt(1 - r_s / D) as fast as a far one's: all
+  light reaches it 1.018 times bluer than drawn there, and 1.22 times from 3 r_s.
+- **Law.** A static camera at D sees a photon of energy 1 at infinity at 1 / sqrt(1 - r_s / D), Kottler's
+  well in a growing space and Kerr's lapse round a spin; its light (g^Beaming) and its colour with it.
+- **Target.** One number a frame, the camera's own climb, added to the doublings of every program that
+  shifts light, handed by `advance` beside the poses; a shift the composite adds in the screen's numbers takes
+  it as F22 settles.
+- **Done when.** A law: a particle at rest far from the hole seen from cameras 3, 12 and 29 r_s off is shifted
+  by 1 / sqrt(1 - r_s / D) within 1% in the step, the lines and the traced disc.

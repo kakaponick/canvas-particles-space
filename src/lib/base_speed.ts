@@ -1,8 +1,9 @@
 // Base Speed: the flight's speed in c, u by a particle's own clock (docs/scene.md, "The flight is a particle's
 // own speed"), its range, and how scrolling or swiping over the scene turns it like a dial
 
-// Ends: 0, still; 8.8, where the picture stops: the flight is then within 0.7% of light's pace and its light is
-// held at 0.98 c (MOST_BETA in step_light.ts). The default flight at Burst Speed's top reaches it
+// Ends: 0, still; 8.8, where the picture stops: the flight is then within 0.7% of light's pace, and what it
+// carries toward the camera is seen g = 2u bluer, its light (2u)^4 times its own at Beaming 4, past the knee's
+// white (motionShift in step_light.ts). The default flight at Burst Speed's top reaches it
 export const BASE_SPEED_MIN = 0
 export const BASE_SPEED_MAX = 8.8
 export const BASE_SPEED_STEP = 0.001

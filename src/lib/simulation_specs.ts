@@ -439,7 +439,8 @@ export const SIMULATION_SETTING_SPECS = {
     // 99 500 moves the frame 5% as much as the default to 50 000 does (1080p stills)
     farZ: curved(spec('Field Depth', 500, 50000, 500, scene, 'How deep the field reaches, in scene units'), 3),
     // A speed in c, u by a particle's own clock. Ends: 0, still; 8.8, where the picture stops: the flight is within
-    // 0.7% of light's pace and its light is held at 0.98 c (MOST_BETA in step_light.ts)
+    // 0.7% of light's pace, and what it carries toward the camera is lit (2u)^4 times, past the knee's white
+    // (base_speed.ts)
     baseSpeed: curved(spec('Base Speed', BASE_SPEED_MIN, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'How fast the field flies, in c'), 3),
     // Ends: -1 and 1, its own range: away and toward at the whole of Base Speed
     flightDirection: spoken(spec('Direction', -1, 1, 0.01, share(0), 'Way it flies: 1 toward you, -1 away', { words: direction }), 'Flight Direction'),

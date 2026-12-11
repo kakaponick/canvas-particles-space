@@ -131,14 +131,14 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
   attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer), 0 for a disc's gas
   attribute vec4 a_color;     // rgb as normalized bytes, the palette's
-  attribute float a_secondLight;  // the second image's light (step_record.ts), read while u_second is 1
+  attribute vec2 a_secondLight;   // the second image's light and its colour, its own ray's shift (step_record.ts): the heat a disc's gas is seen at there, else its shift times Doppler Tint; read while u_second is 1
   attribute float a_heat;     // the heat a disc's gas is seen at, kelvin (step_record.ts); 0 for the palette's particles
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
   // 1 while the strokes drawn are the particles' second images: a_segment is then that stroke, its light
-  // a_secondLight, in front of the holes, and its width and shift the particle's own (a_style)
+  // and its shift a_secondLight's, in front of the holes, and its width the particle's own (a_style)
   uniform float u_second;
 ${declareRows(PARTICLE_ROWS)}
   uniform float u_doppler;    // 0 at rest, 1 near the speed of light
@@ -163,7 +163,7 @@ ${SHIFT_GLSL}
 
   void main () {
     // A particle that draws nothing this frame has no opacity; one in front of the holes has it below 0
-    float light = u_second > 0.0 ? -a_secondLight : a_style.y;
+    float light = u_second > 0.0 ? -a_secondLight.x : a_style.y;
     float opacity = abs(light);
     v_front = light < 0.0 ? 1.0 : 0.0;
     v_cut = vec2(0.0);
@@ -200,11 +200,13 @@ ${SHIFT_GLSL}
     // A disc's gas is a black body at the heat it is seen at, its light lit by the step already (heatColor);
     // a particle of the palette turns by its own motion's shift (Particle Doppler), a whole turn of the colour
     // at Doppler Tint doublings, toward the ring's two colours (shiftTint)
-    vec3 tinted = shiftTint(a_color.rgb, a_style.w, u_shiftToward, u_shiftAway);
+    // The second image's light left the particle along a ray of its own, shifted by its own motion there
+    float kelvin = u_second > 0.0 && a_heat > 0.0 ? a_secondLight.y : a_heat;
+    vec3 tinted = shiftTint(a_color.rgb, u_second > 0.0 && a_heat <= 0.0 ? a_secondLight.y : a_style.w, u_shiftToward, u_shiftAway);
     // Relativistic aberration, stylised: light ahead shifts blue, light off the line of flight shifts red.
     // Measured by the angle from the line of flight, as the tangent of it in half screen diagonals at the
     // focal length; straight on that is the distance from the vanishing point
-    if (u_doppler > 0.0 && a_heat <= 0.0) {
+    if (u_doppler > 0.0 && kelvin <= 0.0) {
       vec3 toward = vec3((a_segment.zw - u_center) / u_flight_focal, 1.0);
       float ahead = dot(toward, u_flight_to);
       float aside = sqrt(max(dot(toward, toward) - ahead * ahead, 0.0));
@@ -225,7 +227,7 @@ ${SHIFT_GLSL}
     // whatever its size, so its light goes as its area, and one drawn wider than it is spreads its area's
     // light over the disc drawn
     float spread = width < 1.0 ? width * width : 1.0;
-    vec3 shines = a_heat > 0.0 ? heatColor(a_heat) * u_heatScale : pow(tinted, vec3(2.2));
+    vec3 shines = kelvin > 0.0 ? heatColor(kelvin) * u_heatScale : pow(tinted, vec3(2.2));
     v_color = vec4(shines * (opacity * u_energy * spread), 0.0);
 
     // Rows stay top-down in the scene texture, which is the layout the composite pass samples

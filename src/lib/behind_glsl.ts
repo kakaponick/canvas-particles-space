@@ -251,8 +251,14 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   // image, which moves the other way. It is the slope of the solve, not a second solve a step away: the
   // step moves the point's distance from the hole and its angle round it, b = sweptImpact(far, sweep +
   // cameraLeg(b)) moves by sweptSlopes of those over 1 less the sweep's slope times the leg's, and the
-  // image by seenTan's slope of that (the primary's less the straight line's own, which the scene draws)
-  vec2 imageShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin, bool other, inout float seed, bool stretched, out float stretch) {
+  // image by seenTan's slope of that (the primary's less the straight line's own, which the scene draws).
+  // "leaving" comes back the way the image's light leaves the point, a unit direction in the camera's frame
+  // (the picture's x and y and the depth): with "stretched" the image's own ray's, as the observer at rest
+  // there sees it, else the straight line's to the camera. The ray of b stands at the angle from the radius
+  // whose sine is b sqrt(1 - r_s / r) / r (rayLeave in ray_image.ts), outward where b grows with the sweep,
+  // which is before the ray's nearest point, and inward past it; it turns round the hole toward the camera for
+  // the primary image, the way it sweeps, and away from it for the second
+  vec2 imageShift (vec2 at, float away, vec4 hole, vec3 eye, vec2 spin, bool other, inout float seed, bool stretched, out float stretch, out vec3 leaving) {
     vec4 from = fromHole(at, away, hole, eye);
     vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
     vec3 centre = point - from.xyz;
@@ -280,6 +286,7 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
     float reach = shadowToward(other ? -outward : outward, eye.z, spin);
     stretch = 1.0;
+    leaving = -point / max(length(point), 0.000001);
     if (stretched) {
       // A pixel's step of the point outward along the line, at its depth: by how much its distance from the
       // hole moves for it, its angle round the hole (psi is the arctangent of "sideways" over "ahead"; on
@@ -296,6 +303,20 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
       float impactPace = (slopes.x * farPace + slopes.y * (other ? -psiPace : psiPace)) / max(1.0 - slopes.y * leg.y, 0.000001);
       float seenPace = reach * seenTanSlope(b, camera) * impactPace;
       stretch = other ? -seenPace : 1.0 + seenPace - reach * seenTanSlope(straight, camera) * straightPace;
+      // The way its light leaves: along the radius and round the hole in the plane of the hole, the point and
+      // the camera, square to the radius toward the camera's side ("aside", sin psi toward the camera less cos
+      // psi along the point's offset square to the camera's way, which on that way itself is the picture's
+      // line from the centre)
+      vec3 toCamera = -centre / max(apart, 0.000001);
+      vec3 square = from.xyz - toCamera * dot(from.xyz, toCamera);
+      float squareSize = length(square);
+      vec3 picture = vec3(outward, 0.0) - toCamera * dot(vec3(outward, 0.0), toCamera);
+      vec3 offAxis = squareSize > 0.000001 * size ? square / squareSize : picture / max(length(picture), 0.000001);
+      float sizes = max(size * apart, 0.000001);
+      vec3 aside = toCamera * (sideways / sizes) - offAxis * (ahead / sizes);
+      float sine = min(b * sqrt(1.0 - 1.0 / far) / far, 1.0);
+      float cosine = sqrt(1.0 - sine * sine);
+      leaving = from.xyz / max(size, 0.000001) * (slopes.y < 0.0 ? -cosine : cosine) + aside * (other ? -sine : sine);
     }
     if (other) return -outward * (reach * seenTan(b, camera)) - across;
     return outward * (reach * (seenTan(b, camera) - seenTan(straight, camera)));

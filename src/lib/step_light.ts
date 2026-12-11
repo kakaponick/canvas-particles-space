@@ -1,5 +1,6 @@
 // Light: what the step does to the light of a particle it draws (field_step.ts joins it; the loops call
-// it). The Doppler shift of its own motion, the climb out of a hole's well, a disc's heat, and the
+// it). The Doppler shift of its own motion as the observer at rest beside it counts it, along the way its
+// light leaves it (the stroke turns it onto each image's ray), the climb out of a hole's well, a disc's heat, and the
 // stretch of growing space. Each gives the share of the light kept and adds the doublings of its frequency
 // to the stroke's shift, or a disc's heat to its heat, which the loop hands them ("shifted", "heat": the
 // shift and the heat of what its loop hands on, Stepped in step_record.ts). A shift lights it by one law,
@@ -10,33 +11,49 @@ import { SHIFT_GLSL } from './shift_light'
 
 export const LIGHT_GLSL = `${SHIFT_GLSL}
 
-  // The fastest a particle is taken to move for its light, as a share of the speed of light: past it the
-  // Doppler factor has no end
-  const float MOST_BETA = 0.98;
+  // A particle's motion as the observer at rest at its place measures it, the one by whose clock the climb
+  // out of a hole's well is taken (climbed): "motion" is the speed its own clock counts, u in light's speed,
+  // its part along a hole's radius dr / dtau in Schwarzschild's r. That observer's rule along the radius is
+  // 1 / sqrt(1 - r_s / r) times r's and across it r's own, so of the motion's part along the radius ("from":
+  // from the hole to the particle) it counts that many times as much: its Lorentz factor then is
+  // sqrt(1 + u_t^2 + u_r^2 / (1 - r_s / r)), the body's energy over the root of the well (energySq). "well" is
+  // the well there (wellOf; Kottler's in a growing space), held at LEAST_CLIMB, the least a horizon leaves
+  // untaken; a hole of a pair moves at "holeMotion" (light's speed), which the part along its radius is
+  // counted from, as the step counts a body's motion beside a hole (Galileo's sum; a hole's own boosted field
+  // is E36's)
+  vec3 heldStill (vec3 motion, vec3 from, float well, vec3 holeMotion) {
+    float dist = length(from);
+    if (dist <= 0.0) return motion;
+    vec3 outward = from / dist;
+    return motion + outward * (dot(motion - holeMotion, outward) * (inversesqrt(max(well, LEAST_CLIMB)) - 1.0));
+  }
 
-  // The doublings of its frequency the light of a particle moving at "velocity" is seen shifted by, toward
-  // the eye along "toEye" (a unit direction), with the speed of light "light" in the same unit: the Doppler
-  // factor g = sqrt(1 - beta^2) / (1 - beta . n), raised to Doppler. The speed a particle keeps is the one
-  // its own clock counts, u, which has no limit; seen, it is beta = u / sqrt(1 + u^2). Light that comes in
-  // g times bluer comes in g^Beaming times brighter (shiftLight), which the caller lights it by
-  float dopplerShift (vec3 velocity, vec3 toEye, float light) {
-    if (light <= 0.0) return 0.0;
-    vec3 u = velocity / light;
-    vec3 beta = u / sqrt(1.0 + dot(u, u));
-    float betaSq = min(dot(beta, beta), MOST_BETA * MOST_BETA);
-    float along = clamp(dot(beta, toEye), -MOST_BETA, MOST_BETA);
-    return s_doppler * log2(sqrt(1.0 - betaSq) / (1.0 - along));
+  // The doublings of its frequency the light of a body moving at "motion" is seen shifted by, as the observer
+  // at rest beside it counts them (heldStill), toward the eye along "toEye" (a unit direction, the way its
+  // light leaves it: the ray that reaches the eye, or with no ray the straight line): log2 of the Doppler
+  // factor g = sqrt(1 - beta^2) / (1 - beta . n) = 1 / (gamma - u . n), with u the motion (gamma beta, which
+  // has no limit) and gamma = sqrt(1 + u^2). The caller raises it to Doppler; light that comes in g times
+  // bluer comes in g^Beaming times brighter (shiftLight). Written with no difference of near numbers: where
+  // the body comes toward the eye, gamma^2 - (u . n)^2 = 1 + u_perp^2 makes it (gamma + u . n) / (1 +
+  // u_perp^2), so a fall near a horizon, u some 32 times light's at LEAST_CLIMB, keeps its digits either way
+  float motionShift (vec3 motion, vec3 toEye) {
+    float uu = dot(motion, motion);
+    float gamma = sqrt(1.0 + uu);
+    float along = dot(motion, toEye);
+    if (along <= 0.0) return -log2(gamma - along);
+    return log2((gamma + along) / (1.0 + max(uu - along * along, 0.0)));
   }
 
   // What the climb out of a hole's well does to the light of a particle whose clock, if it did not turn
   // against space there, would run "climb" times as fast as a far camera's, squared: 1 - r_s / r round a hole
   // that does not spin (climbed), Sigma Delta / A round one that does (kerrLapse). Its light arrives the root
   // of it times redder, to the power of Redshift: those doublings of its frequency, held at four, are added to
-  // the stroke's shift, "shifted", and it keeps shiftLight of them, the climb squared at Redshift 1 and
-  // Beaming 4, so what nears a horizon reddens as it fades. Its light is the climb to the power Redshift
-  // times Beaming over 2, taken whole where that is 2, with no power taken
+  // the stroke's shift, "shifted", held at LEAST_CLIMB, the least a horizon leaves untaken, and it keeps
+  // shiftLight of them, the climb squared at Redshift 1 and Beaming 4, so what nears a horizon reddens as it
+  // fades. Its light is the climb to the power Redshift times Beaming over 2, taken whole where that is 2,
+  // with no power taken
   float climbedBy (float climb, inout float shifted) {
-    shifted += s_redshift * 0.5 * log2(max(climb, 0.004));
+    shifted += s_redshift * 0.5 * log2(max(climb, LEAST_CLIMB));
     float power = 0.5 * s_redshift * s_beam;
     if (power == 2.0) return climb * climb;
     return climb > 0.0 ? shiftLight(s_redshift * 0.5 * log2(climb), s_beam) : 0.0;

@@ -489,7 +489,10 @@ export function mirrorRows (m) {
   // rayImpact(r, sweep + leg(b)); its place is the row's own law of the picture (the second where the camera
   // sees its ray, the primary where the straight line is drawn, moved by the turn of its ray from that
   // line's), and its light its place over the point's times how its place moves as the point steps outward
-  // on the picture: the ray's own slopes (rayImpactSlopes) and the leg's, a ten-thousandth of b either side
+  // on the picture: the ray's own slopes (rayImpactSlopes) and the leg's, a ten-thousandth of b either side.
+  // Last, the way each image's light leaves the point, its x and its depth: at the angle from the radius whose
+  // sine is b sqrt(1 - 1 / r) / r, outward while b grows with the sweep, round the hole toward the camera for
+  // the primary image and away from it for the second
   const imagesOf = ({ ax, away, hw: camera, ez: focal }) => {
     const x = ax * away / focal
     const r = Math.hypot(x, camera - away)
@@ -500,6 +503,7 @@ export function mirrorRows (m) {
     const seenSlope = b => scale / (1 - (b * scale) ** 2) ** 1.5
     const places = []
     const lights = []
+    const leaves = []
     for (const other of [false, true]) {
       const sweep = other ? 2 * Math.PI - psi : psi
       let low = 1e-9
@@ -514,6 +518,10 @@ export function mirrorRows (m) {
       const legSlope = (legOf(b * 1.0001, camera) - legOf(b * 0.9999, camera)) / (0.0002 * b)
       const psiPace = (camera - away) / (r * r) * pace * (other ? -1 : 1)
       const bPace = (-slopes[0] / (r * r) * (x / r) * pace + slopes[1] * psiPace) / (1 - slopes[1] * legSlope)
+      const sine = Math.min(b * Math.sqrt(1 - 1 / r) / r, 1)
+      const cosine = Math.sign(slopes[1]) * Math.sqrt(1 - sine * sine)
+      const turned = other ? -sine : sine
+      leaves.push(cosine * x / r - turned * (camera - away) / r, cosine * (away - camera) / r - turned * x / r)
       if (other) {
         places.push(-focal * seen(b))
         lights.push(focal * seen(b) / ax * Math.abs(focal * seenSlope(b) * bPace))
@@ -526,8 +534,23 @@ export function mirrorRows (m) {
       places.push(place)
       lights.push(place / ax * Math.abs(1 + focal * (seenSlope(b) * bPace - seenSlope(straight) * camera * away / (sight * sight * sight) * away * pace)))
     }
-    return [...places, ...lights]
+    return [...places, ...lights, ...leaves]
   }
+  // Cameras from 3 r_s to the 770 of Size 0.3%, and points from inside the photon sphere to 10 000 r_s,
+  // in front of the hole, beside it and behind it: those whose two images both stand on a frame, no more
+  // than 55 degrees from the hole's way (a frame's corner is 49 degrees off its axis). From the nearest
+  // camera, 2 r_s (CLOSEST_CAMERA), the shadow's edge itself stands 64 degrees off, and no second image
+  // is on a frame. The rows imageShift and imageLeaving
+  const imagedPoints = () => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
+    .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
+      const psi = degrees * Math.PI / 180
+      const away = camera - r * Math.cos(psi)
+      return { ax: 1000 * r * Math.sin(psi) / away, away, hz: 1000 * SHADOW_RADII / camera, hw: camera, ez: 1000 }
+    })))
+    .filter(input => {
+      const frame = 1000 * Math.tan(55 * Math.PI / 180)
+      return input.away > 0 && input.ax < frame && imagesOf(input).slice(0, 2).every(place => Math.abs(place) < frame)
+    })
   // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
   // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
   // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, each read at its
@@ -1660,33 +1683,47 @@ export function mirrorRows (m) {
       // px, the second's below 0, and each one's light as a multiple of the point's
       sides: [
         glsl('step', 'imageGain', {
-          run: 'float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec4 hole = vec4(0.0, 0.0, hz, hw); vec3 eye = vec3(0.0, 0.0, ez); vec2 a = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), false, seed, true, stretchA); seed = 0.0; vec2 b = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), true, seed, true, stretchB);',
+          run: 'float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec3 leaveA = vec3(0.0); vec3 leaveB = vec3(0.0); vec4 hole = vec4(0.0, 0.0, hz, hw); vec3 eye = vec3(0.0, 0.0, ez); vec2 a = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), false, seed, true, stretchA, leaveA); seed = 0.0; vec2 b = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), true, seed, true, stretchB, leaveB);',
           gives: ['ax + a.x', 'ax + b.x', 'imageGain(vec2(ax, 0.0), a, stretchA, 0.0)', 'imageGain(vec2(ax, 0.0), b, stretchB, 0.0)'],
           // The hole does not spin, so its shadow's outline is not read, but its sampler stands in the text:
           // a texel for it, as the renderer has until a hole spins
           uniforms: () => ({ u_rayImage: rayTable(), u_behindShape: roundShadow })
         }),
-        ts('ray_image.ts', 'rayImpactSlopes', imagesOf)
+        ts('ray_image.ts', 'rayImpactSlopes', input => imagesOf(input).slice(0, 4))
       ],
-      // Cameras from 3 r_s to the 770 of Size 0.3%, and points from inside the photon sphere to 10 000 r_s,
-      // in front of the hole, beside it and behind it: those whose two images both stand on a frame, no more
-      // than 55 degrees from the hole's way (a frame's corner is 49 degrees off its axis). From the nearest
-      // camera, 2 r_s (CLOSEST_CAMERA), the shadow's edge itself stands 64 degrees off, and no second image
-      // is on a frame
-      inputs: later(() => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
-        .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
-          const psi = degrees * Math.PI / 180
-          const away = camera - r * Math.cos(psi)
-          return { ax: 1000 * r * Math.sin(psi) / away, away, hz: 1000 * SHADOW_RADII / camera, hw: camera, ez: 1000 }
-        })))
-        .filter(input => {
-          const frame = 1000 * Math.tan(55 * Math.PI / 180)
-          return input.away > 0 && input.ax < frame && imagesOf(input).slice(0, 2).every(place => Math.abs(place) < frame)
-        })),
+      // Points on a frame from cameras 3 to 770 r_s off (imagedPoints)
+      inputs: later(imagedPoints),
       // The table's reach: the places part by 0.0004 of themselves at most, and the light by 0.0018 of a
       // point's, at 1.8 r_s nearly straight behind the hole from a camera 5 r_s off, in doubles and in a
       // card's floats alike; a slope left out of the stretch shows as tenths
       said: 0.002,
+      tolerance: 0.003
+    },
+    {
+      name: 'imageLeaving',
+      law: 'the way a point\'s light leaves it along the ray of each of its two images, as the observer at rest there sees it, which the step shifts each image\'s light by',
+      // The step's solve of each image hands back the way its ray leaves the point (imageShift's "leaving"),
+      // from the image's b and the sign of b's slope by the sweep, which says whether the ray has passed its
+      // nearest point. Its twin takes the same from the ray itself (imagesOf): b halved to where the ray meets
+      // the point, and the sign of rayImpactSlopes's. What comes back: each image's way, its x and its depth
+      sides: [
+        glsl('step', 'imageShift', {
+          run: 'float seed = 0.0; float stretchA = 0.0; float stretchB = 0.0; vec3 leaveA = vec3(0.0); vec3 leaveB = vec3(0.0); vec4 hole = vec4(0.0, 0.0, hz, hw); vec3 eye = vec3(0.0, 0.0, ez); vec2 a = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), false, seed, true, stretchA, leaveA); seed = 0.0; vec2 b = imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), true, seed, true, stretchB, leaveB);',
+          gives: ['leaveA.x', 'leaveA.z', 'leaveB.x', 'leaveB.z'],
+          uniforms: () => ({ u_rayImage: rayTable(), u_behindShape: roundShadow })
+        }),
+        ts('ray_image.ts', 'rayImpactSlopes', input => imagesOf(input).slice(4))
+      ],
+      // The points of the row imageShift
+      inputs: later(imagedPoints),
+      // The table's reach: 0.0022 at worst in doubles (the primary image of a point 1.8 r_s from the hole,
+      // 170 degrees round, from 29 r_s) and 0.0003 in a card's floats. Where a ray passes its nearest point at
+      // the point itself the way's part along the radius is the root of 1 - sin^2, so the table's 0.0004 of b
+      // grows there by 1 / cos: over 17 312 numbers of points on a frame from cameras 3 to 770 r_s off and 1.2
+      // to 100 r_s from the hole, two degrees apart round it, the widest is 0.0068, the second image of a point
+      // 1.55 r_s out, whose ray winds by the photon sphere, which moves a shift by under 0.7% of the motion's
+      // u; a sign of the slope read wrong, or a turn the wrong way round the hole, shows as tenths
+      said: 0.003,
       tolerance: 0.003
     },
     {
