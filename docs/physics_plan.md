@@ -45,7 +45,6 @@ Packages that edit one file take turns; the rest run side by side.
 | C4 | One declaration for a setting | | `particle_store.ts`, `scene.ts`, `field_step.ts` |
 | C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
 | **`d_one_world.md`** | | | |
-| D4 | The merger on a clock a film moves | | `companion.ts`, `scene.ts` |
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E4 | Viscosity carries angular momentum | | `field_step.ts` |

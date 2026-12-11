@@ -992,10 +992,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.ringClear = true
     clearOrbiters(orbiters)
     clearRingEnergy(ringEnergy)
-    // A pair starts again from its Distance and its first angle: the gap its waves closed is its own state
+    // A pair starts again from its Distance and its Orbit Phase: the gap its waves closed and the angle it
+    // turned are its own state
     pair.asked = -1
-    pair.phase = 0
     pair.mergedAt = -1
+    pair.since = -1
     pair.precessed = 0
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
     // The field is made anew at the flight its settings give, which its first step flies on at
@@ -1143,7 +1144,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const pairTime = holeTime(world, shadowShare * shortSide) / 2
     stepPair(
       pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
-      state.companionClosest, state.companionInspiral
+      state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger
     )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
     // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
@@ -1204,7 +1205,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (pair.companion > 0) {
       const mainHeavier = state.companionSize <= 1
       pairRatio = mainHeavier ? 1 / state.companionSize : state.companionSize
-      pairTurn = pair.mergedAt >= 0 ? pair.mergedTurn : pair.omega > 0 ? 1 : -1
+      pairTurn = pair.since >= 0 ? pair.mergedTurn : pair.omega > 0 ? 1 : -1
       const mainAlong = pairTurn * (spins[0] * pairPlane[6] + spins[1] * pairPlane[7] + spins[2] * pairPlane[8])
       const secondAlong = pairTurn * (spins[3] * pairPlane[6] + spins[4] * pairPlane[7] + spins[5] * pairPlane[8])
       chi1 = mainHeavier ? mainAlong : secondAlong
@@ -1213,7 +1214,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // Once they are one, the waves have kicked the hole they leave (kickPair): its frame turned with the line
     // they met on, from the lighter hole to the heavier, and the orbit's axis the way they turned
-    if (pair.companion > 0 && pair.mergedAt >= 0) {
+    if (pair.companion > 0 && pair.since >= 0) {
       const sense = state.companionSize <= 1 ? -1 : 1
       const cos = Math.cos(pair.mergedPhase)
       const sin = Math.sin(pair.mergedPhase)
@@ -1253,7 +1254,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // leaves and ending in its own tones, as a real hole of its size and spin does, at the speed of light the
     // pair's own orbit is counted in, so the last turns of the pair, the merger and the ringing are one
     // motion. It starts drawn out along the line the two met on, as the pair drew it, the higher modes on it
-    const sinceMerger = pair.mergedAt >= 0 ? scene.time - pair.mergedAt : -1
+    // It rings by the clock that runs from the merger (stepPair): the Merger Clock while it runs, the pair's
+    // own from the moment its waves spent the gap otherwise
+    const sinceMerger = pair.since
     const pairRate = Math.max(Math.abs(state.companionSpeed), 0.01)
     const reach = Math.max(shadowRadius, 4)
     mergerRing.frequency = RINGDOWN_PHYSICAL_FREQUENCY * pair.ringPitch * pairRate * world.light / reach

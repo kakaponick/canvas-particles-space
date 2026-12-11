@@ -2176,6 +2176,10 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              it. "star", 0-1, is the star brightening before it: cut it to 0 with a hold key
                              where the clock starts. "ringing": the Ringdown Clock, seconds since the horizon
                              was struck: the shadow wobbles and the gravitational wave leaves it.
+                             "merger": the Merger Clock, seconds since the second hole and the main one
+                             became one, 0 = the pair's own merger: above 0 they are one, met at
+                             companionPhase, and the hole they leave rings and flies as at that second, so
+                             [[0, 5], [10, 15, "linear"]] opens five seconds into the ringing.
                              "title" and "titleLeave", 0-1, are how far the title (its words are titleText,
                              which switches at a key's second) has arrived and left, in the ways
                              titleEntrance and titleExit set; lit by the light front, the default entrance,

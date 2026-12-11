@@ -142,8 +142,6 @@ numbers or on a still.
   agree; no L kept, no viscous drift v_r ~ α (H/R)² v_K, no pressure, no last stable orbit, no second hole.
   Gravity Pace ties Swirl to sqrt(GM/r³) / 2π and Life to the time of the fall, 0 by default and inert on a
   flow measured in metres.
-- **3.2 The merger has its own clock** (D4's Now), against "an event in time is a setting on a clock"; `view.spin`
-  is state with no knob too.
 - **3.3 Numbers of the picture with no knob**: the shape of Camera Float; `3 * band`, `2 * (pair.gap +
   band)`; the threshold of half a radius a frame; `0.1 * pivot`; `0.5` under reduced motion; where the merger
   starts and its curve, `MERGED_SPIN_MAX` (`companion.ts`); a newborn's `0.3 + r * 0.7` and `2 + r^5 * 98`

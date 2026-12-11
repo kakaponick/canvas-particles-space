@@ -428,13 +428,15 @@ function SettingsBody () {
           <SettingSlider field="companionSize" />
           <SettingSlider field="companionDistance" />
           <SettingSlider field="companionInspiral" />
+          <SettingSlider field="merger" />
           <SettingSlider field="companionSpeed" />
           <SettingSlider field="companionWaves" />
           <SettingsFine>
-            {/* The plane of the orbit and its last turns, what the merger leaves, the second hole's own spin, its
+            {/* Where the orbit starts, its plane and its last turns, what the merger leaves, the second hole's own spin, its
               ring and lens, how two at different depths see each other and how far the nearer takes what stands
               between them, then the plane a hole alone rings in */}
             <SettingsGroup label="Orbit">
+              <SettingSlider field="companionPhase" />
               <SettingSlider field="companionTilt" />
               <SettingSlider field="companionNode" />
               <SettingSlider field="companionClosest" />

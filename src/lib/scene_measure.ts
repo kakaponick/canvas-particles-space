@@ -78,9 +78,13 @@ export interface PairMeasure {
   size: number
   // The gap between the two centres in those radii, as the pair's waves have closed it
   gap: number
-  // The second hole's angle from the main one in the pair's plane, radians, and its rate, radians a second
+  // The second hole's angle from the main one in the pair's plane, radians (once the two are one, the angle they
+  // met at), and its rate, radians a second
   phase: number
   omega: number
+  // Seconds since the two became one, by the Merger Clock while it runs and by the scene's from their merger
+  // otherwise: what the hole they leave rings and flies by. -1 while they are apart
+  since: number
   // How far the two have become one, 0 to 1; how many times its size the main hole has grown by it; the
   // spin of the hole they leave, a/M
   merged: number
@@ -450,7 +454,7 @@ export function measureScene (
     world,
     lens: { ...lens },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
-    pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
+    pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),
     field: measureField(step, world, steps, records, from, to)
   }

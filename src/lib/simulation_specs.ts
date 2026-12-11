@@ -745,6 +745,11 @@ export const SIMULATION_SETTING_SPECS = {
     companionDistance: curved(spoken(spec('Distance', 0, FRAME_REACH, 0.1, radii(1), 'Gap between the two, in hole radii', { gate: ['companionSize'] }), 'Second Black Hole Distance'), 3),
     // Ends: 0, off; 800, where the picture stops: 1 600 moves the frame 24% as much as the default to 200 does
     companionInspiral: curved(spoken(spec('Inspiral', 0, 800, 0.1, times(1), 'Waves close the gap; 1 = real · 0 = off', { real: 1, gate: ['companionSize'] }), 'Pair Inspiral'), 4),
+    // Ends: 0, the pair's own merger; 3 600, the longest film: no film runs the clock past an hour
+    merger: curved(spec('Merger Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the merger; 0 = the pair\'s', { gate: ['companionSize'] }), 4),
+    // Ends: -180° and 180°, its own range: once round the orbit. A tenth of a degree, so a film that starts at
+    // the angle a played merger met at stands within 0.05° of it
+    companionPhase: spoken(spec('Orbit Phase', -180, 180, 0.1, deg(1), 'Where it starts on the orbit; 0° = right', { gate: ['companionSize'] }), 'Pair Orbit Phase'),
     // Ends: ±78, the frame rate: a touching pair of the default size (some 2.6 s a turn at 1) turns half a turn
     // in a 60 Hz frame
     companionSpeed: curved(spoken(spec('Orbit Speed', -78, 78, 0.05, times(2), 'Rate of the pair\'s time; sign: direction', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 3),

@@ -429,6 +429,60 @@ export default function pair ({ law }, m) {
     }
   })
 
+  law('A merger the Merger Clock holds at a second is the merger played to that second: the pair met at Orbit Phase rings, sends its wave and flies as the one whose waves spent its gap, the clock carries on from there when it stops, and a pair once one turns no more', t => {
+    // Unequal holes closing by their own waves, spins along and across the orbit: a ringing of odd m, a spin
+    // that leans and a kick out of the plane. Precession off, so the spins stand as the knobs lay them in both
+    const PLAYED = {
+      fieldEnabled: false, threeD: false, cameraFloat: 0, gridSheet: 1, companionSize: 0.6, companionDistance: 3,
+      companionInspiral: 200, companionPrecession: 0, blackHoleSpin: 0.7, spinTilt: 180, companionOwnSpin: 0.5,
+      companionSpinTilt: 120, companionSpinAxis: 40
+    }
+    const played = sceneOf(m, PLAYED)
+    let frames = 0
+    while (played.scene.measure().pair.since < 0.5 && frames < 60 * 60) {
+      played.scene.advance(1 / 60, played.input)
+      frames++
+    }
+    const at = played.scene.measure().pair
+    t.above('seconds since the merger played to', at.since, 0.5)
+    // The angle they met at, as Orbit Phase takes it: degrees within the knob's range
+    const turn = 2 * Math.PI
+    const met = ((at.phase % turn) + turn + Math.PI) % turn - Math.PI
+    const seek = sceneOf(m, { ...PLAYED, companionPhase: met * 180 / Math.PI, merger: at.since })
+    seek.scene.advance(1 / 60, seek.input)
+    const read = ({ scene }) => {
+      const { step, composite } = scene.frame
+      return {
+        pair: scene.measure().pair, oval: [...composite.holeOval], hole: [step.holeWorldX, step.holeWorldY, step.holeWorldZ],
+        screen: [composite.holeX, composite.holeY], front: composite.pairFront, wave: composite.gravityWaveTime
+      }
+    }
+    // The composite pass is handed 32-bit floats: its numbers are held to their rounding
+    const same = (when, a, b) => {
+      t.near(`${when}: seconds since they met`, b.pair.since, a.pair.since, 1e-12)
+      t.near(`${when}: the angle they met at, radians round`, Math.cos(b.pair.phase - a.pair.phase), 1, 1e-15)
+      for (const key of ['gap', 'merged', 'growth', 'spin']) t.near(`${when}: the pair's ${key}`, b.pair[key], a.pair[key], 1e-12)
+      const most = Math.max(...a.oval.map(Math.abs))
+      t.below(`${when}: the horizon's eleven harmonics, a share of their largest`, Math.max(...a.oval.map((v, i) => Math.abs(v - b.oval[i]))) / most, 1e-6)
+      t.near(`${when}: where the kick has carried the hole, scene units`, Math.hypot(...a.hole.map((v, i) => v - b.hole[i])), 0, 1e-6 * Math.hypot(...a.hole))
+      t.near(`${when}: the hole on the screen, px`, Math.hypot(...a.screen.map((v, i) => v - b.screen[i])), 0, 1e-6)
+      t.near(`${when}: the merger's wave front, seconds`, b.front, a.front, 1e-6)
+      t.near(`${when}: the wave's time, seconds`, b.wave, a.wave, 1e-6)
+    }
+    const playedNow = read(played)
+    t.above(`the merger played to ${at.since.toFixed(3)} s on: the horizon drawn out, a share of the radius`, Math.max(...playedNow.oval.map(Math.abs)), 1e-4)
+    same(`the Merger Clock at ${at.since.toFixed(3)} s against the merger played to it`, playedNow, read(seek))
+    // Stopped, the clock runs on from the second it stood at, as the played one does
+    seek.input.settings = { ...seek.input.settings, merger: 0 }
+    for (let frame = 0; frame < 30; frame++) {
+      played.scene.advance(1 / 60, played.input)
+      seek.scene.advance(1 / 60, seek.input)
+    }
+    const playedOn = read(played)
+    same('half a second after the Merger Clock stopped', playedOn, read(seek))
+    t.is('the angle they met at, half a second on', playedOn.pair.phase, at.phase)
+  })
+
   law('Once the two are one, nothing is left to precess: the plane and the spins stand where the merger left them', t => {
     const pair = createPair()
     stepPair(pair, 1, 0, 1, 0, clock, 1 / 60, 0, CLOSEST, 0)

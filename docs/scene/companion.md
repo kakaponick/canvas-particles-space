@@ -2,11 +2,12 @@
 
 `stepPair` (`src/lib/companion.ts`) moves the pair in its own plane on the pair's clock (the main hole's r_s / c in a second of the world's light, `holeTime`, halved, times Orbit Speed). Its state is the gap (`pair.gap`): Distance itself at Inspiral 0, else the pair's own, which follows every change of the knob and closes by Peters' law over every step (the gap's fourth power falls evenly, so any step length closes it alike). The phase a step turns is Kepler's omega integrated over that closing (`closedPhase`), and the merger falls at the moment within the step the fourth power is spent, at the phase turned by then, so the pair's place and its merger are the same at any frame rate.
 
+- Its angle (`pair.phase`) starts at Orbit Phase and turns with every change of that knob, as the gap with Distance's; once the two are one it stands at the angle they met at, which the knob turns too (`mergedPhase`), so a film opens on any place of the orbit and on any line a merger met on.
 - `advance` sets the two in the scene by that plane's directions (`pairPlane` in `scene.ts`, from Orbit Tilt and Tilt Toward).
 
 Changes with it:
 
-- Whatever places or measures the pair reads `pair.gap`, never the knob; it is copied with the pair for a film's seek.
+- Whatever places or measures the pair reads `pair.gap` and `pair.phase`, never the knobs; they are copied with the pair for a film's seek, and `measure().pair` gives both.
 
 Checked:
 

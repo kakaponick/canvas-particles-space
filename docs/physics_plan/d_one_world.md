@@ -3,20 +3,6 @@
 The light is one (`world.light`, laid once a frame by `advance`), and so is the camera the lens sees through;
 the scene still has more than one clock. These packages make `advance` work the rest out once and hand it on.
 
-### D4. The merger on a clock a film moves
-
-Sources: bodies 3.2.
-
-- **Now.** `stepPair` writes `pair.mergedAt`, the moment within the step the gap is spent, when the two become
-  one, and `advance` rings the merged hole by `scene.time - pair.mergedAt`, against CLAUDE.md's "what happens
-  over time is a setting on a clock" (the Blast Clock, the Ringdown Clock). The pair's phase, its gap under Inspiral and the stars' places are
-  state no knob sets and nothing reads.
-- **Target.** The merged hole rings by a clock that is a setting, started by the merger and moved by a film
-  like the Ringdown Clock. The pair's phase at the film's start is a knob. What stays state is in `carried`
-  (G10) and in `measure()`.
-- **Done when.** A film that seeks into the ringing after a merger has the `measure()` of the same second
-  reached by playing.
-
 ### D5. A stream of random numbers for each subsystem
 
 Sources: bodies 3.6, step 1.8.

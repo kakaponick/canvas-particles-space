@@ -57,13 +57,18 @@ const STILL = kerrTone(0, 2, 2, { pitch: 0, fade: 0 })
 // Everything here is in radii of the main black hole before it grows, and relative to the pair's centre,
 // along the two directions of the plane the pair circles in (pairPlane in scene.ts sets it in the scene)
 export interface Pair {
-  // Angle of the companion as seen from the main hole, radians in the pair's plane
+  // Angle of the companion as seen from the main hole, radians in the pair's plane, and the Orbit Phase it was
+  // last asked for, radians: once the two are one, the angle they met at
   phase: number
+  askedPhase: number
   // The gap between the centres as it stands now, which the pair's waves close (Inspiral), and the Distance
   // it was last asked for: below 0 before the first step of a pair
   gap: number
   asked: number
-  // Second of the scene the two became one; negative while they are apart
+  // The seconds since the two became one, by the Merger Clock while it runs and by the scene's own clock from
+  // their merger otherwise, negative while they are apart; and the second of the scene they met, which the
+  // Merger Clock may put before the scene's first
+  since: number
   mergedAt: number
   // The companion's radius; 0 while there is none
   companion: number
@@ -116,7 +121,7 @@ export interface Pair {
 
 export function createPair (): Pair {
   return {
-    phase: 0, gap: 0, asked: -1, mergedAt: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
+    phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     precessed: 0, precessX: 0, precessY: 0, precessZ: 1, stepFrom: 0, closing: 0
   }
@@ -146,12 +151,14 @@ export function closedPhase (kepler: number, span: number, closing: number, floo
  * The pair never turns faster than it would `closest` of the way in from touching, so the last moment
  * before the merger does not spin without bound; `inspiral` is how many times faster than nature the
  * pair's waves close the gap (0: the gap is `distance`). The gap as it now stands is `pair.gap`, which
- * whatever places the pair reads. The spin the two leave is mergeSpins', and their mass, and so the main hole's
- * growth, leaveMass', once the holes' own spins are known.
+ * whatever places the pair reads. `phase` is the angle the second hole starts at (Orbit Phase, radians), and
+ * `merger` the Merger Clock: above 0 the two are one, that many seconds after they met; 0 leaves the merger
+ * to the pair. The seconds since it, whichever clock gives them, are `pair.since`. The spin the two leave is
+ * mergeSpins', and their mass, and so the main hole's growth, leaveMass', once the holes' own spins are known.
  */
 export function stepPair (
   pair: Pair, size: number, distance: number, speed: number, waves: number, perSecond: number, dt: number, time: number,
-  closest: number, inspiral: number
+  closest: number, inspiral: number, phase = 0, merger = 0
 ) {
   if (size <= 0 || perSecond <= 0) {
     pair.gap = distance
@@ -164,11 +171,25 @@ export function stepPair (
     pair.wave = 0
     pair.omega = 0
     pair.mergedAt = -1
+    pair.since = -1
     pair.merged = 0
     pair.precessed = 0
     pair.closing = 0
     return
   }
+
+  // The angle: Orbit Phase at the pair's first step, moved by what the knob moved since the last, as the gap
+  // is by Distance's; once the two are one, the angle they met at moves with it
+  if (pair.asked < 0) {
+    pair.phase = phase
+  } else {
+    const moved = phase - pair.askedPhase
+    pair.phase += moved
+    if (pair.since >= 0) pair.mergedPhase += moved
+  }
+  pair.askedPhase = phase
+  // The Merger Clock holds them one: their gap is spent, whatever Distance and the waves would leave
+  const held = merger > 0
 
   // Seconds of the pair's time in a second of the scene's, in Schwarzschild radii of the main hole over
   // the speed of light; its sign is the way the pair turns
@@ -183,7 +204,11 @@ export function stepPair (
   // fourth power falls evenly, so a step of any length closes it as many short ones would; and the phase the
   // step turns is the integral of omega over it, the same at any frame rate (closedPhase)
   let turned = 0
-  if (inspiral > 0) {
+  if (held) {
+    pair.gap = 0
+    pair.stepFrom = 0
+    pair.closing = 0
+  } else if (inspiral > 0) {
     pair.gap = pair.asked >= 0 ? Math.max(pair.gap + distance - pair.asked, 0) : distance
     const span = pair.gap * SHADOW_RADII
     const closing = PETERS * inspiral * size * (1 + size) * Math.abs(clock)
@@ -208,20 +233,29 @@ export function stepPair (
 
   const orbit = Math.max(distance * SHADOW_RADII, floor)
   pair.omega = kepler / (orbit * Math.sqrt(orbit))
-  // A gap Inspiral leaves alone turns at its omega through the step
-  pair.phase += inspiral > 0 ? turned : pair.omega * dt
+  // A gap Inspiral leaves alone turns at its omega through the step; a pair the Merger Clock holds one turns
+  // no more
+  const before = pair.phase
+  if (!held) pair.phase += inspiral > 0 ? turned : pair.omega * dt
   if (merge >= 1) {
-    if (pair.mergedAt < 0) {
+    if (pair.since < 0) {
       // With Inspiral the waves spent the gap's fourth power at a moment within the step: the merger is then,
-      // at the phase turned by then, the same at any frame rate
+      // at the phase turned by then, the same at any frame rate. The Merger Clock's met where the pair stood
       const from = pair.stepFrom
-      const ending = inspiral > 0 && pair.closing > 0 ? Math.min(dt, from * from * from * from / pair.closing) : dt
+      const ending = !held && inspiral > 0 && pair.closing > 0 ? Math.min(dt, from * from * from * from / pair.closing) : dt
       pair.mergedAt = ending < dt ? time - (dt - ending) : time
-      pair.mergedPhase = ending < dt ? pair.phase - turned + closedPhase(kepler, from, pair.closing, floor, ending) : pair.phase
+      pair.mergedPhase = held ? before : ending < dt ? before + closedPhase(kepler, from, pair.closing, floor, ending) : pair.phase
       pair.mergedTurn = pair.omega < 0 ? -1 : 1
     }
+    // The clock that runs from the merger: the Merger Clock's seconds while it runs, which the pair's own
+    // clock carries on from once it stops
+    if (held) pair.mergedAt = time - merger
+    pair.since = held ? merger : time - pair.mergedAt
+    // Once they are one nothing is left to turn: the line they met on stands
+    pair.phase = pair.mergedPhase
   } else {
     pair.mergedAt = -1
+    pair.since = -1
   }
 
   const cos = Math.cos(pair.phase)

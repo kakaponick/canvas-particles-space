@@ -573,6 +573,11 @@ export interface ParticleState extends FlowState {
   companionInspiral: number
   companionSpeed: number
   companionWaves: number
+  // The Merger Clock: seconds since the two became one, 0 while the pair keeps its own merger
+  merger: number
+  // The angle the second hole starts at on the orbit, degrees from the plane's first direction the way the
+  // pair turns
+  companionPhase: number
   // The plane the pair circles in: degrees it tilts from the plane across the line of flight, and the side
   // of the screen it tips away from the camera (0 the top, 90 the left)
   companionTilt: number
@@ -1271,6 +1276,8 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   companionInspiral: 0,
   companionSpeed: 1,
   companionWaves: 4.3,
+  merger: 0,
+  companionPhase: 0,
   companionTilt: 0,
   companionNode: 0,
   companionClosest: 0.6,

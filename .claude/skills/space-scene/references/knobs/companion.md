@@ -8,7 +8,8 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 |---|---|
 | Size (its mass), gap, the waves' own closing, the pair's clock, the closest pace | `companionSize`, `companionDistance`, `companionInspiral`, `companionSpeed`, `companionClosest` |
 | The spiral wave | `companionWaves` |
-| The orbit's plane; a lone hole's ringing plane | `companionTilt`, `companionNode`, `loneTilt`, `loneNode` |
+| Where it starts on the orbit; the orbit's plane; a lone hole's ringing plane | `companionPhase`, `companionTilt`, `companionNode`, `loneTilt`, `loneNode` |
+| The seconds since the merger | `merger` |
 | What a merger leaves | `companionSpin`, `companionOval`, `companionHandover` |
 | Its own spin, and the spins' precession | `companionOwnSpin`, `companionSpinTilt`, `companionSpinAxis`, `companionPrecession` |
 | Its ring | `companionRingFeed`, `companionRingSides` |
@@ -27,6 +28,10 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 - Trap: a live film that loops finds the pair as its last round left it, merged. Hold `companionInspiral`
   at 0 for the first tenth of a second (a key at second 0 with the hold ease, its value at 0.1): that puts
   the gap back at Distance.
+- A film that opens after the merger runs `merger` (the Merger Clock) from that second, as `ringing` runs:
+  the two are one, met at `companionPhase`, and the ringing, the last wave and the kick's flight are those of
+  that second. To open on a merger a film played to, read the pair of measure() there, its phase and
+  since, and give them to `companionPhase` (in degrees) and `merger`.
 - The last turns, the merger and the ringing are one motion: the main hole is drawn out toward the
   companion, and the oval keeps turning the way the pair did while it dies away. Its tones run on the
   pair's clock, so `companionSpeed` scales them while `ringdownPitch` and `ringdownLength` leave them alone.

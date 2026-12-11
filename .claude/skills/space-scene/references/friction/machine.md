@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A check run at below-normal priority, its exit status read (2026-12-11)
+- Wanted / got: D4's checks at below-normal priority, as a brief asked while the machine was loaded;
+  `cmd /c "start /belownormal /b /wait node scripts/laws.mjs ..."` returned 0 for a law that printed BROKEN,
+  and lost the quotes round the law's words (`No law's name holds ""merger clock holds""`).
+- Cause: `start` returns its own status, not the command's, and cmd quotes its argument again.
+- Missing: a runner in `scripts/` that runs a command below normal priority and returns its status. Meanwhile
+  PowerShell's `Start-Process` (docs/checks.md, "A check at below-normal priority").
+- Where: `docs/checks.md` (the habit), the shells of this machine.
+
 ### A long run under WSL started from a call that returns (2026-12-10)
 - Wanted / got: E20's run of `v5_attach.py`, some hours, started by `nohup ... &` from `wsl -d Ubuntu -- bash
   -c '...'`; the log stayed empty and no process was left once the call returned. A variable of a loop written
