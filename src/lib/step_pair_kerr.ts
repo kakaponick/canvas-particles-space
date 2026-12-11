@@ -105,7 +105,7 @@ export const PAIR_KERR_GLSL = `  // One hole's own field where a body stands "fr
   // pairPull's, which costs less): Q_mu, the symbols of the first kind on the four-velocity, with each hole's own
   // field Kerr's, and the geodesic's -h^-1 Q - b (c Q_0 - b . Q) / (c^2 N^2). Each hole's part is worked out in a
   // loop to "two", 2, a count the compiler is not told, so Kerr's terms are written out once and not for each hole:
-  // written out for each, the step's cold compile took 1.41 of master's (docs/frame_cost.md, "The step's cold
+  // written out for each, the step's cold compile took 1.41 of master's (docs/step_cost.md, "The step's cold
   // compile")
   vec3 pairSpun (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two) {

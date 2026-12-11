@@ -172,7 +172,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // the speed of a circular orbit through its place in the pull the step pushes by (orbitSpeed: round a
   // spinning hole Kerr's circle in its equator and off it the spherical orbit, which swings in theta as its
   // plane turns about the spin's axis), scattered by Orbit Scatter. Both births ask for that speed at one call:
-  // a card's compiler writes a function out again at each of its calls (docs/frame_cost.md, "Kerr's law
+  // a card's compiler writes a function out again at each of its calls (docs/step_cost.md, "Kerr's law
   // written out once").
   // In space (Orbit Birth): in the band Orbit Radius and Orbit Spread lay round the main hole, or round the
   // second by Around Second, evenly by area, in the main hole's equator (the plane across the swirl's axis)

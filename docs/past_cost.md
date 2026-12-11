@@ -80,7 +80,7 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
   frame, its bodies there rushed and thrown, 2.0 (E33 of docs/physics_plan.md, the past's draw by thread). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
   near the hole takes 20 rounds on average and 87 at most round Spin 0.9 (35 and 175 with the turn's speed bounded by
   the room; 23 and 67 round 0.998, where 131 and 590): Spin 0.9's past at 200 000 took 2.0 and 1.6 s, master's 4.1
-  and 2.3 (docs/frame_cost.md, "A lone spinning hole's turn bounds a piece by the distance").
+  and 2.3 (docs/step_cost.md, "A lone spinning hole's turn bounds a piece by the distance").
 - **Passes round a tilted spin** (docs/scene/birth.md, "In passes on the card"): the passes' steps go as the
   longest far-end cycle over the share a pass keeps, 14 140 at Spin 0.5 and 974 280 at Inertia 0.5, where a cycle is
   the damped fall's; their cost goes as the particles that move in a pass, under half of them, while what stands is

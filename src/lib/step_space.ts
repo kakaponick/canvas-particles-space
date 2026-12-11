@@ -73,7 +73,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // y runs down and its z away from the camera). With gravity off or pushing nothing spins: the turn of space is
     // the pull's, as Frame Drag's gate has it. A loop over them runs to "holes", a number the compiler is not told:
     // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of Kerr's
-    // law, which doubled what the card's compiler worked through (docs/frame_cost.md, "Kerr's law written out once")
+    // law, which doubled what the card's compiler worked through (docs/step_cost.md, "Kerr's law written out once")
     int holes = hasSecond ? 2 : 1;
     vec3 spinFirst = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     vec3 spinSecond = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);

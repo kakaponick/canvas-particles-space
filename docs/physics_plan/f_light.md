@@ -104,7 +104,7 @@ Sources: light 2.16; step 2.12.
 - **Done when.** A law: the shift of matter on a circular orbit at 6 r_s seen edge on, by both images, against
   the null geodesic followed directly (`scripts/laws/direct.mjs`), within 1%, and of a fall from rest far
   away seen along its radius, (1 - r_s / r) / (1 + sqrt(r_s / r)), within 1% down to where a horizon takes
-  it; the step's microseconds before and after in `docs/frame_cost.md`.
+  it; the step's microseconds before and after in `docs/step_cost.md`.
 
 ### F22. What the composite draws adds in light
 
@@ -139,7 +139,7 @@ Sources: F19's law (11.12.2026, `scripts/laws/rays.mjs`, waiting); `docs/scene/f
 - **Law.** An image's light is its area over the point's: db / db0 at the point itself.
 - **Target.** The stretch taken either side of the point (one more solve an image: a particle's six become
   eight, a line's corner's three four), or read off the table's own slopes where its rows are fine enough; the
-  step's and the lines' microseconds before and after in `docs/frame_cost.md`.
+  step's microseconds before and after in `docs/step_cost.md`, the lines' in `docs/frame_cost.md`.
 - **Done when.** The waiting law holds: each image of a point within 0.01 of the point's own light of what
   the rays' stretch about it gives.
 

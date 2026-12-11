@@ -1,7 +1,7 @@
 # E. Matter: where its motion leaves nature
 
 The particles, the stars, the pair and the bodies. A package that changes the step's work a frame owes
-`bench.mjs passes` before and after and its row in `docs/frame_cost.md`.
+`bench.mjs passes` before and after and its row in `docs/step_cost.md`.
 
 ### E4. Viscosity carries angular momentum
 
@@ -248,7 +248,7 @@ own frame.
 
 Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`, "Near a lone
 spinning hole no step of the past takes more rounds"; `pieceSpan` and `fieldRoom` in `step_laws.ts`;
-`docs/frame_cost.md`, "The field's step").
+`docs/step_cost.md`, "The field's step").
 
 - **Now.** A piece crosses a tenth of its room along the radius (`pieceSpan`), and by the far camera's clock a
   body nears a horizon by the same share of its room in equal times, so every e-fold of the room costs ten
@@ -265,7 +265,7 @@ spinning hole no step of the past takes more rounds"; `pieceSpan` and `fieldRoom
   logarithm and an exponential a piece near a horizon, gated on Far Clock and on the room.
 - **Done when.** The law waiting for this holds; the far-clock falls on the card end in the geodesic's frame
   as they do (`docs/scene/step.md`, "One step"); the step's time at the defaults and round Spin 0.9 against
-  master's is in the commit and in `docs/frame_cost.md`.
+  master's is in the commit and in `docs/step_cost.md`.
 
 ### E36. Near a moving hole of a pair the field is the hole's own, boosted
 

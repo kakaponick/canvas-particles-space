@@ -45,7 +45,7 @@ export const PAIR_WHIRL_GLSL = `  // What hole "n" (pairKerr's) moving at "v" gi
   // asked (a piece's middle). "own" says that "kept" comes as u, which is then made w. Into "carry" b, "lapse"
   // N^2, "turn" the turn of space (each hole's own, summed) and "hx", "hy", "hz" the space's rows. Each hole's
   // part is worked out in a loop to "two", 2, a count the compiler is not told, so Kerr's terms are written out
-  // once and not for each hole (docs/frame_cost.md, "The step's cold compile")
+  // once and not for each hole (docs/step_cost.md, "The step's cold compile")
   vec3 pairWhirled (vec3 at, inout vec3 kept, bool own, vec3 closing, vec3 flow, vec3 rest, vec3 turned, vec3 first, vec3 second, vec3 firstSpeed,
     vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two, int rounds, out vec3 carry,
     out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {

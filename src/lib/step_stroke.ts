@@ -193,7 +193,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       float nudge = IMAGE_NUDGE * hole.z;
       vec2 beyond = end + (length(across) > 0.0001 ? normalize(across) : vec2(1.0, 0.0)) * nudge;
       // Every move of an end the images take, in one loop, so the card's compiler writes imageShift out once
-      // (docs/frame_cost.md, "Kerr's law written out once"): the primary image of each end by each hole, then,
+      // (docs/step_cost.md, "Kerr's law written out once"): the primary image of each end by each hole, then,
       // while the end is the image's, that hole's second image of the end, of the start and of the place
       // beyond, and its primary image of the place beyond. A place is solved from the end's b by the same
       // image and hole (imageImpact's seed), the end first

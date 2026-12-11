@@ -22,7 +22,7 @@ Checked:
 
 Gated:
 
-- Not gated: a vec3 more a kick, one inverse square root a round while Far Clock is above 0 (`docs/frame_cost.md`, "The flight is a particle's own speed").
+- Not gated: a vec3 more a kick, one inverse square root a round while Far Clock is above 0 (`docs/step_cost.md`, "The flight is a particle's own speed").
 
 ## A change of the flight pushes everything at once
 
@@ -59,7 +59,7 @@ Checked:
 
 Gated:
 
-- A step with no change asks two numbers the same for every particle and does nothing more, the space loop and the sheet's alike (`docs/frame_cost.md`, "A change of the flight pushes everything at once" and "Matter on the sheet takes the flight's push in its plane").
+- A step with no change asks two numbers the same for every particle and does nothing more, the space loop and the sheet's alike (`docs/step_cost.md`, "A change of the flight pushes everything at once" and "Matter on the sheet takes the flight's push in its plane").
 
 ## The flight runs either way
 

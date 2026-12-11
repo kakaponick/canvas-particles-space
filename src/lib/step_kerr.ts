@@ -133,7 +133,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // and twice that, where the pull holds nothing on a circle (inside the photon orbit, or a Frame Drag so
   // strong its push outweighs the pull). The miss is worked out at one call, the guess's in the loop's first
   // pass: a card's compiler writes a function out again at each of its calls, and the guess's own call
-  // before the loop wrote Kerr's law out a second time (docs/frame_cost.md, "Kerr's law written out once")
+  // before the loop wrote Kerr's law out a second time (docs/step_cost.md, "Kerr's law written out once")
   float orbitSpeed (vec3 from, float away, vec3 round, float pull, float light, vec3 axis, float spin, float schwarzschild, float push) {
     float speed = circularSpeed(away, pull, light, s_relativity);
     if (spin == 0.0 || light <= 0.0) return speed;

@@ -84,7 +84,6 @@ Packages that edit one file take turns; the rest run side by side.
 | G9 | Numbers that shape the picture have a name | | many |
 | G10 | The scene's state in one place | | `scene.ts`, `space_grid.ts` |
 | G12 | The merger's tables come with the first merger | | `merger_fits.ts`, `scene.ts`, the page's chunks |
-| G16 | The frame's ledger is a file to each pass | | `docs/frame_cost.md`, `docs/step_cost.md`, comments of `src/lib` |
 
 ## Left as it is, with the reason
 

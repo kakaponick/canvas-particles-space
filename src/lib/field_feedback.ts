@@ -193,7 +193,7 @@ export interface FieldFeedback {
 // A past is carried in draws of many of its steps each, by a program of its own (the step's text round a loop,
 // u_steps in field_step.ts), so a particle's record is read and written once a draw, not once a step: that was
 // what a step of the past cost the card, not its arithmetic (0.32 ms a step of 24 000 particles on the
-// integrated card, docs/frame_cost.md), and a draw costs what PAST_DRAW particles do besides (35 us a step of
+// integrated card, docs/step_cost.md), and a draw costs what PAST_DRAW particles do besides (35 us a step of
 // 500 newborn). A draw holds PAST_DRAW_MOST particle-steps at most, what that card does in about a frame (some
 // 12 ms in the corner of docs/scene.md, "The field is born as the stream", at 24 000 particles and at 200 000),
 // and one step where the step counts the field before it moves it (a shape's census, the gas's map), which a

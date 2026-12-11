@@ -82,7 +82,7 @@ texture, program or per-particle value joins it.
     as the ring's light does (`lightRing`);
   - work only some particles need stays in the step: a pass of its own over the records costs some 107 µs at
     200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
-    geometry shader once the shader writes `gl_PointSize`, more (`docs/frame_cost.md`, "A pass of its own
+    geometry shader once the shader writes `gl_PointSize`, more (`docs/step_cost.md`, "A pass of its own
     over the field"). A variant timed is drawn too, a still against the build before: a draw that writes
     nothing times as a cheap one.
 - **The step is its parts.** `field_step.ts`'s header says what a part holds and maps each function to its
@@ -93,9 +93,9 @@ texture, program or per-particle value joins it.
   `style`, `deposit`, `rushed`) and its random sequence alone: `main` hands a loop a `Stepped`
   (`step_record.ts`) to fill and passes it on to `rebirth` or `stroke`; a frame's gas reaches the loop as
   `Gas`; a function that adds to the stroke's shift is handed it. A loop returns nothing (a returned struct
-  doubled the driver's compile, `docs/frame_cost.md`, "The step in parts") and is called in one place,
+  doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
-  so a loop over the holes runs to `holes`, a number it is not told (`docs/frame_cost.md`, "Kerr's law written
+  so a loop over the holes runs to `holes`, a number it is not told (`docs/step_cost.md`, "Kerr's law written
   out once"). The page and the labs import what they read of the step from `field_step.ts`.
 - **Motion is frame-rate independent.** The scene keeps one time: `advance` takes the frame's seconds, `dt`,
   and works out `frameScale` (60 Hz frames, capped at 6 on the page) for what the step reads a frame at a

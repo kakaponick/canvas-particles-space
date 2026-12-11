@@ -216,14 +216,14 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       Gas gas = noGas();
       if (gas_on > 0.0 && held && !onSheet && !shaped && place.w <= 0.0 && place.w > GAS_LEAST) gas = gasMeet();
       // What became of the particle and the stroke it is to draw, which its loop writes. The loop is handed
-      // it to fill: one that returned it took the driver twice as long to compile (docs/frame_cost.md)
+      // it to fill: one that returned it took the driver twice as long to compile (docs/step_cost.md)
       Stepped did = stood();
       // A change of the flight since the particle's last step pushes what keeps its speed: matter on the sheet,
       // and in space the field at Inertia above 0 and all it holds in orbit (flightPush). From the flight its
       // record last flew at: what was made anew since that step, at a flight of its own (s_newbornFlight).
       // Whether the flight changed is asked of the step's numbers first, the same for every particle, so a step
       // with no change takes one branch: asked of each particle's own flight, it took the step 3 to 4% longer
-      // (docs/frame_cost.md). Worked out here for both loops, so flightKick is written out once
+      // (docs/step_cost.md). Worked out here for both loops, so flightKick is written out once
       bool toSheet = onSheet && sheetPlace;
       bool toSpace = !onSheet && !sheetPlace && !shaped && !(place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit));
       if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {

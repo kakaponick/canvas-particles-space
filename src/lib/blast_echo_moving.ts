@@ -1328,7 +1328,7 @@ export function sheetCell (out: Float64Array | number[], shape: ArrayLike<number
 
 // The pair's field of step_pair.ts and step_pair_kerr.ts as the composite and the table's pass take it, GLSL ES
 // 1.00: a loop there runs to a count the compiler is told, so the holes' loops, which the step runs to a count it
-// is not told (a cold compile's cut, docs/frame_cost.md), run to 2. Light takes a hole's place at a moment and
+// is not told (a cold compile's cut, docs/step_cost.md), run to 2. Light takes a hole's place at a moment and
 // the parts the step's pull is made of (pairOwn, pairMoving, pairHeld, pairKerr and theirs)
 const PAIR_LIGHT_GLSL = `${TURN_GLSL}
 

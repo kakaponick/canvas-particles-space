@@ -288,7 +288,7 @@ ${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins, which asks the loop's w
   // at pieces 4 times finer, a close pair's by up to 0.5 in 40 steps; one round more moves it as their square,
   // 13 times less, by 0.04 at the step's own pieces, as one hole's does (0.05). "twice" is 2, a count the
   // compiler is not told: a loop of a count it knows it writes out once a pass, and pairPull written twice
-  // compiled slower in every round, a median 16.2 s against 15.8 (docs/frame_cost.md, "The step's cold compile"). Where a
+  // compiled slower in every round, a median 16.2 s against 15.8 (docs/step_cost.md, "The step's cold compile"). Where a
   // hole spins the loop takes pairWhirled in its place
   vec3 pairClosed (vec3 at, vec3 kept, vec3 closing, vec3 flow, vec3 rest, Pair pair, vec4 sizes, float light, int twice) {
     vec3 pull = vec3(0.0);

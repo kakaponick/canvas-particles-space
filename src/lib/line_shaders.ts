@@ -147,7 +147,7 @@ ${BEHIND_GLSL}
   // not drawn: a piece the rays tear (rayTorn, the second image's from the centre as it is seen there), a
   // second image where Ray Image draws none.
   // Every solve is one call in one loop, so the card's compiler writes imageShift out once
-  // (docs/frame_cost.md, "Kerr's law written out once"): each end by each hole that images it, then the
+  // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, then the
   // place a step beyond this corner's end, from that end's own b (imageImpact's seed). The ends are solved
   // with no seed, so two pieces of a line meet at one place
   float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape) {

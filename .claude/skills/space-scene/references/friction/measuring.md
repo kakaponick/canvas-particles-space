@@ -29,13 +29,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   the lines before and after come from one run in the queue.
 - Where: `scripts/lab.mjs`, `scripts/step_pair.mjs` (the habit, in its header).
 
-### A change's rows put into a ledger that stood at its bound (2026-12-11)
-- Wanted / got: the step's numbers before and after into `docs/frame_cost.md`; it stood at 38.4 KB of the 40 `pnpm lint`
-  allows, another change landed 0.7 KB meanwhile, and the rows took five rounds of cutting other rows to fit.
-- Missing: G16 of docs/physics_plan.md: the step's section in a file of its own, as the newborn's past has
-  (`docs/past_cost.md`), each **Now** a table by scene.
-- Where: `docs/frame_cost.md` ("The field's step"), `WAITING` in `scripts/doc_sizes.mjs`.
-
 ### A step's deep bodies timed at the page's free frame rate (2026-12-11)
 - Wanted / got: what bodies near a spin's horizon cost a 60 Hz frame; `bench.mjs passes` at its free frame rate read
   Spin 0.9 at 200 000 at 781 to 808 us and its repair at 0.61 of it, where `--rate 60` read 2 951 to 2 987 and 0.30.
@@ -60,7 +53,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   frames a second, the main thread placing the stream's own state past the 6 s `passes` lets a scene settle.
 - Missing: `bench.mjs passes` waiting for the page's past and placing (`readout().past`, as `measure.mjs` does)
   before it counts.
-- Where: `scripts/bench.mjs` (the habit, in its header), `docs/frame_cost.md`.
+- Where: `scripts/bench.mjs` (the habit, in its header), `docs/step_cost.md`.
 
 ### A pass that drew nothing timed as a cheap one (2026-12-10)
 - Wanted / got: Ray Image's pass of points without `gl_PointSize`, to see what ANGLE's geometry shader for
@@ -88,7 +81,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Cause: `same` times a step waited for (gl.finish, a read of the buffer), 14 to 36 ms at 200 000, so a step's
   tens of microseconds lie inside its spread.
 - Missing: `same` timing its two texts by the card's clock (a timer query) where the card answers one.
-- Where: `scripts/step_pair.mjs`, `docs/frame_cost.md` ("The field's step", the habit: on RTX a control
+- Where: `scripts/step_pair.mjs`, `docs/step_cost.md` ("The field's step", the habit: on RTX a control
   build timed by `bench.mjs passes`).
 
 ### A long task during a past at 200 000 particles (2026-12-10)
