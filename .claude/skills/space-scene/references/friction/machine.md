@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### One number changed by `sed -i`, and every line of the file with it (2026-12-11)
+- Wanted / got: `CELLS` of `newborn_fall.ts` from 1024 to 1536; `git diff` showed the whole file changed.
+- Cause: Git Bash's `sed -i` writes the file with LF ends, and the working copies are CRLF
+  (`core.autocrlf=true`).
+- Missing: nothing in the repository; the habit is the machine's: a working copy is changed through the Edit
+  tool or a Node script that reads its line ends and writes them back, never `sed -i`.
+- Where: any file of a working copy, Git Bash.
+
 ### What a run under WSL printed, read after the run (2026-12-11)
 - Wanted / got: E34's `last_stretch.py`, five minutes, its output sent to `/tmp/e34-ls.txt` in Linux and read by
   a later `wsl.exe` call; the file was gone, and the run's numbers with it.
@@ -9,6 +17,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: the runner the WSL entry below asks for, its log kept on the Windows drive. Meanwhile a run's output
   goes to a folder of `/mnt/c`, beside the checkout.
 - Where: `scripts/remnant/fetch.sh` (the habit, in its header), the WSL of this machine.
+
 ### A landing five branches raced for, each sent back by another's (2026-12-11)
 - Wanted / got: F19's fast-forward after its round of checks (build, lint, shaders, the audit, the laws: 10 to
   12 minutes); master moved inside the round three times running, a landing every 13 to 18 minutes, while four

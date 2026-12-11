@@ -58,10 +58,9 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
           pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_farClock) :
           clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         if (k == 0 && inertial && nearest < 1.0e17) {
-          // Its own motion by its room; a spinning hole's turn, taken whole as a turn, by its distance
-          float fast = max(length(kept), sqrt(length(force + openForce) * nearest));
-          float bound = FIELD_PIECE * room / max(fast * clock.x / clock.y, 0.000001);
-          if (turnSpeed > 0.0) bound = min(bound, FIELD_PIECE * nearest / max(turnSpeed * clock.x / clock.y, 0.000001));
+          // Its own motion by its room along the radius and its width any way; a spinning hole's turn, taken whole as
+          // a turn, by its distance (pieceSpan)
+          float bound = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, clock.x / clock.y);
           if (i < pieces - 1) piece = min(left, bound);
           else rushed = max(left - bound, 0.0);
         }

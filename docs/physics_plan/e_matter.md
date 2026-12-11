@@ -88,28 +88,6 @@ cases keep the whole past today).
   no proof holds that a bound body finds no orbit to keep, a field born inside a horizon is no scene a film
   makes, and the census's runs at a half fall from rest toward a pair and keep their whole past under it too.
 
-### E14. A body is taken at its horizon
-
-Sources: F2's finding of 09.12.2026 (`LEAST_CAPTURE` in `units.ts`, with no yes over it); `noReturn` in
-`units.ts`; the step's capture (`horizonMet`).
-
-- **Now.** A horizon takes what falls to it at `LEAST_CAPTURE`, 1.05 of its own radius, however small Event
-  Horizon makes it. There a body round a hole without spin keeps (1 − 1/1.05)², about 0.2%, of its light, and
-  0.25% round a hole spinning at 0.998 if it does not turn with space; then it goes out at once. Since light
-  adds, a body lit white goes out from 16 of the screen's 255 levels, where the eye finds it, at every Event
-  Horizon from 0.05 to 1.05.
-- **Law.** A body falling to a horizon dims as its light climbs out of the well, by the shift its place and
-  its motion give that light. By a far camera's clock it comes ever closer and never crosses. The picture
-  loses it only where its light falls below the least level the frame shows.
-- **Target.** The capture moves to where a body's light, by that shift, falls below the least level the
-  frame shows at the default grade (F2's estimate: near 1.001 of the horizon's radius, a fall about 3.9 r_s/c
-  longer by a far clock); `LEAST_CAPTURE`'s comment names that precision as what sets it; the step near the
-  horizon is measured at the new cut: its pieces, the share that runs out of them (`rushed`) and its time
-  against master's.
-- **Done when.** A law holds the capture radius against the shift's closed form at spins 0, 0.9 and 0.998: a
-  body lit white is below one level of the frame when it is taken. The step's time and its `rushed` share
-  near the horizon, against master, are in the commit.
-
 ### E22. Orbital Force's past round a spin whose axis is not the swirl's
 
 Sources: E22's readings of 10.12.2026 and 11.12.2026 (their commits); the waiting law of `scripts/laws/birth.mjs`
@@ -256,3 +234,104 @@ tried); `scripts/laws/birth.mjs`, "Near a spinning hole of a pair" and "Near a l
   docs/frame_cost.md and docs/past_cost.md; `measure().field.rushed` reads 0 for matter on the sheet 0.68 r_s
   from Spin 0.998 at Far Clock 0 and its entry of "Left as it is" goes; a law holds a star's whirl near a horizon
   to its geodesic.
+
+### E30. Under Inertia below 1 a piece moves a body by the drag's own integral
+
+Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`); `kickOver` and
+`inertiaOver` in `step_laws.ts`, a piece of `stepSpace`.
+
+- **Now.** A piece is a half kick, a move, a half kick. Under Inertia below 1 each kick solves the drag's
+  equation for a pull held over it, and the move is taken whole at the speed the opening kick leaves: a body
+  let go at rest is carried 1 + a S / 12 of the equation's way in a piece S long, a = −ln Inertia a frame,
+  0.9% more in a 60 Hz frame at Inertia 0.9 and 4.8% in a step of the past, six frames. On the step's model a
+  fall dragged at Inertia 0.9 meets the horizon at 0.7046 c in the past's steps, where the fall worked out
+  exactly gives 0.7038 and pieces four times finer 0.7037. The law of the placed field tells since E14: a
+  body stands by the far camera's clock down to 1.001 of the horizon, enough of them at that speed (8 of the
+  whole past's faster than the placed field's fastest, where two draws of one stream give 7 once in 128).
+- **Law.** dv/dτ = a (flow − v) + b F (`docs/scene/step.md`, "A step is a half kick, the move and a half
+  kick"): for a pull held over a piece its place has a closed form, as its speed has.
+- **Target.** The move takes the drag's own integral: the speed the opening kick leaves, and
+  (sinh x / x − 1) / (e^x − 1) of what that kick changed given back, x the drag's rate times half the piece;
+  the stream's turn (`streamMove`) with it. A few operations a piece under Inertia below 1, no pass.
+- **Done when.** The law waiting for this holds and is entered as a law; a law: a body let go at rest in a
+  steady pull under Inertia 0.5 and 0.9 stands where the equation puts it after a piece of one frame and of
+  six, within 1e-6.
+
+### E31. Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law
+
+Sources: E14 (11.12.2026: `PAIR_FLOOR` in `units.ts`, the law waiting for this in `scripts/laws/birth.mjs`);
+E18's and E23's floors (`pairSizes` in `stepSpace`, `pairKerr` in `step_pair_kerr.ts`, `pair_metric.ts`, the
+stars' in `orbiters.ts`).
+
+- **Now.** Where both holes of a pair pull at nature's knobs a body moves on the pair's metric, read no nearer
+  than `PAIR_FLOOR`, 1.05, of either horizon and held nearer as it stands there. A horizon takes a body where
+  its light is lost (`leastCapture`, 1.001 of the horizon at no spin), so a body crosses the last twentieth
+  by the field held, with the clock it had at the floor: 1.25 frames on the step's model round the default
+  hole, where the hole's own geodesic takes 6.15 by the far camera's clock. Its light fades by its own
+  distance all the way. A hole of the pair that spins takes a body at the floor itself, from 16 of the
+  screen's levels: held nearer, Kerr's field at the floor kept bodies circling where Kerr has no circle that
+  holds (5 of 1 500 first particles round a second hole spinning at 0.998).
+  Precision holds the floor: the metric's terms in Schwarzschild's r and Boyer and Lindquist's grow as
+  1 / Delta and its slopes as 1 / Delta², so read as near as a horizon takes the model threw a body through
+  a hole with no horizon at 1e7 to 1e10 c, and near a spinning horizon its pieces must shrink with its room,
+  some 1 800 a frame.
+- **Law.** Near either hole alone the pair's metric is that hole's own, Schwarzschild's or Kerr's
+  (`scripts/laws/birth.mjs`, "Near either hole alone"), which the step follows to the horizon by the hole's
+  own law: the pull by its own clock, which knows no horizon, and round a spin the turn of space as a
+  rotation.
+- **Target.** Inside `PAIR_FLOOR` of a horizon the body moves by that hole's own law with the other's pull
+  beside it, as round a pair off nature's knobs. Its speed is carried across the sphere both ways: the
+  pair's is its place's rate by its own clock, Kerr's stands beside the turn of space and counts in s.
+  Estimated: the crossing a few dozen operations once a body; inside, the single hole's cost.
+- **Done when.** The law waiting for this holds: a fall into a hole of a still pair takes the far camera's
+  time of the hole's own geodesic from `PAIR_FLOOR` of its horizon to where it is taken, within a frame; a
+  hole of a pair that spins takes a body where one alone does (`leastCapture`), in the step and for the stars;
+  the step's time round a close pair against master's is in the commit.
+
+### E32. Round a hole in a growing space the horizon is Schwarzschild and de Sitter's
+
+Sources: E14's finding of 11.12.2026 (`expanded` and `shellPace` in `step_laws.ts`; `docs/scene/flight.md`,
+"Space grows between the flight's matter").
+
+- **Now.** Space's growth carries the flight's matter from the field's middle, H times its distance a second,
+  slowed near a hole as light is along the radius, (1 − r_s / R) (E14: carried at H R whole, a body the far
+  camera's clock had slowed near a horizon was carried out as fast as it fell and stood there for good). So
+  every fall ends at the hole's own horizon, r_s, with Schwarzschild's climb, far clock and shadow, whatever
+  Expansion. The hole stands wherever the scene puts it, and off the middle space streams past it, where
+  nature has no hole held against the growth.
+- **Law.** A mass in a space growing at a steady rate H (Kottler 1918; McVittie's metric at a steady H):
+  g_tt = 1 − r_s / R − (H R / c)². By the far camera's clock a fall ends where that is 0, outside r_s by
+  (H r_s / c)² of it while that is small: 0.1%, the margin a horizon takes a body at, at Expansion 1.2 a second
+  round the default hole (0.22 at Size 44), 8.4% at Expansion 10, and at H r_s / c = 2 / (3 sqrt(3)), Expansion
+  times Size 120, the hole's horizon meets the growth's own at 1.5 r_s and past it nothing falls in. Light
+  climbing from there arrives infinitely red.
+- **Target.** The climb, the far clock and the surface of no return take the growth's term, within a hole's
+  reach and gated on Expansion; the shadow a far camera sees is worked out with them. A few operations a
+  particle, no pass.
+- **Done when.** A law: round the default hole at Expansion 10 a body lit white is under half a level of the
+  screen where it is taken, 1.084 r_s out, and a fall from rest 2 r_s out takes the far time of Schwarzschild
+  and de Sitter's geodesic there, within a frame; "No body stands above a horizon in a space that grows or
+  shrinks" (`scripts/laws/birth.mjs`) still holds.
+
+### E35. By the far camera's clock the last of a fall is stepped along the tortoise radius
+
+Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`, "Near a lone
+spinning hole no step of the past takes more rounds"; `pieceSpan` and `fieldRoom` in `step_laws.ts`;
+`docs/frame_cost.md`, "The field's step").
+
+- **Now.** A piece crosses a tenth of its room along the radius (`pieceSpan`), and by the far camera's clock a
+  body nears a horizon by the same share of its room in equal times, so every e-fold of the room costs ten
+  pieces however little of it is left: 39 from 1.05 of a still horizon to where a horizon takes a body since
+  E14, 1.001. Round a lone spinning hole, where the room bounds a body's own motion whichever way it goes, a
+  step of the past takes up to 157 rounds at Spin 0.9 (87 before E14) and 25 on average (20); at the defaults
+  the step's pass takes 105.0 µs a frame against 103.1.
+- **Law.** By a far camera's clock a body's speed along the radius is dr* / dt, r* the tortoise radius,
+  dr* = dr / (1 − r_s / r), and (r² + a²) dr / Delta round a spin: near a horizon every fall runs at light's
+  speed in r*, evenly.
+- **Target.** Where Far Clock slows a body's clock the move along the radius is taken in r*, a closed form
+  both ways round a still hole (r* = r + r_s ln(r / r_s − 1), and back by a Newton step or two), so the room
+  no longer bounds a piece along the radius and the last of a fall takes a piece or two a frame. Estimated: a
+  logarithm and an exponential a piece near a horizon, gated on Far Clock and on the room.
+- **Done when.** The law waiting for this holds; the far-clock falls on the card end in the geodesic's frame
+  as they do (`docs/scene/step.md`, "One step"); the step's time at the defaults and round Spin 0.9 against
+  master's is in the commit and in `docs/frame_cost.md`.

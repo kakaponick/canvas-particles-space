@@ -2,6 +2,26 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A carry that dies at a horizon slower than the fall does (2026-12-11)
+- Wanted / got: E14, a horizon taking a body at 1.001 of its radius; under Expansion a body the far camera's
+  clock had slowed was carried out as fast as it fell and stood above the horizon, lit, for good (19 of 1 500
+  first particles at Expansion 1). Slowed as the place's clock is, sqrt(1 - r_s / R), the carry still beat the
+  fall, which dies as 1 - r_s / R, on the side of a hole off the field's middle.
+- Cause: a displacement laid on a body each frame is no motion of its own, and nothing bounds it by light's
+  pace along the radius unless its law does.
+- Missing: Expansion as a speed and a pull of the body's own (a geodesic of a mass in a growing space), which
+  the far clock would slow with the rest; E32 of `docs/physics_plan.md` holds the horizon's part of it.
+- Where: `expanded` and `shellPace` in `src/lib/step_laws.ts` (the habit: whatever moves a body near a horizon
+  is slowed as light is along the radius); `scripts/laws/birth.mjs`, "No body stands above a horizon".
+
+### The step's laws one line short of their part's limit (2026-12-11)
+- Wanted / got: E14's room of a piece and the carry's pace in the step; `step_laws.ts` came to 400 lines (and
+  `step_space.ts` to 401, before its clock left for a part of its own), and every line the law needed was paid
+  for by a line of comment.
+- Missing: a part split off `step_laws.ts` (the pieces' bound and room, or Expansion), so the next law enters
+  without cutting what explains the last.
+- Where: `src/lib/step_laws.ts` (400 lines); CLAUDE.md, "The step is its parts".
+
 ### A spin along the line of flight read with exact zeros (2026-12-11)
 - Wanted / got: E22, the stream's own state round a spin whose axis is the line of flight; at Spin Tilt 180 the
   step held Spin Up 1.1e-16 and the swirl's y -1.4e-16, and a test of exact zeros refused the scene.
@@ -10,14 +30,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   exactly across it at 90), so a branch that asks "along" needs no tolerance.
 - Where: the spin's and the swirl's axes in `scene.ts`; `along` in `src/lib/newborn_swirl.ts` (the habit: read an
   axis along a line within 1e-12 of its size).
-
-### A floor inside the sphere Kerr's terms are held at (2026-12-10)
-- Wanted / got: F12, the sheet's bottom at the circle light runs round with the spin, 0.537 r_s round 0.998; a
-  plunge there gained 1.6% of its energy a frame over its last 0.02 r_s, in doubles too.
-- Cause: `kerrTurn`, `kerrClock` and `kerrHeld` hold r at `LEAST_CAPTURE` of the horizon, 0.559 r_s there.
-- Missing: a law holding every surface that takes matter (the sheet's bottom, `noReturn`) at or outside the
-  sphere Kerr's terms are held at.
-- Where: `LEAST_CAPTURE` in `src/lib/units.ts` (the habit), `kerrSheetTaken` in `src/lib/sheet_kerr.ts`.
 
 ### A light echo's delay counted the grain's distance twice (2026-12-10)
 - Wanted / got: F13 reading F11's fronts; the composite showed the light front at a grain while its radius

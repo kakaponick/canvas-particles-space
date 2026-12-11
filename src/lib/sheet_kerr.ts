@@ -26,7 +26,7 @@
 // in 1 / sqrt r: within 4e-5 of the rise at 0.998, nothing at no spin, where c is Flamm's own
 // (scripts/laws/sheet_measure.mjs). Lengths are in r_s, places on the sheet in the round throat's radii (a
 // hole of the same mass that does not spin: SHADOW_RADII r_s), as the sheet's are.
-import { LEAST_CAPTURE, SHADOW_RADII, horizonRadius } from './units'
+import { LEAST_CLIMB, SHADOW_RADII, leastCapture } from './units'
 
 // The round throat's radius in the hole's mass, GM / c^2
 const THROAT_M = 2 * SHADOW_RADII
@@ -52,13 +52,14 @@ export function kerrSheetBottom (spin: number) {
 }
 
 /**
- * Where the bottom takes matter, in r_s: that circle, or LEAST_CAPTURE of the horizon where that lies farther
- * out, the sphere of no return the scene takes matter at in space (noReturn in units.ts), where Kerr's terms
- * of the step are held (kerrTurn, kerrClock): 0.559 r_s at a spin of 0.998, whose circle of light is 0.537 r_s
- * out. It lies inside every circle Kerr keeps matter on, the last stable orbit 0.618 r_s out there.
+ * Where the bottom takes matter, in r_s: that circle, or the nearest a horizon takes where that lies farther
+ * out (leastCapture in units.ts), the sphere of no return the scene takes matter at in space (noReturn), where
+ * Kerr's terms of the step are held (kerrTurn, kerrClock): from a spin of 0.9971 up, 0.5392 r_s at 0.998, whose
+ * circle of light is 0.5370 r_s out. It lies inside every circle Kerr keeps matter on, the last stable orbit
+ * 0.618 r_s out there.
  */
 export function kerrSheetTaken (spin: number) {
-  return Math.max(kerrSheetBottom(spin), LEAST_CAPTURE * horizonRadius(spin))
+  return Math.max(kerrSheetBottom(spin), leastCapture(spin))
 }
 
 /**
@@ -157,7 +158,7 @@ export const KERR_SHEET_GLSL = `  // Kerr's equator, the sheet round a hole spin
   }
 
   float kerrSheetTaken (float spin) {
-    return max(kerrSheetBottom(spin), ${LEAST_CAPTURE} * 0.5 * (1.0 + sqrt(max(1.0 - spin * spin, 0.0))));
+    return max(kerrSheetBottom(spin), 0.5 * (1.0 + sqrt(max(1.0 - ${(1 - LEAST_CLIMB) ** 2} * spin * spin, 0.0))) / ${1 - LEAST_CLIMB});
   }
 
   float kerrSheetSeen (float r, float spin) {

@@ -34,11 +34,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
     // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
     vec3 flow = vec3(0.0, 0.0, -s_speed * max(place.w, 0.0));
-    // Space grows between the flight's matter (Expansion), which carries it and drags its speed before the loop
-    // (expand): what it carried out of the field is made anew, unless it crossed a horizon on the way, which the
-    // loop's first round asks
     bool outside = false;
-    if (s_expansion != 0.0 && !orbiting) outside = expand(at, drift.xyz, s_speed * max(place.w, 0.0));
 
     bool inertial = s_inertial > 0.5 || orbiting;
 
@@ -52,6 +48,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // shadow would be this wide (a planet's: s_holeMass of the hole's)
     float heavy = radius * s_holeMass;
     float secondRadius = s_companionRadius * worldPerPixel;
+    // Space grows between the flight's matter (Expansion), which carries it, at the pace of light along each hole's radius there
+    // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it
+    float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius) : 1.0), s_farClock);
+    if (s_expansion != 0.0 && !orbiting) outside = expand(at, drift.xyz, s_speed * max(place.w, 0.0), shells);
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
     float secondReach = orbiting ? 1.0e18 : reach * s_companionRadius / max(s_holeRadius, 0.000001);
@@ -96,10 +96,10 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // pull out once, closes the piece before and opens the next, and a round after the last piece only closes it.
     // The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out
     // with the pull, serves both kicks. What keeps its speed takes pieces whose own time carries it no farther than
-    // FIELD_PIECE of its room (fieldRoom: its distance from the hole, round a spin from the horizon), so a close
-    // pass is a curve and not a polygon that flings it out. The bound is on its own time, in which it moves: near a
-    // horizon Far Clock slows that clock to a share of the far camera's, and a piece of the far camera's time
-    // bounded as if it were its own cut a frame into pieces a thousand times too short. A frame takes FIELD_STEPS
+    // FIELD_PIECE of its distance from the hole, and along the radius of its room (pieceSpan; fieldRoom: from the
+    // horizon round a spin, and round a still hole while Far Clock slows its clock, so a fall ends in the far
+    // camera's time), so a close pass is a curve and not a polygon that flings it out. The bound is on its own time,
+    // in which it moves, at its clock's pace: far time bounded as its own cut a frame short. A frame takes FIELD_STEPS
     // pieces at most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a
     // second, is stepped as finely, and the last piece takes what is left of it (rushed tells how much past its
     // bound); what keeps no speed takes the frame whole. Away from every hole's reach its clock is slowed by its
@@ -121,14 +121,14 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
     // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own clock counted
     float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
-    float captures[2] = float[2](capture, secondCapture);
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
     // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
-    // nearer than its capture radius nor LEAST_CAPTURE of its horizon (kerrHorizon), inside which the metric has no meaning
+    // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and one that spins takes a body there (captures)
     bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
       (spins[0] + spins[1] == 0.0 || (s_frameDrag == 1.0 && s_dragFalloff == 0.0));
     vec2 pairRs = vec2(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel)) / max(light * light, 0.000001);
-    vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), LEAST_CAPTURE * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
+    vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), PAIR_FLOOR * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
+    float captures[2] = float[2](exactPair && spins[0] > 0.0 ? pairSizes.z : capture, exactPair && spins[1] > 0.0 ? pairSizes.w : secondCapture);
     vec3 carried = vec3(0.0);
     float lived = 0.0;
     bool nearMain = false;
@@ -151,8 +151,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere
       vec3 stood[2] = centres;
       if (hasSecond) { pair = pairAt(turn, left); centres = vec3[2](pair.first, pair.second); }
-      float metMain = hasHole ? horizonMet(moveFrom + centres[0] - stood[0], at, centres[0], capture) : -1.0;
-      float metSecond = hasSecond ? horizonMet(moveFrom + centres[1] - stood[1], at, centres[1], secondCapture) : -1.0;
+      float metMain = hasHole ? horizonMet(moveFrom + centres[0] - stood[0], at, centres[0], captures[0]) : -1.0;
+      float metSecond = hasSecond ? horizonMet(moveFrom + centres[1] - stood[1], at, centres[1], captures[1]) : -1.0;
       if (metMain >= 0.0 || metSecond >= 0.0) {
         bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
         taken = byFirst ? 1 : 2;
@@ -220,7 +220,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       float circlings[2] = float[2](0.0, 0.0);
       vec3 closeForce = vec3(0.0);
       float sPace = 1.0;
-      float nearest = 1.0e18, room = 1.0e18;
+      float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18; vec3 toward = vec3(0.0);
       bool by[2] = bool[2](false, false);
       bool paired = exactPair && dot(at - centres[0], at - centres[0]) < reach * reach && dot(at - centres[1], at - centres[1]) < secondReach * secondReach;
       for (int k = 0; k < holes; k++) {
@@ -230,7 +230,8 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
-        nearest = min(nearest, away); room = min(room, fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k]));
+        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+        nearest = min(nearest, away); wide = min(wide, spins[k] > 0.0 ? space : away); if (space < room) { room = space; toward = from / away; }
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's
         // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it

@@ -613,16 +613,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0° and 180°, its own range: the axis at the camera and turned over
     spinTilt: spec('Spin Tilt', 0, 180, 1, deg(0), '0° = axis at you · 90° = seen side-on'),
     spinAxis: spec('Spin Axis', -180, 180, 1, deg(0), 'Axis direction on screen; 0° = up'),
-    // Ends: 0, none: space is not carried round; 5.4, the frame rate: at the fastest spin (0.998) space round the
-    // default hole turns half a turn in a 60 Hz frame at 0.558 r_s, the nearest a horizon takes (1.05 of Kerr's
-    // horizon, noReturn in units.ts), where Kerr's omega is 0.888 radians for each r_s / c, past which what it
+    // Ends: 0, none: space is not carried round; 5.2, the frame rate: at the fastest spin (0.998) space round the
+    // default hole turns half a turn in a 60 Hz frame at 0.539 r_s, the nearest a horizon takes (leastCapture
+    // and noReturn in units.ts), where Kerr's omega is 0.924 radians for each r_s / c, past which what it
     // carries there reads backward (scripts/laws/ends.mjs)
-    frameDrag: curved(spec('Frame Drag', 0, 5.4, 0.1, times(1), 'How hard spin swirls particles; 1 = real', { real: 1, gate: ['blackHoleSpin|companionSize', 'gravityStrength'] }), 2),
+    frameDrag: curved(spec('Frame Drag', 0, 5.2, 0.1, times(1), 'How hard spin swirls particles; 1 = real', { real: 1, gate: ['blackHoleSpin|companionSize', 'gravityStrength'] }), 2),
     // Ends: 0, nature's: space turns as Kerr's omega gives, as the cube of the distance far out (Lense-Thirring);
-    // 1.75, the frame rate: at the fastest spin and Frame Drag 1 the powers it adds (of the shadow's radius over
+    // 1.7, the frame rate: at the fastest spin and Frame Drag 1 the powers it adds (of the shadow's radius over
     // the distance, held at r_s) turn space round the default hole half a turn in a 60 Hz frame at the nearest a
     // horizon takes (scripts/laws/ends.mjs)
-    frameDragFalloff: spec('Drag Falloff', 0, 1.75, 0.05, plain(2), 'Extra powers the drag fades by; 0 = real', { real: 0, gate: ['blackHoleSpin|companionSize'] }),
+    frameDragFalloff: spec('Drag Falloff', 0, 1.7, 0.05, plain(2), 'Extra powers the drag fades by; 0 = real', { real: 0, gate: ['blackHoleSpin|companionSize'] }),
     // Gravity has no edge; from about 200 radii the wake behind the hole stops changing, so the top is nature's
     // Ends: 0, none; 2 100, nature's (gravity has no edge): the reach holds the field's far end round the
     // smallest hole (2 070 radii at Size 0.1 and the default Depth)
@@ -870,7 +870,7 @@ export const SIMULATION_SETTING_SPECS = {
     // stills of the default scene, read round the ring)
     ringFeedSkim: curved(spoken(spec('Skim Light', 0, 0.128, 0.0001, perFrame(4), 'Light a passing particle adds a frame', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Light'), 5),
     // Ends: 0.2, none: at the real Event Horizon a particle that near is taken before it can skim, at every spin
-    // (noReturn: 0.404 radii without spin, 0.215 at the fastest; scripts/laws/ends.mjs); 12, where the picture
+    // (noReturn: 0.385 radii without spin, 0.208 at the fastest; scripts/laws/ends.mjs); 12, where the picture
     // stops: 24 moves the frame 9% as much as the default to 12 does (a 1080p still of the ring lit by skimming
     // alone: Base Light 0, Capture Light 0, Skim Light 0.005)
     ringFeedReach: curved(spoken(spec('Skim Reach', 0.2, 12, 0.05, radii(2), 'How near a passer lights it, in radii', { gate: ['ringEnabled', 'ringFeedEnabled'] }), 'Ring Skim Reach'), 2),
@@ -927,11 +927,6 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, hidden: the stars orbit unseen; 4, where the picture stops: 8 moves the frame 5% as much as the
     // default to 4 does (a 1080p still)
     orbitBrightness: curved(spoken(spec('Brightness', 0, 4, 0.01, times(2), 'Light of the stars and their traces', { gate: ['orbitCount'] }), 'Orbiting Star Brightness'), 2),
-    // Ends: 0, none: the stars keep the rest of the spin's law; 5.4, the frame rate, Frame Drag's rule: at the
-    // fastest spin (0.998) space round the default hole turns half a turn in a 60 Hz frame of the stars' clock
-    // (Orbit Speed 1, the field's) at 0.558 r_s, the nearest a horizon takes them (1.05 of Kerr's horizon,
-    // noReturn in units.ts), where Kerr's omega is 0.888 radians for each r_s / c, past which what it carries
-    // there reads backward (scripts/laws/ends.mjs)
     // Ends: 0, one size; 1.9, its own range: sizes from 5% to 195% of Orbit Size, short of 2, where the least
     // would be none
     orbitSizeSpread: spoken(spec('Size Spread', 0, 1.9, 0.05, plain(2), 'How much the orbits differ in size', { gate: ['orbitCount'] }), 'Orbit Size Spread'),
@@ -941,10 +936,10 @@ export const SIMULATION_SETTING_SPECS = {
     orbitTiltSky: spoken(spec('Tilt Spread', 0, 1, 0.01, share(0), '0 = even in angle · 1 = as the sky gives', { gate: ['orbitCount'] }), 'Orbit Tilt Spread'),
     orbitNodeSpread: spoken(spec('Node Spread', 0, 360, 1, deg(0), 'Arc of the equator orbits tip about', { gate: ['orbitCount'] }), 'Orbit Node Spread'),
     orbitRetrograde: spoken(spec('Retrograde', 0, 1, 0.01, share(0), 'Share of stars going round the other way', { gate: ['orbitCount'] }), 'Orbit Retrograde'),
-    // Ends: 0.55, nature's: the nearest a horizon takes (LEAST_CAPTURE of it, noReturn in units.ts), that of
-    // the top spin (Spin 0.998: 0.558 Schwarzschild radii; 1.05 round a hole that does not spin), on the
-    // slider's grid; 2 900, where the picture stops: past the widest orbit (Orbit Size's top, 2 860
-    // Schwarzschild radii) every orbit is held off
+    // Ends: 0.55, nature's: the nearest a horizon takes (leastCapture and noReturn in units.ts), that of the
+    // top spin (Spin 0.998: 0.539 Schwarzschild radii; 1.001 round a hole that does not spin), the first
+    // step of the slider's grid outside it; 2 900, where the picture stops: past the widest orbit (Orbit
+    // Size's top, 2 860 Schwarzschild radii) every orbit is held off
     orbitClosest: curved(spoken(spec('Closest Pass', 0.55, 2900, 0.05, rs(2), 'Nearest a new orbit dips; shadow 2.6 rs', { gate: ['orbitCount'] }), 'Orbit Closest Pass'), 4),
     // Ends: 0, its own range: a distance's least, and like every radius inside the horizon it replaces every
     // star at once; 11 000, where the picture stops: past the widest orbit's far turning point (Orbit Size's
@@ -957,7 +952,7 @@ export const SIMULATION_SETTING_SPECS = {
     // torn as it is born
     orbitTidal: curved(spoken(spec('Tidal Radius', 0, 21400, 0.01, times(2), 'Where stars tear, × their r_t; 1 = real', { real: 1, gate: ['orbitCount'] }), 'Orbit Tidal Radius'), 5),
     // Ends: -4.3, where the picture stops: at Tidal Radius 1 the lightest star (Star Mass's end, 10^-11.7) this
-    // small is torn 0.40 Schwarzschild radii out at most, inside the nearest horizon there is (0.558, the top
+    // small is torn 0.40 Schwarzschild radii out at most, inside the nearest horizon there is (0.539, the top
     // spin's), and swallowed whole; 3.46, where the picture stops: a star as wide as the widest orbit (2 860
     // Schwarzschild radii) is torn wherever it is born, its r_t never less than its radius
     orbitStarRadius: said(spoken(spec('Star Radius', -4.3, 3.46, 0.01, rsPower, 'A star\'s radius, 10^x of the hole\'s rs', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Radius'), rsSaid),

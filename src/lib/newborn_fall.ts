@@ -39,8 +39,11 @@ import { COLOR_KEPT } from './step_record'
 
 // The cells each node's two tables are laid on: the fall's far half in sigma = sqrt(1 - r / r0), its near half
 // in mu, the log of the way from the horizon's radius. Precision sets them, with the nodes below: a fall's time
-// is read within some 1e-11 of itself, which scripts/laws/birth.mjs holds within 1e-10
-const CELLS = 1024
+// is read within some 1e-11 of itself, which scripts/laws/birth.mjs holds within 1e-10. The near half runs to
+// the capture radius, a thousandth of the radius from the horizon since a horizon takes a body where its light
+// is lost (leastCapture in units.ts), 3.9 e-folds deeper than the twentieth it took at: 1 024 cells then read
+// the corner of Size 44 and Depth 0 within 1.2e-10, these within 2.4e-11
+const CELLS = 1536
 const SIGMA_HALF = Math.SQRT1_2
 // The heights falls begin from are cut into pieces of at most this ratio of their ends, each with NODES
 // nodes (Chebyshev's, of the second kind), across which a fall's tables are interpolated: narrower where the

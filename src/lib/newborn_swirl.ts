@@ -45,6 +45,7 @@
 import { SHADOW_RADII, horizonRadius } from './units'
 import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { bornLook } from './newborn_fall'
+import { fieldRoom } from './step_laws'
 import { COLOR_KEPT } from './step_record'
 import { kerrClock, kerrHeld, kerrPull, kerrTurn } from './kerr_orbit'
 
@@ -62,6 +63,12 @@ const FINE = 1 / 32
 const NODE_FINE = 1 / 4
 // The share of FINE a carry takes now
 let fineness = 1
+// The share of its room a piece takes along the radius while Far Clock slows its clock (fieldRoom, the bound of
+// the step's own pieces): its pace falls to nothing at the horizon, and bounded by its distance alone a piece
+// took the last of a fall whole, four steps late in a cycle of 240 where a horizon takes at 1.001 of its radius.
+// At an eighth the cycle's end reads within a fifth of a frame of the model's and the placing does 3% to 19%
+// more of the law's evaluations; at a thirty-second, up to 2.3 times as many (11.12.2026)
+const ROOM_FINE = 1 / 8
 // The far end's births laid to find the longest cycle (its distance from the hole's axis, evenly from the
 // nearest to the farthest), and the longest drawn over it: a cycle the nodes miss that is longer than that is
 // drawn as no longer
@@ -602,6 +609,10 @@ function carry (until: number, circles: boolean) {
     // Its own time to cross its distance from the hole, or toward the axis its distance from it
     let bound = fast > 0 ? away / fast : Infinity
     if (body[VR] < 0 && r > 0) bound = Math.min(bound, r / -body[VR])
+    // and along the radius ROOM_FINE of its room, the distance from the horizon round a spin and while Far Clock
+    // slows its clock
+    const radial = Math.abs(body[VR] * r + body[VH] * h) / away
+    if (radial > 0) bound = Math.min(bound, ROOM_FINE / FINE * fieldRoom(away, law[CAPTURE], law[HORIZON], law[SPIN], law[CLOCK]) / radial)
     // The rate the pull and the turn bring it back at, held below by the stream's draw where that is the
     // faster: the pull's g / d and the turn's 3 (l / r^2)^2
     const turnRate = r > 0 ? round / r : 0

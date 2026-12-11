@@ -8,7 +8,9 @@ const GM = 0.5
 
 export default function stars ({ law }, m) {
   const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
-  const { LEAST_CAPTURE, LIGHT_SPEED, REFERENCE_FPS, SHADOW_RADII, noReturn } = m.units
+  const { LIGHT_SPEED, PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, leastCapture, noReturn } = m.units
+  // The nearest a horizon takes round a hole that does not spin, in its r_s
+  const LEAST = leastCapture(0)
   const { createRandom, nextRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
@@ -274,19 +276,19 @@ export default function stars ({ law }, m) {
   })
 
   // A close pair (E24): the main hole and a second of half its mass 10 r_s apart, under 10 of the main one's sizes,
-  // each taken at LEAST_CAPTURE of its r_s; and a star 20 r_s from their centre at 0.6 of the circle's speed, which
+  // each taken at the nearest its horizon takes (leastCapture); and a star 20 r_s from their centre at 0.6 of the circle's speed, which
   // passes 4.1 r_s from a hole. Where both pull at nature's knobs a star moves on the pair's own metric (pairMotion);
   // at Relativity a millionth of a millionth under 1 it moves by the two pulls added, each hole's own term
   const CLOSE = { apart: 10, mass: 0.5 }
   const SUMMED = { relativity: 1 - 1e-12 }
   const closeStar = (knobs = {}, farClock = 0) => {
-    const star = createStar({ capture: LEAST_CAPTURE, farClock, knobs, second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: LEAST_CAPTURE } })
+    const star = createStar({ capture: LEAST, farClock, knobs, second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: LEAST } })
     const centre = CLOSE.apart * CLOSE.mass / (1 + CLOSE.mass)
     star.put(centre + 20, 0, 0, 0.6 * Math.sqrt(GM * (1 + CLOSE.mass) / 20))
     return star
   }
   // The still pair's row (pair_metric.ts), sizes 2 G M / c^2 and the floors the stars' take
-  const closeRow = () => m.pair_metric.pairRow({ first: [0, 0, 0], second: [CLOSE.apart, 0, 0], sizes: [1, CLOSE.mass], floors: [LEAST_CAPTURE, LEAST_CAPTURE * CLOSE.mass] }, 1)
+  const closeRow = () => m.pair_metric.pairRow({ first: [0, 0, 0], second: [CLOSE.apart, 0, 0], sizes: [1, CLOSE.mass], floors: [PAIR_FLOOR, PAIR_FLOOR * CLOSE.mass] }, 1)
   const stateOf = star => [0, 1, 2, 3, 4, 5].map(c => star.orbiters[['x', 'y', 'z', 'vx', 'vy', 'vz'][c]][0])
 
   law('A star round a still close pair keeps E^2 of the pair\'s own metric over 1 000 frames to the leapfrog\'s own order, 4 times closer at substeps half as long, where the two pulls added move it a thousand times as far; and its clock\'s pace is the metric\'s, pairPace', t => {
@@ -335,7 +337,7 @@ export default function stars ({ law }, m) {
       const radii = [-CLOSE.apart * masses[1] / total, CLOSE.apart * masses[0] / total]
       const of = (r, k) => [r * rate ** k * [cos, -sin, -cos, sin][k % 4], r * rate ** k * [sin, cos, -sin, -cos][k % 4], 0]
       return {
-        first: of(radii[0], 0), second: of(radii[1], 0), sizes: masses, floors: [LEAST_CAPTURE, LEAST_CAPTURE * CLOSE.mass],
+        first: of(radii[0], 0), second: of(radii[1], 0), sizes: masses, floors: [PAIR_FLOOR, PAIR_FLOOR * CLOSE.mass],
         speeds: [of(radii[0], 1), of(radii[1], 1)], falls: [of(radii[0], 2), of(radii[1], 2)], jerks: [of(radii[0], 3), of(radii[1], 3)]
       }
     }
@@ -387,8 +389,8 @@ export default function stars ({ law }, m) {
   const SPINS = { main: [0, 0, 0.9], second: [0.7 * Math.sin(Math.PI / 3), 0, 0.7 * Math.cos(Math.PI / 3)] }
   const spunStar = (knobs = {}, farClock = 0) => {
     const star = createStar({
-      capture: LEAST_CAPTURE, farClock, knobs, spin: SPINS.main,
-      second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: LEAST_CAPTURE, spinX: SPINS.second[0], spinY: SPINS.second[1], spinZ: SPINS.second[2] }
+      capture: leastCapture(0.9), farClock, knobs, spin: SPINS.main,
+      second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: leastCapture(0.7), spinX: SPINS.second[0], spinY: SPINS.second[1], spinZ: SPINS.second[2] }
     })
     const centre = CLOSE.apart * CLOSE.mass / (1 + CLOSE.mass)
     star.put(centre + 20, 0, 0, 0.6 * Math.sqrt(GM * (1 + CLOSE.mass) / 20))
@@ -396,7 +398,7 @@ export default function stars ({ law }, m) {
   }
   const spunRow = () => m.pair_metric.pairRow({
     first: [0, 0, 0], second: [CLOSE.apart, 0, 0], sizes: [1, CLOSE.mass], spins: [SPINS.main, SPINS.second],
-    floors: [LEAST_CAPTURE * m.units.horizonRadius(0.9), LEAST_CAPTURE * CLOSE.mass * m.units.horizonRadius(0.7)]
+    floors: [PAIR_FLOOR * m.units.horizonRadius(0.9), PAIR_FLOOR * CLOSE.mass * m.units.horizonRadius(0.7)]
   }, 1)
 
   law('A star round a still close pair where both spin keeps E^2 of the pair\'s own stationary metric over 1 000 frames to the leapfrog\'s own order, 4 times closer at substeps half as long, as the field does there (E18); and its clock\'s pace is the metric\'s, pairSpunPace', t => {

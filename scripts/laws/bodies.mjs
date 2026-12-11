@@ -9,7 +9,7 @@ import { sweepFrom } from './direct.mjs'
 import { frameOf } from './stand_in.mjs'
 
 export default function bodies ({ law }, m) {
-  const { SHADOW_RADII, LEAST_CAPTURE, noReturn } = m.units
+  const { SHADOW_RADII, leastCapture, noReturn } = m.units
   const { surfaceDepth, surfaceEdge } = m.ray_image
   const {
     LEAST_MASS, LEAST_WELL, bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim,
@@ -85,7 +85,7 @@ export default function bodies ({ law }, m) {
     // A surface counts from 1, the sheet's rule, and none is no star
     t.is('the rim of Star Surface 0.5 with no ball', starRim(0.5, 0), 0)
     t.is('the radius of no star', starRadius(0), 0)
-    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, starRadius(0) * SHADOW_RADII), LEAST_CAPTURE, 1e-12)
+    t.within('the sphere with no star and no planet, r_s', noReturn(1, 0, starRadius(0) * SHADOW_RADII), leastCapture(0), 1e-12)
     // A planet's surface is its own radius, in space and on the picture
     t.within('the sphere a planet of Planet Surface 1.5 takes at, shadow radii', noReturn(1, 0, planetRadius(1, 1.5) * SHADOW_RADII) / SHADOW_RADII, 1.5, 1e-12)
     t.is('the circle the title\'s dust is taken at', captureCircle(1, planetRadius(1, 1.5), 0), 1.5)
@@ -188,7 +188,7 @@ export default function bodies ({ law }, m) {
     t.within('the sphere it takes matter at with 3D off, the same', atRest.step.captureRadius / atRest.step.holeRadius, radius, 1e-12)
     // With no star the horizon's own sphere, which matter flew on to through the star before
     const hole = frameOf(m, STRAIGHT)
-    t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, LEAST_CAPTURE, 1e-12)
+    t.within('the sphere with no star, r_s', hole.step.captureRadius / hole.step.holeRadius * SHADOW_RADII, leastCapture(0), 1e-12)
     // The surface alone, with no ball drawn, takes matter too
     const bare = frameOf(m, { ...STRAIGHT, neutronSurface: 1.4 })
     t.within('the sphere of Star Surface 1.4 with no ball drawn', bare.step.captureRadius / bare.step.holeRadius, radius, 1e-12)

@@ -43,6 +43,10 @@ each, alternated, after the past): Spin 0.9 at 200 000,
 108.1 (110.7 and 111.9). Stepped at 60 Hz frames (`--rate 60`), which hold all of a body's pieces: Spin 0.9 at
 200 000, 900.3 and 909.9 (master 2 950.8 and 2 987.4), 0.30 of it; Spin 0.998 at 24 000, 136.0 and 136.9 (759.6 and
 761.2), 0.18.
+A horizon taking at 1.001 of its radius, a piece's room round a still hole under Far Clock and the carry's
+pace (E14, 11.12.2026, against master `ea602ddb`, two runs each, alternated): the defaults 105.0 and 105.0
+(master 103.2 and 103.0); Spin 0.9, 108.7 and 110.0 (111.2 and 110.7); the close pair 148.5 and 150.5 (146.4
+and 144.9); the spinning close pair 283.2 and 286.7 (276.0 and 276.1).
 A busy card reads up to twice these. A step waited for, by the page's
 clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole (`07fcef4b`, `02b0f9a7`); on the
 integrated card 2 to 4 ms at 24 000 and 13 to 17 at 200 000.

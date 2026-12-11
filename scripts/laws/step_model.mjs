@@ -83,7 +83,7 @@ function drawn (word) {
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
   const { SHADOW_RADII } = m.units
-  const { FIELD_PIECE, FIELD_STEPS, fieldRoom } = m.step_laws
+  const { FIELD_STEPS, fieldRoom, pieceSpan } = m.step_laws
   const { RESPAWN_TRIES } = m.step_birth
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // matter in orbit and the flight's matter round one hole by the step's spinning branch (stepOrbitKerr, and
@@ -102,7 +102,6 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   if (orbits && (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0)) {
     throw new Error('the step\'s model holds matter in orbit round one hole, with no gas and no jets\' field')
   }
-  const piece = FIELD_PIECE / fine
   const most = FIELD_STEPS * fine
   const unit = step.holeDepth / step.focal
   const hole = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
@@ -135,8 +134,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     first: holes[0].at, second: holes[holes.length - 1].at, sizes: holes.map(h => 2 * edge * unit * (radius / h.shadow) * h.shadow * h.shadow / (light * light)),
     floors: holes.map(h => h.capture), speeds: [[0, 0, 0], [0, 0, 0]], falls: [[0, 0, 0], [0, 0, 0]], jerks: [[0, 0, 0], [0, 0, 0]], spins: spinsOf
   }
-  // Each hole's floor: its capture radius, no nearer than LEAST_CAPTURE of its horizon (stepSpace's pairSizes)
-  pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.LEAST_CAPTURE * pair.sizes[k] * m.units.horizonRadius(Math.hypot(...spinsOf[k]))))
+  // Each hole's floor: its capture radius, no nearer than PAIR_FLOOR of its horizon (stepSpace's pairSizes)
+  pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.PAIR_FLOOR * pair.sizes[k] * m.units.horizonRadius(Math.hypot(...spinsOf[k]))))
+  // The sphere each takes a body at: its capture radius, and for a hole of that metric that spins its floor
+  // (stepSpace's captures)
+  for (const [k, h] of holes.entries()) h.takes = exactPair && h.spin > 0 ? pair.floors[k] : h.capture
   // The row pairMotion reads, laid again whenever the pair moves
   pair.row = m.pair_metric.pairRow(pair, light)
   const pairOut = new Float64Array(4)
@@ -234,7 +236,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const ox = x - holes[k].at[0]
       const oy = y - holes[k].at[1]
       const oz = z - holes[k].at[2]
-      const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), holes[k].capture)
+      const away = Math.max(Math.sqrt(Math.max(ox * ox + oy * oy + oz * oz, 1)), holes[k].takes)
       pace *= 1 + (ownClock(ox, oy, oz, away, vx, vy, vz, holes[k].shadow) - 1) * step.farClock
     }
     const moving = light > 0 ? 1 + (1 / Math.sqrt(1 + (vx * vx + vy * vy + vz * vz) / (light * light)) - 1) * step.farClock : 1
@@ -244,7 +246,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
   // How far along the move from a to b it first comes within hole k's capture radius, or -1 (horizonMet)
   function horizonMet (ax, ay, az, bx, by, bz, k) {
-    const { at: centre, capture } = holes[k]
+    const { at: centre, takes: capture } = holes[k]
     const mx = bx - ax
     const my = by - ay
     const mz = bz - az
@@ -511,10 +513,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
         }
         if (k === 0) {
-          // Its own motion by the room, the turn, taken whole, by the distance
-          const fast = Math.max(Math.hypot(oKept[0], oKept[1], oKept[2]), Math.sqrt(Math.hypot(ox, oy, oz) * away))
-          let bound = piece * fieldRoom(away, capture, holeRs, spinSize) / Math.max(fast * clockX / clockY, 1e-6)
-          if (turnSpeed > 0) bound = Math.min(bound, piece * away / Math.max(turnSpeed * clockX / clockY, 1e-6))
+          // Its room is the spinning hole's, along the radius and across it; its turn about the axis asks none
+          const room = fieldRoom(away, capture, holeRs, spinSize, step.farClock)
+          const along = (oKept[0] * oAt[0] + oKept[1] * oAt[1] + oKept[2] * oAt[2]) / away
+          const bound = pieceSpan(along, Math.hypot(oKept[0], oKept[1], oKept[2]), Math.hypot(ox, oy, oz), room, room, away, turnSpeed, clockX / clockY) / fine
           if (i < pieces - 1) chunk = Math.min(left, bound)
           else if (left > bound) rushed = true
         }
@@ -650,14 +652,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // first round asks whether that carry crossed a horizon
     let carriedOut = false
     if (expansion !== 0 && !orbiting) {
-      const grow = Math.exp(expansion * scale)
+      // at the pace of light along each hole's radius there (shellPace), Far Clock's share of it, the holes where the frame
+      // stands them
+      let pace = 1
+      for (const [k, h] of (hasHole ? holes : []).entries()) {
+        const at = k === 0 ? hole : second
+        pace *= Math.max(1 - h.shadow / (SHADOW_RADII * Math.max(Math.hypot(x - at[0], y - at[1], z - at[2]), 1e-6)), 0)
+      }
+      const grow = Math.exp(expansion * scale * (1 - step.farClock + pace * step.farClock))
       x *= grow
       y *= grow
       z = step.holeDepth + (z - step.holeDepth) * grow
       const own = flightKick(kx, ky, kz, -flowZ, 0, light)
       const away = kx * x + ky * y + own * (z - step.holeDepth)
       if (inertial) {
-        hubbleDrag(kx, ky, kz, -flowZ, 1 / grow, light, dragged)
+        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale), light, dragged)
         kx = dragged[0]
         ky = dragged[1]
         kz = dragged[2]
@@ -722,6 +731,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let az = 0
       let nearest = 1e18
       let room = 1e18
+      let wide = 1e18
+      let roomX = 0
+      let roomY = 0
+      let roomZ = 0
       byHole[0] = false
       byHole[1] = false
       const paired = exactPair && !orbiting && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
@@ -734,7 +747,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const away = Math.sqrt(Math.max(distSq, 1))
         byHole[k] = true
         nearest = Math.min(nearest, away)
-        room = Math.min(room, fieldRoom(away, holes[k].capture, holes[k].shadow / SHADOW_RADII, holes[k].spin))
+        // Its room round this hole, whose field is read no nearer than its capture radius or, in the pair's
+        // metric, the pair's floor; across the radius the room round a spinning hole and the distance round a
+        // still one (stepSpace's space, wide and toward)
+        const roomHere = fieldRoom(away, paired ? pair.floors[k] : holes[k].takes, holes[k].shadow / SHADOW_RADII, holes[k].spin, step.farClock)
+        wide = Math.min(wide, holes[k].spin > 0 ? roomHere : away)
+        if (roomHere < room) {
+          room = roomHere
+          roomX = ox / away
+          roomY = oy / away
+          roomZ = oz / away
+        }
         const momentumSq = (oy * kz - oz * ky) ** 2 + (oz * kx - ox * kz) ** 2 + (ox * ky - oy * kx) ** 2
         const pull = pullAt(away, holes[k].shadow) * wellPull(momentumSq, away) / away
         if (orbitScale !== 0) {
@@ -906,10 +929,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           }
         } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair)
         if (round === 0 && inertial && nearest < 1e17) {
-          // Its own motion by the room; a spinning hole's turn, taken whole, by the distance
-          const fast = Math.max(Math.hypot(kx, ky, kz), Math.sqrt(Math.hypot(gx, gy, gz) * nearest))
-          let bound = piece * room / Math.max(fast * pace / sOver, 1e-6)
-          if (turnSpeed > 0) bound = Math.min(bound, piece * nearest / Math.max(turnSpeed * pace / sOver, 1e-6))
+          const bound = pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, pace / sOver) / fine
           if (i < pieces - 1) span = Math.min(left, bound)
           else if (left > bound) rushed = true
         }

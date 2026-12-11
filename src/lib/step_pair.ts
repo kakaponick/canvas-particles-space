@@ -18,9 +18,9 @@
 // pair_metric.ts writes it again for the laws, and scripts/mirrors/rows.mjs holds the two together.
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
 // A hole's "size" here is its Schwarzschild radius as its pull gives it, 2 G M / c^2, and its "floor" the
-// nearest a distance from it is taken: its capture radius, and never nearer than LEAST_CAPTURE of its size,
-// inside which the metric's space has no meaning (at Event Horizon 0 the capture radius is 0, and a body that
-// came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
+// nearest a distance from it is taken: its capture radius, and never nearer than PAIR_FLOOR of its size (units.ts,
+// which says why), nearer than which its field is held as it stands there (at Event Horizon 0 the capture radius is
+// 0, and a body that came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
 
 // The pair's field as functions of plain values, each a text of its own: the step joins them below where they
 // stood, and the light of a blast round a pair that moves or spins takes a hole's place and the pull's parts for

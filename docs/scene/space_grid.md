@@ -124,9 +124,9 @@ keeps none): `src/lib/sheet_kerr.ts`, its GLSL in `SHEET_GLSL`, its spin the fou
   more direction, dz² = (r² / Δ - (dR / dr)²) dr² with R² = r² + a² + 2 a² / r, its height at the sheet's edge
   taken off (`kerrSheetRise`: a closed part with the slope's singularity at the horizon and its fall far off,
   and eight points of Gauss and Legendre for the rest, a few dozen multiplications a vertex while a spin is on).
-- The bottom takes matter at the circle light runs round with the spin, 0.779 r_s round 0.9, or at the sphere
-  of no return where that lies farther out, 1.05 of the horizon: 0.559 r_s round 0.998, whose circle is 0.537
-  (`kerrSheetTaken`, "Particles on the sheet").
+- The bottom takes matter at the circle light runs round with the spin, 0.779 r_s round 0.9, or at the nearest
+  a horizon takes where that lies farther out (`leastCapture`), from a spin of 0.9971: 0.5392 r_s round 0.998,
+  whose circle is 0.5370 (`kerrSheetTaken`, "Particles on the sheet").
 - Light on the sheet is laid by the same measure ("Light stands on the sheet where matter does"), and runs in
   the equator itself (below).
 

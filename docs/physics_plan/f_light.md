@@ -108,15 +108,24 @@ Sources: light 2.16; step 2.12.
 
 - **Now.** `dopplerShift` (`step_light.ts`) takes g = sqrt(1 - beta^2) / (1 - beta . n) with n the straight
   line from the particle to the camera. Near a hole the light that reaches the camera leaves along the bent
-  ray, and on the second image (Ray Image) along the ray that goes the other way round.
+  ray, and on the second image (Ray Image) along the ray that goes the other way round. And its beta is the
+  speed the body's own clock counts in Schwarzschild's r, u / sqrt(1 + u^2), where the observer at rest
+  there, by whose clock the climb is taken, counts the part along the radius 1 / sqrt(1 - r_s / r) times as
+  large: near a horizon a fall's shift is understated, and along the straight line it lights what falls
+  toward the camera, g up to 2.4 times the climb's for a fall from rest far away and 4.2 for a disc's plunge
+  (E14, 11.12.2026: where a horizon takes a body lit white the climb alone leaves under half a level of the
+  screen, the step's shift 2.4 and 6.4 levels).
 - **Law.** n is the direction the null geodesic from the particle to the camera leaves it along, one for each
-  image.
+  image, and beta the speed the observer at rest at the particle measures: together
+  g = (1 - r_s / r) / (E - u_r n_r - sqrt(1 - r_s / r) u_t . n_t) for a body of energy E, which near a horizon
+  is (1 - r_s / r) / (2 E) for every ray that leaves, whichever way the body falls.
 - **Target.** The step reads the direction a ray leaves along from the table Ray Image reads (`ray_image.ts`),
   for each image, in place of the straight line; the second image's stroke takes its own shift, a float of
   the record beside its light.
 - **Done when.** A law: the shift of matter on a circular orbit at 6 r_s seen edge on, by both images, against
-  the null geodesic followed directly (`scripts/laws/direct.mjs`), within 1%; the step's microseconds before
-  and after in `docs/frame_cost.md`.
+  the null geodesic followed directly (`scripts/laws/direct.mjs`), within 1%, and of a fall from rest far
+  away seen along its radius, (1 - r_s / r) / (1 + sqrt(r_s / r)), within 1% down to where a horizon takes
+  it; the step's microseconds before and after in `docs/frame_cost.md`.
 
 ### F22. What the composite draws adds in light
 

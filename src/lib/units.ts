@@ -23,14 +23,22 @@ export const LAST_ORBIT = 3
 export const SHADOW_RADII = Math.sqrt(27) / 2
 // The same number by the name light's law gives it: the impact parameter under which a ray falls in
 export const CRITICAL_IMPACT = SHADOW_RADII
-// The nearest a horizon that is there at all takes what falls to it, as a share of the horizon's own radius,
-// however small Event Horizon makes it: there, round a hole that does not spin, (1 - 1 / 1.05)^2, a fifth of a
-// percent, of a body's light is left by its climb out of the well, and by a far camera's clock it would take
-// for ever to come closer. Round a hole spinning at 0.998 a body that does not turn with space keeps a quarter
-// of a percent there. The picture adds light in linear light, where a fifth of a percent of a body lit white
-// shows at 16 of the screen's 255 levels, so the eye can find where a body is taken. Kerr's terms of the step
-// hold r there (kerrTurn, kerrClock, kerrHeld): a surface that takes matter stands at it or outside
-export const LEAST_CAPTURE = 1.05
+// The least a climb out of a hole's well leaves of a body's light before the picture loses the body: the
+// square of the rate its clock runs at there against a far camera's if it does not turn against space,
+// 1 - r_s / r round a hole that does not spin and Sigma Delta / A round one that does (the step's
+// climbedBy). Its light arrives the root of that redder and that squared dimmer (g^4, at Redshift 1 and
+// Beaming 4), a millionth of it here, and the frame's precision sets the number: the screen has 255 levels
+// at a gamma of 2.2, so a body lit white shows at 0.48 of a level, which is none, and at a tenth more climb
+// at 0.52, which is one (scripts/laws/kerr_matter.mjs). By a far camera's clock a body never crosses a
+// horizon: it comes ever closer and dims, and here the picture has lost it, so a horizon takes it here
+// (leastCapture). What that leaves out is under the frame's precision at nature's knobs alone: a body lit
+// past white, Redshift under 1 or Beaming under 4, and a screen of more than 8 bits (a level of 10 bits is
+// lost at a climb of 0.0002) still show a body here; and the shift of its motion is the step's own, taken
+// along the straight line to the eye (F21 of docs/physics_plan.md), which lights what falls toward the
+// camera. Nature's law, no body ever taken, would hold every particle that fell at its horizon for good.
+// Taken by E14 of the plan, on the operator's standing word (CLAUDE.md, "Working here": a decision is taken
+// as recommended), 11.12.2026
+export const LEAST_CLIMB = 0.001
 // The most a black hole spins, a / M: matter falling from a thin disc spins it up until the light the disc
 // sends into it against its turn holds it there, at 0.998 (Thorne 1974). Spin and Own Spin end here, and
 // the spin two holes leave as they merge is held to it
@@ -44,14 +52,58 @@ export function horizonRadius (spin: number) {
 }
 
 /**
+ * The nearest a horizon that is there at all takes what falls to it, in Schwarzschild radii, however small
+ * Event Horizon makes it: the sphere on which the climb leaves LEAST_CLIMB where it leaves most, on the
+ * spin's axis, Delta / (r^2 + a^2) there, so r = M' (1 + sqrt(1 - chi'^2)) with M' = M / (1 - LEAST_CLIMB)
+ * and chi' = (1 - LEAST_CLIMB) chi: the horizon of a hole a thousandth heavier and slower. 1.001 of the
+ * horizon at no spin, 1.0023 at 0.9, 1.014 at 0.998; in the equator the climb leaves less there, r^2 /
+ * (r^2 + a^2) of it. Kerr's terms of the step hold r there (kerrTurn, kerrClock, kerrHeld), the metric of
+ * two holes farther out (PAIR_FLOOR): a surface that takes matter stands at it or outside.
+ */
+export function leastCapture (spin: number) {
+  return horizonRadius((1 - LEAST_CLIMB) * spin) / (1 - LEAST_CLIMB)
+}
+
+// The nearest the metric of two holes is read from either of them, as a share of its horizon's radius: nearer,
+// a hole's own field is held as it stands there along the radius (pairKerr of step_pair_kerr.ts, pair_metric.ts).
+// Precision holds the number: that metric's space in Schwarzschild's r, and in Boyer and Lindquist's round a
+// spin, grows as 1 / Delta and its slopes as 1 / Delta^2, and the geodesic's pull is what is left of terms that
+// large. Read as near as a horizon takes (leastCapture), the step's model threw a body through a hole with no
+// horizon at 1e7 to 1e10 c (Event Horizon 0; held here, 2.1 to 4.3 c: scripts/laws/birth.mjs), and near a
+// spinning horizon its pieces must be as short as its room (fieldRoom in step_laws.ts), some 1 800 a frame
+// there. So what falls into a hole of a pair crosses the last twentieth of the horizon's radius by the field
+// held, in 1.25 frames round the default hole where its own geodesic takes 6.15. That leaves out the far
+// camera's clock slowing it there, round every pair on its metric (its light still fades by its own distance),
+// and nature's law is a hand-over to the hole's own law at this sphere, a few dozen operations once a body
+// (E31 of docs/physics_plan.md). A hole of the pair that spins takes a body at this sphere itself (stepSpace's
+// captures, the stars' surfaces): held nearer, Kerr's field keeps a body circling where it has no circle that
+// holds, 5 of 1 500 round a second hole spinning at 0.998. Taken by E14 on the operator's standing word (CLAUDE.md, "Working here": a
+// decision is taken as recommended), 11.12.2026
+export const PAIR_FLOOR = 1.05
+
+/**
+ * How far that sphere stands outside the horizon, leastCapture less horizonRadius, in Schwarzschild radii: the
+ * room the step's pieces have where Kerr's terms are held (fieldRoom in step_laws.ts). Written with no
+ * difference of near numbers, since the card works it out in 32-bit floats, which keep seven digits of each
+ * radius and would leave four of their difference: with k = 1 - LEAST_CLIMB, half of (1 / k - 1) +
+ * (1 / k^2 - 1) / (sqrt(1 - k^2 chi^2) / k + sqrt(1 - chi^2)).
+ */
+export function leastRoom (spin: number) {
+  const kept = 1 - LEAST_CLIMB
+  const chi = Math.min(Math.abs(spin), 1)
+  return 0.5 * (LEAST_CLIMB / kept + LEAST_CLIMB * (2 - LEAST_CLIMB) / (kept * kept) /
+    (Math.sqrt(Math.max(1 - kept * kept * chi * chi, 0)) / kept + Math.sqrt(1 - chi * chi)))
+}
+
+/**
  * The surface of no return, in Schwarzschild radii: what reaches it is taken. Event Horizon (`eventHorizon`)
- * times the horizon of a hole spinning at `spin` (horizonRadius), never nearer than LEAST_CAPTURE of that
- * horizon while Event Horizon is above 0; or the surface of a body standing in the hole's stead, `surface`
- * Schwarzschild radii from its middle, where that lies farther out. 0 with neither. The field, the orbiting
- * stars and the flows all take what reaches it, and no module works the surface out again.
+ * times the horizon of a hole spinning at `spin` (horizonRadius), never nearer than the sphere its light is
+ * lost at (leastCapture) while Event Horizon is above 0; or the surface of a body standing in the hole's
+ * stead, `surface` Schwarzschild radii from its middle, where that lies farther out. 0 with neither. The
+ * field, the orbiting stars and the flows all take what reaches it, and no module works the surface out again.
  */
 export function noReturn (eventHorizon: number, spin: number, surface = 0) {
-  const sphere = eventHorizon > 0 ? Math.max(eventHorizon, LEAST_CAPTURE) * horizonRadius(spin) : 0
+  const sphere = eventHorizon > 0 ? Math.max(eventHorizon * horizonRadius(spin), leastCapture(spin)) : 0
   return Math.max(sphere, surface)
 }
 

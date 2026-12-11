@@ -36,7 +36,7 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { LEAST_CAPTURE, SHADOW_RADII, horizonRadius } from './units'
+import { PAIR_FLOOR, SHADOW_RADII, horizonRadius, leastCapture } from './units'
 import { tidalRadius } from './tidal_debris'
 import {
   PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMotion
@@ -263,8 +263,9 @@ export function createOrbiters (random: Random): Orbiters {
  * Schwarzschild radii) falling from there by the power Pull Falloff. Round a body that does not spin it is that
  * times 1 + Relativity 3 L^2 / (c^2 r^2), L the star's angular momentum about the body, per the star's own time;
  * it is along the radius and leaves that L as it was. Round one that spins it is Kerr's (spinPull) with the
- * star's constants `held`, per its time s. The distance is held at the body's Schwarzschild radius, or
- * LEAST_CAPTURE of its horizon round a spin, inside which a star is only with no horizon (Event Horizon 0).
+ * star's constants `held`, per its time s. The distance is held at the body's Schwarzschild radius, or the
+ * nearest its horizon takes round a spin (leastCapture), inside which a star is only with no horizon (Event
+ * Horizon 0).
  * Small, so the main thread's loop takes it into its own code and boxes none of its numbers.
  */
 export function bodyPull (
@@ -311,7 +312,7 @@ function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: Orb
   const ax = body[3]
   const ay = body[4]
   const az = body[5]
-  const away = Math.max(Math.sqrt(x * x + y * y + z * z), LEAST_CAPTURE * horizonRadius(spin) * size)
+  const away = Math.max(Math.sqrt(x * x + y * y + z * z), leastCapture(spin) * size)
   const newton = newtonOver(away, body[0], tuning)
   const inSize = 1 / size
   kerrPull(x * inSize, y * inSize, z * inSize, ax, ay, az, spin, held, pullShares)
@@ -693,7 +694,7 @@ function sPaceAt (state: Float64Array, bodies: number, relativity: number) {
     const fx = state[0] - bodyAt[o]
     const fy = state[1] - bodyAt[o + 1]
     const fz = state[2] - bodyAt[o + 2]
-    const away = Math.max(Math.sqrt(fx * fx + fy * fy + fz * fz), LEAST_CAPTURE * horizonRadius(spin) * law[1])
+    const away = Math.max(Math.sqrt(fx * fx + fy * fy + fz * fz), leastCapture(spin) * law[1])
     const lean = 0.5 * spin * law[1] * (fx * law[3] + fy * law[4] + fz * law[5]) / (away * away)
     pace *= 1 + relativity * lean * lean
   }
@@ -1050,8 +1051,8 @@ export function stepOrbiters (
   // Where both holes pull at nature's knobs, and where one spins Frame Drag is 1 and Drag Falloff 0, the stars move
   // on the pair's own metric, the field's there (E18, E26), in the main hole's frame (layPair): sizes 2 G M / c^2 by
   // their pull, their masses here, each one's spin chi along its axis, and floors the surfaces that take a star,
-  // no nearer than LEAST_CAPTURE of the horizon, inside which the metric's space has no meaning, where Event
-  // Horizon takes none. There each hole's own Kerr law (its constants, its turn and its s) stands aside
+  // no nearer than PAIR_FLOOR of the horizon (units.ts), nearer than which the metric is held as it stands there.
+  // There each hole's own Kerr law (its constants, its turn and its s) stands aside
   const spinning = spun || secondSpun
   const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.falloff === 2 && tuning.relativity === 1 &&
     (!spinning || (tuning.drag === 1 && tuning.dragFalloff === 0))
@@ -1063,8 +1064,8 @@ export function stepOrbiters (
     pairField[PAIR_SIZES + 1] = second.mass
     layHorizon(0)
     layHorizon(1)
-    pairField[PAIR_FLOORS] = Math.max(bodyTaken[0], LEAST_CAPTURE * bodyHorizon[1] * mass)
-    pairField[PAIR_FLOORS + 1] = Math.max(bodyTaken[1], LEAST_CAPTURE * bodyHorizon[3] * second.mass)
+    pairField[PAIR_FLOORS] = Math.max(bodyTaken[0], PAIR_FLOOR * bodyHorizon[1] * mass)
+    pairField[PAIR_FLOORS + 1] = Math.max(bodyTaken[1], PAIR_FLOOR * bodyHorizon[3] * second.mass)
     pairField[PAIR_LIGHT] = 1
     for (let c = 0; c < 3; c++) {
       pairField[PAIR_SPIN + c] = main[2] * main[3 + c]
@@ -1084,9 +1085,11 @@ export function stepOrbiters (
   orbiters.ownSpeeds = ownSpeeds
   const secondRadius = second.radius
   // The surfaces a move meets: each body's, and where each hole's tides tear a star, the second's by its own mass,
-  // outside its own surface
-  surfaces[0] = taken
-  surfaces[1] = paired ? bodyTaken[1] : 0
+  // outside its own surface. A hole of the pair's metric that spins takes a star at its floor, as the field's
+  // step does (stepSpace's captures): nearer, a field held as it stands there would keep a star circling where
+  // Kerr has no circle that holds (E31 of docs/physics_plan.md)
+  surfaces[0] = onPair && spun ? pairField[PAIR_FLOORS] : taken
+  surfaces[1] = paired ? (onPair && secondSpun ? pairField[PAIR_FLOORS + 1] : bodyTaken[1]) : 0
   surfaces[2] = tidal
   surfaces[3] = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its

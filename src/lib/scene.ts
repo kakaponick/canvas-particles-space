@@ -1597,8 +1597,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.vanishY = settings.vanishY
     settings.companionRadius = companionRadius
     // What a hole takes: its surface of no return (noReturn in units.ts), here in shadow radii: Event Horizon of
-    // its horizon's radius, which its spin draws in, never nearer than LEAST_CAPTURE of it while there is one,
-    // so what stands in front of the hole is seen against the shadow down to there, fading; or a planet's
+    // its horizon's radius, which its spin draws in, never nearer than the sphere its light is lost at while there
+    // is one (leastCapture), so what stands in front of the hole is seen against the shadow down to there, fading
+    // out; or a planet's
     // surface or a neutron star's, the sphere of its own radius, where that lies farther out
     const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII)
     const secondTaken = noReturn(state.horizonScale, companionSpin)

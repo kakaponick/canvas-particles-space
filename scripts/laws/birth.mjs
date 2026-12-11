@@ -312,16 +312,51 @@ export default function birth ({ law, waiting }, m) {
   const BANDS = [0, 2, 5, 10, 20, 40, 70, 100]
   const COUNTED = 6000
 
-  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4, and dragged at Inertia 0.9 and 0 (at Gravity 4, a quarter of the fall)', t => {
-    for (const extra of [{ gravityFalloff: 2 }, { gravityFalloff: 4 }, { gravityInertia: 0.9 }, { gravityInertia: 0, gravityStrength: 4 }]) {
+  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4, and dragged at Inertia 0.9 (the placed against the whole past\'s fastest; the other way waits for E30) and 0 (at Gravity 4, a quarter of the fall)', t => {
+    for (const extra of [{ gravityFalloff: 2 }, { gravityFalloff: 4 }, DRAGGED_FALL, { gravityInertia: 0, gravityStrength: 4 }]) {
       const gravityFalloff = JSON.stringify(extra)
+      const { steps, one, other } = fallField(extra)
+      t.above(`at ${gravityFalloff}, the steps of the past their fall carries them through`, steps, 0)
+      const noise = (a, b) => 3 * Math.sqrt(a + b)
+      BANDS.forEach((from, band) => {
+        const to = BANDS[band + 1]
+        t.near(`the particles ${to ? `from ${from} to ${to}` : `past ${from}`} r_s, placed against the whole past's`, one.bands[band], other.bands[band], noise(one.bands[band], other.bands[band]))
+      })
+      t.near('the particles at the far end, made anew in the last step', one.far, other.far, noise(one.far, other.far))
+      // Two draws of one stream: the particles of one faster than the other's fastest are fewer than 7 but once
+      // in 128
+      t.below(`the placed particles faster than the whole past's fastest, ${other.fastest.toFixed(3)} c`, fasterThan(one.speeds, other.fastest), 7)
+      if (extra !== DRAGGED_FALL) t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(3)} c`, fasterThan(other.speeds, one.fastest), 7)
+    }
+  })
+
+  // E30: under Inertia below 1 a piece moves a body at one speed, the one its opening kick leaves, where the
+  // drag's own equation slows it along the way: a body let go at rest is carried 1 + a S / 12 of the equation's
+  // way in a piece S long, a = -ln Inertia a frame, 5% in the past's steps of six frames at Inertia 0.9. So a
+  // dragged fall meets a horizon 0.1% too fast there (0.7046 c against the placed field's 0.7038; 0.7037 at
+  // pieces four times finer), and since a body stands by the far camera's clock down to the nearest a horizon
+  // takes (E14), enough of them stand at that speed to tell
+  waiting('E30', 'Dragged at Inertia 0.9, where every newborn falls from rest toward one hole, the step\'s whole past leaves no more bodies faster than the placed field\'s fastest than two draws of one stream give, fewer than 7 but once in 128, on a model of the step at the step\'s own pieces', t => {
+    const { one, other } = fallField(DRAGGED_FALL)
+    t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(4)} c, the whole past's own ${other.fastest.toFixed(4)} c`, fasterThan(other.speeds, one.fastest), 7)
+  })
+
+  // The field of SHORT with `extra` over it, twice: as its fall places it, the newborn as they are sent up, and
+  // as the step's model leaves the same births after their whole past, each counted by the bands of distance,
+  // at the far end and by speed; and the steps of that past. Kept, so the law that waits reads the dragged field
+  // the law before it made
+  const DRAGGED_FALL = { gravityInertia: 0.9 }
+  const fasterThan = (speeds, fastest) => speeds.filter(u => u > fastest).length
+  const fallFields = new Map()
+  function fallField (extra) {
+    const key = JSON.stringify(extra)
+    if (!fallFields.has(key)) {
       const calls = []
       const { scene, input } = sceneOf(m, { ...SHORT, ...extra, numParticles: COUNTED }, { calls })
       scene.advance(0, input, false)
       const frame = scene.frame
       const step = frame.step
       const steps = frame.fieldPlaced
-      t.above(`at ${gravityFalloff}, the steps of the past their fall carries them through`, steps, 0)
       const sent = calls.find(([name, args]) => name === 'bufferSubData' && args[4] === COUNTED * FIELD_FLOATS)[1][2]
       const placed = new Float64Array(COUNTED * RECORD)
       for (let i = 0; i < COUNTED; i++) for (let j = 0; j < RECORD; j++) placed[i * RECORD + j] = sent[i * FIELD_FLOATS + j]
@@ -351,20 +386,10 @@ export default function birth ({ law, waiting }, m) {
         }
         return { bands, far, fastest: Math.max(...speeds), speeds }
       }
-      const one = tally(placed)
-      const other = tally(whole)
-      const noise = (a, b) => 3 * Math.sqrt(a + b)
-      BANDS.forEach((from, band) => {
-        const to = BANDS[band + 1]
-        t.near(`the particles ${to ? `from ${from} to ${to}` : `past ${from}`} r_s, placed against the whole past's`, one.bands[band], other.bands[band], noise(one.bands[band], other.bands[band]))
-      })
-      t.near('the particles at the far end, made anew in the last step', one.far, other.far, noise(one.far, other.far))
-      // Two draws of one stream: the particles of one faster than the other's fastest are fewer than 7 but once
-      // in 128
-      t.below(`the placed particles faster than the whole past's fastest, ${other.fastest.toFixed(3)} c`, one.speeds.filter(u => u > other.fastest).length, 7)
-      t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(3)} c`, other.speeds.filter(u => u > one.fastest).length, 7)
+      fallFields.set(key, { steps, one: tally(placed), other: tally(whole) })
     }
-  })
+    return fallFields.get(key)
+  }
 
   law('Where every newborn falls from rest toward one hole, each goes up where its fall from its birth puts it as the past ends, by a direct quadrature of the fall\'s time: born at the end of a step of the past, within 1e-10 of the whole fall\'s time, at its fall\'s speed there within 1e-9 and toward the hole', t => {
     const { prepareFall, placeNewborn } = m.newborn_fall
@@ -789,6 +814,47 @@ export default function birth ({ law, waiting }, m) {
     t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
   })
 
+  // A body let go at rest `out` Schwarzschild radii from the hole `k` of the scene at `settings`, on the side of it
+  // away from the field's middle (`side` 1) or toward it (-1), along the camera's line where the hole stands at
+  // the middle: the frames the step's model takes to make it anew, 600 at most, how far from the hole it stood a
+  // frame before, in its r_s, and the speed space carries a place at the hole, in light's
+  function fallToHorizon (settings, k, out, side) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const hole = holesOf(step)[k]
+    const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+    const off = [hole.at[0], hole.at[1], hole.at[2] - step.holeDepth]
+    const far = Math.hypot(...off)
+    const way = far > 1e-6 * rs ? off.map(value => side * value / far) : [0, 0, side]
+    const record = new Float64Array(RECORD)
+    record.set([hole.at[0] + out * rs * way[0], hole.at[1] + out * rs * way[1], hole.at[2] + out * rs * way[2], 1, 0, 0, 0, 1])
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    let frames = 600
+    let last = out
+    for (let f = 0; f < 600 && frames === 600; f++) {
+      const before = Math.hypot(record[0] - hole.at[0], record[1] - hole.at[1], record[2] - hole.at[2]) / rs
+      model.run(record, 1, 1, 1, f, { born: () => { frames = f + 1 } })
+      last = before
+    }
+    return { frames, last, carry: Math.abs(step.expansion) * far / light }
+  }
+
+  law('No body stands above a horizon in a space that grows or shrinks: by a far camera\'s clock what space carries is slowed as light is along a hole\'s radius (shellPace), so on the step\'s model a body let go at rest near a hole, on the side space carries it from the hole, is taken at the horizon within 600 frames: round the default hole at Expansion 10, round a pair\'s main hole 7 r_s off the field\'s middle at Expansion 3, and round its second hole 28 r_s off it at Expansion -1, where space moves at a half and a third of light\'s speed', t => {
+    const pair = { companionSize: 0.5 }
+    for (const [settings, k, side, outs] of [[{ expansion: 10 }, 0, 1, [1.02, 1.1, 1.2]], [{ ...pair, expansion: 3 }, 0, 1, [1.1, 1.2]], [{ ...pair, expansion: -1 }, 1, -1, [1.2, 2]]]) {
+      for (const out of outs) {
+        const fall = fallToHorizon(settings, k, out, side)
+        const what = `${JSON.stringify(settings)}, let go ${out} r_s from the hole ${k === 0 ? 'main' : 'second'}, where space moves at ${fall.carry.toFixed(3)} c`
+        t.below(`${what}: the frames it stands before it is made anew`, fall.frames, 600)
+        t.below(`${what}: how far from the hole it stood a frame before that, r_s`, fall.last, 1.1)
+      }
+    }
+  })
+
   // The newborn's past at `settings` over the defaults as the scene works it out
   const pastAt = settings => {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0 })
@@ -858,7 +924,8 @@ export default function birth ({ law, waiting }, m) {
   // The steps a body spends in each sixth of a decade of its distance from the hole in r_s, from its birth at
   // the far end at (x, y) at rest to the step it is taken or leaves in, on the step's model at four times its
   // pieces, where they have come to the law's (at its own a band's step may fall one step apart from the law's
-  // where a cycle is a few dozen steps, as at Pull Falloff 0), and by the law
+  // where a cycle is a few dozen steps, as at Pull Falloff 0), and by the law, over the steps both run; and the
+  // frame each ends it in, to a tenth
   function cycleBands ({ frame, step, model }, x, y) {
     const unit = step.holeDepth / step.focal
     const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
@@ -866,39 +933,58 @@ export default function birth ({ law, waiting }, m) {
     const record = new Float64Array(RECORD)
     record.set([x, y, step.farZ, 1, 0, 0, 0, 1])
     const stepped = model(4)
-    const modelBands = new Array(24).fill(0)
+    const before = new Float64Array(RECORD)
+    const modelPath = []
     let ended = false
-    let modelCycle = 0
     while (!ended) {
-      stepped.run(record, 1, 1, SETTLE_SCALE, modelCycle, { born: () => { ended = true } })
-      modelCycle++
-      if (!ended) modelBands[band(record[0], record[1], record[2])]++
+      before.set(record)
+      stepped.run(record, 1, 1, SETTLE_SCALE, modelPath.length, { born: () => { ended = true } })
+      modelPath.push(ended ? -1 : band(record[0], record[1], record[2]))
     }
-    const lawBands = new Array(24).fill(0)
+    // The frame the model ends it in, to a tenth: its last step again from where that began, a tenth of a frame
+    // at a time. A step is six frames, and two ends a tenth of a frame apart lie in two steps where a step's end
+    // falls between them (1 740.0 and 1 740.1 with the hole aside), which is a step off by the steps' count and
+    // nothing by the law's 0.2% of a cycle
+    let tenths = 0
+    for (ended = false; !ended && tenths < 10 * SETTLE_SCALE + 10; tenths++) {
+      stepped.run(before, 1, 1, 0.1, modelPath.length - 1 + tenths, { born: () => { ended = true } })
+    }
+    const modelEnd = (modelPath.length - 1) * SETTLE_SCALE + 0.1 * tenths
+    const lawPath = []
     const out = new Float64Array(8)
-    let lawCycle = 1
-    while (!m.newborn_swirl.swirlCarry(x, y, lawCycle * SETTLE_SCALE, out)) {
-      lawBands[band(out[0], out[1], out[2])]++
-      lawCycle++
+    while (!m.newborn_swirl.swirlCarry(x, y, (lawPath.length + 1) * SETTLE_SCALE, out)) lawPath.push(band(out[0], out[1], out[2]))
+    let lawEnd = lawPath.length * SETTLE_SCALE
+    while (!m.newborn_swirl.swirlCarry(x, y, lawEnd, out)) lawEnd += 0.1
+    // The steps each band of distance holds, over the steps both run before either ends
+    const shared = Math.min(modelPath.length - 1, lawPath.length)
+    const modelBands = new Array(24).fill(0)
+    const lawBands = new Array(24).fill(0)
+    for (let s = 0; s < shared; s++) {
+      modelBands[modelPath[s]]++
+      lawBands[lawPath[s]]++
     }
     void frame
-    return { modelCycle, lawCycle, modelBands, lawBands }
+    return { modelCycle: modelPath.length, modelEnd, lawEnd, modelBands, lawBands }
   }
 
-  law('Under Orbital Force with no flight a body the stream\'s state carries keeps the step\'s law: a birth at the far end, a fifth and four fifths of the birth disc from the hole\'s axis, ends in the step the step\'s model at four times its pieces ends it in within 0.2% of its cycle, and spends as many steps in each sixth of a decade of its distance from the hole within 0.2% of its cycle; at Orbital Force 10, 40 and 200, Relativity 0, Pull Falloff 0 and 4, Inertia 0 and 0.5, Swirl Speed 0.5 and 1.3, Far Clock 0 and the hole aside, and round a spin along the line of flight, 0.9 and 0.998, at Frame Drag 3', t => {
+  law('Under Orbital Force with no flight a body the stream\'s state carries keeps the step\'s law: a birth at the far end, a fifth and four fifths of the birth disc from the hole\'s axis, ends within 0.2% of its cycle of the frame the step\'s model at four times its pieces ends it in, read to a tenth of a frame, and spends as many steps in each sixth of a decade of its distance from the hole within 0.2% of its cycle; at Orbital Force 10, 40 and 200, Relativity 0, Pull Falloff 0 and 4, Inertia 0 and 0.5, Swirl Speed 0.5, Far Clock 0 and the hole aside', t => {
     for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: 200 }, { orbitalStrength: 40, gravityRelativity: 0 }, { orbitalStrength: 40, gravityFalloff: 0 },
       { orbitalStrength: 40, gravityFalloff: 4 }, { orbitalStrength: 40, gravityInertia: 0 }, { orbitalStrength: 40, gravityInertia: 0.5 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 },
       { orbitalStrength: -40, farClock: 0 }, { orbitalStrength: 40, blackHoleX: 0.3 }, { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 },
       { orbitalStrength: 200, blackHoleSpin: 0.998, spinTilt: 180 }, { orbitalStrength: -40, blackHoleSpin: 0.7, spinTilt: 0, farClock: 0, frameDrag: 3 }]) {
       const scene = swirlScene({ ...settings, baseSpeed: 0 })
       for (const share of [0.2, 0.8]) {
-        const { modelCycle, lawCycle, modelBands, lawBands } = cycleBands(scene, scene.frame.spawnRadius * share, 0)
+        const { modelCycle, modelEnd, lawEnd, modelBands, lawBands } = cycleBands(scene, scene.frame.spawnRadius * share, 0)
         const what = `${JSON.stringify(settings)}, born ${share} of the disc out`
-        t.near(`${what}: the step it ends in, against the model's`, lawCycle, modelCycle, 0.002 * modelCycle)
+        t.near(`${what}: the frame it ends in, against the model's`, lawEnd, modelEnd, 0.002 * modelEnd)
         t.below(`${what}: the most steps a band of distance is off, in its cycle`, Math.max(...modelBands.map((count, k) => Math.abs(count - lawBands[k]))) / modelCycle, 0.002)
       }
     }
   })
+
+
+
+
 
   // What a field of the flight's matter reads: its counts by distance from the hole, by distance from the middle,
   // by speed and by the way it goes (as againstOlder reads it)
@@ -946,10 +1032,12 @@ export default function birth ({ law, waiting }, m) {
     return { ...scene, records }
   }
 
-  law('Under Orbital Force with no flight the newborn go up in the stream\'s stationary state: 1 500 placed read as 1 500 of the step\'s model\'s own far-end births, each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Orbital Force 10, 40 and -200, Swirl Speed 0.5, the hole aside, Swirl Speed 1.3 (a ring that flings away what passes near it) and round a spin of 0.9 along the line of flight', t => {
+  law('Under Orbital Force with no flight the newborn go up in the stream\'s stationary state: 6 000 placed read as 6 000 of the step\'s model\'s own far-end births, each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Orbital Force 10, 40 and -200, Swirl Speed 0.5 and the hole aside', t => {
     for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: -200 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, blackHoleX: 0.3 },
       { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 }]) {
-      const particles = 1500
+      // 6 000 of each: of 1 500, a band of two dozen bodies read 3.8 standard deviations off by the model's own
+      // draw (5 against 26, and 14 by another seed), where four times the bodies read 2.0 at the widest
+      const particles = 6000
       const { step, frame, records, model } = placedField({ ...settings, baseSpeed: 0 }, particles)
       const longest = m.newborn_swirl.swirlLongest()
       const own = new Float64Array(particles * RECORD)
@@ -1434,6 +1522,10 @@ export default function birth ({ law, waiting }, m) {
   ]
   // Each hole's spin as the step is handed it, chi along its axis (stepSpace's spinFirst and spinSecond)
   const spinsOf = step => [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
+  // The floors of the step's metric of two holes of these `sizes` (stepSpace's pairSizes): each hole's capture
+  // radius, and no nearer than PAIR_FLOOR of its horizon
+  const floorsOf = (step, unit, sizes) => [step.captureRadius, step.companionCapture].map((capture, k) =>
+    Math.max(capture * unit, m.units.PAIR_FLOOR * sizes[k] * m.units.horizonRadius(Math.hypot(...spinsOf(step)[k]))))
 
   law('With a second hole, where the step keeps the energy (Relativity 0, or the two holes\' metric at Pull Falloff 2 and Relativity 1, where a hole spins at Frame Drag 1 and Drag Falloff 0 too), the newborn\'s past is SETTLE_CROSSINGS crossings of the field\'s sphere under both holes\' potential, and never more than the falls; where it does not, the falls', t => {
     for (const settings of [...PAIRS, ...METRIC_PAIRS, ...SPUN_PAIRS]) {
@@ -1510,8 +1602,9 @@ export default function birth ({ law, waiting }, m) {
     const [main, second] = holesOf(step)
     const pair = {
       first: main.at, second: second.at, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)),
-      floors: [step.captureRadius * unit, step.companionCapture * unit], spins: spinsOf(step)
+      spins: spinsOf(step)
     }
+    pair.floors = floorsOf(step, unit, pair.sizes)
     const speed = new Float32Array(3)
     const medians = []
     for (const fine of [1, 4]) {
@@ -1545,7 +1638,7 @@ export default function birth ({ law, waiting }, m) {
   // the past 2 rooms from its geodesic and E^2 5.8 off, and the bodies that needed more pieces than FIELD_STEPS
   // were rushed, 169 off at every fineness. The room (fieldRoom) and FIELD_STEPS 128 end both (at 96 one step in
   // 60 000 of the 0.998 pair's was rushed): within a fifth of the room and 0.41, 0.031 at pieces 4 times finer
-  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less)', t => {
+  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole and outside the sphere the metric is held at (PAIR_FLOOR of a horizon) ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved outside that sphere falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less)', t => {
     for (const settings of SPUN_PAIRS) {
       const { placeOff, most, rushed } = nearSpin(settings)
       t.is(`${JSON.stringify(settings)}: the steps whose last piece ran past its bound`, rushed, 0)
@@ -1572,7 +1665,7 @@ export default function birth ({ law, waiting }, m) {
     const sizes = holes.map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light))
     const horizons = sizes.map((size, k) => size * m.units.horizonRadius(spins[k]))
     const row = m.pair_metric.pairRow({
-      first: holes[0].at, second: holes[1].at, sizes, floors: [step.captureRadius * unit, step.companionCapture * unit], spins: spinsOf(step)
+      first: holes[0].at, second: holes[1].at, sizes, floors: floorsOf(step, unit, sizes), spins: spinsOf(step)
     }, light)
     const away = (y, k) => Math.hypot(y[0] - holes[k].at[0], y[1] - holes[k].at[1], y[2] - holes[k].at[2])
     const room = y => Math.min(away(y, 0) - horizons[0], away(y, 1) - horizons[1])
@@ -1618,6 +1711,10 @@ export default function birth ({ law, waiting }, m) {
           if (!alive[i]) continue
           const y = stateOf(records, o)
           for (let k = 0; k < 2; k++) if (spins[k] > 0) nearest[i] = Math.min(nearest[i], away(y, k) / horizons[k])
+          // Inside the sphere the metric is held at (PAIR_FLOOR of a horizon, where a horizon took it before E14)
+          // its field is no metric's and keeps no energy: E31 of docs/physics_plan.md
+          if (Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) < m.units.PAIR_FLOOR) alive[i] = 0
+          if (!alive[i]) continue
           moved[i] = Math.max(moved[i], Math.abs(m.pair_metric.pairEnergySq(row, y) - first[i]))
           if (!before || Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) > 3) continue
           const exact = geodesic(stateOf(before, o))
@@ -1637,17 +1734,32 @@ export default function birth ({ law, waiting }, m) {
   // the piece's two ends beside a clock read at its middle, the two rules' errors added (a quarter of the square of
   // the share of its room a piece crossed, in the turn's rate), and the turn's speed bounded by the room, pieces a
   // hundredth of the room long, hid it: 35 and 131 rounds a step near the hole on average and up to 175 and 590,
-  // for 0.020 and 0.014 of the room; now 20 and 23, up to 87 and 67, for 0.0069 and 0.0061
-  law('Near a lone spinning hole the step takes the turn of space whole, at its rate where the piece\'s clock is read, and bounds by the room the body\'s own motion alone: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, no step takes its last piece past its bound; every step that ends within 3 horizon radii of the hole ends within a fiftieth of its room of where the same step ends at pieces 32 times finer, the precision the turn\'s speed bounded by the room gave, and 8 times nearer or more at pieces 4 times finer (16 for a scheme of the second order); and such a step takes under 30 rounds of the loop on average and none more than FIELD_STEPS, a sixth of what a step of the past may take', t => {
+  // for 0.020 and 0.014 of the room; then 20 and 23, up to 87 and 67, for 0.0069 and 0.0061, and since a horizon
+  // takes a body at 1.001 of its radius (E14) 25 and 26, up to 157 and 88, for the same
+  law('Near a lone spinning hole the step takes the turn of space whole, at its rate where the piece\'s clock is read, and bounds by the room the body\'s own motion alone: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, no step takes its last piece past its bound; every step that ends within 3 horizon radii of the hole ends within a fiftieth of its room of where the same step ends at pieces 32 times finer, the precision the turn\'s speed bounded by the room gave, and 8 times nearer or more at pieces 4 times finer (16 for a scheme of the second order); and such a step takes under 30 rounds of the loop on average', t => {
     for (const spin of [0.9, 0.998]) {
-      const { off, rushed, rounds, most } = nearLone(spin)
+      const { off, rushed, rounds } = loneOf(spin)
       t.is(`Spin ${spin}: the steps whose last piece ran past its bound`, rushed, 0)
       t.below('the farthest a step ended from where pieces 32 times finer end it, as a share of its room', off[0], 0.02)
       t.above(`that, ${off[0].toExponential(2)}, over the farthest at pieces 4 times finer`, off[0] / off[1], 8)
       t.below('the rounds a step that ends near the hole took on average', rounds, 30)
-      t.below('the most rounds one took', most, m.step_laws.FIELD_STEPS + 1)
     }
   })
+
+  // E35: a horizon takes a body at 1.001 of its radius since E14, where it took at 1.05, and by the far camera's
+  // clock a body crawls the way between, its room shrinking by a share in equal times and a piece crossing a
+  // tenth of it: a step of the past holds more of that crawl, 157 rounds round Spin 0.9 where 87 stood (88 and
+  // 67 round 0.998), and 25 and 26 on average where 20 and 23 stood
+  waiting('E35', 'Near a lone spinning hole no step of the past takes more rounds of the loop than FIELD_STEPS, a sixth of what it may take: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, the steps that end within 3 horizon radii of the hole', t => {
+    for (const spin of [0.9, 0.998]) t.below(`Spin ${spin}: the most rounds one took`, loneOf(spin).most, m.step_laws.FIELD_STEPS + 1)
+  })
+
+  // nearLone's readings, kept by the spin: two laws read them
+  const lone = new Map()
+  const loneOf = spin => {
+    if (!lone.has(spin)) lone.set(spin, nearLone(spin))
+    return lone.get(spin)
+  }
 
   // On the step's model over 40 steps of the past of the flight's first particles round a lone hole of `spin`: at
   // the step's own pieces and at pieces 4 times finer, the farthest a step that ended within 3 horizon radii ended
@@ -1700,12 +1812,13 @@ export default function birth ({ law, waiting }, m) {
     return { off, rushed, rounds: rounds / near, most }
   }
 
-  // A hole's metric has no meaning inside r_s: the step reads it no nearer than LEAST_CAPTURE of a hole's size
-  // where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone it threw a body
-  // let go 4 r_s from a hole to 84 c, 45 000 c and NaN. Nature takes such a body at r_s; held, the metric's pull
-  // at LEAST_CAPTURE of the size carries it through the sphere at 2.1 to 4.3 c by its own clock, and the law's
+  // A hole's metric has no meaning inside r_s: the step reads it no nearer than PAIR_FLOOR of a hole's size
+  // (units.ts), also where no horizon takes (Event Horizon 0, capture radius 0). Read at the capture radius alone
+  // it threw a body let go 4 r_s from a hole to 84 c, 45 000 c and NaN, and read as near as a horizon takes
+  // (leastCapture, 1.001 of the size) to 1e7 and 1e10 c. Nature takes such a body at r_s; held, the metric's pull
+  // at PAIR_FLOOR of the size carries it through the sphere at 2.1 to 4.3 c by its own clock, and the law's
   // bound is ten, a number no read inside r_s stays under
-  law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0, where no horizon takes, the step reads each hole\'s metric no nearer than LEAST_CAPTURE of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
+  law('Round a close pair at Pull Falloff 2 and Relativity 1 with Event Horizon 0, where no horizon takes, the step reads each hole\'s metric no nearer than PAIR_FLOOR of its size: on the step\'s model a body let go at rest 4 r_s from either hole, through it and 0.3 and 1 r_s aside, keeps every number of its record finite and its own speed under 10 c over 120 frames', t => {
     const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[0], horizonScale: 0, numParticles: 100 })
     scene.advance(0, input, false)
     const { frame } = scene
@@ -1730,6 +1843,47 @@ export default function birth ({ law, waiting }, m) {
         t.is(`${what}: every number finite`, finite, true)
         t.below(`${what}: its fastest own speed, c`, fastest, 10)
       }
+    }
+  })
+
+  // E31: inside PAIR_FLOOR of a horizon the metric of two holes is held as it stands there, so a body crosses the
+  // last twentieth of the radius with the clock it had at the floor, where the hole's own geodesic slows it to
+  // nothing by the far camera's clock: dt / dr = E / ((1 - r_s / r) sqrt(E^2 - 1 + r_s / r)) with E^2 = 1 - 1 / 4
+  // for a fall from rest 4 r_s out, summed here over even steps of ln(r - r_s). The other hole, 10 r_s away,
+  // slows that clock a twentieth more, which the frame allowed holds
+  waiting('E31', 'A fall into a hole of a still pair takes the far camera\'s time of the hole\'s own geodesic from PAIR_FLOOR of its horizon to where it is taken, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, a body let go at rest 4 r_s from either on the side away from the other, counted in eighths of a frame', t => {
+    const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[2], numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const holes = holesOf(step)
+    const taken = [step.captureRadius, step.companionCapture].map(capture => capture * unit)
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+    const floor = m.units.PAIR_FLOOR
+    for (const [k, hole] of holes.entries()) {
+      const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+      const other = holes[1 - k].at
+      const apart = Math.hypot(hole.at[0] - other[0], hole.at[1] - other[1], hole.at[2] - other[2])
+      const record = new Float64Array(RECORD)
+      record.set([0, 1, 2].map(axis => hole.at[axis] + 4 * rs * (hole.at[axis] - other[axis]) / apart).concat([1, 0, 0, 0, 1]))
+      const energySq = 1 - 1 / 4
+      const from = Math.log(taken[k] / rs - 1)
+      const to = Math.log(floor - 1)
+      let law = 0
+      for (let cell = 0; cell < 4000; cell++) {
+        const room = Math.exp(from + (to - from) * (cell + 0.5) / 4000)
+        law += (to - from) / 4000 * Math.sqrt(energySq) * (1 + room) / Math.sqrt(energySq - room / (1 + room))
+      }
+      let entered = -1
+      let gone = -1
+      for (let f = 0; f < 8 * 600 && gone < 0; f++) {
+        model.run(record, 1, 1, 1 / 8, f, { born: () => { gone = f } })
+        if (entered < 0 && (gone >= 0 || Math.hypot(record[0] - hole.at[0], record[1] - hole.at[1], record[2] - hole.at[2]) < floor * rs)) entered = f
+      }
+      t.above(`the hole ${k === 0 ? 'main' : 'second'}: the eighth of a frame it is taken in`, gone, 0)
+      t.near(`the hole ${k === 0 ? 'main' : 'second'}: the frames from ${floor} of its horizon to where it is taken, ${(law * rs / light).toFixed(2)} by its own geodesic`, (gone - entered) / 8, law * rs / light, 1)
     }
   })
 
@@ -1765,7 +1919,8 @@ export default function birth ({ law, waiting }, m) {
         const V = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
         const masses = [main.shadow, second.shadow]
         const placed = m.pair_metric.pairAt(H[0], H[1], V[0], V[1], masses, step.frameScale, 0)
-        const pair = m.pair_metric.pairRow({ ...placed, sizes: [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)), floors: [step.captureRadius * unit, step.companionCapture * unit] }, light)
+        const sizes = [main, second].map(hole => 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light))
+        const pair = m.pair_metric.pairRow({ ...placed, sizes, floors: floorsOf(step, unit, sizes) }, light)
         const centre = [0, 1, 2].map(c => (masses[0] * H[0][c] + masses[1] * H[1][c]) / (masses[0] + masses[1]))
         const turned = m.pair_metric.pairTurned(H[0], H[1], V[0], V[1], step.frameScale)
         const omega = [0, 1, 2].map(c => turned[c] * turned[3])

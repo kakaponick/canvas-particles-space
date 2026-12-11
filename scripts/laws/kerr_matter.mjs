@@ -4,10 +4,14 @@
 // Units are the modules' own: Schwarzschild radii and the speed of light, so G M is 1/2 and the hole's a is
 // half its spin; a time is in r_s / c. Where a law works in units of M (G M = 1) it says so. The step's GLSL
 // twin of each function is held to these by the mirrors (scripts/mirrors/rows.mjs).
+import { cutFunction } from '../mirrors/cut.mjs'
+import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { frameOf } from './stand_in.mjs'
+
 const GM = 0.5
 
 export default function kerrMatter ({ law }, m) {
-  const { horizonRadius, noReturn, LEAST_CAPTURE, SHADOW_RADII } = m.units
+  const { horizonRadius, leastCapture, noReturn, LEAST_CLIMB, SHADOW_RADII } = m.units
   const { lastOrbit, spaceTurn, orbitRate, circleSpeed, kerrHeld, kerrClock } = m.kerr_orbit
   const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
   const { createRandom } = m.random
@@ -76,12 +80,80 @@ export default function kerrMatter ({ law }, m) {
       const a = 0.5 * spin
       t.near(`Delta at the horizon of spin ${spin}, r_s^2`, r * r - r + a * a, 0, 1e-15)
       t.near(`its radius against the larger root, r_s`, r, 0.5 + Math.sqrt(0.25 - a * a), 1e-15)
-      t.near(`taken at Event Horizon 1, LEAST_CAPTURE of it, r_s`, noReturn(1, spin), LEAST_CAPTURE * r, 1e-15)
+      t.near(`taken at Event Horizon 1, the nearest a horizon takes, r_s`, noReturn(1, spin), leastCapture(spin), 1e-15)
+      t.above(`that sphere against the horizon, r_s`, leastCapture(spin), r)
+      t.near(`taken at Event Horizon 0.05, the same, r_s`, noReturn(0.05, spin), leastCapture(spin), 1e-15)
       t.near(`taken at Event Horizon 2, r_s`, noReturn(2, spin), 2 * r, 1e-15)
     }
     t.near('at 0.998 the horizon is under two thirds of a Schwarzschild radius, r_s', horizonRadius(0.998), 0.5316, 1e-4)
     t.is('a surface farther out than the horizon takes there, r_s', noReturn(1, 0.9, 3), 3)
     t.is('no horizon and no surface take nothing', noReturn(0, 0.9), 0)
+  })
+
+  // E14: by a far camera's clock a body never crosses a horizon, it dims as its light climbs out of the well, and
+  // the picture has lost it where that light is under the least the frame shows: half a level of the screen's
+  // 255, at the screen's gamma, for a body lit white. The climb is the step's own text (climbed, kerrLapse and
+  // climbedBy of the field's step), at the knobs the defaults hand it, nature's
+  law('A horizon takes a body where its climb out of the well has left its light under half a level of the screen: at spins 0, 0.9 and 0.998 the surface of no return at the real Event Horizon is the sphere on which the climb leaves LEAST_CLIMB on the spin\'s axis, in closed form, where by the step\'s own text a body lit white shows at under half a level at every latitude, and at a tenth more climb at over half', t => {
+    const frame = frameOf(m, {})
+    const { SCREEN_GAMMA } = m.shift_light
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    t.is('Event Horizon at the defaults, the real one', m.particle_store.useParticleStore.getState().horizonScale, 1)
+    t.is('Redshift the step is handed, nature\'s', frame.step.redshift, 1)
+    t.is('Beaming the step is handed, nature\'s', frame.step.beam, 4)
+    t.is('the screen\'s gamma', SCREEN_GAMMA, 2.2)
+    const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+    numbers[STEP_SLOTS.redshift] = frame.step.redshift
+    numbers[STEP_SLOTS.beam] = frame.step.beam
+    const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const still = readGlsl(cutFunction(step, 'climbed').text)
+    const spun = readGlsl(`${cutFunction(step, 'kerrLapse').text}\n${cutFunction(step, 'climbedBy').text}`)
+    // The levels of the screen's 255 a body lit white shows at, its light the share the climb leaves
+    const levels = kept => 255 * kept ** (1 / SCREEN_GAMMA)
+    // Round a hole that does not spin the step takes the climb from the distance and the shadow's radius
+    const keptStill = r => still({ dist: r, shadow: SHADOW_RADII }, 'float shifted = 0.0; float kept = climbed(dist, shadow, shifted);', ['kept'], { u_step: numbers })[0]
+    const keptSpun = (r, cosTheta, spin) => spun({ r, cosTheta, spin }, 'float shifted = 0.0; float kept = climbedBy(kerrLapse(r, cosTheta, spin), shifted);', ['kept'], { u_step: numbers })[0]
+    for (const spin of [0, 0.9, 0.998]) {
+      // What the scene hands the step at the defaults round that spin, in r_s
+      const handed = frameOf(m, { blackHoleSpin: spin }).step
+      const taken = handed.captureRadius / handed.holeRadius * SHADOW_RADII
+      t.near(`spin ${spin}: the sphere the step is handed against noReturn at Event Horizon 1, r_s`, taken, noReturn(1, spin), 1e-12)
+      // Delta / (r^2 + a^2) = LEAST_CLIMB on the axis: (1 - c) r^2 - r + (1 - c) a^2 = 0, its larger root
+      const a = 0.5 * spin
+      const closed = (1 + Math.sqrt(1 - 4 * (1 - LEAST_CLIMB) ** 2 * a * a)) / (2 * (1 - LEAST_CLIMB))
+      t.near(`spin ${spin}: the sphere against the closed form, r_s`, taken, closed, 1e-12)
+      t.within(`spin ${spin}: the climb there on the axis, Delta / (r^2 + a^2), over LEAST_CLIMB`, (taken * taken - taken + a * a) / (taken * taken + a * a) / LEAST_CLIMB, 1, 1e-10)
+      const keptAt = spin > 0 ? cosTheta => keptSpun(taken, cosTheta, spin) : () => keptStill(taken)
+      t.within(`spin ${spin}: the light the step leaves a body there on the axis, over LEAST_CLIMB squared`, keptAt(1) / LEAST_CLIMB ** 2, 1, 1e-9)
+      for (const cosTheta of [1, 0.7, 0.3, 0]) {
+        t.below(`spin ${spin}: levels a body lit white shows at there, the cosine of its angle from the axis ${cosTheta}`, levels(keptAt(cosTheta)), 0.5)
+        if (spin > 0 && cosTheta < 1) t.below(`spin ${spin}: its light at ${cosTheta} over its light on the axis, where the climb leaves most`, keptAt(cosTheta) / keptAt(1), 1)
+      }
+    }
+    // The frame's precision sets LEAST_CLIMB: a tenth more climb and a body lit white is a level of the screen
+    const numbersAt = climb => readGlsl(cutFunction(step, 'climbedBy').text)({ climb }, 'float shifted = 0.0; float kept = climbedBy(climb, shifted);', ['kept'], { u_step: numbers })[0]
+    t.below('levels a body lit white shows at where the climb leaves LEAST_CLIMB', levels(numbersAt(LEAST_CLIMB)), 0.5)
+    t.above('levels at a tenth more climb', levels(numbersAt(1.1 * LEAST_CLIMB)), 0.5)
+    // Where a horizon took before, 1.05 of its radius, a body lit white round a hole that does not spin went out
+    // from 16 levels
+    t.within('levels at 1.05 of a horizon that does not spin, where a body went out before', levels(keptStill(1.05)), 16.015, 1e-3)
+  })
+
+  // Kerr's terms of the step hold r at leastCapture (kerrHeld, kerrPull, kerrTurn, kerrClock): a surface nearer
+  // the hole takes matter those terms no longer move by their own place. The sheet's bottom stood so once: at
+  // the circle light runs round a spin of 0.998, 0.537 r_s, inside the sphere the terms were held at, a plunge
+  // gained 1.6% of its energy a frame
+  law('Every surface that takes matter stands at or outside the sphere Kerr\'s terms are held at, the nearest a horizon takes: the surface of no return at every Event Horizon above 0 and the sheet\'s bottom, at spins from 0 to 0.998', t => {
+    const { kerrSheetBottom, kerrSheetTaken } = m.sheet_kerr
+    for (const spin of [0, 0.5, 0.9, 0.99, 0.997, 0.9975, 0.998]) {
+      const held = leastCapture(spin)
+      for (const eventHorizon of [0.05, 0.5, 1, 1.05, 2]) {
+        t.above(`spin ${spin}, Event Horizon ${eventHorizon}: the surface of no return over that sphere, less 1`, noReturn(eventHorizon, spin) / held - 1, -1e-15)
+      }
+      t.above(`spin ${spin}: where the sheet's bottom takes matter over that sphere, less 1`, kerrSheetTaken(spin) / held - 1, -1e-15)
+      t.near(`spin ${spin}: the sheet's bottom takes at the farther of the circle light runs and that sphere, r_s`, kerrSheetTaken(spin), Math.max(kerrSheetBottom(spin), held), 1e-15)
+    }
+    t.above('at 0.998 the circle light runs lies inside the sphere, r_s', leastCapture(0.998) - kerrSheetBottom(0.998), 0.002)
   })
 
   law('The last stable orbit is Bardeen\'s: 1.16 r_s going with a spin of 0.9 and 4.36 against it, and off the equator the least energy of the spherical orbits of its tilt', t => {

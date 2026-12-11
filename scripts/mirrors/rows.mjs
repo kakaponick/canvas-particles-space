@@ -557,7 +557,7 @@ export function mirrorRows (m) {
     { spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), spotHeat: 81 }
   ].flatMap(spot => fromPole.flatMap(c => (c > 0 ? [c, -c] : [c]).map(signed => ({ c: signed, chi, twist, ...spot }))))))
   const kerr = m.kerr_orbit
-  const { horizonRadius } = m.units
+  const { horizonRadius, leastCapture, leastRoom } = m.units
   // Bodies round a spinning hole for Kerr's rows: places from near the pole of the fastest spin's horizon out to
   // twenty r_s, moving every way, about the scene's z and a tilted axis, at half the fastest spin and the
   // fastest; each with its constants as kerrHeld gives them, which kerrPull, kerrTurn and kerrClock are handed
@@ -1181,15 +1181,31 @@ export function mirrorRows (m) {
     },
     {
       name: 'fieldRoom',
-      law: 'the room a piece of the field\'s step has round a hole: its distance, round a spinning one its distance from the horizon, taken no nearer than the capture radius or LEAST_CAPTURE of the horizon',
+      law: 'the room a piece of the field\'s step has round a hole: its distance, and its distance from the horizon round a spinning one and round a still one a far clock slows, its field read no nearer than what holds it, and no less than the room of the nearest a horizon takes',
       sides: [
-        glsl('step', 'fieldRoom', { gives: ['fieldRoom(away, capture, rs, spin)'] }),
-        ts('step_laws.ts', 'fieldRoom', ({ away, capture, rs, spin }) => [m.step_laws.fieldRoom(away, capture, rs, spin)])
+        glsl('step', 'fieldRoom', { gives: ['fieldRoom(away, held, rs, spin, slowed)'] }),
+        ts('step_laws.ts', 'fieldRoom', ({ away, held, rs, spin, slowed }) => [m.step_laws.fieldRoom(away, held, rs, spin, slowed)])
       ],
-      // Inside the held sphere, at it, near the horizon and far out, with the capture radius inside it and
-      // past it, round no spin, a fast one and nearly the most
-      inputs: each({ away: [1, 20, 26.5, 30, 60, 4000], capture: [0, 28], rs: [50], spin: [0, 0.9, 0.998] }),
+      // Inside the nearest a horizon takes, at it, near the horizon and far out, the field held nowhere, inside
+      // that sphere and past it (a pair's floor), round no spin, a fast one and nearly the most, by its own clock
+      // and a far one
+      inputs: each({ away: [1, 20, 26.5, 27, 30, 50.02, 60, 4000], held: [0, 28, 52.5], rs: [50], spin: [0, 0.9, 0.998], slowed: [0, 1] }),
       // World units up to 4 000: a float's last digits, and the card's square root in the horizon
+      tolerance: 0.00001
+    },
+    {
+      name: 'pieceSpan',
+      law: 'the most of the far camera\'s time a piece of the field\'s step may take: along the radius no farther than FIELD_PIECE of its room, any way no farther than that of its width, and its turn about a spinning hole\'s axis no more than that of a radian',
+      sides: [
+        glsl('step', 'pieceSpan', { gives: ['pieceSpan(vec3(kx, ky, kz), pull, vec3(tx, ty, tz), room, wide, nearest, turnSpeed, pace)'] }),
+        ts('step_laws.ts', 'pieceSpan', ({ kx, ky, kz, pull, tx, ty, tz, room, wide, nearest, turnSpeed, pace }) =>
+          [m.step_laws.pieceSpan(kx * tx + ky * ty + kz * tz, Math.hypot(kx, ky, kz), pull, room, wide, nearest, turnSpeed, pace)])
+      ],
+      // A body falling along the radius, across it and at rest, near a horizon (a room a thousandth of its
+      // distance) and far from one, in a weak pull and a strong one, turned about an axis or not, its clock
+      // running as the far camera's and a thousandth as fast
+      inputs: each({ kx: [0, 0.3, 12], ky: [0, 5], kz: [0], pull: [0, 0.002, 40], tx: [0.6], ty: [0], tz: [0.8], room: [0.03, 30], wide: [30], nearest: [30, 400], turnSpeed: [0, 9], pace: [1, 0.001] }),
+      // Frames, from a thousandth of one to a million where nothing moves: a float's last digits of a share of it
       tolerance: 0.00001
     },
     {
@@ -1476,6 +1492,30 @@ export function mirrorRows (m) {
       inputs: each({ spin: [0, 0.1, 0.5, 0.9, 0.99, 0.998] }),
       // Half a Schwarzschild radius to one: a float's last digits
       tolerance: 0.000001
+    },
+    {
+      name: 'leastCapture',
+      law: 'the nearest a horizon takes what falls to it, the sphere on which the climb out of the well leaves LEAST_CLIMB on the spin\'s axis, in Schwarzschild radii, where Kerr\'s terms are held',
+      sides: [
+        glsl('step', 'leastCapture', { gives: ['leastCapture(spin)'] }),
+        ts('units.ts', 'leastCapture', ({ spin }) => [leastCapture(spin)])
+      ],
+      inputs: each({ spin: [0, 0.1, 0.5, 0.9, 0.99, 0.998] }),
+      // Half a Schwarzschild radius to one, a thousandth of it from the horizon: a float's last digits, which a
+      // LEAST_CLIMB changed on one side by a hundredth of itself passes ten times over
+      tolerance: 0.000001
+    },
+    {
+      name: 'leastRoom',
+      law: 'how far the nearest a horizon takes stands outside the horizon, in Schwarzschild radii: the room of a piece of the step where Kerr\'s terms are held',
+      sides: [
+        glsl('step', 'leastRoom', { gives: ['leastRoom(spin) * 1000.0'] }),
+        ts('units.ts', 'leastRoom', ({ spin }) => [leastRoom(spin) * 1000])
+      ],
+      inputs: each({ spin: [0, 0.1, 0.5, 0.9, 0.99, 0.998] }),
+      // One to eight thousandths of a Schwarzschild radius, read in thousandths, so the row holds the room itself
+      // to five digits: a float's last digits of the root of 1 - chi^2, which at 0.998 keeps five
+      tolerance: 0.00005
     },
     {
       name: 'spaceTurn',

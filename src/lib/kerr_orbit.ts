@@ -28,7 +28,7 @@
 // constants make the pull a potential's, separable in r and theta, so a leapfrog keeps Carter's torus.
 // Checked: `pnpm test` (scripts/laws/kerr_matter.mjs) holds circles, the last stable orbits and a tilted
 // orbit to Kerr's closed forms and to the geodesic followed directly.
-import { LAST_ORBIT, LEAST_CAPTURE, horizonRadius } from './units'
+import { LAST_ORBIT, leastCapture } from './units'
 
 // G M in the unit: a Schwarzschild radius is 2 G M / c^2
 const GM = 0.5
@@ -263,15 +263,15 @@ export function circleSpeed (r: number, spin: number) {
  * w = `wx`..`wz` (the state the header gives), into `out`: its energy per mass E, its angular momentum about the
  * axis L, and Carter's K and Q. E is what the body's own clock, normalised, leaves of the time it keeps:
  * E = omega L + sqrt(D) / A, D = A (r^4 w_r^2 + Delta (Sigma + |x cross w|^2)) - a^2 Delta L^2 (Sigma + 2 G M r),
- * which has a root for any w outside the horizon. A place nearer than LEAST_CAPTURE of the horizon is taken
- * as there, along its radius, by this and the laws below: only a scene with no horizon (Event Horizon 0) lets
- * a body come so near.
+ * which has a root for any w outside the horizon. A place nearer than the nearest a horizon takes (leastCapture
+ * in units.ts) is taken as there, along its radius, by this and the laws below: only a scene with no horizon
+ * (Event Horizon 0) lets a body come so near.
  */
 export function kerrHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, out: Float64Array) {
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
-  const r = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin))
+  const r = Math.max(placed, leastCapture(spin))
   const r2 = r * r
   const up = (x * ax + y * ay + z * az) / placed
   const cosSq = up * up
@@ -305,7 +305,7 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
-  const r = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin))
+  const r = Math.max(placed, leastCapture(spin))
   const r2 = r * r
   const cosTheta = (x * ax + y * ay + z * az) / placed
   const E = held[0]
@@ -328,7 +328,7 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
 export function kerrTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array) {
   const a = 0.5 * spin
   const placed = Math.hypot(x, y, z)
-  const r = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin))
+  const r = Math.max(placed, leastCapture(spin))
   const r2 = r * r
   const delta = r2 - 2 * GM * r + a * a
   const omega = spaceTurn(r, (x * ax + y * ay + z * az) / placed, spin)
@@ -348,7 +348,7 @@ export function kerrClock (x: number, y: number, z: number, ax: number, ay: numb
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
-  const r = Math.max(placed, LEAST_CAPTURE * horizonRadius(spin))
+  const r = Math.max(placed, leastCapture(spin))
   const r2 = r * r
   const up = (x * ax + y * ay + z * az) / placed
   const cosSq = up * up

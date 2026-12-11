@@ -57,7 +57,8 @@ While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 
 a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
 98 to 144 while the stream's own state is placed, the main thread busy 92 to 98% of it, and one task of 89 ms in one
 of three runs at Relativity 0, none in the other two; 113 to 136 round a spin along the flight and on a ring, the main thread busy 97 to 99%, no task of 50 ms). The stream's state is all the main thread's: some 466 to 3 500
-of the law's evaluations a newborn, 0.16 to 0.24 µs each (`swirlSpent`, newborn_swirl.ts), so its wait goes as the
+of the law's evaluations a newborn (3% to 19% more since E14 bounds a piece by its room near a horizon, 394 to
+2 548 over six scenes where 330 to 2 485 stood), 0.16 to 0.24 µs each (`swirlSpent`, newborn_swirl.ts), so its wait goes as the
 particles, 8.4 times at 200 000.
 
 ```

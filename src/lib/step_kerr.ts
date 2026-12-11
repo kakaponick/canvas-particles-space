@@ -2,7 +2,8 @@
 // sheetFall in step_sheet.ts): its pull on a body with the constants it keeps (kerrPull, and spunPull, which
 // the loops call, with Relativity's and Frame Drag's shares), its turn of the body's place (kerrTurn), its
 // clocks (kerrClock, kerrLapse), its circle in the equator (kerrCircle), Frame Drag's share of the turn of
-// space (dragAt), and the speed matter born in orbit starts at (orbitSpeed, which solves it by orbitMiss).
+// space (dragAt), the speed matter born in orbit starts at (orbitSpeed, which solves it by orbitMiss), and how
+// long a piece of the step may be near a horizon (pieceSpan).
 // HOLE_GLSL in step_laws.ts holds the rest of a hole's own measure, which the gas's census reads too: its
 // horizon, its turn of space and a body's constants (kerrHorizon, spaceTurn, kerrHeld). LAWS_GLSL joins this
 // text where it reads what comes before it (the laws of a hole that does not spin) and before what reads it
@@ -17,7 +18,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float a = 0.5 * spin;
     float a2 = a * a;
     float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
+    float r = max(placed, leastCapture(spin));
     float r2 = r * r;
     float cosTheta = dot(at, axis) / placed;
     float bound = 1.0 - held.x * held.x;
@@ -35,7 +36,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   vec2 kerrTurn (vec3 at, vec3 axis, float spin, vec4 held) {
     float a = 0.5 * spin;
     float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
+    float r = max(placed, leastCapture(spin));
     float delta = r * r - r + a * a;
     float space = a * (held.x - spaceTurn(r, dot(at, axis) / placed, spin) * held.y) / (r * delta);
     return vec2(space, a * (r * held.x - a * held.y) / (r * r * delta) - space);
@@ -48,7 +49,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float a = 0.5 * spin;
     float a2 = a * a;
     float placed = length(at);
-    float r = max(placed, LEAST_CAPTURE * kerrHorizon(spin));
+    float r = max(placed, leastCapture(spin));
     float r2 = r * r;
     float up = dot(at, axis) / placed;
     float cosSq = up * up;
@@ -68,6 +69,20 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float cosSq = cosTheta * cosTheta;
     float delta = r2 - r + a2;
     return max((r2 + a2 * cosSq) * delta / ((r2 + a2) * (r2 + a2) - a2 * delta * (1.0 - cosSq)), 0.0);
+  }
+
+  // The most of the far camera's time a piece of the field's step may take, "pace" the body's own time in it
+  // (its time s round a spinning hole). The piece carries the body, moving at "kept", along the radius from
+  // the hole whose room is least ("toward", a unit vector) no farther than FIELD_PIECE of that room
+  // (fieldRoom); any way, and as far as the pull "pull" would speed it over its distance from the nearest hole
+  // ("nearest"), no farther than FIELD_PIECE of "wide", its room round a spinning hole, whose field changes over
+  // it whichever way a body goes, and its distance round a still one; and turns it about a spinning hole's axis,
+  // "turnSpeed" the arc a time, by no more than FIELD_PIECE of a radian: that turn is a rotation about the
+  // axis, along which Kerr's field is the same, so it asks no room (pieceSpan of step_laws.ts)
+  float pieceSpan (vec3 kept, float pull, vec3 toward, float room, float wide, float nearest, float turnSpeed, float pace) {
+    float quick = max(length(kept), sqrt(pull * nearest));
+    return FIELD_PIECE * min(min(room / max(abs(dot(kept, toward)) * pace, 0.000001), wide / max(quick * pace, 0.000001)),
+      nearest / max(turnSpeed * pace, 0.000001));
   }
 
   // The speed round the hole a body on a circular orbit "r" out in the equator keeps (w's part round the
