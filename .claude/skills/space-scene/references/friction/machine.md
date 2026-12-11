@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### What a run under WSL printed, read after the run (2026-12-11)
+- Wanted / got: E34's `last_stretch.py`, five minutes, its output sent to `/tmp/e34-ls.txt` in Linux and read by
+  a later `wsl.exe` call; the file was gone, and the run's numbers with it.
+- Cause: the distro stops once its last session ends, and starts again with `/tmp` empty.
+- Missing: the runner the WSL entry below asks for, its log kept on the Windows drive. Meanwhile a run's output
+  goes to a folder of `/mnt/c`, beside the checkout.
+- Where: `scripts/remnant/fetch.sh` (the habit, in its header), the WSL of this machine.
 ### A landing five branches raced for, each sent back by another's (2026-12-11)
 - Wanted / got: F19's fast-forward after its round of checks (build, lint, shaders, the audit, the laws: 10 to
   12 minutes); master moved inside the round three times running, a landing every 13 to 18 minutes, while four

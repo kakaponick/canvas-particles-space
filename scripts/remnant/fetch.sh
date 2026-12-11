@@ -5,7 +5,8 @@
 # The scripts of this folder run under WSL, started from PowerShell (wsl.exe -d Ubuntu -- bash
 # /mnt/c/<checkout>/scripts/remnant/fetch.sh): Git Bash turns an argument that starts with a slash into a path
 # under its own folder before wsl.exe receives it. A run of minutes is started as scripts/ringdown/v5_attach.py's
-# header says.
+# header says, and what it prints goes to a file under /mnt/c, beside the checkout: the distro stops when its last
+# session ends and starts again with /tmp empty.
 set -u
 folder="${1:-$HOME/e15/fit}"
 mkdir -p "$folder"

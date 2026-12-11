@@ -212,29 +212,6 @@ they read); `finalMass` in `merger_fits.ts`, `mergeSpins` and `leaveMass` in `co
   E27's pairs are, within the fits' error estimates, and no step of a thousandth in q from 4 to 6 moves either
   by over 0.2% of what the two disagree by at q = 4; the laws of the ringing's tones hold on the new spin.
 
-### E34. Two with spins in the orbit's plane meet where their own wave says
-
-Sources: E27's change (11.12.2026: the simplification over `meetsBefore` in `remnant_fit.ts`;
-`scripts/remnant/moment.py`, which measured the numbers below; `docs/scene/waves.md`, "The merger").
-
-- **Now.** The moment two meet is the peak of |h_22| of the pair with the same spins along the orbit and none in
-  its plane: the merger's tables (`merger_fits.ts`), the ringing attached there and the kick's last 100 M
-  (`meetsBefore`) all read a pair so. With spins in the plane the (2,2) of the frame that follows the plane
-  peaks elsewhere, 1.7 M from that moment (the median of the size over q 1 to 4 and spins to 0.8; 3.0 three in
-  four, 5.8 nine in ten, either way), which is 0.3 rad of the pair's line: the phase a superkick goes as, and the
-  phase the ringing starts at, stand that far from the pair's own. [inferred: one reading of NRSur7dq4's
-  coorbital modes, sampled 0.3 M apart; the whole amplitude's own peak scatters 0.5 M about the model's clock]
-- **Law.** NRSur7dq4's wave of the pair itself (Varma et al. 2019): its modes in the frame that follows the
-  orbit's plane, their peak against the peak of the whole amplitude, a function of the mass ratio and both spins
-  whole.
-- **Target.** The moment a pair meets is read off its own wave where the surrogate holds one: confirmed first on
-  a finer reading of the peak (the wave splined, the two m of (2,2) apart), then laid as a fit or a table over
-  the pair's seven numbers by a script of `scripts/remnant/`, held to the model's wave at pairs off it, and read
-  by the kick's carry-back and by the ringing's attachment alike, so the line they met on is one line for both.
-  Past q = 4 and spins of 0.8 it falls back to the aligned pair's by the surrogate's share.
-- **Done when.** A law holds the scene's moment to NRSur7dq4's own for 24 pairs with spins any way within a
-  tenth of an M, and the kick's laws of E27 hold on pairs followed forwards to that moment.
-
 ### E33. The turn of space taken as a turn between two holes, on the sheet and for the stars
 
 Sources: the readings of 11.12.2026 in the commit that entered this package (the step's model under each rule

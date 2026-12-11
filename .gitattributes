@@ -1,0 +1,2 @@
+# Shell scripts run under WSL and on rented Linux machines, where a carriage return ends a command wrongly
+*.sh text eol=lf

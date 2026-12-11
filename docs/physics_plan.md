@@ -59,7 +59,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E28 | Past the surrogate's reach the kick points where the wave's momentum does | | `companion.ts`, `remnant_fit.ts`, `scripts/remnant/` |
 | E29 | The hole two leave has the surrogate's mass and spin where numerical relativity holds them | | `companion.ts`, `scene.ts`, `merger_fits.ts` |
 | E33 | The turn of space taken as a turn between two holes, on the sheet and for the stars | | `step_pair_kerr.ts`, `step_space.ts`, `pair_metric.ts`, `step_sheet.ts`, `orbiters.ts` |
-| E34 | Two with spins in the orbit's plane meet where their own wave says | | `remnant_fit.ts`, `merger_fits.ts`, `scripts/remnant/` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F7 | A disc's heat is Novikov and Thorne's | | `disc_glsl.ts`, `disc_trace.ts` |

@@ -30,17 +30,21 @@ Q_OFFSET = -0.9857019407834238
 Q_SLOPE = 1.4298059216576398
 Q_POWERS = 3
 SPIN_POWERS = 2
+# The spin the model's runs reach (remnant_fit.ts, REMNANT_TRAINED_SPIN)
+TRAINED_SPIN = 0.8
 
 
 def read (path):
-    """The nodes the run back reads: from the one before -100 M to the second after the peak."""
+    """The nodes the run back reads: from the one before -100 M to the fourth after the peak, 8 M after it. A pair
+    with spins in the plane comes up to the frequency it meets at as late as 4.1 M after the peak (300 pairs, q to
+    4, spins to 0.8), and the cubic between two nodes reads one node past each."""
     import h5py
     with h5py.File(path, 'r') as file:
         times = file['t_ds'][()]
         at = int(np.argmin(np.abs(times - BEFORE)))
         if abs(times[at] - BEFORE) > 1e-6:
             raise SystemExit(f'no node at {BEFORE} M: the nearest is {times[at]}')
-        last = int(np.searchsorted(times, 0.0)) + 1
+        last = int(np.searchsorted(times, 0.0)) + 3
         nodes = list(range(at - 1, last + 1))
         fits = []
         for node in nodes:
@@ -157,3 +161,111 @@ def carry (dynamics, q, met, heavy, light):
     ])
     frame = np.array([turned @ [cos, sin, 0], turned @ [-sin, cos, 0], turned @ [0, 0, 1]])
     return back(y[5:8]), back(y[8:11]), frame, float(y[4])
+
+
+def meets (dynamics, q, wanted, heavy, light):
+    """The M before the peak of the whole amplitude at which a pair in this state, the heavier's spin and the
+    lighter's in the frame they meet in, comes up to the orbital frequency `wanted`: the model's own way of naming
+    an epoch (gwsurrogate's _get_t_from_omega), the orbital frequency's fit read at each node for the one state,
+    and between two nodes the cubic through the four round the moment. The time that frequency is under `wanted`,
+    counted from the node at -100 M to the last a cubic has two nodes either side of: the one moment it comes up
+    to `wanted` where it climbs all the way, and smooth in the state where it does not (last_stretch.ts,
+    meetsBefore, step for step)."""
+    times = dynamics['times']
+    rates = orbits(dynamics, q, heavy, light)
+    under = 0.0
+    for cell in range(1, len(times) - 2):
+        start = float(times[cell])
+        before, width, after = float(times[cell - 1]) - start, float(times[cell + 1]) - start, float(times[cell + 2]) - start
+        slope_before = (rates[cell] - rates[cell - 1]) / -before
+        slope = (rates[cell + 1] - rates[cell]) / width
+        slope_after = (rates[cell + 2] - rates[cell + 1]) / (after - width)
+        bend = (slope - slope_before) / (width - before)
+        bend_after = (slope_after - slope) / after
+        third = (bend_after - bend) / (after - before)
+        first = rates[cell - 1] - wanted
+
+        def cubic (x):
+            return first + (x - before) * (slope_before + x * (bend + (x - width) * third))
+
+        def under_between (low, high):
+            below = cubic(low) < 0
+            if below == (cubic(high) < 0):
+                return high - low if below else 0.0
+            near, far = low, high
+            for _ in range(60):
+                middle = 0.5 * (near + far)
+                if (cubic(middle) < 0) == below:
+                    near = middle
+                else:
+                    far = middle
+            return 0.5 * (near + far) - low if below else high - 0.5 * (near + far)
+
+        # Where the cubic turns within the step: the roots of its slope, a x^2 + b x + c
+        a = 3 * third
+        b = 2 * (bend - third * (before + width))
+        c = slope_before - bend * before + third * before * width
+        one, other = width, width
+        inside = b * b - 4 * a * c
+        if inside > 0:
+            total = -0.5 * (b + (-1 if b < 0 else 1) * math.sqrt(inside))
+            if a != 0 and 0 < total / a < width:
+                one = total / a
+            if 0 < c / total < width:
+                other = c / total
+        turn, back = min(one, other), max(one, other)
+        under += under_between(0.0, turn) + under_between(turn, back) + under_between(back, width)
+    return -(float(times[1]) + under)
+
+
+def orbits (dynamics, q, heavy, light):
+    """The orbital frequency by each node's fit for the one state, the heavier's spin and the lighter's in the
+    frame they meet in."""
+    y = np.concatenate([[1.0, 0, 0, 0, 0.0], np.asarray(heavy, dtype=float), np.asarray(light, dtype=float)])
+    return [float(rate_node(dynamics, node, q, y)[4]) for node in range(len(dynamics['times']))]
+
+
+def cubic_about (nodes, value):
+    """The first of the four nodes about a value, held within them, and Lagrange's weights (remnant_fit.ts, cubicAbout)."""
+    last = len(nodes) - 1
+    held = min(max(value, nodes[0]), nodes[last])
+    cell = 0
+    while cell < last - 1 and nodes[cell + 1] <= held:
+        cell += 1
+    first = min(max(cell - 1, 0), last - 3)
+    shares = []
+    for node in range(4):
+        share = 1.0
+        for other in range(4):
+            if other != node:
+                share *= (held - nodes[first + other]) / (nodes[first + node] - nodes[first + other])
+        shares.append(share)
+    return first, shares
+
+
+def grid_read (grid, key, q, heavy, light):
+    """One of the values of turn.py's grid, 'rate' the orbital frequency a pair meets at, read as the scene reads
+    it: a cubic through the four nodes about each of ln q, the heavier's spin along the orbit and the lighter's
+    (remnant_fit.ts, meetRate)."""
+    values = np.asarray(grid[key])
+    a, sa = cubic_about([math.log(v) for v in grid['q']], math.log(q))
+    b, sb = cubic_about(grid['chi1'], heavy)
+    c, sc = cubic_about(grid['chi2'], light)
+    return float(sum(sa[i] * sb[j] * sc[k] * values[a + i, b + j, c + k] for i in range(4) for j in range(4) for k in range(4)))
+
+
+def moment (dynamics, grid, q, heavy, light):
+    """The M before the peak of the whole amplitude the scene has a pair meet, from its state as the two meet
+    (remnant_fit.ts, meetMoment): where its orbital frequency comes up to the one it meets at. With a spin over
+    TRAINED_SPIN, what the spins in the plane do to the moment is read with each such spin held to that size along
+    its own direction and grown as each spin's size over it, about the moment of the pair with the full spins
+    along the orbit alone."""
+    heavy, light = np.asarray(heavy, dtype=float), np.asarray(light, dtype=float)
+    held = [min(1.0, TRAINED_SPIN / size) if size > 0 else 1.0 for size in (math.hypot(*heavy), math.hypot(*light))]
+    if held[0] == 1 and held[1] == 1:
+        return meets(dynamics, q, grid_read(grid, 'rate', q, heavy[2], light[2]), heavy, light)
+    along = lambda spin: np.array([0.0, 0.0, spin[2]])
+    a, b = held[0] * heavy, held[1] * light
+    rate = grid_read(grid, 'rate', q, a[2], b[2])
+    shift = meets(dynamics, q, rate, a, b) - meets(dynamics, q, rate, along(a), along(b))
+    return meets(dynamics, q, grid_read(grid, 'rate', q, heavy[2], light[2]), along(heavy), along(light)) + shift / (held[0] * held[1])

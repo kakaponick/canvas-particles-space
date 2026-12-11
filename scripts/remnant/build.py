@@ -5,7 +5,7 @@ The table the scene reads NRSur7dq4Remnant from (src/lib/remnant_table.ts) and t
 remnant_fits/fit_7dq4.h5 (131 603 608 bytes, md5 a54e41ecff465a427b32674c0a40a05e; scripts/remnant/fetch.sh fetches
 it), the last 100 M of the dynamics of NRSur7dq4, NRSur7dq4.h5 (17 479 528 bytes, md5
 8e033ba4e4da1534b3738ae51549fb98; env_dynamics.sh fetches it), and the moment a pair meets (scripts/remnant/turn.json,
-written by turn.py from those dynamics and the model's wave).
+written by turn.py from those dynamics and the model's wave: the orbital frequency two meet at).
 
 The remnant's model (Varma et al. 2019, arXiv:1905.09300; surfinBH's Fit7dq4): seven scalar fits, the remnant's
 mass, its spin's three parts and its kick's three, each a Gaussian process regression over the same 1 528 runs of
@@ -25,9 +25,9 @@ cost):
                   coef (D)          the linear fit
                   offset            intercept + data_mean
                   w (N)             alpha_i C data_std
-    the moment a pair meets         turn.json's grid: its sizes (3), its nodes in q, in the heavier's spin along
-                                    the orbit and in the lighter's, and at each node the M the peak of |h_22| comes
-                                    before the peak of the whole amplitude
+    the frequency a pair meets at   turn.json's grid: its sizes (3), its nodes in q, in the heavier's spin along
+                                    the orbit and in the lighter's, and at each node the orbital frequency, rad a
+                                    M, at which the (2,2) of the pair with those spins peaks
     the last stretch's dynamics     stretch.py's `laid`: the model's nodes from the one before -100 M to the second
                                     after the peak, each with its nine fits
 
@@ -39,8 +39,9 @@ estimate (11.12.2026: 4.9e-8 at most, the kick along the axis, 4e-13 c; as 32-bi
 spin's first part, and 0.13, 1.1e-6 c or 0.33 km/s, that kick); and the dynamics' rates read back out of the table
 against gwsurrogate's own at 200 states, stopping past 1e-12. It then writes the checks: surfinBH's mass, spin and
 kick with their error estimates at twelve points of the trained range (q to 4, spins to 0.8) and six of the range
-it extrapolates to, and twelve pairs carried back over their last 100 M as the scene carries them (stretch.py,
-`carry`). The environment is scripts/remnant/env_dynamics.sh's, which holds surfinBH and gwsurrogate both.
+it extrapolates to, twelve pairs carried back over their last 100 M as the scene carries them (stretch.py,
+`carry`), and the moment the scene has a pair meet (`moment`) at those and at eight pairs with a spin over 0.8.
+The environment is scripts/remnant/env_dynamics.sh's, which holds surfinBH and gwsurrogate both.
 """
 import argparse
 import base64
@@ -205,12 +206,12 @@ def main ():
     with open(TURN) as file:
         turn = json.load(file)
     grid = turn['grid']
-    dynamics_at = table.size + 3 + len(grid['q']) + len(grid['chi1']) + len(grid['chi2']) + np.array(grid['met']).size
+    dynamics_at = table.size + 3 + len(grid['q']) + len(grid['chi1']) + len(grid['chi2']) + np.array(grid['rate']).size
     dynamics = stretch.read(args.dynamics)
     table = np.concatenate([
         table, np.array([len(grid['q']), len(grid['chi1']), len(grid['chi2'])], dtype=table.dtype),
         np.array(grid['q'], dtype=table.dtype), np.array(grid['chi1'], dtype=table.dtype), np.array(grid['chi2'], dtype=table.dtype),
-        np.array(grid['met'], dtype=table.dtype).ravel(), stretch.laid(dynamics).astype(table.dtype)
+        np.array(grid['rate'], dtype=table.dtype).ravel(), stretch.laid(dynamics).astype(table.dtype)
     ])
     # The dynamics as the scene reads them back out of the table, against the model's own rates at each node
     held, end = stretch.unlaid(table.astype(float), dynamics_at)
@@ -237,10 +238,19 @@ def main ():
     carried = []
     for index in range(12):
         q, heavy, light = drawn(rng, 4, 0.8) if index < 8 else drawn(rng, 6, 1)
-        met = float(rng.uniform(0.05, 2.05))
+        rate = float(rng.uniform(0.14, 0.21))
+        met = stretch.meets(held, q, rate, heavy, light)
         chiA, chiB, frame, phase = stretch.carry(held, q, met, heavy, light)
-        carried.append({'q': q, 'met': met, 'heavy': [float(v) for v in heavy], 'light': [float(v) for v in light], 'trained': index < 8,
+        carried.append({'q': q, 'rate': rate, 'met': met, 'moment': stretch.moment(held, grid, q, heavy, light), 'heavy': [float(v) for v in heavy], 'light': [float(v) for v in light], 'trained': index < 8,
                         'chiA': chiA.tolist(), 'chiB': chiB.tolist(), 'frame': frame.ravel().tolist(), 'turn': -phase})
+    # The moment the scene has a pair meet past the spins the model is trained on (stretch.py, `moment`): eight
+    # pairs, the heavier's spin, the lighter's or both grown past 0.8 along their own directions
+    past = []
+    for index in range(8):
+        q, heavy, light = drawn(rng, 6, 0.8)
+        grown = [rng.uniform(0.8, 0.998) / np.linalg.norm(spin) if index % 3 != which else 1.0 for which, spin in enumerate((heavy, light))]
+        heavy, light = [float(v * grown[0]) for v in heavy], [float(v * grown[1]) for v in light]
+        past.append({'q': q, 'heavy': heavy, 'light': light, 'moment': stretch.moment(held, grid, q, heavy, light)})
     if args.no_write:
         return
     with open(CHECKS, 'w', newline='\n') as file:
@@ -249,8 +259,9 @@ def main ():
             'points': rows,
             'turn': {'source': turn['source'], 'points': turn['checks']},
             'carry': {
-                'source': 'the last 100 M of NRSur7dq4\'s dynamics run back as the scene runs them (scripts/remnant/stretch.py, `carry`), in numpy from the table\'s own numbers: a pair as it meets, `met` M before the peak of the whole amplitude, the heavier\'s spin and the lighter\'s in the frame it meets in (x the line from the lighter to the heavier, z the orbit\'s axis); `chiA` and `chiB` the same spins in the coorbital frame 100 M before the peak, `frame` that frame\'s x, y and z in the frame they meet in, `turn` the radians the line turned between the two',
-                'points': carried
+                'source': 'the last 100 M of NRSur7dq4\'s dynamics run back as the scene runs them (scripts/remnant/stretch.py, `carry`), in numpy from the table\'s own numbers: a pair as it meets, at the orbital frequency `rate`, which it comes up to `met` M before the peak of the whole amplitude (`meets`), the heavier\'s spin and the lighter\'s in the frame it meets in (x the line from the lighter to the heavier, z the orbit\'s axis); `chiA` and `chiB` the same spins in the coorbital frame 100 M before the peak, `frame` that frame\'s x, y and z in the frame they meet in, `turn` the radians the line turned between the two; `moment` the M before the peak the scene has that pair meet, its frequency the grid\'s (`moment`); `past`, that moment for pairs with a spin over 0.8',
+                'points': carried,
+                'past': past
             }
         }, file, indent=1)
         file.write('\n')

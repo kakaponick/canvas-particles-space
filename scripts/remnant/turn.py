@@ -125,9 +125,14 @@ def by_nrsur (job):
 
         t_22 = peak(np.abs(h[(2, 2)]) ** 2)
         t_all = peak(sum(np.abs(mode) ** 2 for mode in h.values()))
-        turn = float(orbit(t_22 - t_all)) - float(orbit(-BEFORE))
-        return {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': True, 'turn': turn, 'orbit': turn, 'all_after_22': t_all - t_22, 'peak_at': t_all,
-                'seconds': time.time() - began}
+        # On the model's own clock, whose 0 is the peak of the whole amplitude of the runs it was fitted to (the
+        # model's own modes, to l = 4, peak t_all from it): the turn to the (2,2)'s peak, and the orbital frequency
+        # there as the scene reads it, the frequency's fit between the nodes (stretch.py, rate)
+        turn = float(orbit(t_22)) - float(orbit(-BEFORE))
+        state = np.concatenate([[1.0, 0, 0, 0, 0.0], chiA, chiB])
+        rate = float(TOOLS['stretch'].rate(TOOLS['dynamics'], t_22, q, state)[4])
+        return {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': True, 'turn': turn, 'orbit': turn, 'met': -t_22, 'rate': rate, 'all_after_22': t_all - t_22,
+                'peak_at': t_all, 'seconds': time.time() - began}
     except Exception as error:  # noqa: BLE001 - a point that fails is a row, not the end of the run
         return {'q': q, 'chi1': chi1, 'chi2': chi2, 'ok': False, 'error': f'{type(error).__name__}: {error}'}
 
@@ -159,6 +164,10 @@ def main ():
     else:
         import gwsurrogate
         TOOLS['nrsur'] = gwsurrogate.LoadSurrogate(options.data)._sur_dimless
+        sys.path.insert(0, HERE)
+        import stretch
+        TOOLS['stretch'] = stretch
+        TOOLS['dynamics'] = stretch.read(options.data)
         work = by_nrsur
         source = (f'NRSur7dq4 (gwsurrogate {getattr(gwsurrogate, "__version__", "")}), its own dynamics: the radians a pair\'s line turns, the orbital phase the '
                   'surrogate integrates, from 100 M before the peak of the whole amplitude to the peak of |h_22|')
@@ -186,6 +195,8 @@ def main ():
                   f"whole peak {row['all_after_22']:+.3f} M after (2,2)'s  {row['seconds']:.1f} s", flush=True)
         return
 
+    if options.model != 'nrsur':
+        raise SystemExit('the grid is NRSur7dq4\'s: --model seobnr takes --scan')
     grid = [(q, chi1, chi2) for q in GRID_Q for chi1 in GRID_SPIN for chi2 in GRID_SPIN]
     rng = random.Random(CHECK_SEED)
     checks = [(round(math.exp(rng.uniform(0, math.log(Q_MOST))), 6), round(rng.uniform(-0.998, 0.998), 6), round(rng.uniform(-0.998, 0.998), 6))
@@ -203,14 +214,16 @@ def main ():
     with open(options.out, 'w', newline='\n') as file:
         json.dump({
             'source': source, 'model': options.model,
-            'grid': {'q': GRID_Q, 'chi1': GRID_SPIN, 'chi2': GRID_SPIN, 'turn': laid('turn'), 'met': laid('all_after_22')},
-            'checks': [{key: row[key] for key in ('q', 'chi1', 'chi2', 'turn', 'all_after_22')} for row in check_rows],
+            'grid': {'q': GRID_Q, 'chi1': GRID_SPIN, 'chi2': GRID_SPIN, 'turn': laid('turn'), 'met': laid('met'), 'rate': laid('rate')},
+            'checks': [{key: row[key] for key in ('q', 'chi1', 'chi2', 'turn', 'met', 'rate')} for row in check_rows],
             'orbit_apart': max(abs(row['turn'] - row['orbit']) for row in rows + check_rows),
-            'all_after_22': [min(row['all_after_22'] for row in rows), max(row['all_after_22'] for row in rows)]
+            'met': [min(row['met'] for row in rows), max(row['met'] for row in rows)],
+            'rate': [min(row['rate'] for row in rows), max(row['rate'] for row in rows)],
+            'peak_at': [min(row['peak_at'] for row in rows), max(row['peak_at'] for row in rows)]
         }, file, indent=1)
         file.write('\n')
     stage(f'median {seconds[len(seconds) // 2]:.2f} s a point; the turn {min(r["turn"] for r in rows):.3f} to {max(r["turn"] for r in rows):.3f} rad; '
-          f'the whole peak {min(r["all_after_22"] for r in rows):+.2f} to {max(r["all_after_22"] for r in rows):+.2f} M after (2,2)\'s')
+          f'they meet {min(r["met"] for r in rows):+.2f} to {max(r["met"] for r in rows):+.2f} M before the clock\'s 0, at {min(r["rate"] for r in rows):.4f} to {max(r["rate"] for r in rows):.4f} rad a M')
     print(f'DONE {options.out}', flush=True)
 
 

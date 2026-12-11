@@ -11,16 +11,19 @@ dynamics (stretch.py, `carry`, the scene's steps in numpy). Here a pair is laid 
 spins), and what the state it reaches gives is held against the kick the surrogate gives the state it started
 from:
 
-  the scene        the state as they meet carried back, from the moment the scene's grid gives (turn.json)
-  its moment right the same from the moment read off this pair's own wave: what the grid's moment costs
+  the scene        the state as they meet carried back, from the moment the scene finds for it (stretch.py, meets)
+  its moment right the same from the moment the pair's own path gives: what the scene's finding costs
+  the aligned pair's moment
+                   the same from the moment the pair with the same spins along the orbit meets: what naming the
+                   moment by the pair's own orbital frequency is for
   as they meet     the line turned back by the model's own turn, the spins and the axis taken as they meet: what
                    the carry-back is for
   the fit          Lousto, Zlochower, Dotti and Volonteri's (2012) on the line as they meet, the scene's kick
                    past the surrogate's reach
 
-The moment they meet is the peak of |h_22| about the orbit's axis, read against the peak of the whole amplitude,
-where the surrogate's clock starts, off the wave of the pair with the same spins along the orbit and none in its
-plane, as the grid reads it (turn.py; 0.05 to 2 M before the whole peak).
+The moment they meet is named by the orbital frequency, as a binary's epoch is: where the pair's own, along its
+path, comes up to the frequency at which the (2,2) of the pair with the same spins along the orbit peaks
+(turn.py's grid, read at the spins' parts along the orbit as they then stand).
 
     ~/e15/gws/bin/python -I scripts/remnant/last_stretch.py <NRSur7dq4.h5> <fit_7dq4.h5> [--pairs 300] [--seed 15]
                                                             [--checks 24] [--out rows.json]
@@ -74,24 +77,6 @@ def fit_kick (q_heavy, heavy, light, axis, line):
     return ((masses + in_plane * math.cos(xi)) * line + in_plane * math.sin(xi) * across + superkick * axis) / C_KM_S
 
 
-def cubic_about (nodes, value):
-    """The first of the four nodes about a value, held within them, and Lagrange's weights (remnant_fit.ts, cubicAbout)."""
-    last = len(nodes) - 1
-    held = min(max(value, nodes[0]), nodes[last])
-    cell = 0
-    while cell < last - 1 and nodes[cell + 1] <= held:
-        cell += 1
-    first = min(max(cell - 1, 0), last - 3)
-    shares = []
-    for node in range(4):
-        share = 1.0
-        for other in range(4):
-            if other != node:
-                share *= (held - nodes[first + other]) / (nodes[first + node] - nodes[first + other])
-        shares.append(share)
-    return first, shares
-
-
 def main ():
     parser = argparse.ArgumentParser()
     parser.add_argument('nrsur')
@@ -119,14 +104,20 @@ def main ():
         grid = json.load(file)['grid']
     ratios = [math.log(q) for q in grid['q']]
     mets = np.array(grid['met'])
+    rates = np.array(grid['rate'])
     kick_of = lambda q, a, b: remnant.vf(q, a, b)[0]
 
-    def met_of (q, heavy, light):
-        """The M before the whole peak the two meet, as the scene reads the grid (meetsBefore)."""
-        a, sa = cubic_about(ratios, math.log(q))
-        b, sb = cubic_about(grid['chi1'], heavy)
-        c, sc = cubic_about(grid['chi2'], light)
-        return float(sum(sa[i] * sb[j] * sc[k] * mets[a + i, b + j, c + k] for i in range(4) for j in range(4) for k in range(4)))
+    def read (values, q, heavy, light):
+        """The grid read as the scene reads it, a cubic through four nodes about each (remnant_fit.ts, meetRate)."""
+        a, sa = stretch.cubic_about(ratios, math.log(q))
+        b, sb = stretch.cubic_about(grid['chi1'], heavy)
+        c, sc = stretch.cubic_about(grid['chi2'], light)
+        return float(sum(sa[i] * sb[j] * sc[k] * values[a + i, b + j, c + k] for i in range(4) for j in range(4) for k in range(4)))
+
+    # The orbital frequency a pair with these spins along the orbit meets at, and the M before the clock's 0 it
+    # meets
+    rate_of = lambda q, heavy, light: read(rates, q, heavy, light)
+    met_of = lambda q, heavy, light: read(mets, q, heavy, light)
 
     rng = np.random.default_rng(args.seed)
 
@@ -149,30 +140,45 @@ def main ():
         # dynamics on the surrogate's own nodes (some 3 M apart at the end), read between them by splines
         nodes = (dim.tds > -125) & (dim.tds < 30)
         quat, phase, copA, copB = dim.get_dynamics(q, chiA, chiB, init_quat=np.array([1.0, 0, 0, 0]), init_orbphase=0.0, t_ref=BEFORE)
-        read_at = lambda values: CubicSpline(dim.tds[nodes], values[nodes])(times)
-        # The moment they meet, the peak of |h_22| about the orbit's axis, against the whole amplitude's peak,
-        # where the surrogate's clock starts: read off the wave of the pair with these spins' parts along the
-        # orbit alone, whose (2,2) needs no frame, as the grid reads it (turn.py). The orbital frequency at
-        # -100 M names the wave's epoch
-        rate = float(CubicSpline(dim.tds[nodes], phase[nodes]).derivative()(BEFORE))
-        wave_times = np.arange(-25.0, 25.0, 0.1)
-        _, h, _ = dim([q, np.array([0, 0, chiA[2]]), np.array([0, 0, chiB[2]])], fM_low=0, fM_ref=rate / math.pi, timesM=wave_times, ellMax=4,
-                      precessing_opts={'init_quat': [1.0, 0, 0, 0], 'init_orbphase': 0.0})
+        curves = [CubicSpline(dim.tds[nodes], values[nodes]) for values in (*quat, phase, *copA.T, *copB.T)]
 
-        def peak (values):
-            curve = CubicSpline(wave_times, values)
-            most = int(np.argmax(values))
-            roots = [float(t) for t in curve.derivative().roots() if wave_times[max(most - 1, 0)] <= t <= wave_times[min(most + 1, len(wave_times) - 1)]]
-            return max(roots, key=lambda t: float(curve(t))) if roots else float(wave_times[most])
+        def state_at (t):
+            y = np.array([float(curve(t)) for curve in curves])
+            y[:4] /= np.linalg.norm(y[:4])
+            return y
 
-        before_peak = peak(sum(np.abs(mode) ** 2 for mode in h.values())) - peak(np.abs(h[(2, 2)]) ** 2)
-        # The dynamics read on a hundredth of an M about that moment
-        times = np.concatenate([np.arange(BEFORE, -before_peak - 1.0, 0.1), np.arange(-before_peak - 1.0, -before_peak + 0.005, 0.01)])
-        quats = np.array([read_at(part) for part in quat])
-        quats /= np.sqrt((quats * quats).sum(0))
-        phases = read_at(phase)
-        spinsA = read_at(copA)
-        spinsB = read_at(copB)
+        # The moment they meet: the time the pair's own orbital frequency, along its path, is under the one the
+        # pair with its spins' parts along the orbit meets at (the grid's, read at those parts as they then
+        # stand), counted from 30 M before the clock's 0, where it is under every frequency the grid holds for
+        # these pairs, to the last node the scene reads to. The one moment it comes up to that frequency, for
+        # every pair drawn here; the scene's moment is the same time, of the state as they meet (stretch.py, meets)
+        def short (t):
+            y = state_at(t)
+            return float(stretch.rate(dynamics, t, q, y)[4]) - rate_of(q, y[7], y[10])
+
+        marks = np.append(np.arange(-30.0, float(dynamics['times'][-2]), 0.1), float(dynamics['times'][-2]))
+        below = [short(t) < 0 for t in marks]
+        crossings = sum(1 for one, other in zip(below[:-1], below[1:]) if one != other)
+        under = 0.0
+        for low, high, first, last in zip(marks[:-1], marks[1:], below[:-1], below[1:]):
+            if first == last:
+                under += high - low if first else 0.0
+                continue
+            near, far = low, high
+            for _ in range(50):
+                middle = 0.5 * (near + far)
+                if (short(middle) < 0) == first:
+                    near = middle
+                else:
+                    far = middle
+            under += 0.5 * (near + far) - low if first else high - 0.5 * (near + far)
+        before_peak = -(float(marks[0]) + under)
+        times = np.append(np.arange(BEFORE, -before_peak, 0.1), -before_peak)
+        states = np.array([state_at(t) for t in times])
+        quats = states[:, :4].T
+        phases = states[:, 4]
+        spinsA = states[:, 5:8]
+        spinsB = states[:, 8:11]
         met = len(times) - 1
         start = 0
         laid = max(np.abs(spinsA[start] - chiA).max(), np.abs(spinsB[start] - chiB).max(), abs(phases[start]))
@@ -199,9 +205,10 @@ def main ():
             return v[0] * x + v[1] * y + v[2] * axis
 
         own = float(phases[met] - phases[start])
-        moment = met_of(q, sA @ axis, sB @ axis)
+        moment = stretch.moment(dynamics, grid, q, heavy, light)
         scene, spins_off = carried(moment)
         right, _ = carried(before_peak)
+        aligned, _ = carried(met_of(q, heavy[2], light[2]))
         # Each spin's turn in the frame that follows the plane, from its part in the plane there
         angle = lambda v: math.atan2(v[1], v[0])
         turned = []
@@ -212,14 +219,15 @@ def main ():
             'along': bool(along), 'q': q, 'kick': float(np.linalg.norm(truth)) * C_KM_S,
             'scene': float(np.linalg.norm(scene - truth)) * C_KM_S,
             'moment_right': float(np.linalg.norm(right - truth)) * C_KM_S,
+            'aligned_moment': float(np.linalg.norm(aligned - truth)) * C_KM_S,
             'as_met': float(np.linalg.norm(as_met(own) - truth)) * C_KM_S,
             'fit': float(np.linalg.norm(fit_kick(q, sA, sB, axis, line) - truth)) * C_KM_S,
-            'spins_off': float(spins_off), 'moment_off': moment - before_peak, 'own_turn': own, 'spinA_turn': turned[0], 'spinB_turn': turned[1],
-            'tilt': math.acos(min(1.0, axis[2])), 'met_before_peak': before_peak, 'laid': float(laid),
+            'spins_off': float(spins_off), 'moment_off': moment - before_peak, 'aligned_off': met_of(q, heavy[2], light[2]) - before_peak, 'own_turn': own, 'spinA_turn': turned[0], 'spinB_turn': turned[1],
+            'tilt': math.acos(min(1.0, axis[2])), 'met_before_peak': before_peak, 'laid': float(laid), 'crossings': crossings,
             'in_plane': float(max(np.hypot(chiA[0], chiA[1]), np.hypot(chiB[0], chiB[1]))),
             # For the laws: the state as they meet, in the frame the pair was laid in, and the kick it owes
             'state': {
-                'q': q, 'along': bool(along), 'axis': axis.tolist(), 'line': line.tolist(), 'heavy': sA.tolist(), 'light': sB.tolist(),
+                'q': q, 'along': bool(along), 'met': before_peak, 'axis': axis.tolist(), 'line': line.tolist(), 'heavy': sA.tolist(), 'light': sB.tolist(),
                 'started': {'chiA': chiA.tolist(), 'chiB': chiB.tolist()},
                 'kick': truth.tolist(), 'kick_error': remnant.vf(q, chiA, chiB)[1].tolist()
             }
@@ -231,15 +239,16 @@ def main ():
         if not group:
             return
         print(f'{name}: {len(group)} pairs, the kick {np.median([r["kick"] for r in group]):.0f} km/s (median), {max(r["kick"] for r in group):.0f} at most')
-        for key, what in (('scene', 'the scene'), ('moment_right', 'its moment right'), ('as_met', 'as they meet'), ('fit', 'the fit')):
+        for key, what in (('scene', 'the scene'), ('moment_right', 'its moment right'), ('aligned_moment', 'the aligned pair\'s moment'), ('as_met', 'as they meet'), ('fit', 'the fit')):
             values = np.array([r[key] for r in group])
             share = np.array([r[key] / max(r['kick'], 1.0) for r in group])
             print(f'  {what}: off by {np.median(values):.1f} km/s (median), {np.percentile(values, 90):.1f} (nine in ten), {values.max():.1f} at most; of the kick {np.median(share):.3f}, {np.percentile(share, 90):.3f}, {share.max():.3f}')
-        for key, what in (('spins_off', 'the spins carried back, off the ones laid'), ('moment_off', 'the grid\'s moment less the pair\'s own, M'), ('own_turn', 'the line turned, rad'),
+        for key, what in (('spins_off', 'the spins carried back, off the ones laid'), ('moment_off', 'the scene\'s moment less the pair\'s own, M'), ('aligned_off', 'the aligned pair\'s moment less the pair\'s own, M'), ('own_turn', 'the line turned, rad'),
                           ('spinA_turn', 'the heavier\'s spin turned, rad'), ('spinB_turn', 'the lighter\'s spin turned, rad'), ('tilt', 'the axis tilted, rad'),
                           ('met_before_peak', 'they meet before the whole peak, M'), ('laid', 'the epoch, off')):
             values = np.array([r[key] for r in group])
             print(f'  {what}: {np.median(values):+.4f} (median), {values.min():+.4f} to {values.max():+.4f}, rms {math.sqrt(np.mean(values ** 2)):.4f}')
+        print(f'  pairs whose own orbital frequency passes the one they meet at more than once: {sum(1 for r in group if r["crossings"] != 1)}')
 
     told('spins along the orbit', [r for r in rows if r['along']])
     told('spins any way', [r for r in rows if not r['along']])
@@ -252,7 +261,7 @@ def main ():
         kept = [r['state'] for r in rows if r['along']][:args.checks] + [r['state'] for r in rows if not r['along']][:args.checks]
         with open(os.path.join(HERE, 'last_stretch.json'), 'w', newline='\n') as file:
             json.dump({
-                'source': f'NRSur7dq4 (gwsurrogate {getattr(gwsurrogate, "__version__", "")}) and NRSur7dq4Remnant (surfinBH {surfinBH.__version__}): pairs laid 100 M before the peak (`started`, the spins in the coorbital frame there, q the heavier\'s mass over the lighter\'s), followed by the surrogate\'s own dynamics to the moment they meet, the peak of the wave\'s l = 2 part; the orbit\'s axis, the line from the lighter to the heavier and both spins there, in the frame the pair was laid in, and the kick the remnant\'s surrogate gives the pair as it was laid, in c, with its error estimate',
+                'source': f'NRSur7dq4 (gwsurrogate {getattr(gwsurrogate, "__version__", "")}) and NRSur7dq4Remnant (surfinBH {surfinBH.__version__}): pairs laid 100 M before the peak (`started`, the spins in the coorbital frame there, q the heavier\'s mass over the lighter\'s), followed by the surrogate\'s own dynamics to the moment they meet, where the pair\'s orbital frequency comes up to the one at which the (2,2) of the pair with the same spins along the orbit peaks, `met` M before the peak of the whole amplitude; the orbit\'s axis, the line from the lighter to the heavier and both spins there, in the frame the pair was laid in, and the kick the remnant\'s surrogate gives the pair as it was laid, in c, with its error estimate',
                 'pairs': kept
             }, file, indent=1)
             file.write('\n')

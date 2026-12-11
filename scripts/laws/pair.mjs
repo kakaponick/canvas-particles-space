@@ -434,6 +434,9 @@ export default function pair ({ law, waiting }, m) {
   const remnant = R.decodeRemnant(m.remnant_table.REMNANT_TABLE)
   const CHECKS = remnantChecks('checks.json')
   const STRETCH = remnantChecks('last_stretch.json')
+  // The M before the peak of the whole amplitude a pair meets, its spins in the frame it meets in: where its own
+  // orbital frequency comes up to the one the scene's pair meets at (past spins of 0.8 by meetMoment's rule)
+  const metOf = (q, heavy, light) => R.meetMoment(remnant, q, ...heavy, ...light)
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
   // The scene's kick once it holds the surrogate's table, in km/s
@@ -478,7 +481,7 @@ export default function pair ({ law, waiting }, m) {
     // The kick by its parts, in c along the line, across it and along the axis: the moment they meet, the state
     // carried back from it, the model's three fits there, each along its axis of the model's frame
     const byParts = (q, heavy, light) => {
-      S.carryBack(remnant.stretch, q, R.meetsBefore(remnant, q, heavy[2], light[2]), ...heavy, ...light, carried)
+      S.carryBack(remnant.stretch, q, metOf(q, heavy, light), ...heavy, ...light, carried)
       const kick = [0, 1, 2].map(part => R.remnantFit(remnant, R.REMNANT_KICK + part, q, ...carried.subarray(0, 6)))
       return [0, 1, 2].map(i => kick[0] * carried[6 + i] + kick[1] * carried[9 + i] + kick[2] * carried[12 + i])
     }
@@ -502,36 +505,46 @@ export default function pair ({ law, waiting }, m) {
     t.is('pairs', pairs.length, 9)
   })
 
-  law('The last 100 M a pair is carried back over are NRSur7dq4\'s own dynamics: the scene\'s steps against the same steps in numpy from the model\'s data, the spins, the frame and the line\'s turn, at twelve pairs within 1e-9; the moment a pair meets, read between its grid\'s nodes, against the model\'s wave at eighty pairs off the grid within 0.03 M; and with the spins along the orbit the line\'s turn, 6.5 to 13.8 rad, against the model run forwards within 0.02 rad', t => {
+  law('The last 100 M a pair is carried back over are NRSur7dq4\'s own dynamics: the scene\'s steps against the same steps in numpy from the model\'s data, the moment a pair comes up to a given orbital frequency, the moment the scene has it meet, the spins, the frame and the line\'s turn, at twelve pairs within 1e-9, that moment at eight more with a spin over 0.8; the orbital frequency two meet at, read between its grid\'s nodes, against the model\'s at eighty pairs off the grid within 3e-4 rad a M, the moment that names within 0.03 M; and with the spins along the orbit the line\'s turn, 6.4 to 12.9 rad, against the model run forwards within 0.02 rad', t => {
     const carried = new Float64Array(15)
     t.is('pairs carried back in numpy, eight of the trained range and four past it', CHECKS.carry.points.length, 12)
     for (const p of CHECKS.carry.points) {
+      t.near(`${told(p)}${p.trained ? '' : ', extrapolated'}: the M before the peak it comes up to the orbital frequency ${p.rate.toFixed(3)} rad a M`, S.meetsBefore(remnant.stretch, p.q, p.rate, ...p.heavy, ...p.light), p.met, 1e-9)
+      t.near(`${told(p)}: the M before the peak the scene has it meet`, R.meetMoment(remnant, p.q, ...p.heavy, ...p.light), p.moment, 1e-9)
       const turn = S.carryBack(remnant.stretch, p.q, p.met, ...p.heavy, ...p.light, carried)
       const want = [...p.chiA, ...p.chiB, ...p.frame]
-      t.near(`${told(p)}${p.trained ? '' : ', extrapolated'}, met ${p.met.toFixed(2)} M before the peak: both spins and the frame's axes, the most one part is off`, Math.max(...want.map((v, i) => Math.abs(v - carried[i]))), 0, 1e-9)
+      t.near(`${told(p)}, met ${p.met.toFixed(2)} M before the peak: both spins and the frame's axes, the most one part is off`, Math.max(...want.map((v, i) => Math.abs(v - carried[i]))), 0, 1e-9)
       t.near(`${told(p)}: the line's turn, rad (${p.turn.toFixed(3)})`, turn, p.turn, 1e-9)
+    }
+    t.is('pairs with a spin over 0.8, whose moment is read past the trained spins', CHECKS.carry.past.filter(p => Math.max(Math.hypot(...p.heavy), Math.hypot(...p.light)) > 0.8).length, 8)
+    for (const p of CHECKS.carry.past) {
+      t.near(`q ${p.q.toFixed(3)}, spins of ${Math.hypot(...p.heavy).toFixed(2)} and ${Math.hypot(...p.light).toFixed(2)}: the M before the peak the scene has it meet`, R.meetMoment(remnant, p.q, ...p.heavy, ...p.light), p.moment, 1e-9)
     }
     const points = CHECKS.turn.points
     t.is('pairs off the grid', points.length, 80)
+    let rateWorst = 0
     let metWorst = 0
     let worst = 0
     let squares = 0
     let least = Infinity
     let most = 0
     for (const p of points) {
-      const met = R.meetsBefore(remnant, p.q, p.chi1, p.chi2)
-      metWorst = Math.max(metWorst, Math.abs(met - p.all_after_22))
+      const rate = R.meetRate(remnant, p.q, p.chi1, p.chi2)
+      rateWorst = Math.max(rateWorst, Math.abs(rate - p.rate))
+      const met = R.meetMoment(remnant, p.q, 0, 0, p.chi1, 0, 0, p.chi2)
+      metWorst = Math.max(metWorst, Math.abs(met - p.met))
       const got = S.carryBack(remnant.stretch, p.q, met, 0, 0, p.chi1, 0, 0, p.chi2, carried)
       worst = Math.max(worst, Math.abs(got - p.turn))
       squares += (got - p.turn) ** 2
       least = Math.min(least, got)
       most = Math.max(most, got)
     }
-    t.below('the most the moment they meet parts from the model\'s, M', metWorst, 0.03)
+    t.below('the most the orbital frequency they meet at parts from the model\'s, rad a M', rateWorst, 3e-4)
+    t.below('the most the moment that names parts from the peak of the model\'s (2,2), M', metWorst, 0.03)
     t.below('the most the turn parts from the model run forwards, rad', worst, 0.02)
     t.below('the rms of it, rad', Math.sqrt(squares / points.length), 0.005)
-    t.above('the least turn among them, rad', least, 6.5)
-    t.below('the most turn among them, rad', most, 13.8)
+    t.above('the least turn among them, rad', least, 6.4)
+    t.below('the most turn among them, rad', most, 12.9)
     t.above('pairs past q = 4', points.filter(p => p.q > 4).length, 10)
     t.above('pairs with a spin past 0.9 along the orbit either way', points.filter(p => Math.max(Math.abs(p.chi1), Math.abs(p.chi2)) > 0.9).length, 8)
   })
@@ -591,17 +604,61 @@ export default function pair ({ law, waiting }, m) {
     for (const p of pairs) t.below(`${told(p)}: the kick off, km/s, of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)}`, metOff(p), metAllowed(p))
   })
 
-  law('With spins in the orbit\'s plane too, the scene\'s kick for the state a pair meets in is the surrogate\'s for the state it had 100 M before: the spins and the orbit\'s axis are carried back over the last 100 M, where each spin turns in the plane by a radian and more, and each spin comes back within 0.02 of the one the pair was laid with', t => {
+  law('With spins in the orbit\'s plane too, the scene\'s kick for the state a pair meets in is the surrogate\'s for the state it had 100 M before: two meet where their own orbital frequency comes up to the one the scene\'s pair meets at, which the scene finds from the state they reach within a tenth of an M; the spins and the orbit\'s axis are carried back from there over the last 100 M, where each spin turns in the plane by a radian and more, and each spin comes back within 0.02 of the one the pair was laid with', t => {
     const pairs = STRETCH.pairs.filter(p => !p.along)
     t.is('pairs', pairs.length, 24)
     const carried = new Float64Array(15)
+    let apart = 0
     for (const p of pairs) {
       t.below(`${told(p)}: the kick off, km/s, of ${(Math.hypot(...p.kick) * C_KM_S).toFixed(0)}`, metOff(p), metAllowed(p))
       const across = cross(p.axis, p.line)
       const parts = v => [dot(v, p.line), dot(v, across), dot(v, p.axis)]
-      S.carryBack(remnant.stretch, p.q, R.meetsBefore(remnant, p.q, dot(p.heavy, p.axis), dot(p.light, p.axis)), ...parts(p.heavy), ...parts(p.light), carried)
+      const heavy = parts(p.heavy)
+      const light = parts(p.light)
+      const met = metOf(p.q, heavy, light)
+      t.near(`${told(p)}: the M before the peak they meet, against the pair's own along its path (${p.met.toFixed(3)})`, met, p.met, 0.1)
+      // The moment of the pair with the same spins along the orbit and none in the plane, which a pair with
+      // spins in the plane does not meet at
+      if (Math.abs(S.meetsBefore(remnant.stretch, p.q, R.meetRate(remnant, p.q, heavy[2], light[2]), 0, 0, heavy[2], 0, 0, light[2]) - p.met) > 0.1) apart++
+      S.carryBack(remnant.stretch, p.q, met, ...heavy, ...light, carried)
       t.below(`${told(p)}: the most a part of either spin is off the one it was laid with`, Math.max(...[...p.started.chiA, ...p.started.chiB].map((v, i) => Math.abs(v - carried[i]))), 0.02)
     }
+    t.above('pairs that meet over a tenth of an M from where their pair with the spins along the orbit alone does', apart, 12)
+  })
+
+  law('Past the spins the model is trained on, 0.8, what spins in the plane do to the moment a pair meets is read with each spin held to 0.8 and grown as each spin\'s size over it: the moment moves by nothing as the spins pass 0.8, and the same rule a fifth inside the trained range, each spin read at four fifths of its size and grown back, foretells the moment of 24 pairs the model followed over their last 100 M within half an M each, 0.15 M rms, where the spins in the plane move it by 0.7 M rms', t => {
+    const sized = (v, size) => v.map(part => part * size / Math.hypot(...v))
+    for (const [q, heavy, light] of [[2.3, [0.5, -0.3, 0.4], [-0.2, 0.6, 0.3]], [1, [0.6, 0, 0.1], [0, -0.7, -0.2]], [5.5, [0.1, 0.7, -0.3], [0.4, 0.4, 0.5]]]) {
+      const under = metOf(q, sized(heavy, 0.8 - 1e-9), sized(light, 0.8 - 1e-9))
+      t.near(`q ${q}: the M before the peak they meet, both spins a hair over 0.8 against a hair under`, metOf(q, sized(heavy, 0.8 + 1e-9), sized(light, 0.8 + 1e-9)), under, 1e-6)
+      t.near(`q ${q}: the heavier's alone a hair over`, metOf(q, sized(heavy, 0.8 + 1e-9), sized(light, 0.8 - 1e-9)), under, 1e-6)
+      const far = metOf(q, sized(heavy, 0.99), sized(light, 0.95))
+      t.above(`q ${q}: with spins of 0.99 and 0.95 the same way they meet elsewhere, M (${far.toFixed(3)} against ${under.toFixed(3)})`, Math.abs(far - under), 0.01)
+    }
+    const INSIDE = 0.8
+    const pairs = STRETCH.pairs.filter(p => !p.along)
+    t.is('pairs', pairs.length, 24)
+    let squares = 0
+    let moved = 0
+    for (const p of pairs) {
+      const across = cross(p.axis, p.line)
+      const parts = v => [dot(v, p.line), dot(v, across), dot(v, p.axis)]
+      const heavy = parts(p.heavy)
+      const light = parts(p.light)
+      // The rule with the pair's own spins for the trained ones: the moment of the pair with the full spins along
+      // the orbit, and the shift read at four fifths of each spin, grown by the two sizes' ratios
+      const a = heavy.map(v => v * INSIDE)
+      const b = light.map(v => v * INSIDE)
+      const rate = R.meetRate(remnant, p.q, a[2], b[2])
+      const shift = S.meetsBefore(remnant.stretch, p.q, rate, ...a, ...b) - S.meetsBefore(remnant.stretch, p.q, rate, 0, 0, a[2], 0, 0, b[2])
+      const aligned = S.meetsBefore(remnant.stretch, p.q, R.meetRate(remnant, p.q, heavy[2], light[2]), 0, 0, heavy[2], 0, 0, light[2])
+      const foretold = aligned + shift / (INSIDE * INSIDE)
+      t.near(`${told(p)}: the M before the peak they meet, foretold, against the pair's own (${(p.met - aligned).toFixed(3)} from its aligned pair's)`, foretold, p.met, 0.5)
+      squares += (foretold - p.met) ** 2
+      moved += (p.met - aligned) ** 2
+    }
+    t.below('the rms of it over the 24 pairs, M', Math.sqrt(squares / pairs.length), 0.15)
+    t.above('the rms the spins in the plane move the moment by, M', Math.sqrt(moved / pairs.length), 0.6)
   })
 
   law('Through advance the hole two leave flies at the kick by the pair\'s clock from the merger on, its velocity in the world\'s light, and the second hole it took in, the pair\'s centre and the hole on the screen with it: the surrogate\'s kick where the scene held its table as the two became one, the fit\'s where it did not and past the surrogate\'s reach, and a table handed in mid flight moves no hole; a spin moved after the merger moves the kick', t => {
