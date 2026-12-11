@@ -26,8 +26,9 @@ export default function sheetMatter ({ law }, m) {
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
   const text = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'sheetFall').text
   const falls = { exact: readGlsl(text), card: readGlsl(text, CARD) }
-  // The main hole alone, spinning at `spin` along the sheet's normal
-  const FALL = 'vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); vec2 carried = vec2(0.0); float lived = 0.0; int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0, spin, 0.0, carried, lived);'
+  // The main hole alone, spinning at `spin` along the sheet's normal; "rushed" is the step's, which main clears
+  // before each step
+  const FALL = 'rushed = 0.0; vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); vec2 carried = vec2(0.0); float lived = 0.0; int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0, spin, 0.0, carried, lived);'
   const GIVES = ['at.x', 'at.y', 'speed.x', 'speed.y', 'float(taken)', 'rushed']
   // Lengths on the sheet are in the hole's radii, a Schwarzschild radius 1 / SHADOW_RADII of one; its well's
   // bottom at Well Width 1 is the photon sphere
@@ -71,13 +72,15 @@ export default function sheetMatter ({ law }, m) {
     numbers[STEP_SLOTS.frameScale] = scale
     let { x, y, vx, vy } = state
     const frames = []
+    let rushed = 0
     for (let frame = 0; frame < most; frame++) {
-      const [ax, ay, sx, sy, taken] = reader({ x, y, vx, vy, bottom, spin }, FALL, GIVES, { u_step: numbers })
-      if (taken > 0) return { frames, taken: true, last: { x, y, vx, vy }, takenAt: Math.hypot(ax, ay) / RS, takenSpeed: Math.hypot(sx, sy) / field.light }
+      const [ax, ay, sx, sy, taken, rush] = reader({ x, y, vx, vy, bottom, spin }, FALL, GIVES, { u_step: numbers })
+      if (rush > 0) rushed++
+      if (taken > 0) return { frames, rushed, taken: true, last: { x, y, vx, vy }, takenAt: Math.hypot(ax, ay) / RS, takenSpeed: Math.hypot(sx, sy) / field.light }
       ;[x, y, vx, vy] = [ax, ay, sx, sy]
       frames.push({ rs: Math.hypot(x, y) / RS, speed: Math.hypot(vx, vy) / field.light, state: { x, y, vx, vy } })
     }
-    return { frames, taken: false }
+    return { frames, rushed, taken: false }
   }
   const fall = (how, ...rest) => fallBy(falls[how])(...rest)
   const startOf = (orbit, field) => ({ x: orbit.r * RS, y: 0, vx: 0, vy: orbit.u * field.light })
@@ -301,10 +304,11 @@ export default function sheetMatter ({ law }, m) {
     }
   })
 
-  law('Round a spinning hole matter on the sheet let go at Kerr\'s last stable orbit falls down the well keeping its energy and angular momentum, and the bottom takes it', t => {
+  law('Round a spinning hole matter on the sheet let go at Kerr\'s last stable orbit falls down the well keeping its energy and angular momentum, and the bottom takes it, by the far camera\'s clock with no frame of it rushed', t => {
     // The last stable orbits with spins of 0.5, 0.9 and 0.998 and against 0.9 and 0.998, all outside the well's
     // bottom, the circle light runs round with the spin. At Far Clock 0, in the body's own time, a frame near a
-    // fast spin needs more pieces than SHEET_STEPS (step_sheet.ts): there only those outside 1.5 r_s
+    // fast spin needs more pieces than SHEET_STEPS, a cut for frame time (step_sheet.ts): there only those outside
+    // 1.5 r_s, which may be rushed
     for (const [spin, sense] of [[0.9, -1], [0.998, -1], [0.5, 1], [0.9, 1], [0.998, 1]]) {
       const r = lastOrbit(sense * spin, 1)
       for (const [clock, settings] of CLOCKS) {
@@ -317,6 +321,7 @@ export default function sheetMatter ({ law }, m) {
           const at = `Spin ${spin} ${sense > 0 ? 'with' : 'against'} it, from ${r.toFixed(4)} r_s, ${clock}, frameScale ${scale}`
           const run = fall('card', field, start, scale, 2000, { spin })
           t.is(`${at}: the bottom takes it`, run.taken, true)
+          if (settings.gravityFarClock !== 0) t.is(`${at}: the frames of its fall rushed`, run.rushed, 0)
           let widest = 0
           for (const f of run.frames) {
             const [e, l] = heldOf(f.state, field, spin)

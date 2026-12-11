@@ -925,20 +925,41 @@ export function fieldSolve (field: ArrayLike<number>, from: ArrayLike<number>, a
 }
 
 /**
- * dt / dtau of a body in the field `field` whose speed beside space's own, w = u + b T = h^-1 p, is the three
- * numbers of `speed` at `at` (pairOwnTime of step_pair_whirl.ts): sqrt(c^2 + w h w) / (c N), which holds inside a
- * spin's ergosphere as it stands, N^2 being above 0 down to the horizon.
+ * Light's speed (PAIR_CLOCK_LIGHT) and a body's dt / dtau (PAIR_CLOCK_TIME) as pairClockOf and pairClockFrom read and
+ * write them: a number handed to or returned by a function V8 does not fold into its caller is boxed, and the stars
+ * work these out some two thousand times a frame (docs/render.md, "The per-frame path allocates nothing")
  */
-export function pairOwnTime (field: ArrayLike<number>, light: number, speed: ArrayLike<number>, at: number) {
+export const pairClock = new Float64Array(2)
+export const PAIR_CLOCK_LIGHT = 0
+export const PAIR_CLOCK_TIME = 1
+
+/**
+ * dt / dtau of a body in the field `field` whose speed beside space's own, w = u + b T = h^-1 p, is the three
+ * numbers of `speed` at `at` (pairOwnTime of step_pair_whirl.ts), light's speed pairClock's: sqrt(c^2 + w h w) / (c N),
+ * which holds inside a spin's ergosphere as it stands, N^2 being above 0 down to the horizon; into pairClock
+ */
+export function pairClockOf (field: ArrayLike<number>, speed: ArrayLike<number>, at: number) {
+  const light = pairClock[PAIR_CLOCK_LIGHT]
   let whw = 0
   for (let i = 0; i < 3; i++) {
     whw += speed[at + i] * (field[F_H + 3 * i] * speed[at] + field[F_H + 3 * i + 1] * speed[at + 1] + field[F_H + 3 * i + 2] * speed[at + 2])
   }
-  return Math.sqrt(light * light + whw) / (light * Math.sqrt(Math.max(field[F_LAPSE], 0.000001)))
+  pairClock[PAIR_CLOCK_TIME] = Math.sqrt(light * light + whw) / (light * Math.sqrt(Math.max(field[F_LAPSE], 0.000001)))
 }
 
-/** dt / dtau of a body in the field `field` moving at the three numbers of `u` at `at` by its own clock (pairTime of step_pair.ts) */
-export function pairFieldTime (field: ArrayLike<number>, light: number, u: ArrayLike<number>, at: number) {
+/** pairClockOf's dt / dtau, light's speed `light` */
+export function pairOwnTime (field: ArrayLike<number>, light: number, speed: ArrayLike<number>, at: number) {
+  pairClock[PAIR_CLOCK_LIGHT] = light
+  pairClockOf(field, speed, at)
+  return pairClock[PAIR_CLOCK_TIME]
+}
+
+/**
+ * dt / dtau of a body in the field `field` moving at the three numbers of `u` at `at` by its own clock (pairTime of
+ * step_pair.ts), light's speed pairClock's; into pairClock
+ */
+export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, at: number) {
+  const light = pairClock[PAIR_CLOCK_LIGHT]
   const lightSq = light * light
   let uhu = 0
   let along = 0
@@ -949,19 +970,28 @@ export function pairFieldTime (field: ArrayLike<number>, light: number, u: Array
   const free = lightSq + uhu
   if (along > 0) {
     const held = Math.max(field[F_L], 0.000001)
-    return (along + Math.sqrt(along * along + held * lightSq * free)) / (held * lightSq)
+    pairClock[PAIR_CLOCK_TIME] = (along + Math.sqrt(along * along + held * lightSq * free)) / (held * lightSq)
+    return
   }
-  return free / Math.max(Math.sqrt(Math.max(along * along + field[F_L] * lightSq * free, 0)) - along, 0.000001 * lightSq)
+  pairClock[PAIR_CLOCK_TIME] = free / Math.max(Math.sqrt(Math.max(along * along + field[F_L] * lightSq * free, 0)) - along, 0.000001 * lightSq)
+}
+
+/** pairClockFrom's dt / dtau, light's speed `light` */
+export function pairFieldTime (field: ArrayLike<number>, light: number, u: ArrayLike<number>, at: number) {
+  pairClock[PAIR_CLOCK_LIGHT] = light
+  pairClockFrom(field, u, at)
+  return pairClock[PAIR_CLOCK_TIME]
 }
 
 /**
  * The rate of a body's momentum p_i = h u + B T by its own clock in the field `field` of the pair `row`, the body
- * moving at the three numbers of `u` at `at` with dt / dtau `time`, into `out` (pairPushed of step_pair_whirl.ts):
+ * moving at the three numbers of `u` at `at` with pairClock's dt / dtau, into `out` (pairPushed of step_pair_whirl.ts):
  * the Lagrangian's slope where the body stands, -c^2 T^2 grad(L) / 2 + T grad(B . u) + grad(u h u) / 2, u and T
  * held. A moving pair's field changes under the body and asks no more of it here: its rate is the energy's.
  */
-export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, at: number, time: number, out: Float64Array | number[]) {
+export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, at: number, out: Float64Array | number[]) {
   const light = row[PAIR_LIGHT]
+  const time = pairClock[PAIR_CLOCK_TIME]
   const ux = u[at]
   const uy = u[at + 1]
   const uz = u[at + 2]
@@ -1002,11 +1032,12 @@ export function pairPush (row: ArrayLike<number>, field: ArrayLike<number>, u: A
 }
 
 /**
- * The rate of the space h on `w` (three numbers at `wAt`) as a body moving at `u` (at `uAt`) with dt / dtau `time`
+ * The rate of the space h on `w` (three numbers at `wAt`) as a body moving at `u` (at `uAt`) with pairClock's dt / dtau
  * meets it in the field `field` of the pair `row`, into `out`: (d h / dtau) w, each hole's (d . grad)(K w) with d the
  * body's velocity less the hole's, which carries its space (pairCarried of step_pair_kerr.ts).
  */
-export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, uAt: number, time: number, w: ArrayLike<number>, wAt: number, out: Float64Array | number[]) {
+export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: ArrayLike<number>, uAt: number, w: ArrayLike<number>, wAt: number, out: Float64Array | number[]) {
+  const time = pairClock[PAIR_CLOCK_TIME]
   out[0] = 0
   out[1] = 0
   out[2] = 0
@@ -1054,10 +1085,10 @@ export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: A
   }
 }
 
-const whirlSpeed = [0, 0, 0]
-const whirlOwn = [0, 0, 0]
-const whirlPush = [0, 0, 0]
-const whirlSlid = [0, 0, 0]
+const whirlSpeed = new Float64Array(3)
+const whirlOwn = new Float64Array(3)
+const whirlPush = new Float64Array(3)
+const whirlSlid = new Float64Array(3)
 
 /**
  * The field of the spinning pair `row` at `at`, into `field`, and the rate of the speed a body keeps beside space's
@@ -1069,20 +1100,21 @@ const whirlSlid = [0, 0, 0]
 export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
   rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[]) {
   pairField(row, at, field)
-  const light = row[PAIR_LIGHT]
+  pairClock[PAIR_CLOCK_LIGHT] = row[PAIR_LIGHT]
   if (own) {
-    const time = pairFieldTime(field, light, kept, 0)
-    for (let c = 0; c < 3; c++) kept[c] += field[F_CARRY + c] * time
+    pairClockFrom(field, kept, 0)
+    for (let c = 0; c < 3; c++) kept[c] += field[F_CARRY + c] * pairClock[PAIR_CLOCK_TIME]
   }
   out[0] = 0
   out[1] = 0
   out[2] = 0
   for (let pass = 0; pass < rounds; pass++) {
     for (let c = 0; c < 3; c++) whirlSpeed[c] = pass === 0 ? kept[c] : kept[c] * closing[0] + flow[c] * closing[1] + (rest[c] + out[c]) * closing[2]
-    const time = pairOwnTime(field, light, whirlSpeed, 0)
+    pairClockOf(field, whirlSpeed, 0)
+    const time = pairClock[PAIR_CLOCK_TIME]
     for (let c = 0; c < 3; c++) whirlOwn[c] = whirlSpeed[c] - field[F_CARRY + c] * time
-    pairPush(row, field, whirlOwn, 0, time, whirlPush)
-    pairSlid(row, field, whirlOwn, 0, time, whirlSpeed, 0, whirlSlid)
+    pairPush(row, field, whirlOwn, 0, whirlPush)
+    pairSlid(row, field, whirlOwn, 0, whirlSpeed, 0, whirlSlid)
     for (let c = 0; c < 3; c++) whirlPush[c] -= whirlSlid[c]
     fieldSolve(field, whirlPush, 0, out, 0)
     out[0] -= time * (turned[1] * whirlSpeed[2] - turned[2] * whirlSpeed[1])

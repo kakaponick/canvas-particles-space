@@ -21,6 +21,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/mirrors/glsl_run.mjs` (the habit: a function a row cuts takes plain vectors, and its locals are
   named off the reserved list: flat, smooth, layout, sample, input, output, filter, ...).
 
+### The past's program held to the same bytes (2026-12-11)
+- Wanted / got: E33's past, whose threads go on to their next step inside the loop, its frame's text unchanged and
+  the past's changed; CLAUDE.md's check for a step's text, `step_pair.mjs same`, runs the frame's program on the
+  page's records and never the past's, so it could not tell. `lab.mjs step --steps 24` against the same run a draw
+  a step held it on made-up records (the records' hash), but only where nothing stops the carrying on: the lab's
+  ring keeps Collisions 4, the gas on, which the carry-on gives way to, so a ring run without `--collisions 0`
+  compares two texts that run the same branch.
+- Missing: `same` taking the past's program too (`--past <steps>`), the page's past drawn by both texts at once.
+- Where: `scripts/step_pair.mjs`, `scripts/lab.mjs` (`step --steps`), docs/checks.md (the habit, beside `same`).
+
 ### The step's model run on one scene from a shell (2026-12-11)
 - Wanted / got: `measure().fastest` of 7e9 c round a moving pair read on the step's model, body by body; no
   command runs the model on a scene, so a throwaway script bundled `src/lib` as `scripts/laws.mjs` does (its

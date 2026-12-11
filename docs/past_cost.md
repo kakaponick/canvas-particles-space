@@ -55,6 +55,7 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Spin 0.9, Spin Tilt 60, Relativity 0 | 16 of 9 932 | 5.71 s (0.22) | |
 | | Spin 0.5, Inertia 0.5 | 15 of 64 952 | 33.8 s (12.1, 85 374 steps) | |
 | **The whirl between two holes ridden whole** (E33, 11.12.2026, `bench.mjs passes` from the settings' call, four runs each, master `b52f2438`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0 to 0.2) | 3.3 to 3.5 s (10.8 to 11.8) |
+| **The past's threads take their steps one after another** (E33, 11.12.2026, `measure.mjs --born --wait 60`, its programs compiled, master `11c6a8f8`) | the same pair | | 0.80 s (0.91) | 5.48 s (5.43, 5.43) |
 | | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
@@ -77,7 +78,7 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
 - **A body plunging into a spin takes its pieces** (`fieldRoom`, `FIELD_STEPS` 128): a step of the past is 6 frames,
   so a body near a horizon takes up to 768 pieces in it, and its warp waits for it. The close spinning pair's past
   at 200 000 takes 3.3 to 3.5 s with the whirl ridden whole, where the chords took 10.8 to 11.8 and 8 pieces a
-  frame, its bodies there rushed and thrown, 2.0 (E33 of docs/physics_plan.md, the past's draw by thread). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
+  frame, its bodies there rushed and thrown, 2.0. Its group of 32 threads paid the sum of its steps' deepest bodies, 18 to 24 rounds a step on the step's model where a thread's own steps average 3.4 to 3.7; a thread now goes on to its next step inside the loop (docs/scene/birth.md), and the model's groups pay 7.9 to 10.8, but the page's wait is the same (5.48 s at 200 000, 5.43 on master): a paced past keeps the card one to two frames a slice, and its card's time was not read apart (`passes` reads a past that runs a step a draw while its program compiles cold). Round a lone spinning hole the turn bounds a piece by the distance, and a step of the past
   near the hole takes 20 rounds on average and 87 at most round Spin 0.9 (35 and 175 with the turn's speed bounded by
   the room; 23 and 67 round 0.998, where 131 and 590): Spin 0.9's past at 200 000 took 2.0 and 1.6 s, master's 4.1
   and 2.3 (docs/step_cost.md, "A lone spinning hole's turn bounds a piece by the distance").

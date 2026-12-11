@@ -21,10 +21,9 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // share of its room a piece may carry it in its own time: its distance from the nearer hole, round a spinning
   // one from the horizon but no less than SHEET_ROOM of its distance, bounds of precision whose numbers
   // docs/scene/sheet_matter.md gives ("One law with matter in orbit").
-  // At Far Clock 0 the bound is a cut for frame time, taken on 10.12.2026 by the operator's standing word (a
-  // decision is taken as recommended). It leaves out what Kerr keeps on its circles nearest a fast spin in the
-  // body's own time: rushed, it leaves its circle. It stops holding within 1 r_s of a hole spinning at 0.998
-  // along the sheet's normal, at Far Clock below 1. Nature's law would cost more than 192 pieces a frame there
+  // At Far Clock 0 a cut for frame time, by the standing word (10.12.2026, kept 11.12.2026, E33): it leaves out a
+  // fall's last pieces near a fast spin, rushed (a plunge from 0.998's last stable orbit 9.5% off its energy), within
+  // 1 r_s of a spin of 0.9 and more; nature's 2 048 a frame took the step 10.7 ms at 200 000 (RTX 3070), this 1.5
   const int SHEET_STEPS = 96;
   const float SHEET_PIECE = 0.04;
   const float SHEET_ROOM = 0.4;
@@ -279,6 +278,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
           }
         }
         float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
+        // The room over the faster of its own speed and the turn's: the operator's word of 11.12.2026 (E33, under the
+        // standing word of 09.12.2026), a trade of pieces for what the laws read (docs/scene/sheet_matter.md says it)
         if (j == 0) {
           float fast = max(max(length(speed), sqrt(length(force + openForce) * max(near, 0.000001))), turnSpeed);
           float bound = SHEET_PIECE * room / max(fast * pace, 0.000001);

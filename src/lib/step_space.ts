@@ -3,12 +3,16 @@
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
 // its text that step_space_light.ts holds, the time a piece takes one that step_space_clock.ts holds, and the piece
-// of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, joined where they stand
+// of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, joined where they stand, and
+// the end of a frame in the step of the newborn's past one that step_space_past.ts holds
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
+import { SPACE_PAST_GLSL } from './step_space_past'
 
-export const SPACE_GLSL = `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
+// The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
+// step_space_past.ts and goes on to the next step
+export const spaceGlsl = (past: boolean) => `  // The loop in space: the black holes are points, gravity pulls along the true distance and ends at the
   // sphere of Gravity Reach, the orbital force turns particles round the swirl's axis (the line of flight,
   // turned toward the spin's axis by Swirl Follows Spin), the horizon is a sphere, and the camera sees each
   // particle through its pose now and its pose in the frame before.
@@ -291,8 +295,7 @@ export const SPACE_GLSL = `  // The loop in space: the black holes are points, g
       // beside the flight's, the flight makes up (Inertia below 1)
       kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
         streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
-      if (left <= 0.0) break;
-      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
+${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the

@@ -81,7 +81,7 @@ import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
 import { SHAPE_GLSL } from './step_shape'
 import { SHEET_STEP_GLSL } from './step_sheet'
-import { SPACE_GLSL } from './step_space'
+import { spaceGlsl } from './step_space'
 import { STROKE_GLSL } from './step_stroke'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
@@ -114,8 +114,11 @@ export const fieldStepFragmentShaderSource = `#version 300 es
 // each the step a draw of its own would take, numbered from u_tick on, so a particle's record is read and
 // written once for all of them, which is what a step costs the card (docs/past_cost.md, "The past in draws of
 // many steps"). A program of its own (field_feedback.ts): a frame's step is one, and the loop round it cost a
-// frame's step 7 to 23% more of the card's time on the integrated card, the same bytes written
+// frame's step 7 to 23% more of the card's time on the integrated card, the same bytes written. The steps taken
+// so far are main's count and the loop's (pastTaken): a body that ends a step in space goes on to the next inside
+// the loop (step_space_past.ts), so it is declared before the loop's text
 const PAST_STEPS_GLSL = `  uniform uint u_steps;   // the steps this draw takes, numbered from u_tick on; a program never told takes one
+  uint pastTaken;
 `
 // The loop of that step: in a past run in passes, what stands through the draw takes none of its steps
 // (redrawFirst in step_birth.ts) and draws nothing, so the record it writes is laid out before the loop
@@ -126,7 +129,7 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
     secondStroke = vec4(0.0);
     secondLight = 0.0;
     heat = 0.0;
-    for (uint taken = redrawFirst(max(u_steps, 1u)); taken < max(u_steps, 1u); taken++) {
+    for (pastTaken = redrawFirst(max(u_steps, 1u)); pastTaken < max(u_steps, 1u); pastTaken++) {
 `
 
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
@@ -156,8 +159,8 @@ ${SHAPE_GLSL}
 ${SHEET_STEP_GLSL}
 ${JET_GLSL}
 ${BIRTH_GLSL}
-${SPACE_GLSL}
-${steps ? PAST_STEPS_GLSL : ''}  void main () {
+${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
+  void main () {
     place = a_place;
     drift = a_drift;
     look = a_look;
@@ -168,7 +171,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     secondStroke = vec4(0.0);
     secondLight = 0.0;
     heat = 0.0;
-    uint tick = ${steps ? 'u_tick + taken' : 'u_tick'};
+    uint tick = ${steps ? 'u_tick + pastTaken' : 'u_tick'};
     seed = (uint(gl_VertexID) * 2654435761u) ^ (tick * 2246822519u + 3266489917u);
     chance();
 

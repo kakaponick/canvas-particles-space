@@ -13,6 +13,15 @@
 // before the move and half after it, over the far camera's time of the piece: its own time times dt / dtau where
 // the move is halfway, read there with the field. So the whirl asks no pieces of its own: the room bounds the
 // body's own motion alone, and the ride's speed by the body's own clock the piece by the distance.
+//
+// A whirled piece's width (pieceSpan's `wide`) is the room: the operator's word of 11.12.2026 (E33, under the
+// standing word of 09.12.2026), a trade of pieces for what the laws read. On the step's model of the pair's law
+// over its three pairs (scripts/laws/birth.mjs, "Near a spinning hole of a pair"), the farthest a step of the past
+// ends from the geodesic as a share of its room, E^2's change and the rounds a group of 32 paid a step: the room,
+// 0.045, 0.009 and 0.035, 0.018, 0.016 and 0.019, 18 to 24; twice the room, 0.045, 0.025 and 0.058, 0.031, 0.025
+// and 0.040, 14 to 16; the geometric mean of room and distance, 0.045, 0.018 and 0.051, 0.022, 0.027 and 0.098,
+// 13 to 15; the distance, 0.046, 0.068 and 0.43, past the law's quarter. The stars' whirled pieces take the same
+// (whirlStar in orbiters.ts).
 export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a spinning pair pull, the body rides space's own velocity where
       // the piece opens, turning at the turn of space there, half before its move and half after it, and moves
       // between at its own velocity, w less what space's velocity there differs from the ride's by. The pull the

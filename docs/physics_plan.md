@@ -57,9 +57,8 @@ Packages that edit one file take turns; the rest run side by side.
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
-| E33 | Round a spin: a piece's bound on the sheet, a star's whirl by its geodesic, the past's draw by thread | | `step_sheet.ts`, `orbiters.ts`, `step_kerr.ts`, `field_feedback.ts` |
 | E35 | By the far camera's clock the last of a fall is stepped along the tortoise radius | | `step_laws.ts`, `step_space.ts`, `step_kerr.ts` |
-| E36 | Near a moving hole of a pair the field is the hole's own, boosted | E33 | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
+| E36 | Near a moving hole of a pair the field is the hole's own, boosted | | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth | E36 | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E40 | Near a hole in a growing space a body moves on Kottler's geodesic | E35 | `step_expansion.ts`, `step_space.ts`, `step_record.ts`, `orbiters.ts` |
@@ -113,10 +112,14 @@ These leave nature or spend frame time and are no package: whoever wants one wri
   `docs/scene/flight.md`).
 - **The page's time slows when a frame takes longer than a tenth of a second** (`frameScale`'s cap of 6). A
   film is rendered in a plain loop and never meets it.
-- **At Far Clock 0 matter on the sheet near a fast spin is rushed.** In the body's own time a circle within 1 r_s
-  of a hole spinning at 0.998 needs more pieces a frame than `SHEET_STEPS` (96; 0.68 r_s out more than 192), so
-  its last piece is rushed (`measure()`'s `rushed`) and it leaves its circle. Far Clock 1 is nature's, where
-  every circle down to the last stable orbit holds (the standing word, 10.12.2026; F12's commit).
+- **At Far Clock 0 matter on the sheet near a fast spin is rushed.** In the body's own time a fall within 1 r_s of
+  a spin of 0.998 needs more pieces a frame than `SHEET_STEPS` (96): its last piece is rushed (`measure()`'s
+  `rushed`), a plunge from the last stable orbit ends 9.5% off its energy and a circle leaves. Nature's law takes
+  2 048 a frame there, the step 10.7 ms a frame at 200 000 on the RTX 3070 where 1.5 (the standing word, kept on
+  11.12.2026, E33's commit). With them the bound a piece takes, the room over the faster of its own speed and the
+  turn's (the operator's word of 11.12.2026), still loses the circle 0.68 r_s out (2.3% of its energy) where
+  bounding the turn's speed by the distance keeps it to 0.14% (docs/scene/sheet_matter.md). Far Clock 1 is
+  nature's, where every circle down to the last stable orbit holds.
 - **Round a spin Light Front's field holds while the flash's distance moves.** Laid from Kerr's rays it takes 75 to
   103 ms a solve, so while a hole is dragged after the flash it stays as last solved and is solved again the
   first frame the distance stands still (`fieldTrace` in `scene.ts`): the front's bend behind the hole lags the

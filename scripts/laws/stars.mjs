@@ -428,6 +428,110 @@ export default function stars ({ law }, m) {
     t.within(`its own time over the far camera's, against pairMotion's (${out[3].toFixed(6)})`, along / 1e-6, out[3], 1e-5)
   })
 
+  // Near a spinning hole of a close pair (E33): the main hole at 0.9, or the second, of half its mass, at 0.998, a
+  // star in that hole's equator 1.6 of its r_s out, going round with the spin at Newton's circle's speed or 0.6 of
+  // it, or falling from rest, flown frames of the scene's default by its own clock and by a far camera's, at the
+  // stars' own pieces and at pieces 4 times finer (OrbitTuning's fine). Each frame is held to the pair's geodesic
+  // followed by RK4 from where the frame started (pairMotion, the frame in 1 000 parts), as a share of its room, its
+  // distance from the nearer horizon, until the geodesic comes within a fiftieth of a horizon's radius of one; its
+  // E^2 (pairEnergySq) until the floor takes it, 400 frames at most; and a star flown back as many frames as it flew
+  // forward before a surface took it, 100 at most, from where the frame before the first that came within 3 horizon
+  // radii started, as a share of its room there
+  const WHIRLS = [
+    { name: 'round the main hole at 0.9', spins: [[0, 0, 0.9], [0, 0, 0]], hole: 0 },
+    { name: 'round the second at 0.998', spins: [[0, 0, 0], [0, 0, 0.998]], hole: 1 }
+  ]
+  const whirlNear = (pair, speed, farClock, fine) => {
+    const sizes = [1, CLOSE.mass]
+    const horizons = pair.spins.map((spin, k) => sizes[k] * m.units.horizonRadius(Math.hypot(...spin)))
+    const floors = horizons.map(horizon => PAIR_FLOOR * horizon)
+    const centres = [[0, 0, 0], [CLOSE.apart, 0, 0]]
+    const row = m.pair_metric.pairRow({ first: centres[0], second: centres[1], sizes, spins: pair.spins, floors }, 1)
+    const made = state => {
+      const star = createStar({
+        capture: leastCapture(Math.hypot(...pair.spins[0])), farClock, spin: pair.spins[0], knobs: { fine },
+        second: {
+          mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: leastCapture(Math.hypot(...pair.spins[1])),
+          spinX: pair.spins[1][0], spinY: pair.spins[1][1], spinZ: pair.spins[1][2]
+        }
+      })
+      ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => { star.orbiters[name][0] = state[c] })
+      return star
+    }
+    const out = 1.6 * sizes[pair.hole]
+    const star = made([centres[pair.hole][0] - out, 0, 0, 0, -speed * Math.sqrt(GM * sizes[pair.hole] / out), 0])
+    const away = y => [0, 1].map(j => Math.hypot(y[0] - centres[j][0], y[1] - centres[j][1], y[2] - centres[j][2]) - horizons[j])
+    const room = y => Math.min(...away(y))
+    const motion = [0, 0, 0, 0]
+    const rate = y => {
+      m.pair_metric.pairMotion(row, y, motion)
+      const pace = farClock > 0 ? motion[3] : 1
+      return [y[3] * pace, y[4] * pace, y[5] * pace, motion[0] * pace, motion[1] * pace, motion[2] * pace]
+    }
+    const geodesic = y => {
+      const h = FRAME / 1000
+      for (let i = 0; i < 1000; i++) {
+        const k1 = rate(y)
+        const k2 = rate(y.map((v, j) => v + 0.5 * h * k1[j]))
+        const k3 = rate(y.map((v, j) => v + 0.5 * h * k2[j]))
+        const k4 = rate(y.map((v, j) => v + h * k3[j]))
+        y = y.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]))
+        if (room(y) < 0.02 * Math.min(...horizons)) return null
+      }
+      return y
+    }
+    const first = m.pair_metric.pairEnergySq(row, stateOf(star))
+    let off = 0
+    let moved = 0
+    let near = null
+    for (let f = 0; f < 400; f++) {
+      const before = stateOf(star)
+      star.fly(FRAME)
+      if (star.age === 0) break
+      const after = stateOf(star)
+      if (Math.min(...away(after).map((a, j) => a / horizons[j] + 1)) < PAIR_FLOOR) break
+      if (near === null && Math.min(...away(after).map((a, j) => a / horizons[j])) < 3) near = before
+      moved = Math.max(moved, Math.abs(m.pair_metric.pairEnergySq(row, after) - first))
+      const exact = geodesic(before)
+      if (exact) off = Math.max(off, Math.hypot(after[0] - exact[0], after[1] - exact[1], after[2] - exact[2]) / room(exact))
+    }
+    let back = 0
+    if (near) {
+      const trial = made(near)
+      let flown = 0
+      for (; flown < 100; flown++) {
+        trial.fly(FRAME)
+        if (trial.age === 0) break
+      }
+      const again = made(near)
+      for (let f = 0; f < flown; f++) again.fly(FRAME)
+      for (let f = 0; f < flown; f++) again.fly(-FRAME)
+      back = Math.hypot(again.x - near[0], again.y - near[1], again.orbiters.z[0] - near[2]) / room(near)
+    }
+    return { off, moved, back, near: near !== null }
+  }
+
+  // Before E33 the stars moved here by pairMotion, the whirl in the speed they keep, in substeps of 0.12 r_s / c:
+  // a frame ended up to 1.22 of its room from the geodesic, E^2 moved up to 0.43, and once 6.7e11; a frame run
+  // back missed by up to 5e22 of its room. Keeping w and riding the whirl, 8.5e-3, 8.8e-3, and 0.44 at most (over
+  // 100 frames of a bound orbit round 0.998 at Far Clock 0, 6.8e-3 at pieces 4 times finer), the rest 2.5e-3
+  law(`Between two holes where one spins a star keeps its speed beside space's own and rides the whirl whole, as the field's step does: near a spinning hole of a close pair (the main hole at 0.9; the second, of half its mass, at 0.998) a star going round or falling from 1.6 of its r_s out comes within 3 horizon radii, each frame ends within a fiftieth of its room of the pair's geodesic followed by RK4, its E^2 moves under 0.03, as the step's does, and 8 times less or more at pieces 4 times finer (16 for the leapfrog's second order); and flown back as far as it flew, by its own clock and by the far camera's, it misses where it started 8 times less or more at pieces 4 times finer: it runs back as it ran forward, to its pieces' order`, t => {
+    for (const pair of WHIRLS) {
+      for (const speed of [1, 0.6, 0]) {
+        for (const farClock of [0, 1]) {
+          const what = `${pair.name}, ${speed > 0 ? `going round at ${speed} of Newton's circle` : 'falling'}, Far Clock ${farClock}`
+          const whole = whirlNear(pair, speed, farClock, 1)
+          const fine = whirlNear(pair, speed, farClock, 4)
+          t.is(`${what}: it comes within 3 horizon radii of the hole`, whole.near, true)
+          t.below(`${what}: the farthest a frame ended from the geodesic, a share of its room`, whole.off, 0.02)
+          t.below(`${what}: the most its E^2 moved`, whole.moved, 0.03)
+          t.above(`${what}: that over the most at pieces 4 times finer`, whole.moved / fine.moved, 8)
+          t.above(`${what}: how far it missed where it started, flown back (${whole.back.toExponential(2)} of its room), over the same at pieces 4 times finer`, whole.back / fine.back, 8)
+        }
+      }
+    }
+  })
+
   // A star is born round a spinning main hole with Kerr's w, the velocity each hole's own law moves it by: in the
   // time s its place moves at w and turns about the axis, and s runs at Sigma / r^2 of its own clock. On the pair's
   // metric it is carried to its own velocity, (w + the turn) / (Sigma / r^2) (carrySpeed of orbiters.ts)

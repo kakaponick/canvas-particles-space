@@ -53,7 +53,7 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   card), `node scripts/step_pair.mjs same <the text before>` runs both texts of the step in turn on the
   page's records and gives their ratio by the page's clock; `passes --readback 8` times a pass drawn over
   what is there, and `passes --rate 60` a whole step, the card waited for, which is what a change to the
-  frame's passes is judged by there.
+  frame's passes is judged by there. `same` runs the frame's program alone: a change to the past's text alone (`fieldStepVertexShaderSource(..., true)`) is held by `node scripts/lab.mjs step --steps <n>` beside the same run without `--steps`, their records' hashes equal, on scenes where the change runs (`--aim` for the flight, `--collisions 0` for a ring the gas leaves alone).
 - **A cold compile is timed in turn**: `node scripts/step_pair.mjs compile <a> <b>`. Other agents' builds
   move one compile by a half, so a difference counts only when every round shows it; the header says how to
   read the two texts linked at the same moment. `node scripts/step_hash.mjs --text` writes a checkout's text

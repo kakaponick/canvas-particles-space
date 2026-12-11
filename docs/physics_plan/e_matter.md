@@ -138,57 +138,6 @@ Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
   and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
   r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
 
-### E33. Round a spin: a piece's bound on the sheet, a star's whirl by its geodesic, the past's draw by thread
-
-Sources: the readings of 11.12.2026 in the commit that landed this package's first part, the whirl between two
-holes (docs/scene/companion.md, "Where a hole spins the step keeps a body's speed beside space's own"); `sheetFall`
-in `step_sheet.ts` with `scripts/laws/sheet_matter.mjs`; `stepOrbiters` in `orbiters.ts`; `pieceSpan` in
-`step_kerr.ts`; `scripts/laws/birth.mjs`, "Near a spinning hole of a pair".
-
-- **Now.** Where both holes of a spinning pair pull, the step keeps a body's speed beside space's own and rides
-  the whirl whole. Four things stay.
-  - **The sheet's fall** sums a spinning hole's turn from a piece's two ends and bounds the turn's speed by the
-    room with the body's own. Read at the clock's middle at the same pieces, the turn moves nothing its laws
-    read: E and L do not read a turn about the axis, and a circle's rate moves by 4% of its gap. So the sheet's
-    error is its own motion's, and the turn's speed in the room is what keeps its pieces finer near a fast spin.
-    In doubles, the plunge from the last stable orbit against a spin of 0.998, then with it, then a circle
-    0.68 r_s from it (the widest change of E or L, or the circle's widest gap, and the most pieces a 60 Hz frame
-    took at Far Clock 1; then that circle at Far Clock 0):
-
-    | The bound of a piece | Against 0.998 | With 0.998 | The circle | The circle, Far Clock 0 |
-    |---|---|---|---|---|
-    | the room over the faster of its own speed and the turn's (now) | 7.0e-4, 38 | 1.7e-6, 37 | 2.0e-4, 23 | rushed, lost |
-    | its own by the room, the turn's by the distance, the lesser (`stepSpace`'s) | 1.02e-3, 15 | 1.0e-5, 15 | 1.3e-3, 10 | 1.4e-3, 65 of 96 |
-    | the two shares squared and summed | 8.0e-4, 15 | 8.5e-6, 15 | 6.3e-4, 13 | 7.2e-4, 90 of 96 |
-    | the two shares summed | 4.6e-4, 19 | 5.0e-6, 18 | 3.2e-4, 18 | rushed |
-
-    The law's bound on E and L is 0.001, which the second row stands at (0.00098 and 0.00099 as a card rounds
-    it). Under every row the plunge with a spin of 0.998 at Far Clock 0 still rushes inside its last stable
-    orbit, 0.62 r_s (7 to 38 of its frames): "At Far Clock 0 matter on the sheet near a fast spin is rushed".
-  - **The stars** between two holes move by `pairMotion`, the whirl inside the speed they keep, in substeps of
-    0.12 r_s / c, 24 a frame at most: near a spinning hole's horizon a substep follows the whirl as a chord.
-    Round one spinning hole their turn is summed from a substep's two ends beside a clock taken at both, one
-    rule for both, which runs back as it ran forward.
-  - **The past's draw** runs a group of the card's 32 threads through each step together, so a group pays the
-    sum of its steps' deepest bodies: on the step's model of a spinning close pair 18 to 24 rounds a record a
-    step of the past, where a step that ends near a hole takes 16 to 22 on average and 103 to 304 at most.
-  - **A whirled piece's width** is the room (`pieceSpan`'s `wide` round a spin). On the step's model of the
-    pair's law, the farthest a step of the past ends from the geodesic as a share of its room, E^2's change
-    and the rounds a group pays, over its three pairs: the room, 0.045, 0.009 and 0.035, 0.018, 0.016 and
-    0.019, 18 to 24; twice the room, 0.045, 0.025 and 0.058, 0.031, 0.025 and 0.040, 14 to 16; the geometric
-    mean of room and distance, 0.045, 0.018 and 0.051, 0.022, 0.027 and 0.098, 13 to 15; the distance, 0.046,
-    0.068 and 0.43, past the law's quarter.
-- **Law.** Kerr's geodesic in the equator (docs/scene/sheet_matter.md); the pair's metric and the speed beside
-  space's own, w = u + b T (docs/scene/companion.md).
-- **Target.** The operator's word on the sheet's bound and on the whirled piece's width, each a trade of
-  pieces for what the laws read. The stars between two holes keep w and ride the whirl as the step's pieces do
-  (`pairWhirled` of `pair_metric.ts` is the step's twin), their substeps bounded as a piece is. A draw of the
-  past whose threads each take their own steps one after another, so a group pays the most of its threads'
-  sums and not the sum of their mosts.
-- **Done when.** The sheet's laws hold at the bound taken, and "At Far Clock 0 matter on the sheet near a fast
-  spin is rushed" says what still rushes; a law holds a star's whirl near a spinning hole of a pair to its
-  geodesic; the spinning close pair's past, by `bench.mjs passes`, replaces its row of docs/past_cost.md.
-
 ### E30. Under Inertia below 1 a piece moves a body by the drag's own integral
 
 Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`); `kickOver` and

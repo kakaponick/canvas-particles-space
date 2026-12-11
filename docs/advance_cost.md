@@ -26,6 +26,13 @@ in `spawnOrbiter` as on master, and some 50 bytes more carried to its own veloci
 horizon is laid when its spin changes (`layHorizon`): `horizonRadius` called each frame for the pair's floors
 boxed some 160 bytes a frame.
 
+E33's (11.12.2026, against master `11c6a8f8`, medians of three runs, a busy machine): the defaults 102 (master
+112); the same 128 stars round the close pair where both spin, keeping w and riding the whirl in pieces bounded as
+the step's are, 3 647 (2 709 by `pairMotion` in substeps of 0.12 r_s / c), 1.35: each piece reads the pair's field
+three times, and near a horizon the pieces are many. They allocate what master's do (8 691 KB over 3 000 frames of
+128 stars against 8 659, nearly all of it a star born again): `pairWhirled` handed its clocks on as numbers, some
+100 bytes a call, and hands them through `pairClock` now.
+
 ```
 node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' --frames 2-600
 ```

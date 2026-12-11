@@ -36,10 +36,12 @@ import { nextRandom, type Random } from './random'
 import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
-import { PAIR_FLOOR, SHADOW_RADII, holeWell, horizonRadius, leastCapture } from './units'
+import { PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
+import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
 import { tidalRadius } from './tidal_debris'
 import {
-  PAIR_FALLS, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMotion
+  PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
+  PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
 } from './pair_metric'
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
@@ -117,6 +119,9 @@ export interface OrbitTuning {
   starRadius: number
   starMass: number
   debrisSpread: number
+  // How many times finer than the field's step's a whirled piece is cut (whirlStar): 1 in the scene, more for a
+  // law that reads the pieces' order
+  fine: number
 }
 
 // The values the code had before they were settings; the field's knobs at nature's
@@ -124,7 +129,7 @@ export function createOrbitTuning (): OrbitTuning {
   return {
     sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6,
     gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 1, starRadius: 0, starMass: 0,
-    debrisSpread: 1
+    debrisSpread: 1, fine: 1
   }
 }
 
@@ -496,13 +501,20 @@ const turnStart = new Float64Array(BODIES)
 // The star as the flight's helpers read it, and from a body
 const tried = new Float64Array(6)
 const beside = new Float64Array(6)
-// The frame's numbers the flight's helpers read: Far Clock, the shares of the frame at a substep's two ends, and 1
-// where the stars move on the pair's own metric
-const flight = new Float64Array(4)
+// The frame's numbers the flight's helpers read: Far Clock, the shares of the frame at a substep's two ends, 1
+// where the stars move on the pair's own metric, the share where a whirled piece's move is halfway, how much finer
+// than the step's its pieces are (OrbitTuning's fine), and for whirlStar the frame's time, the most pieces it takes
+// and Escape
+const flight = new Float64Array(9)
 const FAR_CLOCK = 0
 const FROM = 1
 const TO = 2
 const ON_PAIR = 3
+const MIDDLE = 4
+const FINE = 5
+const ELAPSED = 6
+const WHIRL_MOST = 7
+const ESCAPE = 8
 // What the bodies' laws are worked out in: a pull, Kerr's turn and clocks
 const pulled = new Float64Array(3)
 const turned = new Float64Array(2)
@@ -841,6 +853,362 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
 }
 const paceHeld = new Float64Array(4)
 
+// Between two holes where one spins a star keeps, inside a frame, its speed beside space's own, w = u + b T, and
+// rides space's velocity where a piece opens, as the field's step does (E33; pairWhirled of pair_metric.ts, the
+// step's twin, says the law, step_space_whirl.ts the piece): what it keeps between frames is its own speed, made w
+// where the frame starts and its own again where it ends. Its pieces are bounded as the step's are, by its room
+// and the ride's speed (pieceSpan of step_laws.ts), and by MAX_STEP far out, where its room bounds nothing; a frame
+// takes WHIRL_PIECES of them at most for each 60 Hz frame it is long, the last what is left
+const WHIRL_PIECES = FIELD_STEPS
+// The pair's field where a round stands and where a piece's move is halfway (pairField of pair_metric.ts), the
+// rate of w there, the shares a kick is taken by, what pushes beside the pair (nothing), the turn the piece's ride
+// took and turns at, its velocity, and where a move started
+const whirlField = new Float64Array(PAIR_FIELD)
+const whirlMiddle = new Float64Array(PAIR_FIELD)
+const whirlRate = new Float64Array(3)
+const whirlShut = new Float64Array(3)
+const whirlNone = new Float64Array(3)
+const whirlTurned = new Float64Array(3)
+const whirlRode = new Float64Array(3)
+const whirlRides = new Float64Array(3)
+// The star's place and the speed it keeps, and where a piece's move is halfway, each three numbers; the helix a
+// ride takes (helixIn: a velocity, the turn it turns at and the time;
+// helixOut: how far it moves and the velocity turned)
+const whirlAt = new Float64Array(3)
+const whirlKept = new Float64Array(3)
+const whirlThere = new Float64Array(3)
+const helixIn = new Float64Array(7)
+const helixOut = new Float64Array(6)
+// Each body's least room round its horizon (leastRoom of units.ts), laid once a frame
+const bodyRoom = new Float64Array(BODIES)
+// The star where whirlStar leaves it, place and own speed, and where along its last move it met what it met
+const whirlOut = new Float64Array(6)
+
+// The helix a velocity helixIn[0..2] that turns at helixIn[3..5] takes over the time helixIn[6]: how far it moves
+// and the velocity turned, into helixOut (streamMove of step_stream.ts, the step's)
+function helix () {
+  const vx = helixIn[0]
+  const vy = helixIn[1]
+  const vz = helixIn[2]
+  const span = helixIn[6]
+  const turn = Math.sqrt(helixIn[3] * helixIn[3] + helixIn[4] * helixIn[4] + helixIn[5] * helixIn[5])
+  const angle = turn * span
+  if (!(angle !== 0)) {
+    helixOut[0] = vx * span
+    helixOut[1] = vy * span
+    helixOut[2] = vz * span
+    helixOut[3] = vx
+    helixOut[4] = vy
+    helixOut[5] = vz
+    return
+  }
+  const nx = helixIn[3] / turn
+  const ny = helixIn[4] / turn
+  const nz = helixIn[5] / turn
+  // sin(a) / a and (1 - cos(a)) / a, by their series below a radian
+  const sq = angle * angle
+  const sinc = Math.abs(angle) >= 1 ? Math.sin(angle) / angle : 1 - sq / 6 * (1 - sq / 20 * (1 - sq / 42 * (1 - sq / 72)))
+  const cosc = Math.abs(angle) >= 1 ? (1 - Math.cos(angle)) / angle : angle / 2 * (1 - sq / 12 * (1 - sq / 30 * (1 - sq / 56 * (1 - sq / 90))))
+  const c = 1 - cosc * angle
+  const s = sinc * angle
+  const along = nx * vx + ny * vy + nz * vz
+  const cx = ny * vz - nz * vy
+  const cy = nz * vx - nx * vz
+  const cz = nx * vy - ny * vx
+  helixOut[0] = span * (nx * along + (vx - nx * along) * sinc + cx * cosc)
+  helixOut[1] = span * (ny * along + (vy - ny * along) * sinc + cy * cosc)
+  helixOut[2] = span * (nz * along + (vz - nz * along) * sinc + cz * cosc)
+  helixOut[3] = nx * along + (vx - nx * along) * c + cx * s
+  helixOut[4] = ny * along + (vy - ny * along) * c + cy * s
+  helixOut[5] = nz * along + (vz - nz * along) * c + cz * s
+}
+
+// dt / d tau of a star in the field `field` keeping w (whirlKept), in the speed of light (pairClockOf of
+// pair_metric.ts), into clocks[0]
+function whirlTime (field: Float64Array) {
+  pairClock[PAIR_CLOCK_LIGHT] = 1
+  pairClockOf(field, whirlKept, 0)
+  clocks[0] = pairClock[PAIR_CLOCK_TIME]
+}
+
+/**
+ * Star `i` of `orbiters` flown flight[ELAPSED] of the frame's time (r_s / c, its sign the way time runs) between two holes
+ * where one spins, on the pair's metric (stepOrbiters lays its row, its bodies and its surfaces): the field's step's
+ * whirled pieces (step_space_whirl.ts), w kept and space's velocity ridden whole. Leaves the star's place and own
+ * speed in whirlOut, and returns what it met (meeting of stepOrbiters: 0 nothing, 1 the main body's surface, 2 the
+ * second hole's, 3 the main hole's tides, 4 the second's), -1 where it flew past Escape (flight[ESCAPE]), in
+ * flight[WHIRL_MOST] pieces at most. Its numbers come in arrays, which box none of them
+ */
+function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
+  const elapsed = flight[ELAPSED]
+  const most = flight[WHIRL_MOST]
+  const escape = flight[ESCAPE]
+  const whole = Math.abs(elapsed)
+  const way = elapsed < 0 ? -1 : 1
+  const farClock = flight[FAR_CLOCK]
+  let x = orbiters.x[i]
+  let y = orbiters.y[i]
+  let z = orbiters.z[i]
+  whirlKept[0] = orbiters.vx[i]
+  whirlKept[1] = orbiters.vy[i]
+  whirlKept[2] = orbiters.vz[i]
+  let fromX = x
+  let fromY = y
+  let fromZ = z
+  // The speed kept where the open piece started, for the speed where a move meets a surface
+  let startX = 0
+  let startY = 0
+  let startZ = 0
+  let left = whole
+  // The half kick that closes the open piece, none before the first (its sign the way time runs)
+  let closeSpan = 0
+  let beside = false
+  let meeting = 0
+  whirlTurned.fill(0)
+  whirlRode.fill(0)
+  for (let piece = 0; ; piece++) {
+    // The frame's share where the round stands, and where the move it ends started
+    flight[TO] = whole > 0 ? 1 - left / whole : 0
+    if (piece > 0) {
+      // The move is tested against each body's surface and each hole's tides outside it, in the body's own frame as
+      // it moves through the frame, from where the ride alone would have put its start: that turn about the body
+      // keeps its distance
+      let first = 2
+      const ridden = Math.sqrt(whirlRode[0] * whirlRode[0] + whirlRode[1] * whirlRode[1] + whirlRode[2] * whirlRode[2])
+      for (let kind = 0; kind < 4; kind++) {
+        if (!(surfaces[kind] > (kind < 2 ? 0 : surfaces[kind - 2]))) continue
+        const o = 3 * (kind & 1)
+        let sx = fromX - bodyFrom[o] - bodyMove[o] * flight[FROM]
+        let sy = fromY - bodyFrom[o + 1] - bodyMove[o + 1] * flight[FROM]
+        let sz = fromZ - bodyFrom[o + 2] - bodyMove[o + 2] * flight[FROM]
+        if (ridden > 0) {
+          const ax = whirlRode[0] / ridden
+          const ay = whirlRode[1] / ridden
+          const az = whirlRode[2] / ridden
+          const c = Math.cos(ridden)
+          const s = Math.sin(ridden)
+          const along = (ax * sx + ay * sy + az * sz) * (1 - c)
+          const tx = sx * c + (ay * sz - az * sy) * s + ax * along
+          const ty = sy * c + (az * sx - ax * sz) * s + ay * along
+          const tz = sz * c + (ax * sy - ay * sx) * s + az * along
+          sx = tx
+          sy = ty
+          sz = tz
+        }
+        sphereMove[0] = sx
+        sphereMove[1] = sy
+        sphereMove[2] = sz
+        sphereMove[3] = x - bodyFrom[o] - bodyMove[o] * flight[TO]
+        sphereMove[4] = y - bodyFrom[o + 1] - bodyMove[o + 1] * flight[TO]
+        sphereMove[5] = z - bodyFrom[o + 2] - bodyMove[o + 2] * flight[TO]
+        sphereMove[6] = surfaces[kind]
+        sphereMet(sphereMove)
+        const share = sphereMove[7]
+        if (share >= 0 && share < first) {
+          first = share
+          meeting = kind + 1
+          const bx = bodyFrom[o] + bodyMove[o] * flight[TO]
+          const by = bodyFrom[o + 1] + bodyMove[o + 1] * flight[TO]
+          const bz = bodyFrom[o + 2] + bodyMove[o + 2] * flight[TO]
+          whirlOut[0] = bx + sphereMove[0] + (sphereMove[3] - sphereMove[0]) * share
+          whirlOut[1] = by + sphereMove[1] + (sphereMove[4] - sphereMove[1]) * share
+          whirlOut[2] = bz + sphereMove[2] + (sphereMove[5] - sphereMove[2]) * share
+        }
+      }
+      if (meeting > 0) {
+        // It stands where it met it, keeping the speed the open piece's two ends give in that share, made its own
+        // speed by the field there
+        whirlKept[0] = startX + (whirlKept[0] - startX) * first
+        whirlKept[1] = startY + (whirlKept[1] - startY) * first
+        whirlKept[2] = startZ + (whirlKept[2] - startZ) * first
+        if (secondMoves) placeBodies(bodies, TO)
+        layPair()
+        pairFieldAt(pairField, whirlOut, whirlField)
+        whirlTime(whirlField)
+        for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
+        return meeting
+      }
+      if (x * x + y * y + z * z > escape * escape || x !== x) {
+        whirlOut[0] = x
+        whirlOut[1] = y
+        whirlOut[2] = z
+        return -1
+      }
+    }
+    // The pair's field where the round stands and the rate of w in it, at the speed the closing kick leaves, less
+    // the turn of the piece it closes; the speed kept is made w at the frame's first round
+    if (secondMoves) placeBodies(bodies, TO)
+    layPair()
+    whirlAt[0] = x
+    whirlAt[1] = y
+    whirlAt[2] = z
+    whirlShut[0] = 1
+    whirlShut[1] = 0
+    whirlShut[2] = closeSpan
+    pairWhirled(pairField, whirlAt, whirlKept, !beside, whirlShut, whirlNone, whirlNone, whirlTurned, 2, whirlField, whirlRate)
+    beside = true
+    // The half kick that closes the piece before
+    for (let c = 0; c < 3; c++) whirlKept[c] += whirlRate[c] * closeSpan
+    if (left <= 0) break
+    // The next piece opens with that pull less its own ride's turn in its place: the turn of space where it starts,
+    // at which space's own velocity there, -b, the ride, turns
+    whirlTime(whirlField)
+    let time = clocks[0]
+    const dx = whirlTurned[0] - whirlField[PAIR_FIELD_TURN]
+    const dy = whirlTurned[1] - whirlField[PAIR_FIELD_TURN + 1]
+    const dz = whirlTurned[2] - whirlField[PAIR_FIELD_TURN + 2]
+    const kx = whirlKept[0]
+    const ky = whirlKept[1]
+    const kz = whirlKept[2]
+    const gx = whirlRate[0] + time * (dy * kz - dz * ky)
+    const gy = whirlRate[1] + time * (dz * kx - dx * kz)
+    const gz = whirlRate[2] + time * (dx * ky - dy * kx)
+    for (let c = 0; c < 3; c++) {
+      whirlTurned[c] = whirlField[PAIR_FIELD_TURN + c]
+      whirlRides[c] = -whirlField[PAIR_FIELD_CARRY + c]
+    }
+    // Its room round each body (fieldRoom of step_laws.ts, from the horizon its floor holds), and the piece it
+    // bounds (pieceSpan): its own motion by its room, the ride by the distance
+    let room = 1e18
+    let wide = 1e18
+    let nearest = 1e18
+    let along = 0
+    for (let k = 0; k < bodies; k++) {
+      const o = 3 * k
+      const ox = x - bodyAt[o]
+      const oy = y - bodyAt[o + 1]
+      const oz = z - bodyAt[o + 2]
+      const away = Math.sqrt(ox * ox + oy * oy + oz * oz)
+      const size = pairField[PAIR_SIZES + k]
+      const spin = bodyLaw[k][2]
+      const here = spin > 0 || farClock > 0 ? Math.max(Math.max(away, pairField[PAIR_FLOORS + k]) - size * bodyHorizon[2 * k + 1], size * bodyRoom[k]) : away
+      nearest = Math.min(nearest, away)
+      wide = Math.min(wide, spin > 0 ? here : away)
+      if (here < room) {
+        room = here
+        along = away > 0 ? (kx * ox + ky * oy + kz * oz) / away : 0
+      }
+    }
+    let pace = 1 + (1 / time - 1) * farClock
+    const fast = Math.sqrt(kx * kx + ky * ky + kz * kz)
+    const quick = Math.max(fast, Math.sqrt(Math.sqrt(gx * gx + gy * gy + gz * gz) * nearest))
+    const turnSpeed = Math.sqrt(whirlRides[0] * whirlRides[0] + whirlRides[1] * whirlRides[1] + whirlRides[2] * whirlRides[2]) * time
+    const bound = Math.min(FIELD_PIECE * Math.min(room / Math.max(Math.abs(along) * pace, 1e-6), wide / Math.max(quick * pace, 1e-6),
+      nearest / Math.max(turnSpeed * pace, 1e-6)), MAX_STEP) / flight[FINE]
+    const span = piece < most - 1 ? Math.min(left, bound) : left
+    let lived = way * span * pace
+    // The middle of its move, found once, and twice while Far Clock makes its own time the clock's: half the ride
+    // from where it starts, w turned with it, and half the move at its own velocity there, w less what space's
+    // velocity differs from the ride's by. The last round moves it by the field the round before read
+    flight[FROM] = flight[TO]
+    flight[MIDDLE] = whole > 0 ? 1 - (left - 0.5 * span) / whole : 0
+    const middles = farClock > 0 ? 2 : 1
+    const tx = whirlTurned[0]
+    const ty = whirlTurned[1]
+    const tz = whirlTurned[2]
+    let ridden = 0
+    let rx = x
+    let ry = y
+    let rz = z
+    let hx = 0
+    let hy = 0
+    let hz = 0
+    let goX = 0
+    let goY = 0
+    let goZ = 0
+    for (let round = 0; round <= middles; round++) {
+      ridden = lived * time
+      helixIn[0] = whirlRides[0]
+      helixIn[1] = whirlRides[1]
+      helixIn[2] = whirlRides[2]
+      helixIn[3] = tx
+      helixIn[4] = ty
+      helixIn[5] = tz
+      helixIn[6] = 0.5 * ridden
+      helix()
+      rx = x + helixOut[0]
+      ry = y + helixOut[1]
+      rz = z + helixOut[2]
+      helixIn[0] = kx + gx * 0.5 * lived
+      helixIn[1] = ky + gy * 0.5 * lived
+      helixIn[2] = kz + gz * 0.5 * lived
+      helix()
+      hx = helixOut[3]
+      hy = helixOut[4]
+      hz = helixOut[5]
+      if (round === 0) {
+        goX = hx
+        goY = hy
+        goZ = hz
+      }
+      if (round < middles) {
+        whirlThere[0] = rx + goX * 0.5 * lived
+        whirlThere[1] = ry + goY * 0.5 * lived
+        whirlThere[2] = rz + goZ * 0.5 * lived
+        if (secondMoves) placeBodies(bodies, MIDDLE)
+        layPair()
+        pairFieldAt(pairField, whirlThere, whirlMiddle)
+      }
+      whirlKept[0] = hx
+      whirlKept[1] = hy
+      whirlKept[2] = hz
+      whirlTime(whirlMiddle)
+      time = clocks[0]
+      const ox = whirlThere[0] - x
+      const oy = whirlThere[1] - y
+      const oz = whirlThere[2] - z
+      goX = hx - (whirlMiddle[PAIR_FIELD_CARRY] + whirlRides[0] + ty * oz - tz * oy) * time
+      goY = hy - (whirlMiddle[PAIR_FIELD_CARRY + 1] + whirlRides[1] + tz * ox - tx * oz) * time
+      goZ = hz - (whirlMiddle[PAIR_FIELD_CARRY + 2] + whirlRides[2] + tx * oy - ty * ox) * time
+      if (round < middles) {
+        pace = 1 + (1 / time - 1) * farClock
+        lived = way * span * pace
+      }
+    }
+    // The move at its own velocity, then the ride's other half from where the move ends: the rigid motion's
+    // velocity there, its velocity where it started and its turn about it
+    fromX = x
+    fromY = y
+    fromZ = z
+    startX = kx
+    startY = ky
+    startZ = kz
+    x = rx + goX * lived
+    y = ry + goY * lived
+    z = rz + goZ * lived
+    helixIn[0] = whirlRides[0] + ty * (z - fromZ) - tz * (y - fromY)
+    helixIn[1] = whirlRides[1] + tz * (x - fromX) - tx * (z - fromZ)
+    helixIn[2] = whirlRides[2] + tx * (y - fromY) - ty * (x - fromX)
+    helixIn[3] = tx
+    helixIn[4] = ty
+    helixIn[5] = tz
+    helixIn[6] = 0.5 * ridden
+    helix()
+    x += helixOut[0]
+    y += helixOut[1]
+    z += helixOut[2]
+    helixIn[0] = hx
+    helixIn[1] = hy
+    helixIn[2] = hz
+    helix()
+    whirlKept[0] = helixOut[3]
+    whirlKept[1] = helixOut[4]
+    whirlKept[2] = helixOut[5]
+    whirlRode[0] = tx * ridden
+    whirlRode[1] = ty * ridden
+    whirlRode[2] = tz * ridden
+    closeSpan = 0.5 * lived
+    left -= span
+  }
+  // What it kept beside space's own is its own speed again where the frame ends
+  whirlTime(whirlField)
+  whirlOut[0] = x
+  whirlOut[1] = y
+  whirlOut[2] = z
+  for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
+  return 0
+}
+
 /**
  * The pace of a body's own clock against a far camera's round a body that does not spin, d tau / dt = (1 - r_s /
  * r) / E (ownClock in step_laws.ts): `climb` is 1 - r_s / r, above 0, and `alongSq` and `acrossSq` the squares of
@@ -1063,6 +1431,13 @@ export function stepOrbiters (
   const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.falloff === 2 && tuning.relativity === 1 &&
     (!spinning || (tuning.drag === 1 && tuning.dragFalloff === 0))
   const split = spinning && !onPair
+  // Between two holes where one spins a star keeps w within the frame and rides the whirl (whirlStar), in as
+  // many pieces as its room asks, up to WHIRL_PIECES for each 60 Hz frame the frame is long
+  const whirled = onPair && spinning
+  flight[WHIRL_MOST] = Math.ceil(WHIRL_PIECES * tuning.fine * Math.max(dt * REFERENCE_FPS, 1))
+  flight[FINE] = tuning.fine
+  flight[ELAPSED] = elapsed
+  flight[ESCAPE] = escape
   flight[ON_PAIR] = onPair ? 1 : 0
   if (onPair) {
     const secondLaw = bodyLaw[1]
@@ -1073,6 +1448,8 @@ export function stepOrbiters (
     pairField[PAIR_FLOORS] = Math.max(bodyTaken[0], PAIR_FLOOR * bodyHorizon[1] * mass)
     pairField[PAIR_FLOORS + 1] = Math.max(bodyTaken[1], PAIR_FLOOR * bodyHorizon[3] * second.mass)
     pairField[PAIR_LIGHT] = 1
+    bodyRoom[0] = leastRoom(main[2])
+    bodyRoom[1] = leastRoom(secondLaw[2])
     for (let c = 0; c < 3; c++) {
       pairField[PAIR_SPIN + c] = main[2] * main[3 + c]
       pairField[PAIR_SPIN + 3 + c] = secondLaw[2] * secondLaw[3 + c]
@@ -1141,7 +1518,7 @@ export function stepOrbiters (
     // constants held from the start of a substep part the two ways by the leapfrog's own order)
     let start = 1
     let startBefore = 1
-    if (paced) {
+    if (paced && !whirled) {
       flight[FROM] = 0
       if (secondMoves) placeBodies(bodies, FROM)
       tried[0] = sx
@@ -1154,7 +1531,7 @@ export function stepOrbiters (
       start = clocks[0]
       startBefore = start
     }
-    for (let s = 0; s < steps; s++) {
+    for (let s = 0; s < (whirled ? 0 : steps); s++) {
       flight[FROM] = s / steps
       flight[TO] = (s + 1) / steps
       // The first length tried: the pace going on as it moved over the substep before
@@ -1387,8 +1764,19 @@ export function stepOrbiters (
         break
       }
     }
+    if (whirled) {
+      const met = whirlStar(orbiters, i, bodies, secondMoves)
+      escaped = met < 0
+      meeting = Math.max(met, 0)
+      px = whirlOut[0]
+      py = whirlOut[1]
+      pz = whirlOut[2]
+      ux = whirlOut[3]
+      uy = whirlOut[4]
+      uz = whirlOut[5]
+    }
     // A star that met a surface or the tides stands where it met it, moving as it moved there
-    if (meeting > 0) {
+    if (meeting > 0 && !whirled) {
       px = metX
       py = metY
       pz = metZ
