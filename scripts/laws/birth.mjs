@@ -15,7 +15,7 @@
 // many steps each. That a draw of many steps writes the bytes as many draws of one do is the card's: `node
 // scripts/lab.mjs step --steps <n>` reads it (docs/scene.md, "The field is born as the stream").
 import { cutFunction } from '../mirrors/cut.mjs'
-import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
@@ -793,8 +793,11 @@ export default function birth ({ law, waiting }, m) {
   // A body let go at rest `out` Schwarzschild radii from the hole `k` of the scene at `settings`, on the side of it
   // away from the field's middle (`side` 1) or toward it (-1), along the camera's line where the hole stands at
   // the middle: the frames the step's model takes to make it anew, 600 at most, how far from the hole it stood a
-  // frame before, in its r_s, and the speed space carries a place at the hole, in light's
-  function fallToHorizon (settings, k, out, side) {
+  // frame before, in its r_s, where it stood at first, the speed space carries a place at the hole, in light's, and
+  // the well's lift. `still`
+  // lets it go at rest in a lone still hole's static frame instead of with space's carry, its place kept frame after
+  // frame in a 32-bit float, as the card's record keeps it
+  function fallToHorizon (settings, k, out, side, still = false) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
     scene.advance(0, input, false)
     const { frame } = scene
@@ -807,19 +810,22 @@ export default function birth ({ law, waiting }, m) {
     const far = Math.hypot(...off)
     const way = far > 1e-6 * rs ? off.map(value => side * value / far) : [0, 0, side]
     const record = new Float64Array(RECORD)
-    record.set([hole.at[0] + out * rs * way[0], hole.at[1] + out * rs * way[1], hole.at[2] + out * rs * way[2], 1, 0, 0, 0, 1])
+    record.set([hole.at[0] + out * rs * way[0], hole.at[1] + out * rs * way[1], hole.at[2] + out * rs * way[2], 1, 0, 0, 0, still ? -2 : 1])
     const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
     let frames = 600
     let last = out
+    let first = out
     for (let f = 0; f < 600 && frames === 600; f++) {
+      if (still) for (let i = 0; i < 3; i++) record[i] = Math.fround(record[i])
       const before = Math.hypot(record[0] - hole.at[0], record[1] - hole.at[1], record[2] - hole.at[2]) / rs
+      if (f === 0) first = before
       model.run(record, 1, 1, 1, f, { born: () => { frames = f + 1 } })
       last = before
     }
-    return { frames, last, carry: Math.abs(step.expansion) * far / light }
+    return { frames, last, first, carry: Math.abs(step.expansion) * far / light, lift: step.holeLift }
   }
 
-  law('No body stands above a horizon in a space that grows or shrinks: by a far camera\'s clock what space carries is slowed as light is along a hole\'s radius (shellPace), so on the step\'s model a body let go at rest near a hole, on the side space carries it from the hole, is taken at the horizon within 600 frames: round the default hole at Expansion 10, round a pair\'s main hole 7 r_s off the field\'s middle at Expansion 3, and round its second hole 28 r_s off it at Expansion -1, where space moves at a half and a third of light\'s speed', t => {
+  law('No body stands above a horizon in a space that grows or shrinks: by a far camera\'s clock what space carries is slowed as light is along a hole\'s radius (shellPace), so on the step\'s model a body let go at rest near a hole, on the side space carries it from the hole, is taken at the horizon within 600 frames: round the default hole at Expansion 10, round a pair\'s main hole 7 r_s off the field\'s middle at Expansion 3, and round its second hole 28 r_s off it at Expansion -1, where space moves at a half and a third of light\'s speed; and at the most growth, GROWN_MOST, round holes of Size 1, the default and 102, where the horizon stands 0.048 r_s inside the turnaround radius, a body let go at rest in the hole\'s static frame a twentieth and half of the way from the horizon to that radius, its place kept in a 32-bit float as the card\'s record keeps it, round the default hole a tenth of the room between the horizon and the sphere it takes at', t => {
     const pair = { companionSize: 0.5 }
     for (const [settings, k, side, outs] of [[{ expansion: 10 }, 0, 1, [1.02, 1.1, 1.2]], [{ ...pair, expansion: 3 }, 0, 1, [1.1, 1.2]], [{ ...pair, expansion: -1 }, 1, -1, [1.2, 2]]]) {
       for (const out of outs) {
@@ -827,6 +833,23 @@ export default function birth ({ law, waiting }, m) {
         const what = `${JSON.stringify(settings)}, let go ${out} r_s from the hole ${k === 0 ? 'main' : 'second'}, where space moves at ${fall.carry.toFixed(3)} c`
         t.below(`${what}: the frames it stands before it is made anew`, fall.frames, 600)
         t.below(`${what}: how far from the hole it stood a frame before that, r_s`, fall.last, 1.1)
+      }
+    }
+    // Expansion times Size 120, past the most (119.8), at each Size. Space's carry there is no body's rest: a body
+    // let go with it leaves, as one let go with nature's flow does (its Kottler energy, 1 - r_s / R, over the top of
+    // g_tt, 0.001), so the body is let go at rest beside the hole
+    const { GROWN_MOST, PHOTON_SPHERE, grownHorizon, turnaroundLift } = m.units
+    const horizon = grownHorizon(GROWN_MOST)
+    const turn = PHOTON_SPHERE + turnaroundLift(GROWN_MOST)
+    for (const settings of [{ expansion: 15 }, { blackHoleSize: 1, expansion: 120 }, { blackHoleSize: 102, expansion: 120 / 102 }]) {
+      for (const share of [0.05, 0.5]) {
+        const out = horizon + share * (turn - horizon)
+        const fall = fallToHorizon(settings, 0, out, 1, true)
+        const what = `${JSON.stringify(settings)}, let go at rest ${out.toFixed(4)} r_s from the hole, the horizon at ${horizon.toFixed(4)}`
+        t.near(`${what}: the well's lift against the most growth's`, fall.lift, turnaroundLift(GROWN_MOST), 1e-12)
+        t.below(`${what}: the frames it stands before it is made anew`, fall.frames, 600)
+        // Taken in its first frame round a hole of Size 1, whose frame is 40 r_s / c
+        t.below(`${what}: how far outside the horizon it stood a frame before that, a share of the way to the turnaround radius, no farther than its first place`, (fall.last - horizon) / (turn - horizon), (fall.first - horizon) / (turn - horizon) + 1e-12)
       }
     }
   })
@@ -837,34 +860,37 @@ export default function birth ({ law, waiting }, m) {
   const growthIn = step => Math.abs(step.expansion) * step.holeRadius * step.holeMass / SHADOW_RADII / fieldLight(step)
   const kottler = (r, h) => 1 - 1 / r - h * h * r * r
 
-  law('In a growing space a still hole takes a body where its climb out of the well has left its light under half a level of the screen: round the default hole at Expansion 10 and -10 the sphere the step is handed stands where Kottler\'s g_tt over its top, at the turnaround radius, leaves LEAST_CLIMB, 1.084 r_s out, by the step\'s own text a body lit white shows there at under half a level and at a tenth more climb at over half; and at no growth the sphere is the still hole\'s own', t => {
+  law('In a growing space a still hole takes a body where its climb out of the well has left its light under half a level of the screen: round the default hole at Expansion 10 and -10 the sphere the step is handed stands where Kottler\'s g_tt over its top, at the turnaround radius, leaves LEAST_CLIMB, 1.084 r_s out, and at the most growth, GROWN_MOST (Expansion 15, held to it), 1.4537 r_s out, by the step\'s own text, read in doubles and in a card\'s floats, a body lit white shows there at under half a level and at a tenth more climb at over half; and at no growth the sphere is the still hole\'s own', t => {
     const { SCREEN_GAMMA } = m.shift_light
     const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
-    const { LEAST_CLIMB, noReturn, leastCapture } = m.units
+    const { LEAST_CLIMB, GROWN_MOST, noReturn, leastCapture } = m.units
     const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
-    const still = readGlsl(cutFunction(text, 'climbed').text)
+    const readers = [['', readGlsl(cutFunction(text, 'climbed').text)], [' in a card\'s floats', readGlsl(cutFunction(text, 'climbed').text, CARD)]]
     const levels = kept => 255 * kept ** (1 / SCREEN_GAMMA)
-    for (const expansion of [10, -10]) {
+    for (const [expansion, growth, at] of [[10, 0.2568, 1.084], [-10, 0.2568, 1.084], [15, GROWN_MOST, 1.4537]]) {
       const { scene, input } = sceneOf(m, { expansion })
       scene.advance(0, input, false)
       const step = scene.frame.step
-      const h = growthIn(step)
+      // The growth the scene takes, held to the most (growthOf)
+      const h = Math.min(growthIn(step), GROWN_MOST)
       const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
       const turn = Math.cbrt(0.5 / (h * h))
-      t.near(`Expansion ${expansion}: H r_s / c from the frame's numbers`, h, 0.2568, 0.0005)
+      t.near(`Expansion ${expansion}: H r_s / c from the frame's numbers`, h, growth, 0.0005)
       t.within(`Expansion ${expansion}: Kottler's g_tt where the step takes, over its top, over LEAST_CLIMB`, kottler(taken, h) / kottler(turn, h) / LEAST_CLIMB, 1, 1e-9)
-      t.near(`Expansion ${expansion}: where the step takes, r_s`, taken, 1.084, 0.001)
+      t.near(`Expansion ${expansion}: where the step takes, r_s`, taken, at, 0.001)
       t.near(`Expansion ${expansion}: the horizon the sphere is measured from (grownHorizon) against g_tt's root, r_s`, kottler(m.units.grownHorizon(h), h), 0, 1e-12)
       const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
       numbers[STEP_SLOTS.redshift] = step.redshift
       numbers[STEP_SLOTS.beam] = step.beam
-      const kept = (dist, lift) => still({ dist, shadow: SHADOW_RADII, lift }, 'float shifted = 0.0; float kept = climbed(dist, shadow, lift, shifted);', ['kept'], { u_step: numbers })[0]
-      t.below(`Expansion ${expansion}: levels a body lit white shows at where the step takes`, levels(kept(taken, step.holeLift)), 0.5)
       // A tenth more climb: the radius where the well leaves 1.1 LEAST_CLIMB, the well's slope there its own
       const slope = (kottler(taken * 1.000001, h) - kottler(taken, h)) / (taken * 1e-6) / kottler(turn, h)
-      t.above(`Expansion ${expansion}: levels at a tenth more climb`, levels(kept(taken + 0.1 * LEAST_CLIMB / slope, step.holeLift)), 0.5)
-      // Where the still hole at no growth takes, inside the grown horizon: its light is gone
-      t.is(`Expansion ${expansion}: the light at the horizon of no growth, inside the grown one`, kept(leastCapture(0), step.holeLift), 0)
+      for (const [how, still] of readers) {
+        const kept = (dist, lift) => still({ dist, shadow: SHADOW_RADII, lift }, 'float shifted = 0.0; float kept = climbed(dist, shadow, lift, shifted);', ['kept'], { u_step: numbers })[0]
+        t.below(`Expansion ${expansion}: levels a body lit white shows at where the step takes${how}`, levels(kept(taken, step.holeLift)), 0.5)
+        t.above(`Expansion ${expansion}: levels at a tenth more climb${how}`, levels(kept(taken + 0.1 * LEAST_CLIMB / slope, step.holeLift)), 0.5)
+        // Where the still hole at no growth takes, inside the grown horizon: its light is gone
+        t.is(`Expansion ${expansion}: the light at the horizon of no growth, inside the grown one${how}`, kept(leastCapture(0), step.holeLift), 0)
+      }
     }
     const handed = frameOf(m, {}).step
     t.near('Expansion 0: the sphere the step is handed against the still hole\'s own, r_s', handed.captureRadius / handed.holeRadius * SHADOW_RADII, noReturn(1, 0), 1e-12)
@@ -877,17 +903,19 @@ export default function birth ({ law, waiting }, m) {
   // it from the middle at H r times the well (shellPace, at Far Clock 1), so the geodesic starts at that speed along
   // the radius by the camera's clock, T_0, Kottler's static time counted at the turnaround radius: dR / dT_0 = w g /
   // (E sqrt(g_0)), w = dR / dtau, E^2 = w^2 + g, g = g_tt, g_0 its top; then dw / dtau = -1 / (2 R^2) + h^2 R, dT_0 /
-  // dtau = E sqrt(g_0) / g, by Runge and Kutta's fourth order in steps a thousandth of what g's change allows
-  function kottlerFall (settings, out) {
-    const fall = fallToHorizon(settings, 0, out, 1)
+  // dtau = E sqrt(g_0) / g, by Runge and Kutta's fourth order in steps a thousandth of what g's change allows. `still`
+  // lets it go at rest in the hole's static frame, its place a 32-bit float (fallToHorizon), and the geodesic from rest
+  function kottlerFall (settings, out, still = false) {
+    const fall = fallToHorizon(settings, 0, out, 1, still)
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
     scene.advance(0, input, false)
     const step = scene.frame.step
-    const h = growthIn(step)
+    // The growth the scene takes, held to the most (growthOf)
+    const h = Math.min(growthIn(step), m.units.GROWN_MOST)
     const top = kottler(Math.cbrt(0.5 / (h * h)), h)
     const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
     const g0 = kottler(out, h)
-    const v = Math.sign(step.expansion) * h * out * g0 / top
+    const v = still ? 0 : Math.sign(step.expansion) * h * out * g0 / top
     let r = out
     let w = v * Math.sqrt(top * g0 / (g0 * g0 - v * v * top))
     const energy = Math.sqrt(w * w + g0)
@@ -912,9 +940,10 @@ export default function birth ({ law, waiting }, m) {
     return { model: fall.frames, geodesic: far * frame, h }
   }
 
-  law('In a growing or shrinking space a fall into a still hole takes the far camera\'s time of Kottler\'s geodesic: on the step\'s model a body let go with no speed of its own 2 r_s from the default hole, where space carries it, is made anew in the frame the geodesic from there ends in at the sphere the step takes at, within a frame, at Expansion 1.2, 3, 5, -1.2 and -5: inside the turnaround radius it keeps its speed in the hole\'s static frame, handed over from the carry, and the growth pushes it out by H^2 r', [{ expansion: 1.2 }, { expansion: 3 }, { expansion: 5 }, { expansion: -1.2 }, { expansion: -5 }], (t, settings) => {
-    const { model, geodesic, h } = kottlerFall(settings, 2)
-    t.near(`${JSON.stringify(settings)} (H r_s / c ${h.toFixed(4)}): the frame the step's model makes it anew in, against the geodesic's far time in frames, ${geodesic.toFixed(2)}`, model, Math.ceil(geodesic), 1)
+  law('In a growing or shrinking space a fall into a still hole takes the far camera\'s time of Kottler\'s geodesic: on the step\'s model a body let go with no speed of its own 2 r_s from the default hole, where space carries it, is made anew in the frame the geodesic from there ends in at the sphere the step takes at, within a frame, at Expansion 1.2, 3, 5, -1.2 and -5: inside the turnaround radius it keeps its speed in the hole\'s static frame, handed over from the carry, and the growth pushes it out by H^2 r; and at the most growth, GROWN_MOST (Expansion 15, held to it), a body let go at rest in the hole\'s static frame halfway from the horizon to the turnaround radius, 0.024 r_s out of it, its place a 32-bit float', [{ expansion: 1.2 }, { expansion: 3 }, { expansion: 5 }, { expansion: -1.2 }, { expansion: -5 }, { expansion: 15, still: true }], (t, { still = false, ...settings }) => {
+    const { GROWN_MOST, PHOTON_SPHERE, grownHorizon, turnaroundLift } = m.units
+    const { model, geodesic, h } = kottlerFall(settings, still ? (grownHorizon(GROWN_MOST) + PHOTON_SPHERE + turnaroundLift(GROWN_MOST)) / 2 : 2, still)
+    t.near(`${JSON.stringify(settings)}${still ? ', let go at rest' : ''} (H r_s / c ${h.toFixed(4)}): the frame the step's model makes it anew in, against the geodesic's far time in frames, ${geodesic.toFixed(2)}`, model, Math.ceil(geodesic), 1)
   })
 
   // E40: a body of the flight on the circle `r` Schwarzschild radii from the default hole at `settings`, in the

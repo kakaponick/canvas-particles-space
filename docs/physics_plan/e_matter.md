@@ -220,7 +220,7 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
 
 - **Now.** Black Hole Size is the shadow's radius and r_s that over `SHADOW_RADII`, light's critical impact
   parameter round Schwarzschild's hole, whatever Expansion; so the growth H r_s / c grows without end with
-  Expansion times Size and is held at `GROWN_MOST` (0.375, Expansion times Size 117), short of Nariai's 0.385.
+  Expansion times Size and is held at `GROWN_MOST` (0.3843, Expansion times Size 119.8), short of Nariai's 0.3849.
 - **Law.** In Kottler's metric light keeps Schwarzschild's orbit equation with 1 / b^2 + (H / c)^2 for 1 / b^2
   (Islam 1983): the photon sphere stays at 1.5 r_s and the critical impact parameter is (3 sqrt(3) / 2) r_s /
   sqrt(1 - 27 (H r_s / c)^2 / 4), endless at Nariai's growth. A camera at rest D from the hole sees the shadow's
@@ -234,26 +234,6 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
   lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
   the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
 
-
-### E44. A still hole's well holds up to Nariai's growth
-
-Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/flight.md`, "Growth is held to
-`GROWN_MOST`".
-
-- **Now.** A hole's growth H r_s / c is held at `GROWN_MOST`, 0.375 (Expansion times Size 117); past it a hole
-  keeps the well, horizon and capture it has there. Its reason was the step's precision while its pieces were a
-  tenth of the room between the horizon and the sphere a horizon takes at, which closes as the square of what is
-  left toward Nariai's 2 / (3 sqrt(3)), 0.3849: 9.2e-5 r_s at 0.375. Since E35 a still hole's far clock is taken
-  in the tortoise radius and no piece asks that room; what holds the number now is a float's precision of a place
-  at the hole's depth, that room some 40 of its steps round the default hole.
-- **Law.** Kottler's metric holds a still hole up to Nariai's growth, where its horizon meets the growth's own at
-  the photon sphere.
-- **Target.** `GROWN_MOST` raised toward 0.3849 as far as the card's float of a place keeps the room between the
-  horizon and the capture sphere to a share of itself, the bound written over it with the share; or a place
-  counted from the hole where that room is smaller than a float's step `[inferred]`.
-- **Done when.** E32's laws ("In a growing space a still hole takes a body where its climb out of the well has left
-  its light under half a level", "No body stands above a horizon in a space that grows or shrinks") and E35's
-  falls hold at the new most; the mirror row `holeWell` holds there on the card.
 
 ### E49. Near a moving hole a body keeps its clock's root from one frame to the next
 
@@ -316,3 +296,30 @@ Sources: E53 (12.12.2026): `pairWhirled`'s `fresh` and `pairStillMomentum` (`ste
 - **Done when.** E53's law (`scripts/laws/birth.mjs`, "keeps its momentum as the pair sets off") holds round a pair where the main hole
   spins at 0.5 and where both spin at 0.9, at nature's knobs: no state the still past leaves within 1.1 r_s is taken by the root as the
   pair sets off, and each one's dt / dtau at its first round is the moving space's for its momentum.
+
+
+### E56. Space's carry hands a body into a still hole's static frame at nature's flow
+
+Sources: E44 (12.12.2026): `handOver` in `step_expansion.ts` and its twin in `base_speed.ts`; `shellPace`;
+`docs/scene/flight.md`, "Each number is in its frame" and "Near a hole space carries a place as fast as light moves".
+
+- **Now.** A body of the flight space carries across a lone still hole's turnaround radius R_t is handed into the
+  hole's static frame with its move by the scene's clock kept, the carry there H R_t by the far clock. In that frame
+  light moves along the radius by the far clock at the well times the root of g_tt's top (`wellTop`), 0.486 c at
+  Expansion 10 round the default hole (H r_s / c 0.2568) against a carry of 0.504 c, so from growth 0.25 (R_t 2 r_s,
+  Expansion 9.7) the move asked has no speed and Far Clock 1 holds it at 0.9999 of light's (`most`). Handed over with
+  no speed of its own at 0.999 R_t, a body leaves at a speed by its own clock against one at rest there, gamma v, of
+  0.666, 1.245, 22.3, 104, 436 and 1787 at growth 0.128, 0.2, 0.25, 0.2568, 0.375 and 0.3843 (Expansion 5 to the most),
+  where at Far Clock 0 it takes 0.554, 0.780, 0.999, 1.036, 4.36 and 17.9 (handOver of `base_speed.ts`, on the
+  processor).
+- **Law.** Kottler's metric in a growing space's own coordinates is McVittie's at a steady H: its comoving observer R
+  from the hole moves against one at rest there at v = H R / sqrt(1 - r_s / R), under light's everywhere between the
+  two horizons; gamma v there is 0.554, 0.780, 0.999, 1.036, 4.36 and 17.9 at the six growths above, which Far Clock 0
+  takes at R_t to four digits and Far Clock 1 does not at any.
+- **Target.** The hand-over at Far Clock 1 takes the flow's own speed against one at rest at R_t, its move by the far
+  clock that speed's, and what space carries within reach of a hole (`shellPace`) is that flow by the far clock,
+  dR / dT_0 = H R g_tt / sqrt((1 - r_s / R) g_0) `[inferred]`, measured on the step's model against McVittie's
+  comoving path first.
+- **Done when.** A law: on the step's model a body of the flight carried across the turnaround radius of the default
+  hole at Expansion 5, 10 and 15 (held to `GROWN_MOST`) is handed over at Far Clock 0 and 1 within 1% of McVittie's
+  flow's gamma v there; E32's and E35's laws hold.

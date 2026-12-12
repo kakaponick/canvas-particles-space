@@ -2059,10 +2059,11 @@ export function mirrorRows (m) {
       ],
       // Inside the horizon, at it and the sphere a horizon takes at, near and past the turnaround radius and far
       // out, at no growth, Expansion 1.2 and 10 round the default hole, and the most
-      inputs: [0, 0.0308, 0.2568, 0.375].flatMap(growth => [0.5, 1, growth > 0 ? grownHorizon(growth) : 1, growth > 0 ? grownCapture(growth) : 1.001, 1.2, 1.5, 1.9, 1.96, 2, 3, 8, 8.1, 30]
+      inputs: [0, 0.0308, 0.2568, m.units.GROWN_MOST].flatMap(growth => [0.5, 1, growth > 0 ? grownHorizon(growth) : 1, growth > 0 ? grownCapture(growth) : 1.001, 1.2, 1.5, 1.9, 1.96, 2, 3, 8, 8.1, 30]
         .map(r => ({ r, lift: turnaroundLift(growth) }))),
       // A share between 0 and 1: a float's last digits of r over the turnaround radius, which near the horizon at the
-      // most growth the well's slope, eleven times its value a Schwarzschild radius, carries to the sixth digit
+      // most growth the well's slope, 42 times its value a Schwarzschild radius, carries to the sixth digit (3.4e-6 on the
+      // model of the card, E44)
       tolerance: 0.000005
     },
     {
@@ -2082,7 +2083,7 @@ export function mirrorRows (m) {
       // Inside the turnaround radius and just past it, outside the sphere the hole takes at, at Expansion 1.2 and 10
       // round the default hole and the most growth, at rest, along the radius and across it, space carrying out and in, each way, by a body's own clock,
       // half the far one's and the far one's
-      inputs: [0.0308, 0.2568, 0.375].flatMap(growth => each({
+      inputs: [0.0308, 0.2568, m.units.GROWN_MOST].flatMap(growth => each({
         place: [[1.6, 0.4, -0.3], [0, 0.98, 0.98], [0.3, -0.2, 1]],
         u: [[0, 0, 0], [0.15, -0.05, 0.1], [-0.2, 0.25, 0]],
         carry: [0.04, -0.04],

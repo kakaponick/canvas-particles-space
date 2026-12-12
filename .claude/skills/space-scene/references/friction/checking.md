@@ -174,11 +174,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   50 c with its distance from both holes. It found the bodies at 1.12 r_s of the second hole in two minutes,
   where the card's `measure()` waited 20 minutes for its turn. E47 (2026-12-12) wrote the same throwaway again to
   read far-end births' cycles on the model against `streamCarry` at fines 1, 4 and 16 over twenty scenes, each
-  run a second where `laws.mjs` spent 110 s entering its subjects on a busy machine.
+  run a second where `laws.mjs` spent 110 s entering its subjects on a busy machine. E44 (2026-12-12) wrote it a
+  third time, as a waiting law in `scripts/laws/birth.mjs` run by its words: a body let go at rest round the hole at
+  seven growths up to Nariai's, at Size 1, 8 and 102, its place rounded to a 32-bit float each frame as the card's
+  record keeps it; each of five runs spent 60 to 175 s entering the subjects for 0.1 s of laws.
 - Missing: `node scripts/lab.mjs model --set '<json>' [--frames] [--fine]`, the step's model on a scene's first
   particles frame by frame, printing the fastest each `--every` steps and each body that passes a speed, with its
   distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's; and
-  `--cycles <births>`, far-end births' cycles beside the main thread's carry (`streamCarry`) at the same fine.
+  `--cycles <births>`, far-end births' cycles beside the main thread's carry (`streamCarry`) at the same fine;
+  and `--float`, the record's place rounded to a 32-bit float between frames, as the card keeps it.
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
 
 ### The step's model of the sheet stood behind the step's text (2026-12-11)

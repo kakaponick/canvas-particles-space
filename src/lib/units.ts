@@ -111,17 +111,30 @@ export function leastRoom (spin: number) {
 // At H r_s / c = 2 / (3 sqrt(3)) (Nariai's) the horizon meets the growth's own at the photon sphere and past it no
 // place is at rest. A spinning hole's (Kerr and de Sitter's) waits (E38 of docs/physics_plan.md).
 
-// The most growth a hole's well is worked out at, H r_s / c: past it a hole keeps the well it has here. Precision
-// holds the number: toward Nariai's 2 / (3 sqrt(3)) (0.3849) the room between the horizon and the sphere a horizon
-// takes a body at (grownCapture) closes as the square of what is left, 9.2e-5 r_s here, a tenth of the room round a
-// still hole at no growth: 0.0048 scene units round the default hole, some 40 of the steps a float keeps of a place
-// at the hole's depth (since E35 the step's pieces ask no room of it). Here the horizon stands at 4/3 r_s,
-// Expansion times Size 117 where Nariai's is 120. What it leaves out: past it, where nature holds no hole at all
-// (no place round it is at rest and every body is either carried away or falls), a hole that keeps its last
-// well, horizon and capture; nature's law would ask the step a law of its own for that space, Kantowski and
-// Sachs's. Taken by E32 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
-// recommended), 11.12.2026
-export const GROWN_MOST = 0.375
+// The most growth a hole's well is worked out at, H r_s / c: past it a hole keeps the well it has here. Kottler's
+// metric holds a still hole up to Nariai's 2 / (3 sqrt(3)), 0.38490; precision holds the number short of it. Toward
+// Nariai's the room between the horizon and the sphere a horizon takes a body at (grownCapture) closes as the square
+// root of what is left: 9.2e-5 r_s at 0.375, 2.37e-5 here, 9.8e-6 at 0.3848, 0 at Nariai's. Here the step a float
+// keeps of a place at the hole's depth (1500 scene units, 1.22e-4 of them, 2.35e-6 r_s round the default hole) is
+// a tenth of that room: a place read to a tenth of the room reads the climb out of the well there to a tenth of
+// LEAST_CLIMB, the tenth more climb at which a body lit white shows at over half a level (laws/birth.mjs, "In a
+// growing space a still hole takes a body"). The share is the default hole's: round a hole of Size 1 the room is
+// 1.3 of a place's steps, round one of 102, 129. The well's own arithmetic loses less: a float's last digit of r
+// over the turnaround radius, carried by the well's slope there (42 a Schwarzschild radius), keeps the well at
+// the sphere to 0.6% of LEAST_CLIMB. Since E35 the step's pieces ask no room of it, and a float's place stalls no
+// fall: on the step's model a body let go at rest in the hole's static frame, its place rounded to a float each
+// frame, is taken here in 11 frames round the default hole, 2 round a hole of Size 1 and 138 round one of 102
+// (laws/birth.mjs, "No body stands above a horizon"), and in 11, 2 and 137 with this number raised to 0.38489 for a
+// trial, where the room is 1.3 of a place's steps round the default hole. Here the horizon stands at 1.4536 r_s,
+// the turnaround radius at 1.5016, Expansion times Size 119.8 where Nariai's is 120.0.
+// What it leaves out: past it, a hole that keeps this well, horizon and capture: from here to Nariai's (Expansion
+// times Size 119.8 to 120.0) where nature's hole would still be Kottler's, a place's float would not keep the room
+// to a tenth of itself, and nature's law would ask a place counted from the hole, every reader of the record's place
+// with it; past Nariai's, where nature holds no hole at all (no place round it is at rest and every body is either
+// carried away or falls), it would ask the step a law of its own for that space, Kantowski and Sachs's. Taken by
+// E32 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended), 11.12.2026;
+// raised from 0.375 by E44 on the same word, 12.12.2026
+export const GROWN_MOST = 0.3843
 
 // A hole's growth, H r_s / c, held to GROWN_MOST (growthOf): space growing (or shrinking: the metric holds H^2) at `perSecond`
 // of its size a second round a hole whose Schwarzschild radius light crosses in `crossing` seconds. 0 at no growth
