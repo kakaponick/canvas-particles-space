@@ -20,17 +20,23 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   }
 
   // That pace "from" a hole whose shadow is "shadow" across, its well's "lift" (holeWell): 1 - r_s / r with no
-  // growth, 0 at the horizon and inside it, 1 past the turnaround radius. Within that radius space is McVittie's flow
-  // at a steady H, whose comoving observer moves out at dR / dtau = H R by its own clock (E56): by the far clock that
-  // is H R times its clock's pace, F / sqrt(F + (H R / c)^2 / g_0), F the well and g_0 the top of g_tt, the speed of
+  // growth, 0 at the horizon and inside it. In a growing space it is McVittie's flow at a steady H, whose comoving
+  // observer moves out at dR / dtau = H R by its own clock: by the far clock H R times its clock's pace. Within the
+  // turnaround radius R_t (E56) F / sqrt(F + (H R / c)^2 / g_0), F the well and g_0 the top of g_tt, the speed of
   // light along the radius there, F sqrt(g_0), times its speed against one at rest, H R / sqrt(1 - r_s / R), under 1
-  // between the two horizons. (H r_s / c)^2 is 1 / (2 R_t^3), R_t the turnaround radius in r_s, and g_0 lift / R_t
+  // between the two horizons. Past it (E60) the far clock is the free fall that leaves R_t at rest, which far out is
+  // de Sitter's cosmic time: (2 sqrt(lift R_t s^2) + (x - 1) sqrt(x (x + 2))) / (2 lift + x^2), x = R / R_t and s^2 =
+  // 1 - r_s / R, which meets the pace within at R_t and nears 1 far out (shellPace of units.ts, its twin, says why).
+  // (H r_s / c)^2 is 1 / (2 R_t^3), R_t in r_s, and g_0 lift / R_t
   float shellPace (vec3 from, float shadow, float lift) {
     float dist = length(from);
     float well = wellOf(dist, shadow, lift);
     float turn = PHOTON_SPHERE + lift;
     float r = SHADOW_RADII * dist / shadow;
-    return lift > 0.0 && r < turn ? well / sqrt(max(well + r * r / (2.0 * turn * turn * lift), 0.000001)) : well;
+    float x = r / turn;
+    if (lift <= 0.0) return well;
+    if (x < 1.0) return well * sqrt(lift) * inversesqrt(max(well * lift + 0.5 * x * x, 0.000001));
+    return (2.0 * sqrt(lift * turn * (r - 1.0)) * inversesqrt(r) + (x - 1.0) * sqrt(x * (x + 2.0))) / (2.0 * lift + x * x);
   }
 
   // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
@@ -106,7 +112,9 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // growing as space shrinks, e^(|H| t), and seen from the middle its light reddens without end, as at a hole's
   // horizon, and nothing brings it back (E56). The step's frame stands such a body a little past the radius, where
   // the carry over the frame matches light's move, 1.025 of it in a 60 Hz frame and 1.16 in the newborn's past's at
-  // Expansion -3: there the horizon takes it, a body the frame brought no nearer the middle. What is carried in
+  // Expansion -3, McVittie's flow (shellPace) putting it 1.0127 of the radius out round the default hole there (where
+  // g_tt is 0, nature's, waits for a body's own frame past the turnaround radius: E61 of docs/physics_plan.md): there
+  // the horizon takes it, a body the frame brought no nearer the middle. What is carried in
   // past the radius, at rest in the carry or moving out slower than it, comes nearer and is the field's. Below Far
   // Clock 1 a body has no top speed: it outruns the carry and leaves out of the side (expand)
   bool leftSpace (vec3 at, vec3 hole, vec3 kept, bool hasHole) {

@@ -797,7 +797,7 @@ export function mirrorRows (m) {
     { spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), spotHeat: 81 }
   ].flatMap(spot => fromPole.flatMap(c => (c > 0 ? [c, -c] : [c]).map(signed => ({ c: signed, chi, twist, ...spot }))))))
   const kerr = m.kerr_orbit
-  const { grownCapture, grownHorizon, holeWell, horizonRadius, leastCapture, leastRoom, turnaroundLift } = m.units
+  const { grownCapture, grownHorizon, holeWell, horizonRadius, leastCapture, leastRoom, shellPace, turnaroundLift } = m.units
   // Bodies round a spinning hole for Kerr's rows: places from near the pole of the fastest spin's horizon out to
   // twenty r_s, moving every way, about the scene's z and a tilted axis, at half the fastest spin and the
   // fastest; each with its constants as kerrHeld gives them, which kerrPull, kerrTurn and kerrClock are handed
@@ -2096,6 +2096,23 @@ export function mirrorRows (m) {
       // A share between 0 and 1: a float's last digits of r over the turnaround radius, which near the horizon at the
       // most growth the well's slope, 42 times its value a Schwarzschild radius, carries to the sixth digit (3.4e-6 on the
       // model of the card, E44)
+      tolerance: 0.000005
+    },
+    {
+      name: 'shellPace',
+      law: 'the pace a growing space carries a place at by the far clock round a lone still hole, McVittie\'s comoving observer\'s clock against it: within the turnaround radius by Kottler\'s time counted there, past it by the clock of the free fall that leaves it at rest, the well at no growth',
+      sides: [
+        glsl('step', 'shellPace', { gives: ['shellPace(vec3(0.0, 0.0, r), SHADOW_RADII, lift)'] }),
+        ts('units.ts', 'shellPace', ({ r, lift }) => [shellPace(r, lift)])
+      ],
+      // Near the horizon, within the turnaround radius, at it and just past it, past the growth's own horizon and far
+      // out, at no growth, Expansion 1.2 and 10 round the default hole, and the most
+      inputs: [0, 0.0308, 0.2568, m.units.GROWN_MOST].flatMap(growth => {
+        const turn = m.units.PHOTON_SPHERE + turnaroundLift(growth)
+        return [growth > 0 ? grownCapture(growth) : 1.001, 1.2, 0.5 * turn + 0.75, 0.999 * turn, turn, 1.001 * turn, 1.5 * turn, 3 * turn, 30]
+          .map(r => ({ r, lift: turnaroundLift(growth) }))
+      }),
+      // A share between 0 and 1, held as the well's (holeWell): a float's last digits of r over the turnaround radius
       tolerance: 0.000005
     },
     {

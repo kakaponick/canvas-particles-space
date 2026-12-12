@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A package's clock that ended inside its own check, and a law's reference with the hole left out (2026-12-12)
+- Wanted / got: E60, McVittie's flow past a still hole's turnaround radius by the far clock its Target named,
+  Kottler's static time `[inferred]`; its Done when asks 3 R_t at Expansion 10 and 15, past the growth's own horizon
+  (1.65 and 1.03 R_t), where no clock stands at rest and g_tt is below 0. And E56's law of a shrinking space's dip
+  read de Sitter's geodesic, the hole left out, and held the step at 1.07%, where Kottler's geodesic, the hole in,
+  stood 5.4% off it; E60's carry moved it to 2.15% of de Sitter's and broke the law.
+- Missing: a check of a package's `[inferred]` stand-in over the range its own Done when asks, before the package
+  is entered, and a law's reference written with every body of the scene it runs in.
+- Where: `docs/physics_plan.md`, "A new package" (the habit), the waiting law under E61 in `scripts/laws/birth.mjs`.
+
 ### A number added to the pair's clock, laid by hand four times (2026-12-12)
 - Wanted / got: E42, the closing's top speed and the gap the horizons meet at in the pair's clock; the clock is laid
   from a pair by hand in four places, and each needed the two numbers and the merger's moment written again.

@@ -164,6 +164,28 @@ export function holeWell (r: number, lift: number) {
   return Math.max(1 - (1 - x) * (1 - x) * (x + 2) / (2 * x * lift), 0)
 }
 
+/**
+ * The pace a growing space carries a place at by the far clock, `r` Schwarzschild radii from a lone still hole whose
+ * turnaround radius R stands `lift` past the photon sphere, over H r: McVittie's flow at a steady H, whose comoving
+ * observer moves from the hole at dR / dtau = H R by its own clock, so the pace is that clock's against the far one.
+ * Within R the far clock is Kottler's static time counted at R (E56): F / sqrt(F + (H r / c)^2 / g_0), F the well
+ * (holeWell) and g_0 = lift / R the top of g_tt. Past R no clock stands at rest beyond the growth's own horizon, where
+ * g_tt is 0 (1.65 R at Expansion 10 round the default hole), and the far clock is the one that leaves R at rest, a
+ * free fall of energy E = sqrt(g_0) (E60): it ticks with Kottler's time counted at R wherever a clock could stand,
+ * and far out it is de Sitter's cosmic time, along which space carries a place at H r. Against it the comoving clock
+ * runs at (E s + H r sqrt(E^2 - g_tt)) / (E^2 + (H r)^2), s = sqrt(1 - r_s / r): with x = r / R, (2 sqrt(lift R s^2)
+ * + (x - 1) sqrt(x (x + 2))) / (2 lift + x^2), which meets the pace within at R, sqrt(g_0) / s there, and nears 1 far
+ * out. 0 at and inside the horizon, the well at no growth. The step's shellPace is its twin.
+ */
+export function shellPace (r: number, lift: number) {
+  const well = holeWell(r, lift)
+  if (lift <= 0) return well
+  const turn = PHOTON_SPHERE + lift
+  const x = r / turn
+  if (x < 1) return well / Math.sqrt(Math.max(well + x * x / (2 * lift), 1e-6))
+  return (2 * Math.sqrt(lift * turn * (1 - 1 / r)) + (x - 1) * Math.sqrt(x * (x + 2))) / (2 * lift + x * x)
+}
+
 // The radius inside the turnaround radius where a hole's well, of growth `growth`, is `well`, in Schwarzschild
 // radii: g_tt rises from the horizon to the turnaround radius, so halving the span finds it to a double's last digit
 function wellAt (growth: number, well: number) {

@@ -271,14 +271,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // wellOf, pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across, its well's
   // `lift` (holeWell of units.ts, 1 - r_s / r at no growth)
   const wellOf = (dist, shadow, lift) => lift > 0 ? m.units.holeWell(SHADOW_RADII * Math.max(dist, 1e-6) / shadow, lift) : Math.max(1 - shadow / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
-  // shellPace of step_expansion.ts: within a lone still hole's turnaround radius the pace of McVittie's comoving
-  // observer's clock, moving out at H R by its own (E56), the well elsewhere
-  const shellPace = (dist, shadow, lift) => {
-    const well = wellOf(dist, shadow, lift)
-    const turn = m.units.PHOTON_SPHERE + lift
-    const r = SHADOW_RADII * dist / shadow
-    return lift > 0 && r < turn ? well / Math.sqrt(well + r * r / (2 * turn * turn * lift)) : well
-  }
+  // shellPace of step_expansion.ts (shellPace of units.ts, its twin): McVittie's comoving observer's clock, moving
+  // out at H R by its own (E56, E60), against the far clock round a lone still hole in a growing space; the well
+  // elsewhere
+  const shellPace = (dist, shadow, lift) => lift > 0 ? m.units.shellPace(SHADOW_RADII * Math.max(dist, 1e-6) / shadow, lift) : wellOf(dist, shadow, lift)
   const pullAt = (dist, shadow) => {
     const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
     // At Pull Falloff 2 the power is 1, and x to the power 1 is x itself, bit for bit (Math.pow's own rule)

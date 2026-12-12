@@ -33,7 +33,7 @@ is the next free on master: several agents write packages at once, so name it af
 list`), where a package not yet landed may hold the next number, and look again after the rebase. An operator's decision on a package
 is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md). A stand-in its Target
 takes (one state standing for another, a closed form for a solve) is marked `[inferred]` until a number says
-what it leaves out, so whoever takes the package measures it before building on it (step 3). What nature's law
+what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t), and a law's reference keeps every body of the scene the law runs in. What nature's law
 would cost is read off what the law needs, not off its data's file: of NRSur7dq4's 17.5 MB the last 100 M of its
 dynamics are 0.27 (E27).
 
@@ -64,7 +64,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E57 | A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds | | `scene.ts`, `companion.ts` |
 | E58 | Every law that runs a past round a pair on the step's model holds the pair still | | `scripts/laws/birth.mjs`, `scripts/laws/step_model.mjs` |
 | E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
-| E60 | Past a still hole's turnaround radius space carries a place at McVittie's flow | | `step_expansion.ts`, `units.ts` |
+| E61 | Past a still hole's turnaround radius a body keeps its speed in McVittie's comoving frame | | `step_laws.ts`, `step_space_clock.ts`, `step_light.ts`, `step_expansion.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

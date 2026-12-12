@@ -298,24 +298,6 @@ Sources: E56 (12.12.2026): `expanded`, `shellPace` and `handOver` in `step_expan
   hole's turnaround radius space carries a place at McVittie's flow…") hold within 0.01% at Expansion 15 and 128,
   E32's and E35's laws hold.
 
-### E60. Past a still hole's turnaround radius space carries a place at McVittie's flow
-
-Sources: E56 (12.12.2026): `shellPace` and `expanded` in `step_expansion.ts`, `holeWell` in `units.ts`;
-`docs/scene/flight.md`, "Each number is in its frame".
-
-- **Now.** Within a lone still hole's turnaround radius R_t space carries a place at McVittie's flow by the far
-  clock (`shellPace`, E56); past it at flat space's H R, the well 1 there. Across R_t the carry by the far clock
-  jumps against McVittie's: 3.6% at Expansion 1.2 round the default hole, 30% at 10 and 94% at the most.
-- **Law.** McVittie's metric at a steady H holds at every R round the hole: its comoving observer moves at H R by
-  its own clock and against one at rest at v = H R / sqrt(1 - r_s / R), and g_tt goes on falling past R_t to the
-  growth's own horizon.
-- **Target.** Past R_t too the carry is McVittie's flow by the far clock, dR / dT_0 = H R g_tt / sqrt((1 - r_s / R)
-  g_0), the well past R_t Kottler's g_tt over its top rather than 1 `[inferred]`, Far Redshift's stretch read
-  against it and a shrinking space's horizon where g_tt is 0 (`leftSpace` takes c / |H|); measured first on the
-  step's model against McVittie's comoving path out to a few R_t.
-- **Done when.** A law: on the step's model a body at rest in the carry at 1.001, 1.5 and 3 R_t of the default hole
-  at Expansion 1.2, 10 and 15 moves at McVittie's flow by the far clock within 1%; E32's, E35's and E56's laws hold.
-
 ### E57. A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds
 
 Sources: E53 and E54 (12.12.2026): the holes' speeds in `advance` (`scene.ts`, "How fast each hole moves", `holeMotion`),
@@ -351,3 +333,34 @@ change as the frame began".
   the frames after with the frame's own numbers; each law's numbers before and after in the commit.
 - **Done when.** No `stepModel` call that runs a past round a pair lacks `past` (the friction entry its Sources name deleted), and those
   laws hold.
+
+### E61. Past a still hole's turnaround radius a body keeps its speed in McVittie's comoving frame
+
+Sources: E60 (12.12.2026): `shellPace` in `step_expansion.ts` and `units.ts`, `ownClock` and `energySq` of `step_laws.ts`,
+`climbed` of `step_light.ts`, `leftSpace` in `step_expansion.ts`; `docs/scene/flight.md`, "Each number is in its frame".
+
+- **Now.** Past a lone still hole's turnaround radius R_t space carries a place at McVittie's flow by the far clock,
+  the free fall that leaves R_t at rest (E60), and a body keeps its speed beside the carry, but its clock and the
+  lengths it moves along are flat space's: the well 1 there (`holeWell`). The comoving observer's clock runs at the
+  carry's pace against the far one, sqrt(g_0) / s at R_t, 0.964, 0.694 and 0.056 at Expansion 1.2, 10 and the most
+  round the default hole, 0.994, 0.955 and 0.870 at 3 R_t: a body at rest in the carry has the comoving clock within
+  R_t (E56) and the far one past it, a jump of its clock and of its light's climb across R_t as large as the carry's
+  was. While space shrinks a body moving out against the carry stands where the carry outruns light, 1.0127 c / |H|
+  at Expansion -3 and 1.087 at -10, where nature's horizon round the hole stands where g_tt is 0, 0.959 and 0.832 of
+  c / |H| `[inferred: a body's own frame past R_t carrying it at light's speed there by the far clock]`. One moving
+  out at gamma v 0.5 from 1.01 c / |H| turns at 0.807 and 0.795 of it at Expansion -3 and -1, where Kottler's geodesic
+  turns at 0.758 and 0.780 (6.5% and 1.9% off; before E60 0.7985 and 0.7929, the law reading de Sitter's 0.790, the
+  hole left out) `[inferred: the body's clock and lengths past R_t]`.
+- **Law.** McVittie's comoving observer, at rest in the carry, keeps its own clock and lengths: its clock runs at
+  the carry's pace against the far one, its radial lengths are 1 / s of the scene's (s = sqrt(1 - r_s / R), the
+  areal radius against its own), and a body's clock beside it is boosted by the far clock's observer's speed against
+  it, sqrt(1 - pace^2) inward.
+- **Target.** Past R_t a body's clock (`ownClock`) is the carry's pace over its Lorentz factor against the far clock's
+  free fall, (gamma + u_r sqrt(1 - pace^2)), u along the comoving frame's lengths; its light climbs out of that clock
+  (`climbed`); nothing past R_t is bound (`boundTo`), as now; a shrinking space's horizon (`leftSpace`) stands where
+  g_tt is 0 round the hole. Measured first on the step's model against McVittie's comoving frame out to a few R_t.
+- **Done when.** A law: on the step's model a body at rest in the carry and one moving out and in at gamma v 0.5
+  beside it, 1e-5 of R_t within and past it, at Expansion 1.2, 10 and 15, keeps its clock within 0.1% across R_t, and
+  at 1.5 and 3 R_t its clock is the comoving frame's within 1%; the waiting law of `scripts/laws/birth.mjs` under
+  E61 ("... comes in as deep as Kottler's geodesic does") holds; E32's, E35's, E56's and E60's laws hold, and "While
+  space shrinks its horizon takes what rides out on it" with the horizon where g_tt is 0.
