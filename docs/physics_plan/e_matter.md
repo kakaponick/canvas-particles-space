@@ -337,20 +337,3 @@ past leaves a field that reads as one four times as old", waiting for this packa
   `docs/past_cost.md`).
 - **Done when.** The law waiting for E47 holds, six seeds added; and the same reading holds at Size 0.1, Size 2
   and Distance 4.
-
-### E46. Each hole's spin precesses at its own rate, and the spins turn each other
-
-Sources: E41 (12.12.2026), `precessPair` and `precessionTurn` in `companion.ts`, `pair_clock.ts`.
-
-- **Now.** Both spins and the orbit turn as one about J at (2 + 1.5 m2 / m1) |J| / r³, simple precession, whose
-  law holds where one hole spins or the two weigh alike: the second's spin, counted (m2 / m1)² of its chi, turns
-  with the main one's. Where both spin and Size is not 1 nature turns each at its own rate: the second's at
-  (2 + 1.5 m1 / m2) L / r³, 1.8 times the scene's at Size 0.5, 4.1 times at 0.2. No yes stands over it (found by E41).
-- **Law.** The precession equations to second post-Newtonian order, orbit-averaged (Kidder 1995, PRD 52 821, eq.
-  2.4; Racine 2008): dS_i / dt = Omega_i x S_i, Omega_1 = ((2 + 1.5 m2 / m1) L + 0.5 (S2 - 3 (S2 . L^) L^)) / r³
-  and the second's likewise, L turned so J moves only as the waves take L down along itself.
-- **Target.** The plane and the two spins stepped as three vectors by that law over the step (a closed-form turn
-  no longer holds: an integrator of a few pieces a step, on the main thread), and the pair's clock carrying the
-  same state from checkpoints as it carries the turn now. Estimated: microseconds a frame, no pass of the card.
-- **Done when.** A law holds the scene's plane and both spins against those equations integrated finely within
-  1e-6 over a minute of Size 0.5 with both holes spinning at Inspiral 300; the laws of E41 hold.

@@ -62,7 +62,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E42 | Two holes become one where their horizons meet, and neither passes light on the way | | `pair_clock.ts`, `companion.ts`, `scene.ts` |
 | E43 | A piece near a moving hole of a pair rides the turn of its boosted space | | `step_space_whirl.ts`, `step_pair_whirl.ts`, `pair_metric.ts` |
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
-| E46 | Each hole's spin precesses at its own rate, and the spins turn each other | | `companion.ts`, `pair_clock.ts`, `scene.ts` |
 | E47 | Under Orbital Force with no flight the past round a second hole leaves the stream's field | | `particle_simulation.ts`, `newborn_swirl.ts`, `field_feedback.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |

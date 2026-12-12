@@ -115,9 +115,9 @@ export interface Pair {
   spinY: number
   spinZ: number
   // How precession has carried the orbit's plane and the holes' spins (precessPair): the turn from the plane
-  // as Orbit Tilt sets it and the spins as the knobs set them, a unit quaternion w, x, y, z of the scene's x, y
-  // and z, and the twist, radians the plane's own directions are turned back about its normal so the plane
-  // is carried without a turn of its own about it (CARRIED)
+  // as Orbit Tilt sets it and the spins as the knobs set them, three unit quaternions of the scene's x, y and z:
+  // the plane's, carried without a turn of its own about its normal, the main hole's spin's and the second's
+  // (CARRIED)
   carried: Float64Array
   // The last step's gap at its start, in Schwarzschild radii of the main hole, and how fast its fourth power
   // fell over it a second (0 without Inspiral): what precessPair integrates its turn over
@@ -129,20 +129,8 @@ export function createPair (): Pair {
   return {
     phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
-    carried: new Float64Array([1, 0, 0, 0, 0]), stepFrom: 0, closing: 0
+    carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0
   }
-}
-
-// The slots of a carried turn: the quaternion's four and the twist
-export const CARRIED = { w: 0, x: 1, y: 2, z: 3, twist: 4, length: 5 } as const
-
-/** Sets a carried turn to none: the plane where its tilt sets it, the spins where the knobs do. */
-export function carryNone (turn: Float64Array, at = 0) {
-  turn[at] = 1
-  turn[at + 1] = 0
-  turn[at + 2] = 0
-  turn[at + 3] = 0
-  turn[at + 4] = 0
 }
 
 /**
@@ -538,7 +526,7 @@ function slanted (cos: number) {
  * along its own axis, `orbitShare` (Merger Spin) times what nature leaves. Its size is theirs with the spins
  * read at their effective angles, held to Thorne's 0.998; it points the way the two add up.
  */
-function hofmannSpin (
+export function hofmannSpin (
   size: number, orbitShare: number, mainX: number, mainY: number, mainZ: number,
   secondX: number, secondY: number, secondZ: number, normalX: number, normalY: number, normalZ: number, out: Float64Array
 ) {
@@ -614,181 +602,53 @@ export function mergeSpins (
   pair.ringLength = STILL.fade / tone.fade
 }
 
-// Simple precession (Apostolatos et al. 1994, PRD 49 6274): spinning holes on an orbit turn its angular momentum L
-// and the spins S about J = L + S at the lowest order of relativity, dL / dt = Omega_p J x L / |J| and dS / dt =
-// Omega_p J x S / |J|, Omega_p = (2 + 1.5 m2 / m1) |J| / r^3 in units of the main hole's mass, with S = S1 + S2 the
-// spins' sum, the second's (m2 / m1)^2 of its chi; and the waves take L down along itself, dJ / dt = dL / dt along
-// L. J keeps its way but for that: it is never laid afresh. Both spins turning as one holds where one hole spins
-// or the two weigh alike; each at its own rate, and the spins' turn of each other, wait for E46 (docs/
-// physics_plan.md, no yes over it: found by E41, 12.12.2026). In the frame the plane and the spins were laid in, the
-// turn's rate is then w = Omega_p J / |J| = P (L m + S) / h^3, m the plane's normal and S the spins as laid, L =
-// lean sqrt(h) and h = max(a, F) the gap held at the Orbit Floor, a^4 = C (t_c - t) by Peters' law. Above the
-// floor, in s = sqrt(a), dt = -8 s^7 ds / C and w dt = k s (lean s m + S) ds with k = -8 P / C, a polynomial: the
-// turn over a piece of s is Magnus's expansion to the fourth order (Blanes, Casas and Ros 2009) with Gauss's two
-// points, Delta / 2 (w1 + w2) + sqrt(3) / 12 Delta^2 w1 x w2, its first term exact; below it w stands still and
-// the turn is exact. The plane is carried as it turns with no turn of its own about its normal (the frame of least
-// rotation, Boyle, Owen and Pfeiffer 2011), so its own directions are turned back about the normal by the twist,
-// the integral of w . m, k s (lean s + S . m) ds, exact at Gauss's two points
+// Precession to the second post-Newtonian order (Kidder 1995, PRD 52 821, eq. 2.4), averaged over an orbit with
+// the quadrupole a black hole's own spin raises (Racine 2008, PRD 78 044021): each hole's spin S_i turns at its own
+// rate, dS_i / dt = Omega_i x S_i, Omega_1 = ((2 + 1.5 m2 / m1) L + 0.5 S2 - 1.5 (S2 . m) m - 1.5 (m2 / m1) (S1 . m) m)
+// / r^3, the second's with the holes swapped, in units of the main hole's mass: the spins turn each other by the
+// middle two terms and each turns about the orbit's axis by its own quadrupole in the last. The orbit's angular
+// momentum L takes what they give, dL / dt = -dS1 / dt - dS2 / dt, so J = L + S1 + S2 keeps its way but for the
+// waves, which take L down along itself; |S1|, |S2| and |L| keep but for the waves, and the effective spin (S1 / m1
+// + S2 / m2) . m keeps (Racine's law; without the quadrupole's terms it drifts 2e-3 in 2e5 M of Size 0.5 at r = 12 M).
+// S1 is the main hole's chi, S2 the second's (m2 / m1)^2 of its chi, L = lean sqrt(h) along the plane's normal m,
+// lean signed the way the pair turns, r^3 = 8 h^3, h = max(a, F) the gap in r_s held at the Orbit Floor, a^4 = C (t_c
+// - t) by Peters' law; a second of the pair's time is 2 Orbit Speed r_s / c of the main hole's M / c, so the rates
+// in radians a second are P / h^3 times the bracket, P = 2 speed perSecond Precession / 8 (PRECESSION.rate).
 //
-// A piece of the turn above the floor turns the plane PRECESSION_PIECE radians at most, its error that turn's fifth
-// power: over 2 rad of the closest pair at Inspiral 1, 64 pieces left the turn 7e-11 off Runge and Kutta's in a
-// million steps. A frame turns Size 0.7 at Distance 8 round Spin 0.9 by 2e-4 rad, one piece
-// (scripts/laws/world.mjs holds the plane stepped so against the law integrated finely)
+// What turns is three unit quaternions (CARRIED), each from where the knobs or the clock lay its vector: the plane's,
+// the main hole's spin's and the second's. The plane is carried with no turn of its own about its normal (the frame
+// of least rotation, Boyle, Owen and Pfeiffer 2011): it turns at m x dm / dt, so the pair's phase is Kepler's in the
+// plane so carried. No closed form holds once the spins turn at two rates: the three are stepped by Runge and
+// Kutta's fourth order, above the floor in the root of the gap s = sqrt(a), where dt = -8 s^7 ds / C and the rates
+// are smooth however fast the gap closes, below it in time; in pieces each turning PRECESSION_PIECE radians at most
+// by the bound PRECESSION_BOUND lays, their error that turn's fifth power
+//
+// A piece above the floor or below it turns a vector PRECESSION_PIECE radians at most: over a minute of Size 0.5
+// from Distance 8 at Inspiral 300, both holes spinning, the scene's frames left the plane and the spins within
+// 1e-6 of Runge and Kutta's in a million steps (scripts/laws/world.mjs)
 const PRECESSION_PIECE = 0.02
-// Gauss's two points on 0 to 1, and the weight of Magnus's second term
-const GAUSS_LOW = 0.5 - Math.sqrt(3) / 6
-const GAUSS_HIGH = 0.5 + Math.sqrt(3) / 6
-const MAGNUS_SECOND = Math.sqrt(3) / 12
 
-// The carried turn at `at` of `turn` followed by the turn of `x`, `y`, `z` radians about that axis, in the frame
-// the turn carries (a turn of the body: R <- R exp(theta))
-function turnBy (turn: Float64Array, at: number, x: number, y: number, z: number) {
-  const angle = Math.sqrt(x * x + y * y + z * z)
-  if (!(angle > 0)) return
-  const half = Math.sin(angle / 2) / angle
-  const bw = Math.cos(angle / 2)
-  const bx = x * half
-  const by = y * half
-  const bz = z * half
-  const aw = turn[at]
-  const ax = turn[at + 1]
-  const ay = turn[at + 2]
-  const az = turn[at + 3]
-  turn[at] = aw * bw - ax * bx - ay * by - az * bz
-  turn[at + 1] = aw * bx + ax * bw + ay * bz - az * by
-  turn[at + 2] = aw * by - ax * bz + ay * bw + az * bx
-  turn[at + 3] = aw * bz + ax * by - ay * bx + az * bw
+// The law precession is carried by: P, the rate's scale (0 while nothing turns); L's lean; the second's mass over
+// the main one's; C, the rate the gap's fourth power falls at (0 without Inspiral); when the two merge, t_c, from
+// the law's moment 0 (Infinity: never); the gap while C is 0; the Orbit Floor F; and the vectors the turns carry,
+// as they stand where the turns are none: the plane's normal m, S1 and S2. A pair's clock holds it in its first
+// numbers (PAIR_CLOCK in pair_clock.ts), precessPair lays its own
+export const PRECESSION = { rate: 0, lean: 1, ratio: 2, closing: 3, merger: 4, gap: 5, floor: 6, normal: 7, first: 10, second: 13, length: 16 } as const
+
+// The slots of a carried turn: three unit quaternions w, x, y, z of the scene's x, y and z, the plane's, the main
+// hole's spin's and the second's
+export const CARRIED = { plane: 0, first: 4, second: 8, length: 12 } as const
+
+/** Sets a carried turn to none: the plane where its tilt sets it, the spins where the knobs do. */
+export function carryNone (turn: Float64Array, at = 0) {
+  for (let k = 0; k < CARRIED.length; k++) turn[at + k] = k % 4 === 0 ? 1 : 0
 }
 
 /**
- * The bound on the turn above the floor from the root of the gap 0 to `s`, |8 P / C| (|lean| s^3 / 3 + |S| s^2 / 2):
- * what PRECESSION_PIECE counts pieces by, and what the pair's clock lays its checkpoints along.
- */
-export const precessionReach = (P: number, lean: number, spins: number, rate: number, s: number) =>
-  Math.abs(8 * P / rate) * (Math.abs(lean) * s * s * s / 3 + spins * s * s / 2)
-
-// The turn over the moments `from` to `to` above the floor (both there), in `pieces` pieces or as many as
-// PRECESSION_PIECE asks; how many it took
-function turnAbove (
-  turn: Float64Array, at: number, P: number, lean: number, mx: number, my: number, mz: number, sx: number, sy: number, sz: number,
-  rate: number, merger: number, from: number, to: number, pieces: number
-) {
-  return precessionAbove(
-    turn, at, P, lean, mx, my, mz, sx, sy, sz, rate, Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - from)))),
-    Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - to)))), pieces
-  )
-}
-
-/**
- * precessionTurn's turn above the floor, from the root of the gap `s0` to `s1` (a^4 = `rate` (t_c - t)), in
- * `pieces` pieces or as many as PRECESSION_PIECE asks; how many it took.
- */
-export function precessionAbove (
-  turn: Float64Array, at: number, P: number, lean: number, mx: number, my: number, mz: number, sx: number, sy: number, sz: number,
-  rate: number, s0: number, s1: number, pieces: number
-) {
-  const k = -8 * P / rate
-  const along = mx * sx + my * sy + mz * sz
-  const spins = Math.sqrt(sx * sx + sy * sy + sz * sz)
-  const n = pieces > 0 ? pieces
-    : Math.max(1, Math.ceil(Math.abs(precessionReach(P, lean, spins, rate, s1) - precessionReach(P, lean, spins, rate, s0)) / PRECESSION_PIECE))
-  const width = (s1 - s0) / n
-  for (let piece = 0; piece < n; piece++) {
-    const sa = s0 + (piece + GAUSS_LOW) * width
-    const sb = s0 + (piece + GAUSS_HIGH) * width
-    const la = k * sa * lean * sa
-    const lb = k * sb * lean * sb
-    const ka = k * sa
-    const kb = k * sb
-    const ax = la * mx + ka * sx
-    const ay = la * my + ka * sy
-    const az = la * mz + ka * sz
-    const bx = lb * mx + kb * sx
-    const by = lb * my + kb * sy
-    const bz = lb * mz + kb * sz
-    const second = MAGNUS_SECOND * width * width
-    turnBy(turn, at,
-      width / 2 * (ax + bx) + second * (ay * bz - az * by),
-      width / 2 * (ay + by) + second * (az * bx - ax * bz),
-      width / 2 * (az + bz) + second * (ax * by - ay * bx))
-    turn[at + 4] += width / 2 * (la + ka * along + lb + kb * along)
-  }
-  return n
-}
-
-/**
- * Carries the turn at `at` of `turn` (CARRIED) on by simple precession over the moments `from` to `to` (either
- * way), in the frame the turn starts from: P the rate's scale, `lean` L's over sqrt(h), (mx, my, mz) the plane's
- * normal and (sx, sy, sz) the spins' sum as that frame lays them; the gap a^4 = `rate` (`merger` - t), or `gap`
- * where `rate` is 0, held at `floor`. Nothing turns past the merger. Above the floor in `pieces` pieces where it is
- * given (the same pieces over a span lay its turn smoothly at any moment of it), else as many as PRECESSION_PIECE
- * asks; how many it took above the floor.
- */
-export function precessionTurn (
-  turn: Float64Array, at: number, P: number, lean: number, mx: number, my: number, mz: number, sx: number, sy: number, sz: number,
-  rate: number, merger: number, gap: number, floor: number, from: number, to: number, pieces = 0
-) {
-  from = Math.min(from, merger)
-  to = Math.min(to, merger)
-  if (P === 0 || to === from) return 0
-  let taken = 0
-  // Where the floor is reached, from which the orbit stands still and so does the turn's rate: the way through it
-  // goes above it first going on, below it first going back
-  const forward = to > from
-  const floorAt = rate > 0 ? merger - floor * floor * floor * floor / rate : -Infinity
-  if (forward && from < floorAt) taken = turnAbove(turn, at, P, lean, mx, my, mz, sx, sy, sz, rate, merger, from, Math.min(to, floorAt), pieces)
-  const stillFrom = forward ? Math.max(from, floorAt) : from
-  const stillTo = forward ? to : Math.max(to, floorAt)
-  if (forward ? stillTo > stillFrom : stillFrom > stillTo) {
-    const held = rate > 0 ? floor : Math.max(gap, floor)
-    const scale = P / (held * held * held)
-    const L = lean * Math.sqrt(held)
-    const span = stillTo - stillFrom
-    turnBy(turn, at, scale * (L * mx + sx) * span, scale * (L * my + sy) * span, scale * (L * mz + sz) * span)
-    turn[at + 4] += scale * (L + mx * sx + my * sy + mz * sz) * span
-  }
-  if (!forward && to < floorAt) taken = turnAbove(turn, at, P, lean, mx, my, mz, sx, sy, sz, rate, merger, Math.min(from, floorAt), to, pieces)
-  const norm = Math.hypot(turn[at], turn[at + 1], turn[at + 2], turn[at + 3])
-  for (let c = 0; c < 4; c++) turn[at + c] /= norm
-  return taken
-}
-
-/**
- * Carries the pair's plane and the holes' spins on by simple precession over a step (precessionTurn's law), from
- * the plane and spins as the knobs lay them: `normal` the way the plane faces as Orbit Tilt sets it, `main` and
- * `second` the holes' spins (a/M) along the scene's x, y and z, the other numbers stepPair's, `share` the
- * Precession knob, times nature's rate. The gap goes as stepPair closed it over the step (`stepFrom` and
- * `closing`), so the turn after a second is the same at any frame rate. Once the two are one (the gap's fourth
- * power spent) there is no orbit left to turn, and what turned stands where the merger left it.
- */
-export function precessPair (
-  pair: Pair, size: number, speed: number, perSecond: number, dt: number, closest: number, share: number,
-  normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
-  secondX: number, secondY: number, secondZ: number
-) {
-  // A pair one at the step's start has no orbit to turn; one that becomes one within it turns until then
-  if (pair.companion <= 0 || perSecond <= 0 || !(pair.stepFrom > 0)) return
-  // In the main hole's G M / c^2 the orbit is twice the gap in its r_s, and L = m1 m2 / M sqrt(M r) the way the
-  // pair turns: lean sqrt(a), a in r_s. Radians per second: stepPair's rate of the pair's time takes a
-  // Schwarzschild radius over c, twice that unit, and r^3 = 8 a^3
-  const turn = pair.omega < 0 ? -1 : 1
-  const lean = turn * size * Math.sqrt(2 / (1 + size))
-  const P = (2 + 1.5 * size) * 2 * speed * perSecond * share / 8
-  const secondShare = size * size
-  const from = pair.stepFrom
-  const closing = pair.closing
-  const merger = closing > 0 ? from * from * from * from / closing : Infinity
-  precessionTurn(
-    pair.carried, 0, P, lean, normalX, normalY, normalZ, mainX + secondX * secondShare, mainY + secondY * secondShare,
-    mainZ + secondZ * secondShare, closing, merger, from, (1 + size) * closest * SHADOW_RADII, 0, dt
-  )
-}
-
-/**
- * The direction `x`, `y`, `z` carried by the turn at `at` of `turn` (CARRIED's quaternion), into `out` at
+ * The direction `x`, `y`, `z` carried by the quaternion at `at` of `turn` (one of CARRIED's three), into `out` at
  * `offset`.
  */
-export function carry (turn: Float64Array, at: number, x: number, y: number, z: number, out: Float64Array, offset: number) {
+export function carry (turn: ArrayLike<number>, at: number, x: number, y: number, z: number, out: Float64Array | number[], offset: number) {
   const w = turn[at]
   const qx = turn[at + 1]
   const qy = turn[at + 2]
@@ -800,4 +660,236 @@ export function carry (turn: Float64Array, at: number, x: number, y: number, z: 
   out[offset] = x + 2 * (qy * cz - qz * cy)
   out[offset + 1] = y + 2 * (qz * cx - qx * cz)
   out[offset + 2] = z + 2 * (qx * cy - qy * cx)
+}
+
+// The vectors a turn carries and how fast each turns, scratch: m, S1, S2, then Omega_1, Omega_2 and the plane's turn
+const held = new Float64Array(18)
+const HM = 0
+const H1 = 3
+const H2 = 6
+const W1 = 9
+const W2 = 12
+const WP = 15
+
+/**
+ * The vectors a law (`law` from `lawAt`, PRECESSION) carries by the turn at `at` of `turn`, at the gap `h`: m, S1 and
+ * S2, and how fast each turns, Omega_1, Omega_2 and the plane's m x dm / dt, radians a unit of the law's time, into
+ * `out` (18: the three vectors, then the three turns).
+ */
+export function precessionAt (law: ArrayLike<number>, lawAt: number, turn: ArrayLike<number>, at: number, h: number, out: Float64Array) {
+  const P = PRECESSION
+  carry(turn, at + CARRIED.plane, law[lawAt + P.normal], law[lawAt + P.normal + 1], law[lawAt + P.normal + 2], out, HM)
+  carry(turn, at + CARRIED.first, law[lawAt + P.first], law[lawAt + P.first + 1], law[lawAt + P.first + 2], out, H1)
+  carry(turn, at + CARRIED.second, law[lawAt + P.second], law[lawAt + P.second + 1], law[lawAt + P.second + 2], out, H2)
+  const q = law[lawAt + P.ratio]
+  const g = law[lawAt + P.rate] / (h * h * h)
+  const L = law[lawAt + P.lean] * Math.sqrt(h)
+  const c1 = (2 + 1.5 * q) * L
+  const c2 = (2 + 1.5 / q) * L
+  const along1 = out[HM] * out[H1] + out[HM + 1] * out[H1 + 1] + out[HM + 2] * out[H1 + 2]
+  const along2 = out[HM] * out[H2] + out[HM + 1] * out[H2 + 1] + out[HM + 2] * out[H2 + 2]
+  const k1 = c1 - 1.5 * along2 - 1.5 * q * along1
+  const k2 = c2 - 1.5 * along1 - 1.5 / q * along2
+  for (let c = 0; c < 3; c++) {
+    out[W1 + c] = g * (k1 * out[HM + c] + 0.5 * out[H2 + c])
+    out[W2 + c] = g * (k2 * out[HM + c] + 0.5 * out[H1 + c])
+  }
+  // dm / dt = -(Omega_1 x S1 + Omega_2 x S2) / L, and the plane's turn m x dm / dt
+  const dx = -(out[W1 + 1] * out[H1 + 2] - out[W1 + 2] * out[H1 + 1] + out[W2 + 1] * out[H2 + 2] - out[W2 + 2] * out[H2 + 1]) / L
+  const dy = -(out[W1 + 2] * out[H1] - out[W1] * out[H1 + 2] + out[W2 + 2] * out[H2] - out[W2] * out[H2 + 2]) / L
+  const dz = -(out[W1] * out[H1 + 1] - out[W1 + 1] * out[H1] + out[W2] * out[H2 + 1] - out[W2 + 1] * out[H2]) / L
+  out[WP] = out[HM + 1] * dz - out[HM + 2] * dy
+  out[WP + 1] = out[HM + 2] * dx - out[HM] * dz
+  out[WP + 2] = out[HM] * dy - out[HM + 1] * dx
+  return out
+}
+
+// The rate of each quaternion, 0.5 w q for a turn w in the scene's frame, times `scale`, into `out` from `to`
+function quaternionRate (turn: ArrayLike<number>, at: number, x: number, y: number, z: number, scale: number, out: Float64Array, to: number) {
+  const w = turn[at]
+  const qx = turn[at + 1]
+  const qy = turn[at + 2]
+  const qz = turn[at + 3]
+  const s = 0.5 * scale
+  out[to] = s * (-x * qx - y * qy - z * qz)
+  out[to + 1] = s * (x * w + y * qz - z * qy)
+  out[to + 2] = s * (y * w + z * qx - x * qz)
+  out[to + 3] = s * (z * w + x * qy - y * qx)
+}
+
+// The rates of a carried turn at the gap `h`, times `scale` (the law's time a unit of the variable it is stepped in)
+function turnRates (law: ArrayLike<number>, lawAt: number, turn: ArrayLike<number>, at: number, h: number, scale: number, out: Float64Array) {
+  precessionAt(law, lawAt, turn, at, h, held)
+  quaternionRate(turn, at + CARRIED.plane, held[WP], held[WP + 1], held[WP + 2], scale, out, CARRIED.plane)
+  quaternionRate(turn, at + CARRIED.first, held[W1], held[W1 + 1], held[W1 + 2], scale, out, CARRIED.first)
+  quaternionRate(turn, at + CARRIED.second, held[W2], held[W2 + 1], held[W2 + 2], scale, out, CARRIED.second)
+}
+
+/**
+ * How fast a law's vectors may turn at most, P / h^3 (A sqrt(h) + B + D / sqrt(h)): A, B and D into `out`. Each of
+ * Omega_1, Omega_2 and m x dm / dt is under it: what the pieces and the clock's checkpoints are counted by.
+ */
+export function precessionBound (law: ArrayLike<number>, lawAt: number, out: Float64Array) {
+  const P = PRECESSION
+  const q = law[lawAt + P.ratio]
+  const lean = Math.abs(law[lawAt + P.lean])
+  const one = Math.hypot(law[lawAt + P.first], law[lawAt + P.first + 1], law[lawAt + P.first + 2])
+  const two = Math.hypot(law[lawAt + P.second], law[lawAt + P.second + 1], law[lawAt + P.second + 2])
+  const c1 = 2 + 1.5 * q
+  const c2 = 2 + 1.5 / q
+  const spin1 = 2 * two + 1.5 * q * one
+  const spin2 = 2 * one + 1.5 / q * two
+  out[0] = Math.max(c1, c2) * lean
+  out[1] = Math.max(spin1, spin2) + c1 * one + c2 * two
+  out[2] = lean > 0 ? (spin1 * one + spin2 * two) / lean : 0
+  return out
+}
+const bound = new Float64Array(3)
+
+/**
+ * The bound on the turn above the floor from the root of the gap 0 to `s` (precessionBound's rate over dt = -8 s^7 ds
+ * / C), |8 P / C| (A s^3 / 3 + B s^2 / 2 + D s): what PRECESSION_PIECE counts pieces by above the floor, and what the
+ * pair's clock lays its checkpoints along there. `bounds` is precessionBound's.
+ */
+export function precessionReach (law: ArrayLike<number>, lawAt: number, bounds: ArrayLike<number>, s: number) {
+  return Math.abs(8 * law[lawAt + PRECESSION.rate] / law[lawAt + PRECESSION.closing]) * (bounds[0] * s * s * s / 3 + bounds[1] * s * s / 2 + bounds[2] * s)
+}
+
+/** The bound on how fast the vectors turn at the gap `h`, radians a unit of the law's time. */
+export function precessionPace (law: ArrayLike<number>, lawAt: number, bounds: ArrayLike<number>, h: number) {
+  const root = Math.sqrt(h)
+  return Math.abs(law[lawAt + PRECESSION.rate]) / (h * h * h) * (bounds[0] * root + bounds[1] + bounds[2] / root)
+}
+
+// Runge and Kutta's stages, and the state between them
+const k1 = new Float64Array(CARRIED.length)
+const k2 = new Float64Array(CARRIED.length)
+const k3 = new Float64Array(CARRIED.length)
+const k4 = new Float64Array(CARRIED.length)
+const mid = new Float64Array(CARRIED.length)
+
+// Each quaternion of a carried turn made a unit again
+function normalize (turn: Float64Array, at: number) {
+  for (let q = 0; q < CARRIED.length; q += 4) {
+    const n = Math.hypot(turn[at + q], turn[at + q + 1], turn[at + q + 2], turn[at + q + 3])
+    for (let c = 0; c < 4; c++) turn[at + q + c] /= n
+  }
+}
+
+// The gap and the law's time a unit of the variable a piece is stepped in: above the floor the root of the gap `x`
+// (h = x^2, dt / dx = -8 x^7 / C), below it the moment (h `still`)
+function gapOf (above: boolean, x: number, still: number) {
+  return above ? x * x : still
+}
+function paceOf (above: boolean, x: number, closing: number) {
+  if (!above) return 1
+  const x2 = x * x
+  return -8 * x2 * x2 * x2 * x / closing
+}
+
+/**
+ * Steps the carried turn at `at` of `turn` by a law (`law` from `lawAt`) in `pieces` pieces of Runge and Kutta's
+ * fourth order, from `x0` to `x1`: the root of the gap above the floor (`above`), else the moment at the gap `still`.
+ */
+export function precessionSteps (
+  turn: Float64Array, at: number, law: ArrayLike<number>, lawAt: number, above: boolean, still: number, x0: number, x1: number, pieces: number
+) {
+  const closing = law[lawAt + PRECESSION.closing]
+  const width = (x1 - x0) / pieces
+  const n = CARRIED.length
+  for (let piece = 0; piece < pieces; piece++) {
+    const x = x0 + piece * width
+    const half = x + width / 2
+    const end = piece === pieces - 1 ? x1 : x + width
+    turnRates(law, lawAt, turn, at, gapOf(above, x, still), paceOf(above, x, closing), k1)
+    for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width / 2 * k1[c]
+    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing), k2)
+    for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width / 2 * k2[c]
+    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing), k3)
+    for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width * k3[c]
+    turnRates(law, lawAt, mid, 0, gapOf(above, end, still), paceOf(above, end, closing), k4)
+    for (let c = 0; c < n; c++) turn[at + c] += width / 6 * (k1[c] + 2 * k2[c] + 2 * k3[c] + k4[c])
+    normalize(turn, at)
+  }
+}
+
+/**
+ * Carries the turn at `at` of `turn` (CARRIED) on by precession over the moments `from` to `to` of a law (`law` from
+ * `lawAt`, PRECESSION), either way: above the floor in the root of the gap, below it in time, nothing past the
+ * merger. In `pieces` pieces each side of the floor where they are given (the same pieces over a span lay its turn
+ * smoothly at any moment of it), else as many as PRECESSION_PIECE asks.
+ */
+export function precessionTurn (turn: Float64Array, at: number, law: ArrayLike<number>, lawAt: number, from: number, to: number, pieces = 0) {
+  const P = PRECESSION
+  const merger = law[lawAt + P.merger]
+  from = Math.min(from, merger)
+  to = Math.min(to, merger)
+  if (law[lawAt + P.rate] === 0 || to === from) return
+  precessionBound(law, lawAt, bound)
+  const rate = law[lawAt + P.closing]
+  const floor = law[lawAt + P.floor]
+  const floorAt = rate > 0 ? merger - floor * floor * floor * floor / rate : -Infinity
+  const still = rate > 0 ? floor : Math.max(law[lawAt + P.gap], floor)
+  const root = (t: number) => Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - t))))
+  // Above the floor and below it, in the order the moments pass through them
+  const forward = to > from
+  for (let side = 0; side < 2; side++) {
+    const above = forward ? side === 0 : side === 1
+    const a = above ? Math.min(from, floorAt) : Math.max(from, floorAt)
+    const b = above ? Math.min(to, floorAt) : Math.max(to, floorAt)
+    if (a === b) continue
+    if (above) {
+      const s0 = root(a)
+      const s1 = root(b)
+      const n = pieces > 0 ? pieces : Math.max(1, Math.ceil(Math.abs(precessionReach(law, lawAt, bound, s1) - precessionReach(law, lawAt, bound, s0)) / PRECESSION_PIECE))
+      precessionSteps(turn, at, law, lawAt, true, still, s0, s1, n)
+    } else {
+      const n = pieces > 0 ? pieces : Math.max(1, Math.ceil(precessionPace(law, lawAt, bound, still) * Math.abs(b - a) / PRECESSION_PIECE))
+      precessionSteps(turn, at, law, lawAt, false, still, a, b, n)
+    }
+  }
+}
+
+// precessPair's law
+const stepLaw = new Float64Array(PRECESSION.length)
+
+/**
+ * Carries the pair's plane and the holes' spins on by precession over a step (precessionTurn's law), from the plane
+ * and spins as the knobs lay them: `normal` the way the plane faces as Orbit Tilt sets it, `main` and `second` the
+ * holes' spins (a/M) along the scene's x, y and z, the other numbers stepPair's, `share` the Precession knob, times
+ * nature's rate. The gap goes as stepPair closed it over the step (`stepFrom` and `closing`), so the turn after a
+ * second is the same at any frame rate. Once the two are one (the gap's fourth power spent) there is no orbit left to
+ * turn, and what turned stands where the merger left it.
+ */
+export function precessPair (
+  pair: Pair, size: number, speed: number, perSecond: number, dt: number, closest: number, share: number,
+  normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
+  secondX: number, secondY: number, secondZ: number
+) {
+  // A pair one at the step's start has no orbit to turn; one that becomes one within it turns until then
+  if (pair.companion <= 0 || perSecond <= 0 || !(pair.stepFrom > 0)) return
+  // In the main hole's G M / c^2 the orbit is twice the gap in its r_s, and L = m1 m2 / M sqrt(M r) the way the
+  // pair turns: lean sqrt(a), a in r_s. Radians per second: stepPair's rate of the pair's time takes a
+  // Schwarzschild radius over c, twice that unit, and r^3 = 8 a^3
+  const P = PRECESSION
+  const from = pair.stepFrom
+  const closing = pair.closing
+  const secondShare = size * size
+  stepLaw[P.rate] = 2 * speed * perSecond * share / 8
+  stepLaw[P.lean] = (pair.omega < 0 ? -1 : 1) * size * Math.sqrt(2 / (1 + size))
+  stepLaw[P.ratio] = size
+  stepLaw[P.closing] = closing
+  stepLaw[P.merger] = closing > 0 ? from * from * from * from / closing : Infinity
+  stepLaw[P.gap] = from
+  stepLaw[P.floor] = (1 + size) * closest * SHADOW_RADII
+  stepLaw[P.normal] = normalX
+  stepLaw[P.normal + 1] = normalY
+  stepLaw[P.normal + 2] = normalZ
+  stepLaw[P.first] = mainX
+  stepLaw[P.first + 1] = mainY
+  stepLaw[P.first + 2] = mainZ
+  stepLaw[P.second] = secondX * secondShare
+  stepLaw[P.second + 1] = secondY * secondShare
+  stepLaw[P.second + 2] = secondZ * secondShare
+  precessionTurn(pair.carried, 0, stepLaw, 0, 0, dt)
 }

@@ -292,9 +292,11 @@ export function mirrorRows (m) {
     clock[PAIR_CLOCK.floor] = gap * (input.floorShare ?? 1)
     clock[PAIR_CLOCK.gap] = gap
     clock[PAIR_CLOCK.merger] = closing > 0 ? gap ** 4 / closing : Infinity
-    clock[PAIR_CLOCK.precess] = (2 + 1.5 * size) * 2 * input.precession / 8
+    clock[PAIR_CLOCK.precess] = 2 * input.precession / 8
     clock[PAIR_CLOCK.lean] = size * Math.sqrt(2 / (1 + size))
-    clock.set([input.c1x + size * size * input.c2x, input.c1y + size * size * input.c2y, input.c1z + size * size * input.c2z], PAIR_CLOCK.total)
+    clock[PAIR_CLOCK.ratio] = size
+    clock[PAIR_CLOCK.share] = 1
+    clock.set([input.c1x, input.c1y, input.c1z, size * size * input.c2x, size * size * input.c2y, size * size * input.c2z], PAIR_CLOCK.own)
     clock.set(normal, PAIR_CLOCK.base)
     clock.set([1, 0, 0], PAIR_CLOCK.line)
     clock.set([input.c1x, input.c1y, input.c1z, input.c2x, input.c2y, input.c2z], PAIR_CLOCK.spins)

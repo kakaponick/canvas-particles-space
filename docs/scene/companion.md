@@ -12,7 +12,8 @@ Changes with it:
 Checked:
 
 - `pnpm test` (`scripts/laws/pair.mjs`): the gap closes by Peters' law alike at 1/30 and 1/240 s frames, and the pair turns at omega^2 a^3 = (1 + Size) / 2.
-- `pnpm test` (`scripts/laws/world.mjs`): `closedPhase` against omega summed in a million steps, within 1e-9, through Orbit Floor; a second of a scene with a closing, precessing pair in 60 and 240 frames leaves both holes in the same place, within 1e-6 of their distance; a merger within a second falls at the same moment and phase, and the plane is carried to the same place, in one step as in 10 000; the plane stepped at 60 frames a second against simple precession integrated finely, J's way and the line between the two within 1e-6, over a minute of the closest equal pair from half again its Orbit Floor at Inspiral 1 through its merger, and of Size 0.7 at Inspiral 300 at Precession 1 and 40.
+- `pnpm test` (`scripts/laws/world.mjs`): `closedPhase` against omega summed in a million steps, within 1e-9, through Orbit Floor; a second of a scene with a closing, precessing pair in 60 and 240 frames leaves both holes in the same place, within 1e-6 of their distance; a merger within a second falls at the same moment and phase, and the plane is carried to the same place, in one step as in 10 000; the plane and both spins stepped at 60 frames a second against the precession equations integrated finely, J's way, the plane's normal, each spin and the line between the two within 1e-6, over a minute of the closest equal pair from half again its Orbit Floor at Inspiral 1 through its merger, of Size 0.7 at Inspiral 300 at Precession 1 and 40, and of Size 0.5 from Distance 17 at Inspiral 300 at Precession 1 and 40, both holes spinning.
+- `pnpm test` (`scripts/laws/world.mjs`): over that minute of Size 0.5 each spin's size and the effective spin kept within 1e-12 and 1e-9; the second spin's turn about the orbit 1.818 times the main one's, within 0.1%.
 
 Gated:
 

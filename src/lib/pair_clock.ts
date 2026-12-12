@@ -1,41 +1,47 @@
 // The pair's clock as light keeps it (F27): where the two holes of a pair stand, how they move and how each spins
 // at any moment of the pair's time, from the pair as it stands at one moment, by the laws the scene's pair keeps
 // from step to step (companion.ts): Peters' closing, a(t)^4 = C (t_c - t), with the phase Kepler's rate turns over
-// it, omega = k / max(a, F)^1.5 (closedPhase's law, Orbit Floor F holding the rate); the orbit's plane and the
-// spins carried by simple precession (precessionTurn's law, E41): turned at w = P (L m + S) / max(a, F)^3 in the
-// frame they stood in at the clock's own moment, L = lean sqrt(max(a, F)) along the plane's normal m and S the
-// spins' sum as they then stood, the plane with no turn of its own about its normal, the phase counted in it so
-// carried; and one hole from the moment the two merge, the gap's fourth power spent, of the mass and spin the two
-// leave, moving at the waves' kick once the scene holds one.
+// it, omega = k / max(a, F)^1.5 (closedPhase's law, Orbit Floor F holding the rate); the orbit's plane and each
+// hole's spin carried by precession at the second post-Newtonian order (precessionTurn's law, E46): each spin at its
+// own rate about the orbit's angular momentum and the other spin, the plane taking what they give, with no turn of
+// its own about its normal, the phase counted in it so carried; and one hole from the moment the two merge, the
+// gap's fourth power spent, of the mass and spin the two leave as the spins stand then, moving at the waves' kick
+// once the scene holds one.
 //
 // What light needs of a hole is where it stands, its velocity, its acceleration and that one's rate (pair_metric.ts:
-// the metric's motion terms), and its spin. The places are the laws' own, and the rest their exact rates: the
-// carried frame R turns at w, R' = R [w]x; the line between the two is R turned about m by the phase less the twist,
-// and turns at Omega = R (g S_perp + omega m), g = P / max(a, F)^3 and S_perp the spins' sum square to m; its gap
-// moves at a'; and each rate is the one before taken on, (R x)' = R (w x x + x'), to the third rates of a and
-// omega and the second of w.
+// the metric's motion terms), and its spin. The places are the laws' own, and the rest their exact rates: the line
+// between the two is the plane's turn of the line laid in it, turned about the normal m by the phase, and turns at
+// Omega = m x dm / dt + omega m; its gap moves at a'; and each rate is the one before taken on, to the third rates of
+// a and omega and the second of Omega, whose rates are the precession's own taken on by Taylor's series of its
+// equations (precessionJet).
 //
 // Lengths in the units the clock is handed (the echo's: the main hole's r_s), times in the pair's own time of the
 // world's light (Orbit Speed in the rates).
 
-import { carry, carryNone, precessionAbove, precessionReach, precessionTurn } from './companion'
+import { CARRIED, PRECESSION, carry, carryNone, hofmannSpin, precessionAt, precessionBound, precessionPace, precessionReach, precessionSteps } from './companion'
+import { finalMass } from './merger_fits'
 
-// A clock at a moment, its "reference": Kepler's k, signed, about the plane's normal; C, the rate the gap's fourth
-// power falls at (0 without Inspiral); the Orbit Floor F; when the two merge, t_c, from the reference (Infinity:
-// never; at or below 0: they are one already); the gap at the reference while C is 0; P, the precession's rate
-// over |J| / max(a, F)^3 (0 while the plane does not turn); L's lean; S, the spins summed as precessPair sums them;
-// the plane's normal m and the line from the main hole to the second in that plane; each hole's spin, chi along its
-// axis; and the hole the two leave: its size (0 where they never merge, whatever t_c says), its spin, its place
-// from the pair's centre at the reference and its velocity, the kick. S, m, the line and the spins as they stand at
-// the clock's own moment, the reference or the merger if that came first, which the clock carries them from
+// A clock at a moment, its "reference": first the law precession carries the plane and the spins by, in
+// PRECESSION's order: P, the precession's scale (0 while nothing turns); L's lean; the second's mass over the main
+// one's; C, the rate the gap's fourth power falls at (0 without Inspiral); when the two merge, t_c, from the reference
+// (Infinity: never; at or below 0: they are one already); the gap at the reference while C is 0; the Orbit Floor F;
+// the plane's normal m; and the holes' spins as precession weighs them, S1 the main hole's chi and S2 the second's
+// (m2 / m1)^2 of its chi. Then Kepler's k, signed, about the plane's normal; the line from the main hole to the
+// second in that plane; each hole's spin, chi along its axis, as the lens sees it; and the hole the two leave: its
+// size (0 where they never merge, whatever t_c says) and its spin, by the spins as they stand at the clock's own
+// moment, its place from the pair's centre at the reference and its velocity, the kick; and Merger Spin, the share
+// of nature's spin the orbit leaves in it (mergeSpins). m, the spins and the line as they stand at the clock's own
+// moment, the reference or the merger if that came first, which the clock carries them from
 export const PAIR_CLOCK = {
-  kepler: 0, closing: 1, floor: 2, merger: 3, gap: 4, precess: 5, lean: 6, total: 7, base: 10, line: 13, spins: 16,
-  mergedSize: 22, mergedSpin: 23, mergedAt: 26, kick: 29, length: 32
+  precess: PRECESSION.rate, lean: PRECESSION.lean, ratio: PRECESSION.ratio, closing: PRECESSION.closing, merger: PRECESSION.merger,
+  gap: PRECESSION.gap, floor: PRECESSION.floor, base: PRECESSION.normal, own: PRECESSION.first, kepler: 16, line: 17, spins: 20,
+  mergedSize: 26, mergedSpin: 27, mergedAt: 30, kick: 33, share: 36, length: 37
 } as const
 
 // The clock's vectors, which turn with a frame the clock is laid in
 export const CLOCK_VECTORS = [
-  PAIR_CLOCK.total, PAIR_CLOCK.base, PAIR_CLOCK.line, PAIR_CLOCK.spins, PAIR_CLOCK.spins + 3, PAIR_CLOCK.mergedSpin, PAIR_CLOCK.mergedAt, PAIR_CLOCK.kick
+  PAIR_CLOCK.base, PAIR_CLOCK.own, PAIR_CLOCK.own + 3, PAIR_CLOCK.line, PAIR_CLOCK.spins, PAIR_CLOCK.spins + 3, PAIR_CLOCK.mergedSpin,
+  PAIR_CLOCK.mergedAt, PAIR_CLOCK.kick
 ] as const
 
 // What clockHoles hands back: each hole's place, velocity, acceleration, that one's rate and spin, the main hole's
@@ -88,61 +94,55 @@ export function clockPhase (clock: ArrayLike<number>, at: number, from: number, 
   return sign * swept
 }
 
-// The carried turn from a clock's own moment. Below the floor its rate stands still and the turn is closed;
-// above it, in the root of the gap s, it is carried from checkpoints CARRY_TURN radians of precessionReach apart,
-// laid from where the clock's own moment meets the region above the floor on into the past, and on toward the floor,
-// as far as they are asked, each span in CARRY_PIECES pieces: the turn to any moment is its span's checkpoint
-// carried on by those pieces, the same however the moments are asked and smooth across a span, and a moment as far
-// back as the light asks costs what the turn there does, not its seconds. Past CHECKS a moment is carried on from
-// the last in as many pieces as it asks. The clock they were laid for (CHECK_KEY: its P, lean, S, m, C, t_c, gap
-// and F)
+// The carried turn from a clock's own moment. No closed form holds, so it is carried from checkpoints CARRY_TURN
+// radians of precessionBound's turn apart, each span stepped in CARRY_PIECES pieces: on two ladders, one above the
+// floor in the root of the gap s, one at the floor (or at a gap that stands still) in time, the one the clock's own
+// moment is on laid from it and the other from where the floor is reached, each as far either way as it is asked.
+// Each checkpoint holds the turn and its first two rates by its ladder's place, the precession's own (precessionJet),
+// and the turn between two is Hermite's quintic of them, made a unit: the same however the moments are asked, smooth
+// across the checkpoints to the second rate (the clock against the scene's own steps: places within 1.6e-8 r_s and
+// spins 2.4e-8 over Size 0.7 at Inspiral 300, both spinning, scripts/laws/echo.mjs), and a moment as far back as the light asks costs what the turn there does,
+// not its seconds; an asked moment a hundred flops, where stepping on from a checkpoint took twenty times the
+// equations' rates (the mirrors' rows registered in 15.9 s so, 10.2 on master). Past CHECKS a moment is carried on
+// from the last by carryFar. The clock they were laid for: its law's numbers
 const CARRY_TURN = 0.1
 const CARRY_PIECES = 5
 const CHECKS = 4096
-const checks = new Float64Array(5 * (2 * CHECKS + 1))
-const checkRoots = new Float64Array(2 * CHECKS + 1)
-const CHECK_KEY = [5, 6, 7, 8, 9, 10, 11, 12, 1, 3, 4, 2] as const
-const checkKey = new Float64Array(CHECK_KEY.length)
-let checkUp = -1
-let checkDown = 0
-// What the checkpoints are laid from: the root of the gap and its reach there, the bound on the root toward the floor,
-// and the turn from the clock's own moment back to there (the region below the floor, closed)
-let checkRoot = 0
-let checkReach = 0
-let checkSpins = 0
-const checkLead = new Float64Array(5)
-// The turn from the clock's own moment to the one last asked (CARRIED: the quaternion and the twist)
-const carriedAt = new Float64Array(5)
+const STATE = CARRIED.length
+const CHECK = 3 * STATE
+const ladderTurns = [new Float64Array(CHECK * (2 * CHECKS + 1)), new Float64Array(CHECK * (2 * CHECKS + 1))]
+const ladderPlaces = [new Float64Array(2 * CHECKS + 1), new Float64Array(2 * CHECKS + 1)]
+const ladderUp = [-1, -1]
+const ladderDown = [0, 0]
+const ladderReach = [0, 0]
+const checkKey = new Float64Array(PRECESSION.length)
+let checkLaid = false
+// The bound on the turn's rate the checkpoints are laid by (precessionBound), the gap below the floor, the floor's
+// root and moment, and the turn where the second ladder starts
+const checkBound = new Float64Array(3)
+let checkStill = 0
+let checkFloorRoot = 0
+let checkFloorAt = 0
+let checkPace = 0
+const checkLead = new Float64Array(STATE)
+// The turn from the clock's own moment to the one last asked (CARRIED: the plane's, the main spin's, the second's)
+const carriedAt = new Float64Array(STATE)
+// The hole the two leave as the clock holds it: worked out for the clock laid, its size and its spin
+let mergedLaid = false
+const mergedHeld = new Float64Array(4)
+const mergedFor = new Float64Array(2)
 
-// precessionTurn of a clock from `start` to `end`, onto `turn` at `to`
-function clockTurnOn (clock: ArrayLike<number>, at: number, turn: Float64Array, to: number, start: number, end: number) {
-  const C = PAIR_CLOCK
-  precessionTurn(
-    turn, to, clock[at + C.precess], clock[at + C.lean], clock[at + C.base], clock[at + C.base + 1], clock[at + C.base + 2],
-    clock[at + C.total], clock[at + C.total + 1], clock[at + C.total + 2], clock[at + C.closing], clockMerger(clock, at),
-    clock[at + C.gap], clock[at + C.floor], start, end
-  )
-}
-
-// precessionAbove of a clock from the root `s0` to `s1`, onto `turn` at `to`
-function clockAboveOn (clock: ArrayLike<number>, at: number, turn: Float64Array, to: number, s0: number, s1: number, pieces: number) {
-  const C = PAIR_CLOCK
-  precessionAbove(
-    turn, to, clock[at + C.precess], clock[at + C.lean], clock[at + C.base], clock[at + C.base + 1], clock[at + C.base + 2],
-    clock[at + C.total], clock[at + C.total + 1], clock[at + C.total + 2], clock[at + C.closing], s0, s1, pieces
-  )
+// The reach on a ladder (0: above the floor, by the root; 1: at the floor, by the moment) at `x`
+function reachOn (clock: ArrayLike<number>, at: number, ladder: number, x: number) {
+  return ladder === 0 ? precessionReach(clock, at, checkBound, x) : checkPace * x
 }
 
 // The root whose reach is `reach`, by Newton's steps from `s` (the reach climbs with the root)
 function rootOfReach (clock: ArrayLike<number>, at: number, reach: number, s: number) {
-  const C = PAIR_CLOCK
-  const P = clock[at + C.precess]
-  const lean = clock[at + C.lean]
-  const rate = clock[at + C.closing]
-  const scale = Math.abs(8 * P / rate)
-  for (let step = 0; step < 40; step++) {
-    const off = precessionReach(P, lean, checkSpins, rate, s) - reach
-    const slope = scale * (Math.abs(lean) * s * s + checkSpins * s)
+  const scale = Math.abs(8 * clock[at + PAIR_CLOCK.precess] / clock[at + PAIR_CLOCK.closing])
+  for (let step = 0; step < 60; step++) {
+    const off = precessionReach(clock, at, checkBound, s) - reach
+    const slope = scale * (checkBound[0] * s * s + checkBound[1] * s + checkBound[2])
     const next = Math.max(s - off / slope, s / 2)
     if (Math.abs(next - s) <= 1e-15 * s) return next
     s = next
@@ -150,46 +150,98 @@ function rootOfReach (clock: ArrayLike<number>, at: number, reach: number, s: nu
   return s
 }
 
-// Quaternion a x b of `out` at `to` and `b` at `from`, with the twists added, into `out` at `to`
-function composeInto (out: Float64Array, to: number, b: Float64Array, from: number) {
-  const aw = out[to]
-  const ax = out[to + 1]
-  const ay = out[to + 2]
-  const az = out[to + 3]
-  const bw = b[from]
-  const bx = b[from + 1]
-  const by = b[from + 2]
-  const bz = b[from + 3]
-  out[to] = aw * bw - ax * bx - ay * by - az * bz
-  out[to + 1] = aw * bx + ax * bw + ay * bz - az * by
-  out[to + 2] = aw * by - ax * bz + ay * bw + az * bx
-  out[to + 3] = aw * bz + ax * by - ay * bx + az * bw
-  out[to + 4] += b[from + 4]
+// The place on a ladder whose reach is `reach`, from the one before it `x`: above the floor no lower than its root, at
+// the floor within its span
+function placeOfReach (clock: ArrayLike<number>, at: number, ladder: number, reach: number, x: number) {
+  if (ladder === 0) return Math.max(rootOfReach(clock, at, reach, x), checkFloorRoot)
+  const t = reach / checkPace
+  return clock[at + PAIR_CLOCK.closing] > 0 ? Math.min(Math.max(t, checkFloorAt), clockMerger(clock, at)) : t
 }
 
-// The checkpoint `k` (from -CHECKS to CHECKS) laid, and those between it and the first
-function checkTo (clock: ArrayLike<number>, at: number, k: number) {
-  while (k > checkUp) {
-    const from = 5 * (CHECKS + checkUp)
-    const s = checkRoots[CHECKS + checkUp]
-    const next = rootOfReach(clock, at, checkReach + (checkUp + 1) * CARRY_TURN, s)
-    checks.copyWithin(from + 5, from, from + 5)
-    clockAboveOn(clock, at, checks, from + 5, s, next, CARRY_PIECES)
-    checkRoots[CHECKS + checkUp + 1] = next
-    checkUp++
+// (0, w) q times `scale`, a pure quaternion of the turn w times the quaternion at `from` of `q`, into `out` at `to`
+function turnTimes (wx: number, wy: number, wz: number, q: ArrayLike<number>, from: number, scale: number, out: Float64Array, to: number) {
+  const w = q[from]
+  const x = q[from + 1]
+  const y = q[from + 2]
+  const z = q[from + 3]
+  out[to] = scale * (-wx * x - wy * y - wz * z)
+  out[to + 1] = scale * (wx * w + wy * z - wz * y)
+  out[to + 2] = scale * (wy * w + wz * x - wx * z)
+  out[to + 3] = scale * (wz * w + wx * y - wy * x)
+}
+
+// The first two rates of the turn at the checkpoint `j` of a ladder, by its place there: q' = 0.5 w q and q'' = 0.5
+// (w' q + w q') of each quaternion by the moment, w and w' the precession's own there (precessionJet), and by the root
+// of the gap above the floor through t'(s) = -8 s^7 / C and t''(s) = -56 s^6 / C
+function checkRates (clock: ArrayLike<number>, at: number, ladder: number, j: number) {
+  const turns = ladderTurns[ladder]
+  const x = ladderPlaces[ladder][j]
+  const base = CHECK * j
+  let h0 = checkStill
+  let h1 = 0
+  let h2 = 0
+  let t1 = 1
+  let t2 = 0
+  if (ladder === 0) {
+    const C = clock[at + PAIR_CLOCK.closing]
+    h0 = x * x
+    const left = h0 * h0 * h0 * h0 / C
+    h1 = -h0 / (4 * left)
+    h2 = -3 * h0 / (32 * left * left)
+    const x6 = h0 * h0 * h0
+    t1 = -8 * x6 * x / C
+    t2 = -56 * x6 / C
   }
-  while (k < -checkDown) {
-    const from = 5 * (CHECKS - checkDown)
-    const s = checkRoots[CHECKS - checkDown]
-    const next = Math.max(rootOfReach(clock, at, checkReach - (checkDown + 1) * CARRY_TURN, s), checkRoot * 1e-3)
-    checks.copyWithin(from - 5, from, from + 5)
-    clockAboveOn(clock, at, checks, from - 5, s, next, CARRY_PIECES)
-    checkRoots[CHECKS - checkDown - 1] = next
-    checkDown++
+  precessionAt(clock, at, turns, base, h0, now)
+  precessionJet(clock, at, now, h0, h1, h2)
+  for (let q = 0; q < STATE; q += 4) {
+    const w = q === CARRIED.plane ? jPlane : q === CARRIED.first ? jw1 : jw2
+    // By the moment: q' into the second block, then q'' = 0.5 w' q + 0.5 w q' into the third
+    turnTimes(w[0], w[1], w[2], turns, base + q, 0.5, turns, base + STATE + q)
+    turnTimes(w[3], w[4], w[5], turns, base + q, 0.5, rates, 0)
+    turnTimes(w[0], w[1], w[2], turns, base + STATE + q, 0.5, rates, 4)
+    for (let c = 0; c < 4; c++) {
+      const first = turns[base + STATE + q + c]
+      turns[base + STATE + q + c] = first * t1
+      turns[base + 2 * STATE + q + c] = (rates[c] + rates[4 + c]) * t1 * t1 + first * t2
+    }
+  }
+}
+const rates = new Float64Array(8)
+
+// A ladder laid from the place `x` with the turn at `from` of `turn` there
+function ladderFrom (clock: ArrayLike<number>, at: number, ladder: number, x: number, turn: Float64Array, from: number) {
+  ladderPlaces[ladder][CHECKS] = x
+  ladderReach[ladder] = reachOn(clock, at, ladder, x)
+  for (let c = 0; c < STATE; c++) ladderTurns[ladder][CHECK * CHECKS + c] = turn[from + c]
+  checkRates(clock, at, ladder, CHECKS)
+  ladderUp[ladder] = 0
+  ladderDown[ladder] = 0
+}
+
+// The checkpoint `k` (from -CHECKS to CHECKS) of a ladder laid, and those between it and the first
+function checkTo (clock: ArrayLike<number>, at: number, ladder: number, k: number) {
+  const turns = ladderTurns[ladder]
+  const places = ladderPlaces[ladder]
+  while (k > ladderUp[ladder] || k < -ladderDown[ladder]) {
+    const up = k > ladderUp[ladder]
+    const j = up ? CHECKS + ladderUp[ladder] : CHECKS - ladderDown[ladder]
+    const to = up ? j + 1 : j - 1
+    const reach = ladderReach[ladder] + (up ? ladderUp[ladder] + 1 : -ladderDown[ladder] - 1) * CARRY_TURN
+    const next = placeOfReach(clock, at, ladder, reach, places[j])
+    turns.copyWithin(CHECK * to, CHECK * j, CHECK * j + STATE)
+    if (next !== places[j]) precessionSteps(turns, CHECK * to, clock, at, ladder === 0, checkStill, places[j], next, CARRY_PIECES)
+    places[to] = next
+    checkRates(clock, at, ladder, to)
+    if (up) ladderUp[ladder]++
+    else ladderDown[ladder]++
   }
 }
 
-// The turn about the unit (kx, ky, kz) by `angle` in the clock's own frame, before the turn at `to` of `turn`
+// Scratch of the far turn: the vectors at its start
+const farHeld = new Float64Array(18)
+
+// A unit quaternion `turn` at `to` turned first by `angle` about the unit (kx, ky, kz) of the scene's frame
 function turnBefore (turn: Float64Array, to: number, kx: number, ky: number, kz: number, angle: number) {
   const half = Math.sin(angle / 2)
   const aw = Math.cos(angle / 2)
@@ -206,59 +258,86 @@ function turnBefore (turn: Float64Array, to: number, kx: number, ky: number, kz:
   turn[to + 3] = aw * bz + ax * by - ay * bx + az * bw
 }
 
+// The three quaternions of carriedAt turned by `angle` about the unit (kx, ky, kz) of the scene's frame
+function turnAll (kx: number, ky: number, kz: number, angle: number) {
+  for (let q = 0; q < STATE; q += 4) turnBefore(carriedAt, q, kx, ky, kz, angle)
+}
+
 // Gauss and Legendre's five points on -1 to 1 and their weights
 const NODES = [-0.906179845938664, -0.5384693101056831, 0, 0.5384693101056831, 0.906179845938664]
 const WEIGHTS = [0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891]
-const farM = new Float64Array(3)
-const farS = new Float64Array(3)
 
-// Past the last checkpoint, CHECKS CARRY_TURN radians of turn from the clock's own moment, the turn the light asks
-// of a pair as far back as the march may go (a gap 160 r_s and more round the closest pair, 1e7 r_s / c back and
-// on) is carried on from the last checkpoint `cap` at the root `from` to the root `to` by simple precession
-// averaged over a round: J kept, L's cone opening as L grows, cos theta = (L + S . m) / |J|, the plane turned about J
-// by the integral of P |J| / h^3 and about J x m by theta's change, the twist k (lean s^3 / 3 + S . m s^2 / 2).
-// A simplification, with its three facts, taken on 12.12.2026 under the operator's standing word (09.12.2026):
-// what it leaves out is J's nutation, the wobble of J about its round's mean as the waves take L down along m,
-// L' sin theta / (Omega_p |J|), of the order (M / a)^1.5: 3e-4 rad at 160 r_s, 2e-5 at 1 000 round the closest
-// equal pair, its spin 0.5 at 70 degrees to the orbit. Where it stops
-// holding: nowhere within CHECKS CARRY_TURN (409) radians of the clock's own moment, which every law's pair and
-// a film's light span keep to; beyond, off by that nutation. What nature's would cost: the turn's pieces over the
-// whole of the light's way back, 5 a tenth of a radian, 2e5 rad at 1e16 r_s / c: without bound
-function carryFar (clock: ArrayLike<number>, at: number, from: number, to: number) {
+// Past the last checkpoint of a ladder, CHECKS CARRY_TURN radians of turn from where it was laid, the turn the light
+// asks of a pair as far back as the march may go (a gap 160 r_s and more round the closest pair, 1e7 r_s / c back and
+// on, or a gap that stands still as long ago) is carried on from the last checkpoint at `from` to `to` (the root
+// above the floor, the moment at it) by simple precession (Apostolatos et al. 1994): the plane and both spins turned
+// as one about J = L m + S1 + S2 at (2 + 1.5 m2 / m1) |J| / h^3; above the floor averaged over a round, J kept, L's
+// cone opening as L grows, cos theta = (L + S . m) / |J|, the plane turned about J by the integral of the rate and
+// about J x m by theta's change, the twist k (lean s^3 / 3 + S . m s^2 / 2); at a gap that stands still exact.
+// A simplification, with its three facts, taken on 12.12.2026 under the operator's standing word (09.12.2026), as
+// E41 took the averaged form on the same day: what it leaves out is each spin's own rate and the spins' turn of each
+// other (the second spin's rate is (2 + 1.5 m1 / m2) / (2 + 1.5 m2 / m1) of the main one's, 1.8 at Size 0.5, so its
+// way about L there is lost within a round), and J's nutation, of order (M / a)^1.5: 3e-4 rad at 160 r_s, 2e-5 at
+// 1 000 round the closest equal pair, its spin 0.5 at 70 degrees to the orbit. Where it stops holding: nowhere
+// within CHECKS CARRY_TURN (409) radians of the clock's own moment, which every law's pair and a film's light span keep
+// to; beyond, light 160 r_s / c and more off a pair as wide stands as far from it, and the holes' spins steer none
+// of it. What nature's would cost: the turn's pieces over the whole of the light's way back, 5 a tenth of a radian,
+// 2e5 rad at 1e16 r_s / c: without bound
+function carryFar (clock: ArrayLike<number>, at: number, ladder: number, from: number, to: number) {
   const C = PAIR_CLOCK
-  const P = clock[at + C.precess]
+  const P = (2 + 1.5 * clock[at + C.ratio]) * clock[at + C.precess]
   const lean = clock[at + C.lean]
-  const rate = clock[at + C.closing]
-  const k = -8 * P / rate
-  const along = clock[at + C.base] * clock[at + C.total] + clock[at + C.base + 1] * clock[at + C.total + 1] + clock[at + C.base + 2] * clock[at + C.total + 2]
-  carry(carriedAt, 0, clock[at + C.base], clock[at + C.base + 1], clock[at + C.base + 2], farM, 0)
-  carry(carriedAt, 0, clock[at + C.total], clock[at + C.total + 1], clock[at + C.total + 2], farS, 0)
-  const L0 = lean * from
-  let jx = L0 * farM[0] + farS[0]
-  let jy = L0 * farM[1] + farS[1]
-  let jz = L0 * farM[2] + farS[2]
-  const square = checkSpins * checkSpins
+  const h = ladder === 0 ? from * from : checkStill
+  precessionAt(clock, at, carriedAt, 0, h, farHeld)
+  const mx = farHeld[0]
+  const my = farHeld[1]
+  const mz = farHeld[2]
+  const sx = farHeld[3] + farHeld[6]
+  const sy = farHeld[4] + farHeld[7]
+  const sz = farHeld[5] + farHeld[8]
+  const along = mx * sx + my * sy + mz * sz
+  const square = sx * sx + sy * sy + sz * sz
+  // The plane's own directions turned back about its normal by the twist, before the turn about J moves the normal
+  const twistTurn = (twist: number) => {
+    precessionAt(clock, at, carriedAt, 0, h, farHeld)
+    turnBefore(carriedAt, CARRIED.plane, farHeld[0], farHeld[1], farHeld[2], -twist)
+  }
+  if (ladder === 1) {
+    // At a gap that stands still: J's way and the rate stand still too
+    const L = lean * Math.sqrt(h)
+    const scale = P / (h * h * h)
+    const jx = L * mx + sx
+    const jy = L * my + sy
+    const jz = L * mz + sz
+    const j = Math.sqrt(jx * jx + jy * jy + jz * jz)
+    const span = to - from
+    if (j > 0) turnAll(jx / j, jy / j, jz / j, scale * j * span)
+    twistTurn(scale * (L + along) * span)
+    return
+  }
+  const k = -8 * P / clock[at + C.closing]
   const length = (s: number) => Math.sqrt(Math.max(lean * lean * s * s + 2 * lean * s * along + square, 0))
   const j0 = length(from)
-  jx /= j0
-  jy /= j0
-  jz /= j0
+  const jx = (lean * from * mx + sx) / j0
+  const jy = (lean * from * my + sy) / j0
+  const jz = (lean * from * mz + sz) / j0
   // The cone's opening, from the axis J x m
-  let nx = jy * farM[2] - jz * farM[1]
-  let ny = jz * farM[0] - jx * farM[2]
-  let nz = jx * farM[1] - jy * farM[0]
+  let nx = jy * mz - jz * my
+  let ny = jz * mx - jx * mz
+  let nz = jx * my - jy * mx
   const sine = Math.sqrt(nx * nx + ny * ny + nz * nz)
   const opening = (s: number) => Math.acos(Math.min(1, Math.max(-1, (lean * s + along) / length(s))))
   if (sine > 1e-12) {
     nx /= sine
     ny /= sine
     nz /= sine
-    turnBefore(carriedAt, 0, nx, ny, nz, opening(to) - opening(from))
+    turnAll(nx, ny, nz, opening(to) - opening(from))
   }
   // The turn about J, the integral of k s |J| over the root, in pieces each twice the last
+  // (bounded: a root of no number, or none at all, would double for ever)
   let turned = 0
   let lo = from
-  while (lo !== to) {
+  for (let piece = 0; piece < 2100 && lo !== to; piece++) {
     const hi = to > lo ? Math.min(to, 2 * lo) : Math.max(to, lo / 2)
     for (let node = 0; node < 5; node++) {
       const s = (lo + hi) / 2 + NODES[node] * (hi - lo) / 2
@@ -266,70 +345,163 @@ function carryFar (clock: ArrayLike<number>, at: number, from: number, to: numbe
     }
     lo = hi
   }
-  turnBefore(carriedAt, 0, jx, jy, jz, turned)
-  carriedAt[4] += k * (lean * (to * to * to - from * from * from) / 3 + along * (to * to - from * from) / 2)
+  turnAll(jx, jy, jz, turned)
+  twistTurn(k * (lean * (to * to * to - from * from * from) / 3 + along * (to * to - from * from) / 2))
+}
+
+// The turn at `x` of a ladder, from its checkpoints, into carriedAt: Hermite's quintic between the two about it, of
+// their turns and first two rates, each quaternion made a unit; past the last, carried on by carryFar
+function ladderAt (clock: ArrayLike<number>, at: number, ladder: number, x: number) {
+  const off = (reachOn(clock, at, ladder, x) - ladderReach[ladder]) / CARRY_TURN
+  const turns = ladderTurns[ladder]
+  const places = ladderPlaces[ladder]
+  if (Math.abs(off) > CHECKS) {
+    const k = off > 0 ? CHECKS : -CHECKS
+    checkTo(clock, at, ladder, k)
+    for (let c = 0; c < STATE; c++) carriedAt[c] = turns[CHECK * (CHECKS + k) + c]
+    carryFar(clock, at, ladder, places[CHECKS + k], x)
+    return
+  }
+  const low = Math.floor(off)
+  const k = Math.max(-CHECKS, Math.min(CHECKS - 1, low))
+  checkTo(clock, at, ladder, k)
+  checkTo(clock, at, ladder, k + 1)
+  const a = CHECK * (CHECKS + k)
+  const b = CHECK * (CHECKS + k + 1)
+  const x0 = places[CHECKS + k]
+  const width = places[CHECKS + k + 1] - x0
+  if (width === 0) {
+    for (let c = 0; c < STATE; c++) carriedAt[c] = turns[(x === x0 ? a : b) + c]
+    return
+  }
+  const f = Math.min(Math.max((x - x0) / width, 0), 1)
+  const f2 = f * f
+  const f3 = f2 * f
+  const f4 = f3 * f
+  const f5 = f4 * f
+  const q0 = 1 - 10 * f3 + 15 * f4 - 6 * f5
+  const q1 = (f - 6 * f3 + 8 * f4 - 3 * f5) * width
+  const q2 = 0.5 * (f2 - 3 * f3 + 3 * f4 - f5) * width * width
+  const q3 = 0.5 * (f3 - 2 * f4 + f5) * width * width
+  const q4 = (-4 * f3 + 7 * f4 - 3 * f5) * width
+  const q5 = 10 * f3 - 15 * f4 + 6 * f5
+  for (let c = 0; c < STATE; c++) {
+    carriedAt[c] = q0 * turns[a + c] + q1 * turns[a + STATE + c] + q2 * turns[a + 2 * STATE + c] +
+      q3 * turns[b + 2 * STATE + c] + q4 * turns[b + STATE + c] + q5 * turns[b + c]
+  }
+  for (let q = 0; q < STATE; q += 4) {
+    const n = Math.hypot(carriedAt[q], carriedAt[q + 1], carriedAt[q + 2], carriedAt[q + 3])
+    for (let c = 0; c < 4; c++) carriedAt[q + c] /= n
+  }
+}
+
+// The ladder a moment is on, and its place there: above the floor (0) by the root of the gap, at it (1) by the moment
+const onLadder = (clock: ArrayLike<number>, at: number, t: number) => clock[at + PAIR_CLOCK.closing] > 0 && t < checkFloorAt ? 0 : 1
+function placeOn (clock: ArrayLike<number>, at: number, ladder: number, t: number) {
+  return ladder === 0 ? Math.sqrt(Math.sqrt(Math.sqrt(clock[at + PAIR_CLOCK.closing] * (clockMerger(clock, at) - t)))) : t
 }
 
 // The turn precession carries a clock's pair by from its own moment to `tau`, into carriedAt
 function carriedTo (clock: ArrayLike<number>, at: number, tau: number) {
   const C = PAIR_CLOCK
   carryNone(carriedAt)
-  const P = clock[at + C.precess]
   const merger = clockMerger(clock, at)
   const since = Math.min(0, merger)
-  const rate = clock[at + C.closing]
   tau = Math.min(tau, merger)
-  if (P === 0 || tau === since) return carriedAt
-  const F = clock[at + C.floor]
-  const floorAt = rate > 0 ? merger - F * F * F * F / rate : -Infinity
-  // Wholly below the floor, or a gap that stands still: closed
-  if (tau >= floorAt && since >= floorAt) {
-    clockTurnOn(clock, at, carriedAt, 0, since, tau)
-    return carriedAt
-  }
-  let same = checkUp >= 0
-  for (let k = 0; k < CHECK_KEY.length; k++) {
-    if (checkKey[k] !== clock[at + CHECK_KEY[k]]) same = false
-    checkKey[k] = clock[at + CHECK_KEY[k]]
+  if (clock[at + C.precess] === 0 || tau === since) return carriedAt
+  let same = checkLaid
+  for (let k = 0; k < PRECESSION.length; k++) {
+    if (checkKey[k] !== clock[at + k]) same = false
+    checkKey[k] = clock[at + k]
   }
   if (!same) {
-    // Laid from the clock's own moment, or from the floor if that moment is below it, the turn there closed
-    const start = Math.min(since, floorAt)
+    checkLaid = true
+    mergedLaid = false
+    const rate = clock[at + C.closing]
+    const F = clock[at + C.floor]
+    precessionBound(clock, at, checkBound)
+    checkStill = rate > 0 ? F : Math.max(clock[at + C.gap], F)
+    checkFloorAt = rate > 0 ? merger - F * F * F * F / rate : -Infinity
+    checkFloorRoot = Math.sqrt(F)
+    checkPace = precessionPace(clock, at, checkBound, checkStill)
+    ladderUp[0] = -1
+    ladderUp[1] = -1
+    // The ladder of the clock's own moment, laid from it with no turn
+    const home = onLadder(clock, at, since)
     carryNone(checkLead)
-    if (since > floorAt) clockTurnOn(clock, at, checkLead, 0, since, floorAt)
-    checkSpins = Math.hypot(clock[at + C.total], clock[at + C.total + 1], clock[at + C.total + 2])
-    checkRoot = Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - start))))
-    checkReach = precessionReach(P, clock[at + C.lean], checkSpins, rate, checkRoot)
-    checkUp = 0
-    checkDown = 0
-    checkRoots[CHECKS] = checkRoot
-    carryNone(checks, 5 * CHECKS)
+    ladderFrom(clock, at, home, placeOn(clock, at, home, since), checkLead, 0)
   }
-  // Above the floor the root that moment stands at; below it the floor's, and the rest closed
-  const s = Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - Math.min(tau, floorAt)))))
-  const off = (precessionReach(P, clock[at + C.lean], checkSpins, rate, s) - checkReach) / CARRY_TURN
-  const k = Math.max(-CHECKS, Math.min(CHECKS, Math.trunc(off)))
-  const next = off > 0 ? Math.min(k + 1, CHECKS) : Math.max(k - 1, -CHECKS)
-  checkTo(clock, at, next)
-  for (let c = 0; c < 5; c++) carriedAt[c] = checkLead[c]
-  composeInto(carriedAt, 0, checks, 5 * (CHECKS + k))
-  if (Math.abs(off) > CHECKS) carryFar(clock, at, checkRoots[CHECKS + k], s)
-  else clockAboveOn(clock, at, carriedAt, 0, checkRoots[CHECKS + k], s, next !== k ? CARRY_PIECES : 0)
-  if (tau > floorAt) clockTurnOn(clock, at, carriedAt, 0, floorAt, tau)
-  const norm = Math.hypot(carriedAt[0], carriedAt[1], carriedAt[2], carriedAt[3])
-  for (let c = 0; c < 4; c++) carriedAt[c] /= norm
+  const home = onLadder(clock, at, since)
+  const where = onLadder(clock, at, tau)
+  if (where !== home && ladderUp[where] < 0) {
+    // The other ladder, laid from where the floor is reached with the turn there
+    ladderAt(clock, at, home, placeOn(clock, at, home, checkFloorAt))
+    ladderFrom(clock, at, where, placeOn(clock, at, where, checkFloorAt), carriedAt, 0)
+  }
+  ladderAt(clock, at, where, placeOn(clock, at, where, tau))
   return carriedAt
 }
 
+// What the clock's vectors are, carried: m, S1 and S2, and how fast each turns, with the turn they were carried by
+// in carriedAt
+const now = new Float64Array(18)
+const hofmann = new Float64Array(4)
+
+// The mass the two leave against the whole of theirs (finalMass) by the spins m, S1 and S2 of `vectors` and the
+// clock's ratio and turn
+function leftMass (clock: ArrayLike<number>, at: number, vectors: ArrayLike<number>) {
+  const q = clock[at + PAIR_CLOCK.ratio]
+  const turn = clock[at + PAIR_CLOCK.lean] < 0 ? -1 : 1
+  const mainAlong = turn * (vectors[0] * vectors[3] + vectors[1] * vectors[4] + vectors[2] * vectors[5])
+  const secondAlong = turn * (vectors[0] * vectors[6] + vectors[1] * vectors[7] + vectors[2] * vectors[8]) / (q * q)
+  return q <= 1 ? finalMass(1 / q, mainAlong, secondAlong) : finalMass(q, secondAlong, mainAlong)
+}
+
+// The hole the two leave as the clock holds it, into mergedHeld: its size and its spin. Once they are one, or where
+// nothing turns, as the clock holds it; before, by the spins as precession has carried them to the merger: the
+// closed forms' (mergeSpins and leaveMass before the two are one) of those spins, the mass by its share of what the
+// spins at the clock's own moment leave
+function mergedHole (clock: ArrayLike<number>, at: number) {
+  const C = PAIR_CLOCK
+  const merger = clockMerger(clock, at)
+  if (!(clock[at + C.precess] !== 0 && merger > 0 && Number.isFinite(merger))) {
+    mergedHeld[0] = clock[at + C.mergedSize]
+    for (let c = 0; c < 3; c++) mergedHeld[1 + c] = clock[at + C.mergedSpin + c]
+    return mergedHeld
+  }
+  carriedTo(clock, at, merger)
+  if (mergedLaid && mergedFor[0] === clock[at + C.mergedSize] && mergedFor[1] === clock[at + C.share]) return mergedHeld
+  mergedLaid = true
+  mergedFor[0] = clock[at + C.mergedSize]
+  mergedFor[1] = clock[at + C.share]
+  for (let c = 0; c < 9; c++) now[c] = clock[at + C.base + c]
+  const before = leftMass(clock, at, now)
+  precessionAt(clock, at, carriedAt, 0, clock[at + C.floor], now)
+  mergedHeld[0] = clock[at + C.mergedSize] * leftMass(clock, at, now) / before
+  closedSpin(clock, at, now, mergedHeld, 1)
+  return mergedHeld
+}
+
+// The spin the two leave by the closed form (hofmannSpin, as mergeSpins has it before they are one) of the spins m,
+// S1 and S2 of `vectors`, into `out` from `to`
+function closedSpin (clock: ArrayLike<number>, at: number, vectors: ArrayLike<number>, out: Float64Array, to = 0) {
+  const C = PAIR_CLOCK
+  const q = clock[at + C.ratio]
+  const sense = clock[at + C.lean] < 0 ? -1 : 1
+  const share = 1 / (q * q)
+  hofmannSpin(
+    q, clock[at + C.share], vectors[3], vectors[4], vectors[5], vectors[6] * share, vectors[7] * share, vectors[8] * share,
+    sense * vectors[0], sense * vectors[1], sense * vectors[2], hofmann
+  )
+  for (let c = 0; c < 3; c++) out[to + c] = hofmann[0] * hofmann[1 + c]
+}
+
 // Scratch numbers: a frame allocates none. Vectors of v by their first number: the line before the turn, the line
-// and its three rates, Omega and its two, w and its rate, the line's turn in the carried frame and its two, two at
-// hand
+// and its three rates, the line's turn and its two, two at hand
 const v = new Float64Array(48)
 const E = 0
 const U = 3
 const OM = 15
-const W = 24
-const B = 30
 const TMP = 39
 const TMP2 = 42
 
@@ -353,12 +525,132 @@ function crossInto (to: number, a: number, b: number) {
   v[to + 2] = z
 }
 
-// The spin of the hole the two leave, as the clock holds it, carried as the spins are up to the merger, into `out`
-// from `to`
-function mergedSpin (clock: ArrayLike<number>, at: number, out: Float64Array, to: number) {
+// Taylor's series of the precession about a moment, by its orders (precessionJet): m to the third, S1 and S2 to the
+// second, the spins' turns and the plane's to the second, each a vector a order; and the series of P / h^3, lean
+// sqrt(h) and its inverse to the second
+const JET = 4
+const jm = new Float64Array(3 * JET)
+const j1 = new Float64Array(3 * JET)
+const j2 = new Float64Array(3 * JET)
+const jw1 = new Float64Array(3 * JET)
+const jw2 = new Float64Array(3 * JET)
+const jg1 = new Float64Array(3 * JET)
+const jg2 = new Float64Array(3 * JET)
+const jx1 = new Float64Array(3 * JET)
+const jx2 = new Float64Array(3 * JET)
+const jd1 = new Float64Array(JET)
+const jd2 = new Float64Array(JET)
+const jScale = new Float64Array(3)
+const jLean = new Float64Array(3)
+const jInverse = new Float64Array(3)
+const jPlane = new Float64Array(9)
+
+// Taylor's series of y = c h^p to the second order from h's, h0 + h1 t + h2 t^2, into `out`
+function powerSeries (c: number, p: number, h0: number, h1: number, h2: number, out: Float64Array) {
+  const y0 = c * Math.pow(h0, p)
+  const r1 = h1 / h0
+  out[0] = y0
+  out[1] = p * y0 * r1
+  out[2] = y0 * (0.5 * p * (p - 1) * r1 * r1 + p * h2 / h0)
+}
+
+// The order `k` of a x b over two series, into `out` at order `k`
+function crossSeries (a: Float64Array, b: Float64Array, k: number, out: Float64Array, scale = 1) {
+  let x = 0
+  let y = 0
+  let z = 0
+  for (let i = 0; i <= k; i++) {
+    const ai = 3 * i
+    const bj = 3 * (k - i)
+    x += a[ai + 1] * b[bj + 2] - a[ai + 2] * b[bj + 1]
+    y += a[ai + 2] * b[bj] - a[ai] * b[bj + 2]
+    z += a[ai] * b[bj + 1] - a[ai + 1] * b[bj]
+  }
+  out[3 * k] = scale * x
+  out[3 * k + 1] = scale * y
+  out[3 * k + 2] = scale * z
+}
+
+/**
+ * Taylor's series of a clock's precession about a moment where its vectors stand as `vectors` (m, S1, S2) and the
+ * gap goes as h0 + h1 t + h2 t^2: the plane's turn m x dm / dt to the second order, into jPlane (three vectors, the
+ * orders' coefficients). Each order of m, S1 and S2 the one before's rate over its order, the rates the law's.
+ */
+function precessionJet (clock: ArrayLike<number>, at: number, vectors: ArrayLike<number>, h0: number, h1: number, h2: number) {
   const C = PAIR_CLOCK
-  carriedTo(clock, at, clockMerger(clock, at))
-  carry(carriedAt, 0, clock[at + C.mergedSpin], clock[at + C.mergedSpin + 1], clock[at + C.mergedSpin + 2], out, to)
+  const q = clock[at + C.ratio]
+  const lean = clock[at + C.lean]
+  const c1 = 2 + 1.5 * q
+  const c2 = 2 + 1.5 / q
+  powerSeries(clock[at + C.precess], -3, h0, h1, h2, jScale)
+  powerSeries(lean, 0.5, h0, h1, h2, jLean)
+  powerSeries(1 / lean, -0.5, h0, h1, h2, jInverse)
+  for (let c = 0; c < 3; c++) {
+    jm[c] = vectors[c]
+    j1[c] = vectors[3 + c]
+    j2[c] = vectors[6 + c]
+  }
+  for (let k = 0; k < 3; k++) {
+    let d1 = 0
+    let d2 = 0
+    for (let i = 0; i <= k; i++) {
+      for (let c = 0; c < 3; c++) {
+        d1 += jm[3 * i + c] * j1[3 * (k - i) + c]
+        d2 += jm[3 * i + c] * j2[3 * (k - i) + c]
+      }
+    }
+    jd1[k] = d1
+    jd2[k] = d2
+    // The brackets: c_i L m - 1.5 (along the other + the ratio along its own) m + 0.5 the other spin
+    for (let c = 0; c < 3; c++) {
+      let x1 = 0.5 * j2[3 * k + c]
+      let x2 = 0.5 * j1[3 * k + c]
+      for (let i = 0; i <= k; i++) {
+        const m = jm[3 * (k - i) + c]
+        x1 += (c1 * jLean[i] - 1.5 * (jd2[i] + q * jd1[i])) * m
+        x2 += (c2 * jLean[i] - 1.5 * (jd1[i] + jd2[i] / q)) * m
+      }
+      jx1[3 * k + c] = x1
+      jx2[3 * k + c] = x2
+      let w1 = 0
+      let w2 = 0
+      for (let i = 0; i <= k; i++) {
+        w1 += jScale[i] * jx1[3 * (k - i) + c]
+        w2 += jScale[i] * jx2[3 * (k - i) + c]
+      }
+      jw1[3 * k + c] = w1
+      jw2[3 * k + c] = w2
+    }
+    // The spins' rates, and the plane's normal's, -(G1 + G2) / L
+    crossSeries(jw1, j1, k, jg1)
+    crossSeries(jw2, j2, k, jg2)
+    for (let c = 0; c < 3; c++) {
+      let f = 0
+      for (let i = 0; i <= k; i++) f -= jInverse[i] * (jg1[3 * (k - i) + c] + jg2[3 * (k - i) + c])
+      jm[3 * (k + 1) + c] = f / (k + 1)
+      if (k < 2) {
+        j1[3 * (k + 1) + c] = jg1[3 * k + c] / (k + 1)
+        j2[3 * (k + 1) + c] = jg2[3 * k + c] / (k + 1)
+      }
+    }
+  }
+  // The plane's turn m x m', m' by its orders (k + 1) m_(k + 1)
+  for (let k = 0; k < 3; k++) {
+    let x = 0
+    let y = 0
+    let z = 0
+    for (let i = 0; i <= k; i++) {
+      const a = 3 * i
+      const r = k - i + 1
+      const b = 3 * r
+      x += r * (jm[a + 1] * jm[b + 2] - jm[a + 2] * jm[b + 1])
+      y += r * (jm[a + 2] * jm[b] - jm[a] * jm[b + 2])
+      z += r * (jm[a] * jm[b + 1] - jm[a + 1] * jm[b])
+    }
+    jPlane[3 * k] = x
+    jPlane[3 * k + 1] = y
+    jPlane[3 * k + 2] = z
+  }
 }
 
 // What layLine leaves beside the line: the gap and its three rates, and how fast the plane and the spins turn
@@ -396,45 +688,29 @@ function layLine (clock: ArrayLike<number>, at: number, tau: number) {
   const since = Math.min(0, merger)
   const phase = clockPhase(clock, at, since, tau)
   carriedTo(clock, at, tau)
-  // In the frame of the clock's own moment: w = f m + g S, f = P lean h^-2.5 and g = P h^-3, and its rate; the
-  // line's turn there, g S_perp + omega m, and its two rates
-  const P = clock[at + C.precess]
-  const g = P / (held * held * held)
-  const f = g * clock[at + C.lean] * Math.sqrt(held)
-  const g1 = above ? -3 * g * da / a : 0
-  const f1 = above ? -2.5 * f * da / a : 0
-  const g2 = above ? -3 * (g1 * da + g * dda - g * da * da / a) / a : 0
-  const mx = clock[at + C.base]
-  const my = clock[at + C.base + 1]
-  const mz = clock[at + C.base + 2]
-  const along = mx * clock[at + C.total] + my * clock[at + C.total + 1] + mz * clock[at + C.total + 2]
-  for (let c = 0; c < 3; c++) {
-    const m = clock[at + C.base + c]
-    const S = clock[at + C.total + c]
-    const square = S - along * m
-    v[W + c] = f * m + g * S
-    v[W + 3 + c] = f1 * m + g1 * S
-    v[B + c] = g * square + omega * m
-    v[B + 3 + c] = g1 * square + dOmega * m
-    v[B + 6 + c] = g2 * square + ddOmega * m
+  // The line's turn, m x m' + omega m, and its two rates: the precession's series about the moment where it turns
+  spinRate = 0
+  if (clock[at + C.precess] !== 0) {
+    precessionAt(clock, at, carriedAt, 0, held, now)
+    precessionJet(clock, at, now, held, above ? da : 0, above ? dda / 2 : 0)
+    spinRate = Math.max(Math.hypot(now[9], now[10], now[11]), Math.hypot(now[12], now[13], now[14]), Math.hypot(now[15], now[16], now[17]))
+    for (let c = 0; c < 3; c++) {
+      v[OM + c] = jPlane[c] + omega * jm[c]
+      v[OM + 3 + c] = jPlane[3 + c] + omega * jm[3 + c] + dOmega * jm[c]
+      v[OM + 6 + c] = 2 * (jPlane[6 + c] + omega * jm[6 + c] + dOmega * jm[3 + c] + 0.5 * ddOmega * jm[c])
+    }
+  } else {
+    for (let c = 0; c < 3; c++) {
+      const m = clock[at + C.base + c]
+      v[OM + c] = omega * m
+      v[OM + 3 + c] = dOmega * m
+      v[OM + 6 + c] = ddOmega * m
+    }
   }
-  spinRate = Math.sqrt(v[W] * v[W] + v[W + 1] * v[W + 1] + v[W + 2] * v[W + 2])
-  // Its rates as the carried frame sees them: y = w x b + b', and y' + w x y
-  crossInto(TMP, W, B)
-  for (let c = 0; c < 3; c++) v[TMP + c] += v[B + 3 + c]
-  crossInto(TMP2, W + 3, B)
-  crossInto(OM, W, B + 3)
-  for (let c = 0; c < 3; c++) v[TMP2 + c] += v[OM + c] + v[B + 6 + c]
-  crossInto(OM, W, TMP)
-  for (let c = 0; c < 3; c++) v[TMP2 + c] += v[OM + c]
-  // Omega and its two rates, carried
-  carry(carriedAt, 0, v[B], v[B + 1], v[B + 2], v, OM)
-  carry(carriedAt, 0, v[TMP], v[TMP + 1], v[TMP + 2], v, OM + 3)
-  carry(carriedAt, 0, v[TMP2], v[TMP2 + 1], v[TMP2 + 2], v, OM + 6)
-  // The line: turned about m by the phase less the twist from where the clock holds it, then carried; its rates
+  // The line: turned about the normal as the clock holds it by the phase, then carried with the plane; its rates
   // u' = Omega x u, u'' = Omega' x u + Omega x u', u''' = Omega'' x u + 2 Omega' x u' + Omega x u''
-  turnInto(v, E, mx, my, mz, phase - carriedAt[4], clock[at + C.line], clock[at + C.line + 1], clock[at + C.line + 2])
-  carry(carriedAt, 0, v[E], v[E + 1], v[E + 2], v, U)
+  turnInto(v, E, clock[at + C.base], clock[at + C.base + 1], clock[at + C.base + 2], phase, clock[at + C.line], clock[at + C.line + 1], clock[at + C.line + 2])
+  carry(carriedAt, CARRIED.plane, v[E], v[E + 1], v[E + 2], v, U)
   crossInto(U + 3, OM, U)
   crossInto(U + 6, OM + 3, U)
   crossInto(TMP, OM, U + 3)
@@ -449,6 +725,13 @@ function layLine (clock: ArrayLike<number>, at: number, tau: number) {
   gapRates[3] = ddda
 }
 
+// Each hole's spin as the lens sees it, carried by its own turn, into `out` from `to`
+function carrySpins (clock: ArrayLike<number>, at: number, out: Float64Array, to: number) {
+  const spin = at + PAIR_CLOCK.spins
+  carry(carriedAt, CARRIED.first, clock[spin], clock[spin + 1], clock[spin + 2], out, to)
+  carry(carriedAt, CARRIED.second, clock[spin + 3], clock[spin + 4], clock[spin + 5], out, to + 3)
+}
+
 /**
  * The pair a clock (laid in `clock` from `at`, PAIR_CLOCK) holds `tau` after its reference, its centre (cx, cy,
  * cz), the main hole's size `size1` and the second's `size2` before they merge: each hole's place, velocity,
@@ -461,6 +744,7 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
   const merger = clockMerger(clock, at)
   if (tau >= merger) {
     // One hole, of the mass and spin the two leave, carried by the kick
+    const left = mergedHole(clock, at)
     for (let c = 0; c < 3; c++) {
       const kick = clock[at + C.kick + c]
       const place = (c === 0 ? cx : c === 1 ? cy : cz) + clock[at + C.mergedAt + c] + kick * tau
@@ -472,10 +756,10 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
       out[H.falls + 3 + c] = 0
       out[H.jerks + c] = 0
       out[H.jerks + 3 + c] = 0
+      out[H.spins + c] = left[1 + c]
       out[H.spins + 3 + c] = 0
     }
-    mergedSpin(clock, at, out, H.spins)
-    out[H.sizes] = clock[at + C.mergedSize]
+    out[H.sizes] = left[0]
     out[H.sizes + 1] = 0
     return out
   }
@@ -500,9 +784,8 @@ export function clockHoles (clock: ArrayLike<number>, at: number, cx: number, cy
       out[H.falls + 3 * h + c] = ddd * v[U + c] + 2 * dd * v[U + 3 + c] + d * v[U + 6 + c]
       out[H.jerks + 3 * h + c] = dddd * v[U + c] + 3 * ddd * v[U + 3 + c] + 3 * dd * v[U + 6 + c] + d * v[U + 9 + c]
     }
-    const spin = at + C.spins + 3 * h
-    carry(carriedAt, 0, clock[spin], clock[spin + 1], clock[spin + 2], out, H.spins + 3 * h)
   }
+  carrySpins(clock, at, out, H.spins)
   out[H.sizes] = size1
   out[H.sizes + 1] = size2
   return out
@@ -517,13 +800,9 @@ export const CLOCK_LINE = { line: 0, spins: 12, length: 18 } as const
  * second and its three rates, and each hole's spin, into `out` (CLOCK_LINE). Allocates nothing.
  */
 export function clockLineAt (clock: ArrayLike<number>, at: number, tau: number, out: Float64Array) {
-  const C = PAIR_CLOCK
   layLine(clock, at, tau)
   for (let k = 0; k < 12; k++) out[CLOCK_LINE.line + k] = v[U + k]
-  for (let h = 0; h < 2; h++) {
-    const spin = at + C.spins + 3 * h
-    carry(carriedAt, 0, clock[spin], clock[spin + 1], clock[spin + 2], out, CLOCK_LINE.spins + 3 * h)
-  }
+  carrySpins(clock, at, out, CLOCK_LINE.spins)
   return out
 }
 
@@ -680,7 +959,7 @@ const runFrom = new Float64Array(2)
 const runTo = new Float64Array(2)
 const runOn = [false, false]
 const runCount = new Float64Array(2)
-const holdMerged = new Float64Array(3)
+const holdMerged = new Float64Array(4)
 
 /**
  * The table of the clock in `clock` from `at` over the moments `from` to `to` of its time, its first row `row`,
@@ -751,15 +1030,19 @@ export function clockTable (clock: ArrayLike<number>, at: number, from: number, 
     }
     column += n
   }
-  // The hole the two leave: its place from the centre at the reference and its size, its kick, its spin
+  // The hole the two leave: its place from the centre at the reference and its size, its kick, its spin. The card
+  // reads it from the merger on, so a merger past the span (the precession carried to it would lay its checkpoints
+  // all the way there, 1.6 ms a frame of a pair at Inspiral 1 thousands of r_s / c from it) has the clock's own
   holdMerged.fill(0)
-  if (Number.isFinite(merger)) mergedSpin(clock, at, holdMerged, 0)
+  holdMerged[0] = clock[at + C.mergedSize]
+  for (let c = 0; c < 3; c++) holdMerged[1 + c] = clock[at + C.mergedSpin + c]
+  if (merger <= to) holdMerged.set(mergedHole(clock, at))
   for (let c = 0; c < 3; c++) {
     put(data, 0, column, c, clock[at + C.mergedAt + c])
     put(data, 1, column, c, clock[at + C.kick + c])
-    put(data, 2, column, c, holdMerged[c])
+    put(data, 2, column, c, holdMerged[1 + c])
   }
-  put(data, 0, column, 3, clock[at + C.mergedSize])
+  put(data, 0, column, 3, holdMerged[0])
   put(data, 1, column, 3, 0)
   put(data, 2, column, 3, 0)
   return column + 1
@@ -785,12 +1068,14 @@ export function clockTableRows (span: ArrayLike<number>, out: Float64Array | num
   return out
 }
 
-// The clock's vectors precession carries
-const CARRIED_VECTORS = [PAIR_CLOCK.total, PAIR_CLOCK.base, PAIR_CLOCK.spins, PAIR_CLOCK.spins + 3, PAIR_CLOCK.mergedSpin] as const
+// The clock's vectors precession carries, and by which of its turns
+const CARRIED_VECTORS = [PAIR_CLOCK.base, PAIR_CLOCK.own, PAIR_CLOCK.own + 3, PAIR_CLOCK.spins, PAIR_CLOCK.spins + 3] as const
+const CARRIED_BY = [CARRIED.plane, CARRIED.first, CARRIED.second, CARRIED.first, CARRIED.second] as const
 
 /**
  * The clock `tau` after the reference of the clock in `clock` from `at`, into `out` from `to` (they may be one):
- * the same pair, held at that moment, its plane, line and spins carried there. Allocates nothing.
+ * the same pair, held at that moment, its plane, line and spins carried there, and the hole the two leave by the
+ * spins as they stand then. Allocates nothing.
  */
 export function clockMoved (clock: ArrayLike<number>, at: number, tau: number, out: Float64Array | number[], to: number) {
   const C = PAIR_CLOCK
@@ -798,24 +1083,47 @@ export function clockMoved (clock: ArrayLike<number>, at: number, tau: number, o
   const since = Math.min(0, merger)
   const until = Math.min(tau, merger)
   const phase = clockPhase(clock, at, since, until)
-  carriedTo(clock, at, until)
-  const bx = clock[at + C.base]
-  const by = clock[at + C.base + 1]
-  const bz = clock[at + C.base + 2]
-  turnInto(v, E, bx, by, bz, phase - carriedAt[4], clock[at + C.line], clock[at + C.line + 1], clock[at + C.line + 2])
-  for (let c = 0; c < C.length; c++) out[to + c] = clock[at + c]
-  for (const vector of CARRIED_VECTORS) {
-    carry(carriedAt, 0, clock[at + vector], clock[at + vector + 1], clock[at + vector + 2], v, TMP)
-    for (let c = 0; c < 3; c++) out[to + vector + c] = v[TMP + c]
+  // The hole the two leave: at the merger as it stands then; before it, its size as the spins then leave it
+  let size = clock[at + C.mergedSize]
+  if (until >= merger) {
+    mergedHole(clock, at)
+    size = mergedHeld[0]
+    for (let c = 0; c < 3; c++) moved[c] = mergedHeld[1 + c]
+  } else {
+    for (let c = 0; c < 3; c++) moved[c] = clock[at + C.mergedSpin + c]
+    if (clock[at + C.precess] !== 0 && size > 0) {
+      for (let c = 0; c < 9; c++) now[c] = clock[at + C.base + c]
+      const before = leftMass(clock, at, now)
+      carriedTo(clock, at, until)
+      precessionAt(clock, at, carriedAt, 0, clock[at + C.floor], now)
+      size *= leftMass(clock, at, now) / before
+      closedSpin(clock, at, now, moved)
+    }
   }
-  carry(carriedAt, 0, v[E], v[E + 1], v[E + 2], v, TMP)
-  for (let c = 0; c < 3; c++) out[to + C.line + c] = v[TMP + c]
+  carriedTo(clock, at, until)
+  turnInto(v, E, clock[at + C.base], clock[at + C.base + 1], clock[at + C.base + 2], phase, clock[at + C.line], clock[at + C.line + 1], clock[at + C.line + 2])
+  for (let k = 0; k < CARRIED_VECTORS.length; k++) {
+    const vector = CARRIED_VECTORS[k]
+    carry(carriedAt, CARRIED_BY[k], clock[at + vector], clock[at + vector + 1], clock[at + vector + 2], movedVectors, 3 * k)
+  }
+  carry(carriedAt, CARRIED.plane, v[E], v[E + 1], v[E + 2], v, U)
+  for (let c = 0; c < C.length; c++) out[to + c] = clock[at + c]
+  for (let k = 0; k < CARRIED_VECTORS.length; k++) {
+    for (let c = 0; c < 3; c++) out[to + CARRIED_VECTORS[k] + c] = movedVectors[3 * k + c]
+  }
+  for (let c = 0; c < 3; c++) {
+    out[to + C.line + c] = v[U + c]
+    out[to + C.mergedSpin + c] = moved[c]
+  }
+  out[to + C.mergedSize] = size
   out[to + C.merger] = merger - tau
   const rate = clock[at + C.closing]
   if (rate > 0) out[to + C.gap] = Math.sqrt(Math.sqrt(rate * Math.max(merger - tau, 0)))
   for (let c = 0; c < 3; c++) out[to + C.mergedAt + c] = clock[at + C.mergedAt + c] + clock[at + C.kick + c] * tau
   return out
 }
+const moved = new Float64Array(3)
+const movedVectors = new Float64Array(15)
 
 /**
  * The turn of the pair a clock holds at its reference, Kepler's rate about the plane's normal as it then faces,

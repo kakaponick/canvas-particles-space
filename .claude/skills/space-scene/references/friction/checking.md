@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A law run that printed nothing for ten minutes (2026-12-12)
+- Wanted / got: E41 and E46, `node scripts/laws.mjs precess` after a change to the pair's clock; the run printed
+  no line at all for ten minutes, no law named as running, and its one process held no workers.
+- Cause: the subjects enter their laws before any runs, and the mirrors' rows (`scripts/mirrors/rows.mjs`) lay
+  the echo's frames there, which march light back to 1e16 r_s / c through the clock; a clock laid by its old
+  slots put a NaN in the root of its gap, and `carryFar`'s doubling never met it. The runner names a law still
+  running after a minute, but not a subject still entering.
+- Missing: the runner names the subject it is entering once a minute has passed, as it names a law.
+- Where: `scripts/laws.mjs` (the habit, in its header: `node scripts/laws.mjs "no such law"` times the entering
+  alone, 10 s on master on 12.12.2026, before a long run); `carryFar` in `src/lib/pair_clock.ts`, its loop now
+  bounded.
 ### A uniform a line program is sent in one of its draws, 0 in the other (2026-12-12)
 - Wanted / got: F29, the camera's climb as a line's light (`u_seen`, sent by `sendSides`); `pnpm test`, the
   shaders and the mirrors held, and `lab.mjs disc` read the traced disc's map empty: the flow program draws

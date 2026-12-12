@@ -80,6 +80,9 @@
 // - A law that runs many spans of a past fixes its span on the scene it was written for (fastestOver in
 //   laws/flight.mjs: the past with no swirl), so a change of the past leaves the law's length alone; one
 //   counted in spans of a past that grew ran for hours.
+// - A run that prints nothing is still entering its subjects (the mirrors' rows lay their echo frames there, through
+//   the pair's clock), which no minute's line names: `node scripts/laws.mjs "no such law"` times the entering alone,
+//   10 s on master on 12.12.2026; one far over it hangs in a subject, before any law.
 // - The run's end names the laws that took longest. One that joins them is looked at before it lands: a law
 //   over scenes is entered over cases, and a scene far slower a particle's step than the rest has a cost of
 //   its own (a moving pair laid anew for every asking took 25 times one hole's, half of the whole run).
