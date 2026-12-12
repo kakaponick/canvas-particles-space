@@ -92,7 +92,7 @@ texture, program or per-particle value joins it.
   where it stood. The shader's globals are the particle's record (`place`, `drift`, `look`, `segment`,
   `style`, `deposit`, `rushed`) and its random sequence alone: `main` hands a loop a `Stepped`
   (`step_record.ts`) to fill and passes it on to `rebirth` or `stroke`; a frame's gas reaches the loop as
-  `Gas`; a function that adds to the stroke's shift is handed it. A loop returns nothing (a returned struct
+  `Gas`; a function that adds to the stroke's shift is handed it. `stroke` reads the `Stepped` it is handed and writes a local where it adds: writing `did.shift` there cost the step 11 slots and 8 of math more than a local copy (`lab.mjs hlsl`, F29). A loop returns nothing (a returned struct
   doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
   so a loop over the holes runs to `holes`, a number it is not told (`docs/step_cost.md`, "Kerr's law written

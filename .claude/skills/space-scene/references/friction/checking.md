@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A uniform a line program is sent in one of its draws, 0 in the other (2026-12-12)
+- Wanted / got: F29, the camera's climb as a line's light (`u_seen`, sent by `sendSides`); `pnpm test`, the
+  shaders and the mirrors held, and `lab.mjs disc` read the traced disc's map empty: the flow program draws
+  the map with `onMap`, which sends no sides, so the new uniform stood at 0 there.
+- Cause: `drawFlows` (`particle_renderer.ts`) sends a program's uniforms by branch, and a uniform never sent
+  reads 0; the stand-in law reads the numbers sent, not which draw lacks one.
+- Missing: a law over the stand-in's calls that every uniform a program declares is sent before each of its
+  draws, every branch of the draw taken.
+- Where: `drawFlows` and `sendSides` in `src/lib/particle_renderer.ts`; `node scripts/lab.mjs disc` (the habit: a
+  uniform added to the line programs is run through `lab.mjs disc` before the bench).
 ### A mirror row the card's model passed and the card broke by a fifth (2026-12-12)
 - Wanted / got: E35's `ownSpan` and `farSpan`, (e^x - 1) / x and ln(1 + y) / y by Kahan's tricks; `pnpm test`'s
   model of the card held both to 1e-7, and `lab.mjs mirrors` on the RTX 3070 read 1.19 and 0.683 where both are 1,

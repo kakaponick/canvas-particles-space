@@ -386,6 +386,9 @@ export interface StepSettings {
   beam: number
   shiftTint: number
   discKelvin: number
+  // The doublings of its frequency all light reaches the camera bluer by for its own climb out of the holes'
+  // wells, where it stands at rest (restWell and climbSeen of shift_light.ts), which the stroke adds
+  cameraClimb: number
   // A star torn apart this step (Tidal Radius): the share of the field set where it came apart (0 none),
   // its place in Schwarzschild radii and velocity in the speed of light, from the main hole in the scene's
   // axes, its radius and polytropic index, the velocity of the hole that tore it, the kick its pieces are
@@ -1324,6 +1327,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     doppler: 0,
     beam: 4,
     shiftTint: 0,
+    cameraClimb: 0,
     discKelvin: 20000,
     burst: 0,
     burstX: 0,

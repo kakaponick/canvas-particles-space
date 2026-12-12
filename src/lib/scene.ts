@@ -15,7 +15,7 @@ import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
-import { heatScale } from './shift_light'
+import { climbSeen, heatScale, restWell } from './shift_light'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -690,6 +690,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ringDoppler: 0,
       ringSide: 0,
       beam: 4,
+      cameraClimb: 0,
       ringPhase: 0,
       ringBase: 1,
       ringFeed: 0,
@@ -1923,6 +1924,42 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       frame.orbitFocal = focal
       frame.orbitDepth = holeBehind ? -1 : focal / holeScale
     }
+    // The camera's own climb: it stands at rest in the holes' wells, where its clock runs slower than a far one's,
+    // so all it sees comes in bluer by the root of each well, 1.018 times 28.9 r_s from the default hole at
+    // Redshift 1 (restWell, climbSeen), to the power of Redshift as a particle's climb is; the step, the lines and
+    // the composite take it. It stands at c - A^T b in the scene (cameraPose), by its true distance from each hole,
+    // the step's r_s of each, and round a spin by its angle from the axis as the step has it.
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+    // decision is taken as recommended), 12.12.2026, F29 of docs/physics_plan.md: round a pair the two wells'
+    // doublings are added, the product of the lapses, as the step adds a particle's (climbedBy), so a body at rest
+    // beside the camera is seen unshifted. What it leaves out: the pair's own -g_00 (pairMetric of pair_metric.ts),
+    // its interaction and the holes' motion. Where it stops holding: g of the camera 0.11% off it for two equal
+    // still holes 10 r_s apart seen from 12 or 29 r_s, 0.8% at 4 r_s apart, 0.002% for a quarter as heavy 30 r_s
+    // off. What nature's law would cost: the pair's lapse at the camera once a frame (some microseconds), and
+    // the step's climb of every particle through the pair's lapse, so the two stay one law (F34)
+    let cameraClimb = 0
+    if (settings.holeRadius > 0 && settings.redshift > 0 && settings.holeWorldX === settings.holeWorldX) {
+      const perPixel = pivot / settings.focal / SHADOW_RADII
+      const atX = -(pose[0] * pose[9] + pose[3] * pose[10] + pose[6] * pose[11])
+      const atY = -(pose[1] * pose[9] + pose[4] * pose[10] + pose[7] * pose[11])
+      const atZ = pivot - (pose[2] * pose[9] + pose[5] * pose[10] + pose[8] * pose[11])
+      const turns = settings.gravityStrength > 0 && settings.light > 0
+      for (let k = 0; k < 2; k++) {
+        const rs = (k === 0 ? settings.holeRadius * settings.holeMass : settings.companionRadius) * perPixel
+        if (rs <= 0) continue
+        const fromX = atX - (k === 0 ? settings.holeWorldX : settings.companionWorldX)
+        const fromY = atY - (k === 0 ? settings.holeWorldY : settings.companionWorldY)
+        const fromZ = atZ - (k === 0 ? settings.holeWorldZ : settings.companionWorldZ)
+        const dist = Math.sqrt(fromX * fromX + fromY * fromY + fromZ * fromZ)
+        const axisX = k === 0 ? settings.spinRight : settings.companionSpinRight
+        const axisY = -(k === 0 ? settings.spinUp : settings.companionSpinUp)
+        const axisZ = -(k === 0 ? settings.spinToward : settings.companionSpinToward)
+        const spin = turns ? Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ) : 0
+        const up = spin > 0 && dist > 0 ? (fromX * axisX + fromY * axisY + fromZ * axisZ) / (spin * dist) : 0
+        cameraClimb += climbSeen(restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0), settings.redshift)
+      }
+    }
+    settings.cameraClimb = cameraClimb
     // Where the camera stands, which the lens, the shadow's outline and the horizon's grid see the hole from:
     // the scene's own (D2 of docs/physics_plan.md, 09.12.2026). The frame draws the field's r_s
     // horizon / CRITICAL_IMPACT pixels long at the pivot's depth and holeScale of that where the hole stands,
@@ -2700,6 +2737,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.ringDoppler = state.ringDoppler
     composite.ringSide = roll === 0 ? state.ringSide : state.ringSide + roll
     composite.beam = state.particleBeam
+    composite.cameraClimb = settings.cameraClimb
     // Follow Spin takes the bright side from the spin as the camera sees it, the circle, the head, the roll
     // and a merger's spin included: the limb coming toward the camera lies a half turn from the axis on the
     // screen, and the contrast grows as the sine of the axis's angle to the line of sight, Doppler Contrast

@@ -116,9 +116,11 @@ export const SIDE_ROWS = {
 // other's along it, so a piece that crosses the boundary passes from one layer into the other where it does.
 // What the holes' rays move (Ray Image: the orbits' traces, the flows) is drawn at both its images, the
 // second in a draw of its own (u_second), each as the rays carry the line there: its ends where they show
-// them (pieceImage), its width and its round ends through their map beside each end (pieceCorner)
+// them (pieceImage), its width and its round ends through their map beside each end (pieceCorner). All of it
+// comes in brighter by the camera's own climb out of the holes' wells, as every light does (u_seen)
 const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   uniform float u_second;     // 1 while the draw is of the pieces' second images, the rays the other way round a hole (Ray Image)
+  uniform float u_seen;       // the share of a line's light, in the screen's numbers, the camera's own climb out of the holes' wells gives all it sees (sendSides)
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
 ${BEHIND_GLSL}
@@ -356,7 +358,7 @@ ${SIDE_GLSL}
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
-    v_color = vec4(a_color.rgb, min(lit * brightness * light, 1.0));
+    v_color = vec4(a_color.rgb, min(lit * brightness * light * u_seen, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
@@ -473,7 +475,7 @@ ${DENT_GLSL}
     v_ends = vec2(along, len - along);
     v_across = acrossPiece;
     v_halfWidth = halfWidth;
-    v_color = vec4(u_color_light, min(shown * targetArea / drawnArea, 1.0));
+    v_color = vec4(u_color_light, min(shown * targetArea / drawnArea * u_seen, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
@@ -677,7 +679,7 @@ ${RIDE_GLSL}${SIDE_GLSL}
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
-    v_color = vec4(u_light_colour, min(lightOwn * light, 1.0));
+    v_color = vec4(u_light_colour, min(lightOwn * light * u_seen, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `

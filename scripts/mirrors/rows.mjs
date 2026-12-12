@@ -694,7 +694,8 @@ export function mirrorRows (m) {
   // deep whose gravity bends its light (rayImpact: the pixel at which each place is seen); its spin's axis up
   // and leaning 10 degrees toward the camera, the magnetic pole 30 degrees from it at three turns; a million
   // kelvin and four thousand, still and untwisted, turning at 0.29 of light's speed twisted by 0.5 rad, and
-  // at 0.6 with a hot spot twisted by 0.94, near the most the star holds (0.95)
+  // at 0.6 with a hot spot twisted by 0.94, near the most the star holds (0.95); seen by cameras far away, 28.9
+  // r_s from a hole (0.0255 doublings bluer, climbSeen) and 3 r_s (0.29)
   const neutronPlaces = () => {
     const { poleScale, starFrame } = m.star_surface
     const deep = 1 / 3
@@ -720,9 +721,9 @@ export function mirrorRows (m) {
       return { mx: frame[3], my: frame[4], mz: frame[5] }
     })
     const heats = [1e6, 4000].flatMap(pole => [
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1, beam: 4, twist: 0 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1, beam: 4, twist: 0.5 },
-      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2, beam: 3, twist: 0.94 }
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0, doppler: 1, beam: 4, twist: 0, seen: 0 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 0, speed: 0.29, doppler: 1, beam: 4, twist: 0.5, seen: 0.0255 },
+      { kelvin: pole * Math.sqrt(1 - deep), scale: poleScale(pole), spotHeat: 81, speed: 0.6, doppler: 2, beam: 3, twist: 0.94, seen: 0.29 }
     ])
     return faces.flatMap(face => poles.flatMap(pole => heats.map(heat => ({
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
@@ -1922,7 +1923,8 @@ export function mirrorRows (m) {
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
             u_neutronMagnet: [input.mx, input.my, input.mz],
-            u_beam: [input.beam]
+            u_beam: [input.beam],
+            u_cameraClimb: [input.seen]
           })
         }),
         ts('star_surface.ts', 'surfaceLight', input => {

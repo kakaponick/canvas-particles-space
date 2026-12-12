@@ -278,7 +278,7 @@ export default function bodies ({ law }, m) {
     // The light a place sends goes by that law alone where its heat is the same: a flat ball, the magnetic
     // axis toward the camera, the places on a ring round it, so the same angle from the pole
     const numbers = {
-      kelvin: 1e6, chi: 1 / 16, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed: 0, doppler: 1, beam: 4, darkening: GREY_LIMB,
+      kelvin: 1e6, chi: 1 / 16, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed: 0, doppler: 1, beam: 4, darkening: GREY_LIMB, seen: 0,
       spin: [0, 1, 0], magnet: [0, 0, 1]
     }
     const middle = surfaceLight([0, 0, 1], 1, 1, numbers, { source: '', r: 0, g: 0, b: 0 }).g
@@ -301,7 +301,7 @@ export default function bodies ({ law }, m) {
     // The spin's axis up, the camera on its equator, a flat ball: the place on the left limb comes toward the
     // camera, the right goes away, and the light of each leaves along the line of sight
     const numbers = {
-      kelvin: 1e7, chi: 1, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed, doppler: 1, beam: 4, darkening: 0,
+      kelvin: 1e7, chi: 1, leans: flatLeans, scale: 1, spotInside: 1, spotOutside: 0, spotHeat: 0, speed, doppler: 1, beam: 4, darkening: 0, seen: 0,
       spin: [0, 1, 0], magnet: [0, 1, 0]
     }
     const approaching = (1 + speed) / Math.sqrt(1 - speed * speed)

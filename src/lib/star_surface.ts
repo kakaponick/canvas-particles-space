@@ -223,6 +223,9 @@ export interface SurfaceNumbers {
   doppler: number
   beam: number
   darkening: number
+  // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of
+  // shift_light.ts), the composite's u_cameraClimb
+  seen: number
   // The spin's axis and the magnetic north pole, unit vectors in the camera's right, up and toward it
   spin: readonly number[]
   magnet: readonly number[]
@@ -232,7 +235,8 @@ export interface SurfaceNumbers {
  * The light a place of the surface sends the camera, made linear, into `into`: `at` the place (a unit vector
  * from the star's middle, right, up and toward the camera), `mu` the cosine of the angle its light leaves
  * the surface at, `lean` the sine of that angle over the sine of the place's angle from the line to the
- * camera (1 where the star bends no light). The GLSL twin is neutronLight (composite_bodies.ts).
+ * camera (1 where the star bends no light), and shifted by the camera's own climb (`seen`). The GLSL twin is
+ * neutronLight (composite_bodies.ts).
  */
 export function surfaceLight (at: readonly number[], mu: number, lean: number, s: SurfaceNumbers, into: SceneColor) {
   const c = at[0] * s.magnet[0] + at[1] * s.magnet[1] + at[2] * s.magnet[2]
@@ -247,7 +251,7 @@ export function surfaceLight (at: readonly number[], mu: number, lean: number, s
   }
   // The limb's darkening goes by the angle in the surface's own frame, which its motion turns (aberration)
   const limb = limbLight(shift * mu, s.darkening)
-  shiftedHeat(kelvin, Math.log2(Math.max(shift, 0.000001)), s.beam, into)
+  shiftedHeat(kelvin, Math.log2(Math.max(shift, 0.000001)) + s.seen, s.beam, into)
   into.r *= limb * s.scale
   into.g *= limb * s.scale
   into.b *= limb * s.scale

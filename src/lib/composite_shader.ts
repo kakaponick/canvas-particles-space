@@ -121,6 +121,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
   uniform float u_beam;          // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts), 4 nature's
+  uniform float u_cameraClimb;   // the doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of shift_light.ts), which every shift drawn here adds
   uniform sampler2D u_ringEnergy; // light left around the ring by the orbiting stars and the flows
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
   uniform float u_ringField;      // 1 while the field's light is kept

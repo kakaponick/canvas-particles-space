@@ -66,6 +66,16 @@ export const LIGHT_GLSL = `${SHIFT_GLSL}
     return climbedBy(wellOf(dist, shadow, lift), shifted);
   }
 
+  // What the camera's own climb out of the holes' wells does to all it sees: it stands at rest where its clock
+  // runs slower than a far one's, so every light reaches it s_cameraClimb doublings bluer, whichever way it
+  // comes (worked out once a frame on the main thread, restWell and climbSeen of shift_light.ts, to the power
+  // of Redshift as climbedBy's). Adds them to the stroke's shift, "shifted", and gives the share of the light
+  // kept, shiftLight of them
+  float seenClimbing (inout float shifted) {
+    shifted += s_cameraClimb;
+    return shiftLight(s_cameraClimb, s_beam);
+  }
+
 ${DISC_HEAT_GLSL}
 
   // What Disc Heat does to the light of matter in orbit whose heat is "doublings" of the disc's hottest: the

@@ -2,7 +2,7 @@
 // (src/lib/disc_trace.ts) and the image of matter near a hole (src/lib/ray_image.ts), each against the same
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
 import { impactThrough, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
-import { frameOf } from './stand_in.mjs'
+import { frameOf, sceneOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 
@@ -311,6 +311,48 @@ export default function rays ({ law }, m) {
       t.within(`a fall from rest, ${fall.toPrecision(6)} r_s from the hole, from 29 r_s: g of its primary image, against (1 - r_s / r) / (1 + sqrt(r_s / r))`, 2 ** one, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
       t.within('and along the straight line, with no image', 2 ** straight, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
       t.within('g of its second image, against the ray followed directly', 2 ** two, directShift(29, fall, psi, true, 1, speed, 0), 0.01)
+    }
+  })
+
+  // F29: the camera stands at rest D r_s from the hole, where its clock runs sqrt(1 - r_s / D) as fast as a far
+  // one's, so a photon of energy E far away reaches it E / sqrt(1 - r_s / D). Each program that shifts light is
+  // read with the number advance hands it for the camera's own climb: the step's (seenClimbing, after the
+  // particle's own climb, climbed), the lines' (the light sendSides sends them, in the screen's numbers) and the
+  // traced disc's (discSeen, after the gas's own discShift). The camera moves in along its axis from the
+  // default hole's 28.9 r_s, its distance read off the lens's camera (traceU), which the frame works out apart
+  const seenRun = readGlsl(cutFunction(stepText, 'seenClimbing', ['climbed', 'wellOf', 'climbedBy']).text, CARD)
+  const discSeenRun = readGlsl(cutFunction(m.webgl_shaders.compositeDiscFragmentShaderSource, 'discSeen').text, CARD)
+  law('A camera at rest in a hole\'s well sees all light bluer by its own climb, 1 / sqrt(1 - r_s / D): a body at rest 10 000 r_s from the hole seen from cameras 29, 12 and 3 r_s off, in the step (its light g^4 too), the lines and the traced disc, each g to 1%, as a card rounds it', t => {
+    const { SHADOW_RADII } = m.units
+    const { discShift } = m.disc_trace
+    const { SCREEN_GAMMA } = m.shift_light
+    const scene = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4 }
+    // A flow drawn as lines, not traced, so the lines' programs are sent their numbers
+    const flows = { flowA: 1, flowACount: 300, flowAFrom: 4.5, flowATo: 1.2, flowAThick: 0, flowTrace: 0 }
+    const start = 1 / frameOf(m, scene).composite.traceU
+    const far = 1e4
+    for (const D of [29, 12, 3]) {
+      const calls = []
+      const { scene: made, input } = sceneOf(m, { ...scene, ...flows, cameraMoveIn: (start - D) / SHADOW_RADII }, { calls })
+      for (let frame = 0; frame < 2; frame++) made.advance(1 / 60, input)
+      const { step, composite } = made.frame
+      const u = composite.traceU
+      t.near(`the camera moved in to ${D} r_s: its distance as the lens's camera has it, r_s`, 1 / u, D, 0.01 * D)
+      const g = Math.sqrt(1 - 1 / far) / Math.sqrt(1 - u)
+      const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+      for (const key of ['redshift', 'beam', 'cameraClimb']) numbers[m.field_step.STEP_SLOTS[key]] = step[key]
+      const [shifted, kept] = seenRun({ dist: far }, 'float shifted = 0.0; float kept = climbed(dist, SHADOW_RADII, 0.0, shifted); kept *= seenClimbing(shifted);', ['shifted', 'kept'], { u_step: numbers })
+      t.within(`from ${D} r_s, the step: g of the body at rest, against sqrt(1 - r_s / r) / sqrt(1 - r_s / D) = ${g.toFixed(5)}`, 2 ** shifted, g, 0.01)
+      t.within('and its light, g^Beaming', kept, g ** 4, 0.01)
+      const sent = calls.filter(([name, args]) => name === 'uniform1f' && args[0]?.name === 'u_seen').map(([, args]) => args[1])
+      t.above('the lines\' light, sent', sent.length, 0)
+      const lines = sent[sent.length - 1] ** (SCREEN_GAMMA / step.beam)
+      t.within('the lines: g of the camera\'s own climb, from the light sent them in the screen\'s numbers', lines, 1 / Math.sqrt(1 - u), 0.01)
+      // The gas of a disc 10 000 r_s out, in M twice that, its photon of no angular momentum about the axis
+      const x0 = Math.sqrt(2 * 3)
+      const [seen] = discSeenRun({ r: 2 * far, x0 }, 'float s = discSeen(r, 0.0, 0.0, x0);', ['s'],
+        { u_disc: [1, 0, 1, 0], u_discOrbit: [3, 0, 0, 0], u_cameraClimb: [composite.cameraClimb] })
+      t.within('the traced disc: g of its gas, its own discShift over sqrt(1 - r_s / D)', 2 ** seen, discShift(2 * far, 0, 0, 0, x0) / Math.sqrt(1 - u), 0.01)
     }
   })
 

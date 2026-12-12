@@ -165,23 +165,6 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
   at spins 0.5 and 0.9, seen edge on, against Kerr's null geodesics followed directly (`kerrSky` in
   `scripts/laws/direct.mjs`), within 1%; the step's microseconds before and after in `docs/step_cost.md`.
 
-### F29. A camera in a hole's well sees every light bluer by its own climb
-
-Sources: F21 (11.12.2026: its law counts the shift a far clock does, "the camera's own well is no part of
-it").
-
-- **Now.** Every shift the scene draws is the one a camera far away would see: the field's step
-  (`climbedBy`, `motionShift`), the lines, the traced disc (`discShift`), the rings. The 3D camera stands at
-  rest D from the hole, 29 r_s by default, where its clock runs sqrt(1 - r_s / D) as fast as a far one's: all
-  light reaches it 1.018 times bluer than drawn there, and 1.22 times from 3 r_s.
-- **Law.** A static camera at D sees a photon of energy 1 at infinity at 1 / sqrt(1 - r_s / D), Kottler's
-  well in a growing space and Kerr's lapse round a spin; its light (g^Beaming) and its colour with it.
-- **Target.** One number a frame, the camera's own climb, added to the doublings of every program that
-  shifts light, handed by `advance` beside the poses; a shift the composite adds in the screen's numbers takes
-  it as F22 settles.
-- **Done when.** A law: a particle at rest far from the hole seen from cameras 3, 12 and 29 r_s off is shifted
-  by 1 / sqrt(1 - r_s / D) within 1% in the step, the lines and the traced disc.
-
 ### F30. A spinning pair's echo costs the composite what a turning pair's did
 
 Sources: F27 and its table (12.12.2026: `pair_clock.ts`, `clockTable`; `blast_echo_moving.ts`, the march and the
@@ -202,3 +185,54 @@ leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A compo
 - **Done when.** Round the pair at Spin 0.9 with the second hole at Spin 0.7 the frame's draws read under 16.7 ms
   (`bench.mjs passes --rate 60`, a Blast Clock held), every law and mirror holding; the leg's growth explained or
   undone.
+
+### F32. What the composite draws with no shift of its own comes in bluer by the camera's climb
+
+Sources: F29 (12.12.2026: `u_cameraClimb`, which the composite's shifts add); F22.
+
+- **Now.** F29 adds the camera's own climb out of the holes' wells (`climbSeen` in `shift_light.ts`; 1.018 at
+  Redshift 1 from the default 28.9 r_s, 1.22 from 3 r_s) to every shift the scene draws: the step's, the
+  lines', the traced disc's, the Horizon Grid's, the rings' light and a neutron star's heat. What the composite
+  draws with no shift comes in as a far camera sees it: the sky's stars, nebula, cosmic web and plasma, the
+  blast's flash, light and echo, the title, a planet, a white hole; so do the sheet's own programs (its glow,
+  the flash's photons, Sheet Marks), and the rings' colour, whose turn is the contrast's look with no rate a
+  doubling.
+- **Law.** All light reaches a camera at rest D from a hole 1 / sqrt(1 - r_s / D) bluer: its light g^Beaming,
+  its colour with it (a black body's at g T, a palette's by its tint).
+- **Target.** Each takes `u_cameraClimb` (the sheet's programs a uniform of their own), its light by
+  `shiftLight` where F22 adds it in light; the rings' tint a rate a doubling, as the Horizon Grid's.
+- **Done when.** A law: the sky's light and a planet's seen from cameras 3, 12 and 29 r_s off are g^Beaming of
+  a far camera's within 1%, g = 1 / sqrt(1 - r_s / D).
+
+### F33. Round a spinning hole the lens's camera stands at rest, as the scene's does
+
+Sources: F29 (12.12.2026); `kerr_trace.ts`'s header ("The camera is a locally non-rotating observer").
+
+- **Now.** The scene's camera stands at rest, and F29 shifts all it sees by a clock at rest's -g_tt
+  (`restWell` in `shift_light.ts`), one number whichever way the light comes. The lens round a spinning hole
+  (`kerr_trace.ts`, and what reads its rays: the shadow's outline, the traced disc round a spin, the echo's
+  Kerr ray) takes its camera as a ZAMO, which moves round the axis at omega varpi / alpha against the camera at
+  rest: 5.5e-4 of light's speed 28.9 r_s off in the equator of spin 0.9, 0.060 at 3 r_s. Its sky is
+  aberrated by that motion against the camera at rest's.
+- **Law.** One camera, the one at rest the scene places (u along d/dt), whose sky the lens draws and whose
+  shift F29 takes.
+- **Target.** The lens's ray taken in the static observer's frame at the camera (a boost of the ZAMO's by
+  -omega varpi / alpha along phi), and what reads its rays with it.
+- **Done when.** A law: round spin 0.9, from cameras 3 and 29 r_s off in the equator, a ray's direction at the
+  camera against Kerr's null geodesics followed directly in the static observer's frame (`kerrSky` in
+  `scripts/laws/direct.mjs`), within 1e-4 rad.
+
+### F34. Round a pair a particle's climb and the camera's are the pair's lapse
+
+Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metric.ts` (`pairMetric`).
+
+- **Now.** Round two holes the step adds the doublings of each hole's well to a particle's climb
+  (`climbedBy` in `step_space_light.ts` and `step_sheet.ts`), the product of the two lapses, and F29 the
+  camera's the same way. The pair's own -g_00 (`pairMetric`) holds the interaction and the holes' motion
+  besides: from 12 r_s off, two equal still holes 4 r_s apart give the camera a g 0.8% off it, 10 r_s apart
+  0.11%; a quarter as heavy 30 r_s off, 0.002%.
+- **Law.** Light climbs out of the pair's metric: g = sqrt(-g_00 at the source / -g_00 at the camera).
+- **Target.** The step's climb through the lapse of the pair's field it already lays (`pairAt`), and the
+  camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
+- **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
+  r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.

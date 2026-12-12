@@ -118,7 +118,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // end of the field (the pulse grows with it), its disc as wide and as bright as its depth makes it
   // (footprint). On the sheet it lies where the surface does over its two places in the main hole's
   // equator ("inFrom", "inTo"), as far as it rides there. "fromBlast" is its distance from the blast in CSS
-  // pixels; its light comes shifted by the doublings its loop found. Its light is the light its particle
+  // pixels; its light comes shifted by the doublings its loop found, and by the camera's own climb out of the
+  // holes' wells (seenClimbing), which every light it sees takes. Its light is the light its particle
   // gives off, a share of Light Energy, whatever its speed: the stamp spreads it along the stroke
   // (particleFragmentShaderSource). An end of a stroke nearer
   // the camera than the nearer black hole (s_frontAway, 0 with no hole or a hole behind the camera) is in front of the holes, and
@@ -138,7 +139,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     float distanceFactor = did.farShare;
     vec3 inFrom = did.rideFrom;
     vec3 inTo = did.rideTo;
-    float shown = did.shown;
+    float seenShift = did.shift;
+    float shown = did.shown * seenClimbing(seenShift);
     float fromBlast = did.fromBlast;
     // Its pulse, each particle on its own beat
     float pulse = s_pulseIntensity != 0.0
@@ -304,7 +306,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
           secondStroke = vec4(start + secondFrom, end + secondTo);
-          float secondTone = did.shift + secondShift;
+          float secondTone = seenShift + secondShift;
           secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_beam),
             did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_shiftTint);
         }
@@ -328,7 +330,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     segment = vec4(start, end);
     // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
     // is the palette's, its colour turned by Doppler Tint for each doubling
-    float tone = did.shift + rayShift;
+    float tone = seenShift + rayShift;
     style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : tone * s_shiftTint);
     heat = did.hot ? s_discKelvin * exp2(did.heat + tone) : 0.0;
   }

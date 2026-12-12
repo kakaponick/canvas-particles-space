@@ -72,6 +72,7 @@ import {
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT } from './units'
+import { SCREEN_GAMMA, shiftLight } from './shift_light'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
@@ -236,6 +237,8 @@ export interface CompositeSettings {
   ringSide: number
   // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts)
   beam: number
+  // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen)
+  cameraClimb: number
   // Radians the energy pattern has turned
   ringPhase: number
   ringBase: number
@@ -917,8 +920,9 @@ function sameBytes (a: Uint8Array, b: Uint8Array) {
   return true
 }
 
-// The uniforms every line program takes its side of the holes by (SIDE_GLSL)
-type SideUniforms = RowUniforms<typeof SIDE_ROWS>
+// The uniforms every line program takes its side of the holes by (SIDE_GLSL), and the light the camera's own
+// climb gives it
+type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
 
 /**
  * Draws the particle field with WebGL:
@@ -1069,13 +1073,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
   const orbitUniforms = {
-    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second'] as const),
+    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen'] as const),
     ...rowUniforms(gl, orbitProgram, ORBIT_ROWS),
     ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
   }
   const COMPOSITE_UNIFORMS = [
     'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
-    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
+    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
     'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
@@ -1111,7 +1115,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const latticeUniforms = {
     ...getUniforms(gl, latticeProgram, [
-      'resolution', 'shift', 'vanish'
+      'resolution', 'shift', 'vanish', 'seen'
     ] as const),
     ...rowUniforms(gl, latticeProgram, LATTICE_ROWS),
     ...rowUniforms(gl, latticeProgram, SIDE_ROWS)
@@ -1119,7 +1123,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const flowUniforms = {
     ...getUniforms(gl, flowProgram, [
-      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second'
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen'
     ] as const),
     ...rowUniforms(gl, flowProgram, FLOW_ROWS),
     ...rowUniforms(gl, flowProgram, RIDE_ROWS),
@@ -1913,6 +1917,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'focal', step.focal * scale,
       'rayImage', step.rayImage * image)
     put3(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn)
+    // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in
+    // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA is the composite's shiftScreen
+    setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.beam / SCREEN_GAMMA))
     if (step.holeSeen > 0) {
       put4(gl, u.sideMain,
         'centre.x', x + (step.holeX * ratio - x) * layerZoom,
@@ -2063,6 +2070,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.turnY, 'to.x', 0, 'to.y', 1, 'to.z', 0, 'depth', 1)
       put4(gl, u.turnZ, 'to.x', 0, 'to.y', 0, 'to.z', 1, 'ratio', 1)
       put4(gl, u.side, 'on', 0, 'depth', 0, 'reach', 0, 'letGo', 0)
+      // The map holds the flows' own light: the composite shifts the disc by the camera's climb as it reads it (discSeen)
+      setUniform1f(gl, u.seen, 1)
     } else {
       setUniform2f(gl, u.resolution, width, height)
       put4(gl, u.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
@@ -2550,6 +2559,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.ringDoppler, settings.ringDoppler)
     setUniform1f(gl, u.ringSide, settings.ringSide)
     setUniform1f(gl, u.beam, settings.beam)
+    setUniform1f(gl, u.cameraClimb, settings.cameraClimb)
     setUniform1f(gl, u.ringPhase, settings.ringPhase)
     setUniform1f(gl, u.ringField, ringLit ? 1 : 0)
     setUniform1f(gl, u.ringBase, settings.ringBase)

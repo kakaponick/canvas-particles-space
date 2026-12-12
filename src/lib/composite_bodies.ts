@@ -158,7 +158,7 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
       shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
     }
     float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
-    return shiftedHeat(kelvin, log2(max(shift, 0.000001)), u_beam) * (limb * u_neutronHeat_scale);
+    return shiftedHeat(kelvin, log2(max(shift, 0.000001)) + u_cameraClimb, u_beam) * (limb * u_neutronHeat_scale);
   }
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
@@ -231,6 +231,14 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // round a hole that does not spin, discKerr round one that does
   ${DISC_GLSL}
 
+  // The doublings of g the camera sees the disc's gas "r" M from the hole at, for a photon of angular momentum
+  // "ell" about the orbit's axis and radial momentum "pr" there, round the last stable orbit x0^2 M: the gas's own
+  // (discShift) to the Doppler multiple, and the camera's own climb out of the holes' wells (u_cameraClimb),
+  // which every light it sees takes
+  float discSeen (float r, float ell, float pr, float x0) {
+    return u_disc_doppler * log2(max(discShift(r, ell, pr, u_discOrbit_spin, x0), 1e-12)) + u_cameraClimb;
+  }
+
   // The traced disc seen through a pixel "offset" from the hole, "dist" from it in the lens's measure: the
   // ray the Ray Traced lens follows for the pixel crosses the disc's plane at most DISC_CROSSINGS times, and
   // at each the map of the flows that lie there (u_discMap) is read, nearest the camera first, each crossing
@@ -244,7 +252,8 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // shifted by that g raised to the Doppler multiple, brighter as shiftLight gives (g^Beaming). With Disc Heat
   // the gas is a black body at the heat Novikov and Thorne's disc has there (discHeat, to the power
   // u_discLook_heat), seen at that heat times g; without, the flows' own colours turn toward the ring's
-  // approaching and receding colours by u_discLook_tint for each doubling of g
+  // approaching and receding colours by u_discLook_tint for each doubling of g. The camera's own climb out of
+  // the holes' wells shifts it as it does all light (discSeen)
   vec4 discLight (vec2 offset, float dist) {
     // The pixel's angle from the hole is atan(dist / F) through the scene's camera; the crossings take its
     // half angle's tangent
@@ -327,7 +336,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
         float r = radii[i];
         // The doublings of g there
-        float shift = u_disc_doppler * log2(max(discShift(r, momentum[i], climb[i], u_discOrbit_spin, x0), 1e-12));
+        float shift = discSeen(r, momentum[i], climb[i], x0);
         // The map holds the screen's numbers, which the composite adds the disc in
         if (u_discLook_heat > 0.0) {
           // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the
@@ -439,13 +448,12 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float lines = horizonLines(offset, dist, oval, px, vec4(u_spin_a, u_horizonAxis_cos, u_horizonAxis_sin, u_horizonGrid_camera),
           vec4(u_horizonGrid_scale, u_horizonAxis_turn, u_horizonTurn_meridian, u_horizonTurn_rate));
         vec3 gridLight = u_gridColor;
-        if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) {
-          // The doublings of g, as far as Horizon Shift says: the colour, which has no heat, turns toward the
-          // ring's two colours a whole turn a doubling, and its light goes as g^Beaming (shiftScreen, the grid
-          // being added in the screen's numbers)
-          float shift = u_horizonLook_shift * log2(horizonShift(offset, dist));
-          gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding) * shiftScreen(shift, u_beam);
-        }
+        // The doublings of g, as far as Horizon Shift says, and the camera's own climb, which all it sees takes:
+        // the colour, which has no heat, turns toward the ring's two colours a whole turn a doubling, and its
+        // light goes as g^Beaming (shiftScreen, the grid being added in the screen's numbers)
+        float shift = u_cameraClimb;
+        if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
+        if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding) * shiftScreen(shift, u_beam);
         color += gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole);
         gridShade = u_horizonGrid_light * lines;
       }
@@ -479,11 +487,12 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           lit += u_companionRing_feed * left / (1.0 + left);
         }
         vec3 tint = u_ringColor;
-        float boost = 1.0;
+        // Its light comes in bluer by the camera's own climb, as all light does
+        float boost = shiftScreen(u_cameraClimb, u_beam);
         if (u_companionRing_doppler > 0.0) {
           // Its sides shifted as the main ring's are
           float side = cos(companionAngle - u_companionRing_side);
-          boost = shiftScreen(log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler)), u_beam);
+          boost = shiftScreen(log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler)) + u_cameraClimb, u_beam);
           tint = shiftTint(u_ringColor, side * u_companionRing_doppler * u_companionRing_doppler, u_ringApproaching, u_ringReceding);
         }
         color += tint * u_ring * boost * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0));
@@ -523,10 +532,11 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
 
         // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder.
         // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming (shiftScreen, the
-        // ring being added in the screen's numbers), scaled so the bright side peaks at the ring's brightness:
-        // clipping to white would thicken the line
+        // ring being added in the screen's numbers), scaled so the bright side peaks at the ring's brightness
+        // seen from far away: clipping to white would thicken the line. The camera's own climb out of the holes'
+        // wells adds its doublings, as it does to all light
         float side = cos(ringAngle - u_ringSide);
-        float boost = shiftScreen(log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)), u_beam);
+        float boost = shiftScreen(log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb, u_beam);
         // The colour, which has no heat, turns by the square of the contrast: a mild one only brightens and
         // dims the sides of a white ring, a strong one also turns them blue and red
         vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);

@@ -16,12 +16,15 @@
 //   a disc's gas so, and its stroke takes the colour.
 // - Colour of what has none (a particle of the palette, a ring's or a grid's colour): no law gives one, so it
 //   turns toward two colours, a look (shiftTint).
+// - The camera's own climb: it stands at rest in the holes' wells, so all it sees comes in bluer by one shift
+//   (restWell, climbSeen), which `advance` works out once a frame and every program that shifts light adds.
 //
 // The TypeScript twins below are what the mirror rows `shiftLight`, `shiftTint` and `heatColor` hold the
 // GLSL to.
 
 import type { SceneColor } from './scene_color'
 import { BLACK_BODY_GLSL, LUMA, blackBodyLight } from './black_body'
+import { LEAST_CLIMB, holeWell } from './units'
 
 // The heat heatColor counts a body's whole light from: a body this hot has a luminance of 1 (black_body.ts)
 export const HEAT_UNIT = 1e6
@@ -31,6 +34,28 @@ export const SCREEN_GAMMA = 2.2
 
 /** The share of its light a source seen shifted by `doublings` (log2 g) sends: g to the power `beam`. */
 export const shiftLight = (doublings: number, beam: number) => 2 ** (beam * doublings)
+
+/**
+ * The square of the rate a clock at rest `r` Schwarzschild radii from a hole keeps against a far one's, -g_tt:
+ * a photon of energy E far away is counted -p.u = E / sqrt(-g_tt) by an observer at rest there, so all light
+ * reaches it that root times bluer, whichever way it comes. Round a hole spinning at `spin` (chi), `cosTheta`
+ * from its axis as a cosine, Kerr's 1 - r_s r / Sigma with Sigma = r^2 + a^2 cos^2 and a = chi r_s / 2, 0 inside
+ * the ergosphere, where nothing stays at rest; round one that does not, holeWell: Kottler's in a growing space
+ * whose well stands `lift` past the photon sphere, Schwarzschild's 1 - r_s / r at none.
+ */
+export function restWell (r: number, cosTheta: number, spin: number, lift: number) {
+  if (spin <= 0) return holeWell(r, lift)
+  const a = 0.5 * spin
+  return Math.max(1 - r / (r * r + a * a * cosTheta * cosTheta), 0)
+}
+
+/**
+ * The doublings of its frequency all light comes in shifted by to a camera at rest in a hole's well `well`
+ * (restWell), to the power of Redshift (`redshift`), as a particle's climb is: -redshift log2(well) / 2, bluer
+ * the deeper it stands, held where a horizon leaves LEAST_CLIMB as the step holds a particle's (climbedBy in
+ * step_light.ts). A camera in the wells of two holes takes the two added, as the step's particles do.
+ */
+export const climbSeen = (well: number, redshift: number) => -0.5 * redshift * Math.log2(Math.max(well, LEAST_CLIMB))
 
 /**
  * The light of a black body at `kelvin` seen shifted by `doublings` (log2 g), into `into`: a black body at
