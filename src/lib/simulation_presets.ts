@@ -2,74 +2,26 @@
 // resting place and whether it follows the cursor included; runtime state and per-device choices
 // (pause, frame rate cap) stay out of it.
 import type { ParticleColor, ParticleState } from '../store/particle_store'
-import { FLOW_SETTING_KEYS } from './flows'
 import { isShapeKey, isShapeText, shapeOrField } from './shape_spec'
+import {
+  DEVICE_SETTING_KEYS, HORIZON_SCALE_MAX, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS,
+  SIMULATION_TEXT_SPECS, type SimulationColorKey, type SimulationShapeKey, type SimulationSliderKey, type SimulationSwitchKey,
+  type SimulationTextKey
+} from './simulation_specs'
 import { TITLE_TEXT_MAX_LENGTH } from './title_life'
 
-export const SIMULATION_SETTING_KEYS = [
-  'numParticles', 'fieldEnabled', 'baseSpeed', 'flightDirection', 'expansion', 'expansionRedshift', 'frameMetres', 'scaleFlight', 'speedVariance', 'farZ', 'trailIntensity', 'lightEnergy',
-  'particleSize', 'particleSizeMin', 'particleSizeSpread', 'particleLightSpread', 'gravityRedshift', 'spawnRadius', 'fieldAtHole', 'blackHoleDepth', 'scrollSpeedStep',
-  'baseBrightness', 'depthFade', 'minOpacity', 'maxOpacity', 'pulseIntensity', 'pulseSpeedMultiplier',
-  'flightTintAhead', 'flightTintEdge', 'flightTintBehind', 'flightTintGradient', 'flightTintLimit', 'flightTintFrom', 'flightTintFull',
-  'starsBrightness', 'starDensity', 'starCell', 'cosmicWeb', 'cosmicWebCell', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize', 'cosmicWebHole', 'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuper', 'cosmicWebSuperContrast', 'cosmicWebColor', 'plasma', 'plasmaRadius', 'plasmaDepth', 'plasmaGrain', 'plasmaMottle', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHotColor', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore',
-  'nebulaScale', 'nebulaSparseness', 'nebulaEdge', 'nebulaWarp', 'nebulaContrast', 'nebulaGrain', 'nebulaDrift', 'nebulaDriftAngle', 'nebulaPatch', 'nebulaPatchShare', 'nebulaPatchSoftness', 'nebulaCore', 'nebulaCoreFrom',
-  'nebulaDriftFollow', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness', 'nebulaCurlSize', 'nebulaGrainSize',
-  'starsSize', 'starsColorWarm', 'starsColorCool', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest',
-  'starsPlacement', 'starsPerCell', 'starsNeighbors', 'starsCellWarp', 'starsSkyEven', 'skyCenter', 'skySize', 
-  'blackHoleSize', 'horizonScale', 'blackHoleSpin', 'spinTilt', 'spinAxis', 'frameDrag', 'frameDragFalloff', 'magnet', 'jetLoading', 'jetShape', 'jetLength', 'gravityReach', 'gravityStrength', 'gravityFalloff', 'orbitalStrength', 'orbitalSwirlSpeed', 'orbitalSpinFollow', 'orbitalSpinFollowCurve', 'gravityInertia', 'gravityRelativity', 'gravityFarClock', 'followFrequency', 'followDamping',
-  'fieldOrbit', 'fieldOrbitRadius', 'fieldOrbitSpread', 'fieldOrbitThick', 'fieldOrbitScatter', 'fieldOrbitSecond', 'fieldViscosity', 'fieldCollisions', 'fieldPressure', 'fieldOrbitHeat',
-  'particleDoppler', 'particleBeam', 'particleDopplerTint', 'discKelvin',
-  'blackHoleFollowing', 'blackHoleX', 'blackHoleY', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'cameraCutZoom', 'cameraCutShift',
-  'threeD', 'cameraYaw', 'cameraPitch', 'cameraSpin', 'cameraFloat', 'cameraBank', 'cameraFloatRate', 'cameraBankLag', 'cameraBankMax', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
-  'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'threeDEndFade', 'threeDFrontDepth', 'threeDFrontCurve', 'threeDImage',
-  'threeDFrontReach', 'threeDFrontReachBare', 'threeDFrontLetGo', 'threeDFrontWaves', 'threeDNearest', 'cameraCutTurn',
-  'companionSize', 'companionDistance', 'companionInspiral', 'companionSpeed', 'companionWaves', 'merger', 'companionPhase', 'companionTilt', 'companionNode', 'companionClosest', 'companionSpin', 'companionOval', 'companionHandover',
-  'companionOwnSpin', 'companionSpinTilt', 'companionSpinAxis', 'companionPrecession', 'companionRingFeed', 'companionRingSides', 'companionLensCore',
-  'companionLensDepth', 'companionHideDepth', 'loneTilt', 'loneNode',
-  'ringEnabled', 'ringFeedEnabled', 'ringBrightness', 'ringGlow', 'ringWidth', 'ringDoppler', 'ringSide', 'ringSpinFollow', 'ringBase', 'ringFeed', 'ringAfterglow', 'ringFlowSpeed',
-  'ringColor', 'ringColorApproaching', 'ringColorReceding', 'ringWidthMin', 'ringOffset', 'ringSoftness', 'ringGlowCore', 'ringGlowCoreShare', 'ringGlowSkirt', 'ringGlowSkirtShare',
-  'ringFeedCapture', 'ringFeedSkim', 'ringFeedReach', 'ringStarFlare', 'ringStarSpread', 'ringStarSides',
-  'lensingEnabled', 'lensingAbsorption',
-  'gridCell', 'gridSheet', 'gridTilt', 'gridDepth', 'gridRings', 'gridSpokes', 'gridRide', 'gridRideOrbit', 'gridRideReach', 'gridRideDepth', 'gridSky', 'gridSkyPull', 'gridColor', 'gridLattice', 'gridLatticeCell', 'gridLatticeWarp',
-  'gridSpan', 'gridFade', 'gridWaveLift', 'gridWaveOrbit', 'gridLine', 'gridLineNear', 'gridClearing', 'gridClearingEdge', 'gridSkyLine', 'gridSkyHaze', 'gridSkyHazeSpan', 'gridSkySphere', 'gridSkySlant', 'gridSkyDecades', 'gridSkyZoom',
-  'gridRingSpacing', 'gridRideWave', 'gridLensed', 'gridRideSoft', 'gridRideFar', 'gridRideCut', 'gridWell2Bottom', 'gridLift', 'gridWellWidth', 'gridWellShape', 'neutronSurface', 'neutronBend', 'neutronStar', 'neutronHeat', 'neutronCaps', 'neutronTilt', 'neutronSpot', 'neutronSpotSize', 'neutronDoppler', 'neutronField', 'neutronTwist', 'neutronLoopLight', 'neutronLoopWidth', 'neutronTurn', 'neutronShade',
-  'gridThroatGlow', 'gridThroatCurve', 'gridLight', 'gridLightReach', 'gridLightColor',
-  'gridFront', 'gridFrontX', 'gridFrontY', 'gridFrontRun', 'gridFrontWidth', 'gridFrontLead', 'gridFrontGhost', 'gridFrontPulses', 'gridFrontPulseGap', 'gridFrontStrength', 'gridFrontField', 'gridFrontFieldEven', 'gridFrontFieldLine', 'gridFrontFieldWidth', 'gridFrontFieldColor', 'gridFrontGhostColor', 'gridFrontColor',
-  'gridFrontPhotons', 'gridPhotonCount', 'gridPhotonTrail', 'gridPhotonWidth', 'gridPhotonFade', 'gridPhotonColor',
-  'gridBeams', 'gridBeamX', 'gridBeamNear', 'gridBeamFar', 'gridBeamRun', 'gridBeamTrail', 'gridBeamWidth', 'gridBeamFade', 'gridBeamColor',
-  'lightPath', 'lightPathRun', 'lightPathSourceX', 'lightPathSourceY', 'lightPathObserverX', 'lightPathObserverY', 'lightPathStraight', 'lightPathSide',
-  'lightPathWidth', 'lightPathArrow', 'lightPathStraightWidth', 'lightPathDash', 'lightPathColor', 'lightPathStraightColor',
-  'spinAxisLine', 'spinAxisLength', 'spinAxisTurn', 'spinAxisTurnAt', 'spinAxisTurnArc', 'spinAxisWidth', 'spinAxisDash', 'spinAxisHead', 'spinAxisColor',
-  'dragRings', 'dragRingCount', 'dragRingInner', 'dragRingGap', 'dragRingPace', 'dragRingArcs', 'dragRingArc', 'dragRingWidth', 'dragRingHead', 'dragRingColor',
-  'fieldLines', 'fieldKind', 'fieldLineFeet', 'fieldLineCount', 'fieldLineLength', 'fieldLinePace', 'fieldLineTwist', 'fieldLineWidth', 'fieldLineDash', 'fieldLineColor',
-  'bloom', 'bloomThreshold', 'bloomKnee', 'bloomReach', 'bloomTail', 'bloomColor',
-  'gradeExposure', 'gradeContrast', 'gradePivot', 'gradeSaturation', 'gradeTemperature', 'gradeTint', 'gradeShadows',
-  'gridHorizon', 'gridHorizonCells', 'gridHorizonPace', 'gridHorizonLine', 'gridHorizonHaze',
-  'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'whiteHole', 'whiteHoleColor',
-  'planet', 'planetSurface', 'planetMass', 'planetLatitude', 'planetLongitude', 'planetRoll', 'planetSpin', 'planetSunX', 'planetSunY', 'planetNight', 'planetHaze', 'planetHazeColor', 'planetParallax',
-  'shape', 'shapeShare', 'shapeReach', 'shapeA', 'shapeB', 'shapeMorph', 'shapeStagger', 'shapeShuffle', 'shapeX', 'shapeY', 'shapeSize', 'shapeTurn', 'shapeGather', 'shapeBounce', 'shapeCore', 'shapeSpread', 'shapeStir', 'shapeStirRate', 'shapeStirSpread', 'shapeStirRateSpread', 'shapeStirClockwise', 'shapeDepth', 'shapeFace',
-  'gridLatticeLine', 'gridLatticeGain', 'gridLatticeReach', 'gridLatticeFade', 'gridLatticeNear', 'gridLatticeFar', 'gridLatticeNearEdge', 'gridLatticeUnit',
-  'orbitCount', 'orbitSize', 'orbitEccentricity', 'orbitSpeed', 'orbitTrail', 'orbitStarSize', 'orbitBrightness',
-  'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest', 'orbitEscape', 'orbitFadeIn', 'orbitTidal', 'orbitStarRadius', 'orbitStarMass', 'orbitStarIndex', 'orbitTidalShare', 'orbitTidalSpread',
-  ...FLOW_SETTING_KEYS, 'flowTrace', 'flowTraceHide', 'flowTraceDoppler', 'flowTraceTint', 'flowTraceHeat',
-  'blast', 'star', 'starPeakGlow', 'starRadiusStart', 'starRadiusGrowth', 'colorFlash', 'glarePeak', 'glareRise', 'glareDecay', 'glareRadius', 'exposureDip', 'lightPower',
-  'lightCrossTime', 'lightPowerDecay', 'lightWidth', 'lightDustContrast', 'colorLight', 'echoPower', 'echoPowerDecay', 'echoDecay', 'echoFloor', 'colorDust', 'dustScale', 'dustThreshold',
-  'dustShock', 'dustBlow', 'dustDrift', 'dustSweep', 'dustDepth', 'matterSpeed', 'waveRefraction', 'waveWidth', 'burstPeak', 'burstCurve', 'blastBirth', 'revealFeather', 'remnantAt',
-  'remnantDecay', 'redshiftDuration', 'remnantRadius', 'colorEmber', 'cameraKick', 'shakeAmount', 'shakeDecay', 'starChargeEase', 'lightReach', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
-  'echoSwellMin', 'echoReach', 'echoTintEase', 'dustBlowTime', 'dustDriftAngle', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp',
-  'dustWarpScale', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt', 'remnantWhiteness', 'remnantDeep', 'remnantDim', 'cameraKickDecay', 'shakeRate', 'shakeSecond',
-  'shakeSecondRate', 'shakeVertical', 'ringing', 'ringdownAmplitude', 'ringdownPitch', 'ringdownLength', 'ringFlicker', 'titleText', 'titleFont', 'titleUppercase', 'title',
-  'titleLeave', 'titleEntrance', 'titleExit', 'titleOffset', 'titleSize', 'titleWeight', 'titleTracking', 'colorTitle', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust',
-  'titlePush', 'titleHalo', 'titleHaloRadius', 'titleStreak', 'titleFringe', 'titleGrain', 'titleFallEase', 'titleDrift', 'titleTidal', 'titleSwirl', 'titleSpiral', 'titleSpread',
-  'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'titleRedshift', 'titleLineHeight', 'titleMaxWidth', 'titleMargin', 'titleInOversize', 'titleInEase', 'titleRiseEase', 'titleRiseLitBy',
-  'titleFlyGrowth', 'titleFlyEase', 'titleFlyFadeAt', 'titleOutGrowth', 'titleOutEase', 'titleFallFadeAt', 'titlePullLimit', 'titleSpeckSize', 'titleCurrentSize', 'titleCurrentContrast', 'titleBeyondSpeed', 'titleWink',
-  'titleOrderReach', 'titleCaptureEdge', 'titleReachFade', 'titleSpiralRadius', 'titleSpiralMin', 'titleSpiralMax', 'titleBurnGrain', 'titleBurnFine', 'titleBurnEnds', 'titleBurnRim', 'titleBurnRimWidth', 'titleBurnMix',
-  'titleBurnEdge', 'titleDustSize', 'titleDustClumps', 'titleDustLow', 'titleDustHigh', 'titleTrailCopies', 'titleTrailLag', 'letterbox', 'vignette', 'filmGrain', 'lensFringe', 'vignetteStart',
-  'vignetteEnd', 'lensFringeEase', 'filmKnee', 'starFlare', 'starFlareDecay', 'skyLight', 'blackHoleFormed', 'lensingFormed', 'ringFormed',
-  'colorPalette', 'backgroundR', 'backgroundG', 'backgroundB'
-] as const satisfies readonly (keyof ParticleState)[]
+// The settings with no spec: the particles' palette and the background's channels
+const PLAIN_KEYS = ['colorPalette', 'backgroundR', 'backgroundG', 'backgroundB'] as const
+type DeviceKey = typeof DEVICE_SETTING_KEYS[number]
+type SimulationSettingKey = SimulationSliderKey | SimulationColorKey | SimulationShapeKey | SimulationTextKey |
+  Exclude<SimulationSwitchKey, DeviceKey> | typeof PLAIN_KEYS[number]
 
-type SimulationSettingKey = typeof SIMULATION_SETTING_KEYS[number]
+// Every setting a preset and a film hold: each spec's, every switch but those kept per device, and the plain ones
+export const SIMULATION_SETTING_KEYS = [
+  ...Object.keys(SIMULATION_SETTING_SPECS), ...Object.keys(SIMULATION_COLOR_SPECS), ...Object.keys(SIMULATION_SHAPE_SPECS),
+  ...Object.keys(SIMULATION_TEXT_SPECS), ...SIMULATION_SWITCH_KEYS.filter(key => !(DEVICE_SETTING_KEYS as readonly string[]).includes(key)),
+  ...PLAIN_KEYS
+] as readonly SimulationSettingKey[]
 
 export type SimulationSettings = Pick<ParticleState, SimulationSettingKey>
 
@@ -85,8 +37,6 @@ export interface SimulationPreset {
 }
 
 export const PRESET_NAME_MAX_LENGTH = 32
-// The top of the Event Horizon slider (simulation_specs.ts)
-export const HORIZON_SCALE_MAX = 2700
 
 // The settings as they are, sharing the palette, so a subscriber sees a change only when one happened
 export function selectSimulationSettings (source: SimulationSettings): SimulationSettings {

@@ -10,7 +10,7 @@ import { readGlsl } from '../mirrors/glsl_run.mjs'
 // The matter front's middle and its width, pixels from the blast (u_waveRadius, u_waveWidth)
 const MIDDLE = 400
 const WIDTH = 60
-// Matter Lights Dust, Flare Place, Flare Sharpness and Matter Clears Dust at their defaults (particle_store.ts)
+// Matter Lights Dust, Flare Place, Flare Sharpness and Matter Clears Dust at their defaults (their specs')
 const DEFAULTS = { shock: 1.2, offset: 0.6, sharpness: 3, sweep: 1 }
 
 // The dust a front that clears `sweep` of it leaves `d` from the blast: all of it ahead of the front, `1 -

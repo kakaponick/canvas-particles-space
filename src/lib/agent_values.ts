@@ -4,7 +4,7 @@
 import type { ParticleColor, ParticleState } from '../store/particle_store'
 import { SIMULATION_SETTING_KEYS, isHexColor } from './simulation_presets'
 import {
-  SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
+  DEVICE_SETTING_KEYS, SIMULATION_COLOR_SPECS, SIMULATION_SETTING_SPECS, SIMULATION_SHAPE_SPECS, SIMULATION_SWITCH_KEYS, SIMULATION_TEXT_SPECS,
   type SimulationColorSpec, type SimulationSettingSpec, type SimulationShapeSpec, type SimulationSwitchKey, type SimulationTextSpec
 } from './simulation_specs'
 import { readShapeSpec, shapeOrField } from './shape_spec'
@@ -26,7 +26,7 @@ export const TEXTS = SIMULATION_TEXT_SPECS as Record<string, SimulationTextSpec>
 export const TOGGLES = Object.fromEntries(SIMULATION_SWITCH_KEYS.map(key => [key, true])) as Record<SimulationSwitchKey, true>
 export const SETTING_KEYS: readonly string[] = SIMULATION_SETTING_KEYS
 // Kept per device, so they are in no preset and no film
-export const DEVICE_KEYS = ['frameRateCap', 'fpsCounter']
+export const DEVICE_KEYS: readonly string[] = DEVICE_SETTING_KEYS
 export const ALL_SETTING_KEYS = [...SETTING_KEYS, ...DEVICE_KEYS]
 
 export function fail (message: string): never {

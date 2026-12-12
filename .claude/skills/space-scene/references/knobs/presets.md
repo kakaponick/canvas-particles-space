@@ -3,7 +3,7 @@
 preset.list() on the page names every preset with a line and what it sets; describe with a preset's name lists
 what it sets.
 
-- The reference presets (`src/store/preset_store.ts`): `Default`, the store's defaults; `Nature`, every slider
+- The reference presets (`src/store/preset_store.ts`): `Default`, every spec's default; `Nature`, every slider
   whose real value describe gives as a number at it and the rest as in `Default`, so it keeps the stand-ins
   (`.claude/skills/space-scene/scripts/audit.mjs` with --nature lists what it changes and the stand-ins left);
   `Schwarzschild`, `Nature` with `blackHoleSpin` 0; `Kerr`, `Nature` with `blackHoleSpin` 0.99 seen side-on

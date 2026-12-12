@@ -10,9 +10,10 @@ the scene as an agent" keeps the rules.
   A guide quotes a slider's value only beside its key (`` `key` N ``, `` `key` N, the default ``), where the
   audit holds it to the slider's range, and to its default, nature's value or its end where the words call
   it that; a default told with no key beside it fails.
-- **A new setting** is its store field in `particle_store.ts` with its key in `SIMULATION_SETTING_KEYS`, a
-  spec, a description under the same key (`tsc` refuses a key without one) and a row in `settings_body.tsx`;
-  the panel, the agent API and films pick it up from there.
+- **A new setting** is a spec with its default, a description under the same key (`tsc` refuses a key
+  without one) and a row in `settings_body.tsx`: the store's field and default (`particle_store.ts`) and its
+  key in `SIMULATION_SETTING_KEYS` (`simulation_presets.ts`) are made from the spec, and the panel, the agent
+  API and films pick it up from there. A switch is a key of `SIMULATION_SWITCHES` with its value.
 
   | Kind | Spec | Description | Row | The scene reads it by |
   |---|---|---|---|---|
