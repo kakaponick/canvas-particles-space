@@ -546,19 +546,21 @@ export default function echo ({ law, waiting }, m) {
   // The closest pair (two holes of Size 1 at their Orbit Floor, 5.7 r_s apart) at Inspiral 1 and 300, the main hole
   // of Spin 0.9 100 degrees off the orbit's axis and precessing, and the same pair at Inspiral 300 with both holes
   // at Spin 0.998 along it, whose horizons meet nearest: at Inspiral 300 Peters' law alone closes such a gap at 5.2 c
-  // and 800 c where the horizons meet
-  const LAST_SECONDS = [
-    ['the closest pair at Inspiral 1, Spin 0.9 100 degrees off the axis', { ...CLOCK_PAIRS[0][1] }],
-    ['the closest pair at Inspiral 300, Spin 0.9 100 degrees off the axis', { ...CLOCK_PAIRS[0][1], inspiral: 300 }],
-    ['the closest pair at Inspiral 300, both holes at Spin 0.998 along the axis', { ...CLOCK_PAIRS[3][1], inspiral: 300, share: 1, spin1: [0, 0, 0.998], spin2: [0, 0, 0.998] }]
-  ]
+  // and 800 c where the horizons meet; each at both ends of Orbit Speed (E50), read off its slider, whose time runs
+  // the pair against the world's light
+  const { min: speedLeast, max: speedMost } = m.simulation_specs.SIMULATION_SETTING_SPECS.companionSpeed
+  const LAST_SECONDS = [speedLeast, speedMost].flatMap(speed => [
+    [`the closest pair at Inspiral 1, Spin 0.9 100 degrees off the axis, Orbit Speed ${speed}`, { ...CLOCK_PAIRS[0][1], speed }],
+    [`the closest pair at Inspiral 300, Spin 0.9 100 degrees off the axis, Orbit Speed ${speed}`, { ...CLOCK_PAIRS[0][1], inspiral: 300, speed }],
+    [`the closest pair at Inspiral 300, both holes at Spin 0.998 along the axis, Orbit Speed ${speed}`, { ...CLOCK_PAIRS[3][1], inspiral: 300, share: 1, spin1: [0, 0, 0.998], spin2: [0, 0, 0.998], speed }]
+  ])
 
-  law('No hole of a pair moves at or past light (E42): every hole speed the clock hands light over the last second before the closest pair merges, at Inspiral 1 and 300, a hundred thousand moments of it, below light\'s', LAST_SECONDS, (t, [name, pair]) => {
+  law('No hole of a pair moves at or past light (E42, E50): every hole speed the clock hands light over the last second before the closest pair merges, at Inspiral 1 and 300 and at both ends of Orbit Speed, a hundred thousand moments of it, below light\'s', LAST_SECONDS, (t, [name, pair]) => {
     const states = steppedPair({ ...pair, frames: 0 })
     const { clockHoles, clockMerger, CLOCK_HOLES: H } = m.pair_clock
     const out = new Float64Array(H.length)
     const merger = clockMerger(states.clock, 0)
-    // A second of the scene is 39 r_s / c of the pair's
+    // A second of the scene is 39 r_s / c of the world's light
     const from = Math.max(merger - 39, 0)
     let fastest = 0
     for (let k = 0; k < 1e5; k++) {

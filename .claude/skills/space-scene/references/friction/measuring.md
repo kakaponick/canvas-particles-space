@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The second before a merger, timed in two trees that merge at other frames (2026-12-12)
+- Wanted / got: E42's cost to `advance` near a merger, master against the commit before it; `bench.mjs advance`
+  times one window of frames in every tree, and E42 moved the merger (Peters' alone against the top and the
+  horizons' gap: the closest pair at Inspiral 300 from Distance 9 at some frame 120 before, 137 after), so each
+  scene's Distance and window were worked out by hand from both laws for the window to stand before both mergers.
+- Missing: `bench.mjs advance --before-merger <s>`, each tree's window the seconds before its own merger
+  (`measure().pair.since` read in a first pass).
+- Where: `scripts/bench.mjs` (its header's "Name a window where what is measured runs in every tree"),
+  docs/advance_cost.md.
+
 ### The defaults' step slowed by a pair's code they never run (2026-12-11)
 - Wanted / got: why E36 took the defaults' step from 129 to 141-152 us at 24 000 (and 477-510 to 624-648 at
   200 000) while no default scene runs a pair. ANGLE's HLSL of both texts (`WEBGL_debug_shaders`, Chrome with

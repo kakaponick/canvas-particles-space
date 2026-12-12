@@ -62,7 +62,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
 | E47 | Under Orbital Force with no flight the past round a second hole leaves the stream's field | | `particle_simulation.ts`, `newborn_swirl.ts`, `field_feedback.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E50 | Under Orbit Speed above 1 no hole of a pair moves at or past the world's light | | `companion.ts`, `scene.ts` |
+| E52 | Under the stars' Orbit Speed above 1 no star moves at or past the world's light | | `simulation_specs.ts`, `orbiters.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

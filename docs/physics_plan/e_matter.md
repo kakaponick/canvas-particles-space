@@ -309,21 +309,21 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E50. Under Orbit Speed above 1 no hole of a pair moves at or past the world's light
+### E52. Under the stars' Orbit Speed above 1 no star moves at or past the world's light
 
-Sources: E42 (12.12.2026): `closingTop` in `companion.ts`, the hole speeds `advance` hands the step in `scene.ts`.
+Sources: E50 (12.12.2026): the pair's Orbit Speed ends at 1, where a closing pair's holes would pass the world's light
+past it; the stars' Orbit Speed (`orbitSpeed`) runs to 100.
 
-- **Now.** E42 holds every hole of a pair below light in the pair's own time, Orbit Speed's: the closing is topped
-  where the lighter hole meets light, and the turn is Kepler's. Orbit Speed then multiplies those speeds against
-  the world's light, which the step's boosted field (E36) and the clock the echo reads take β by: the closest pair
-  (two holes of Size 1, 5.7 r_s apart) moves each hole at 0.18 c at Inspiral 1 and 0.965 c at Inspiral 300 where
-  their horizons meet, so past the world's light from Orbit Speed 5.5 and 1.04 on; the knob reaches 78. The step
-  holds β at 0.999999 there, where E42 found a camera's ray thrown by a pull a million times the field's.
-- **Law.** No hole moves at or past light.
-- **Target.** One of two, measured first `[inferred]`: the pair's time sped by Orbit Speed against the world's
-  light with the closing's top and the turn counted in the world's light (the turn of a close pair at Orbit Speed
-  78 then held by a floor of its own); or the slider's end where the closest pair at Inspiral 300 stays below the
-  world's light.
-- **Done when.** A law: every hole speed the clock and the step hand over the last second before the closest pair
-  merges stays below the world's light at Orbit Speed's ends, at Inspiral 1 and 300.
-
+- **Now.** The stars keep time by the world's light, Orbit Speed times (`stepOrbiters` in `orbiters.ts`, docs/scene/
+  orbiting_stars.md), so a star moves Orbit Speed times its own speed against the field's light: a star on the last
+  stable orbit of a hole that does not spin, 0.41 c by a far camera's clock (r Omega, 3 r_s sqrt(0.5 / 27)), passes
+  the world's light from Orbit Speed 2.5 on and runs at 41 c at the slider's top, 100, set by the frame rate. What reads a star's speed
+  against the field (its debris handed to the field by `tidal_debris.ts`, its light's shift, F20) takes that speed
+  `[inferred: not measured]`. docs/scene/orbiting_stars.md reads a tearing at Orbit Speed 20 and 100.
+- **Law.** No star moves at or past light.
+- **Target.** As E50 took for the pair, measured first: the slider's end where nature puts it, 1, the stars' time
+  slowed at most; or the stars' speeds counted in the world's light, which a star that circles has no law for. The
+  tearings the docs read at high Orbit Speed then want a scene of their own (more stars, a closer orbit).
+- **Done when.** A law: every star's speed `advance` hands over a minute of the closest stars (Orbit Size at its
+  end, Eccentricity 0.99) stays below the world's light at Orbit Speed's ends, and the debris a tearing hands the
+  field with it.

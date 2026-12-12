@@ -33,6 +33,12 @@ three times, and near a horizon the pieces are many. They allocate what master's
 128 stars against 8 659, nearly all of it a star born again): `pairWhirled` handed its clocks on as numbers, some
 100 bytes a call, and hands them through `pairClock` now.
 
+E42's (measured with E50, 12.12.2026, master `3e4c6190` against `3aee7849` before it, medians of three runs, a
+busy machine), the second before the closest pair merges (Size 1, 5.7 r_s apart at its Orbit Floor, the main hole of
+Spin 0.9 at 100 degrees, Precession 1; frames 60 to 118): at Inspiral 1 372 (before 390), at Inspiral 300 from
+Distance 9 367 (353), each build's runs within the other's: the closing's top, the clock's checkpoints and the
+precession's pieces it laid near a merger cost nothing the clock tells.
+
 ```
 node scripts/bench.mjs advance <before> <after> --set '{}' --set '<the scene>' --frames 2-600
 ```

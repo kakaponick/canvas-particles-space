@@ -637,7 +637,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // Two holes four radii apart that circle and never close, their spiral wave rippling the whole sheet: the
   // shot "small" of films/fourth_dimension_pop/clips/08_ripple.js (knobs/companion.md, "Crests seen while the pair
-  // still circles far apart")
+  // still circles far apart"), on the pair's own clock since Orbit Speed ends at 1 (E50)
   {
     id: 'binary',
     name: 'Binary',
@@ -649,7 +649,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       blackHoleSize: 3.5,
       companionSize: 0.8,
       companionDistance: 4,
-      companionSpeed: 3,
       companionWaves: 13.5,
       gridSheet: 1,
       gridCell: 3,

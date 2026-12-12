@@ -16,8 +16,10 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 | Its lens, and two holes at different depths | `companionLensCore`, `companionLensDepth`, `companionHideDepth` |
 
 - The two turn by Kepler's law, so closing `companionDistance` speeds them up by itself, and moving it from
-  far to 0 over a film is a merger (the in ease on its last key). At `companionSpeed` 1 a turn takes many
-  seconds: a short film wants about 2 to show the pair circling.
+  far to 0 over a film is a merger (the in ease on its last key). `companionSpeed` ends at 1, nature's: past
+  it a closing pair's holes would outrun the world's light (E50), and a film's value above it is clamped to 1.
+  At 1 a turn takes many seconds, Kepler's: a turn's time goes as the gap to the 1.5, so a short film that shows
+  the pair circling brings it closer (half the gap, 2.8 times the turns) or lets `companionInspiral` close it.
 - At 0 they are one hole that rings, sends a last wave and flies off at the kick the waves give it: a pixel a
   second or less without spin, some 16 px/s at 1080p for a superkick (equal holes of spin 0.9 at 51
   degrees to the orbit, their spins' parts in its plane opposed). A superkick's size goes with the angle from
@@ -56,13 +58,16 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   end, the sheet round the merger breaks into spikes. Frame it wide and plain: `blackHoleSize` 3.5, square
   cells (`gridCell` 3, `gridRings` 0), `gridTilt` 60, no particles (`films/fourth_dimension/clips/03_ripple.js`).
 - Crests seen while the pair still circles far apart: their spacing follows the orbit's pace, so a slow pair
-  sends long, low crests no lift raises without first folding the wells into needles. Speed the orbit and
-  coarsen the cells: a pair 4 radii apart on wells 1.5 deep, `companionSpeed` 3, `gridCell` 3 at `gridTilt`
-  66, `companionSize` 0.8, `companionWaves` 13.5 and `gridWaveLift` 7.5, the clearing 1.6 out to 4.2,
-  ripples the whole sheet. Cells of 2 with the orbit at 2 showed nothing away from the pair; a wider pair
-  (5.5 or 6) at lift 5 folded white creases between the holes; a lower camera (74 or 76) did not help
-  (shot "small" of `films/fourth_dimension_pop/clips/08_ripple.js`). Close the clearing to 1.04 over the
-  last 2.5 s before the merger: closed after it, a black pit stands round the merged hole.
+  sends long, low crests no lift raises without first folding the wells into needles. Shot "small" of
+  `films/fourth_dimension_pop/clips/08_ripple.js` sped the orbit three times, past where Orbit Speed now ends,
+  and coarsened the cells: a pair 4 radii apart on wells 1.5 deep, `gridCell` 3 at `gridTilt` 66,
+  `companionSize` 0.8, `companionWaves` 13.5 and `gridWaveLift` 7.5, the clearing 1.6 out to 4.2, rippled the
+  whole sheet; at `companionSpeed` 1, the Binary preset, its crests stand three times as far apart. The pace
+  sped three times on the pair's own clock is a gap 2.08 times closer, 1.9 radii, at touching for that size:
+  not tried yet. Cells of 2 with the orbit sped twice showed nothing away from the pair; a wider pair (5.5 or
+  6) at lift 5 folded white creases between the holes; a lower camera (74 or 76) did not help. Close the
+  clearing to 1.04 over the last 2.5 s before the merger: closed after it, a black pit stands round the merged
+  hole.
 - A wave comes from something that moved: let a ripple come from a pair closing in, ending in its ringing,
   or run `ringing` (ringdown.md) where a hole has just formed. A hole alone rings in the plane `loneTilt`
   and `loneNode` set: a film that removes the second hole after a merger sets them to the pair's tilt and

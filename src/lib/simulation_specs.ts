@@ -755,19 +755,22 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: -180° and 180°, its own range: once round the orbit. A tenth of a degree, so a film that starts at
     // the angle a played merger met at stands within 0.05° of it
     companionPhase: spoken(spec('Orbit Phase', -180, 180, 0.1, deg(1), 'Where it starts on the orbit; 0° = right', { gate: ['companionSize'] }), 'Pair Orbit Phase'),
-    // Ends: ±78, the frame rate: a touching pair of the default size (some 2.6 s a turn at 1) turns half a turn
-    // in a 60 Hz frame
-    companionSpeed: curved(spoken(spec('Orbit Speed', -78, 78, 0.05, times(2), 'Rate of the pair\'s time; sign: direction', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 3),
+    // Ends: ±1, nature's (E50): past it the pair's time outruns the world's light, and no law holds its holes
+    // below it; at 1 a closing pair's lighter hole already reaches 0.99984 c (Size 0.1, both holes at Spin 0.998,
+    // Inspiral 800, where their horizons meet), and the closest pair (Size 1, 5.7 r_s) passes light from 1.036 at
+    // Inspiral 300
+    companionSpeed: curved(spoken(spec('Orbit Speed', -1, 1, 0.01, times(2), 'Pair\'s time × real, ≤ 1; sign: direction', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Speed'), 2),
     // Ends: 0, none; 13.5, where the law stops: two equal holes touching send a strain of 2 / 27 of this to
     // the shadow's edge, 1 at 13.5, past which no wave is weak enough for the quadrupole formula's linear field
     companionWaves: curved(spoken(spec('Waves', 0, 13.5, 0.05, times(2), 'Strain of the pair\'s waves; 1 = real', { real: 1, gate: ['companionSize', 'gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Gravitational Wave Strength'), 2),
     // Ends: 0° and 180°, its own range: the plane facing the camera and turned over
     companionTilt: spoken(spec('Orbit Tilt', 0, 180, 1, deg(0), '0° = faces the camera · 90° = edge-on', { gate: ['companionSize'] }), 'Pair Orbit Tilt'),
     companionNode: spoken(spec('Tilt Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { gate: ['companionSize', 'companionTilt'] }), 'Pair Orbit Tilt Toward'),
-    // Ends: 0.1, the frame rate: closer, the last turns of the default pair pass half a turn in a 60 Hz frame;
-    // 550, where the picture stops: past Distance's top (1 100 radii) over a touching pair's gap (2) every turn
-    // runs at one rate
-    companionClosest: curved(spoken(spec('Orbit Floor', 0.1, 550, 0.05, times(2), 'Pair turns no faster inside, × touching', { gate: ['companionSize'] }), 'Pair Orbit Floor'), 4),
+    // Ends: 0.2, where the picture stops: the two are one where their horizons meet (E42), which lies outside a
+    // floor below 0.2046 of touching for every pair (both holes at Spin 0.998: 0.5316 r_s each over 2.598); 550,
+    // where the picture stops: past Distance's top (1 100 radii) over a touching pair's gap (2) every turn runs at
+    // one rate
+    companionClosest: curved(spoken(spec('Orbit Floor', 0.2, 550, 0.05, times(2), 'Pair turns no faster inside, × touching', { gate: ['companionSize'] }), 'Pair Orbit Floor'), 4),
     // Ends: 0, none: the merged hole keeps the two holes' own spins alone; 29.7, where the picture stops: past
     // it even the lightest pair (a second hole of Size 0.01, whose orbit leaves 0.0336) is spun to Thorne's
     // 0.998, where every spin is held

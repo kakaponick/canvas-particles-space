@@ -132,13 +132,15 @@ export default function pair ({ law, waiting }, m) {
     t.is('how far the two have merged half a second after', after.pair.merged, 1)
   })
 
-  law('No hole of a pair moves at or past light (E42): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300, below light\'s; the frame the two holes\' places become their centre\'s hands each its own velocity by the clock', t => {
+  law('No hole of a pair moves at or past light (E42, E50): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300 and at both ends of Orbit Speed, below light\'s; the frame the two holes\' places become their centre\'s hands each its own velocity by the clock', t => {
     // Two holes of Size 1 at their Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the
-    // orbit's axis, precessing
-    for (const inspiral of [1, 300]) {
+    // orbit's axis, precessing; Orbit Speed's ends read off its slider, whose time runs the pair against the world's
+    // light
+    const { min, max } = m.simulation_specs.SIMULATION_SETTING_SPECS.companionSpeed
+    for (const [inspiral, speed] of [[1, min], [1, max], [300, min], [300, max]]) {
       const { scene, input } = sceneOf(m, {
         fieldEnabled: false, companionSize: 1, companionDistance: 5.7 / SHADOW_RADII, companionClosest: 5.7 / (2 * SHADOW_RADII),
-        companionInspiral: inspiral, companionPrecession: 1, blackHoleSpin: 0.9, spinTilt: 100
+        companionInspiral: inspiral, companionSpeed: speed, companionPrecession: 1, blackHoleSpin: 0.9, spinTilt: 100
       })
       const frames = []
       for (let frame = 0; frame < 60 * 10 && !(frames.length > 0 && frames[frames.length - 1].since > 0.1); frame++) {
@@ -152,11 +154,40 @@ export default function pair ({ law, waiting }, m) {
         })
       }
       const met = frames.findIndex(f => f.since >= 0)
-      t.above(`Inspiral ${inspiral}: the frame they merge in`, met, 0)
+      t.above(`Inspiral ${inspiral}, Orbit Speed ${speed}: the frame they merge in`, met, 0)
       const last = frames.slice(Math.max(0, met - 60), met + 1)
-      t.below(`Inspiral ${inspiral}: the main hole's fastest over the last second and the merger's frame, in light's speed`, Math.max(...last.map(f => f.first)), 1)
-      t.below(`Inspiral ${inspiral}: the second hole's fastest, in light's speed`, Math.max(...last.map(f => f.second)), 1)
-      t.above(`Inspiral ${inspiral}: the second hole's fastest, moving`, Math.max(...last.map(f => f.second)), 0.01)
+      t.below(`Inspiral ${inspiral}, Orbit Speed ${speed}: the main hole's fastest over the last second and the merger's frame, in light's speed`, Math.max(...last.map(f => f.first)), 1)
+      t.below(`Inspiral ${inspiral}, Orbit Speed ${speed}: the second hole's fastest, in light's speed`, Math.max(...last.map(f => f.second)), 1)
+      t.above(`Inspiral ${inspiral}, Orbit Speed ${speed}: the second hole's fastest, moving`, Math.max(...last.map(f => f.second)), 0.01)
+    }
+  })
+
+  law('No hole of a pair moves at or past light at Orbit Speed\'s ends (E50): two holes from Size 0.01 to the slider\'s top, at the lowest Orbit Floor and the highest Inspiral, spinning or not, each below light\'s speed at every gap from where their horizons meet out to ten times it', t => {
+    const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
+    const { horizonGap } = m.companion
+    // The world's light runs perSecond r_s a second; each gap is a pair's first step, of no length, whose
+    // velocities are the turn and the closing at that gap
+    const perSecond = 39
+    for (const speed of [specs.companionSpeed.min, specs.companionSpeed.max]) {
+      let fastest = 0
+      let where = ''
+      for (const size of [0.01, 0.1, 1, 10, specs.companionSize.max]) {
+        for (const spin of [0, 0.998]) {
+          const meet = horizonGap(size, spin, spin)
+          for (let k = 0; k <= 400; k++) {
+            const pair = createPair()
+            const gap = meet * (1 + 1e-6 + 9 * (k / 400) ** 3)
+            stepPair(pair, size, gap / SHADOW_RADII, speed, 0, perSecond, 0, 0, specs.companionClosest.min, specs.companionInspiral.max, 0, 0, spin, spin)
+            const beta = Math.max(Math.hypot(pair.mainVX, pair.mainVY), Math.hypot(pair.companionVX, pair.companionVY)) * SHADOW_RADII / perSecond
+            if (beta > fastest) {
+              fastest = beta
+              where = `Size ${size}, both at Spin ${spin}, ${(gap / meet).toFixed(4)} of the gap the horizons meet at`
+            }
+          }
+        }
+      }
+      t.below(`Orbit Speed ${speed}: the fastest hole, in light's speed (${where})`, fastest, 1)
+      t.above(`Orbit Speed ${speed}: the fastest hole, near light at the merger`, fastest, 0.9)
     }
   })
 
