@@ -1353,7 +1353,19 @@ export default function birth ({ law, waiting }, m) {
   // sums over the same bins
   const PAIRED = [{ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.1, gravityRelativity: 0 },
     { orbitalStrength: 40, baseSpeed: 0, companionSize: 2, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, companionDistance: 4, gravityRelativity: 0 }]
-  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', PAIRED, (t, settings) => {
+  // Round a pair where a hole spins the past without Orbital Force, the falls, read the same: 15.5 standard
+  // deviations off a field four times as old at Spin 0.5 and 25.3 at Own Spin 0.5, Size 0.5 at Relativity 1, six
+  // seeds added (E51, 12.12.2026). So the card runs the past there in passes too, the far end's births carried by
+  // each spinning hole's own law or, where both pull by their metric, by its whirl (newborn_swirl.ts, "Round a pair")
+  const SPUN_PAIRED = [{ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, companionOwnSpin: 0.5, gravityRelativity: 0 }]
+  const SPUN_METRIC = [{ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, blackHoleSpin: 0.5 },
+    { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, companionOwnSpin: 0.5 }]
+  // At Relativity 1, on the pair's metric, the passes' field read off itself carried on at six seeds: 3.66 standard
+  // deviations round a still pair of Size 0.5 (2.89 at the next six), 3.71 with Own Spin 0.5 (2.79), 2.45 with Spin
+  // 0.5, the widest a band 5 to 6 twelfths of Field Depth from the middle, 148 bodies where carried on held 218
+  // and the model's own stationary field 204, every seed set alike; against the model's own field 2.98 and 2.01
+  // (E51, 12.12.2026). The still pair's carry is E47's, unchanged: the passes at Relativity 1 are E55's
+  const fieldPassed = (t, settings) => {
     const own = {}
     const long = {}
     const made = {}
@@ -1373,16 +1385,20 @@ export default function birth ({ law, waiting }, m) {
     }
     t.below(`${what}: ${told}, six seeds added, against themselves carried on, standard deviations at the widest`, readingsApart(own, long), 3.5)
     t.below(`${what}: six seeds added, against the model's own stationary field, standard deviations at the widest`, readingsApart(own, made), 3.5)
-  })
+  }
+  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4; and round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0', [...PAIRED, ...SPUN_PAIRED], fieldPassed)
+  waiting('E55', 'Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', SPUN_METRIC, fieldPassed)
 
   // A far-end birth round a second hole carried in three dimensions (carrySpace, pairPiece in newborn_swirl.ts)
   // against the step's model, as round a tilted spin. Where the streams nearly hold circles (Orbital Force 1 000 at
   // Relativity 0) the model's own cycles move up to 2% between its pieces and sixteen times finer, and one birth in
   // six 7% (12.12.2026): there the carry is held within 10%
-  law('Under Orbital Force with no flight round a second hole, a far-end birth carried in three dimensions keeps the step\'s law: born a fifth, half and four fifths of the birth disc out, a third of a turn apart, it ends in the step the step\'s model ends it in within 2% of its cycle at the step\'s own pieces, and within 0.5% at four times; round a second hole of Size 0.5, 0.1 and 2 and at Distance 4, at Relativity 0, 0.5 and 1 (the pair\'s metric), Inertia 0.5, Pull Falloff 4, Orbital Force -200 and the hole aside; and at Orbital Force 1 000 and Relativity 0, where the streams nearly hold circles, within 10% at its own pieces', [
+  law('Under Orbital Force with no flight round a second hole, a far-end birth carried in three dimensions keeps the step\'s law: born a fifth, half and four fifths of the birth disc out, a third of a turn apart, it ends in the step the step\'s model ends it in within 2% of its cycle at the step\'s own pieces, and within 0.5% at four times; round a second hole of Size 0.5, 0.1 and 2 and at Distance 4, at Relativity 0, 0.5 and 1 (the pair\'s metric), Inertia 0.5, Pull Falloff 4, Orbital Force -200 and the hole aside; round a pair of Size 0.5 where a hole spins, Spin 0.5 and Own Spin 0.5 at Relativity 1 (the metric\'s whirl), Own Spin 0.5 at Relativity 0, Spin 0.9 at Relativity 0.5 (each hole\'s own law) and Spin 0.5 at Inertia 0.5; and at Orbital Force 1 000 and Relativity 0, where the streams nearly hold circles, within 10% at its own pieces', [
     { companionSize: 0.5, gravityRelativity: 0 }, { companionSize: 0.1, gravityRelativity: 0 }, { companionSize: 2, gravityRelativity: 0 }, { companionSize: 0.5, companionDistance: 4, gravityRelativity: 0 },
     { companionSize: 0.5, gravityRelativity: 0.5 }, { companionSize: 0.5 }, { companionSize: 1, companionDistance: 2.2 }, { companionSize: 0.5, gravityInertia: 0.5, gravityRelativity: 0 },
     { companionSize: 0.5, gravityFalloff: 4, gravityRelativity: 0 }, { companionSize: 0.5, orbitalStrength: -200 }, { companionSize: 0.5, blackHoleX: 0.3 },
+    { companionSize: 0.5, blackHoleSpin: 0.5 }, { companionSize: 0.5, companionOwnSpin: 0.5 }, { companionSize: 0.5, companionOwnSpin: 0.5, gravityRelativity: 0 },
+    { companionSize: 0.5, blackHoleSpin: 0.9, gravityRelativity: 0.5 }, { companionSize: 0.5, blackHoleSpin: 0.5, gravityInertia: 0.5 },
     { companionSize: 0.5, orbitalStrength: 1000, gravityRelativity: 0 }
   ], (t, settings) => {
     const { step, frame, model, kind } = streamScene({ orbitalStrength: 40, baseSpeed: 0, ...settings })
@@ -1508,7 +1524,10 @@ export default function birth ({ law, waiting }, m) {
     t.within('the second hole\'s', next[1], before[1], 0.01)
   })
 
-  law('Under Orbital Force with no flight round a second hole that spins, the past stays the one without Orbital Force, and round one that does not the scene hands the card the passes, the far end\'s births laid a slice a frame first', t => {
+  // A far-end birth round a pair of Size 0.5 whose main hole spins 0.5 at Relativity 0 settles 3.4 to 3.7 r_s from it
+  // and is held there, turned, for 40 000 steps of the step's model and the carry's 2^18 pieces (E51, 12.12.2026): a
+  // ring the stream holds, whose state is no renewal's (E22)
+  law('Under Orbital Force with no flight round a second hole the scene hands the card the passes, the far end\'s births laid a slice a frame first, and round a pair where a hole spins too; where a far-end birth\'s cycle does not end (Spin 0.5 at Relativity 0, a ring the spin turns) and at Inertia 0, the past stays the one without Orbital Force', t => {
     const carried = settings => {
       const { scene, input } = sceneOf(m, settings)
       let told = 0
@@ -1524,10 +1543,15 @@ export default function birth ({ law, waiting }, m) {
     t.is(`the steps of the past the scene carries, ${passes} passes of ${span}`, paired.most, passes * span)
     t.above('the slices the past took, the births laid first', paired.slices, 1)
     t.is('the past left once it is through', paired.left, 0)
-    for (const spun of [{ blackHoleSpin: 0.5 }, { companionOwnSpin: 0.5 }]) {
+    for (const spun of [{ blackHoleSpin: 0.5, gravityRelativity: 1 }, { companionOwnSpin: 0.5 }]) {
+      const whirled = { ...settings, ...spun }
+      const passed = streamScene(whirled, 500)
+      t.is(`with ${JSON.stringify(spun)}, the steps of the past the scene carries, ${passed.passes} passes of ${passed.span}`, carried(whirled).most, passed.passes * passed.span)
+    }
+    for (const spun of [{ blackHoleSpin: 0.5 }, { companionOwnSpin: 0.5, gravityInertia: 0 }]) {
       const held = { ...settings, ...spun }
       const ring = streamScene(held, 500)
-      t.is(`with ${JSON.stringify(spun)}, not run in passes (streamKind)`, ring.kind, m.newborn_swirl.STREAM_NONE)
+      t.is(`with ${JSON.stringify(spun)}, the far end's births laid, a pass of no steps (streamSpan) or none run in passes (streamKind)`, ring.kind === m.newborn_swirl.STREAM_NONE || ring.span === 0, true)
       t.is(`the steps of the past the scene carries with ${JSON.stringify(spun)}, the falls`, carried(held).most, ring.falls)
     }
   })
@@ -1596,7 +1620,7 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s or round a second hole, the passes of the newborn\'s past take the far end\'s births\' numbers: a pass is MARGIN over the longest cycle of the births laid, no shorter than the longest cycle of 48 births drawn over the disc on the step\'s model, and the share of its draws it keeps is their mean cycle over it within a tenth; the passes leave any of 24 000 newborn undrawn with a chance under 1 in 100, and one pass fewer does not; at Spin 0.5 and 0.9, Spin Tilt 80 and 60; round a second hole of Size 0.5, 0.1 and 2 and at Distance 4 at Relativity 0, of Size 0.5 at Relativity 1, and of Size 0.1 at Orbital Force 1 000, where the streams nearly hold circles', [...TILTED, ...PAIRED,
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s or round a second hole, the passes of the newborn\'s past take the far end\'s births\' numbers: a pass is MARGIN over the longest cycle of the births laid, no shorter than the longest cycle of 48 births drawn over the disc on the step\'s model, and the share of its draws it keeps is their mean cycle over it within a tenth; the passes leave any of 24 000 newborn undrawn with a chance under 1 in 100, and one pass fewer does not; at Spin 0.5 and 0.9, Spin Tilt 80 and 60; round a second hole of Size 0.5, 0.1 and 2 and at Distance 4 at Relativity 0, of Size 0.5 at Relativity 1, and of Size 0.1 at Orbital Force 1 000, where the streams nearly hold circles; round a pair of Size 0.5 where a hole spins, Spin 0.5 at Relativity 1 and Own Spin 0.5 at Relativity 1 and 0', [...TILTED, ...PAIRED, ...SPUN_PAIRED, ...SPUN_METRIC.slice(1),
     { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5 }, { orbitalStrength: 1000, baseSpeed: 0, companionSize: 0.1, gravityRelativity: 0 }], (t, settings) => {
     const { step, frame, model, span } = streamScene(settings)
     const stepped = model()

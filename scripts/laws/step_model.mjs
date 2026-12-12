@@ -14,9 +14,14 @@
 // both pull at Pull Falloff 2, Relativity 1 and Gravity 1 a body moves on their metric's geodesic, the pair
 // moving through the frame as the step's pairAt moves it (E17), and where a hole spins, at Frame Drag 1 and Drag
 // Falloff 0, on the metric with each hole's own field Kerr's (E18), its speed kept beside space's own and each
-// piece riding space's velocity where it opens (pairWhirled and step_space_whirl.ts, E33). Not here, and refused: a spin
-// round a pair off nature's knobs; matter in a shape or from a torn star, which a
-// field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
+// piece riding space's velocity where it opens (pairWhirled and step_space_whirl.ts, E33); off that metric, or
+// within one hole's reach, each spinning hole moves the flight's matter by the step's spinning branch with its own
+// constants, pull, turn and clock, s counted at their Sigma / r^2 together and a still hole's pull in s beside them
+// (E51: round a pair of 18 px whose main hole spins 0.47 at Relativity 0, and both at 0.5 and 0.5 with Far Clock 1, three
+// particles ten frames as the card's step stepped them within 1.6e-4 of a place some 20 from a hole and 7e-6 of a speed,
+// 12.12.2026).
+// Not here, and refused: a spin round a pair for matter in orbit or on the sheet; matter in a shape or from a torn
+// star, which a field of the flight alone never holds; and the light a particle leaves, which moves nothing. Orbital Force is
 // here (E21): a medium moving with the flight and turning about the swirl's axis, which draws the flight's
 // matter toward its speed (kickOver), beside the pair's pull as pairClosed takes it, each piece split about the
 // stream's turn as the step splits it (streamKick, streamMove, streamTurn and streamShare of step_stream.ts,
@@ -63,7 +68,7 @@
 // does; at Orbital Force 40 and -300, Inertia 1 and 0.5, Swirl Speed 1.3, Relativity 0.5 and 1, Far Clock 1, Frame
 // Drag 2, Drag Falloff 1 and a spin tilted off the swirl's axis, three particles ten frames as the card's step
 // stepped them (`node scripts/lab.mjs step --records`) within 7e-5 of a place and 2.3e-6 of a speed (11.12.2026).
-// Round a pair the flight's matter is here only where both holes pull it at nature's knobs (above).
+// Round a pair where a hole spins the flight's matter is here at any knobs (above).
 // A past run in passes is here too (run's redrawSpan; redrawStands, redrawStand and redrawWaits of step_birth.ts): the
 // flight's matter marked as waiting is born at its own step of each pass, waits again where its cycle ends and
 // stands once a pass ends with it still going, which leaves the stream's own state where no meridian plane holds.
@@ -115,13 +120,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const { RESPAWN_TRIES } = m.step_birth
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // matter in orbit and the flight's matter round one hole by the step's spinning branch (stepOrbitKerr, and
-  // stepFlight's, E22), and the flight's matter where both holes of a pair at nature's knobs pull it (spunPair,
-  // E18); a pair off them is not here
+  // stepFlight's, E22), and the flight's matter round a pair, where both holes at nature's knobs pull it by the
+  // metric's whirl (spunPair, E18) and elsewhere by each spinning hole's own branch (E51)
   const spinning = Math.hypot(step.spinRight, step.spinUp, step.spinToward, step.companionSpinRight, step.companionSpinUp, step.companionSpinToward) > 0
   const spunPair = spinning && step.companionRadius > 0 && step.ride + step.orbitShare === 0 && step.gravityFalloff === 2 && step.relativity === 1 &&
     step.gravityStrength === 1 && step.frameDrag === 1 && step.dragFalloff === 0
-  if (spinning && !spunPair && step.companionRadius > 0) {
-    throw new Error('the step\'s model has a spin round one hole, or for the flight\'s matter of a pair at nature\'s knobs')
+  if (spinning && step.companionRadius > 0 && step.ride + step.orbitShare > 0) {
+    throw new Error('the step\'s model has a spin round one hole, or for the flight\'s matter of a pair')
   }
   if (step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter, matter in orbit and on the sheet alone')
   const sheets = step.ride > 0 && step.gravityStrength > 0 && step.holeRadius > 0
@@ -473,6 +478,29 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     v[1] = v[1] * c + cy * s + ay * d * (1 - c)
     v[2] = v[2] * c + cz * s + az * d * (1 - c)
   }
+  // The flight's matter round a pair where a hole spins off the pair's metric, or within one hole's reach (E51): each
+  // spinning hole by the step's spinning branch, its own constants, pull, turn and clock (stepSpace's held, opened,
+  // turning and the clock's middle), the main hole's the numbers above
+  const spunOf = holes.map((h, k) => {
+    const size = k === 0 ? spinSize : Math.hypot(...spinsOf[1])
+    return { size, axis: k === 0 ? spinAxis : spinsOf[1].map(c => size > 0 ? c / size : 0), rs: h.shadow / SHADOW_RADII, held: k === 0 ? oHeld : new Float64Array(4) }
+  })
+  // spunPull of step_kerr.ts for hole k, into `pulled`
+  function spunPullK (k, fx, fy, fz, away, push) {
+    const { axis, size, rs, held } = spunOf[k]
+    kerrO.kerrPull(fx / rs, fy / rs, fz / rs, axis[0], axis[1], axis[2], size, held, oShares)
+    const newton = pullAt(away, holes[k].shadow) / away
+    const share = 1 + step.relativity * oShares[0] + push * oShares[1]
+    const along = away * step.relativity * oShares[2]
+    pulled[0] = -(fx * share + axis[0] * along) * newton
+    pulled[1] = -(fy * share + axis[1] * along) * newton
+    pulled[2] = -(fz * share + axis[2] * along) * newton
+  }
+  const sPaceK = (k, fx, fy, fz, away) => {
+    const { axis, size, rs } = spunOf[k]
+    const lean = 0.5 * size * rs * (fx * axis[0] + fy * axis[1] + fz * axis[2]) / (away * away)
+    return 1 + step.relativity * lean * lean
+  }
   const oAt = [0, 0, 0]
   const oKept = [0, 0, 0]
   // The speed a birth in orbit at p, away from the hole, going round along r starts at round the spin: the step's
@@ -717,10 +745,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // speed kept about the spin's axis; s runs at Sigma / r^2 of its own time (sPace), and the stream's rate, its
     // push and its turn are counted in s as the step counts them. `spanS` is the open piece's length in s,
     // `spinTurn` the half of its turn its start gave
-    const spunFlight = !orbiting && spinSize > 0 && holes.length === 1 && hasHole && step.gravityStrength > 0 && light > 0
+    // Round a pair each spinning hole opens and turns its own (E51): `opened` and `spinTurns` per hole
+    const spunFlight = !orbiting && hasHole && holes.some(h => h.spin > 0)
     let spunOpen = false
+    const opened = [false, false]
     let spanS = 0
-    let spinTurn = 0
+    const spinTurns = [0, 0]
+    const middle = [0, 0]
     const spinAt = [0, 0, 0]
     const spinKept = [0, 0, 0]
     // Where both holes of a spinning pair pull it (stepSpace's whirled pieces, E33), the speed it keeps is counted
@@ -816,20 +847,23 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if (carriedOut) return 1
       // A spinning hole turns the place and the speed kept by the whole of the piece's turn, its rate where the
       // piece's clock was read with the constants it opened with, times its s
-      if (spunOpen) {
-        spinAt[0] = x - hole[0]
-        spinAt[1] = y - hole[1]
-        spinAt[2] = z - hole[2]
-        const angle = spinTurn
-        turnAbout(spinAt, angle)
-        x = hole[0] + spinAt[0]
-        y = hole[1] + spinAt[1]
-        z = hole[2] + spinAt[2]
+      for (let k = 0; k < holes.length; k++) {
+        if (!opened[k]) continue
+        const centre = holes[k].at
+        const [tx, ty, tz] = spunOf[k].axis
+        spinAt[0] = x - centre[0]
+        spinAt[1] = y - centre[1]
+        spinAt[2] = z - centre[2]
+        const angle = spinTurns[k]
+        turnBy(spinAt, tx, ty, tz, angle)
+        x = centre[0] + spinAt[0]
+        y = centre[1] + spinAt[1]
+        z = centre[2] + spinAt[2]
         if (inertial) {
           spinKept[0] = kx
           spinKept[1] = ky
           spinKept[2] = kz
-          turnAbout(spinKept, angle)
+          turnBy(spinKept, tx, ty, tz, angle)
           kx = spinKept[0]
           ky = spinKept[1]
           kz = spinKept[2]
@@ -838,6 +872,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let fx = 0
       let fy = 0
       let fz = 0
+      // (the spinning holes' closing pulls, which s does not count again: E51)
+      let cx = 0
+      let cy = 0
+      let cz = 0
       let rate = 0
       let sPace = 1
       circlings[0] = 0
@@ -890,15 +928,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           az += (swirl[0] * oy - swirl[1] * ox) * turn
         }
         if (paired) continue
-        if (spunPair && spinsOf[k].some(c => c !== 0)) throw new Error('the step\'s model moves the flight\'s matter round a spin only where both holes of a pair pull it')
-        if (spunFlight) {
+        if (spunFlight && holes[k].spin > 0) {
           // Kerr's pull with the constants the piece opened with, which closes it, and the push of turning space
-          sPace *= sPaceAt(ox, oy, oz, away)
-          if (spunOpen) {
-            spunPullO(ox, oy, oz, away, inertial ? dragAtO(away, heavy) * (1 + step.dragFalloff / 3) : 0)
-            fx += pulled[0]
-            fy += pulled[1]
-            fz += pulled[2]
+          sPace *= sPaceK(k, ox, oy, oz, away)
+          if (opened[k]) {
+            spunPullK(k, ox, oy, oz, away, inertial ? dragAtO(away, holes[k].shadow) * (1 + step.dragFalloff / 3) : 0)
+            cx += pulled[0]
+            cy += pulled[1]
+            cz += pulled[2]
           }
           continue
         }
@@ -911,6 +948,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       ax *= sPace
       ay *= sPace
       az *= sPace
+      if (spunFlight) {
+        fx = fx * sPace + cx
+        fy = fy * sPace + cy
+        fz = fz * sPace + cz
+      }
       if (closeSpan < 0) shut.fill(0).fill(1, 0, 1)
       else kick(closeSpan, rate, shut)
       if (whirled || whirl) {
@@ -1013,21 +1055,30 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let gz = fz
       let spinRate = 0
       let turnSpeed = 0
-      spunOpen = spunFlight && byHole[0]
-      if (spunOpen) {
-        const ox = x - hole[0]
-        const oy = y - hole[1]
-        const oz = z - hole[2]
+      spunOpen = false
+      if (spunFlight) {
+        gx -= cx
+        gy -= cy
+        gz -= cz
+      }
+      for (let k = 0; k < holes.length; k++) {
+        opened[k] = spunFlight && byHole[k] && holes[k].spin > 0 && !paired
+        if (!opened[k]) continue
+        spunOpen = true
+        const { axis, size, rs, held } = spunOf[k]
+        const ox = x - holes[k].at[0]
+        const oy = y - holes[k].at[1]
+        const oz = z - holes[k].at[2]
         const away = Math.max(Math.hypot(ox, oy, oz), 1)
-        const drag = dragAtO(away, heavy)
-        kerrO.kerrHeld(ox / holeRs, oy / holeRs, oz / holeRs, kx / light, ky / light, kz / light, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld)
-        spunPullO(ox, oy, oz, away, inertial ? drag * (1 + step.dragFalloff / 3) : 0)
-        gx = pulled[0]
-        gy = pulled[1]
-        gz = pulled[2]
-        kerrO.kerrTurn(ox / holeRs, oy / holeRs, oz / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
-        spinRate = (drag * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
-        turnSpeed = Math.abs(spinRate) * Math.hypot(spinAxis[1] * oz - spinAxis[2] * oy, spinAxis[2] * ox - spinAxis[0] * oz, spinAxis[0] * oy - spinAxis[1] * ox)
+        const drag = dragAtO(away, holes[k].shadow)
+        kerrO.kerrHeld(ox / rs, oy / rs, oz / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, held)
+        spunPullK(k, ox, oy, oz, away, inertial ? drag * (1 + step.dragFalloff / 3) : 0)
+        gx += pulled[0]
+        gy += pulled[1]
+        gz += pulled[2]
+        kerrO.kerrTurn(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oTurn)
+        spinRate = (drag * oTurn[0] + step.relativity * oTurn[1]) * (light / rs)
+        turnSpeed += Math.abs(spinRate) * Math.hypot(axis[1] * oz - axis[2] * oy, axis[2] * ox - axis[0] * oz, axis[0] * oy - axis[1] * ox)
       }
       // A whirled piece opens with the pull the closing kick took, which was less the turn of the piece it closed,
       // less its own ride's turn in its place: the turn of space where it starts, at which space's own velocity
@@ -1070,7 +1121,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let pace = 1
       // The middle is found once for a spinning hole's turn where no clock changes
       const rounds = step.farClock > 0 || (step.relativity > 0 && spunOpen) ? 2 : (spunOpen ? 1 : 0)
-      let middle = 0
+      middle.fill(0)
       if (whirled) {
         // A whirled piece (step_space_whirl.ts): its clock where it starts bounds it, its own motion by its room
         // and the ride by the distance (pieceSpan, w the speed it reads); then the
@@ -1174,18 +1225,34 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const tz = z + mz * reach
         let sOver = 1
         if (spunOpen) {
+          // Each hole that pulls the piece: a spinning one's clock Kerr's with the constants it opened the piece
+          // with, s's pace its Sigma / r^2, and at the last round its turn's rate; a still one's ownClock; where
+          // both pull, the speed's own slowing taken once (step_space_clock.ts)
           pace = 1
-          if (step.farClock > 0) {
-            kerrO.kerrClock((tx - hole[0]) / holeRs, (ty - hole[1]) / holeRs, (tz - hole[2]) / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oClock)
-            pace = 1 + (oClock[0] - 1) * step.farClock
+          for (let k = 0; k < holes.length; k++) {
+            if (!byHole[k]) continue
+            const centre = pairMoves ? (k === 0 ? midPair.first : midPair.second) : holes[k].at
+            const ox = tx - centre[0]
+            const oy = ty - centre[1]
+            const oz = tz - centre[2]
+            const tAway = Math.max(Math.hypot(ox, oy, oz), 1)
+            if (opened[k]) {
+              const { axis, size, rs, held } = spunOf[k]
+              if (step.farClock > 0) {
+                kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock)
+                pace *= 1 + (oClock[0] - 1) * step.farClock
+              }
+              sOver *= sPaceK(k, ox, oy, oz, tAway)
+              // The turn's rate where the clock is read, with the constants the piece opened with
+              if (round === rounds) {
+                kerrO.kerrTurn(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oTurn)
+                middle[k] = (dragAtO(tAway, holes[k].shadow) * oTurn[0] + step.relativity * oTurn[1]) * (light / rs)
+              }
+            } else if (step.farClock > 0) {
+              pace *= 1 + (ownClock(ox, oy, oz, Math.max(tAway, holes[k].takes), mx, my, mz, holes[k].shadow, holes[k].lift) - 1) * step.farClock
+            }
           }
-          const tAway = Math.max(Math.hypot(tx - hole[0], ty - hole[1], tz - hole[2]), 1)
-          sOver = sPaceAt(tx - hole[0], ty - hole[1], tz - hole[2], tAway)
-          // The turn's rate where the clock is read, with the constants the piece opened with
-          if (round === rounds) {
-            kerrO.kerrTurn((tx - hole[0]) / holeRs, (ty - hole[1]) / holeRs, (tz - hole[2]) / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oTurn)
-            middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
-          }
+          if (step.farClock > 0 && byHole[0] && byHole[1] && light > 0) pace /= 1 + (1 / Math.sqrt(1 + (mx * mx + my * my + mz * mz) / (light * light)) - 1) * step.farClock
         } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair)
         paceHere = pace / sOver
         sOverHere = sOver
@@ -1229,7 +1296,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       closeSpan = 0.5 * lived
       spanS = lived
-      spinTurn = middle * paceHere * span
+      spinTurns[0] = middle[0] * paceHere * span
+      spinTurns[1] = middle[1] * paceHere * span
       livedAll += lived * sOverHere
       left -= span
     }

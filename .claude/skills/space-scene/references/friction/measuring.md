@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A slice of the main thread's work that held the page 100 ms (2026-12-12)
+- Wanted / got: E51, the far end's births laid round a spinning pair a slice a frame (`layStream`); `measure.mjs --born`
+  read a task of 100 and 102 ms at Relativity 1, where the pair's metric whirls, and none at 0.
+- Cause: a slice is counted in the law's evaluations, a piece at `SPACE_PIECE_WORK`, and a whirled piece, which reads the
+  pair's field six times, took 1 044 to 1 386 ns a unit where a spin's piece takes 87; nothing holds a unit to its time.
+- Missing: a law that times each carry's unit of work (`swirlSpent` against the clock) within a few times of the others.
+- Where: `WHIRLED_PIECE_WORK` in `src/lib/newborn_swirl.ts` (the habit: time a new carry's unit beside the old ones, as its
+  comment does), docs/past_cost.md.
+
 ### The slots a round of the moving march runs, read off fxc's assembly by hand (2026-12-12)
 - Wanted / got: F30's light-only pull, what a round of the march runs where a hole spins and where none does;
   `lab.mjs hlsl` counts a shader's slots as written, so a two-hole loop written out read +277 slots where a round

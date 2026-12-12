@@ -56,6 +56,10 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Spin 0.5, Inertia 0.5 | 15 of 64 952 | 33.8 s (12.1, 85 374 steps) | |
 | **Round a second hole, in passes on the card** (E47, 12.12.2026, `measure.mjs --born --wait 60`, programs cold, master `3aee7849`: the falls, 476, cut) | Orbital Force 40, Base Speed 0, Size 0.5, Relativity 0 | 20 passes of 599 | 2.14 s (0.48); the main thread 0.29 s of it | |
 | | Relativity 1, the pair's metric | 15 of 428 | 1.03 s (0.50) | |
+| **Round a pair where a hole spins, in passes on the card** (E51, 12.12.2026, the same, master `bdfffb89`: the falls, 476, cut) | Orbital Force 40, Base Speed 0, Size 0.5, Spin 0.5, the metric's whirl | 11 of 461 | 2.13 and 2.19 s (0.69); the main thread 0.59 to 0.61 s of it | |
+| | Own Spin 0.5, the metric's whirl | 11 of 428 | 1.35 and 1.49 s (0.59) | |
+| | Own Spin 0.5, Relativity 0 | 14 of 599 | 2.11 s (0.38) | |
+| | Spin 0.5, Relativity 0 (a ring holds matter: the births laid, then the falls) | 476 | 0.79 and 0.80 s | |
 | **The whirl between two holes ridden whole** (E33, 11.12.2026, `bench.mjs passes` from the settings' call, four runs each, master `b52f2438`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0 to 0.2) | 3.3 to 3.5 s (10.8 to 11.8) |
 | **The past's threads take their steps one after another** (E33, 11.12.2026, `measure.mjs --born --wait 60`, its programs compiled, master `11c6a8f8`) | the same pair | | 0.80 s (0.91) | 5.48 s (5.43, 5.43) |
 | | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |
@@ -91,7 +95,7 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
   the damped fall's; their cost goes as the particles that move in a pass, under half of them, while what stands is
   read and written once a draw (`redrawFirst`). The far end's 128 births are laid on the main thread first, 0.02 to
   0.5 s in slices. Round a second hole (E47) 0.03 to 0.2 s at Orbital Force 40, and 2 to 6 s at Orbital Force
-  1 000 and Relativity 0, where the streams nearly hold circles and a birth is carried for thousands of steps. A paced past is sliced by the particles that move (`passShare`): sliced by all it holds, Spin 0.9
+  1 000 and Relativity 0, where the streams nearly hold circles and a birth is carried for thousands of steps. Round a pair where a hole spins (E51) 0.39 to 0.62 s of the main thread, a piece of the metric's whirl reading the pair's field six times (`WHIRLED_PIECE_WORK`: counted as another piece, a slice held the main thread 100 ms), and no task of 50 ms; 29 to 133 frames a second meanwhile. A paced past is sliced by the particles that move (`passShare`): sliced by all it holds, Spin 0.9
   took 6.2 s at 19 to 152 frames a second, where now 1.7 s at 141 to 152.
 - **The past in draws of many steps.** A step of the past costs the card what a frame's step does, a record read
   and written for each particle, so the past goes up in draws of many steps by a program of its own: a quarter of

@@ -99,7 +99,10 @@ under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redra
   birth's cycle ends (docs/scene/birth.md, "The stream's own state"). Where one does not, a ring holding matter that
   the spin turns off the swirl's plane (Frame Drag 3 at Far Clock 0 round a spin of 0.9 at the default tilt: a
   far-end birth still going after `SPACE_PIECES_MOST` pieces of `carrySpace`), the past is the falls, 9.9 standard
-  deviations off a field four times as old (the waiting law). With the field past Gravity Reach, `ORBIT_FALLS`
+  deviations off a field four times as old (the waiting law). So too round a pair of Size 0.5 whose main hole spins
+  0.5 at Relativity 0 (E51, 12.12.2026): a far-end birth settles 3.4 to 3.7 r_s from the main hole, turned by the
+  spin and the second hole, and is held there 40 000 steps of the step's model and the carry's 2^18 pieces; the
+  falls there read 15.5 standard deviations off a field four times as old at Relativity 1, unread at 0. With the field past Gravity Reach, `ORBIT_FALLS`
   falls where measured. With a flight, below Inertia 1, at Pull Falloff other than 2 and round a second hole, the
   past without Orbital Force (at Inertia 0.5 it reads 1.9 off a field four times as old).
 - **Law.** The stream's drag (`kickOver`) round a spin, Kerr's pull with the body's constants and the hole's turn of
@@ -258,25 +261,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E51. Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field
-
-Sources: E47 (12.12.2026): `pairCarried` in `newborn_swirl.ts`, which leaves a pair where a hole spins to the falls;
-`docs/scene/birth.md`, "In passes on the card".
-
-- **Now.** With no flight under Orbital Force round a second hole where either hole spins, the past is the one without
-  Orbital Force, `SETTLE_FALLS` (2) falls. Round a pair that does not spin those left a field still in step with its
-  first births, 7.82 standard deviations off a field four times as old over six seeds of the step's model (E45), and
-  the passes now leave the stream's state there (E47); with a spin the falls are `[inferred]` to fall as short.
-- **Law.** The past is whole: the field is the renewal's stationary state, as an endless stream leaves it.
-- **Target.** The passes round a spinning pair: the far end's births carried in three dimensions as round a still
-  pair (`pairPiece`), each spinning hole pulling and turning by Kerr's law where the step keeps each hole's own term
-  (`spunPull`, `kerrTurn`, as round a tilted spin), and on the pair's metric with Kerr's fields where both pull at
-  nature's knobs, its speed kept beside space's own (`pairWhirled` of `pair_metric.ts`). First the falls' field read
-  on the step's model there, six seeds added.
-- **Done when.** E47's field law (`scripts/laws/birth.mjs`, "round a second hole, the field the newborn's past
-  leaves") holds round a pair of Size 0.5 with Spin 0.5 and with Own Spin 0.5, at Relativity 0 and 1, and a far-end
-  birth's cycle holds to the model's there.
-
 ### E54. Round a pair where a hole spins a newborn keeps its momentum as the pair sets off
 
 Sources: E53 (12.12.2026): `pairWhirled`'s `fresh` and `pairStillMomentum` (`step_pair_whirl.ts`), the newborn from
@@ -297,6 +281,24 @@ Sources: E53 (12.12.2026): `pairWhirled`'s `fresh` and `pairStillMomentum` (`ste
   spins at 0.5 and where both spin at 0.9, at nature's knobs: no state the still past leaves within 1.1 r_s is taken by the root as the
   pair sets off, and each one's dt / dtau at its first round is the moving space's for its momentum.
 
+### E55. Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field
+
+Sources: E51 (12.12.2026): the waiting law of `scripts/laws/birth.mjs` under E55; `passedField`, `stationaryField` there;
+`redrawStands` and `redrawWaits` of `step_birth.ts`, `layStream` of `newborn_swirl.ts`.
+
+- **Now.** At Relativity 1, Pull Falloff 2 and Gravity 1, where the pair's metric moves a body, the field the passes
+  leave on the step's model, six seeds of 300 added, reads 3.66 standard deviations off itself carried on three
+  times the falls round a still pair of Size 0.5 (2.89 at seeds 7 to 12), 3.71 with Own Spin 0.5 (2.79) and 2.45
+  with Spin 0.5; against the model's own stationary field 2.98 and 2.01. The widest is a band 5 to 6 twelfths of
+  Field Depth from the middle: 148 bodies where carried on held 218 and the model's own field 204, and the band
+  below it over (166 against 141 and 144), at both seed sets alike. At Relativity 0 the same law holds at every
+  pair E47 and E51 read (2.29 to 3.37). E47 read the field at Relativity 0 alone.
+- **Law.** The past is whole: the field is the renewal's stationary state, as an endless stream leaves it.
+- **Target.** What the passes leave short at the pair's metric found on the step's model first `[inferred: a
+  newborn's birth at the far end at its step of a pass in the metric's clock, or a pass's span against the cycles
+  there; read the field after each pass against the model's own]`, then the passes or the births fixed there.
+- **Done when.** The waiting law under E55 holds and is entered as a law, round a still pair and round a spinning
+  one, and the page's wait where it changes is in `docs/past_cost.md`.
 
 ### E56. Space's carry hands a body into a still hole's static frame at nature's flow
 

@@ -60,8 +60,8 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E51 | Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field | | `newborn_swirl.ts` |
 | E54 | Round a pair where a hole spins a newborn keeps its momentum as the pair sets off | | `step_pair_whirl.ts`, `step_space.ts` |
+| E55 | Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field | | `step_birth.ts`, `newborn_swirl.ts` |
 | E56 | Space's carry hands a body into a still hole's static frame at nature's flow | | `step_expansion.ts`, `base_speed.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
