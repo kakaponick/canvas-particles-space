@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Eight laws' numbers read before and after a change by a loop of the shell (2026-12-12)
+- Wanted / got: E58, whether the laws that run a past round a pair read other numbers once the model holds the pair
+  still. `laws.mjs` takes one phrase a run, so a shell loop ran five phrases in the main checkout and five in the
+  worktree, each run entering every subject again (2 to 3 minutes of a busy machine), and `diff` read their lines
+  with the seconds and the slowest list cut out by `grep`: 16 minutes a side for eight laws, all the same bytes.
+- Missing: `node scripts/laws.mjs --against <tree> <words>...`, several phrases in one run, each law run on both
+  trees and its lines compared, the seconds left out, a law that moved named with its lines side by side.
+- Where: `scripts/laws.mjs` (the habit, in its header's "Writing one").
+
 ### Six seeds of the step's model that drew one past (2026-12-12)
 - Wanted / got: E55, why the passes round a pair on its metric left a field 3.66 standard deviations off itself
   carried on, the same band short at seeds 1 to 6 and 7 to 12; read first as the carry round a pair. The model drew
@@ -15,19 +24,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `run`'s `redrawSpan` in `scripts/laws/step_model.mjs` (the habit, in its comment: a draw the card seeds is
   seeded so in the model), `fieldPassed` in `scripts/laws/birth.mjs`.
 
-### A bar of 1.3 c by a body's own clock read by a moving pair's horizon (2026-12-12)
-- Wanted / got: E57, the states within a few horizon radii of a pair whose Orbit Phase, Distance or Black Hole Size
-  jumped, cut, under the plan's bar of 1.3 c by their own clock (E53's). They read 1.6 to 2.0 c, where the same states
-  with no jump read 1.10 c: a jump sets some deeper by the main hole's horizon (1.006 to 1.08 horizon radii) than the
-  still past leaves them. In the scene's coordinates a body there carries u = w - b T, T without bound toward a moving
-  horizon, so no bar on u holds there; against space's own observer (gamma v) they moved under the same states round
-  the pair held still, boosted by the faster hole's speed (E54's bar). States kept within 1.1 horizon radii had all
-  fallen in three frames on, so none stood by a hole as it jumped: kept within 3, 316 to 387 of 1 287 did.
-- Missing: the law "keeps its momentum as the pair sets off" (`scripts/laws/birth.mjs`) read by gamma v where neither
-  hole spins too, as E54's case is, so its bar holds by nature at any depth and not by where its states happen to stand.
-- Where: `scripts/laws/birth.mjs`, the laws "keeps its momentum as the pair sets off" and "A knob's jump of the pair is
-  a cut" (the habit, in the latter's comment); `stepModel`'s `space` in `scripts/laws/step_model.mjs`.
-
 ### A past round a pair spinning at 0.9 under Orbital Force 40 that met no horizon (2026-12-12)
 - Wanted / got: E54, the states the still past leaves within 1.1 horizon radii round a pair whose holes both spin at
   0.9; under Orbital Force 40 the births circled and met no horizon in 2 000 000 past steps (34 minutes), where at
@@ -38,17 +34,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `stepModel` in `scripts/laws/step_model.mjs` (its `space` reading, gamma v against space's own observer);
   the law "keeps its momentum as the pair sets off" of `scripts/laws/birth.mjs` (the habit, in its comment: a
   spinning pair's case falls from the far end).
-
-### A past round a pair on the step's model whose field met no change as the frame began (2026-12-12)
-- Wanted / got: E53, why the card threw bodies at 1e4 c after E47's passes round a pair where the step's model in
-  doubles, through the same passes, did not; read first as the card's floats. The model ran the past and the frames
-  after it with one set of numbers, so the pair's field changed under no body as the frame began, where the card's
-  past holds the pair still (`settleStepNumbers`) and its frame moves it. Run so, the model threw them too.
-- Missing: the model taking the past's numbers wherever a law runs a past round a pair: `stepModel`'s `past` is
-  passed by E47's passes and E53's law alone, and the falls and crossings round a pair on the model still move it
-  (E58 of `docs/physics_plan.md`).
-- Where: `stepModel` in `scripts/laws/step_model.mjs` (the habit, in its comment), `settleStepNumbers` in
-  `src/lib/step_numbers.ts`.
 
 ### A parameter named as a function of the step, cut out with it (2026-12-12)
 - Wanted / got: the mirror rows of `pairWhirled` with a new `bool stood`; every one stopped at "the reader does not

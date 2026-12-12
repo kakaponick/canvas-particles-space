@@ -92,6 +92,9 @@
 // - The run's end names the laws that took longest. One that joins them is looked at before it lands: a law
 //   over scenes is entered over cases, and a scene far slower a particle's step than the rest has a cost of
 //   its own (a moving pair laid anew for every asking took 25 times one hole's, half of the whole run).
+// - A change's numbers before and after are its laws run by their words in the main checkout and in the change's
+//   worktree, one run a phrase, their lines compared with the seconds and the slowest list left out: a law's
+//   lines are the same bytes where the change moved none of its numbers (E58: eight laws, 16 minutes a side).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

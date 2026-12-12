@@ -109,7 +109,9 @@ function sheetNumber (m, name) {
  * the card does, a pair standing still where the frame placed it (settleStepNumbers): the frame's step moves it
  * through the frame's arc, which each step of a past would sweep again. A law that runs a past round a pair here
  * passes it, and steps the frames after with the frame's own numbers: run with one set of numbers for both, the
- * pair's field changes under no body as the frame begins, where the card's does (E53).
+ * pair's field changes under no body as the frame begins, where the card's does (E53). A run of steps of another
+ * length than the frame's round a pair that moves, without it, throws (E58). A law that takes its step from the
+ * scene's first frame runs a still pair either way, a restart being a cut for the holes' speeds (E53, E57).
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true, past = false } = {}) {
   const { SHADOW_RADII } = m.units
@@ -1737,6 +1739,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
     // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2)
     run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
+      // Steps of another length than the frame's round a pair that moves are a past the card never steps: its past
+      // stands the pair still (`past`), and a frame moves it by the frame's own length (E58)
+      if (pairStirs && scale !== step.frameScale) throw new Error(`the step's model ran ${scale} frames a step round a moving pair, whose frame is ${step.frameScale}: a past round a pair is run with \`past\``)
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           newborn = s === 0 && i >= newbornFrom

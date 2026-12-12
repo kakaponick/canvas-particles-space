@@ -279,22 +279,6 @@ Sources: E56 (12.12.2026): `expanded`, `shellPace` and `handOver` in `step_expan
   hole's turnaround radius space carries a place at McVittie's flow…") hold within 0.01% at Expansion 15 and 128,
   E32's and E35's laws hold.
 
-### E58. Every law that runs a past round a pair on the step's model holds the pair still
-
-Sources: E53 (12.12.2026): `stepModel`'s `past` (`scripts/laws/step_model.mjs`), which E47's passes and the law "keeps its
-momentum as the pair sets off" pass alone; friction/checking.md, "A past round a pair on the step's model whose field met no
-change as the frame began".
-
-- **Now.** The card's past holds the pair still (`settleStepNumbers`) and its frames move it. The step's model runs a past
-  round a pair with the frame's moving numbers wherever a law does not pass `past`: the falls and the crossings round a second
-  hole in `scripts/laws/birth.mjs` (the field a past leaves in a growing space with a second hole, the far-end births'
-  cycles round a pair), whose numbers then hold a field the card never steps `[inferred: which numbers move]`.
-- **Law.** The model runs a past as the card does: the pair still through it, moving in the frames after.
-- **Target.** Every law of `scripts/laws/` that runs a newborn's past round a pair on the step's model passes `past`, and steps
-  the frames after with the frame's own numbers; each law's numbers before and after in the commit.
-- **Done when.** No `stepModel` call that runs a past round a pair lacks `past` (the friction entry its Sources name deleted), and those
-  laws hold.
-
 ### E61. Past a still hole's turnaround radius a body keeps its speed in McVittie's comoving frame
 
 Sources: E60 (12.12.2026): `shellPace` in `step_expansion.ts` and `units.ts`, `ownClock` and `energySq` of `step_laws.ts`,

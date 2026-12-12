@@ -777,7 +777,7 @@ export default function birth ({ law, waiting }, m) {
       records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
     }
     const steps = frame.fieldSettle
-    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { seed })
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { seed, past: true })
     model.run(records, particles, steps, SETTLE_SCALE, 0)
     const own = fieldReading(step, records)
     model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
@@ -1608,8 +1608,33 @@ export default function birth ({ law, waiting }, m) {
   // held still, read by an observer boosted by beta at most: gamma v under gamma_beta (gamma v + beta gamma) of the
   // same states stepped with the pair still, beta the faster hole's. Both holes at 0.9 under Orbital Force 40 met no
   // horizon in 2 000 000 past steps (34 minutes), so that case falls from the far end (the falls)
+  // E58 (12.12.2026): no bar on u holds where neither hole spins either. Toward a moving horizon T grows without bound,
+  // and states a jump set 1.006 to 1.08 horizon radii deep read 1.6 to 2.0 c by their own clock (E57): the bar is
+  // gamma v in every case, nature's at any depth
+  // The fastest against space's own observer, gamma v, of the `bodies` states of `start` over 10 frames round the pair
+  // held still where `step` places it, its holes' `sizes` and `shadows`: told by the step's model where it counts a
+  // speed beside space's own (a hole spins), and read each frame by the root of the still field, N dt / dtau
+  function heldStill (step, shape, start, bodies, { sizes, shadows, light, unit }) {
+    const held = start.slice()
+    const spins = [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
+    const floors = [step.captureRadius, step.companionCapture].map((capture, k) => Math.max(capture * unit, m.units.PAIR_FLOOR * sizes[k] * m.units.horizonRadius(Math.hypot(...spins[k]))))
+    const places = [[step.holeWorldX, step.holeWorldY, step.holeWorldZ], [step.companionWorldX, step.companionWorldY, step.companionWorldZ]]
+    const placed = m.pair_metric.pairAt(...places, [0, 0, 0], [0, 0, 0], shadows, step.frameScale, step.frameScale)
+    const row = m.pair_metric.pairRow({ ...placed, sizes, floors, spins }, light)
+    const field = new Float64Array(m.pair_metric.PAIR_FIELD)
+    let still = 0
+    for (let f = 0; f < 10; f++) {
+      stepModel(m, step, shape, { past: true }).run(held, bodies, 1, step.frameScale, f, { space: (i, speed) => { still = Math.max(still, speed) } })
+      for (let o = 0; o < held.length; o += RECORD) {
+        m.pair_metric.pairField(row, held.subarray(o, o + 3), field)
+        const time = m.pair_metric.pairFieldTime(field, light, held.subarray(o + 4, o + 7), 0)
+        if (Number.isFinite(time)) still = Math.max(still, Math.sqrt(Math.max(time * time * field[m.pair_metric.PAIR_FIELD_LAPSE] - 1, 0)))
+      }
+    }
+    return still
+  }
   const SET_OFF = [{ births: 400 }, { blackHoleSpin: 0.5, births: 200 }, { blackHoleSpin: 0.9, companionOwnSpin: 0.9, orbitalStrength: 0, births: 100 }]
-  law('Round a pair, at Relativity 1, Pull Falloff 2 and Gravity 1, a newborn made where the pair stood still through its past keeps its momentum as the pair sets off: on the step\'s model, 400, 200 and 100 far-end births carried through the still pair at the past\'s step, each state within 1.1 horizon radii of either hole kept, of which the moving pair\'s clock may have no root for some (-g_00 below 0 and B . u above 0), move over the 10 frames from the one the pair sets off in under 1.3 c by their own clock where neither hole spins, and where one does against space\'s own observer (gamma v) no faster than the same states round the pair held still, boosted by the faster hole\'s speed; round a second hole of Size 0.5 at Distance 8 with no flight, spinning neither hole and the main hole at Spin 0.5 under Orbital Force 40 (E47\'s passes), and both at 0.9 falling from the far end (E53, E54)', SET_OFF, (t, { births, ...spun }) => {
+  law('Round a pair, at Relativity 1, Pull Falloff 2 and Gravity 1, a newborn made where the pair stood still through its past keeps its momentum as the pair sets off: on the step\'s model, 400, 200 and 100 far-end births carried through the still pair at the past\'s step, each state within 1.1 horizon radii of either hole kept, of which the moving pair\'s clock may have no root for some (-g_00 below 0 and B . u above 0), move over the 10 frames from the one the pair sets off in no faster against space\'s own observer (gamma v) than the same states round the pair held still, boosted by the faster hole\'s speed; round a second hole of Size 0.5 at Distance 8 with no flight, spinning neither hole and the main hole at Spin 0.5 under Orbital Force 40 (E47\'s passes), and both at 0.9 falling from the far end (E53, E54, E58)', SET_OFF, (t, { births, ...spun }) => {
     const settings = { companionSize: 0.5, orbitalStrength: 40, baseSpeed: 0, ...spun }
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
     // (the past is the law's: none is run, nor any birth laid by the frame)
@@ -1677,18 +1702,18 @@ export default function birth ({ law, waiting }, m) {
     const beta = Math.max(...speeds.map(speed => Math.hypot(...speed))) / light
     t.above(`the states kept, ${rootless} of them with no root as the pair sets off (the main hole at ${(Math.hypot(...speeds[0]) / light).toFixed(3)} c, the second at ${(Math.hypot(...speeds[1]) / light).toFixed(3)} c)`, bodies, 0)
     // Ten frames from it, the scene moving the pair on, the newborn marked in the first; by the root, for the record;
-    // and with `still` the same frames round the pair held where the past stood it
+    // and the same frames round the pair held where the past stood it
     const steps = []
     for (let f = 0; f < 10; f++) {
       if (f > 0) scene.advance(1 / 60, input, false)
       steps.push({ ...scene.frame.step })
     }
-    const fastest = (newbornFrom, still = false) => {
+    const fastest = newbornFrom => {
       const records = made.slice()
       let most = 0
       let space = 0
       for (const [f, step] of steps.entries()) {
-        stepModel(m, still ? before : step, shape, { past: still }).run(records, bodies, 1, step.frameScale, f,
+        stepModel(m, step, shape).run(records, bodies, 1, step.frameScale, f,
           { newbornFrom: f === 0 ? newbornFrom : Infinity, space: (i, speed) => { space = Math.max(space, speed) } })
         for (let o = 0; o < records.length; o += RECORD) {
           most = Math.max(most, Math.hypot(records[o + 4] - step.holeVelX, records[o + 5] - step.holeVelY, records[o + 6] - step.holeVelZ) / light)
@@ -1698,11 +1723,7 @@ export default function birth ({ law, waiting }, m) {
     }
     const keeps = fastest(0)
     const rooted = fastest(Infinity)
-    if (spins.every(spin => Math.hypot(...spin) === 0)) {
-      t.below(`the fastest by its own clock over 10 frames, c, where ${rootless} of ${bodies} have no root (taken by the root, ${rooted.most.toPrecision(3)} c)`, keeps.most, 1.3)
-      return
-    }
-    const still = fastest(Infinity, true).space
+    const still = heldStill(before, shape, made, bodies, { sizes: sizesOf(before), shadows: [radius * before.holeMass, before.companionRadius * unit], light, unit })
     const bar = (still + beta * Math.sqrt(1 + still * still)) / Math.sqrt(1 - beta * beta)
     t.below(`the fastest against space's own observer over 10 frames, gamma v, where ${rootless} of ${bodies} have no root (taken by the root, ${rooted.space.toPrecision(3)}; by its own clock ${keeps.most.toPrecision(3)} c kept, ${rooted.most.toPrecision(3)} c by the root), against the pair held still's ${still.toPrecision(4)} boosted by ${beta.toFixed(3)} c`, keeps.space, bar)
   })
@@ -1869,22 +1890,7 @@ export default function birth ({ law, waiting }, m) {
     t.is(`${what}: the holes' speeds in the frame of the jump, in light's (the frame after: ${told[1]})`, told[0], '0.000 and 0.000')
     // The same states from the jump on round the pair held still where it put them, their gamma v the normal
     // observer's Lorentz factor, N dt / dtau, by the root of the still field
-    const held = start.slice()
-    const sizes = sizesOf(jumped)
-    const spins = spinsOf(jumped)
-    const floors = [jumped.captureRadius, jumped.companionCapture].map((capture, k) => Math.max(capture * unit, m.units.PAIR_FLOOR * sizes[k] * m.units.horizonRadius(Math.hypot(...spins[k]))))
-    const placed = m.pair_metric.pairAt(...placesOf(jumped), [0, 0, 0], [0, 0, 0], [before.holeRadius * unit * jumped.holeMass, jumped.companionRadius * unit], jumped.frameScale, jumped.frameScale)
-    const row = m.pair_metric.pairRow({ ...placed, sizes, floors, spins }, light)
-    const field = new Float64Array(m.pair_metric.PAIR_FIELD)
-    let still = 0
-    for (let f = 0; f < 10; f++) {
-      stepModel(m, jumped, shape, { past: true }).run(held, bodies, 1, jumped.frameScale, f, { space: (i, speed) => { still = Math.max(still, speed) } })
-      for (let o = 0; o < held.length; o += RECORD) {
-        m.pair_metric.pairField(row, held.subarray(o, o + 3), field)
-        const time = m.pair_metric.pairFieldTime(field, light, held.subarray(o + 4, o + 7), 0)
-        if (Number.isFinite(time)) still = Math.max(still, Math.sqrt(Math.max(time * time * field[m.pair_metric.PAIR_FIELD_LAPSE] - 1, 0)))
-      }
-    }
+    const still = heldStill(jumped, shape, start, bodies, { sizes: sizesOf(jumped), shadows: [before.holeRadius * unit * jumped.holeMass, jumped.companionRadius * unit], light, unit })
     const beta = Math.max(...speedsOf(scene.frame.step))
     const bar = (still + beta * Math.sqrt(1 + still * still)) / Math.sqrt(1 - beta * beta)
     t.below(`${what}: of ${bodies} states, the fastest against space's own observer over 10 frames, gamma v (by its own clock ${own.toPrecision(3)} c), against the pair held still's ${still.toPrecision(4)} boosted by ${beta.toFixed(3)} c`, moving, bar)
@@ -2391,7 +2397,7 @@ export default function birth ({ law, waiting }, m) {
       bornSpeed(frame.step, field, i, speed, 0)
       records.set([field.x[i], field.y[i], field.z[i], field.speedMultiplier[i], speed[0], speed[1], speed[2], field.alpha[i]], o)
     }
-    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { past: true })
     const first = new Uint8Array(particles).fill(1)
     let left = particles
     let last = 0
@@ -2555,7 +2561,7 @@ export default function birth ({ law, waiting }, m) {
       const first = Array.from({ length: 1500 }, (_, i) => energy(i * RECORD))
       const alive = new Uint8Array(1500).fill(1)
       const moved = new Float64Array(1500)
-      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine, past: true })
       for (let s = 0; s < 40; s++) {
         model.run(records, 1500, 1, SETTLE_SCALE, s)
         for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
@@ -2752,7 +2758,7 @@ export default function birth ({ law, waiting }, m) {
       const alive = new Uint8Array(1500).fill(1)
       const moved = new Float64Array(1500)
       const nearest = new Float64Array(1500).fill(Infinity)
-      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine })
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine, past: true })
       for (let s = 0; s < 40; s++) {
         const before = fine === 1 ? records.slice() : null
         model.run(records, 1500, 1, SETTLE_SCALE, s, { born: i => { alive[i] = 0 }, rushes: () => { if (fine === 1) rushed++ }, took: (i, n) => { took[i] = n } })
