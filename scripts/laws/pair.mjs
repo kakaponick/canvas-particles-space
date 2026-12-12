@@ -1375,6 +1375,62 @@ export default function pair ({ law, waiting }, m) {
     t.below('the farthest dt / dtau of w lay from pairMotion\'s there, as a share', clockOff, 1e-10)
   })
 
+  // Beside a hole of a pair moving at 0.21 c -g_00 falls below 0 along its motion out to 1.066 r_s, and there, as
+  // in a spin's ergosphere, g U U = -c^2 has two roots that run forward for one velocity by its own clock: two
+  // bodies at one place with one u and two clocks, and two w. pairMotion takes the one a body come from outside is
+  // on; a body that falls past where the two meet is on the other (E43: the step's pieces read 0.57 of their room
+  // off a geodesic followed by RK4 so, at every fineness of the pieces, its root taken anew from u at each part).
+  // pairMotionTimed carries dt / dtau along the path, so a law that follows a geodesic there keeps its root: here the
+  // rate of w along that path against pairWhirled, on both roots, by differences of the body's own time. From 1.01
+  // horizons out: nearer, the differences' own error reaches the bar at no spin (6e-7 at 1.002, by rounding at a
+  // step 3 times shorter and as its square at one 3 times longer), and the law's room is a fifth of it from 1.01
+  law('Beside a hole of a pair moving at 0.21 c, where -g_00 is below 0 along its motion, the rate of the speed a body keeps beside space\'s own, w = u + b T, is the geodesic\'s on either root of g U U = -c^2 for its velocity by its own clock: pairWhirled with no turn taken out against the change of w along the path pairMotionTimed gives, dt / dtau carried by its own rate, within a millionth, at no spin and at Spin 0.9; and more than 12 of the bodies read there are on the root pairMotion does not take', t => {
+    const { pairWhirled, pairField, pairOwnTime, pairFieldTime, pairMotionTimed, pairRow, PAIR_FIELD, PAIR_FIELD_CARRY } = m.pair_metric
+    const field = new Float64Array(PAIR_FIELD)
+    const out = new Float64Array(5)
+    const light = 1
+    const speed = 0.21
+    for (const chi of [0, 0.9]) {
+      const horizon = m.units.horizonRadius(chi)
+      const rowAt = time => pairRow({ first: [0, speed * light * time, 0], second: [1e9, 0, 0], sizes: [1, 1e-12], floors: [0, 0], spins: [[0, 0, chi], [0, 0, 0]], speeds: [[0, speed * light, 0], [0, 0, 0]] }, light)
+      const row = rowAt(0)
+      let [read, other, off] = [0, 0, 0]
+      for (let r = 1.01 * horizon; r < 1.08 * horizon; r += 0.004 * horizon) {
+        for (const lean of [0, 0.15, 0.3]) {
+          for (const side of [1, -1]) {
+            const place = [r * Math.sin(lean), side * r * Math.cos(lean), 0.3 * r * Math.sin(lean)]
+            pairField(row, place, field)
+            if (!(field[0] < 0)) continue
+            for (const w of [[0, 0, 0], [0.4, -0.3, 0.1], [-1.5, 0.8, 0.6], [0.2, 2.5, -0.4], [3, 0.5, 1.2], [-0.6, -4, 0.3]]) {
+              const T = pairOwnTime(field, light, w, 0)
+              const u = w.map((c, i) => c - field[PAIR_FIELD_CARRY + i] * T)
+              read++
+              if (Math.abs(pairFieldTime(field, light, u, 0) / T - 1) > 1e-6) other++
+              pairMotionTimed(row, [...place, ...u], T, out)
+              const a = [out[0], out[1], out[2]]
+              const timeRate = out[4]
+              const d = 1e-5 * r / Math.max(Math.hypot(...u), light)
+              const besideAt = sign => {
+                const at = place.map((c, i) => c + sign * d * u[i] + 0.5 * d * d * a[i])
+                pairField(rowAt(sign * d * T), at, field)
+                const then = T + sign * d * timeRate
+                return u.map((c, i) => c + sign * d * a[i] + field[PAIR_FIELD_CARRY + i] * then)
+              }
+              const [plus, minus] = [besideAt(1), besideAt(-1)]
+              const rate = plus.map((c, i) => (c - minus[i]) / (2 * d))
+              const pull = [0, 0, 0]
+              pairWhirled(row, place, [...w], false, [1, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], 1, field, pull)
+              off = Math.max(off, Math.hypot(pull[0] - rate[0], pull[1] - rate[1], pull[2] - rate[2]) / Math.hypot(...rate))
+            }
+          }
+        }
+      }
+      t.above(`Spin ${chi}: the bodies read where -g_00 is below 0`, read, 50)
+      t.above(`Spin ${chi}: those on the root pairMotion does not take`, other, 12)
+      t.below(`Spin ${chi}: the farthest the rate of w lay from its change along the geodesic, as a share of it`, off, 1e-6)
+    }
+  })
+
   law('A spinning hole that moves carries its turn of space boosted: the spin\'s part of g_00 (the field with the spin less without) is the Lorentz-boosted Kerr metric\'s, to a thousand millionth of it at 1%, 2% and 21% of light\'s speed, where the spin\'s part of a still hole\'s parts from it at first order in the speed, 2 times less at half the speed', t => {
     const size = 1
     const chi = 0.9

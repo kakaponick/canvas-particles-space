@@ -2004,8 +2004,16 @@ export default function birth ({ law, waiting }, m) {
   })
 
   // The same bound round a pair whose holes move: the step's model over 60 frames of 1 500 particles against the
-  // moving holes' geodesic by RK4, the pair laid where it stands at each of 2 000 moments of the frame (pairAt)
-  waiting('E43', 'Near a hole of a pair that moves the step\'s pieces end where the metric\'s geodesic does: on the step\'s model over 60 frames of a pair\'s first 1 500 particles, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the geodesic of the moving holes, followed by RK4 from where the step started, puts it, round the close pair (Size 1, Distance 2.2), the same with both spinning at 0.9, and Size 0.7', [
+  // moving holes' geodesic by RK4, the pair laid where it stands at each of 2 000 moments of the frame (pairAt).
+  // The geodesic carries its dt / dtau by its own rate (pairMotionTimed): beside a hole moving at 0.21 c -g_00 is
+  // below 0 along its motion out to 1.066 r_s, where a velocity by its own clock has two clocks, and a body that
+  // falls past where they meet is on the one pairMotion does not take. Its root taken anew from u at each part, the
+  // geodesic ran off the step's path by 0.57, 0.27 and 0.24 of the room, the same at pieces 4 and 16 times finer
+  // (0.560, 0.559) and with the RK4 in 4 000 parts, while the step ended within 0.0007 of its room of its own law
+  // followed by RK4 (w and pairWhirled), the median moving as the pieces' square. Riding the boosted space's turn,
+  // half the curl of -b, in place of Kerr's omega moved the worst 0.566 to 0.565: the ride is the scheme's to take
+  // (step_space_whirl.ts), and no turn was what the pieces missed. With the clock carried: 0.012, 0.018 and 0.0077
+  law('Near a hole of a pair that moves the step\'s pieces end where the metric\'s geodesic does: on the step\'s model over 60 frames of a pair\'s first 1 500 particles, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the geodesic of the moving holes, followed by RK4 from where the step started with its dt / dtau carried along it, puts it, round the close pair (Size 1, Distance 2.2), the same with both spinning at 0.9, and Size 0.7', [
     { companionSize: 1, companionDistance: 2.2 },
     { companionSize: 1, companionDistance: 2.2, blackHoleSpin: 0.9, companionOwnSpin: 0.9 },
     { companionSize: 0.7 }
@@ -2025,7 +2033,7 @@ export default function birth ({ law, waiting }, m) {
     const alive = new Uint8Array(count).fill(1)
     const stateOf = (rec, o) => [rec[o], rec[o + 1], rec[o + 2], rec[o + 4], rec[o + 5], rec[o + 6]]
     const away = (y, p) => Math.hypot(y[0] - p[0], y[1] - p[1], y[2] - p[2])
-    const out = new Float64Array(4)
+    const out = new Float64Array(5)
     let worst = 0
     let ends = 0
     for (let s = 0; s < 60; s++) {
@@ -2052,12 +2060,17 @@ export default function birth ({ law, waiting }, m) {
         rows.push(P.pairRow({ ...placed, sizes, floors, spins }, light))
         places.push([placed.first, placed.second])
       }
+      // Its place, velocity by its own clock and dt / dtau, by the far camera's time
       const rate = (y, k) => {
-        P.pairMotion(rows[k], y, out)
-        return [y[3] * out[3], y[4] * out[3], y[5] * out[3], out[0] * out[3], out[1] * out[3], out[2] * out[3]]
+        P.pairMotionTimed(rows[k], y, y[6], out)
+        const pace = 1 / y[6]
+        return [y[3] * pace, y[4] * pace, y[5] * pace, out[0] * pace, out[1] * pace, out[2] * pace, out[4] * pace]
       }
-      // The geodesic from y over the frame, or null where it nears a horizon within a fiftieth of it
-      const geodesic = y => {
+      // The geodesic from y over the frame, its clock where it starts the one the step takes (pairMotion's), or null
+      // where it nears a horizon within a fiftieth of it
+      const geodesic = start => {
+        P.pairMotion(rows[0], start, out)
+        let y = [...start, 1 / out[3]]
         const h = 1 / PARTS
         for (let i = 0; i < PARTS; i++) {
           const k1 = rate(y, 2 * i)

@@ -266,27 +266,6 @@ takes).
   holds every hole speed the clock and the step hand below light over the last second before a merger of the
   closest pair at Inspiral 1 and 300; the clock's laws (`clockHoles`, `scripts/laws/world.mjs`) hold as now.
 
-### E43. A piece near a moving hole of a pair rides the turn of its boosted space
-
-Sources: E36 (11.12.2026, `step_space_whirl.ts`, `step_pair_whirl.ts`; the waiting law of
-`scripts/laws/birth.mjs`, "Near a hole of a pair that moves the step's pieces end where the metric's geodesic
-does").
-
-- **Now.** Where a hole of a pair moves, the step keeps a body's speed beside space's own, w = u + b T, and the
-  piece rides space's velocity -b where it opens as a rigid motion turning at the turn of space there, each
-  spinning hole's Kerr omega about its axis (`pairWhirled`'s `turn`). Round a moving hole the boosted shift has a
-  curl of its own, the frame-dragging of a moving mass (of the order of r_s v / r^2 beside the hole), and its
-  rate as the boost turns with the orbit, which a still hole has not: the ride takes none of it, so the rest of
-  the piece carries that turn by T, which grows without bound near the horizon. On the step's model over 60
-  frames the farthest a step ending within 3 horizon radii of a hole ends from the moving holes' geodesic is 0.57
-  of its room round the close pair (Size 1, Distance 2.2), 0.27 with both spinning at 0.9 and 0.24 round Size
-  0.7 (0.71, 0.49 and 0.36 over 120 frames), against a quarter, which the still spinning pair's law holds.
-- **Law.** The geodesic of the pair's metric with each moving hole's own field boosted (E36).
-- **Target.** The ride's turn the local turn of space's own velocity, half the curl of b in the space h with
-  the boost's rate term, each moving hole's own in closed form beside Kerr's omega; or the piece bounded by the
-  ride's error where it is not taken. [inferred: that the turn is what the pieces miss; to be measured first.]
-- **Done when.** The waiting law holds: every such step within a quarter of its room, the three pairs.
-
 ### E44. A still hole's well holds up to Nariai's growth
 
 Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/flight.md`, "Growth is held to
@@ -337,3 +316,26 @@ past leaves a field that reads as one four times as old", waiting for this packa
   `docs/past_cost.md`).
 - **Done when.** The law waiting for E47 holds, six seeds added; and the same reading holds at Size 0.1, Size 2
   and Distance 4.
+
+### E49. Near a moving hole a body keeps its clock's root from one frame to the next
+
+Sources: E43 (12.12.2026): the frame's end in `stepSpace` (`step_space.ts`, "What it kept beside space's own is its
+own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); the stars' `pairMotion` (`orbiters.ts`);
+`scripts/laws/pair.mjs`, "Beside a hole of a pair moving at 0.21 c".
+
+- **Now.** Within a frame a whirled piece keeps w, whose clock has one root; the record keeps u, the velocity by the
+  body's own clock, and the next frame makes w of it by `pairTime`'s root, the one a body come from outside is on.
+  Beside a hole moving at 0.21 c -g_00 is below 0 along its motion out to 1.066 r_s, where one u has two roots, and a
+  body that falls past where the two meet is on the other. On the step's model over 60 frames of 1 500 particles, of
+  the frame ends where -g_00 is below 0, 68 of 626, 72 of 907 and 17 of 168 round the close pair (Size 1, Distance
+  2.2), the same with both spinning at 0.9, and Size 0.7 leave a u whose root is not the body's: its dt / dtau, and
+  its w with it, up to 0.66, 0.66 and 0.77 off when the next frame opens. The orbiting stars keep u and take
+  `pairMotion`'s root at every call `[inferred: not measured]`.
+- **Law.** A body's state is its place and momentum; its velocity by its own clock leaves its dt / dtau unsaid where
+  -g_00 is below 0, and a path carries its root on.
+- **Target.** What the record keeps of a body where both holes pull names its root: w in place of u where a frame
+  ends whirled, or the root's word beside u. The record is full at 30 floats, and every reader of its speed (the
+  stroke, the light, `measure()`) takes u: a float more, or a sign that carries the word, is weighed by the step's
+  bandwidth at 200 000 (`docs/step_cost.md`). The stars carry their dt / dtau (`pairMotionTimed`).
+- **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
+  one the frame before ended with; the stars the same through a close pass of the closest pair.

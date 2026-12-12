@@ -59,6 +59,12 @@
 // - A body stepped against a path followed directly is read at the time it has flown (frames times step), not
 //   at the time asked, or the gap is the step count's rounding (laws/kerr_matter.mjs).
 // - A placing held against a model reads the model against itself first, two seeds, at the length it uses.
+// - A step that a path followed directly will not meet, the same at every fineness of the pieces, is read against
+//   the step's own law followed directly before the step is blamed. A pair's geodesic is followed with its
+//   dt / dtau carried (pairMotionTimed of pair_metric.ts): pairMotion takes its root anew from the velocity by
+//   its own clock, which beside a moving hole and in an ergosphere has two, and a body near a moving hole
+//   passes onto the one it does not take (laws/birth.mjs, "Near a hole of a pair that moves": 0.57 of the room
+//   so, 0.012 carried).
 // - A law of counts on the step's model reads several seeds of its draws (stepModel's `seed`), their counts
 //   added bin by bin, its bar the noise of those sums: at one seed a gap about the bar holds or breaks by the
 //   draw, and any change of the step's arithmetic redraws it. A broken count law is read so on both texts

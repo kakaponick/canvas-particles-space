@@ -927,11 +927,18 @@ function spunTime (row: ArrayLike<number>, body: ArrayLike<number>) {
   moving[3] = time
 }
 
+// d^2 t / dtau^2 as spunMotion last worked it out (pairMotionTimed's)
+const timeRate = new Float64Array(1)
+
 // The geodesic's acceleration where a hole spins or moves (pairMotion's): Q_l = Gamma_l(alpha beta) U U, each hole's
-// Lambda Q' with the rate of its boost, and the interaction's from L_I
-function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+// Lambda Q' with the rate of its boost, and the interaction's from L_I. Its dt / dtau is `time` where that is given
+// (above 0), else the root spunTime takes
+function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[], time = 0) {
   spunPointOf(row, body)
-  spunTime(row, body)
+  if (time > 0) {
+    for (let c = 0; c < 3; c++) moving[c] = body[3 + c] + row[PAIR_FRAME_SPEED + c] * time
+    moving[3] = time
+  } else spunTime(row, body)
   const light = row[PAIR_LIGHT]
   const lightSq = light * light
   const T = moving[3]
@@ -991,6 +998,20 @@ function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float
     out[c] = -solved[c] - solved[3 + c] * mixed - row[PAIR_FRAME_FALL + c] * T * T - row[PAIR_FRAME_SPEED + c] * mixed
   }
   out[3] = 1 / T
+  timeRate[0] = mixed
+}
+
+/**
+ * pairMotion of a body whose dt / dtau is known, `time`, and not read off its velocity, with d^2 t / dtau^2 into
+ * `out[4]`: a path followed by its own clock carries dt / dtau along it. Where -g_00 is below 0 (a spin's ergosphere,
+ * and beside a hole of a pair moving at 0.21 c along its motion out to 1.066 r_s) g U U = -c^2 has two roots that
+ * run forward for one velocity by its own clock, and pairMotion takes the one a body come from outside is on, its
+ * energy above 0; a body near a moving hole passes onto the other where the two meet (E43, docs/scene/companion.md), and
+ * a law that follows its geodesic keeps the root its path is on.
+ */
+export function pairMotionTimed (row: ArrayLike<number>, body: ArrayLike<number>, time: number, out: Float64Array | number[]) {
+  spunMotion(row, body, out, time)
+  out[4] = timeRate[0]
 }
 
 // pairMomenta where a hole spins

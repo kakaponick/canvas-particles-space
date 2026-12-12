@@ -14,6 +14,11 @@
 // the move is halfway, read there with the field. So the whirl asks no pieces of its own: the room bounds the
 // body's own motion alone, and the ride's speed by the body's own clock the piece by the distance.
 //
+// The turn is each spinning hole's Kerr omega, and near a moving hole no more: its boosted space has a turn of its
+// own, of the order of r_s v / r^2, and riding half the curl of -b there moved the farthest step of the law over
+// moving pairs (scripts/laws/birth.mjs, "Near a hole of a pair that moves") from 0.566 to 0.565 of its room, the
+// pieces ending within 0.018 of it with the turn as it stands (E43, 12.12.2026).
+//
 // A whirled piece's width (pieceSpan's `wide`) is the room: the operator's word of 11.12.2026 (E33, under the
 // standing word of 09.12.2026), a trade of pieces for what the laws read. On the step's model of the pair's law
 // over its three pairs (scripts/laws/birth.mjs, "Near a spinning hole of a pair"), the farthest a step of the past
