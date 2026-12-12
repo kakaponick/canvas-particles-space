@@ -55,10 +55,8 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     float secondRadius = s_companionRadius * worldPerPixel;
     // Space grows between the flight's matter (Expansion), which carries it, at the pace of light along each hole's radius there
     // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it.
-    // A lone still hole's well in the growing space (holeWell, by how far its turnaround radius stands past the photon sphere; none
-    // round a spin or a pair, E38) stands in its clocks and its light, and its horizon and the room its sphere of capture leaves in its pieces' room
+    // A lone still hole's well in the growing space (holeWell, by how far its turnaround radius stands past the photon sphere; none round a spin or a pair, E38) stands in its clocks and its light
     float lifts[2] = float[2](s_holeLift, 0.0);
-    vec2 grown[2] = vec2[2](vec2(s_holeGrownHorizon, s_holeGrownRoom), vec2(0.0));
     float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock);
     // Within its turnaround radius a lone still hole that pulls holds what keeps its speed in its static frame, which the growth pushes
     // out by H^2 r and does not carry (E40), handed over as it crosses (handOver, the frame on alpha's sign); past it space carries
@@ -116,21 +114,22 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     vec3 jetAxis = swirl * s_orbitSense;
     float gravitational = 0.5 * heavy / SHADOW_RADII;
 
-    // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with the
-    // pull where the move ended, which is the pull the next piece starts from: so each round of the loop works the
-    // pull out once, closes the piece before and opens the next, and a round after the last piece only closes it.
-    // The pull is along the radius and leaves the angular momentum as it was, so relativity's factor, worked out
-    // with the pull, serves both kicks. What keeps its speed takes pieces whose own time carries it no farther than
-    // FIELD_PIECE of its distance from the hole, and along the radius of its room (pieceSpan; fieldRoom: from the
-    // horizon round a spin, and round a still hole while Far Clock slows its clock, so a fall ends in the far
-    // camera's time), so a close pass is a curve and not a polygon that flings it out. The bound is on its own time,
-    // in which it moves, at its clock's pace: far time bounded as its own cut a frame short. A frame takes FIELD_STEPS
-    // pieces at most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a
-    // second, is stepped as finely, and the last piece takes what is left of it (rushed tells how much past its
-    // bound); what keeps no speed takes the frame whole. Away from every hole's reach its clock is slowed by its
-    // speed alone, which Gravity Reach does not cut (special relativity): the far camera's time passes
-    // sqrt(1 + u^2) times its own, so a speed u by its own clock carries it u / sqrt(1 + u^2) of light's way a
-    // frame, never as far; ownClock says the same within a reach. So at Far Clock 1 no particle outruns light.
+    // The frame is stepped in pieces, each a half kick, the move at the speed it leaves, and a half kick with the pull where the move
+    // ended, which is the pull the next piece starts from: so each round of the loop works the pull out once, closes the piece before
+    // and opens the next, and a round after the last piece only closes it. The pull is along the radius and leaves the angular momentum
+    // as it was, so relativity's factor, worked out with the pull, serves both kicks. What keeps its speed takes pieces whose own time
+    // carries it no farther than FIELD_PIECE of the geometric mean of its distance from the hole and its room (fieldRoom: its distance
+    // from the horizon round a spinning hole and round a still one while Far Clock slows its clock, else its distance), so a close pass
+    // is a curve and not a polygon that flings it out: a chord's sagitta, (chord)^2 / 8 r, stays the same share of the room near a
+    // horizon as far out. Round a spinning hole the room bounds its move along the radius too, over which the hole's turn of it grows as
+    // 1 / Delta (in the pair's metric the room bounds it any way). The bound is on its own time, in which it moves, and the far time a
+    // piece takes is that time over its clock's pace, taken in the tortoise radius (ownSpan: step_space_clock.ts), so a fall ends in the
+    // far camera's time with no room to bound it: far time bounded as its own cut a frame short. A frame takes FIELD_STEPS pieces at
+    // most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a second, is stepped as finely,
+    // and the last piece takes what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // Away from every hole's reach its clock is slowed by its speed alone, which Gravity Reach does not cut (special relativity): the
+    // far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own clock carries it u / sqrt(1 + u^2) of light's way
+    // a frame, never as far; ownClock says the same within a reach. So at Far Clock 1 no particle outruns light.
     // Round a hole that spins the law is Kerr's geodesic (step_kerr.ts, kerr_orbit.ts): in the time s, ds =
     // (r^2 / Sigma) dtau, the speed kept moves the place straight, the hole pulls along its radius and along its
     // axis, and turns the place and the speed kept together about its axis, a transport that is no force and gives
@@ -269,8 +268,9 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
-        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock, grown[k]);
-        nearest = min(nearest, away); wide = min(wide, spins[k] > 0.0 ? space : away); if (space < room) { room = space; toward = from / away; }
+        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+        wide = min(wide, paired ? (spins[k] > 0.0 ? space : away) : sqrt(space * away)); if (!paired && spins[k] <= 0.0) space = away;
+        nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's
         // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it
@@ -339,8 +339,8 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       at += streamMove(moving, turnOpen, spanS);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;
-      turning[0] = middle[0] * spanS;
-      turning[1] = middle[1] * spanS;
+      turning[0] = middle[0] * piece;
+      turning[1] = middle[1] * piece;
       lived += span;
       left -= piece;
     }

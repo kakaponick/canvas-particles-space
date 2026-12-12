@@ -47,7 +47,7 @@ import { starTable } from './tidal_debris'
 import { createPair, kickPair, leaveMass, mergeSpins, precessPair, precessed, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, grownRoom, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -1653,8 +1653,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
     settings.holeLift = turnaroundLift(mainGrowth)
-    settings.holeGrownHorizon = mainGrowth > 0 ? grownHorizon(mainGrowth) : 0
-    settings.holeGrownRoom = mainGrowth > 0 ? grownRoom(mainGrowth) : 0
     settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
     settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
     // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius

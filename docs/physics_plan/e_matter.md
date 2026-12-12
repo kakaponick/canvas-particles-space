@@ -193,29 +193,6 @@ own frame.
   hole of a pair that spins takes a body where one alone does (`leastCapture`), in the step and for the stars;
   the step's time round a close pair against master's is in the commit.
 
-### E35. By the far camera's clock the last of a fall is stepped along the tortoise radius
-
-Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`, "Near a lone
-spinning hole no step of the past takes more rounds"; `pieceSpan` and `fieldRoom` in `step_laws.ts`;
-`docs/step_cost.md`, "The field's step").
-
-- **Now.** A piece crosses a tenth of its room along the radius (`pieceSpan`), and by the far camera's clock a
-  body nears a horizon by the same share of its room in equal times, so every e-fold of the room costs ten
-  pieces however little of it is left: 39 from 1.05 of a still horizon to where a horizon takes a body since
-  E14, 1.001. Round a lone spinning hole, where the room bounds a body's own motion whichever way it goes, a
-  step of the past takes up to 157 rounds at Spin 0.9 (87 before E14) and 25 on average (20); at the defaults
-  the step's pass takes 105.0 µs a frame against 103.1.
-- **Law.** By a far camera's clock a body's speed along the radius is dr* / dt, r* the tortoise radius,
-  dr* = dr / (1 − r_s / r), and (r² + a²) dr / Delta round a spin: near a horizon every fall runs at light's
-  speed in r*, evenly.
-- **Target.** Where Far Clock slows a body's clock the move along the radius is taken in r*, a closed form
-  both ways round a still hole (r* = r + r_s ln(r / r_s − 1), and back by a Newton step or two), so the room
-  no longer bounds a piece along the radius and the last of a fall takes a piece or two a frame. Estimated: a
-  logarithm and an exponential a piece near a horizon, gated on Far Clock and on the room.
-- **Done when.** The law waiting for this holds; the far-clock falls on the card end in the geodesic's frame
-  as they do (`docs/scene/step.md`, "One step"); the step's time at the defaults and round Spin 0.9 against
-  master's is in the commit and in `docs/step_cost.md`.
-
 ### E36. Near a moving hole of a pair the field is the hole's own, boosted
 
 Sources: the reading of `measure().fastest` round a moving pair (11.12.2026: the law waiting for this in
@@ -332,3 +309,42 @@ Sources: F27 (11.12.2026, `pair_clock.ts`, which lays the light's pair by these 
   over a minute of the closest pair at Inspiral 1, the phase against Kepler's in the carried plane within 1e-6
   rad; the pair's clock's law against the scene's steps holds as now; a second in 60 and in 240 frames ends
   alike (`scripts/laws/world.mjs`).
+
+### E44. A still hole's well holds up to Nariai's growth
+
+Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/flight.md`, "Growth is held to
+`GROWN_MOST`".
+
+- **Now.** A hole's growth H r_s / c is held at `GROWN_MOST`, 0.375 (Expansion times Size 117); past it a hole
+  keeps the well, horizon and capture it has there. Its reason was the step's precision while its pieces were a
+  tenth of the room between the horizon and the sphere a horizon takes at, which closes as the square of what is
+  left toward Nariai's 2 / (3 sqrt(3)), 0.3849: 9.2e-5 r_s at 0.375. Since E35 a still hole's far clock is taken
+  in the tortoise radius and no piece asks that room; what holds the number now is a float's precision of a place
+  at the hole's depth, that room some 40 of its steps round the default hole.
+- **Law.** Kottler's metric holds a still hole up to Nariai's growth, where its horizon meets the growth's own at
+  the photon sphere.
+- **Target.** `GROWN_MOST` raised toward 0.3849 as far as the card's float of a place keeps the room between the
+  horizon and the capture sphere to a share of itself, the bound written over it with the share; or a place
+  counted from the hole where that room is smaller than a float's step `[inferred]`.
+- **Done when.** E32's laws ("In a growing space a still hole takes a body where its climb out of the well has left
+  its light under half a level", "No body stands above a horizon in a space that grows or shrinks") and E35's
+  falls hold at the new most; the mirror row `holeWell` holds there on the card.
+
+### E45. Under Orbital Force round a second hole the past leaves the stream's field at every seed
+
+Sources: E35 (12.12.2026): `scripts/laws/birth.mjs`, "Under Orbital Force with no flight round a second hole, the
+past without Orbital Force leaves a field that reads as one four times as old"; the friction log's entry "A law
+of counts that holds at its one seed and breaks at most others" (`.claude/skills/space-scene/references/friction/checking.md`).
+
+- **Now.** The law reads 300 particles at one seed, the widest |count - count| / sqrt(both) over some fifty bins
+  under 3.5. On master's model (`4ff42ae2`) it reads 3.11 at its seed and 2.60, 3.59, 4.04, 3.62 and 3.80 at five
+  others; since E35 3.44, and 2.52 to 3.80. Any change of the step's arithmetic redraws its chaos, so the law passes
+  or breaks by the draw; the largest gaps stand in the far bins of speed and of distance from the middle, not near
+  the holes.
+- **Law.** The past leaves the field a step four times as long leaves, within the counts' noise, whatever the
+  seed.
+- **Target.** The law read over several seeds or more particles, its bar the noise of that many; the gap traced to
+  its bodies, and repaired where the past's fall leaves the stream's field (E23's turn, the falls round a second
+  hole) `[inferred]`.
+- **Done when.** Over six seeds of the step's model every count stands within the bar the counts' noise sets for
+  the bins read, and the law says how many seeds it reads.

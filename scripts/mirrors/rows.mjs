@@ -789,7 +789,7 @@ export function mirrorRows (m) {
     { spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), spotHeat: 81 }
   ].flatMap(spot => fromPole.flatMap(c => (c > 0 ? [c, -c] : [c]).map(signed => ({ c: signed, chi, twist, ...spot }))))))
   const kerr = m.kerr_orbit
-  const { grownHorizon, grownRoom, holeWell, horizonRadius, leastCapture, leastRoom, turnaroundLift } = m.units
+  const { grownCapture, grownHorizon, holeWell, horizonRadius, leastCapture, leastRoom, turnaroundLift } = m.units
   // Bodies round a spinning hole for Kerr's rows: places from near the pole of the fastest spin's horizon out to
   // twenty r_s, moving every way, about the scene's z and a tilted axis, at half the fastest spin and the
   // fastest; each with its constants as kerrHeld gives them, which kerrPull, kerrTurn and kerrClock are handed
@@ -1550,17 +1550,15 @@ export function mirrorRows (m) {
     },
     {
       name: 'fieldRoom',
-      law: 'the room a piece of the field\'s step has round a hole: its distance, and its distance from the horizon round a spinning one and round a still one a far clock slows, in a growing space from that hole\'s own horizon, its field read no nearer than what holds it, and no less than the room of the nearest a horizon takes',
+      law: 'the room a piece of the field\'s step has round a hole: its distance, and its distance from the horizon round a spinning one and round a still one a far clock slows, its field read no nearer than what holds it, and no less than the room of the nearest a horizon takes',
       sides: [
-        glsl('step', 'fieldRoom', { gives: ['fieldRoom(away, held, rs, spin, slowed, vec2(horizon, room))'] }),
-        ts('step_laws.ts', 'fieldRoom', ({ away, held, rs, spin, slowed, horizon, room }) => [m.step_laws.fieldRoom(away, held, rs, spin, slowed, horizon, room)])
+        glsl('step', 'fieldRoom', { gives: ['fieldRoom(away, held, rs, spin, slowed)'] }),
+        ts('step_laws.ts', 'fieldRoom', ({ away, held, rs, spin, slowed }) => [m.step_laws.fieldRoom(away, held, rs, spin, slowed)])
       ],
       // Inside the nearest a horizon takes, at it, near the horizon and far out, the field held nowhere, inside
       // that sphere and past it (a pair's floor), round no spin, a fast one and nearly the most, by its own clock
-      // and a far one; and a still hole's in a space of no growth, of growth 0.2568 (Expansion 10 round the
-      // default hole) and of the most (GROWN_MOST)
-      inputs: [0, 0.2568, 0.375].flatMap(growth => each({ away: [1, 20, 26.5, 27, 30, 50.02, 54.2, 54.22, 60, 66.7, 4000], held: [0, 28, 52.5], rs: [50], spin: [0, 0.9, 0.998], slowed: [0, 1] })
-        .map(input => ({ ...input, horizon: growth > 0 ? grownHorizon(growth) : 0, room: growth > 0 ? grownRoom(growth) : 0 }))),
+      // and a far one
+      inputs: each({ away: [1, 20, 26.5, 27, 30, 50.02, 54.2, 54.22, 60, 66.7, 4000], held: [0, 28, 52.5], rs: [50], spin: [0, 0.9, 0.998], slowed: [0, 1] }),
       // World units up to 4 000: a float's last digits, and the card's square root in the horizon
       tolerance: 0.00001
     },
@@ -1577,6 +1575,33 @@ export function mirrorRows (m) {
       // running as the far camera's and a thousandth as fast
       inputs: each({ kx: [0, 0.3, 12], ky: [0, 5], kz: [0], pull: [0, 0.002, 40], tx: [0.6], ty: [0], tz: [0.8], room: [0.03, 30], wide: [30], nearest: [30, 400], turnSpeed: [0, 9], pace: [1, 0.001] }),
       // Frames, from a thousandth of one to a million where nothing moves: a float's last digits of a share of it
+      tolerance: 0.00001
+    },
+    {
+      name: 'ownSpan',
+      law: 'the time s a piece of the far camera\'s time takes where the pace of s falls or quickens along s, an exponential of the far time: the share of the pace where it opens times the piece, the tortoise radius\'s law',
+      sides: [
+        glsl('step', 'ownSpan', { gives: ['ownSpan(piece, start, slope) / (piece * start)'] }),
+        ts('step_laws.ts', 'ownSpan', ({ piece, start, slope }) => [m.step_laws.ownSpan(piece, start, slope) / (piece * start)])
+      ],
+      // Pieces from a thousandth of a frame to six, the pace where they open the far camera's and a few
+      // thousandths of it, falling or quickening along s from nothing to some sixty e-folds a piece and holding
+      inputs: each({ piece: [0.001, 0.5, 6], start: [1, 0.003], slope: [-30, -0.4, -0.001, 0, 0.0001, 0.5, 9] }),
+      // A share from a sixtieth to e^40 / 40: a float's last digits of it, the card's exponential and logarithm
+      tolerance: 0.00001
+    },
+    {
+      name: 'farSpan',
+      law: 'the far time an own span of s takes where the pace of s falls or quickens along it: ln(1 + y) / y of the span over the pace where it opens, y the pace\'s change over it as a share, and never where the pace falls to nothing first',
+      sides: [
+        glsl('step', 'farSpan', { gives: ['farSpan(own, start, slope) / (own / start)'] }),
+        ts('step_laws.ts', 'farSpan', ({ own, start, slope }) => [m.step_laws.farSpan(own, start, slope) / (own / start)])
+      ],
+      // Spans from a ten-thousandth of a frame to three, the pace where they open the far camera's and a few
+      // thousandths of it, falling past nothing, falling, holding and quickening along s (none at y = -1 itself,
+      // where a float's rounding tells past nothing from short of it)
+      inputs: each({ own: [0.0001, 0.05, 3], start: [1, 0.003], slope: [-25, -0.4, -0.001, 0, 0.5, 9] }),
+      // A share up to some thousands: a float's last digits of it, the card's logarithm
       tolerance: 0.00001
     },
     {
@@ -1995,7 +2020,7 @@ export function mirrorRows (m) {
       ],
       // Inside the horizon, at it and the sphere a horizon takes at, near and past the turnaround radius and far
       // out, at no growth, Expansion 1.2 and 10 round the default hole, and the most
-      inputs: [0, 0.0308, 0.2568, 0.375].flatMap(growth => [0.5, 1, growth > 0 ? grownHorizon(growth) : 1, growth > 0 ? grownHorizon(growth) + grownRoom(growth) : 1.001, 1.2, 1.5, 1.9, 1.96, 2, 3, 8, 8.1, 30]
+      inputs: [0, 0.0308, 0.2568, 0.375].flatMap(growth => [0.5, 1, growth > 0 ? grownHorizon(growth) : 1, growth > 0 ? grownCapture(growth) : 1.001, 1.2, 1.5, 1.9, 1.96, 2, 3, 8, 8.1, 30]
         .map(r => ({ r, lift: turnaroundLift(growth) }))),
       // A share between 0 and 1: a float's last digits of r over the turnaround radius, which near the horizon at the
       // most growth the well's slope, eleven times its value a Schwarzschild radius, carries to the sixth digit

@@ -4,7 +4,8 @@
 // makes of it at once (birth.mjs: the newborn's past carried by their fall, newborn_fall.ts).
 //
 // Here: the pull falling by Pull Falloff out to Gravity Reach (pullAt), relativity's term (wellPull), Far
-// Clock's pace where a piece starts and at its middle (ownClock, and the speed's alone beyond the reach),
+// Clock's pace where a piece starts and at its middle (ownClock, and the speed's alone beyond the reach), the far
+// time taken in s along the tortoise radius by the pace's slope (ownSpan, E35),
 // Inertia and the flight, the pieces and their leapfrog, the horizon that takes what a move carries within
 // its sphere (horizonMet), and what leaves past the camera, past the far end going away or out of the
 // column's side going away, made anew at the far end with the step's tries outside the sphere of the horizon
@@ -53,8 +54,9 @@
 // sheet by sheetFall's (stepSheetKerr), each from the step's laws' twins in kerr_orbit.ts (kerrHeld, kerrPull,
 // kerrTurn, kerrClock), with its piece's constants held from where it opens to where it closes, and born at the
 // speed the step's orbitSpeed gives. In space a piece's turn about the axis is its rate where the piece's clock is
-// read, at its middle, times its s, and the turn's speed bounds the piece by the distance, the body's own motion
-// by the room (stepSpace); on the sheet the turn is the half its start gave and the half its end gives, and a
+// read times its s there, for each frame of the far camera's, and the turn's speed bounds the piece by the
+// distance, the body's own motion by the room along the radius and by the geometric mean of room and distance any
+// way (stepSpace); on the sheet the turn is the half its start gave and the half its end gives, and a
 // piece is bounded by its room whole (sheetFall). The flight's matter round one spinning hole (E22) by the same
 // branch in
 // stepFlight, beside Inertia, the flight and the stream, whose rate, push and turn s counts as the step's sPace
@@ -102,8 +104,10 @@ function sheetNumber (m, name) {
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
   const { SHADOW_RADII } = m.units
-  const { FIELD_STEPS, fieldRoom, pieceSpan } = m.step_laws
+  const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan } = m.step_laws
   const { handOver } = m.base_speed
+  // Where Far Clock slows a body's clock, a piece's far time is taken in s by its pace's slope (ownSpan)
+  const tortoise = step.farClock > 0
   const { RESPAWN_TRIES } = m.step_birth
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // matter in orbit and the flight's matter round one hole by the step's spinning branch (stepOrbitKerr, and
@@ -135,13 +139,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The holes, the main one first: each one's place, the shadow of a hole as heavy as what stands there, its
   // reach and the sphere it takes what reaches (stepSpace's centres, shadows, reaches and captures)
   const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
-  // and a still hole's well in a growing space, by how far its turnaround radius stands past the photon sphere, its
-  // horizon and the room its sphere of capture leaves there, in its Schwarzschild radii (stepSpace's lifts and grown, E32)
-  const holes = [{ at: [...hole], shadow: heavy, reach, capture, lift: step.holeLift, grownHorizon: step.holeGrownHorizon, grownRoom: step.holeGrownRoom }]
+  // and a still hole's well in a growing space, by how far its turnaround radius stands past the photon sphere
+  // (stepSpace's lifts, E32)
+  const holes = [{ at: [...hole], shadow: heavy, reach, capture, lift: step.holeLift }]
   if (hasHole && step.companionRadius > 0 && second.every(Number.isFinite)) {
     holes.push({
       at: [...second], shadow: step.companionRadius * unit, reach: reach * step.companionRadius / Math.max(step.holeRadius, 1e-6),
-      capture: step.companionCapture * unit, lift: 0, grownHorizon: 0, grownRoom: 0
+      capture: step.companionCapture * unit, lift: 0
     })
   }
   const n = step.gravityFalloff
@@ -548,16 +552,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let guess = 0
       let clockX = 1
       let clockY = 1
-      // The piece's middle is found twice while a clock changes, and once for the turn where none does
+      // The piece's middle is found twice while a clock changes, and once for the turn where none does; while Far
+      // Clock slows the clock, the last round reads it at the middle of the piece's far time (stepFlight's rounds)
       const rounds = step.farClock > 0 || step.relativity > 0 ? 2 : 1
       let middle = 0
+      let paceStart = 1
+      let slope = 0
+      let ownBound = Infinity
       for (let k = 0; k <= rounds; k++) {
         const vx = oKept[0] + ox * 0.5 * guess
         const vy = oKept[1] + oy * 0.5 * guess
         const vz = oKept[2] + oz * 0.5 * guess
-        const tx = oAt[0] + vx * 0.5 * guess
-        const ty = oAt[1] + vy * 0.5 * guess
-        const tz = oAt[2] + vz * 0.5 * guess
+        const reach = tortoise && k > 0 && k === rounds ? ownSpan(0.5 * chunk, paceStart, slope) : 0.5 * guess
+        const tx = oAt[0] + vx * reach
+        const ty = oAt[1] + vy * reach
+        const tz = oAt[2] + vz * reach
         const tAway = Math.max(Math.hypot(tx, ty, tz), 1)
         clockX = 1
         if (step.farClock > 0) {
@@ -571,14 +580,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
         }
         if (k === 0) {
-          // Its room is the spinning hole's, along the radius and across it; its turn about the axis asks none
+          // Its room is the spinning hole's along the radius, and across it the geometric mean of that and its
+          // distance; its turn about the axis asks none
           const room = fieldRoom(away, capture, holeRs, spinSize, step.farClock)
           const along = (oKept[0] * oAt[0] + oKept[1] * oAt[1] + oKept[2] * oAt[2]) / away
-          const bound = pieceSpan(along, Math.hypot(oKept[0], oKept[1], oKept[2]), Math.hypot(ox, oy, oz), room, room, away, turnSpeed, clockX / clockY) / fine
+          paceStart = Math.max(clockX / clockY, 1e-20)
+          ownBound = pieceSpan(along, Math.hypot(oKept[0], oKept[1], oKept[2]), Math.hypot(ox, oy, oz), room, Math.sqrt(room * away), away, turnSpeed, 1) / fine
+          const bound = ownBound / paceStart
           if (i < pieces - 1) chunk = Math.min(left, bound)
           else if (left > bound) rushed = true
-        }
-        guess = chunk * clockX / clockY
+          guess = chunk * paceStart
+        } else if (tortoise) {
+          slope = reach > 0 ? (clockX / clockY - paceStart) / reach : 0
+          if (i < pieces - 1) chunk = Math.min(chunk, farSpan(ownBound, paceStart, slope))
+          guess = ownSpan(chunk, paceStart, slope)
+        } else guess = chunk * clockX / clockY
       }
       spanS = guess
       fromX = oAt[0]
@@ -591,9 +607,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       oAt[1] += oKept[1] * spanS
       oAt[2] += oKept[2] * spanS
       closing = 0.5 * spanS
-      turning = middle * spanS
+      turning = middle * (clockX / clockY) * chunk
       opened = true
-      lived += chunk * clockX
+      lived += spanS * clockY
       left -= chunk
     }
     const z = oAt[2] + hole[2]
@@ -840,10 +856,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         byHole[k] = true
         nearest = Math.min(nearest, away)
         // Its room round this hole, whose field is read no nearer than its capture radius or, in the pair's
-        // metric, the pair's floor; across the radius the room round a spinning hole and the distance round a
-        // still one (stepSpace's space, wide and toward)
-        const roomHere = fieldRoom(away, paired ? pair.floors[k] : holes[k].takes, holes[k].shadow / SHADOW_RADII, holes[k].spin, step.farClock, holes[k].grownHorizon, holes[k].grownRoom)
-        wide = Math.min(wide, holes[k].spin > 0 ? roomHere : away)
+        // metric, the pair's floor (fieldRoom): its width any way the geometric mean of that and its distance, and
+        // along the radius the room round a spinning hole and the distance round a still one; in the pair's metric
+        // the room, and any way round a spinning hole (stepSpace's space, wide and toward)
+        let roomHere = fieldRoom(away, paired ? pair.floors[k] : holes[k].takes, holes[k].shadow / SHADOW_RADII, holes[k].spin, step.farClock)
+        wide = Math.min(wide, paired ? (holes[k].spin > 0 ? roomHere : away) : Math.sqrt(roomHere * away))
+        if (!paired && !(holes[k].spin > 0)) roomHere = away
         if (roomHere < room) {
           room = roomHere
           roomX = ox / away
@@ -1127,13 +1145,23 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         left -= span
         continue
       }
+      // The pace of s against the far camera's time where the piece starts and where the round reads it, s's pace
+      // against its own time there, the pace's slope along s, and the most s its own motion allows
+      let paceStart = 1
+      let paceHere = 1
+      let sOverHere = 1
+      let slope = 0
+      let ownBound = Infinity
       for (let round = 0; round <= rounds; round++) {
         opening(0.5 * lived, moving)
         const [mx, my, mz] = moving
         if (pairMoves) placePair(midPair, scale, left - (lived > 0 ? 0.5 * span : 0))
-        const tx = x + mx * 0.5 * lived
-        const ty = y + my * 0.5 * lived
-        const tz = z + mz * 0.5 * lived
+        // Where the round reads its clock, in s from where the piece starts: the middle of its move, and while Far
+        // Clock slows the clock, at the last round the middle of its far time, where the turn is read with it
+        const reach = tortoise && round > 0 && round === rounds ? ownSpan(0.5 * span, paceStart, slope) : 0.5 * lived
+        const tx = x + mx * reach
+        const ty = y + my * reach
+        const tz = z + mz * reach
         let sOver = 1
         if (spunOpen) {
           pace = 1
@@ -1149,12 +1177,22 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
             middle = (dragAtO(tAway, heavy) * oTurn[0] + step.relativity * oTurn[1]) * (light / holeRs)
           }
         } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair)
-        if (round === 0 && inertial && nearest < 1e17) {
-          const bound = pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, pace / sOver) / fine
-          if (i < pieces - 1) span = Math.min(left, bound)
-          else if (left > bound) rushed = true
-        }
-        lived = span * pace / sOver
+        paceHere = pace / sOver
+        sOverHere = sOver
+        if (round === 0) {
+          paceStart = Math.max(paceHere, 1e-20)
+          if (inertial && nearest < 1e17) {
+            ownBound = pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1) / fine
+            const bound = ownBound / paceStart
+            if (i < pieces - 1) span = Math.min(left, bound)
+            else if (left > bound) rushed = true
+          }
+          lived = span * paceStart
+        } else if (tortoise) {
+          slope = reach > 0 ? (paceHere - paceStart) / reach : 0
+          if (inertial && nearest < 1e17 && i < pieces - 1) span = Math.min(span, farSpan(ownBound, paceStart, slope))
+          lived = ownSpan(span, paceStart, slope)
+        } else lived = span * paceHere
       }
       opening(0.5 * lived, moving)
       let [mx, my, mz] = moving
@@ -1181,8 +1219,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       closeSpan = 0.5 * lived
       spanS = lived
-      spinTurn = middle * lived
-      livedAll += span * pace
+      spinTurn = middle * paceHere * span
+      livedAll += lived * sOverHere
       left -= span
     }
     // What it keeps beside space's own is its own speed again where the frame ends

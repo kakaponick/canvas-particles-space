@@ -1,39 +1,46 @@
 // The time a piece of the field's loop in space takes (stepSpace, step_space.ts), a block of its text that
 // step_space.ts joins where it stands, so the step's text is the one the loop would hold whole: the piece of the
-// far camera's time, its own time and its time s in it, found where its move is halfway, and with them a
-// spinning hole's turn of the piece, read at that same middle. It reads the loop's own names (the holes' list,
-// where the particle stands and what it keeps, the push that opens the piece, the constants a spinning hole
-// opened it with) and the laws' clocks (step_laws.ts, step_kerr.ts, step_pair.ts), and leaves the loop piece,
-// span, spanS, the clock and each spinning hole's rate of turn at the middle (middle).
+// far camera's time, its own time and its time s in it, found from its clock where it starts and where its move is
+// halfway, and with them a spinning hole's turn of the piece, read with the clock. It reads the loop's own names
+// (the holes' list, where the particle stands and what it keeps, the push that opens the piece, the constants a
+// spinning hole opened it with) and the laws' clocks (step_laws.ts, step_kerr.ts, step_pair.ts), and leaves the
+// loop piece, span, spanS, the clock and each spinning hole's turn of the piece for each frame of it (middle).
 export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera's time, and its own time and its time s in it. Its own clock
       // runs at a pace of the far camera's (ownClock, round a spinning hole kerrClock; at Far Clock's share)
-      // and s at 1 / sPace of its own, and both change along the piece: so its own time is the far camera's
-      // at the pace where its move is halfway, the move at the speed the opening kick of that time leaves,
-      // and a round finds that middle from the time the round before gave. The first round is where the
-      // piece starts, whose pace bounds its own time (the turn of space carries it round besides); while a
-      // clock changes, two more at its middle follow. Near a horizon the pace falls two or three times over a
-      // piece: the pace where it starts ended a fall from rest there 0.5 to 2 frames before the geodesic's far
-      // camera does, a middle found once (from that pace) lay deeper than the move reached and ended it up to
-      // 5 frames late, and a middle found twice ends it within 0.3 of a frame. A middle is taken no nearer a
-      // hole that does not spin than the sphere that takes what reaches it, inside which its clock stops
-      // A spinning hole's turn of the piece is its rate at that middle, where the clock is read, times the piece's
-      // s. The turn's rate and the far camera's time both grow as 1 / Delta toward the horizon, and read at one
-      // place they leave the turn a far camera sees, radians of its own second, as smooth as nature has it: a / r_+
-      // at the horizon whatever the body's constants. Summed from the piece's two ends beside a clock read at its
-      // middle, the two rules' errors added, a quarter of the square of the share of its room a piece crossed, and
-      // only the turn's speed bounded by the room hid it: a step of the past round 0.9 took up to 175 rounds so
-      // (590 round 0.998) and ended 0.020 of its room from where finer pieces end it, where 87 now end it within
-      // 0.007 (scripts/laws/birth.mjs, "Near a lone spinning hole"). Where no clock changes (Relativity 0 and Far
-      // Clock 0) the middle is found once, for the turn
+      // and s at 1 / sPace of its own, and both change along the piece. The first round reads them where the piece
+      // starts, whose pace of s bounds it: the most s its own motion allows (pieceSpan), over that pace. While Far
+      // Clock slows the clock the pace's slope along s is read from there to where the move is halfway, and the far
+      // time is taken in s as the pace falls along it, an exponential of the far time (ownSpan: the tortoise radius's
+      // law, along which a fall nears a horizon evenly); the last round reads it again at the middle of the far
+      // time, where the turn is read with it. Read at the middle of the move alone, the pace ended a fall from rest
+      // within 0.3 of a frame of the geodesic's far camera only while the room bounded each piece, ten for each
+      // e-fold of the room a fall crossed; so taken, no room bounds a fall into a still hole (E35, 11.12.2026). Where
+      // the pace quickens along s (a climb out of the well) the piece is held to the far time of its most s (farSpan).
+      // Where no clock changes (Far Clock 0) the move's middle is read once for a spinning hole's turn, and twice
+      // while Relativity changes s's pace. A middle is taken no nearer a hole that does not spin than the sphere that
+      // takes what reaches it, inside which its clock stops.
+      // A spinning hole's turn of the piece is its rate where the clock is read times the piece's s there, a turn
+      // for each frame of the far camera's: the turn's rate and the far camera's time both grow as 1 / Delta toward
+      // the horizon, and read at one place they leave the turn a far camera sees, radians of its own second, as
+      // smooth as nature has it: a / r_+ at the horizon whatever the body's constants. Summed from the piece's two
+      // ends beside a clock read at its middle, the two rules' errors added, a quarter of the square of the share of
+      // its room a piece crossed, and only the turn's speed bounded by the room hid it: a step of the past round 0.9
+      // took up to 175 rounds so (590 round 0.998) and ended 0.020 of its room from where finer pieces end it
+      // (scripts/laws/birth.mjs, "Near a lone spinning hole")
       float piece = left;
       float guess = 0.0;
       vec2 clock = vec2(1.0);
       bool spun = opened[0] || opened[1];
       int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && spun) ? 2 : (spun ? 1 : 0);
       float middle[2] = float[2](0.0, 0.0);
+      // The pace of s against the far camera's time where the piece starts, its slope along s, and the most s
+      float start = 1.0;
+      float slope = 0.0;
+      float most = 1.0e18;
       for (int k = 0; k <= rounds; k++) {
         vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * guess, orbiting, swirlRate, turnOpen);
-        vec3 there = at + moving * (0.5 * guess);
+        float reach = s_farClock > 0.0 && k > 0 && k == rounds ? ownSpan(0.5 * piece, start, slope) : 0.5 * guess;
+        vec3 there = at + moving * reach;
         clock = vec2(1.0);
         for (int h = 0; h < holes; h++) {
           if (!by[h]) continue;
@@ -57,15 +64,26 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
         else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairClock(there, moving,
           pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light), s_farClock) :
           clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
-        if (k == 0 && inertial && nearest < 1.0e17) {
-          // Its own motion by its room along the radius and its width any way; a spinning hole's turn, taken whole as
-          // a turn, by its distance (pieceSpan)
-          float bound = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, clock.x / clock.y);
-          if (i < pieces - 1) piece = min(left, bound);
-          else rushed = max(left - bound, 0.0);
-        }
-        guess = piece * clock.x / clock.y;
+        float pace = clock.x / clock.y;
+        if (k == 0) {
+          start = max(pace, 1.0e-20);
+          if (inertial && nearest < 1.0e17) {
+            // Its own motion by its room along the radius and its width any way; a spinning hole's turn, taken whole as
+            // a turn, by its distance (pieceSpan)
+            most = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, 1.0);
+            float bound = most / start;
+            if (i < pieces - 1) piece = min(left, bound);
+            else rushed = max(left - bound, 0.0);
+          }
+          guess = piece * start;
+        } else if (s_farClock > 0.0) {
+          slope = reach > 0.0 ? (pace - start) / reach : 0.0;
+          if (inertial && nearest < 1.0e17 && i < pieces - 1) piece = min(piece, farSpan(most, start, slope));
+          guess = ownSpan(piece, start, slope);
+        } else guess = piece * pace;
       }
-      float span = piece * clock.x;
+      middle[0] *= clock.x / clock.y;
+      middle[1] *= clock.x / clock.y;
+      float span = guess * clock.y;
       spanS = guess;
 `

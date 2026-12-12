@@ -2,8 +2,9 @@
 // sheetFall in step_sheet.ts): its pull on a body with the constants it keeps (kerrPull, and spunPull, which
 // the loops call, with Relativity's and Frame Drag's shares), its turn of the body's place (kerrTurn), its
 // clocks (kerrClock, kerrLapse), its circle in the equator (kerrCircle), Frame Drag's share of the turn of
-// space (dragAt), the speed matter born in orbit starts at (orbitSpeed, which solves it by orbitMiss), and how
-// long a piece of the step may be near a horizon (pieceSpan).
+// space (dragAt), the speed matter born in orbit starts at (orbitSpeed, which solves it by orbitMiss), how long a
+// piece of the step may be near a horizon (pieceSpan), and the time s a piece of the far camera's time takes
+// there (ownSpan, farSpan).
 // HOLE_GLSL in step_laws.ts holds the rest of a hole's own measure, which the gas's census reads too: its
 // horizon, its turn of space and a body's constants (kerrHorizon, spaceTurn, kerrHeld). LAWS_GLSL joins this
 // text where it reads what comes before it (the laws of a hole that does not spin) and before what reads it
@@ -72,17 +73,46 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   }
 
   // The most of the far camera's time a piece of the field's step may take, "pace" the body's own time in it
-  // (its time s round a spinning hole). The piece carries the body, moving at "kept", along the radius from
-  // the hole whose room is least ("toward", a unit vector) no farther than FIELD_PIECE of that room
-  // (fieldRoom); any way, and as far as the pull "pull" would speed it over its distance from the nearest hole
-  // ("nearest"), no farther than FIELD_PIECE of "wide", its room round a spinning hole, whose field changes over
-  // it whichever way a body goes, and its distance round a still one; and turns it about a spinning hole's axis,
-  // "turnSpeed" the arc a time, by no more than FIELD_PIECE of a radian: that turn is a rotation about the
-  // axis, along which Kerr's field is the same, so it asks no room (pieceSpan of step_laws.ts)
+  // (its time s round a spinning hole; 1 for the most of that time). The piece carries the body, moving at
+  // "kept", along the radius from the hole whose room is least ("toward", a unit vector) no farther than
+  // FIELD_PIECE of that room (fieldRoom); any way, and as far as the pull "pull" would speed it over its distance
+  // from the nearest hole ("nearest"), no farther than FIELD_PIECE of "wide"; and turns it about a spinning
+  // hole's axis, "turnSpeed" the arc a time, by no more than FIELD_PIECE of a radian: that turn is a rotation
+  // about the axis, along which Kerr's field is the same, so it asks no room (pieceSpan of step_laws.ts)
   float pieceSpan (vec3 kept, float pull, vec3 toward, float room, float wide, float nearest, float turnSpeed, float pace) {
     float quick = max(length(kept), sqrt(pull * nearest));
     return FIELD_PIECE * min(min(room / max(abs(dot(kept, toward)) * pace, 0.000001), wide / max(quick * pace, 0.000001)),
       nearest / max(turnSpeed * pace, 0.000001));
+  }
+
+  // The time s a piece of "piece" of the far camera's time takes, the pace of s against that time "start" where
+  // the piece opens and changing by "slope" a unit of s. By a far camera's clock a body nears a horizon as its
+  // pace falls, the room it has left shrinking by the same share in equal times, so a pace that falls along s
+  // falls along the far time as an exponential: p = start e^(slope t), and s = start piece (e^x - 1) / x, x =
+  // slope piece. That is the tortoise radius's law, r* = r + r_s ln(r / r_s - 1) round a still hole, along which
+  // every fall nears a horizon at light's speed, evenly: so the room no longer bounds a piece for the clock's sake,
+  // and the last of a fall takes a piece or two a frame where it took ten for each e-fold of its room. The share
+  // (e^x - 1) / x is its series below half an e-fold, to x^6, good to 2e-7: a card's exp2 and log2 keep no digit of
+  // a difference under a float's step, and Kahan's (e^x - 1) / ln(e^x) read 1.19 at x = 1e-7 on the RTX 3070, the
+  // compiler having taken ln(e^x) for x (ownSpan of step_laws.ts)
+  float ownSpan (float piece, float start, float slope) {
+    float x = min(slope * piece, 40.0);
+    if (x < -20.0) return start * piece / -x;
+    float share = abs(x) < 0.5 ? 1.0 + x * (0.5 + x * (1.0 / 6.0 + x * (1.0 / 24.0 + x * (1.0 / 120.0 + x * (1.0 / 720.0 + x / 5040.0))))) :
+      (exp(x) - 1.0) / x;
+    return start * piece * share;
+  }
+
+  // The far time an own span "own" of s takes so, ln(1 + y) / y of own / start, y = slope own / start: 1e18 where
+  // the pace falls to nothing first, as at a horizon, which no span of the far camera's time reaches (farSpan of
+  // step_laws.ts; ln(1 + y) / y by its series below a tenth, to y^6, good to 2e-8, a card's log2 being good to an
+  // absolute 2^-23 only: ln(u) / (u - 1) read 0.683 at u = 0.99999988 where it is 1)
+  float farSpan (float own, float start, float slope) {
+    float y = slope * own / start;
+    if (y <= -1.0) return 1.0e18;
+    float share = abs(y) < 0.1 ? 1.0 + y * (-0.5 + y * (1.0 / 3.0 + y * (-0.25 + y * (0.2 + y * (-1.0 / 6.0 + y / 7.0))))) :
+      log(1.0 + y) / y;
+    return own / start * share;
   }
 
   // The speed round the hole a body on a circular orbit "r" out in the equator keeps (w's part round the

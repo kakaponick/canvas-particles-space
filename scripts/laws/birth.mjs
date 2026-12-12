@@ -880,7 +880,7 @@ export default function birth ({ law, waiting }, m) {
       t.near(`Expansion ${expansion}: H r_s / c from the frame's numbers`, h, 0.2568, 0.0005)
       t.within(`Expansion ${expansion}: Kottler's g_tt where the step takes, over its top, over LEAST_CLIMB`, kottler(taken, h) / kottler(turn, h) / LEAST_CLIMB, 1, 1e-9)
       t.near(`Expansion ${expansion}: where the step takes, r_s`, taken, 1.084, 0.001)
-      t.near(`Expansion ${expansion}: the horizon the step is handed against g_tt's root, r_s`, kottler(step.holeGrownHorizon, h), 0, 1e-12)
+      t.near(`Expansion ${expansion}: the horizon the sphere is measured from (grownHorizon) against g_tt's root, r_s`, kottler(m.units.grownHorizon(h), h), 0, 1e-12)
       const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
       numbers[STEP_SLOTS.redshift] = step.redshift
       numbers[STEP_SLOTS.beam] = step.beam
@@ -1339,7 +1339,9 @@ export default function birth ({ law, waiting }, m) {
   })
 
   // Round a second hole the step's pieces turn with the stream (E23), and the past without Orbital Force, the
-  // falls, leaves the stream's field: 3.9 standard deviations before E23, 2.97 after it (11.12.2026)
+  // falls, leaves the stream's field: 3.9 standard deviations before E23, 2.97 after it (11.12.2026). It reads one
+  // seed, and a change of the step redraws its 300 particles: before E35 3.11 at it and 2.60 to 4.04 at five others,
+  // since 3.44 and 2.52 to 3.80 (friction/checking.md: a broken count law is read over six seeds on both texts)
   law('Under Orbital Force with no flight round a second hole, the past without Orbital Force leaves a field that reads as one four times as old, on the step\'s model: 300 particles at Orbital Force 40, Relativity 0 and a second hole of Size 0.5, every count within 3.5 standard deviations', t => {
     const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, 300)
     t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
@@ -2098,13 +2100,17 @@ export default function birth ({ law, waiting }, m) {
   // Round a lone spinning hole the step takes the hole's turn of a piece whole, a turn of place and speed about
   // its axis, so the turn asks no pieces of its own: only its rate, which grows as 1 / Delta toward the horizon,
   // has to be summed over the piece, and a far camera's time grows there the same way. Read at one place, where
-  // the piece's move is halfway, the two leave the turn a far camera sees as smooth as nature has it. Summed from
+  // the piece's clock is read, the two leave the turn a far camera sees as smooth as nature has it. Summed from
   // the piece's two ends beside a clock read at its middle, the two rules' errors added (a quarter of the square of
   // the share of its room a piece crossed, in the turn's rate), and the turn's speed bounded by the room, pieces a
   // hundredth of the room long, hid it: 35 and 131 rounds a step near the hole on average and up to 175 and 590,
   // for 0.020 and 0.014 of the room; then 20 and 23, up to 87 and 67, for 0.0069 and 0.0061, and since a horizon
-  // takes a body at 1.001 of its radius (E14) 25 and 26, up to 157 and 88, for the same
-  law('Near a lone spinning hole the step takes the turn of space whole, at its rate where the piece\'s clock is read, and bounds by the room the body\'s own motion alone: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, no step takes its last piece past its bound; every step that ends within 3 horizon radii of the hole ends within a fiftieth of its room of where the same step ends at pieces 32 times finer, the precision the turn\'s speed bounded by the room gave, and 8 times nearer or more at pieces 4 times finer (16 for a scheme of the second order); and such a step takes under 30 rounds of the loop on average', t => {
+  // takes a body at 1.001 of its radius (E14) 25 and 26, up to 157 and 88, for the same. Since E35 the far time is
+  // taken in s through the pace's slope (ownSpan), the room bounds the move along the radius, and across it the
+  // geometric mean of room and distance does: 19.4 and 24.5 on average, up to 31 and 37, for 0.0129 and 0.0083. With
+  // the distance across the radius instead, 18.9 and 24.3 for 0.024 and 0.014: a chord across the radius leaves the
+  // sphere by (chord)^2 / 8 r, which near the horizon is the room's own size
+  law('Near a lone spinning hole the step takes the turn of space whole, at its rate where the piece\'s clock is read, and bounds the body\'s own motion by the room along the radius and by the geometric mean of room and distance any way: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, no step takes its last piece past its bound; every step that ends within 3 horizon radii of the hole ends within a fiftieth of its room of where the same step ends at pieces 32 times finer, the precision the turn\'s speed bounded by the room gave, and 8 times nearer or more at pieces 4 times finer (16 for a scheme of the second order); and such a step takes under 30 rounds of the loop on average', t => {
     for (const spin of [0.9, 0.998]) {
       const { off, rushed, rounds } = loneOf(spin)
       t.is(`Spin ${spin}: the steps whose last piece ran past its bound`, rushed, 0)
@@ -2114,11 +2120,11 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // E35: a horizon takes a body at 1.001 of its radius since E14, where it took at 1.05, and by the far camera's
-  // clock a body crawls the way between, its room shrinking by a share in equal times and a piece crossing a
-  // tenth of it: a step of the past holds more of that crawl, 157 rounds round Spin 0.9 where 87 stood (88 and
-  // 67 round 0.998), and 25 and 26 on average where 20 and 23 stood
-  waiting('E35', 'Near a lone spinning hole no step of the past takes more rounds of the loop than FIELD_STEPS, a sixth of what it may take: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, the steps that end within 3 horizon radii of the hole', t => {
+  // By the far camera's clock a body crawls the way to where a horizon takes it (1.001 of its radius since E14), its
+  // room shrinking by a share in equal times: a piece crossing a tenth of the room took a step of the past round
+  // Spin 0.9 up to 157 rounds (88 round 0.998). Taken in s through the pace's slope, the tortoise radius's law
+  // (E35), the far time asks no room of the clock, and a step takes up to 31 and 37
+  law('Near a lone spinning hole no step of the past takes more rounds of the loop than FIELD_STEPS, a sixth of what it may take: on the step\'s model over 40 steps of the past of the flight\'s first particles round Spin 0.9 and 0.998, the steps that end within 3 horizon radii of the hole', t => {
     for (const spin of [0.9, 0.998]) t.below(`Spin ${spin}: the most rounds one took`, loneOf(spin).most, m.step_laws.FIELD_STEPS + 1)
   })
 

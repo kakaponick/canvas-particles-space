@@ -241,12 +241,9 @@ export interface StepSettings {
   expansion: number
   farRedshift: number
   // A still hole's well in that space, which its clocks and light take (holeWell of units.ts): how far its
-  // turnaround radius stands past the photon sphere (turnaroundLift), its horizon and the room the sphere it takes
-  // at leaves, in its Schwarzschild radii (grownHorizon, grownRoom): the main hole's while it is alone, all 0 with
-  // no growth, round a spin and beside a second hole (E38)
+  // turnaround radius stands past the photon sphere (turnaroundLift), in its Schwarzschild radii: the main hole's
+  // while it is alone, 0 with no growth, round a spin and beside a second hole (E38)
   holeLift: number
-  holeGrownHorizon: number
-  holeGrownRoom: number
   // Its static frame's (E40): the turnaround radius in its Schwarzschild radii (0 with no growth), and how much
   // longer Kottler's static space is along the radius within it, over the root squared: the radius over the lift
   // (1 with no growth), so the step's energy multiplies by it and divides by nothing
@@ -1244,8 +1241,6 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     heat: 0,
     expansion: 0,
     holeLift: 0,
-    holeGrownHorizon: 0,
-    holeGrownRoom: 0,
     holeTurn: 0,
     holeStretch: 1,
     farRedshift: 0,

@@ -113,8 +113,9 @@ export function leastRoom (spin: number) {
 
 // The most growth a hole's well is worked out at, H r_s / c: past it a hole keeps the well it has here. Precision
 // holds the number: toward Nariai's 2 / (3 sqrt(3)) (0.3849) the room between the horizon and the sphere a horizon
-// takes a body at (grownRoom) closes as the square of what is left, 9.2e-5 r_s here, a tenth of the room round a
-// still hole at no growth, and the step's pieces are a tenth of the room. Here the horizon stands at 4/3 r_s,
+// takes a body at (grownCapture) closes as the square of what is left, 9.2e-5 r_s here, a tenth of the room round a
+// still hole at no growth: 0.0048 scene units round the default hole, some 40 of the steps a float keeps of a place
+// at the hole's depth (since E35 the step's pieces ask no room of it). Here the horizon stands at 4/3 r_s,
 // Expansion times Size 117 where Nariai's is 120. What it leaves out: past it, where nature holds no hole at all
 // (no place round it is at rest and every body is either carried away or falls), a hole that keeps its last
 // well, horizon and capture; nature's law would ask the step a law of its own for that space, Kantowski and
@@ -175,13 +176,6 @@ export const grownHorizon = (growth: number) => growth > 0 ? wellAt(growth, 0) :
  * (leastCapture of a still hole at no growth, which says why).
  */
 export const grownCapture = (growth: number) => growth > 0 ? wellAt(growth, LEAST_CLIMB) : leastCapture(0)
-
-/**
- * How far that sphere stands outside the horizon, in Schwarzschild radii: the room the step's pieces have there
- * (fieldRoom in step_laws.ts), worked out in doubles once a frame and handed to the card, which would keep four
- * digits of the difference.
- */
-export const grownRoom = (growth: number) => growth > 0 ? grownCapture(growth) - grownHorizon(growth) : leastRoom(0)
 
 /**
  * The surface of no return, in Schwarzschild radii: what reaches it is taken. Event Horizon (`eventHorizon`)

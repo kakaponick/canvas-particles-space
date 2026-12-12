@@ -27,8 +27,8 @@
 //                                  below), so that sin(1e-7) is 0; a table sent as half floats holds each
 //                                  number to a half float's 11 bits, and a read between its points weighs
 //                                  them in 256ths, the least Direct3D 11 filters with
-// The second is a model of the card, not the card: its logarithm and power are JavaScript's rounded to a
-// float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
+// The second is a model of the card, not the card: its logarithm is a log2 good to an absolute 2^-23 (below), its
+// power JavaScript's rounded to a float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
 // as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
 // the card itself, which a change to a mirror's text or to this model owes (CLAUDE.md, "Checking a change").
 // A built-in the model takes otherwise than the card is read off the card: a function of one line that calls
@@ -364,6 +364,13 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2 }
   const sine = polynomials ? sinCos(Math.sin) : Math.sin
   const cosine = polynomials ? sinCos(Math.cos) : Math.cos
+  // A card's exponential and logarithm are its exp2 and log2 (exp(x) = exp2(x log2 e), log(x) = log2(x) ln 2), and
+  // its log2 is good to an absolute 2^-23, not to a share of the number, so that near 1 the logarithm keeps no digit
+  // of a difference under a float's step: on the RTX 3070 (12.12.2026) ln(0.99999988) / (0.99999988 - 1) read 0.683
+  // where it is 1, and Kahan's (e^x - 1) / ln(e^x) 1.19 at x = 1e-7, the compiler having taken ln(e^x) for x
+  const exponent = polynomials ? x => 2 ** round(x * Math.LOG2E) : Math.exp
+  const binaryLog = polynomials ? x => Math.round(Math.log2(x) * 2 ** 23) / 2 ** 23 : Math.log2
+  const logarithm = polynomials ? x => round(binaryLog(x)) * Math.LN2 : Math.log
 
   // A read of a table at the place `at` (0 to 1 across it), as a texture of linear filtering clamped at its
   // edges is read: the four points round the place, weighed by how near it stands to each, and for a 3D
@@ -428,8 +435,8 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const most = both(Math.max)
   const BUILT = {
     sin: each(sine), cos: each(cosine), tan: each(Math.tan), asin: each(inverse.asin), acos: each(inverse.acos),
-    sinh: each(Math.sinh), cosh: each(Math.cosh), tanh: each(Math.tanh), sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(Math.exp), exp2: each(x => 2 ** x),
-    log: each(Math.log), log2: each(Math.log2), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
+    sinh: each(Math.sinh), cosh: each(Math.cosh), tanh: each(Math.tanh), sqrt: each(Math.sqrt), inversesqrt: each(x => round(1 / round(Math.sqrt(x)))), exp: each(exponent), exp2: each(x => 2 ** x),
+    log: each(logarithm), log2: each(binaryLog), abs: each(Math.abs), sign: each(Math.sign), floor: each(Math.floor), ceil: each(Math.ceil),
     sinh: each(Math.sinh), asinh: each(Math.asinh),
     fract: each(x => x - Math.floor(x)), radians: each(x => x * Math.PI / 180), degrees: each(x => x * 180 / Math.PI),
     atan: (y, x) => (x === undefined ? each(inverse.atan)(y) : round(inverse.atan2(float(y, 'atan'), float(x, 'atan')))),

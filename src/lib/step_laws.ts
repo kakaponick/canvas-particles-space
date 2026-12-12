@@ -15,8 +15,9 @@ import { LAST_ORBIT, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, horiz
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
 // is long (a bound the shader's time holds: a frame of frameScale 6 takes 768, run only by a particle that
-// needs them), and the share of its room (fieldRoom) a piece may carry it in its own time (the step's
-// precision, which a model of the step in Node reads too: scripts/laws/step_model.mjs). Near a fast spin's
+// needs them), and the share of its room a piece may carry it in its own time (pieceSpan: the geometric mean of
+// its room and its distance any way, the room along the radius round a spin; fieldRoom), the step's precision,
+// which a model of the step in Node reads too (scripts/laws/step_model.mjs). Near a fast spin's
 // horizon the room takes a fall into 0.998 up to 77 pieces a 60 Hz frame, and one in 60 000 steps of the past
 // more than 96; at 8, 64 and 96 a body that needed more was rushed, its last piece what was left of the frame,
 // and thrown at a hundred c or more (scripts/laws/birth.mjs, "Near a spinning hole of a pair")
@@ -25,13 +26,10 @@ export const FIELD_PIECE = 0.1
 
 /**
  * The room a piece of the field's step has round a hole `away` from it, of Schwarzschild radius `rs` and spin
- * `spin`, its field read no nearer than `held`, `slowed` above 0 where a far camera's clock slows its own; a
- * still hole in a growing space has its horizon and the room the sphere it takes at leaves, in Schwarzschild radii,
- * in `grownHorizon` and `grownRoom` (grownHorizon and grownRoom of units.ts; 0 with no growth). fieldRoom of the
- * step's text, which says why
+ * `spin`, its field read no nearer than `held`, `slowed` above 0 where a far camera's clock slows its own.
+ * fieldRoom of the step's text, which says why
  */
-export function fieldRoom (away: number, held: number, rs: number, spin: number, slowed: number, grownHorizon = 0, grownRoom = 0) {
-  if (spin <= 0 && slowed > 0 && grownHorizon > 0) return Math.max(Math.max(away, held) - rs * grownHorizon, rs * grownRoom)
+export function fieldRoom (away: number, held: number, rs: number, spin: number, slowed: number) {
   return spin > 0 || slowed > 0 ? Math.max(Math.max(away, held) - rs * horizonRadius(spin), rs * leastRoom(spin)) : away
 }
 
@@ -41,6 +39,19 @@ export function fieldRoom (away: number, held: number, rs: number, spin: number,
 export function pieceSpan (along: number, fast: number, pull: number, room: number, wide: number, nearest: number, turnSpeed: number, pace: number) {
   const quick = Math.max(fast, Math.sqrt(pull * nearest))
   return FIELD_PIECE * Math.min(room / Math.max(Math.abs(along) * pace, 1e-6), wide / Math.max(quick * pace, 1e-6), nearest / Math.max(turnSpeed * pace, 1e-6))
+}
+
+// The time s a piece of `piece` of the far camera's time takes, its pace (s a unit of far time) `start` where it
+// opens and changing by `slope` a unit of s, and the far time an own span `own` takes so, 1e18 where the pace would
+// reach nothing first (ownSpan and farSpan of the step's text, which say why)
+export function ownSpan (piece: number, start: number, slope: number) {
+  const x = Math.min(slope * piece, 40)
+  return start * piece * (x === 0 ? 1 : Math.expm1(x) / x)
+}
+export function farSpan (own: number, start: number, slope: number) {
+  const x = slope * own / start
+  if (x <= -1) return 1e18
+  return own / start * (x === 0 ? 1 : Math.log1p(x) / x)
 }
 // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side, and,
 // while space shrinks, within this share of Field Depth of the middle it shrinks toward (expand; the step's
@@ -156,11 +167,10 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // The room a piece of the field's step has round a hole "away" from it, of Schwarzschild radius "rs", its field
   // read no nearer than "held" (its capture radius, a pair's floor): its distance from the horizon round a spinning
   // hole, over which Kerr's field in Boyer and Lindquist's r changes (a body's turn about the axis grows as 1 / Delta),
-  // and round a still one while a far camera's clock slows its own ("slowed"), no less than the nearest a horizon
-  // takes leaves; else its distance (step_laws.ts). A still hole in a growing space measures it from its own
-  // horizon, no less than the room its sphere of capture leaves, "grown" (in Schwarzschild radii, 0 with no growth)
-  float fieldRoom (float away, float held, float rs, float spin, float slowed, vec2 grown) {
-    if (spin <= 0.0 && slowed > 0.0 && grown.x > 0.0) return max(max(away, held) - rs * grown.x, rs * grown.y);
+  // and in the pair's metric round a still one while a far camera's clock slows its own ("slowed"), no less than the
+  // nearest a horizon takes leaves; else its distance (step_laws.ts). A still hole alone needs none: its far clock is
+  // taken through the pace's slope (ownSpan)
+  float fieldRoom (float away, float held, float rs, float spin, float slowed) {
     return spin > 0.0 || slowed > 0.0 ? max(max(away, held) - rs * kerrHorizon(spin), rs * leastRoom(spin)) : away;
   }
 

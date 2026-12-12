@@ -13,17 +13,18 @@ twice these.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 143.3, 148.9 and 117.3 (107.9, 120.0 and 147.3), 1.09 of it; master's text on F21's record (its float more) 97.2, 122.1 and 130.0 | F21's shift along each image's ray, 11.12.2026, against `ebf34ac1` and that control, three runs each in turn; F23's row before it: 98.0 and 96.6 (106.0 and 102.0), 0.94 of it |
-| The defaults at 200 000, in flight | 472.8, 468.8 and 458.2 (396.5, 418.9 and 422.6), 1.13 of it; the control 423.8, 419.5 and 466.5, 1.06; Ray Image on in 3D read as off, master too | the same |
-| A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | the same |
+| The defaults, 24 000 particles | 138.9 (126.1), 1.10 of it, within the defaults' scatter (7% to 33%, below) | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn; F21's row before it: 143.3, 148.9 and 117.3 (107.9, 120.0 and 147.3), 1.09 of it |
+| The defaults at 200 000, in flight | 466.2 (469.1), 0.99 of it | the same |
+| A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | F21's shift along each image's ray, 11.12.2026, against `ebf34ac1` |
 | E22's passes in the text, run by no frame: the defaults; at 200 000 | 111.8, 113.4 and 112.7 (104.8, 113.0 and 112.4); 459.7, 471.5 and 469.5 (459.0, 467.5 and 470.1), 1.00 of it | E22's gate, 11.12.2026, against `d240c395`, before them, three runs each, alternated; as first landed, a division after `stepSpace` that Direct3D flattened, 1.04 and 1.07 (docs/render.md, "The step is its parts") |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |
 | Expansion 1 and −1, Hubble's drag on | 45.8 to 47.2 (44.9 to 46.4); Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2) | Hubble's drag, 10.12.2026 |
 | Orbital Force 40 with no flight | 98.7 and 107.6 (118.6 and 92.9); at 200 000 in flight, 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it | E23, 11.12.2026, against `c9b2bc77`, alternated |
-| Spin 0.9 | 108.7 and 110.0 (111.2 and 110.7) | E14 (a horizon taking at 1.001 of its radius, a piece's room round a still hole under Far Clock, the carry's pace), 11.12.2026, against `ea602ddb`, alternated |
-| Spin 0.9 at 200 000 | 480.7 and 486.4 (781.1 and 808.3), 0.61 of it | a lone spinning hole's turn bounding a piece by the distance, 11.12.2026, against `b8df2787`, alternated, after the past |
+| Spin 0.9 | 106.2 (105.2), 1.01 of it | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn; E14's row before it: 108.7 and 110.0 (111.2 and 110.7) |
+| Spin 0.9 at 200 000 | 484.3 (513.8), 0.94 of it | the same |
 | Spin 0.9 at 200 000, stepped at 60 Hz frames (`--rate 60`), which hold all of a body's pieces | 900.3 and 909.9 (2 950.8 and 2 987.4), 0.30 of it | the same |
 | Spin 0.998 at 24 000, stepped at 60 Hz frames | 136.0 and 136.9 (759.6 and 761.2), 0.18 of it | the same |
+| Spin 0.998 at Far Clock 0, 24 000, where E35's path is off | 469.6 (438.7), 1.07 of it; `lab.mjs hlsl`: the step 10 677 slots (10 620), its gates kept as branches, four more and none flattened | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn |
 | Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1 | 68.1 to 69.9 (58.9 to 60.3) | F12's room near the horizon and 96 pieces a frame, 10.12.2026 |
 | Companion Size 1 | 45 to 82 | 10.12.2026 |
 | A moving close pair (Companion Size 1, Distance 2.2) | 143.9 and 144.6 (146.1 and 145.4) | the pair's turn an arctangent worked out by arithmetic (`angleOf`), 11.12.2026, against `c6b6c2d8`, alternated |
@@ -70,6 +71,10 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   (`FIELD_PIECE`), then 8 of them. A disc born 0.2 to 3.0 radii out round Spin 0.9, which **Kerr's law for matter** keeps where
   Schwarzschild's dropped it, took 1.18 of the step at 24 000 and 1.66 at 200 000 (the integrated card). The
   defaults hold 0 to 202 particles within 2 r_s at 24 000, whose pieces the clock does not tell.
+- **A fall's last far time stepped along the tortoise radius** (E35): a piece's own time bounded by the geometric
+  mean of the distance and the room, and its far time read off its pace's slope (`ownSpan`, `farSpan`, a series near
+  0), took 1.10 of the step at the defaults and 0.99 at 200 000, 1.01 and 0.94 round Spin 0.9, within the
+  scatter. At Far Clock 0 its path is a branch the compiler keeps: 1.07 round Spin 0.998, one run.
 - The step's clock at a piece's middle costs 1.08 of the step without it round Spin 0.9 (RTX, 24 000): Kerr's
   clock, a piece's longest arithmetic, taken twice more.
 - **A piece turning with the stream** (E23): where Orbital Force draws, each kick solves the drag and the turn
@@ -127,7 +132,8 @@ The step is among the programs the first frame waits for; the past's program (`d
 | The past's program, the same command | 27.3 to 28.9, median 27.6 | E13c, 10.12.2026, beside the step's 8.2 to 11.0 (median 9.8) of that day |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | the integrated card |
 
-`lab.mjs hlsl` counts 10 285 slots and 165 temporaries in the frame's step, 9 925 and 302 in the past's (12.12, `d9df6993`).
+`lab.mjs hlsl` counts 10 677 slots and 166 temporaries in the frame's step (E35, 12.12, against `179432b7`'s 10 620 and 168;
+fxc's cold compile of the two in turn 29.1 and 29.0 s), 9 925 and 302 in the past's (12.12, `d9df6993`).
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]

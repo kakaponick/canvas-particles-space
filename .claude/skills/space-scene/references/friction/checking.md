@@ -2,6 +2,30 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A mirror row the card's model passed and the card broke by a fifth (2026-12-12)
+- Wanted / got: E35's `ownSpan` and `farSpan`, (e^x - 1) / x and ln(1 + y) / y by Kahan's tricks; `pnpm test`'s
+  model of the card held both to 1e-7, and `lab.mjs mirrors` on the RTX 3070 read 1.19 and 0.683 where both are 1,
+  some two hours of the card's queue later.
+- Cause: the model took a card's exp and log as JavaScript's rounded to a float; the card's are exp2 and log2, its
+  log2 good to an absolute 2^-23 near 1, and its compiler took ln(e^x) for x.
+- Missing: the compiler's algebra in the model (it folds ln(exp(x)), and maybe more); the model now keeps the
+  log2's absolute grain (`glsl_run.mjs`), which breaks both tricks, but would pass a folding the grain hides.
+- Where: `scripts/mirrors/glsl_run.mjs` (the habit, in `ownSpan` of `step_kerr.ts`: a share near 0 by its series,
+  as `turnOf` of `step_stream.ts`, never a trick that leans on a built-in's last digit).
+
+### A law of counts that holds at its one seed and breaks at most others (2026-12-11)
+- Wanted / got: E35's step held against `pnpm test`; "Under Orbital Force with no flight round a second hole,
+  the past ... reads as one four times as old" broke at 3.81 standard deviations (law 3.5). On the step's model
+  before the change it reads 3.11 at its seed and 2.60, 3.59, 4.04, 3.62 and 3.80 at five others: any change of
+  the step's arithmetic redraws its 300 particles' chaos, and the law passes or breaks by the draw.
+- Cause: a widest |count - count| / sqrt(both) over some fifty bins of 300 particles, at one seed; the field
+  the past leaves round a second hole under Orbital Force stands off the older one by about the bar itself
+  (3.9 before E23, 2.97 after).
+- Missing: the law read over several seeds (`stepModel`'s `seed`) or more particles, so a change is judged by
+  the field and not by one draw; and the deviation itself traced (which bins, which bodies).
+- Where: `scripts/laws/birth.mjs`, the law's comment (the habit: read a broken count law over six seeds on both
+  texts before blaming the change, `stepModel(..., { seed })`).
+
 ### A law's GLSL function whose local shared a name with the step's (2026-12-11)
 - Wanted / got: F10's law, `footprint` of the step cut out by name and run in Node; the reader stopped at "does
   not read ^ word) * 277803737u", a hash no line of `footprint` calls: its local `drawn` named `drawn` of

@@ -57,6 +57,8 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | **The whirl between two holes ridden whole** (E33, 11.12.2026, `bench.mjs passes` from the settings' call, four runs each, master `b52f2438`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0 to 0.2) | 3.3 to 3.5 s (10.8 to 11.8) |
 | **The past's threads take their steps one after another** (E33, 11.12.2026, `measure.mjs --born --wait 60`, its programs compiled, master `11c6a8f8`) | the same pair | | 0.80 s (0.91) | 5.48 s (5.43, 5.43) |
 | | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |
+| **A fall's last far time stepped along the tortoise radius** (E35, 12.12.2026, `bench.mjs passes` from the settings' call, one run each, master `4f8b1246`) | the defaults | | 0.0 s (0.0) | 1.5 s (1.7) |
+| | Spin 0.9 | | 0.0 s (0.0) | 1.6 s (2.0) |
 
 While it places, no task of the page lasts 50 ms, and the page draws 114 to 146 frames a second (121 to 138 round
 a spin; 138 to 149 while the card carries Expansion's past, 141 to 180 Orbital Force's; 150 at the defaults with no matter;
