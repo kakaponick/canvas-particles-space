@@ -155,7 +155,7 @@ a Chrome, five texts in turn: without the turns of frame 23.0 s, the spins' Herm
 of it, 0.80 to 0.83 before F7's Kerr ray), with every program `prepare` starts at once; with only the three
 one-part variants started, 14.0, 8.7 and the echo's 13.1. Alone in a Chrome of its own it takes 8.7 s, the plain
 composite 5.4, the disc's text before F7 7.9: the 23 s is the queue, the disc's part of it some 3 s. FXC on
-ANGLE's HLSL of the variant (`ps_5_0`, `/O2`, ANGLE's loop macro) counts 8 518 slots, 6 898 without the disc:
+ANGLE's HLSL of the variant (`lab.mjs hlsl --only composite,TRACED_DISC`; `/O2` and `/O3` count alike) counts 8 518 slots, 6 898 without the disc:
 Schwarzschild's closed form 818, Kerr's ray 491, the gas's shift 157, its heat 140. Skipping FXC's optimizer
 compiles it in 1.7 s against 8.5 to 9.8 at any level, so the seconds are the optimizer's; they follow the text's
 size, not its slots, and no one part holds them: each part taken out saved 0.5 to 1 s. A reshape is read so:

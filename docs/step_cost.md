@@ -127,7 +127,7 @@ The step is among the programs the first frame waits for; the past's program (`d
 | The past's program, the same command | 27.3 to 28.9, median 27.6 | E13c, 10.12.2026, beside the step's 8.2 to 11.0 (median 9.8) of that day |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | the integrated card |
 
-FXC counts 5 563 instruction slots in the step (09.12).
+`lab.mjs hlsl` counts 10 285 slots and 165 temporaries in the frame's step, 9 925 and 302 in the past's (12.12, `d9df6993`).
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]
@@ -146,8 +146,8 @@ and a loop of a count it knows out again for each pass.
   stays one loop: run to `k < 2`, E5's four were written out twice, three with a copy of Kerr's law, 301 slots
   more and up to 2.6 times the compile. Kerr's law is 504 slots, 10.4% of the text: the opening 195, the two tests
   of a bound orbit 178, the secant 125, the closing pull 73, the closing turn 53. Slots are counted offline, the
-  same at every run: ANGLE's HLSL of the text (`WEBGL_debug_shaders`), its link's placeholders filled with the
-  record, compiled by `D3DCompile` of Chrome's own `d3dcompiler_47.dll` (`vs_5_0`, flags `0xC000`).
+  same at every run, by `node scripts/lab.mjs hlsl` (ANGLE's HLSL of the text, compiled by fxc with Chrome's own
+  `d3dcompiler_47.dll`).
 - **The moving pair's pull written once.** `pairClosed` runs its two rounds to `holes`, a count the compiler is
   not told: run to `turn < 2`, the step compiled slower in every round (median 16.2 s against 15.8). The rest of
   E17's 1.20 is `pairPull`'s own arithmetic, the shift and the motion's terms.

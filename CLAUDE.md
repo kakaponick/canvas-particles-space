@@ -44,6 +44,9 @@ them.
   it. A rented machine still waits for the operator's own word.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
   to the task; its checks are those of "Checking a change".
+- **One package of `docs/physics_plan.md` an agent** (12.12.2026): once it lands, the agent stops and reports;
+  the next package, a follow-up too, goes to a fresh agent with a brief of its own, never chained onto the
+  thread that landed the last.
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided something.
 
@@ -72,6 +75,10 @@ Each check owed is run once on the finished change, and what it prints goes into
   places gets its row of `scripts/mirrors/rows.mjs`.
 - **A frame's cost is measured**, and checks that drive Chrome take turns across the machine
   (`scripts/turn.mjs`); `docs/frame_cost.md` holds what each pass costs now.
+- **A cost is chased only above the card's scatter** (12.12.2026): a law's own cost on its path at the
+  defaults, within the run-to-run scatter `docs/step_cost.md` and `docs/frame_cost.md` measure, is taken; a
+  path whose effect is off costs nothing, shown by `lab.mjs hlsl` first and one bench at the end; a chase
+  starts with `lab.mjs hlsl`, one bench round a hypothesis at most (`docs/checks.md`, "A cost and its chase").
 
 ## Devices
 

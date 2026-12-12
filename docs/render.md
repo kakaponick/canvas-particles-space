@@ -101,9 +101,8 @@ texture, program or per-particle value joins it.
   so what it works out runs for every particle, and a value kept for after a loop stays live through it. E22's
   passes cost the step 4 to 7% so, a division by a uniform after `stepSpace`; what the uniform gates is worked
   out on the main thread (`u_redrawPass`), and what must wait for a loop's end is asked in a branch already taken
-  rarely (`rebirth`). ANGLE's HLSL (`WEBGL_debug_shaders`, in a browser started with
-  `--enable-privileged-webgl-extensions`) compiled by the Windows SDK's `fxc /T vs_5_0 /O3` shows such a branch
-  without the card.
+  rarely (`rebirth`). `node scripts/lab.mjs hlsl master . --only field.step` shows such a branch
+  without the card: ANGLE's HLSL compiled by fxc, the temporaries, divisions and branches kept beside master's.
 - **Motion is frame-rate independent.** The scene keeps one time: `advance` takes the frame's seconds, `dt`,
   and works out `frameScale` (60 Hz frames, capped at 6 on the page) for what the step reads a frame at a
   time; `frame_pacing.ts` treats a one-off stall as a normal frame. What `advance` moves itself is solved

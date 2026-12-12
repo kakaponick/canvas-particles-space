@@ -49,6 +49,30 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   change that makes a pass dearer (a draw more, a wider quad) reads again the widths frame time ended in that
   pass (`docs/frame_cost.md`, "Where a width's frame time ends it"), and moves the spec's end with them: F19's
   second draw took a flow's Size from 181 to 168, and showed a rule that narrowed a line 2 400 px wide.
+- **A cost and its chase** (the operator, 12.12.2026). E22, E40, F21 and F27 each spent one to three hours of
+  benches, most of it waiting for the card, chasing 5 to 10% that the card's own scatter hid.
+  - The scatter is the spread of one build's runs in the scene, max less min over their median, as the scene's
+    row of `docs/step_cost.md` or the pass's of `docs/frame_cost.md` holds it, or the bench's own runs when
+    they spread wider; it is cited, never assumed. On the RTX 3070 the step's rows read, for the build before
+    a change: at the defaults 7% (E22's master, 104.8 to 113.0 µs) to 33% (F21's, 107.9 to 147.3); at 200 000
+    in flight 2.4% (459.0 to 470.1) to 6.2% (396.5 to 422.6); a disc of 200 000 0.9% (452.3 to 456.4).
+  - A law's own cost on the path it runs at the defaults, within that scatter, is taken without a chase: the
+    report gives the bench's numbers and the scatter beside them.
+  - A path whose effect is off costs nothing. `lab.mjs hlsl master <the change>` shows it first: every shader
+    of the path holds master's temporaries, slots and divisions or fewer and keeps the branches master keeps
+    (a gate the compiler flattens shows as a branch fewer and `movc` more). One bench at the end confirms it.
+  - A cost above the scatter is chased from `lab.mjs hlsl`: each hypothesis is read off the assembly first,
+    and gets at most one bench round (both builds, in turn).
+- **Master's runs are kept, not reused**: `bench.mjs passes <master's dist> <the change's dist> --keep-base`
+  runs both in turn, keeps master's runs outside the repository (by its build's hash, the scene, the timing,
+  the card, driver and browser), and prints beside its reading what the last bench's kept runs would have read.
+  On the RTX 3070 a kept master could not stand in for a fresh one (F21 against `4ff42ae2`, 12.12.2026, three
+  runs each in turn a bench): read against runs kept 40 minutes before, the step came to 0.950 of the reading
+  in turn at the defaults, where the base's runs in turn spread 2.7%, and 1.007 at 200 000; between two benches
+  40 minutes apart the base's step at 200 000 moved from 560 to 403 µs, its runs within each 0.9 to 8.3%. One
+  fresh run of the base against the kept spread passed the first case and refused the second, so no check of a
+  run tells a kept base that holds from one that does not. Alternated rounds stay the measure; what a bench
+  costs is its wait for the turn (25 to 28 minutes that night), not its runs.
 - **Where the card's clock cannot be read** (`passes` stops when every pass reads 0.0, as on an integrated
   card), `node scripts/step_pair.mjs same <the text before>` runs both texts of the step in turn on the
   page's records and gives their ratio by the page's clock; `passes --readback 8` times a pass drawn over
@@ -58,12 +82,27 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   move one compile by a half, so a difference counts only when every round shows it; the header says how to
   read the two texts linked at the same moment. `node scripts/step_hash.mjs --text` writes a checkout's text
   of the step.
+- **What a shader compiles to is read without the card**: `node scripts/lab.mjs hlsl [<before> [<after>]]`,
+  each a checkout's folder or a commit, takes every program's HLSL as ANGLE writes it and compiles it with fxc
+  as Direct3D does under Chrome: its temporaries, slots, math, divisions, the selects a flattened branch leaves
+  and the branches and loops the assembly keeps, and between two trees every count before and after with the
+  opcodes gained and lost. The counts are the same at every run and no measurement moves them, so a gate, a
+  dormant branch or a reshape is read here in minutes, before any bench; it takes no turn (it draws and links
+  nothing), its browser's two seconds wait out a measurement, its compiles run beside one at below-normal
+  priority, which moved no bench (1.009 of the step without them, the runs' spread 6.2%), and it keeps
+  master's results by their text's hash. It cannot tell time: what a count costs a frame and
+  a compile's seconds are the card's. E22's passes as landed (`1cc2020b` against `d240c395`): the step's
+  temporaries 138 to 139, `udiv` +2, run on every particle with three `movc` picking the result, the branch
+  flattened after `stepSpace`, which the card read as 1.04 and 1.07 of the frame's step; its repair
+  (`b1e55c7b` against `dbd78f64`) took both divisions out.
 - **Checks take turns across the machine** (`scripts/turn.mjs`): `bench.mjs`, `lab.mjs` and the film
   server's previews and renders wait for one another, since a build measured beside another agent's Chrome
-  measures that agent. A preview holds the turn a second or two, `lab.mjs` for its compiles, a bench for its
+  measures that agent. The turn goes in the order it was asked for, a ticket a waiter, a dead waiter's skipped
+  (the header says who waits for whom); a script of a checkout older than 12.12.2026 holds no ticket. A preview holds the turn a second or two, `lab.mjs` for its compiles, a bench for its
   whole run (minutes), so start a bench once the task's previews are done. A wait prints `waiting for ...`:
   a slow call is a call in the queue, so read a preview's output unfiltered. A new script that drives Chrome
-  takes the turn too. A queued run reads the checkout as it stands when its turn comes, maybe most of an hour
+  takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`): its browser starts as a job getting
+  ready (`getReady`), which a measurement waits for and which waits for a measurement. A queued run reads the checkout as it stands when its turn comes, maybe most of an hour
   on: build nothing in a checkout while its run waits (or hand it a copy of `dist/`, `--dist`), and touch no
   module of a worktree whose dev server a queued run loads. The code before a change is timed from a worktree
   of its own at that commit (`git worktree add --detach <path> <commit>`, `pnpm install --offline

@@ -5,6 +5,7 @@
 //   node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set '<json>']
 //   node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]
 //   node scripts/bench.mjs passes [<dist> ...] [--set '<json>' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]
+//   node scripts/bench.mjs passes <master's dist> <the change's dist> --keep-base [--runs 3] [--set '<json>' ...]
 //   node scripts/bench.mjs advance [<tree or commit> ...] [--set '<json>' ...] [--frames 300-900] [--warm 1000] [--rounds 9] [--runs 3]
 //
 // --against <commit> measures that commit beside this checkout: it is checked out into a temporary
@@ -163,6 +164,8 @@ const seconds = Number(flag('--seconds') ?? 5)
 // passes: the frames a second the paused page is stepped at, from one seed (0: the page's own frames)
 const fixedRate = Math.max(Number(flag('--rate') ?? 0), 0)
 const uniforms = taken('--uniforms')
+// passes: the first build is master's, its runs kept, and the change read against the last bench's kept runs too
+const keepBase = taken('--keep-base')
 const readback = Math.max(Math.round(Number(flag('--readback') ?? 0)), 0)
 // and the passes timed so, by the names pass_timer.js gives them
 const readbackPasses = (flag('--readback-passes') ?? 'composite').split(',').map(name => name.trim()).filter(Boolean)
@@ -177,6 +180,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const USAGE = 'node scripts/bench.mjs page [<dist> ...] [--against <commit>] [--runs 2] [--set \'<json>\']\n' +
   'node scripts/bench.mjs films [<film> ...] [--against <commit>] [--at 1.5,4,8,12]\n' +
   'node scripts/bench.mjs passes [<dist> ...] [--set \'<json>\' ...] [--ratio 1] [--seconds 5] [--rate 60] [--uniforms] [--readback 8 [--readback-passes composite,...]]\n' +
+  'node scripts/bench.mjs passes <master\'s dist> <the change\'s dist> --keep-base [--runs 3] [--set \'<json>\' ...]\n' +
   'node scripts/bench.mjs advance [<tree or commit> ...] [--set \'<json>\' ...] [--frames 300-900] [--warm 1000] [--rounds 9] [--runs 3]'
 
 // The temporary folder by its long name: git records a worktree's path as given, and Windows hands out
@@ -499,6 +503,97 @@ async function advanceTimes (trees) {
   }
 }
 
+// --keep-base: master's runs kept outside the repository, keyed by what they measured: the base's build (its
+// files' hash), the scene, how it was timed, and the card, its driver and the browser. A bench of a change against
+// the same base still runs both in turn, and prints beside its reading what the kept runs of the last bench would
+// have read, so whether a kept master can stand in for a fresh one is asked again at every such bench. On the RTX
+// 3070, 12.12.2026, it could not: the change (F21 against 4ff42ae2) read against the runs kept 40 minutes before
+// came to 0.950 of its reading in turn at the defaults, where the base's runs in turn spread 2.7%, and 1.007 at
+// 200 000; between two other benches 40 minutes apart the base's step moved from 560 to 403 us. One fresh run of
+// the base checked against the kept spread passed the first and refused the second, so it tells neither apart.
+// And a bench's runs are not what it costs: its wait for the turn is (25 to 28 minutes that night)
+const BASES = path.join(temp, 'space-bench-base')
+// The passes a kept base is read by
+const CHECKED = ['step', 'the frame']
+
+// The hash of a build: every file of its folder by its path and bytes
+function buildHash (dist) {
+  const hash = createHash('sha256')
+  const walk = folder => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(folder, entry.name)
+      if (entry.isDirectory()) walk(file)
+      else hash.update(path.relative(dist, file).replaceAll(path.sep, '/')).update('\0').update(fs.readFileSync(file))
+    }
+  }
+  walk(dist)
+  return hash.digest('hex')
+}
+
+// The display drivers Windows lists, name and version, which the card's name in WebGL does not carry
+function drivers () {
+  try {
+    return execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + " " + $_.DriverVersion }'], { encoding: 'utf8' }).trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean).sort().join('; ')
+  } catch {
+    return 'drivers not listed'
+  }
+}
+
+// A pass's microseconds in a run, the frame's sum among them
+const passOf = (run, name) => name === 'the frame' ? run.sum : (run.passes[name] ?? 0)
+const spreadOf = values => (Math.max(...values) - Math.min(...values)) / median(values)
+
+// The base (builds[0]) and the change (builds[1]) in each scene, in turn, --runs times each (3); the base's runs
+// kept, and the change read against the last bench's kept runs beside its reading in turn
+async function keptBase (builds, once, { send, evaluate, letter }) {
+  if (builds.length !== 2) throw new Error('--keep-base takes two builds: master\'s, then the change\'s')
+  const [base, change] = builds
+  const count = Number(runsAsked ?? 3)
+  const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
+  const browser = (await send('Browser.getVersion')).result?.product ?? 'a browser it does not name'
+  const driver = drivers()
+  const build = buildHash(base.dist)
+  console.log(`the base ${base.label}, build ${build.slice(0, 12)}, on ${card} (${driver}), ${browser}; its kept runs in ${BASES}`)
+  const verdicts = []
+  for (const [at, settings] of scenes.entries()) {
+    const named = label => scenes.length > 1 ? `${label} [${letter(at)}]` : label
+    const how = { settings: settings ?? '', ratio, seconds, fixedRate, readback, readbackPasses: readback > 0 ? readbackPasses : [] }
+    const key = createHash('sha256').update(JSON.stringify({ build, how, card, driver, browser })).digest('hex').slice(0, 24)
+    const file = path.join(BASES, `${key}.json`)
+    const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+    const fresh = []
+    const changed = []
+    for (let run = 0; run < count; run++) {
+      fresh.push(await once({ index: 0, label: named(base.label), settings }))
+      changed.push(await once({ index: 1, label: named(change.label), settings }))
+    }
+    fs.mkdirSync(BASES, { recursive: true })
+    fs.writeFileSync(file, JSON.stringify({ base: base.label, build, how, card, driver, browser, runs: fresh }, null, 1))
+    const told = []
+    const names = [...new Set([...fresh, ...changed].flatMap(run => Object.keys(run.passes)))]
+    for (const name of ['the frame', ...names]) {
+      const was = fresh.map(run => passOf(run, name))
+      const now = changed.map(run => passOf(run, name))
+      if (median(was) < 1 && median(now) < 1) continue
+      const range = values => `${Math.min(...values).toFixed(1)} to ${Math.max(...values).toFixed(1)}`
+      const line = `${name}: ${median(now).toFixed(1)} (${range(now)}) against ${median(was).toFixed(1)} (${range(was)}), ${(median(now) / median(was)).toFixed(3)} of it`
+      console.log(`  ${line}`)
+      if (CHECKED.includes(name)) told.push(line)
+    }
+    if (kept) {
+      console.log(`  read against the ${kept.runs.length} runs of the base kept ${kept.runs[0].at}:`)
+      for (const name of CHECKED) {
+        const now = median(changed.map(run => passOf(run, name)))
+        const turn = now / median(fresh.map(run => passOf(run, name)))
+        const held = now / median(kept.runs.map(run => passOf(run, name)))
+        console.log(`    ${name}: ${held.toFixed(3)} of the kept base against ${turn.toFixed(3)} in turn, ${(held / turn).toFixed(3)} of it; the runs in turn spread ${(100 * spreadOf(fresh.map(run => passOf(run, name)))).toFixed(1)}% (the base) and ${(100 * spreadOf(changed.map(run => passOf(run, name)))).toFixed(1)}% (the change)`)
+      }
+    }
+    verdicts.push(`${scenes.length > 1 ? `[${letter(at)}] ` : ''}${change.label} against ${base.label}, ${count} runs each in turn: ${told.join('; ')}`)
+  }
+  console.log(`VERDICT ${verdicts.join(' | ')}`)
+}
+
 async function passes (builds) {
   for (const { dist } of builds) {
     if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`${dist} has no index.html; run pnpm build`)
@@ -514,9 +609,9 @@ async function passes (builds) {
     const sums = []
     const wholes = []
     const letter = at => String.fromCharCode(97 + at)
-    const runs = builds.flatMap((build, index) => scenes.map((settings, at) => ({ index, settings, label: scenes.length > 1 ? `${build.label} [${letter(at)}]` : build.label })))
     if (scenes.length > 1) scenes.forEach((settings, at) => console.log(`[${letter(at)}] ${settings ?? 'the defaults'}`))
-    for (const { index, label, settings } of runs) {
+    // One run of a build in a scene: what it printed, and its passes' microseconds a frame
+    const once = async ({ index, label, settings }) => {
       await forget(send, servers[index])
       await send('Page.navigate', { url: `http://127.0.0.1:${servers[index].address().port}/?agent` })
       await sleep(2500)
@@ -564,7 +659,14 @@ async function passes (builds) {
         console.log(`  ${sent.reduce((total, [, rate]) => total + rate, 0).toFixed(1)} uniforms sent a frame:`)
         for (const [name, rate] of sent) console.log(`  ${rate.toFixed(2).padStart(8)}  ${name}`)
       }
+      return { at: new Date().toISOString(), card, sum, whole, passes: Object.fromEntries(rows.map(([name, pass]) => [name, perFrame(pass)])) }
     }
+    if (keepBase) {
+      await keptBase(builds, once, { send, evaluate, letter })
+      return
+    }
+    const runs = builds.flatMap((build, index) => scenes.map((settings, at) => ({ index, settings, label: scenes.length > 1 ? `${build.label} [${letter(at)}]` : build.label })))
+    for (const run of runs) await once(run)
     console.log(`VERDICT timed: ${sums.join(', ')} us a frame on the graphics card${wholes.length > 0 ? `; a whole step by the page's clock: ${wholes.join(', ')} us` : ''}`)
   } finally {
     await close()

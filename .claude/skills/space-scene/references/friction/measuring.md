@@ -18,18 +18,12 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   with every program of `prepare` at once and swung with the queue, so a reshape was read through a scratch
   harness (ANGLE's HLSL of each text from `WEBGL_debug_shaders`, then FXC's slots and seconds offline), and its
   seconds moved a second from run to run under other agents' load.
-- Cause: `step_pair.mjs compile` takes only the step's text; a composite's variant has no command of its own.
-- Missing: `lab.mjs hlsl` of the entry below taking a composite variant too, with each text's cold compile timed
-  in turn in one Chrome beside FXC's slots.
+- Cause: `step_pair.mjs compile` takes only the step's text; a composite's variant has no command of its own
+  that times it.
+- Missing: each variant's cold compile timed in turn in one Chrome, several rounds, beside the slots `lab.mjs hlsl`
+  counts (`lab.mjs shaders --against <commit>` of the entry "The composite's cold compile before and after").
 - Where: `scripts/lab.mjs`, `docs/composite_cost.md` ("The traced disc's variant", the habit: slots point at a
   part, seconds decide, five rounds).
-
-### A dormant branch of the step that cost every frame (2026-12-11)
-- Wanted / got: E22's passes gated by `u_redrawSpan`, nothing a frame; the frame's step took 1.04 and 1.07 of
-  master's, and only the compiled code said why (a division by the uniform flattened after `stepSpace`).
-- Missing: `lab.mjs hlsl`, the step's HLSL as ANGLE writes it and the assembly `fxc` makes of it, beside
-  another text's (the temporaries, the divisions, the branches), so a gate's cost is read before a bench.
-- Where: `docs/render.md` ("The step is its parts", the habit: the browser flag and the compiler's line).
 
 ### A scene timed with Ray Image that drew no image (2026-12-11)
 - Wanted / got: F21's step timed with Ray Image on, `bench.mjs passes --set '{"threeDImage":1}'` at the defaults

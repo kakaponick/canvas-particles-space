@@ -111,6 +111,38 @@
 // line for focal 0 taken out of line_shaders.ts (the bug) it covered 4 texels, all inside the horizon, its
 // far edge at 0.008 radii, and exited 1. About half a minute, most of it the scene's cold compile.
 //
+// hlsl reads what a shader costs the card without the card's clock: every program the scene builds (those
+// `shaders` builds, the step, the past and the composite's variants, the traced disc's among them), its text
+// as ANGLE writes it in HLSL (WEBGL_debug_shaders, in a Chrome started with --enable-privileged-webgl-extensions)
+// compiled by the Windows SDK's fxc, `/T vs_5_0` or `ps_5_0` at /O3, with the d3dcompiler_47.dll Chrome carries
+// (lab/hlsl_compile.mjs says how the link's placeholders are filled). A line a shader: its temporaries
+// (dcl_temps), slots, math (every instruction but a move, a read or a branch), divisions (div, udiv, rcp), the
+// selects a flattened branch leaves (movc), the branches and loops the assembly keeps beside those the HLSL
+// writes, and fxc's seconds. Given two trees, the one before and the one after, it prints each shader whose
+// assembly differs, every count before -> after and the opcodes it gains and loses, and exits 1 when the one
+// after holds more temporaries, slots or divisions, or keeps fewer branches, in any shader. A tree is a
+// checkout's folder or a commit, whose src/ is written out of git into the temporary folder; --only takes
+// words of the programs' names (field.step, TRACED_DISC), --keep a folder each shader's HLSL and assembly are
+// written into, for reading where an opcode went. It takes no turn: the browser compiles and never links, so
+// Direct3D's compiler never runs in it, and the page draws nothing: its browser starts as a job getting ready
+// (getReady), which waits out a measurement and which a measurement waits for, some two seconds. fxc then runs
+// beside whatever the card does, below normal priority, which moves no bench: the step at 200 000 read 1.009 of
+// the runs without it, its runs' spread 6.2% (bench.mjs passes, one build six times, fxc on 8 threads in every
+// other run, 12.12.2026). It compiles on half the processor's threads, the longest texts first, and keeps
+// each result by its text's hash
+// (lab/hlsl_compile.mjs, CACHE): master's side is compiled once, and a run whose texts were compiled before
+// takes seconds. A first run of every program took 171 s on 12.12.2026 (35 programs, 70 shaders), the step 62 s,
+// the past's and the moving echo's variants 130 to 171 each; the SDK's own compiler took two to three times as long.
+// The habit: a gate, a dormant branch or a reshape is read here before any bench, the change against master
+// (`node scripts/lab.mjs hlsl master . --only field.step`); a path whose effect is off costs nothing when it
+// holds master's temporaries and slots or fewer and keeps its branch (docs/checks.md, "A cost and its chase").
+// The counts are the compiler's, the same at every run; the seconds are the processor's and move with its load,
+// so a compile's time is still the card's to say (`step_pair.mjs compile`). What a count costs a frame is the
+// card's too: E22's two divisions flattened after stepSpace took 1.04 of the frame's step. Proven on E22
+// (12.12.2026): its passes as landed, 1cc2020b against d240c395, read temps 138 -> 139, slots 8 894 -> 8 988,
+// `udiv` +2 run for every particle with three `movc` picking the result (--keep, the lines after the loops'
+// `endif`); the repair, b1e55c7b against dbd78f64, `udiv` -2 and temps 166 -> 165.
+//
 // The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
 // tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
 // asin, acos and atan are short polynomials the compiler writes out, the same on every card, and set the
@@ -126,18 +158,23 @@
 // digit, what step_lab.js, which it replaces, printed on the dev page for the same options. Once B9 took
 // the card's arcsine out of the sweep's roots, `mirrors` held all 7 rows (traceSweepFar joined traceSweep):
 // the sweep within 0.0000049 rad, the traced disc's crossings within 0.0000011 / r_s.
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import { openBrowser } from './chrome.mjs'
+import { findBrowser, openBrowser } from './chrome.mjs'
 import { getReady, takeTurn } from './turn.mjs'
+import { CACHE, compileAll } from './lab/hlsl_compile.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
-  'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']'
+  'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
+  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>]   (each a checkout\'s folder or a commit)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
@@ -304,14 +341,209 @@ function tellStep (lines) {
   return true
 }
 
+// hlsl: the trees to read, each a checkout's folder or a commit, this checkout when none is named
+function hlslOptions (args) {
+  const opts = { trees: [], only: [], keep: null }
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--only') opts.only = (args[++i] ?? '').split(',').map(word => word.trim()).filter(Boolean)
+    else if (args[i] === '--keep') opts.keep = path.resolve(args[++i] ?? '')
+    else if (args[i].startsWith('--')) throw new Error(`hlsl has no option ${args[i]}`)
+    else opts.trees.push(args[i])
+  }
+  if (opts.trees.length > 2) throw new Error('hlsl reads one tree or compares two: the one before, then the one after')
+  if (opts.trees.length === 0) opts.trees.push(root)
+  return opts
+}
+
+// A tree's src/: a folder as it stands, or a commit's, written out of git into the temporary folder once
+function treeOf (name) {
+  const own = path.resolve(name)
+  if (fs.existsSync(path.join(own, 'src', 'lib', 'particle_renderer.ts'))) return { label: own === root ? 'this checkout' : path.basename(own), tree: own }
+  let sha
+  try {
+    sha = execFileSync('git', ['rev-parse', '--verify', '--short', `${name}^{commit}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  } catch {
+    throw new Error(`${name} is neither a checkout's folder nor a commit`)
+  }
+  const tree = path.join(fs.realpathSync.native(os.tmpdir()), 'space-hlsl-trees', sha)
+  if (!fs.existsSync(path.join(tree, 'src', 'lib', 'particle_renderer.ts'))) {
+    fs.rmSync(tree, { recursive: true, force: true })
+    fs.mkdirSync(tree, { recursive: true })
+    const archive = path.join(tree, 'src.tar')
+    execFileSync('git', ['archive', '--format=tar', '-o', archive, sha, 'src'], { cwd: root })
+    // By its name in its own folder: Git Bash's tar reads "C:" in a path as a host
+    execFileSync('tar', ['-xf', 'src.tar'], { cwd: tree })
+    fs.rmSync(archive)
+  }
+  return { label: sha, tree }
+}
+
+// The page's side bundled with a tree's renderer: `scene` is that tree's particle_renderer.ts, and what it
+// imports from packages is found in this checkout's
+async function bundleTree (tree) {
+  const fromRoot = createRequire(path.join(root, 'package.json'))
+  const esbuild = createRequire(fromRoot.resolve('vite'))('esbuild')
+  const built = await esbuild.build({
+    entryPoints: [path.join(root, 'scripts', 'lab', 'hlsl.js')],
+    bundle: true, format: 'iife', globalName: 'hlsl', platform: 'browser', write: false, logLevel: 'silent',
+    alias: { scene: path.join(tree, 'src', 'lib', 'particle_renderer.ts') }, nodePaths: [path.join(root, 'node_modules')]
+  })
+  return built.outputFiles[0].text
+}
+
+// What a shader's assembly is told by, in the order printed
+const HLSL_COLUMNS = [['temps', 'temps'], ['slots', 'slots'], ['math', 'math'], ['divisions', 'div'], ['selects', 'movc'], ['branches', 'if'], ['loops', 'loop']]
+const hlslRow = result => HLSL_COLUMNS.map(([key]) => result[key])
+// A shader of a full-screen quad or a copy, too small to tell anything by
+const TRIVIAL_SLOTS = 4
+
+async function hlsl (opts) {
+  const sides = opts.trees.map(treeOf)
+  const bundles = []
+  for (const side of sides) bundles.push(await bundleTree(side.tree))
+  // Translating draws nothing and links nothing, so Direct3D's compiler never runs in Chrome; its browser starts
+  // as a job getting ready, never beside a measurement, and takes no turn
+  const read = await getReady(async () => {
+    const browser = await openBrowser({ flags: ['--enable-privileged-webgl-extensions'] })
+    try {
+      const card = await browser.evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
+      const chrome = await browser.evaluate('navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] ?? navigator.userAgent')
+      const texts = []
+      for (const script of bundles) {
+        await browser.evaluate(script)
+        texts.push(JSON.parse(await browser.evaluate('JSON.stringify(hlsl.translate())')))
+      }
+      return { card, chrome, texts }
+    } finally {
+      await browser.close()
+    }
+  })
+  console.log(`ANGLE's HLSL from ${read.chrome} on ${read.card}`)
+  const failed = []
+  const jobs = []
+  sides.forEach((side, at) => {
+    const { programs, note } = read.texts[at]
+    if (note) failed.push(`${side.label}: ${note}`)
+    // Two programs of one name (prepare's two tables) are told apart by their order
+    const seen = new Map()
+    side.shaders = []
+    for (const program of programs) {
+      const times = (seen.get(program.name) ?? 0) + 1
+      seen.set(program.name, times)
+      const name = times > 1 ? `${program.name} #${times}` : program.name
+      if (opts.only.length > 0 && !opts.only.some(word => name.includes(word))) continue
+      for (const shader of program.shaders) {
+        if (!shader.compiled) {
+          failed.push(`${side.label}: ${name}'s ${shader.stage} shader did not compile: ${shader.log}`)
+          continue
+        }
+        const job = { side: at, key: `${name} (${shader.stage})`, stage: shader.stage, hlsl: shader.hlsl }
+        side.shaders.push(job)
+        jobs.push(job)
+      }
+    }
+  })
+  console.log(`compiling ${jobs.length} shaders with fxc /O3, below normal priority, those compiled before read from ${CACHE}`)
+  const began = Date.now()
+  const fxc = await compileAll(jobs, findBrowser())
+  const fresh = jobs.filter(job => job.result && !job.result.cached).length
+  console.log(`${fxc}: ${fresh} compiled, ${jobs.length - fresh} read from before, ${((Date.now() - began) / 1000).toFixed(0)} s`)
+  for (const job of jobs) if (job.result.error) failed.push(`${sides[job.side].label}: fxc refused ${job.key}: ${job.result.error} (the text: ${job.result.hlsl})`)
+  if (opts.keep) {
+    for (const [at, side] of sides.entries()) {
+      const folder = path.join(opts.keep, sides.length > 1 ? `${at === 0 ? 'before' : 'after'}-${side.label.replace(/[^\w.-]/g, '_')}` : side.label.replace(/[^\w.-]/g, '_'))
+      fs.mkdirSync(folder, { recursive: true })
+      for (const job of side.shaders) {
+        const file = path.join(folder, job.key.replace(/[^\w.-]+/g, '_'))
+        fs.writeFileSync(`${file}.hlsl`, job.filled)
+        if (job.result.asm) fs.copyFileSync(job.result.asm, `${file}.asm`)
+      }
+    }
+    console.log(`each shader's HLSL and assembly written into ${opts.keep}`)
+  }
+  const pad = (text, width) => String(text).padStart(width)
+  const header = `${HLSL_COLUMNS.map(([, title]) => pad(title, 6)).join(' ')} ${pad('fxc s', 7)}  shader`
+  const written = result => `  (the HLSL writes ${result.written.branches} if, ${result.written.loops} loops)`
+  if (sides.length === 1) {
+    const [side] = sides
+    console.log(`\n${side.label}: what each shader compiles to; if and loop are the branches and loops the assembly keeps, movc the selects a flattened branch leaves`)
+    console.log(header)
+    const small = []
+    for (const job of side.shaders) {
+      if (job.result.error) continue
+      if (job.result.slots <= TRIVIAL_SLOTS) {
+        small.push(job.key)
+        continue
+      }
+      console.log(`${hlslRow(job.result).map(value => pad(value, 6)).join(' ')} ${pad(job.result.seconds.toFixed(1), 7)}  ${job.key}${written(job.result)}`)
+    }
+    if (small.length > 0) console.log(`and ${small.length} shaders of ${TRIVIAL_SLOTS} slots or fewer (a full-screen quad, a copy)`)
+    if (failed.length > 0) {
+      console.log(`VERDICT ${failed.length} shaders could not be read: ${failed.join('; ')}`)
+      return false
+    }
+    console.log(`VERDICT compiled: ${side.shaders.length} shaders of ${side.label}`)
+    return true
+  }
+  // Two trees: each shader of either beside the other's, the same ones in a line
+  const [before, after] = sides
+  const byKey = list => new Map(list.filter(job => !job.result.error).map(job => [job.key, job]))
+  const was = byKey(before.shaders)
+  const now = byKey(after.shaders)
+  const same = []
+  const dearer = []
+  console.log(`\n${after.label} against ${before.label}, the shaders whose assembly differs: each count before -> after (the change); fxc s is the seconds of each compile, read under whatever else the machine ran`)
+  for (const key of new Set([...was.keys(), ...now.keys()])) {
+    const a = was.get(key)?.result
+    const b = now.get(key)?.result
+    if (!a || !b) {
+      console.log(`${key}: only in ${a ? before.label : after.label}`)
+      continue
+    }
+    const deltas = HLSL_COLUMNS.map(([field]) => b[field] - a[field])
+    const ops = new Set([...Object.keys(a.opcodes), ...Object.keys(b.opcodes)])
+    const moved = [...ops].map(op => [op, (b.opcodes[op] ?? 0) - (a.opcodes[op] ?? 0)]).filter(([, change]) => change !== 0)
+    if (deltas.every(change => change === 0) && moved.length === 0 && a.indexed === b.indexed) {
+      same.push(key)
+      continue
+    }
+    console.log(`${key}`)
+    console.log(HLSL_COLUMNS.map(([field, title], at) => `${title} ${a[field]} -> ${b[field]}${deltas[at] ? ` (${deltas[at] > 0 ? '+' : ''}${deltas[at]})` : ''}`).join(', ') +
+      `; fxc ${a.seconds.toFixed(1)} -> ${b.seconds.toFixed(1)} s${a.indexed !== b.indexed ? `; an indexed array of ${a.indexed} -> ${b.indexed}` : ''}`)
+    console.log(`  the opcodes it gains and loses: ${moved.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]) || x[0].localeCompare(y[0])).map(([op, change]) => `${op} ${change > 0 ? '+' : ''}${change}`).join(', ')}`)
+    // Dearer: more temporaries, slots or divisions, or a branch the card kept now flattened
+    const more = []
+    if (b.temps > a.temps) more.push(`temps +${b.temps - a.temps}`)
+    if (b.slots > a.slots) more.push(`slots +${b.slots - a.slots}`)
+    if (b.divisions > a.divisions) more.push(`div +${b.divisions - a.divisions}`)
+    if (b.branches < a.branches) more.push(`if ${b.branches - a.branches}`)
+    if (more.length > 0) dearer.push(`${key} ${more.join(', ')}`)
+  }
+  console.log(`the same assembly in ${same.length} shaders${same.length > 0 && same.length <= 12 ? `: ${same.join(', ')}` : ''}`)
+  if (failed.length > 0) {
+    console.log(`VERDICT ${failed.length} shaders could not be read: ${failed.join('; ')}`)
+    return false
+  }
+  if (dearer.length > 0) {
+    console.log(`VERDICT ${after.label} costs more than ${before.label} in ${dearer.length} shaders: ${dearer.join('; ')}`)
+    return false
+  }
+  console.log(`VERDICT ${after.label} costs no more than ${before.label}: no shader holds more temporaries, slots or divisions, or keeps fewer branches`)
+  return true
+}
+
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'hlsl'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
 
 let ok = false
 try {
+  if (command === 'hlsl') {
+    ok = await hlsl(hlslOptions(rest))
+    process.exit(ok ? 0 : 1)
+  }
   if (command === 'shaders' && rest.length > 0) throw new Error('shaders takes no options')
   // mirrors: the rows named, how many of each row's widest gaps are told, whether its programs are printed
   const names = command === 'mirrors' ? [...rest] : []
