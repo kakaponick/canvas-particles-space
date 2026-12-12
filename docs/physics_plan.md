@@ -79,7 +79,7 @@ Packages that edit one file take turns; the rest run side by side.
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
-| F24 | A line that sweeps round a hole's ring is drawn along its arc | | `line_shaders.ts`, `flows.ts` |
+| F39 | A piece of a line is cut in slices only where its image sweeps | | `line_shaders.ts`, `flows.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |

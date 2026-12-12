@@ -43,24 +43,6 @@ yes of 09.12.2026 over the oval in `composite_shader.ts`.
   spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck hole at Wobble
   Size 0.1 shows the Einstein ring wobbling by the table's share.
 
-### F24. A line that sweeps round a hole's ring is drawn along its arc
-
-Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.2026); `docs/scene/front.md`,
-"The image".
-
-- **Now.** A piece of a line (a flow's stroke, a stretch of a star's trace) is drawn straight between its two
-  ends' images, and one whose ends the rays move more than a sixth of a turn apart is dropped (`rayTorn`).
-  Matter nearly straight behind a hole sweeps round its ring faster than its pieces are short: the Traced Disc
-  preset's flow drawn as strokes has a notch in its arch over the shadow and in its second image under it,
-  where the traced disc is whole, and the pieces left beside the notch cross it as straight bars, as wide
-  as their images since F19.
-- **Law.** The image of a path is the curve of its points' images.
-- **Target.** A piece cut where its image turns: more pieces of a trail near a hole (a flow's `FLOW_SEGMENTS`
-  are even in time), or a quad bent along its image by more corners; none dropped while its image stands
-  outside the shadow. The flows' and the orbits' microseconds before and after in `docs/frame_cost.md`.
-- **Done when.** A still of the Traced Disc preset at Traced Disc 0: its arch and its second image whole, as
-  the traced disc's are.
-
 ### F25. A blast's light through the far field of a turning pair
 
 Sources: F16 (11.12.2026, `blast_echo_moving.ts`; `docs/scene/lens.md`, "What the moving pair's light leaves");
@@ -177,3 +159,26 @@ Sources: F31 (13.12.2026, `blast_echo_moving.ts`: `movingLeg`, the sheet table's
   the light; over every texel of the survey's 22 tables (a script in the repository, the friction log's
   `lab.mjs sheet`) no texel the sky lights is dark and none the bound of 96 lights is lost; the sheet table's
   time against master in the commit, near 32 shots' (1.38 and 1.17 of master's).
+
+### F39. A piece of a line is cut in slices only where its image sweeps
+
+Sources: F24 (13.12.2026, `line_shaders.ts`: `pieceSlice`, `sliceSide`; `flows.ts`: `PIECE_SLICES`; the bench and
+stills in its commit).
+
+- **Size.** 3 480 us a frame: the Traced Disc preset at Traced Disc 0 (30 000 particles, 1080p, RTX 3070), its
+  flow's pass 6 224 us against master's 2 746 (two runs each, alternated); 128 stars' traces at Trail 10, 982
+  against 797. At the defaults 0: no flow and no star is drawn. The picture: a piece that turns more than 60
+  degrees round a hole's centre is drawn in four slices, not a twenty-fourth of a turn each: one turning 168.6
+  degrees stands off its arc by up to 6.7% of the arc's distance from the centre, 7.0 px at a focal length of
+  1 000 px from 29 r_s and 16.6 from 12, where a twenty-fourth holds 0.86%.
+- **Now.** While Ray Image moves the lines every piece of every particle is four quads (`slicesDrawn`); a slice
+  the piece does not need is four corners that leave at once. Those corners alone took 2 020 us of the 3 480 (a
+  build whose extra slices left at the vertex shader's first line: 4 759 against 2 740), the cost of a corner
+  being its run and its triangles, not its arithmetic; the pieces whose image sweeps are a few in a trail.
+- **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
+- **Target.** Corners for the slices a piece needs alone: a flow's trail worked out once a frame (its 13 points a
+  particle into a texture, where the corners now work out 96, both images' draws reading them), and a trail's
+  few spare slices handed to the pieces that sweep, each slice within a twenty-fourth of a turn, its cost the
+  pass's own; the orbits' traces the same way by their rows.
+- **Done when.** The Traced Disc preset at Traced Disc 0: the flows' pass within master's scatter of 2 746 us or
+  under, and F24's law holding with every slice within a twenty-fourth of a turn of the centre.

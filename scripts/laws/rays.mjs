@@ -452,6 +452,86 @@ export default function rays ({ law }, m) {
     }
   })
 
+  // A piece of a line cut in slices where its image sweeps round the ring (pieceSlice of line_shaders.ts, as a
+  // card runs it), for the same hole and camera: a piece of a path in the scene, ends in the camera's frame
+  // (r_s, z its depth), drawn slice by slice. What comes back for each slice it draws: its ends on the picture,
+  // their depths and their shares of the way along the path
+  const sliceRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceSlice').text, { ...CARD, uniforms: imageTable })
+  const { PIECE_SLICES } = m.flows
+  const shaderSlices = (D, start, end, other) => {
+    const seen = point => [FOCAL * point[0] / point[2], FOCAL * point[1] / point[2]]
+    const [ax, ay] = seen(start)
+    const [bx, by] = seen(end)
+    const inputs = { ax, ay, az: start[2], bx, by, bz: end[2], hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
+    const slices = []
+    for (let slice = 0; slice < PIECE_SLICES; slice++) {
+      const [drawn, fx, fy, tx, ty, fz, tz, sx, sy] = sliceRun({ ...inputs, slice },
+        `vec2 from = vec2(ax, ay); vec2 to = vec2(bx, by); vec2 away = vec2(az, bz); vec2 share = vec2(0.0); bool drawn = pieceSlice(slice, ${other}, 1.0, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), from, to, away, share);`,
+        ['drawn ? 1.0 : 0.0', 'from.x', 'from.y', 'to.x', 'to.y', 'away.x', 'away.y', 'share.x', 'share.y'])
+      if (drawn > 0) slices.push({ from: { x: fx, y: fy, away: fz }, to: { x: tx, y: ty, away: tz }, share: [sx, sy] })
+    }
+    return slices
+  }
+  // Pieces of a path behind the hole that pass beside the line of sight through its centre, as the far side
+  // of a disc seen from just above its plane does (the Traced Disc preset's): a stretch `length` r_s long
+  // across the sight, `beside` r_s off it, `behind` r_s behind the hole, its ends a tenth of its length apart
+  // in depth, from the default camera's 29 r_s and from 12
+  const SWEPT = [29, 12].flatMap(D => [[0.05, 1, 3], [0.3, 1, 3], [0.3, 2, 1.5], [1, 1, 3], [0.2, 0.6, 10]].map(([beside, length, behind]) => ({
+    D, where: `a piece ${length} r_s long ${beside} r_s beside the sight through the hole's centre, ${behind} r_s behind the hole, from ${D} r_s`,
+    start: [-0.5 * length, beside, D + behind - 0.05 * length], end: [0.5 * length, beside, D + behind + 0.05 * length]
+  })))
+
+  law('A piece of a line whose image the rays sweep round a hole\'s ring is drawn in slices along its path, none dropped: each slice\'s ends are points of the path seen where the scene sees them, to a thousandth of a pixel and 1e-5 of their depth, the slices run from the piece\'s first end to its last and meet, they turn evenly round the hole\'s centre, each a twenty-fourth of a turn or less where four slices reach, and the image of every point of the path stands off the slices drawn by no more than 1.15 times what an arc of that turn round the centre stands off its chord, and 0.05% of its distance from the centre, by both images (the second image\'s distance from the centre grows toward the sight\'s line, which bends it up to a ninth more than that arc)', t => {
+    const SLICE_TURN = 2 * Math.PI / 24
+    for (const { D, where, start, end } of SWEPT) {
+      const pointAt = share => [0, 1, 2].map(i => start[i] + share * (end[i] - start[i]))
+      const seen = point => [FOCAL * point[0] / point[2], FOCAL * point[1] / point[2]]
+      const angle = ([x, y]) => Math.atan2(y, x)
+      const whole = Math.abs(Math.atan2(...(([a, b]) => [a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]])([seen(start), seen(end)])))
+      for (const other of [false, true]) {
+        const image = other ? 'second image' : 'primary image'
+        const slices = shaderSlices(D, start, end, other)
+        t.is(`${where}, its ${image}: slices drawn, as many as hold a twenty-fourth of its ${(whole / DEGREE).toFixed(1)} degrees round the centre, four at most`, slices.length, Math.min(Math.max(Math.ceil(whole / SLICE_TURN), 1), PIECE_SLICES))
+        t.near('the first slice\'s first end, its share of the path', slices[0].share[0], 0, 0)
+        t.near('the last slice\'s last end\'s', slices[slices.length - 1].share[1], 1, 0)
+        const drawnPath = []
+        slices.forEach((slice, i) => {
+          for (const [end, share] of [[slice.from, slice.share[0]], [slice.to, slice.share[1]]]) {
+            const point = pointAt(share)
+            const [x, y] = seen(point)
+            t.below(`slice ${i + 1}: px from an end to where the scene sees the path's point at its share`, Math.hypot(end.x - x, end.y - y), 1e-3)
+            t.within('its depth over that point\'s', end.away, point[2], 1e-5)
+          }
+          if (i > 0) t.below(`px between slice ${i}'s last end and slice ${i + 1}'s first`, Math.hypot(slice.from.x - slices[i - 1].to.x, slice.from.y - slices[i - 1].to.y), 1e-3)
+          const turn = Math.abs(angle([slice.to.x, slice.to.y]) - angle([slice.from.x, slice.from.y]))
+          const turned = Math.min(turn, 2 * Math.PI - turn)
+          t.near(`slice ${i + 1}: its turn round the centre, degrees, over the piece's even share`, turned / DEGREE, whole / slices.length / DEGREE, 0.01)
+          const drawn = shaderPiece(D, slice.from, slice.to, 0.5, other)
+          t.is(`slice ${i + 1}: its ${image} is drawn`, drawn.lit > 0, true)
+          drawnPath.push([drawn.from, drawn.to, turned])
+        })
+        // The image of the path, its points' images as the rays followed directly show them, against the
+        // slices' images drawn: each point by the slice nearest it, past what an arc of that slice's turn
+        // round the centre stands off its chord
+        let worst = -Infinity
+        for (let k = 0; k <= 64; k++) {
+          const [x, y] = seen(pointAt(k / 64))
+          const place = directPlace(D, x, y, pointAt(k / 64)[2], other)
+          const distance = Math.hypot(...place)
+          let off = Infinity
+          for (const [a, b, turned] of drawnPath) {
+            const ab = [b[0] - a[0], b[1] - a[1]]
+            const along = Math.min(Math.max(((place[0] - a[0]) * ab[0] + (place[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2), 0), 1)
+            const gap = Math.hypot(place[0] - a[0] - along * ab[0], place[1] - a[1] - along * ab[1])
+            off = Math.min(off, gap / distance - 1.15 * (1 - Math.cos(0.5 * turned)))
+          }
+          worst = Math.max(worst, off)
+        }
+        t.below(`${image}: the most a point of the path's image stands off the slices drawn, past 1.15 times what an arc of the slice's turn round the centre does, as a share of its distance from the centre`, worst, 5e-4)
+      }
+    }
+  })
+
   law('The rays stretch a line\'s width round a hole\'s centre no farther than a twelfth of a turn either side of its image, and a line wider than that keeps its width: its stretch across the line from the centre is the rays\' own held to the image\'s distance over 0.87 of the width, or to 1 where that is less, to 0.01', t => {
     for (const { D, where, from, to } of PIECES.filter(({ where }) => where.startsWith('a piece along'))) {
       for (const wide of [1.2, 4]) {

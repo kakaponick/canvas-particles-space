@@ -75,6 +75,8 @@
 //   draw, and any change of the step's arithmetic redraws it. A broken count law is read so on both texts
 //   before the change is blamed, and its widest bins named (laws/birth.mjs, "round a second hole": 2.52 to 3.80
 //   at six seeds alone, 7.82 added, the field still in step with its first births).
+// - A law ends at its first number out: a bar read off its cases before it is written is printed over all of them
+//   by a log run once and taken out (F24 read its slices' ten pieces so).
 // - The laws call the scene's functions from JavaScript, where tsc does not look: after a change to a
 //   signature a law calls, grep scripts/laws/ for its name and run this before the rebase is done.
 // - A paper a law is held to is read with curl, the web-fetch agent being refused arxiv.org and iopscience:

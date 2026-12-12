@@ -35,11 +35,19 @@ export type FlowSlot = typeof FLOW_SLOTS[number]
 // The most particles one flow holds, and the pieces a particle's trail is drawn in
 export const FLOW_CAPACITY = 40000
 export const FLOW_SEGMENTS = 12
+// The most slices a piece of a line (a flow's, a star's trace's) is cut into where the holes' rays sweep its
+// image round a ring (pieceSlice in line_shaders.ts): a piece's path turns less than half a turn round a centre
+// on the picture, so four slices keep each under the eighth of a turn past which a straight slice would cut
+// across the shadow (rayTorn, a sixth). Frame time holds it at four: every slice is four more corners of every
+// piece while the rays move the lines, three of them leaving at once where the piece needs one
+export const PIECE_SLICES = 4
 export const FLOW_SEED_FLOATS = 4
-export const FLOW_CORNER_FLOATS = 3
+export const FLOW_CORNER_FLOATS = 4
 // A piece is a quad of four corners drawn as two triangles by six indices: the vertex shader, which places
-// every corner along the flow's path and through the holes' rays, runs for four corners a piece, not six
-export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * 4
+// every corner along the flow's path and through the holes' rays, runs for four corners a piece, not six. The
+// quads lie slice by slice, the first slice of every piece first, so a draw of the first slices alone (no rays
+// to sweep an image) takes the first FLOW_INDEX_COUNT indices
+export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * PIECE_SLICES * 4
 export const FLOW_INDEX_COUNT = FLOW_SEGMENTS * 6
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
 const FLOW_NEAREST = 0.05
@@ -494,29 +502,34 @@ export function createFlowSeeds (seed = 0): Float32Array {
   return seeds
 }
 
-// The corners of the pieces of one trail, four a piece: 0 at the piece's newer end and 1 at its older one,
-// the side of the stroke, and the piece's number from the particle back
+// The corners of the pieces of one trail, four a slice of a piece: 0 at the piece's newer end and 1 at its
+// older one, the side of the stroke, the piece's number from the particle back, and the slice's along it
 export function createFlowCorners (): Float32Array {
   const corners = new Float32Array(FLOW_VERTEX_COUNT * FLOW_CORNER_FLOATS)
   const quad = [0, -1, 1, -1, 0, 1, 1, 1]
   let offset = 0
-  for (let piece = 0; piece < FLOW_SEGMENTS; piece++) {
-    for (let corner = 0; corner < 4; corner++) {
-      corners[offset] = quad[corner * 2]
-      corners[offset + 1] = quad[corner * 2 + 1]
-      corners[offset + 2] = piece
-      offset += FLOW_CORNER_FLOATS
+  for (let slice = 0; slice < PIECE_SLICES; slice++) {
+    for (let piece = 0; piece < FLOW_SEGMENTS; piece++) {
+      for (let corner = 0; corner < 4; corner++) {
+        corners[offset] = quad[corner * 2]
+        corners[offset + 1] = quad[corner * 2 + 1]
+        corners[offset + 2] = piece
+        corners[offset + 3] = slice
+        offset += FLOW_CORNER_FLOATS
+      }
     }
   }
   return corners
 }
 
-// The two triangles of every piece, by its corners' numbers
-export function createFlowIndices (): Uint8Array {
-  const indices = new Uint8Array(FLOW_INDEX_COUNT)
+// The two triangles of every slice of every piece, by its corners' numbers, slice by slice: a draw takes
+// FLOW_INDEX_COUNT of them for each slice it draws
+export function createFlowIndices (): Uint16Array {
+  const quads = FLOW_SEGMENTS * PIECE_SLICES
+  const indices = new Uint16Array(quads * 6)
   const triangles = [0, 1, 2, 2, 1, 3]
-  for (let piece = 0; piece < FLOW_SEGMENTS; piece++) {
-    for (let corner = 0; corner < 6; corner++) indices[piece * 6 + corner] = piece * 4 + triangles[corner]
+  for (let quad = 0; quad < quads; quad++) {
+    for (let corner = 0; corner < 6; corner++) indices[quad * 6 + corner] = quad * 4 + triangles[corner]
   }
   return indices
 }

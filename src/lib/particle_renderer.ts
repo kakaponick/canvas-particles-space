@@ -65,7 +65,7 @@ import {
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
-import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
+import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
@@ -1470,6 +1470,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowCornerBuffer = gl.createBuffer()
   const flowIndexBuffer = gl.createBuffer()
   let flowFilled = false
+  // A stretch of an orbit's trace is drawn by indices of its own, four corners to each of its slices
+  // (pieceSlice), which the vertex shader tells apart by gl_VertexID: the flows' first quads, one a slice
+  const stretchIndexBuffer = gl.createBuffer()
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices().subarray(0, PIECE_SLICES * 6), gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null)
   let flowSeeded = Number.NaN
   // Whether the layer of lines holds the flows as they now stand. A step that is not shown leaves them
   // out: they have no past to keep, so only a frame that is seen pays for them
@@ -1819,12 +1825,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
-  // Stamps `count` segments into the bound target, keeping the brighter of a segment and what is already
-  // there, so stamps do not add up
-  function stampSegments (count: number) {
+  // Stamps `count` segments into the bound target, each in its first `slices` slices (pieceSlice), keeping the
+  // brighter of a segment and what is already there, so stamps do not add up
+  function stampSegments (count: number, slices: number) {
     for (const location of TRACE_ATTRIBUTES) gl.enableVertexAttribArray(location)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, count)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
+    gl.drawElementsInstanced(gl.TRIANGLES, 6 * slices, gl.UNSIGNED_SHORT, 0, count)
     gl.blendEquation(gl.FUNC_ADD)
     for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
@@ -1993,13 +2000,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // line_shaders.ts): its primary, and in a draw of its own its second, while there is a front for it to
   // stand in (`front` 1)
   const imagesDrawn = (step: StepSettings, front: number) => front > 0 && step.rayImage > 0 ? 2 : 1
+  // The slices a piece of a line is drawn in (pieceSlice): PIECE_SLICES while a hole's rays move the lines (Ray
+  // Image), each corner of a slice the piece does not need leaving at once; else the piece whole, in one
+  const slicesDrawn = (step: StepSettings, front: number) =>
+    front > 0 && step.rayImage > 0 && (step.holeSeen > 0 || step.companionSeen > 0) ? PIECE_SLICES : 1
 
   // The orbiting stars' layer is drawn anew every frame from the stretches kept (keepRow, once a frame): each
   // is a line placed around the black hole as it is now and at the camera's zoom, dimmed by its age in the
   // vertex shader, so the traces are sharp at any zoom, follow the hole and all reach black. `front` is 1
   // while the layer in front of the holes is bound beside the layer of lines, and each piece goes on its side.
   // While the holes' rays move the traces (Ray Image), a second draw of the rows lays their second images, in
-  // front of the holes; a stretch whose second image the rays tear is dropped by its vertex shader
+  // front of the holes; a stretch whose image the rays sweep round a ring is drawn in slices (pieceSlice)
   function drawOrbits (frame: FrameInput, front: number) {
     gl.useProgram(orbitProgram)
     // The nearer hole's distance in the device pixels the stars' depth is measured in
@@ -2030,16 +2041,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const to = rowStart[newest] + rowSize[newest]
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
     const images = imagesDrawn(frame.step, front)
+    const slices = slicesDrawn(frame.step, front)
     for (let image = 0; image < images; image++) {
       setUniform1f(gl, orbitUniforms.second, image)
       if (from < to) {
         pointTraces(from * STRETCH_STRIDE)
-        stampSegments(to - from)
+        stampSegments(to - from, slices)
       } else {
         pointTraces(from * STRETCH_STRIDE)
-        stampSegments(traceRoom - from)
+        stampSegments(traceRoom - from, slices)
         pointTraces(0)
-        stampSegments(to)
+        stampSegments(to, slices)
       }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
@@ -2136,6 +2148,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // that lies on it
     const step = frame.step
     const images = onMap ? 1 : imagesDrawn(step, front)
+    const indices = FLOW_INDEX_COUNT * (onMap ? 1 : slicesDrawn(step, front))
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     if (!onMap) {
       put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.beam)
@@ -2202,10 +2215,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
       put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
-      gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
+      gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0, flow.count)
       if (images > 1) {
         setUniform1f(gl, u.second, 1)
-        gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_BYTE, 0, flow.count)
+        gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0, flow.count)
         setUniform1f(gl, u.second, 0)
       }
     }
@@ -3714,6 +3727,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(flowSeedBuffer)
     gl.deleteBuffer(flowCornerBuffer)
     gl.deleteBuffer(flowIndexBuffer)
+    gl.deleteBuffer(stretchIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
     for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {
       const program = variantPrograms[variant]

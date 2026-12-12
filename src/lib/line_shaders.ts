@@ -3,7 +3,7 @@
 // shader is a line's (lineFragmentShaderSource in stroke_shaders.ts), kept as the brighter of two
 
 import { LATTICE_SEGMENTS } from './space_lattice'
-import { FLOW_SEGMENTS } from './flows'
+import { FLOW_SEGMENTS, PIECE_SLICES } from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
@@ -147,6 +147,12 @@ const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   uniform float u_seen;       // the share of a line's light, in the screen's numbers, the camera's own climb out of the holes' wells gives all it sees (sendSides)
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
+  // The most slices a piece is cut into where its image sweeps round a hole (pieceSlice), and the most a slice
+  // turns round the hole's centre below that many, a twenty-fourth of a turn: the straight slice of an arc that
+  // turns that far stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc
+  // 116 px out. Precision and frame time hold it, as PIECE_SLICES's comment says
+  const float PIECE_SLICES = ${PIECE_SLICES}.0;
+  const float SLICE_TURN = ${(2 * Math.PI / 24).toFixed(8)};
 ${BEHIND_GLSL}
   // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
   // front of the holes
@@ -227,6 +233,66 @@ ${BEHIND_GLSL}
     moved *= near;
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, near);
     return rayTorn(moved.xy, moved.zw, max(main.z, second.z)) ? 0.0 : 1.0;
+  }
+
+  // A piece of a line whose image the holes' rays sweep round a ring (docs/scene/front.md, "The image"): the
+  // image of a path is the curve of its points' images, each on the line from the hole's centre through the
+  // point on the picture, so a piece is drawn in slices cut where its path turns round that centre, at even
+  // turns, as many as keep each within a twenty-fourth of a turn (SLICE_TURN) and PIECE_SLICES at most; each
+  // slice is then a piece between two points of the path, drawn as pieceImage draws one, and the slices meet
+  // where their images do. "from", "to" and "away" come in as the piece's ends on the picture and their
+  // distances from the camera, and go out as slice "slice"'s; "share" comes back how far along the piece's own
+  // path each of the slice's ends lies (x the first's, y the last's: 0 at "from", 1 at "to"). The path is
+  // straight in the scene, so its picture is a straight line, along which one over the distance from the camera
+  // runs evenly. The centre is the hole's whose image the piece is (imagedBy); a primary image is cut only
+  // where the piece reaches the depth of the hole's shadow, what stands nearer barely moved, a second image
+  // wherever it stands. Comes back false for a slice the piece does not need: all but the first where Ray
+  // Image ("image", its share) moves nothing.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+  // decision is taken as recommended), 13.12.2026, F24 of docs/physics_plan.md: PIECE_SLICES at most. What it
+  // leaves out: a piece whose path turns more than four twenty-fourths of a turn round the centre (60 degrees)
+  // is drawn in four slices, each turning a quarter of that, not a twenty-fourth. Where it stops holding: a
+  // piece whose path passes behind a hole within about its own length of the sight through the centre; a piece
+  // 1 r_s long 0.05 r_s off it, 3 r_s behind the hole, turns 168.6 degrees, and its slices stand off the image's
+  // arc by up to 6.7% of the arc's distance from the centre (7.0 px at a focal length of 1000 px from 29 r_s,
+  // 16.6 from 12; the second image 8.0 and 18.9), where a twenty-fourth would hold 0.86%. What nature's law would
+  // cost: twelve slices a piece; every slice past the first is four corners of every piece of every particle
+  // while the rays move the lines, some 1 160 us a frame each for the Traced Disc preset's 30 000 at 1080p on the
+  // RTX 3070 (three took 3 480), 2 020 of the three spent by corners that leave at once: twelve would take some
+  // 12 800 more, where the pass takes 2 740 on master. It waits for F39, the pieces' slices drawn where an image
+  // sweeps alone
+  bool pieceSlice (float slice, bool other, float image, vec4 main, vec4 second, vec3 eye, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
+    share = vec2(0.0, 1.0);
+    if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return slice < 0.5;
+    vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
+    vec2 first = from - hole.xy;
+    vec2 last = to - hole.xy;
+    float across = first.x * last.y - first.y * last.x;
+    float turn = atan(across, dot(first, last));
+    bool swept = other || max(away.x, away.y) > hole.w * (1.0 - hole.z / eye.z);
+    float slices = swept ? clamp(ceil(abs(turn) / SLICE_TURN), 1.0, PIECE_SLICES) : 1.0;
+    if (slice >= slices) return false;
+    if (slices < 1.5) return true;
+    // Where along the piece's picture the path stands at each end's turn round the centre from its first end,
+    // its depth there and its share of the way; the piece's own ends are kept as they come, so the slices of
+    // two pieces meet at one place
+    vec2 path = to - from;
+    vec2 at = vec2(slice, slice + 1.0) * (turn / slices);
+    vec2 sine = sin(at);
+    vec2 along = clamp(sine * dot(first, first) / (cos(at) * across - sine * dot(first, path)), 0.0, 1.0);
+    vec2 depth = 1.0 / mix(vec2(1.0 / away.x), vec2(1.0 / away.y), along);
+    vec2 reach = along * depth / away.y;
+    if (slice + 1.0 < slices) {
+      to = from + path * along.y;
+      away.y = depth.y;
+      share.y = reach.y;
+    }
+    if (slice > 0.5) {
+      from += path * along.x;
+      away.x = depth.x;
+      share.x = reach.x;
+    }
+    return true;
   }
 
   // A corner of the quad a piece is drawn in, in the layer's pixels: the piece runs from "first" to "last"
@@ -311,6 +377,14 @@ ${BEHIND_GLSL}
     }
     return lit;
   }
+
+  // The slice of a piece this corner draws (pieceSlice, at the image this draw is of, u_second), "imaged" as
+  // pieceSide takes it: false for one the piece does not need, and the piece's whole where nothing is moved
+  bool sliceSide (float slice, float imaged, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
+    share = vec2(0.0, 1.0);
+    if (u_side_on <= 0.0) return slice < 0.5;
+    return pieceSlice(slice, u_second > 0.0, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away, share);
+  }
 `
 
 // The light of what the lines draw as matter, the orbiting stars and the flows: one shift of light
@@ -339,7 +413,6 @@ ${MOTION_LIGHT_GLSL}
 // star's flight apart, are shifted each by its own, and the colour and light between them run from the one
 // to the other along it
 export const orbitVertexShaderSource = MODERN_VERTEX + `
-  attribute vec2 a_position;  // quad corner: x picks the end of the stretch, y the side
   attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
   attribute vec4 a_to;        // its end, and its brightness then
   attribute vec4 a_color;     // rgb as normalized bytes
@@ -418,12 +491,25 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     vec2 first = u_zoom_centre + (u_orbit_hole + seenOrbit(from) - u_zoom_centre) * u_zoom_zoom;
     vec2 last = u_zoom_centre + (u_orbit_hole + seenOrbit(to) - u_zoom_centre) * u_zoom_zoom;
     float width = u_orbit_width * u_zoom_zoom;
-    float toLast = a_position.x * 0.5 + 0.5;
+    // The corner of the quad, four to a slice of the stretch (the stretches' index buffer, drawOrbits): x picks
+    // the end, y the side
+    int corner = gl_VertexID % 4;
+    vec2 position = vec2(float(corner & 1), float(corner >> 1)) * 2.0 - 1.0;
+    float toLast = position.x * 0.5 + 0.5;
+    // The slice of the stretch this corner draws, where the rays sweep its image round a ring (pieceSlice),
+    // and how far along the stretch its end lies
+    vec2 away = vec2(awayOf(from), awayOf(to));
+    vec2 slice;
+    if (!sliceSide(float(gl_VertexID / 4), 1.0, first, last, away, slice)) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    float share = mix(slice.x, slice.y, toLast);
     vec4 moved;
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(first, last, vec2(awayOf(from), awayOf(to)), toLast, 1.0, width, moved, front, shape, ray);
+    float lit = pieceSide(first, last, away, toLast, 1.0, width, moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -431,21 +517,19 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     // Its light at this corner's end as it reaches the eye, the camera's own climb with it: the palette's
     // colour turned by the shift (Doppler Tint), its light by the share kept, sent in the screen's numbers.
     // Taken as soon as the image's ray is known, so the ray is not held through the corner's map
-    bool atLast = a_position.x > 0.0;
     float shifted = u_light_climb;
-    uvec2 packed = atLast ? a_light.zw : a_light.xy;
-    vec4 left = vec4(unpackHalf2x16(packed.x), unpackHalf2x16(packed.y));
+    vec4 left = mix(vec4(unpackHalf2x16(a_light.x), unpackHalf2x16(a_light.y)), vec4(unpackHalf2x16(a_light.z), unpackHalf2x16(a_light.w)), share);
     left.w = exp2(2.0 * left.w);
-    float kept = starLight(left, atLast ? to : from, ray, shifted);
+    float kept = starLight(left, mix(from, to, share), ray, shifted);
     v_color = vec4(shiftTint(a_color.rgb, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
-    v_front = a_position.x < 0.0 ? front.x : front.y;
+    v_front = position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
     // The line as the rays carry it there; one thinner than a pixel is drawn a pixel wide and dimmed by the
     // area it would cover
     vec4 lie;
     float light;
-    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, toLast, a_position.y, width, shape, lie, light);
+    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, toLast, position.y, width, shape, lie, light);
 
     v_ends = lie.xy;
     v_across = lie.z;
@@ -576,7 +660,7 @@ ${DENT_GLSL}
 // is the stretch of the same path it has just come along, in pieces. Nothing about a particle is kept from
 // one frame to the next
 export const flowVertexShaderSource = MODERN_VERTEX + `
-  attribute vec3 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back
+  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back; w: the slice of it (pieceSlice)
   attribute vec4 a_flowSeed;    // the particle's own numbers, 0 to 1: when in a life, where round the hole, where across the band, how bright
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
@@ -795,11 +879,20 @@ ${DISC_HEAT_GLSL}
     float own = fract(a_flowSeed.w * 29.0 + a_flowSeed.x * 17.0);
     float width = u_place_width * u_zoom_zoom;
     float toNewer = 1.0 - a_flowCorner.x;
+    // The slice of the piece this corner draws, where the rays sweep its image round a ring (pieceSlice), and
+    // how far along the piece its end lies
+    vec2 away = vec2(awayOlder, awayNewer);
+    vec2 slice;
+    if (!sliceSide(a_flowCorner.w, imaged, start, finish, away, slice)) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    float share = mix(slice.x, slice.y, toNewer);
     vec4 moved;
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(start, finish, vec2(awayOlder, awayNewer), toNewer, imaged, width, moved, front, shape, ray);
+    float lit = pieceSide(start, finish, away, toNewer, imaged, width, moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -816,7 +909,7 @@ ${DISC_HEAT_GLSL}
     float light;
     vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, toNewer, a_flowCorner.y, width, shape, lie, light);
 
-    float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, toNewer) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
+    float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, share) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
@@ -827,10 +920,10 @@ ${DISC_HEAT_GLSL}
     // in composite_bodies.ts); without, the flow's colour turns toward the ring's two by Disc Tint
     vec3 colour = u_light_colour;
     if (u_shift_unit > 0.0) {
-      vec3 place = toNewer > 0.5 ? placeNewer : placeOlder;
+      vec3 place = mix(placeOlder, placeNewer, share);
       float shifted = u_shift_climb;
       // At Disc Doppler 0 nothing is shifted, as the traced disc's light is not (discSeen)
-      float kept = u_shift_doppler > 0.0 ? flowLight(place, toNewer > 0.5 ? alongNewer : alongOlder, ray, shifted) : 1.0;
+      float kept = u_shift_doppler > 0.0 ? flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted) : 1.0;
       if (u_heat_share > 0.0) {
         float heat = u_heat_share * discHeat(length(place) / u_shift_unit, SHADOW_RADII, ${LAST_ORBIT.toFixed(1)}, ${discHeatPeak(LAST_ORBIT)});
         vec3 hot = heatColor(u_heat_kelvin * exp2(heat + shifted)) * (u_heat_scale * exp2(4.0 * heat) * kept * dot(pow(colour, vec3(SCREEN_GAMMA)), LUMA));

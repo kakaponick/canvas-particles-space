@@ -112,6 +112,10 @@ strokes under Disc Heat 0.25, 2 747 and 2 799 (master 2 607 and 2 660), 1.05 of 
 0, where nothing is shifted, 2 671 and 2 681 (2 654 and 2 645), 1.009; the stars' traces 13.6 ns a stretch (master
 9.6 and 9.4), with each end's light two half floats a slot in one attribute, where two vec4 of floats took 18.3 and
 17.6, and the same stride left unread 9.3 and 9.2: what costs is a corner reading them, and the shift's own math.
+In slices where an image sweeps (F24, 13.12.2026, against master `d503babf`, two runs each, alternated): the flow
+as strokes 6 251 and 6 197 (master 2 751 and 2 741), 2.27 of it, 2 020 of that the corners of slices a piece does
+not need, which leave at once (a build whose extra slices left at the shader's first line read 4 761 and 4 758
+against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. F39 owes it.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -132,6 +136,9 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
+- **A piece of a line is four slices while Ray Image moves the lines** (F24, `slicesDrawn`): four quads a piece
+  however few it needs, a corner of a slice it does not need costing by its run and its triangles (some 0.23 ns
+  a corner on the RTX 3070), not its arithmetic. With Ray Image off a piece is one quad, as before.
 - **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces. A corner
   solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
   was 0.04 of a flow's pass.
@@ -157,13 +164,13 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 | Ring Width | Drag Rings, spin 0.9 | marks | 2 400: 9 681 | the reach |
 | Path Width | Light Path | marks | 2 400: 3 528 | the reach |
 | Straight Width | Straight Path | marks | 2 400: 2 746 | the reach |
-| a flow's Size | Flow A 1.8, 6 000 particles | flows | 160: 15 012; 176: 17 981 | 168 |
+| a flow's Size | Flow A 1.8, 6 000 particles | flows | 160: 15 012; 176: 17 981; in slices (F24) 160: 15 295, 168: 16 595 | 168 |
 | Particle Size | 3D, the defaults | stamp | 4: 52 | 4, the picture's |
 | Min Size | 3D | stamp | 48: 2 904; 64: 5 146; 80: 7 882 | 64, a third of the frame (below) |
 | Size Spread | 3D, the defaults | stamp | not read at 3.74 | 3.74, its own range |
 | Beam Width | Beams, Beam Run 6 | photons | 2 400: 298 | the reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 2 400: under the clock | the reach |
-| Orbiting Star Size | 8 stars | orbits | 2 400: 13 503 | the reach |
+| Orbiting Star Size | 8 stars | orbits | 2 400: 13 503; in slices (F24) 13 895 | the reach |
 
 ```
 node scripts/bench.mjs passes <a build, ranges widened> --seconds 2 --readback 8 --readback-passes sheet,photons,marks,orbits --set '{"gridSheet":0.85,"gridLine":384}' --set '{"gridSheet":0.85,"gridLine":448}' ...

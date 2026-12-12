@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A bound read over a law's cases that stopped at its first number out (2026-12-13)
+- Wanted / got: F24, how far the image of a path stands off the slices drawn, over ten pieces and both images, to
+  set the law's bar; the law ended at the first case out (the second image, 0.78% past the arc), and the nine
+  others were read by a `console.log` put into the law for the run and taken out after.
+- Missing: a way to run one law through every number (`node scripts/laws.mjs --through "<words>"`), printing
+  each line out and in, so a bar is read off every case at once.
+- Where: `scripts/laws.mjs` (the habit, under "Writing one": a bar read off a law's cases before it is written
+  is printed by a log run once and taken out).
+
 ### A number off one module before its law (2026-12-12)
 - Wanted / got: E8, the Orbit Floor's share of touching for six pairs and the slider's ends over every pair, read
   off `orbitFloor` before the law was written; `node --experimental-strip-types` stopped at `companion.ts`'s first
