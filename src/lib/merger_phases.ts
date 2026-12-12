@@ -1,7 +1,7 @@
 // SEOBNRv5HM at each mode's t_match, written by scripts/ringdown/v5_table.mjs from the tables of v5_attach.py's
 // run (SEOBNRv5HM, pyseobnr 0.3.7, Python 3.11.18, made 2026-12-10T15:42:03Z; its dynamics solved to convergence,
 // steps of 0.1 M over the fine dynamics and 0.005 M over their last 5): never edited by hand
-// (merger_fits.ts reads it, attachModel). Two tables, the main one below NEAR_FROM and the near one from it on. At
+// (merger_attach.ts reads it, attachModel). Two tables, the main one below NEAR_FROM and the near one from it on. At
 // each point of a table's grid, q slowest, then the heavier's spin, then the lighter's, its TABLE: the phase of
 // (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5) at its t_match where the model attaches there, in the frame where
 // (2,2) stands at pi at the peak of |h22|, as a signed byte of pi / 128. At the points whose bits its EXTENDED sets,

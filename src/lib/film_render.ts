@@ -21,6 +21,8 @@ import { readMagnetosphereTable } from './magnetosphere_load'
 import type { Magnetosphere } from './magnetosphere'
 import { readRemnantTable } from './remnant_load'
 import type { Remnant } from './remnant_fit'
+import { readMergerPhases } from './merger_load'
+import type { MergerPhases } from './merger_fits'
 import { filmJetKinds, readJetField } from './jet_load'
 import type { JetField } from './jet_table'
 import { makeShapeTable } from './shape_table'
@@ -221,12 +223,14 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   let planetMap: ImageBitmap | null = null
   let magnetosphere: Magnetosphere | null = null
   let remnant: Remnant | null = null
+  let mergerPhases: MergerPhases | null = null
   const jetFields: JetField[] = []
   const shapeTables = new Map<string, ShapeTable>()
   const handOver = (target: Scene) => {
     if (planetMap) target.setPlanetMap(planetMap)
     if (magnetosphere) target.setMagnetosphere(magnetosphere)
     if (remnant) target.setRemnant(remnant)
+    if (mergerPhases) target.setMergerPhases(mergerPhases)
     for (const field of jetFields) target.setJetField(field)
     for (const [written, table] of shapeTables) target.setShape(written, table, true)
   }
@@ -251,6 +255,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     const paired = plan.settings.companionSize > 0 ||
       plan.tracks.some(track => track.key === 'companionSize' && track.target === 'settings' && track.values.some(value => value > 0))
     if (paired) remnant = await readRemnantTable()
+    // And the merger's phases (merger_load.ts), so every render of it rings with the model's from its first frame
+    if (paired) mergerPhases = await readMergerPhases()
     // The jets' tables of every kind of field the film names (jet_load.ts)
     const jetTracked = plan.tracks.filter(track => track.key === 'magnet' && track.target === 'settings').flatMap(track => track.values)
     for (const kind of filmJetKinds(plan.settings.magnet, jetTracked)) jetFields.push(await readJetField(kind))

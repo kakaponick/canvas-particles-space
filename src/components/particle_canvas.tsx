@@ -20,6 +20,7 @@ import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
+import { readMergerPhases } from '../lib/merger_load'
 import { readJetField } from '../lib/jet_load'
 import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
@@ -167,6 +168,7 @@ function ParticleCanvas () {
     let planetMapAsked = false
     let magnetosphereAsked = false
     let remnantAsked = false
+    let mergerPhasesAsked = false
     // The kinds of the jets' field whose tables have been asked for, those that could not be read, and the
     // kind Magnetic Field named at the last frame
     const jetsAsked = new Set<number>()
@@ -400,6 +402,12 @@ function ParticleCanvas () {
       if (state.companionSize > 0 && !remnantAsked) {
         remnantAsked = true
         readRemnantTable().then(table => { if (!disposed) scene.setRemnant(table) }, () => { remnantAsked = false })
+      }
+      // And the merger's phases (merger_load.ts): a merger before they come rings with the phases of none, and
+      // its ringing is built again the frame they come
+      if (state.companionSize > 0 && !mergerPhasesAsked) {
+        mergerPhasesAsked = true
+        readMergerPhases().then(phases => { if (!disposed) scene.setMergerPhases(phases) }, () => { mergerPhasesAsked = false })
       }
       // The jets' tables of the kind Magnetic Field names are read the first time it names it (jet_load.ts).
       // Tables that could not be read are asked for again when Magnetic Field next comes to their kind:

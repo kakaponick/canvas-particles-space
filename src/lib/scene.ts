@@ -22,7 +22,7 @@ import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
 import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringShape, shapeForm, strikeRing } from './ring_modes'
-import { createMergerFits, fitMerger, peakStrain } from './merger_fits'
+import { createMergerFits, fitMerger, peakStrain, type MergerPhases } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
 import { createTitleLife, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
@@ -278,6 +278,11 @@ export interface Scene {
   // it. Two that become one before it comes leave the closed forms' hole, kicked by the fit alone (kickPair in
   // companion.ts), and keep it while they are one: the table moves no hole already left
   setRemnant: (table: Remnant) => void
+  // Takes what reads a merger's phases from the tables of SEOBNRv5HM's own run (merger_attach.ts), read by the
+  // page once a second hole is shown, or by a film with one before its first frame: the scene reads no network,
+  // and its first script carries none of it. A merger before it comes rings with the phases of none
+  // (fitMerger), and its ringing is built again the frame it comes
+  setMergerPhases: (phases: MergerPhases) => void
   // Takes the jets' tables of a kind (jet_table.ts), every spin of the library, fetched by the page or a film
   // once Magnetic Field names that kind: the scene reads no network. Until they come the field of that kind
   // holds nothing. It keeps each kind's last for its life
@@ -373,6 +378,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let magnetosphere: Magnetosphere | null = null
   // The surrogate of the hole two leave (remnant_fit.ts), the main thread's too, and no part of a copy either
   let remnant: Remnant | null = null
+  // The merger's phases (merger_attach.ts), the main thread's, and no part of a copy either
+  let mergerPhases: MergerPhases | null = null
   const jetHeld: (JetField | null)[] = JET_KINDS.map(() => null)
   // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
   // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
@@ -438,8 +445,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // harmonics of the angle, the struck hole's and the pair's (`holeShape`)
   const mergerFits = createMergerFits()
   const merged = createMergerRing()
-  const mergerAsked = new Float64Array(14)
-  const mergerFrom = new Float64Array(14)
+  const mergerAsked = new Float64Array(15)
+  const mergerFrom = new Float64Array(15)
   let mergerBuilt = 0
   // The kick of the hole they leave, and what the surrogate adds to its mass and its spin (kickPair), is worked
   // out once they are one and again only when what it is worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
@@ -1024,6 +1031,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     remnant = table
   }
 
+  // The merger's phases are the main thread's: the ringing is built from them the next frame (`mergerAsked`)
+  function setMergerPhases (phases: MergerPhases) {
+    mergerPhases = phases
+  }
+
   function setShape (written: string, table: ShapeTable | null, kept = false) {
     shapeLibrary.delete(written)
     shapeLibrary.set(written, table)
@@ -1397,7 +1409,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const acrossZ = cos * pairPlane[5] - sin * pairPlane[2]
       if (sinceMerger >= 0) {
         // The hole they leave, built once they are one and again only when what it is built from moves: the
-        // pair, the mass and the spin it leaves, the orbit's axis and the line from the lighter hole to the heavier
+        // pair, the mass and the spin it leaves, the orbit's axis, the line from the lighter hole to the heavier,
+        // and whether the merger's phases have come
         const sense = mainHeavier ? -1 : 1
         mergerAsked[0] = ratio
         mergerAsked[1] = chi1
@@ -1413,13 +1426,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         mergerAsked[11] = sense * lineY
         mergerAsked[12] = sense * lineZ
         mergerAsked[13] = pair.remnant
+        mergerAsked[14] = mergerPhases ? 1 : 0
         let moved = mergerBuilt === 0
         for (let part = 0; part < mergerAsked.length; part++) {
           if (mergerAsked[part] !== mergerFrom[part]) moved = true
           mergerFrom[part] = mergerAsked[part]
         }
         if (moved) {
-          fitMerger(ratio, chi1, chi2, mergerFits)
+          fitMerger(ratio, chi1, chi2, mergerFits, mergerPhases)
           buildMergerRing(
             merged, mergerFits, pair.remnant, pair.spin, pair.spinX, pair.spinY, pair.spinZ, axisX, axisY, axisZ,
             sense * lineX, sense * lineY, sense * lineZ
@@ -3660,6 +3674,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setPlanetMap,
     setMagnetosphere,
     setRemnant,
+    setMergerPhases,
     setJetField,
     setShape,
     hasShape: (written) => written.length === 0 || shapeLibrary.has(written),

@@ -571,7 +571,7 @@ def switch_of (job):
     # dp_r/dt = F as a parabola about its top, F ~ g_b - (t - t_b)^2 / K^2, whose first root is the radial momentum's
     # least, t_b - sqrt(g_b) K. Where the least appears at a local most of F, or on its flat rise to the peak, as it
     # rises through 0 (a tangency, q 46.8, 0.9956, -0.227), it moves as a root of g_b, which no cubic follows, while
-    # t_b, g_b and K stay smooth: the scene reads it so (merger_fits.ts, leastOf). Where it comes in through t_omega,
+    # t_b, g_b and K stay smooth: the scene reads it so (merger_attach.ts, leastOf). Where it comes in through t_omega,
     # F rising on steeply through the peak (q 44.5, 0.471, 0.38), K is undefined on the far side (F convex at the
     # peak) and the scene reads c_p itself. The top: the first local most of F after the least where it comes
     # (t_omega where F rises on to it), else the last before t_omega (else F's most over the span); K from the least

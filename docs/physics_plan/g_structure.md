@@ -135,18 +135,3 @@ Sources: bodies 1.6, 1.9.
   and handed to its functions.
 - **Done when.** `HELD` is gone; the four modules declare no `let` and no object they write at their top
   level; a seek and a play to one second give one `measure()`.
-
-### G12. The merger's tables come with the first merger
-
-Sources: E12 (10.12.2026), which put SEOBNRv5HM's tables (`merger_phases.ts`, 294 KB since E19, 290 KB of it base64)
-into the page's first script; how a planet's map is handed to the scene (`setPlanetMap`).
-
-- **Now.** `merger_fits.ts` imports `merger_phases.ts`, so every visit carries the tables, 264 KB more than
-  before E12 (30 KB), though most never see a merger.
-- **Target.** The page hands the scene the tables as a planet's map is handed: a chunk of their own, fetched
-  in idle time and before a merger first runs (a second hole on, or a film that holds one), kept for a
-  renderer made later, and a film's render waits for it as it waits for the programs. Until it is there, the
-  merger rings from the fits with the phases of the last table it had, or of none (the scene's merger waits a
-  frame, never a stall). The laws read the tables as now.
-- **Done when.** The first script is smaller by the tables' size (the build's output, before and after),
-  `pnpm test` holds, and a film with a merger renders the same bytes as before.

@@ -34,14 +34,15 @@ export const SPINS = { along: [0, 0, 0.8], across: [0, -0.8, 0] }
  * The hole two equal holes of the same `spins` leave, as a law builds it from what the scene was given:
  * SEOBNRv5HM's fits for their spins along the orbit's axis (the scene's z), carried about the spin they leave,
  * from the line they met on at the angle `met` of the picture, taken from the lighter hole to the heavier (the
- * main one, which is no lighter: the line runs back from the second). `m` is the laws' bundle
+ * main one, which is no lighter: the line runs back from the second). `m` is the laws' bundle; `phases` what reads
+ * the modes' phases, the model's tables (merger_attach.ts) unless given, or null for the phases of none
  */
-export function leftRing (m, spins, met) {
+export function leftRing (m, spins, met, phases = m.merger_attach) {
   const left = m.companion.createPair()
   m.companion.mergeSpins(left, 1, 1, ...spins, ...spins, 0, 0, 1)
   const chi = spins[2]
   const fits = m.merger_fits.createMergerFits()
-  m.merger_fits.fitMerger(1, chi, chi, fits)
+  m.merger_fits.fitMerger(1, chi, chi, fits, phases)
   const ring = m.merger_ring.createMergerRing()
   m.merger_ring.buildMergerRing(ring, fits, fits.finalMass, left.spin, left.spinX, left.spinY, left.spinZ, 0, 0, 1, -Math.cos(met), -Math.sin(met), 0)
   return { left, ring, chi }

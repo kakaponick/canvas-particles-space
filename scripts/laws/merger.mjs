@@ -1,5 +1,5 @@
 // A merger's ringing: SEOBNRv5HM's numbers at the peak (src/lib/merger_fits.ts, its phases from the table of the
-// model's own run, merger_phases.ts) and the ringing built from them about the remnant's spin
+// model's own run, merger_attach.ts and merger_phases.ts, which the page hands the scene) and the ringing built from them about the remnant's spin
 // (src/lib/merger_ring.ts), held against pyseobnr 0.3.7: its fits evaluated at points of the plane
 // (scripts/ringdown/v5_fits.json, v5_fits.py) and its whole waveform at points between the table's
 // (scripts/ringdown/v5_checks.json, from v5_attach.py's run through v5_table.mjs); and the table of its wave as
@@ -15,6 +15,8 @@ const read = name => JSON.parse(fs.readFileSync(path.resolve(here, '../ringdown'
 
 export default function merger ({ law, waiting }, m) {
   const { MERGER_MODES, MERGER_L, MERGER_M, createMergerFits, fitMerger, attachDelay } = m.merger_fits
+  // The model's tables, as the page and a film's render hand them to the scene (merger_load.ts)
+  const phases = m.merger_attach
   const { createMergerRing, buildMergerRing, mergerModes, mergerEnd, mergerShapeAlong, planeRows, mergerSum, spin2Harmonic, MERGER_ROWS, MERGER_SAMPLES, SPHERE_MODES } = m.merger_ring
   const FITS = read('v5_fits.json')
   const CHECKS = read('v5_checks.json')
@@ -73,7 +75,7 @@ export default function merger ({ law, waiting }, m) {
     const fits = createMergerFits()
     const worst = {}
     for (const point of FITS.points) {
-      fitMerger(point.q, point.chi1, point.chi2, fits)
+      fitMerger(point.q, point.chi1, point.chi2, fits, phases)
       for (const key of ['amplitude', 'slope', 'frequency', 'c1f', 'c2f', 'd1f', 'd2f']) {
         for (let mode = 0; mode < MERGER_MODES; mode++) {
           const want = point[key][mode]
@@ -101,7 +103,7 @@ export default function merger ({ law, waiting }, m) {
       for (const point of CHECKS.checks) for (let mode = 1; mode < MERGER_MODES; mode++) largest[mode] = Math.max(largest[mode], point.amp[mode] / point.amp[0])
       let pinned = 0
       for (const point of CHECKS.checks) {
-        fitMerger(point.q, point.chi1, point.chi2, fits)
+        fitMerger(point.q, point.chi1, point.chi2, fits, phases)
         pinned = Math.max(pinned, Math.abs(wrap(fits.phase[0] - Math.PI)))
         for (let mode = 1; mode < MERGER_MODES; mode++) {
           const off = Math.abs(wrap(fits.phase[mode] - point.rel[mode]))
@@ -141,7 +143,7 @@ export default function merger ({ law, waiting }, m) {
   // the model clips at 0 (and (5,5)'s corrections 10 M before), read where every point the cubic reads keeps its
   // plunge (NaN elsewhere). A tenth of an M moves (4,3)'s phase some 0.01 rad, at its fastest rate in u
   const placeMisses = (t, from, to) => {
-    const { attachPlace } = m.merger_fits
+    const { attachPlace } = m.merger_attach
     let worst = 0
     let where = null
     let counted = 0
@@ -213,7 +215,7 @@ export default function merger ({ law, waiting }, m) {
     let worstStretch = 0
     let against = 0
     for (const point of CHECKS.checks.filter(check => check.ringdown)) {
-      fitMerger(point.q, point.chi1, point.chi2, fits)
+      fitMerger(point.q, point.chi1, point.chi2, fits, phases)
       fits.phase.set(point.rel)
       buildMergerRing(ring, fits, fits.finalMass, point.finalSpin, ...L, ...L, ...u)
       const scale = -UNIT_OVAL / (fits.nu * fits.amplitude[0])
@@ -272,7 +274,7 @@ export default function merger ({ law, waiting }, m) {
     const spinModes = new Float64Array(SPHERE_MODES * 2)
     const orbitModes = new Float64Array(SPHERE_MODES * 2)
     for (const [q, chi1, chi2, spin, angle] of [[3, 0.6, -0.4, 0.75, 0.7], [1.5, 0.9, 0.9, 0.9, 2.4], [8, -0.5, 0.3, 0.4, Math.PI / 2]]) {
-      fitMerger(q, chi1, chi2, fits)
+      fitMerger(q, chi1, chi2, fits, phases)
       buildMergerRing(tilted, fits, fits.finalMass, spin, ...lean(angle), ...L, ...u)
       buildMergerRing(aligned, fits, fits.finalMass, spin, ...L, ...L, ...u)
       // l to 4 at the peak, where every mode but (5,5) starts; l = 5 at (5,5)'s start, 10 M before
@@ -298,7 +300,7 @@ export default function merger ({ law, waiting }, m) {
     const fits = createMergerFits()
     const ring = createMergerRing()
     for (const spin of [0, 0.6, -0.9]) {
-      fitMerger(1, spin, spin, fits)
+      fitMerger(1, spin, spin, fits, phases)
       buildMergerRing(ring, fits, fits.finalMass, 0.7, ...L, ...L, ...u)
       let odd = 0
       let even = 0
@@ -323,7 +325,7 @@ export default function merger ({ law, waiting }, m) {
     const fits = createMergerFits()
     const ring = createMergerRing()
     for (const [q, chi1, chi2] of [[1, 0, 0], [3, 0, 0], [10, 0.5, -0.3]]) {
-      fitMerger(q, chi1, chi2, fits)
+      fitMerger(q, chi1, chi2, fits, phases)
       buildMergerRing(ring, fits, fits.finalMass, 0.6, ...L, ...L, ...u)
       t.above(`q ${q}: along the line, a share of its radius`, mergerShapeAlong(ring, 0, ...u), 2 / 3)
       t.below(`q ${q}: across it in the orbit's plane`, mergerShapeAlong(ring, 0, ...cross(L, u)), -2 / 3)
@@ -336,7 +338,7 @@ export default function merger ({ law, waiting }, m) {
     const { mergerShape } = m.merger_ring
     const fits = createMergerFits()
     const buildInto = (ring, q, chi1, chi2, spin, leaning) => {
-      fitMerger(q, chi1, chi2, fits)
+      fitMerger(q, chi1, chi2, fits, phases)
       buildMergerRing(ring, fits, fits.finalMass, spin, ...lean(leaning), ...L, ...u)
       return ring
     }
@@ -391,7 +393,7 @@ export default function merger ({ law, waiting }, m) {
     // (merger_ring.ts, MERGER_SAMPLES)
     const fits = createMergerFits()
     const ring = createMergerRing()
-    fitMerger(3, 0.6, -0.4, fits)
+    fitMerger(3, 0.6, -0.4, fits, phases)
     buildMergerRing(ring, fits, fits.finalMass, 0.75, ...lean(0.7), ...L, ...u)
     const a = randomUnit()
     const b = unit(cross(cross(a, randomUnit()), a))
@@ -492,5 +494,52 @@ export default function merger ({ law, waiting }, m) {
       t.below(`the most a sample of the sheet's rows parts from the whole table's, over ${shown} frames, a share of its largest texel`, laid, 1e-6)
       if (!settings.threeD) t.is('the table sent once, the camera still', sent, 1)
     }
+  })
+
+  law('A merger before the model\'s tables come (the page fetches them as a chunk of their own, merger_load.ts) rings with the phases of none, every mode but (2,2) at 0 at its t_match (fitMerger); from the frame they come it rings as a scene handed them from its start: every number of the composite\'s frame the same', t => {
+    const { MERGER_SHEET_ROW } = m.merger_ring
+    const FLOATS = MERGER_ROWS * MERGER_SAMPLES * 4
+    // The most the sheet's rows of a scene's table part from those of `ring` at the scene's equator, a share of
+    // their largest
+    const sheetOff = (scene, ring) => {
+      const want = new Float32Array(FLOATS)
+      planeRows(ring, ...scene.frame.grid.equator.slice(0, 6), want, MERGER_SHEET_ROW)
+      const card = scene.frame.composite.mergerTable
+      let size = 0
+      let off = 0
+      for (let at = MERGER_SHEET_ROW * MERGER_SAMPLES * 4; at < (MERGER_SHEET_ROW + 3) * MERGER_SAMPLES * 4; at++) {
+        size = Math.max(size, Math.abs(want[at]))
+        off = Math.max(off, Math.abs(card[at] - want[at]))
+      }
+      return off / size
+    }
+    // The numbers of two frames that are not the same, through their objects and arrays
+    const differing = (a, b) => {
+      if (typeof a === 'number') return Object.is(a, b) ? 0 : 1
+      if (ArrayBuffer.isView(a)) {
+        let count = 0
+        for (let at = 0; at < a.length; at++) if (!Object.is(a[at], b[at])) count++
+        return count
+      }
+      if (a && typeof a === 'object') return Object.keys(a).reduce((count, key) => count + differing(a[key], b[key]), 0)
+      return 0
+    }
+    const handed = sceneOf(m, ALONG)
+    const late = sceneOf(m, ALONG, { phases: false })
+    for (let frame = 0; frame < 30; frame++) {
+      handed.scene.advance(1 / 60, handed.input)
+      late.scene.advance(1 / 60, late.input)
+    }
+    const met = late.scene.measure().pair.phase
+    t.below('before they come, the most the sheet\'s rows part from those of the ring with the phases of none, a share of their largest', sheetOff(late.scene, leftRing(m, SPINS.along, met, null).ring), 1e-6)
+    t.above('and from the model\'s, the phases of none leaving out its (3,2) and (4,4)', sheetOff(late.scene, leftRing(m, SPINS.along, met).ring), 1e-3)
+    late.scene.setMergerPhases(m.merger_attach)
+    handed.scene.advance(1 / 60, handed.input)
+    late.scene.advance(1 / 60, late.input)
+    // The table's version counts its layings, which tell the renderer to send it: the late scene's has one more
+    const { mergerVersion, ...seen } = late.scene.frame.composite
+    const { mergerVersion: handedVersion, ...handedSeen } = handed.scene.frame.composite
+    t.is('the frame they come, the table laid again', mergerVersion, handedVersion + 1)
+    t.is('and the numbers of the composite\'s frame that part from those of the scene handed them from its start', differing(handedSeen, seen), 0)
   })
 }

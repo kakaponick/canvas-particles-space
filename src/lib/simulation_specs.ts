@@ -1181,7 +1181,7 @@ export const SIMULATION_SETTING_SPECS = {
     ringing: curved(spoken(spec('Clock', 0, LONGEST_FILM, 0.01, seconds(2), 'Seconds since the horizon rang; 0 = none'), 'Ringdown Clock'), 4),
     // Ends: 0, none; 0.1, where the law holds: the oval is the first order of the squash (composite_shader.ts),
     // which holds there to within 1% of the radius, the second order being the squash squared
-    ringdownAmplitude: spec('Wobble Size', 0, 0.1, 0.005, share(1), 'Oval squash, % of shadow radius', { gate: ['ringing', 'blackHoleSize'] }),
+    ringdownAmplitude: spec('Wobble Size', 0, 0.1, 0.005, share(1), 'Oval squash, % of shadow radius', { gate: ['ringing|companionSize', 'blackHoleSize'] }),
     // A multiple of the hole's own tones, which follow its spin (ring_modes.ts): 1 is each tone nature's.
     // Ends: 0.01, precision: the step above none, at which nothing swings and the wave's shader divides by
     // none; 2.57, the frame rate: in the default scene the fastest tone, m = 2 of a hole of Spin 0.998, rings
@@ -1193,7 +1193,7 @@ export const SIMULATION_SETTING_SPECS = {
     ringdownLength: curved(spec('Wobble Length', 0, 25000, 0.1, times(1), 'Higher: the wobble rings longer', { real: 1, gate: ['ringing', 'blackHoleSize'] }), 5),
     // Ends: 0, steady: the ring keeps its light; 1 000, ten times its white point (102..104, the ring at Ringdown
     // Clock 0.1)
-    ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble', { gate: ['ringing', 'ringEnabled', 'blackHoleSize'] }), 5)
+    ringFlicker: curved(spec('Ring Flicker', 0, 1000, 0.1, times(1), 'How much the ring flickers with the wobble', { gate: ['ringing|companionSize', 'ringEnabled', 'blackHoleSize'] }), 5)
   }),
   ...within('title', {
     title: spec('Title', 0, 1, 0.01, share(0), 'How far the title has arrived; 0 = none'),

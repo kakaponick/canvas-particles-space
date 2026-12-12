@@ -65,7 +65,10 @@ texture, program or per-particle value joins it.
 - **The first script carries the scene and Settings only.** The film and Mandelbrot modes are chunks
   (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx`, which holds what the page needs of them from
   the start (the Films button, the drop); the film's timeline is a chunk again (`loadFilmTimeline`). A new mode
-  or dock joins them; a module only a mode imports stays out of the page's own imports.
+  or dock joins them; a module only a mode imports stays out of the page's own imports. A table only an effect
+  reads is a chunk too (the magnetosphere's, the jets', the remnant's, the merger's phases: `*_load.ts`; a
+  planet's map, a picture, is read so), fetched when the effect is first shown and handed to the scene, which never stalls on one and
+  says what the effect does before it comes; a film's render reads it before its first frame.
 - **Opening Settings builds nothing.** `SettingsBody` is built once with the page, before the first frame, in
   a detached element the open panel attaches (a long task while the scene runs makes the next frame jump). A
   category not on show stays mounted and hidden, each toggle is a leaf bound to its own setting, each slider

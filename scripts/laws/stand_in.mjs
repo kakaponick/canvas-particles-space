@@ -55,13 +55,15 @@ function standIn (width, height, calls = null) {
  * The scene made from the page's defaults with `settings` over them on a view of `width` by `height` CSS
  * pixels, its programs built and its hole placed, before its first step; and the input it was made from.
  * `m` is the laws' bundle, which holds the scene and the page's store; `calls`, when given, gets every
- * call it makes on the context from then on that is not a question or a making.
+ * call it makes on the context from then on that is not a question or a making. It is handed the merger's
+ * phases, as a film's render hands them to a film with a second hole (merger_load.ts), unless `phases` is false.
  */
-export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null } = {}) {
+export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null, phases = true } = {}) {
   const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
   const scene = m.scene.createScene(standIn(width, height, calls), 1, input)
   scene.resize(width, height, 1, true)
   scene.ready(true)
+  if (phases) scene.setMergerPhases(m.merger_attach)
   scene.placeHole(input)
   if (calls) calls.length = 0
   return { scene, input }

@@ -16,7 +16,7 @@
 // up bytes at least cost;
 // --read prints what written tables leave at their check points, as the laws read them.
 //
-// The check points are the first run's. What the scene reads (merger_fits.ts, attachModel), in two tables, the main
+// The check points are the first run's. What the scene reads (merger_attach.ts, attachModel), in two tables, the main
 // one below NEAR_FROM and the near one from it on, at each point of a grid (q, then the heavier's spin, then the
 // lighter's): the phase of (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5) at its t_match in the frame where (2,2) stands
 // at pi at the peak, rel, where the model attaches there, as a signed byte of pi / 128 (half a step, 0.012 rad).
@@ -140,30 +140,15 @@ const rows = new Map(runs.flatMap(each => each.points.map(row => [key(row.q, row
 const switches = new Map(runs.flatMap(each => (each.switch ?? []).map(entry => [key(entry.q, entry.chi1, entry.chi2), entry])))
 const wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI))
 
-// The fits, from merger_fits.ts bundled with blank tables in place of the ones written here
+// The fits, from merger_fits.ts, which reads no table: fitMerger without the model's phases (attachModel) leaves
+// the fits as they are
 const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
 const bundled = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-table-')), 'fits.mjs')
-const blank = ['MAIN', 'NEAR'].map(name => `export const ${name}_Q = [1, 2]; export const ${name}_CHI1 = [0, 1]; export const ${name}_CHI2 = [0, 1]
-export const ${name}_TABLE = '${Buffer.alloc(48).toString('base64')}'; export const ${name}_EXTENDED = 'AA=='; export const ${name}_EXTENSION = ''
-export const ${name}_STRIPPED = 'AA=='; export const ${name}_STRIP = ''`).join('\n')
 await esbuild.build({
-  entryPoints: [path.join(ROOT, 'src/lib/merger_fits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: bundled, logLevel: 'error',
-  plugins: [{
-    name: 'blank-table',
-    setup (build) {
-      build.onResolve({ filter: /merger_phases$/ }, () => ({ path: 'merger_phases', namespace: 'blank' }))
-      build.onLoad({ filter: /.*/, namespace: 'blank' }, () => ({
-        loader: 'ts',
-        contents: `${blank}
-export const NEAR_FROM = 30; export const PLUNGE_STEP = 1; export const AMPLITUDE_STEP = 0; export const SLOPE_STEP = 0
-export const STRIP = [0.5, 5]; export const SPAN = 249.9; export const STEP = 8
-export const SWITCHED = 'AA=='; export const SWITCH = ''; export const T_B_STEP = 1; export const G_SCALE = 1; export const K_FROM = 0
-export const K_STEP = 1; export const C_R_STEP = 1; export const CROSSING = 255; export const C_P_STEP = 1`
-      }))
-    }
-  }]
+  entryPoints: [path.join(ROOT, 'src/lib/merger_fits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: bundled, logLevel: 'error'
 })
-const { createMergerFits, fitMerger, attachDelay } = await import(pathToFileURL(bundled).href)
+const { createMergerFits, fitMerger: fitsAlone, attachDelay } = await import(pathToFileURL(bundled).href)
+const fitMerger = (q, chi1, chi2, out) => fitsAlone(q, chi1, chi2, out, null)
 const fits = createMergerFits()
 
 const byte = (value, step, what, row) => {
@@ -417,7 +402,7 @@ export const ${name}_STRIP = '${base64(bytes.strip)}'`
 fs.writeFileSync(MODULE, `// SEOBNRv5HM at each mode's t_match, written by scripts/ringdown/v5_table.mjs from the tables of v5_attach.py's
 // run (${run.model}, pyseobnr ${run.pyseobnr}, Python ${run.python}, made ${run.made}; its dynamics ${run.dynamics && run.dynamics !== 'stock' ? `solved to convergence,
 // steps of ${run.dynamics.step} M over the fine dynamics and ${run.dynamics.end_step} M over their last ${run.dynamics.end_span}` : 'as the model solves them'}): never edited by hand
-// (merger_fits.ts reads it, attachModel). Two tables, the main one below NEAR_FROM and the near one from it on. At
+// (merger_attach.ts reads it, attachModel). Two tables, the main one below NEAR_FROM and the near one from it on. At
 // each point of a table's grid, q slowest, then the heavier's spin, then the lighter's, its TABLE: the phase of
 // (2,1), (3,3), (3,2), (4,4), (4,3) and (5,5) at its t_match where the model attaches there, in the frame where
 // (2,2) stands at pi at the peak of |h22|, as a signed byte of pi / 128. At the points whose bits its EXTENDED sets,
@@ -530,16 +515,17 @@ console.log(`${path.relative(process.cwd(), CHECKS)}: ${checks.length} check poi
 
 await readOut(MODULE, checks)
 
-// What tables leave at check points, read through the scene's own attachModel and attachPlace (merger_fits.ts bundled
-// with them), as scripts/laws/merger.mjs reads them: each mode's largest miss where it holds a tenth of its largest,
-// the most strain a miss leaves against (2,2)'s, and the attachment's place against the model's from NEAR_FROM to 150
-// and from 150. A trial's tables are judged by these, never by a copy of the reading
+// What tables leave at check points, read through the scene's own attachModel and attachPlace (merger_attach.ts and
+// merger_fits.ts bundled with them), as scripts/laws/merger.mjs reads them: each mode's largest miss where it holds a
+// tenth of its largest, the most strain a miss leaves against (2,2)'s, and the attachment's place against the model's
+// from NEAR_FROM to 150 and from 150. A trial's tables are judged by these, never by a copy of the reading
 async function readOut (module, checks) {
   const nearFrom = Number(/export const NEAR_FROM = ([\d.]+)/.exec(fs.readFileSync(module, 'utf8'))[1])
   const esbuild = createRequire(createRequire(path.join(ROOT, 'package.json')).resolve('vite'))('esbuild')
   const read = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v5-read-')), 'read.mjs')
   await esbuild.build({
-    entryPoints: [path.join(ROOT, 'src/lib/merger_fits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: read, logLevel: 'error',
+    stdin: { contents: "export * from './merger_fits'\nexport { attachModel, attachPlace } from './merger_attach'", resolveDir: path.join(ROOT, 'src/lib'), loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', outfile: read, logLevel: 'error',
     plugins: [{ name: 'written-table', setup (build) { build.onResolve({ filter: /merger_phases$/ }, () => ({ path: path.resolve(module) })) } }]
   })
   const scene = await import(pathToFileURL(read).href)
@@ -550,7 +536,7 @@ async function readOut (module, checks) {
   for (const point of checks) names.forEach((_, mode) => { largest[mode] = Math.max(largest[mode], point.amp[mode] / point.amp[0]) })
   const misses = names.map(() => ({ miss: 0, missAt: null, strain: 0, strainAt: null }))
   for (const point of checks) {
-    scene.fitMerger(point.q, point.chi1, point.chi2, sceneFits)
+    scene.fitMerger(point.q, point.chi1, point.chi2, sceneFits, scene)
     for (let mode = 1; mode < names.length; mode++) {
       const off = Math.abs(wrapped(sceneFits.phase[mode] - point.rel[mode]))
       const share = point.amp[mode] / point.amp[0]
