@@ -123,7 +123,8 @@
 // assembly differs, every count before -> after and the opcodes it gains and loses, and exits 1 when the one
 // after holds more temporaries, slots or divisions, or keeps fewer branches, in any shader. A tree is a
 // checkout's folder or a commit, whose src/ is written out of git into the temporary folder; --only takes
-// words of the programs' names (field.step, TRACED_DISC), --keep a folder each shader's HLSL and assembly are
+// words of the programs' names split at commas (field.step,TRACED_DISC; the keys of startRendererPrograms, as
+// bloomDown,finish), and words that name no program end the run unread, --keep a folder each shader's HLSL and assembly are
 // written into, for reading where an opcode went. It takes no turn: the browser compiles and never links, so
 // Direct3D's compiler never runs in it, and the page draws nothing: its browser starts as a job getting ready
 // (getReady), which waits out a measurement and which a measurement waits for, some two seconds. fxc then runs
@@ -444,6 +445,12 @@ async function hlsl (opts) {
       }
     }
   })
+  // --only words that name no program read nothing, which a comparison would take for "no shader costs more"
+  if (opts.only.length > 0 && jobs.length === 0) {
+    const names = read.texts.flatMap(text => text.programs.map(program => program.name))
+    console.log(`VERDICT --only ${opts.only.join(',')} names no program; the words, split at commas, are parts of these names: ${[...new Set(names)].join(', ')}`)
+    return false
+  }
   console.log(`compiling ${jobs.length} shaders with fxc /O3, below normal priority, those compiled before read from ${CACHE}`)
   const began = Date.now()
   const fxc = await compileAll(jobs, findBrowser())

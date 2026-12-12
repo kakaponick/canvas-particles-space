@@ -1,22 +1,21 @@
-// The grade: the look a colourist gives a film, laid on the finished frame by the renderer's finish pass
-// (finishFragmentShaderSource in finish_shaders.ts, which says what each number does to the light). Here the
-// settings become the few numbers that pass takes, once a frame and without a loop: the exposure, the
+// The grade: the look a colourist gives a film, laid on the finished frame's light by the renderer's finish
+// pass (finishFragmentShaderSource in finish_shaders.ts, which says what each number does to the light). Here
+// the settings become the few numbers that pass takes, once a frame and without a loop: the exposure, the
 // temperature's white and Tint are one colour the light is multiplied by, and a frame none of them moves
 // is told so and takes no pass (GradeSettings.on).
+import { LUMA } from './black_body'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
+import { SCREEN_GAMMA } from './shift_light'
 
 // The temperature at which the light is left as it is: daylight, the white a screen is made for
 export const NEUTRAL_KELVIN = 6500
-// The frame's numbers are a screen's, not light's: twice the number is some 2.2 doublings of the light. A
-// white worked out as light is brought to the frame's numbers by this root
-const SCREEN_ROOT = 1 / 2.2
 
 export interface GradeSettings {
   // Whether any setting stands off its neutral value; false leaves the frame as it is, with no pass for it
   on: boolean
-  // What the light is multiplied by, each channel: 2^Exposure, the temperature's white and Tint together
+  // What the light is multiplied by, each channel: 2^Exposure, the temperature's white and Tint's light together
   gain: SceneColor
-  // The power the light is bent by, and the level that stays where it is
+  // The power the light is bent by, and the level of light that stays where it is
   contrast: number
   pivot: number
   // The share of its own colour the light keeps over its luma: 0 black and white, above 1 richer
@@ -85,21 +84,23 @@ function blackBody (kelvin: number, into: SceneColor) {
 const daylight = createSceneColor()
 blackBody(NEUTRAL_KELVIN, daylight)
 
-// The white a light of `kelvin` turns the frame's white into: a black body's colour over daylight's, in the
-// frame's own numbers, scaled so the white is as bright to the eye as it was (its luma stays 1). 6500 K is
-// white itself; lower is the orange of a cool star or a lamp, higher the blue of a hot one
+// The white a light of `kelvin` turns the frame's white into, as light: a black body's colour over daylight's,
+// scaled so the white is as bright to the eye as it was (its luminance stays 1). 6500 K is white itself; lower
+// is the orange of a cool star or a lamp, higher the blue of a hot one
 export function kelvinWhite (kelvin: number, into: SceneColor) {
   blackBody(kelvin, into)
-  const red = (into.r / daylight.r) ** SCREEN_ROOT
-  const blue = (into.b / daylight.b) ** SCREEN_ROOT
-  const luma = 0.2126 * red + 0.7152 + 0.0722 * blue
-  into.r = red / luma
-  into.g = 1 / luma
-  into.b = blue / luma
+  const red = into.r / daylight.r
+  const blue = into.b / daylight.b
+  const luminance = LUMA[0] * red + LUMA[1] + LUMA[2] * blue
+  into.r = red / luminance
+  into.g = 1 / luminance
+  into.b = blue / luminance
 }
 
 // Reads the grade from the settings as they stand this frame. The white is worked out again only when the
-// temperature moves; the rest is a handful of comparisons and three multiplies
+// temperature moves; the rest is a handful of comparisons, three powers and three multiplies. A stop of
+// exposure doubles the light (F35); Tint is a colour of the screen's numbers, so the light it lets through is
+// that colour to the gamma
 export function readGrade (grade: GradeSettings, state: GradeState) {
   const { tint, lift, white, gain } = grade
   readSceneColor(tint, state.gradeTint)
@@ -114,9 +115,9 @@ export function readGrade (grade: GradeSettings, state: GradeState) {
     kelvinWhite(grade.kelvin, white)
   }
   const exposure = 2 ** state.gradeExposure
-  gain.r = exposure * white.r * tint.r
-  gain.g = exposure * white.g * tint.g
-  gain.b = exposure * white.b * tint.b
+  gain.r = exposure * white.r * tint.r ** SCREEN_GAMMA
+  gain.g = exposure * white.g * tint.g ** SCREEN_GAMMA
+  gain.b = exposure * white.b * tint.b ** SCREEN_GAMMA
   grade.contrast = state.gradeContrast
   grade.pivot = state.gradePivot
   grade.saturation = state.gradeSaturation

@@ -1,25 +1,44 @@
 # The finish: the bloom and the grade
 
-The frame's last pass, gated: while Bloom (`bloom`) is above 0 or the grade is off neutral (`frame.grade.on`), the composite and the sheet draw into a half-float texture (unit 9), and `finish` in the renderer lays it on the screen through one program (`finishFragmentShaderSource`): halo, grade, dither. With neither, the frame goes straight to the screen, no pass and no texture bound.
+The frame's last pass, gated: while Bloom (`bloom`) is above 0 or the grade is off neutral (`frame.grade.on`), the composite and the sheet draw into a half-float texture (unit 9), and `finish` in the renderer lays it on the screen through one program (`finishFragmentShaderSource`): halo, grade, knee, dither. With neither, the frame goes straight to the screen, no pass and no texture bound.
 
 Changes with it:
 
 - Whatever is drawn over the finished frame goes in before the finish, so it blooms and is graded too; a film's fade, shapes and captions are a 2D canvas over the scene and take neither.
 
+## The finish works in light
+
+A lens's scatter spreads light, a convolution of it, and a stop of exposure doubles it (F35, 12.12.2026). While a frame is finished the composite takes no knee (`composite(..., kneed)` sends the knee's level at `UNKNEED`, the largest half float, and no room): the texture holds the gamma's numbers of the light, after the film's vignette, grain and letterbox. The bright pass and the finish make them light (`SCREEN_GAMMA`), the levels hold light, and the finish adds the halo, grades, then takes the gamma and the film's knee (`softKnee`, `KNEE_GLSL` of `composite_film.ts`, the composite's own text) once. So the brightest light keeps its halo whole: no knee is undone, and nothing is cut where it would have rolled into white.
+
+- The halo is spread from the light the frame holds after the film's grain, which a camera's film takes after its lens has scattered the light: the grain's swing G, zero on the mean of the screen's number s, adds 0.11 G^2 / s^2 of itself to the mean light it stands for (2.2 x 1.2 / 2 times its variance, G^2 / 12), 0.2% at Film Grain 0.04 on the faintest light the default threshold takes (s 0.3), 1.2% at 0.1; Film Grain is 0 by default. F36 of `docs/physics_plan.md` lays the grain after the halo.
+- A colour of the finish's settings is the screen's numbers, its light to the gamma: Bloom Color's and Tint's light multiply the light.
+
+Checked: `pnpm test`, the laws of `scripts/laws/finish.mjs`: the bright pass's and the finish's mains run in doubles and as a card rounds them.
+
 ## The bloom
 
-`bloom` halves the frame's light above the threshold into half-float levels (Bloom Reach of them, at most `BLOOM_LEVELS`), adds them back up, and leaves the first for the finish to lay over the frame.
+`bloom` takes the frame's light above Bloom Threshold into the first of its half-float levels (`bloomBrightFragmentShaderSource`), halves it level by level (Bloom Reach of them, at most `BLOOM_LEVELS`), adds them back up, and leaves the first for the finish to lay over the frame.
 
-## The grade works on the light before the knee
-
-`readGrade` (`src/lib/grade.ts`) turns the settings into a few numbers a frame: one colour multiplier (2^Exposure, the temperature's white, Tint), contrast and its pivot, saturation, the lifted black. The white is a black body at Temperature over daylight's (`kelvinWhite`), worked out only when Temperature moves.
-
-- The pass undoes the composite's knee (`softKnee`, Highlight Knee), grades, then knees again and lifts black, so nothing a grade raises clips flat white and black stays black under all but Shadows.
+- The bright pass reads the four texels under each pixel of its level, each at its middle, and makes each light before it sums them: a tap between four texels would blend their numbers, and a bright pixel beside dark ones would give a fifth of its light. Its level so holds the light of the frame's pixels above the threshold, a quarter in each of its pixels, the light of their area; the dual filter's blur begins at the next level (its sixteen texels at the first, each made light four times over, cost the frame 1.095 of master's at Bloom 3).
+- Bloom Threshold and Bloom Knee are levels of light, 1 the light of white before the film's knee; 0 is a lens's, which spreads all the light.
 
 Changes with it:
 
-- A change to `softKnee` goes into the finish pass too; no check holds the two yet (G8).
+- A pass that reads the frame's numbers between texels reads them as the gamma's, not as light: it reads each texel at its middle, as the bright pass does.
+
+Checked: the laws "Bloom Threshold is a level of light" and "The halo of two sources over one another is the sum of their halos" (`scripts/laws/finish.mjs`).
+
+## The grade works on the light before the knee
+
+`readGrade` (`src/lib/grade.ts`) turns the settings into a few numbers a frame: one colour the light is multiplied by (2^Exposure, a doubling a stop, the temperature's white as light, Tint's light), contrast and its pivot, a level of light (0.18, a grey card's), saturation about the light's luminance, the lifted black. The white is a black body at Temperature over daylight's (`kelvinWhite`), its luminance 1, worked out only when Temperature moves.
+
+- The finish grades the light, then takes the gamma and the knee and lifts black, so nothing a grade raises clips flat white and black stays black under all but Shadows.
+
+Changes with it:
+
 - A new grade control is a number of `GradeSettings` and a term of that block, its neutral value named in `readGrade` and `isGraded`, so a neutral grade takes no pass.
+
+Checked: the law "A stop of Grade Exposure doubles a pixel's light, under the film's knee and through it" (`scripts/laws/finish.mjs`).
 
 ## The frame is cut to 8 bits once
 

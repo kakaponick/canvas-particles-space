@@ -33,4 +33,4 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 | a second black hole | [scene/companion.md](scene/companion.md) | A second black hole; The field of two holes; Its ring is the ray's from where it stands |
 | its merger and waves | [scene/waves.md](scene/waves.md) | The merger; A struck hole rings in its tones; The spiral wave; Every gravitational wave |
 | the orbiting stars | [scene/orbiting_stars.md](scene/orbiting_stars.md) | Orbiting stars; Gravity is the Schwarzschild geodesic's; The spin; The second hole; Far Clock; Capture is at the horizon's sphere |
-| the finish (the bloom and the grade) | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once |
+| the finish (the bloom and the grade) | [scene/finish.md](scene/finish.md) | The finish: the bloom and the grade; The finish works in light; The bloom; The grade works on the light before the knee; The frame is cut to 8 bits once |

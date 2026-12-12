@@ -1899,8 +1899,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, off: the frame goes straight to the screen; 11, ten times its white point (1.13..1.15, its halo,
     // the default scene)
     bloom: curved(spoken(spec('Bloom', 0, 11, 0.01, times(2), 'Glow round bright things; 0 = off'), 'Bloom Strength'), 2),
-    bloomThreshold: spoken(spec('Threshold', 0, 1, 0.01, share(0), 'Brightness the glow starts at; lower: more', { gate: ['bloom'] }), 'Bloom Threshold'),
-    bloomKnee: spoken(spec('Knee', 0, 1, 0.01, share(0), 'Softness of the threshold\'s edge', { gate: ['bloom'] }), 'Bloom Knee'),
+    // Levels of light, 1 the light of white before the film's knee (F35). Ends: 0, nature's: a lens scatters all
+    // the light, a convolution of it; 4, past the light Highlight Knee's default shows within half an 8-bit step
+    // of white (3.3): a threshold above it takes only light the frame shows as flat white
+    bloomThreshold: curved(spoken(spec('Threshold', 0, 4, 0.01, plain(2), 'Light the glow starts at; 1 = white', { gate: ['bloom'] }), 'Bloom Threshold'), 2),
+    // Ends: 0, its own range: a hard cut; 4, Threshold's range: an edge as wide as every threshold
+    bloomKnee: curved(spoken(spec('Knee', 0, 4, 0.01, plain(2), 'Softness of the threshold\'s edge, in light', { gate: ['bloom'] }), 'Bloom Knee'), 2),
     // Ends: 0, where the picture stops: the halo is one halving at the least, which every reach under 4 device
     // pixels draws (0.0019 of a 4K frame's height); 0.5, where the picture stops: from 2^9 device pixels, 0.47
     // of a 1080p frame's height, the halo has all eight halvings (BLOOM_LEVELS, where the smallest level is a
@@ -1911,10 +1915,10 @@ export const SIMULATION_SETTING_SPECS = {
     bloomTail: spoken(spec('Tail', 0, 3, 0.01, plain(2), 'Light of the wide halo; lower: tighter', { gate: ['bloom'] }), 'Bloom Tail')
   }),
   ...within('grade', {
-    // Ends: -10 and 10, where the picture stops: from 9.92 stops down the brightest light the frame holds (full
-    // white, 1.9 before the knee) is under half an 8-bit step, and from 9.92 up the faintest light it shows at
-    // 0 is full white
-    gradeExposure: curved(spoken(spec('Exposure', -10, 10, 0.05, stops, 'Whole frame\'s light, in stops; 0 = as is'), 'Grade Exposure'), 2),
+    // A stop doubles the light (F35). Ends: -21.5 and 21.5, where the picture stops: from 21.47 stops down the
+    // light Highlight Knee's default shows within half an 8-bit step of white (3.32) is under half an 8-bit step
+    // (1.1e-6 of white's light), and from 21.47 up the faintest light it shows at 0 is full white
+    gradeExposure: curved(spoken(spec('Exposure', -21.5, 21.5, 0.05, stops, 'Whole frame\'s light, in stops; 0 = as is'), 'Grade Exposure'), 2),
     // Ends: 0.01, precision: the step above a power of none, which leaves black undefined (pow(0, 0)): every
     // light but black flattened to the pivot; 7.97, where the picture stops: 15.93 moves the frame 20% as much
     // as the default to 2 does
@@ -1927,9 +1931,9 @@ export const SIMULATION_SETTING_SPECS = {
     // hotter a black body's white moves under 4% of the slider's span (CIE x 0.252 against 0.240 at infinite
     // heat and 0.561 at 1 700)
     gradeTemperature: curved(spoken(spec('Temperature', 1700, 25000, 50, kelvin(0), 'White as a body this hot; lower: warmer'), 'Grade Temperature'), 2),
-    // Ends: 0.01, precision: the step above none, since the light is divided by it; 1, its own range: full
-    // white
-    gradePivot: spoken(spec('Contrast Pivot', 0.01, 1, 0.01, share(0), 'Level that Contrast leaves in place'), 'Grade Contrast Pivot')
+    // A level of light, 1 white's (F35). Ends: 0.001, precision: the step above none, since the light is divided
+    // by it; 1, its own range: full white
+    gradePivot: curved(spoken(spec('Contrast Pivot', 0.001, 1, 0.001, share(1), 'Light that Contrast leaves in place'), 'Grade Contrast Pivot'), 2)
   }),
   ...within('film', {
     // Ends: 0, none; 2 400, the frame's reach: past the corner of a 4K screen (2 203 px from its middle) a

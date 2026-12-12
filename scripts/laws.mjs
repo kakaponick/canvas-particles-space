@@ -125,8 +125,9 @@ import world from './laws/world.mjs'
 import waves from './laws/waves.mjs'
 import flows from './laws/flows.mjs'
 import echo from './laws/echo.mjs'
+import finish from './laws/finish.mjs'
 
-const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, sheetLight, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends, world, waves, flows, echo]
+const SUBJECTS = [stars, pair, ringing, merger, rays, kerr, lightFront, measure, sheetMeasure, sheetMatter, sheetLight, mirrors, bodies, heat, field, birth, flight, blast, jets, kerrMatter, light, ends, world, waves, flows, echo, finish]
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -135,7 +136,7 @@ const MODULES = [
   'webgl_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_birth', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
-  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose'
+  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

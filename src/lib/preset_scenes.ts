@@ -113,7 +113,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       starsBrightness: 0.35,
       cameraYaw: 0,
       cameraPitch: 12,
-      gradeExposure: 1
+      gradeExposure: 2.2
     }
   },
   // Three stars on long ellipses whose passes lie inside the tidal radius: each is torn into a fifth of the
@@ -199,7 +199,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       flowTrace: 1,
       flowTraceHeat: 0.25,
       bloom: 2,
-      bloomThreshold: 0.5
+      bloomThreshold: 0.22
     }
   },
   // A spiral galaxy as knobs/flows.md builds one: an old disc at a flat rotation curve, young stars born
@@ -260,7 +260,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       flowCBell: 1,
       flowCColor: '#ffd9a0',
       bloom: 2,
-      bloomThreshold: 0.55
+      bloomThreshold: 0.27
     }
   },
 
@@ -311,8 +311,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       ringGlow: 1.2,
       ringWidth: 0.02,
       ringDoppler: 0.6,
-      bloom: 3,
-      bloomThreshold: 0.5
+      bloom: 1.5,
+      bloomThreshold: 0.22
     }
   },
   // A train of five flashes from far to the left, stopped as it passes the hole, seen from straight above:
@@ -412,7 +412,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       dragRingArc: 0.45,
       dragRingHead: 8,
       bloom: 2,
-      bloomThreshold: 0.55,
+      bloomThreshold: 0.27,
       bloomReach: 0.05
     }
   },
@@ -604,7 +604,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       fieldLineCount: 6,
       fieldLineLength: 16,
       bloom: 2.5,
-      bloomThreshold: 0.4
+      bloomThreshold: 0.13
     }
   },
   // The scene's planet as films/earth frames it, a little smaller: the Blue Marble on a ball seven tenths

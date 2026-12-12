@@ -76,7 +76,7 @@ Reads: the gamma, `SCREEN_GAMMA` (`shift_light.ts`), and the camera's exposure a
 Changes with it:
 
 - A new light the composite draws is light when it is added: its look made light by `screenLight`, its shift by `shiftLight`; nothing is added in the screen's numbers before the gamma.
-- The film (`FILM_MAIN`: the vignette, the grain, the knee, the letterbox) and the finish's grade act on the screen's numbers after the gamma.
+- The film (`FILM_MAIN`: the vignette, the grain, the knee, the letterbox) acts on the screen's numbers after the gamma; while the frame is bloomed or graded, the knee waits for the finish, which blooms and grades the light first (docs/scene/finish.md, "The finish works in light").
 
 Checked: `pnpm test`, the law "What the composite draws adds in light" (`scripts/laws/light.mjs`): the composite's whole `main`, run for one pixel in doubles and as a card rounds it, shows a ring's line over the particles' light at three lights and three ring brightnesses as the sum of the two lights within 1e-5, and each alone as its screen's numbers give it.
 

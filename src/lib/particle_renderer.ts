@@ -23,6 +23,7 @@ import {
   gridFragmentShaderSource,
   latticeVertexShaderSource,
   flowVertexShaderSource,
+  bloomBrightFragmentShaderSource,
   bloomDownFragmentShaderSource,
   bloomUpFragmentShaderSource,
   finishFragmentShaderSource,
@@ -88,6 +89,9 @@ const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.s
 // so the levels past the second cost the frame almost nothing; eight is where the smallest is a few pixels
 // high at the pixel budget (PIXEL_BUDGET), and Bloom Reach's top, half the frame's height, needs no more
 const BLOOM_LEVELS = 8
+// The knee's level while the finish takes the knee in the composite's stead (F35): the largest half float, the
+// most the finished frame's texture holds, so the composite's softKnee leaves every number it writes there as it is
+const UNKNEED = 65504
 // The widest a stroke is drawn into the traced disc's map, texels for each CSS pixel of a flow's Size
 const DISC_STROKE_MOST = 4
 // Samples the traced disc's map is read with along the way it is squeezed
@@ -788,7 +792,7 @@ export interface FrameInput extends FieldInput {
 // grade either, draws the frame straight to the screen, with no pass and no texture more
 export interface BloomSettings {
   strength: number
-  // Where the light the halo takes begins, and the half width of the soft edge round it, on the frame's 0-1
+  // Where the light the halo takes begins, and the half width of the soft edge round it, levels of light (1 white)
   threshold: number
   knee: number
   // The radius of the widest halo, a share of the frame's height
@@ -949,6 +953,7 @@ export interface RendererPrograms {
   grid: ProgramBuild | null
   lattice: ProgramBuild | null
   flow: ProgramBuild | null
+  bloomBright: ProgramBuild | null
   bloomDown: ProgramBuild | null
   bloomUp: ProgramBuild | null
   finish: ProgramBuild | null
@@ -989,6 +994,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
       a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
       a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
     }),
+    bloomBright: startProgram(gl, compositeVertexShaderSource, bloomBrightFragmentShaderSource, position),
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
@@ -1002,7 +1008,7 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (!parallel) return true
   // The composite first: it is by far the longest to compile, and the others are done before it
-  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomDown, programs.bloomUp, programs.finish]
+  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish]
   for (const build of builds) {
     if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
   }
@@ -1024,13 +1030,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const gridProgram = finishProgram(gl, built.grid)
   const latticeProgram = finishProgram(gl, built.lattice)
   const flowProgram = finishProgram(gl, built.flow)
+  const bloomBrightProgram = finishProgram(gl, built.bloomBright)
   const bloomDownProgram = finishProgram(gl, built.bloomDown)
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomDownProgram, bloomUpProgram, lastProgram]
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram]
 
   if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram ||
-    !bloomDownProgram || !bloomUpProgram || !lastProgram) {
+    !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
     }
@@ -1129,9 +1136,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, flowProgram, RIDE_ROWS),
     ...rowUniforms(gl, flowProgram, SIDE_ROWS)
   }
-  const bloomDownUniforms = { ...getUniforms(gl, bloomDownProgram, ['source', 'texel', 'target'] as const), ...rowUniforms(gl, bloomDownProgram, BLOOM_ROWS) }
+  const bloomBrightUniforms = { ...getUniforms(gl, bloomBrightProgram, ['texel', 'target'] as const), ...rowUniforms(gl, bloomBrightProgram, BLOOM_ROWS) }
+  const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['texel', 'target'] as const)
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
   const lastUniforms = { ...getUniforms(gl, lastProgram, ['resolution', 'texel', 'letterbox', 'gain', 'lift'] as const), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
+  gl.useProgram(bloomBrightProgram)
+  gl.uniform1i(gl.getUniformLocation(bloomBrightProgram, 'u_source'), TEXTURE_UNITS.frame)
+  gl.useProgram(bloomDownProgram)
+  gl.uniform1i(gl.getUniformLocation(bloomDownProgram, 'u_source'), TEXTURE_UNITS.bloom)
   gl.useProgram(bloomUpProgram)
   gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), TEXTURE_UNITS.bloom)
   gl.useProgram(lastProgram)
@@ -2386,7 +2398,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.viewport(0, 0, width, height)
   }
 
-  function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number]) {
+  // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
+  function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number], kneed: boolean) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
@@ -2486,9 +2499,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.filmGrain, settings.filmGrain)
     setUniform1f(gl, u.letterbox, settings.letterbox * ratio)
     put2(gl, u.vignetteSpan, 'from', settings.vignetteStart, 'to', Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
-    // The knee and the room above it, which the roll-off fills
+    // The knee and the room above it, which the roll-off fills; none, for a frame the finish knees
     const knee = Math.min(settings.filmKnee, 0.999)
-    put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
+    if (kneed) put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
+    else put3(gl, u.knee, 'level', UNKNEED, 'room', 0, 'rate', 0)
     setUniform1f(gl, u.time, settings.time)
     setUniform2f(gl, u.hole, settings.holeX * ratio, settings.holeY * ratio)
     setUniform1f(gl, u.horizon, settings.horizon * ratio)
@@ -3147,7 +3161,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (!finishSized) sizeFinish()
       gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
     }
-    composite(frame.composite, frame.title, frame.background)
+    composite(frame.composite, frame.title, frame.background, !finished)
     if (frame.grid.brightness > 0) drawGrid(frame.grid, frame.composite, sheetFront(frame), false)
     const photonsShown = frame.photons.brightness > 0 && frame.photons.count > 0 && frame.grid.throat > 0
     const beamsShown = frame.beams.brightness > 0 && frame.grid.throat > 0
@@ -3246,22 +3260,22 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       weight *= tail
     }
     // Every pass but the way back up covers its target whole
+    // The first level through the bright pass, from the frame; each after it halved from the one before
     gl.disable(gl.BLEND)
-    gl.useProgram(bloomDownProgram)
-    const down = bloomDownUniforms
+    gl.useProgram(bloomBrightProgram)
+    let down: { texel: CachedUniform, target: CachedUniform } = bloomBrightUniforms
     const knee = Math.max(settings.knee, 0)
-    put4(gl, down.bright, 'threshold', settings.threshold, 'knee', knee, 'quarter', 1 / (4 * knee + 0.00001), 'first', 1)
-    setSamplerUnit(down.source, TEXTURE_UNITS.frame)
+    put3(gl, bloomBrightUniforms.bright, 'threshold', settings.threshold, 'knee', knee, 'quarter', 1 / (4 * knee + 0.00001))
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.bloom)
     let sourceWidth = width
     let sourceHeight = height
     for (let level = 0; level < count; level++) {
       const target = bloomLevels[level]
-      if (level > 0) {
-        setSamplerUnit(down.source, TEXTURE_UNITS.bloom)
-        put4(gl, down.bright, 'threshold', settings.threshold, 'knee', knee, 'quarter', 1 / (4 * knee + 0.00001), 'first', 0)
-        gl.bindTexture(gl.TEXTURE_2D, bloomLevels[level - 1].texture)
+      if (level === 1) {
+        gl.useProgram(bloomDownProgram)
+        down = bloomDownUniforms
       }
+      if (level > 0) gl.bindTexture(gl.TEXTURE_2D, bloomLevels[level - 1].texture)
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
       gl.viewport(0, 0, target.width, target.height)
       setUniform2f(gl, down.texel, 1 / sourceWidth, 1 / sourceHeight)
@@ -3293,8 +3307,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The finish pass (finishFragmentShaderSource): the finished frame onto the screen, with the bloom's halo
   // at `halo` of its first level (0 with no bloom, and that level is not read), graded while the grade is
-  // on, and dithered as it is cut to 8 bits. The knee is the composite pass's own, which the grade undoes
-  // and does again
+  // on, kneed and dithered as it is cut to 8 bits. Bloom Color is a colour of the screen's numbers, its light
+  // to the gamma
   function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings) {
     const first = bloomLevels[0]
     gl.disable(gl.BLEND)
@@ -3305,29 +3319,22 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform2f(gl, u.resolution, width, height)
     setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
     put4(gl, u.tint,
-      'halo.r', halo.color.r * haloScale,
-      'halo.g', halo.color.g * haloScale,
-      'halo.b', halo.color.b * haloScale,
+      'halo.r', halo.color.r ** SCREEN_GAMMA * haloScale,
+      'halo.g', halo.color.g ** SCREEN_GAMMA * haloScale,
+      'halo.b', halo.color.b ** SCREEN_GAMMA * haloScale,
       'on', haloScale > 0 ? 1 : 0)
     setUniform1f(gl, u.letterbox, film.letterbox * ratio)
+    const knee = Math.min(film.filmKnee, 0.999)
+    put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
     if (grade.on) {
       put4(gl, u.grade, 'on', 1, 'contrast', grade.contrast, 'pivot', Math.max(grade.pivot, 0.001), 'saturation', grade.saturation)
       setUniform3f(gl, u.gain, grade.gain.r, grade.gain.g, grade.gain.b)
       setUniform3f(gl, u.lift, grade.lift.r, grade.lift.g, grade.lift.b)
-      const knee = Math.min(film.filmKnee, 0.999)
-      put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
     } else {
       put4(gl, u.grade, 'on', 0, 'contrast', 1, 'pivot', 1, 'saturation', 1)
     }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
-  }
-
-  // Points a sampler at a texture unit, skipping the call when it already is
-  function setSamplerUnit (uniform: CachedUniform, unit: number) {
-    if (uniform.x === unit) return
-    uniform.x = unit
-    gl.uniform1i(uniform.location, unit)
   }
 
   // The share of the main hole's distance the nearer hole stands at, which the sheet's pieces in front of

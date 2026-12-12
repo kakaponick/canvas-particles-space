@@ -80,11 +80,15 @@ and their cold compile, and what sets it.
 
 ## The finish: the bloom and the grade
 
-**Now.** RTX, Bloom 3, single runs (06.12.2026, a day whose composite read five times its usual): the bloom's levels
-685 µs, the finish pass 458. A frame that neither blooms nor is graded draws the composite's text unchanged.
+**Now.** RTX 3070, 1080p, five runs of each in turn against the build before F35 (12.12.2026, `bench.mjs passes
+--keep-base --runs 5`), medians and ranges in µs a frame. Bloom 3: the bloom's levels 86.5 (83.9 to 99.3) against
+84.7 (82.6 to 85.8), the finish 64.9 (64.5 to 66.5) against 64.6 (64.1 to 64.9), the frame 1.032 of it within its
+runs' spread (8.6% and 10.7%). A grade alone (`gradeSaturation` 0.5): the finish 43.5 (42.1 to 44.6) against 37.1
+(36.7 to 38.6), the gamma taken both ways, the frame 1.040 within its spread (566 to 630 against 586 to 710). A
+frame that neither blooms nor is graded takes no pass and draws the composite's text unchanged.
 
-**Open.** A series of five, and a grade alone (`--set '{"gradeSaturation":0.5}'`): the next change to the finish
-takes them first.
+- The bright pass reads four texels a pixel of its level, each made light once: the dual filter's sixteen, each made
+  light four times over, read the frame at 1.095 of the build before at Bloom 3 (855 against 781, ranges apart).
 
 ## The sheet, the photons and the lines
 
