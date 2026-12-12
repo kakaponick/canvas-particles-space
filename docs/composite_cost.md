@@ -88,6 +88,13 @@ out round a hole (`{"blast":3}`) 497.9 and 530.1 (541.1, 459.3); the Traced Disc
 light by its own power of the gamma (`screenLight`), and the gamma the particles' layer and the front's took is
 taken once for the whole.
 
+With each moving hole's own field boosted for the echo's light (E36, 12.12.2026, against `ebf34ac1`, `--rate 60`,
+Blast Clock 3, two runs each, alternated, master's in brackets): the pair of Size 0.7 that turns, the composite
+12 748 and 12 783 (7 431, 7 489), 1.71 of it, the sheet table 3 971 and 3 983 (1 854, 1 868), a frame's draws
+17 425 and 17 416 (10 063, 9 746); with spins 0.9 and 0.7, the composite 24 574 and 25 875 (16 938, 17 043), 1.48,
+the table 5 709 and 5 708 (3 642, 3 641), a frame 30 659 and 31 961 (21 087, 21 185). Taken as nature's law for
+moving holes, which runs only in a blast between them; F30 of docs/physics_plan.md reads each part's share and
+holds the shots and the ray's share that would light the rest (`e36-echo-boosted`, three times the frame).
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```

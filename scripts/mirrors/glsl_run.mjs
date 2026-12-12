@@ -33,6 +33,10 @@
 // power JavaScript's rounded to a float, where a card's own differ in the last digit, and its sine and cosine part from a card's by as much
 // as they part from nature's, by a different number. `node scripts/lab.mjs mirrors` runs the rows on
 // the card itself, which a change to a mirror's text or to this model owes (CLAUDE.md, "Checking a change").
+// Where a row's float gap comes from: cut its function from the shader's text with the intermediate you
+// suspect put in place of its result (`return vec4(q);`, a part's sum), and read it both ways at the row's
+// widest input: the part whose share of itself the card loses most is the one to write otherwise (E36 found
+// so a float's last digit of a unit vector times terms that cancel, and summed them as numbers first).
 // A built-in the model takes otherwise than the card is read off the card: a function of one line that calls
 // it, run through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6
 // to 1e6, the ends), its floats handed back as their bits, and the compiler's expansion fitted to them here

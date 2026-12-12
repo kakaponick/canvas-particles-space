@@ -32,7 +32,9 @@ export default function mirrors ({ law, waiting }, m) {
       t.below(`${what}, the widest gap of ${gaps.length} numbers (${widest.gives}: ${short(widest.values[0])} against ${short(widest.values[1])} at ${at})`, widest.gap, limit)
     }
     const pair = row.sides.map(side => `${side.function} of ${side.of.endsWith('.ts') ? side.of : `the ${side.of}'s text`}`).join(' and ')
-    law(`mirror ${row.name}: ${pair} say one thing, ${row.law}`, t => told(t, 'in doubles', {}, row.said ?? SAID))
+    const inDoubles = `mirror ${row.name}: ${pair} say one thing, ${row.law}`
+    if (row.waits && row.inDoubles) waiting(row.waits, inDoubles, t => told(t, 'in doubles', {}, row.said ?? SAID))
+    else law(inDoubles, t => told(t, 'in doubles', {}, row.said ?? SAID))
     const onCard = `mirror ${row.name}: a card under Direct3D keeps the two within ${short(row.tolerance)}`
     if (row.waits) waiting(row.waits, onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))
     else law(onCard, t => told(t, 'in floats with the card\'s arcsines', CARD, row.tolerance))

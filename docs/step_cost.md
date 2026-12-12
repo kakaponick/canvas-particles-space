@@ -13,8 +13,8 @@ twice these.
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 138.9 (126.1), 1.10 of it, within the defaults' scatter (7% to 33%, below) | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn; F21's row before it: 143.3, 148.9 and 117.3 (107.9, 120.0 and 147.3), 1.09 of it |
-| The defaults at 200 000, in flight | 466.2 (469.1), 0.99 of it | the same |
+| The defaults, 24 000 particles | 117.9 and 122.1 (122.8 and 163.5), within the card's scatter | E36, each moving hole's own field boosted, 12.12.2026, on `4f8b1246` against it, alternated: the pair's code in the text and run by none of them (161 temporaries at `179432b7`, master's 168) |
+| The defaults at 200 000, in flight | 445.7 and 467.8 (481.7 and 487.5) | the same |
 | A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | F21's shift along each image's ray, 11.12.2026, against `ebf34ac1` |
 | E22's passes in the text, run by no frame: the defaults; at 200 000 | 111.8, 113.4 and 112.7 (104.8, 113.0 and 112.4); 459.7, 471.5 and 469.5 (459.0, 467.5 and 470.1), 1.00 of it | E22's gate, 11.12.2026, against `d240c395`, before them, three runs each, alternated; as first landed, a division after `stepSpace` that Direct3D flattened, 1.04 and 1.07 (docs/render.md, "The step is its parts") |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |
@@ -27,10 +27,10 @@ twice these.
 | Spin 0.998 at Far Clock 0, 24 000, where E35's path is off | 469.6 (438.7), 1.07 of it; `lab.mjs hlsl`: the step 10 677 slots (10 620), its gates kept as branches, four more and none flattened | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn |
 | Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1 | 68.1 to 69.9 (58.9 to 60.3) | F12's room near the horizon and 96 pieces a frame, 10.12.2026 |
 | Companion Size 1 | 45 to 82 | 10.12.2026 |
-| A moving close pair (Companion Size 1, Distance 2.2) | 143.9 and 144.6 (146.1 and 145.4) | the pair's turn an arctangent worked out by arithmetic (`angleOf`), 11.12.2026, against `c6b6c2d8`, alternated |
-| A spinning close pair (Spin 0.9 and Own Spin 0.9) | 150.9 and 149.0 (254.9 and 288.4), 0.55 of it | the whirl between two holes ridden whole (E33), 11.12.2026, against `b52f2438`, alternated, after the past |
-| The moving close pair at 200 000 | 716.6 (713.2) | a piece bounded by its room, 11.12.2026, against `15b7585f`, after the past |
-| The spinning close pair at 200 000 | 1 099.9 and 1 121.4 (4 102.7 and 4 103.3), 0.27 of it | the same |
+| A moving close pair (Companion Size 1, Distance 2.2) | 157.0 and 161.9 (170.4 and 185.6) | E36, each moving hole's own field boosted, 12.12.2026, against `ebf34ac1`, alternated |
+| A spinning close pair (Spin 0.9 and Own Spin 0.9) | 165.5 and 174.2 (144.0 and 144.4), 1.15 to 1.21 of it | the same: the boosted field, each hole worked out in its own frame and boosted, its terms along n in closed form |
+| The moving close pair at 200 000 | 804.5 and 729.0 (639.1 and 662.6), 1.10 to 1.26 of it | the same |
+| The spinning close pair at 200 000 | 1 688.3 and 1 547.3 (1 090.1 and 1 101.5), 1.41 to 1.55 of it | the same |
 | The spinning close pair, stepped at 60 Hz frames | 571.0 and 574.5 (1 641.9 and 1 324.8), 0.39 of it; at 200 000, 3 831.5 and 3 851.1 (8 961.3 and 8 997.3), 0.43, a whole step by the page's clock 4.26 and 4.28 ms (8.86 and 8.91) | the same |
 
 A step waited for, by the page's clock: on RTX 2.2 to 3.6 ms at the defaults and 1.6 to 2.2 with a second hole
@@ -161,6 +161,11 @@ and a loop of a count it knows out again for each pass.
   count the compiler is not told: written out for each hole the step compiled at 1.41 to 1.43 of master's, in the
   loops at 1.24 to 1.28. Left as written: `pairSpunHeld` carries the space twice (its own Gamma and its rate), and
   the clock works each hole's Kerr terms out again.
+- **A loop's values kept for a second loop stay live.** E36's `pairBoosted` and `pairWhirled` kept twelve vectors a
+  hole from their first loop over the holes for their second: ANGLE's HLSL through `fxc /T vs_5_0 /O3` gave the
+  step 186 temporaries (`dcl_temps`) against master's 165, and the defaults, which run no pair, 1.10 to 1.18 of
+  their step. Each hole worked out again in the second loop: 157, and 158 with the closed form along n, the
+  defaults at master's.
 - **Ray Image's images** (F3) took 1.06 to 1.11 of the compile, their stretch off the solve's slopes (F23) 1.01 to
   1.03, within the rounds' scatter, and **a piece turning with the stream** (E23) 1.12 to 1.19, median 1.15:
   `streamKick` is written out at its three calls.

@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The defaults' step slowed by a pair's code they never run (2026-12-11)
+- Wanted / got: why E36 took the defaults' step from 129 to 141-152 us at 24 000 (and 477-510 to 624-648 at
+  200 000) while no default scene runs a pair. ANGLE's HLSL of both texts (`WEBGL_debug_shaders`, Chrome with
+  `--enable-privileged-webgl-extensions`), its link's placeholders filled, through `fxc /T vs_5_0 /O3`: the
+  change's step 186 temporaries (`dcl_temps`) against master's 165, from `pairBoosted` and `pairWhirled`
+  keeping twelve vectors a hole from their first loop for their second. Worked out again in the second loop,
+  158, and the defaults at master's microseconds. Two scratch scripts and a turn of Chrome each round.
+- Missing: `node scripts/step_hash.mjs --temps`, the step's temporaries and slots for this checkout's text and
+  another's, so a change's register pressure is read before a bench.
+- Where: docs/step_cost.md ("What sets it"), docs/render.md ("The step is its parts").
+
 ### A cold page's wait for a part it is set to (2026-12-11)
 - Wanted / got: how long a cold page waits for the traced disc set 10 s after its first frame, and whether its
   main thread is held meanwhile; no command loads a page in a fresh profile, sets a scene at a moment and

@@ -20,8 +20,10 @@
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
 //   step_pair.ts     pairPull, pairPace, pairAt, pairClosed, pairClock: the field of two holes, still or moving,
 //                    and where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
-//   step_pair_kerr.ts pairSpun, pairSpunPace, pairKerr: the same field where a hole spins, each hole's own Kerr's,
-//                    joined into step_pair.ts's text before pairClosed
+//   step_pair_kerr.ts pairKerr, pairSolve: each hole's own still field, Kerr's or Schwarzschild's,
+//                    joined into step_pair.ts's text before pairPull
+//   step_pair_boost.ts pairBoosted, pairBoostedPace, pairSpun, pairSpunPace: the field of two holes where one moves
+//                    or spins, each hole's own boosted to its velocity, joined after step_pair_kerr.ts's text
 //   step_pair_whirl.ts pairWhirled: the rate, in that field, of the speed a body keeps beside space's own, which the
 //                    loop moves it by where a hole spins, joined into step_pair.ts's text after it
 //   step_stream.ts   streamOf, streamKick, streamMove: Orbital Force's medium and the stream's turn a piece is

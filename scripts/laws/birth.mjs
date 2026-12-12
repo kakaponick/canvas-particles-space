@@ -2003,6 +2003,93 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
+  // The same bound round a pair whose holes move: the step's model over 60 frames of 1 500 particles against the
+  // moving holes' geodesic by RK4, the pair laid where it stands at each of 2 000 moments of the frame (pairAt)
+  waiting('E43', 'Near a hole of a pair that moves the step\'s pieces end where the metric\'s geodesic does: on the step\'s model over 60 frames of a pair\'s first 1 500 particles, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the geodesic of the moving holes, followed by RK4 from where the step started, puts it, round the close pair (Size 1, Distance 2.2), the same with both spinning at 0.9, and Size 0.7', [
+    { companionSize: 1, companionDistance: 2.2 },
+    { companionSize: 1, companionDistance: 2.2, blackHoleSpin: 0.9, companionOwnSpin: 0.9 },
+    { companionSize: 0.7 }
+  ], (t, settings) => {
+    const count = 1500
+    const PARTS = 1000
+    const P = m.pair_metric
+    const { scene, input } = sceneOf(m, { ...settings, numParticles: count })
+    scene.advance(0, input, false)
+    let frame = scene.frame
+    const records = new Float64Array(count * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < count; i++, o += RECORD) {
+      bornSpeed(frame.step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    const alive = new Uint8Array(count).fill(1)
+    const stateOf = (rec, o) => [rec[o], rec[o + 1], rec[o + 2], rec[o + 4], rec[o + 5], rec[o + 6]]
+    const away = (y, p) => Math.hypot(y[0] - p[0], y[1] - p[1], y[2] - p[2])
+    const out = new Float64Array(4)
+    let worst = 0
+    let ends = 0
+    for (let s = 0; s < 60; s++) {
+      scene.advance(1 / 60, input)
+      frame = scene.frame
+      const step = frame.step
+      const unit = step.holeDepth / step.focal
+      const light = fieldLight(step) * unit
+      const edge = edgePull(step)
+      const radius = step.holeRadius * unit
+      const shadows = [radius * step.holeMass, step.companionRadius * unit]
+      const sizes = shadows.map(S => 2 * edge * unit * (radius / S) * S * S / (light * light))
+      const spins = [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
+      const horizons = sizes.map((size, k) => size * m.units.horizonRadius(Math.hypot(...spins[k])))
+      const floors = [step.captureRadius, step.companionCapture].map((capture, k) => Math.max(capture * unit, m.units.PAIR_FLOOR * horizons[k]))
+      const hole = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
+      const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
+      const speeds = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
+      // The pair's row at each moment the RK4 asks, from the frame's start (before 1) to its end (before 0)
+      const rows = []
+      const places = []
+      for (let k = 0; k <= 2 * PARTS; k++) {
+        const placed = P.pairAt(hole, second, speeds[0], speeds[1], shadows, 1, 1 - k / (2 * PARTS))
+        rows.push(P.pairRow({ ...placed, sizes, floors, spins }, light))
+        places.push([placed.first, placed.second])
+      }
+      const rate = (y, k) => {
+        P.pairMotion(rows[k], y, out)
+        return [y[3] * out[3], y[4] * out[3], y[5] * out[3], out[0] * out[3], out[1] * out[3], out[2] * out[3]]
+      }
+      // The geodesic from y over the frame, or null where it nears a horizon within a fiftieth of it
+      const geodesic = y => {
+        const h = 1 / PARTS
+        for (let i = 0; i < PARTS; i++) {
+          const k1 = rate(y, 2 * i)
+          const k2 = rate(y.map((v, j) => v + 0.5 * h * k1[j]), 2 * i + 1)
+          const k3 = rate(y.map((v, j) => v + 0.5 * h * k2[j]), 2 * i + 1)
+          const k4 = rate(y.map((v, j) => v + h * k3[j]), 2 * i + 2)
+          y = y.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]))
+          const [p1, p2] = places[2 * i + 2]
+          if (Math.min(away(y, p1) - horizons[0], away(y, p2) - horizons[1]) < 0.02 * Math.min(...horizons)) return null
+        }
+        return y
+      }
+      const [e1, e2] = places[2 * PARTS]
+      const before = records.slice()
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+      model.run(records, count, 1, 1, s, { born: i => { alive[i] = 0 } })
+      for (let i = 0, o = 0; i < count; i++, o += RECORD) {
+        const y = stateOf(records, o)
+        if (!alive[i]) { alive[i] = 1; continue }
+        const near = Math.min(away(y, e1) / horizons[0], away(y, e2) / horizons[1])
+        if (near > 3 || near < m.units.PAIR_FLOOR) continue
+        const start = stateOf(before, o)
+        if (Math.min(away(start, places[0][0]) / horizons[0], away(start, places[0][1]) / horizons[1]) < m.units.PAIR_FLOOR) continue
+        const exact = geodesic(start)
+        if (!exact) continue
+        ends++
+        worst = Math.max(worst, Math.hypot(y[0] - exact[0], y[1] - exact[1], y[2] - exact[2]) / Math.min(away(exact, e1) - horizons[0], away(exact, e2) - horizons[1]))
+      }
+    }
+    t.above(`${JSON.stringify(settings)}: the steps that ended within 3 horizon radii of a hole`, ends, 100)
+    t.below('the farthest a step ended from the moving holes\' geodesic, as a share of its room', worst, 0.25)
+  })
   // On the step's model over 40 steps of a still close pair's first particles at `settings`: how many steps took
   // their last piece past its bound at the step's own pieces; the farthest a step ending within 3 horizon radii of
   // a hole ended from the geodesic followed by RK4 from its start (pairMotion, the far camera's time in 1 000

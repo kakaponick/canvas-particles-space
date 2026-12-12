@@ -187,7 +187,7 @@ export default function measure ({ law }, m) {
     t.is('with no hole', measured(stepOf({ shadow: 0 }), recordsOf(kept)).field.fastest, null)
   })
 
-  // Round a moving pair the step wrote speeds past a float's range (11.12.2026, E36 of docs/physics_plan.md):
+  // Round a moving pair the step wrote speeds past a float's range (11.12.2026, until E36 laid each hole's field boosted):
   // the fastest read NaN or Infinity, which crosses JSON as null and read as no hole in scripts/measure.mjs, and
   // such a record counted as nearer the hole than any bin
   law('A record whose place or speed is no number is counted apart, and the fastest, the distances, the momentum and the flight read the others alone', t => {

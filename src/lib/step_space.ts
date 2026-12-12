@@ -287,9 +287,9 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
       swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
-      // Where a hole of the pair spins, the pair's field where the round stands and the rate of w in it: the speed
+      // Where a hole of the pair spins or moves, the pair's field where the round stands and the rate of w in it: the speed
       // kept is made w as it comes into both holes' reach, and its own speed again as it leaves
-      bool whirled = paired && pairSpins(pair);
+      bool whirled = paired && pairWhirls(pair);
       if (whirled || beside) {
         vec3 pull = pairWhirl(at, kept, whirled && inertial && !beside, shut, flow, force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0,
           carry, lapse, turnHere, hx, hy, hz);

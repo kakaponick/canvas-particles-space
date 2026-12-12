@@ -62,7 +62,7 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
         // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
         else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = paired ? mix(1.0, pairClock(there, moving,
-          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light), s_farClock) :
+          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_farClock) :
           clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         float pace = clock.x / clock.y;
         if (k == 0) {

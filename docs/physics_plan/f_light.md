@@ -147,7 +147,7 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
   at spins 0.5 and 0.9, seen edge on, against Kerr's null geodesics followed directly (`kerrSky` in
   `scripts/laws/direct.mjs`), within 1%; the step's microseconds before and after in `docs/step_cost.md`.
 
-### F30. A spinning pair's echo costs the composite what a turning pair's did
+### F30. A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did
 
 Sources: F27 and its table (12.12.2026: `pair_clock.ts`, `clockTable`; `blast_echo_moving.ts`, the march and the
 leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A composite variant's cold compile".
@@ -167,6 +167,55 @@ leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A compo
 - **Done when.** Round the pair at Spin 0.9 with the second hole at Spin 0.7 the frame's draws read under 16.7 ms
   (`bench.mjs passes --rate 60`, a Blast Clock held), every law and mirror holding; the leg's growth explained or
   undone.
+- **Now, the boosted light (E36, 12.12.2026, the branch `e36-echo-boosted`, `19ea8cde`).** E36 moves the echo's light by each moving hole's own field boosted, nature's law for holes that move,
+  and it costs a blast between moving holes half again its frame and more. `bench.mjs passes --rate 60`, Blast
+  Clock 3, against `ebf34ac1`'s still fields, two runs each, alternated, us:
+
+  | Pass | Size 0.7 turning, master | landed | Spins 0.9 and 0.7, master | landed |
+  |---|---|---|---|---|
+  | composite | 7 431, 7 489 | 12 748, 12 783 (1.71) | 16 938, 17 043 | 24 574, 25 875 (1.48) |
+  | echo sheet table | 1 854, 1 868 | 3 971, 3 983 (2.13) | 3 642, 3 641 | 5 709, 5 708 (1.57) |
+  | a frame's draws | 10 063, 9 746 | 17 425, 17 416 (1.75) | 21 087, 21 185 | 30 659, 31 961 (1.48) |
+
+  With the two parts `e36-echo-boosted` holds as well, 32 shots a texel (24 landed) and the camera's ray at half
+  the still pair's share with twice the steps (`MOVING_RAY_CARD`), the composite read 24 489 and 24 898 (3.3 of
+  master's), the table 4 802 and 4 815 (2.6), a frame 30 374 and 31 286; with both spins 48 447 and 46 850 (2.7),
+  6 812 and 6 791 (1.9), 55 641 and 54 020. What each of the three parts costs is not known.
+- **What E36 left on `e36-echo-boosted` bought.** At 24 shots 2 106 of the close spinning pair's 32 768 texels are dark by a shadow
+  (F31), 369 of them lit at 32. At the still pair's share the camera's ray round two equal holes seen edge on lands
+  2% to 7% off its grain at 10 of 106 grains, and one ray a hole turns round 106%; at half of it every grain
+  within 0.009 (the bar 0.02), and the spinning pair's within 0.0032. The mirror row `echoMovingGrain, round a
+  turning pair` waits for this package, in doubles too.
+- **Target, the boosted light.** The same way: each part read off the composite's and the table's assembly first,
+  `node scripts/lab.mjs hlsl <before> <after>` (fxc, no turn of the card; temporaries, slots, branches flattened)
+  against master's text and `e36-echo-boosted`'s, then one bench a part: `pairBoosted` for
+  light against the still pull, the shots, the camera ray's share. Then a march whose step follows how fast the
+  boosted field turns a ray, and a table whose search lands by a shadow (F31), at master's frame or as near it
+  as the law allows.
+- **Done when, the boosted light.** `echoMovingGrain, round a turning pair` holds and leaves its wait; the bench above at master's
+  frame or the cost each part keeps named, in `docs/composite_cost.md`.
+
+### F31. A blast's light reaches a place by a shadow's edge
+
+Sources: E36 (11.12.2026, `blast_echo_moving.ts`: `movingLeg` and the sheet table's `echoMovingLeg`,
+`ECHO_MOVING_SHOTS`).
+
+- **Now.** A texel of the moving echo's sheet table is aimed with 24 shots at most. Where its light grazes a hole,
+  by the edge of the shadow the hole casts from the blast, the search runs out of them before it lands: round a
+  close pair of spins 0.9 and 0.7 (Size 1, 5.7 r_s apart) 2 106 of 32 768 texels were dark at 24 shots, 369 of
+  them lit at 32, 698 at 48 and 975 at 96, each within 6.4e-4 of the fine light, so a band of the sheet beside
+  each shadow stays unlit where light reaches it. The search re-aims round the hole's direction once a bracket
+  shot lands near the place, and its first guess there falls on the hole's capture side; started instead from
+  the bracket's own shot, in either frame, it lit some 950 texels more but one in six by a later image, up to
+  37% late. The mirror row `echoMovingLeg, round a close spinning pair` waits for this package: its place (5, 3,
+  1) r_s is dark at 24 shots and 32 and lit at 48.
+- **Law.** A place is lit at the least of its images' times wherever light reaches it, as F26's law.
+- **Target.** A search whose step near the critical ray is bounded by how fast the landing turns with the launch
+  (the landing's angle goes as the log of the launch's distance from the critical one), or a bracket kept on the
+  hole's side through the re-aim, so a texel by the edge lands in shots of the order of one in open sky.
+- **Done when.** A law over the sheet table of the close spinning pair: every texel the fine light reaches is
+  lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` holds and
+  joins the turning pairs' row; the sheet table's time against master is in the commit.
 
 ### F32. What the composite draws with no shift of its own comes in bluer by the camera's climb
 

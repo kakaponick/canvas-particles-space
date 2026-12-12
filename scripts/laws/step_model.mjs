@@ -173,6 +173,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // `midPair` is the pair at a piece's middle, for its clock
   const holeSpeeds = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
   const pairMoves = holes.length === 2
+  // Whether a hole of the pair moves: then, as where one spins, the speed a body keeps is counted beside space's
+  // own (pairWhirls of step_pair.ts, E36)
+  const pairStirs = pairMoves && holeSpeeds.some(speed => speed.some(c => c !== 0))
   const midPair = { ...pair, first: [0, 0, 0], second: [0, 0, 0] }
   // Where the pair stands a time before a frame's end, and its row, are the same whichever particle or round
   // asks: a piece's start and its clock's first round ask at one moment, its two later rounds at another, and
@@ -844,7 +847,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       byHole[0] = false
       byHole[1] = false
       const paired = exactPair && !orbiting && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
-      const whirled = paired && spunPair
+      const whirled = paired && (spunPair || pairStirs)
       rode.fill(0)
       for (let k = 0; hasHole && k < holes.length; k++) {
         const ox = x - holes[k].at[0]

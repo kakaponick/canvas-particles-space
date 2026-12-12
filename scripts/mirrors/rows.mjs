@@ -12,6 +12,7 @@
 //   tolerance  how far apart the sides may be on a card, in the measure below, with what sets it
 //   said       how far apart in doubles, for a row whose GLSL side reads a table (below); SAID otherwise
 //   waits      the package of docs/physics_plan.md that repairs a row a card does not hold today
+//   inDoubles  true where the two sides part in doubles too, so the row's law in doubles waits for it as well
 //
 // A GLSL side names a function, never a line: it is cut out of the text the driver is given (shaderTexts)
 // with all it reads (cut.mjs), its inputs floats of the row's names. `run` is the GLSL that calls it and
@@ -1184,9 +1185,17 @@ export function mirrorRows (m) {
       // The phase and the plane's turn over 90 r_s / c in a card's floats
       tolerance: 1e-4
     },
-    {
-      name: 'echoMovingLeg, round a turning pair',
-      law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the same light followed in steps ten times finer and aimed to a thousand millionth of a radian',
+    // Each row by its pairs: those it holds, and a pair the engine does not hold yet, waiting for its package, in
+    // doubles too. The close spinning pair's light by a shadow's edge, where 32 shots run out before they land,
+    // waits for F31; the closing pair that precesses, whose clock gives each hole more than light's speed in its
+    // last moments before the two meet, for E42; the grains of the turning pairs, whose rays the boosted field
+    // bends past what the camera's ray steps by and whose table is dark by a shadow at 24 shots, for F30
+    ...[
+      { pairs: [0, 1, 3, 4], round: 'a turning pair' },
+      { pairs: [2], round: 'a close spinning pair', waits: 'F31' }
+    ].map(({ pairs, round, waits }) => ({
+      name: `echoMovingLeg, round ${round}`,
+      law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the same light followed in steps forty times finer and aimed to a thousand millionth of a radian',
       sides: [
         glsl('echo sheet table', 'echoMovingLeg', {
           run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
@@ -1198,7 +1207,7 @@ export function mirrorRows (m) {
       // The pairs of echoMovingGrain below; places beside the pair, behind each hole as the light meets it,
       // where the first light comes round the hole, off the orbit's plane and far off. The rate and the floors
       // are the pair's own, handed as the frame hands them
-      inputs: MOVING_PAIRS.flatMap(pair => [[30, -4, 2], [72.9, 24.1, 18.1], [5, 3, 1], [-20.9, 3.3, 2.5], [10, 10, 10], [400, 60, -40], [0, 3, 40]]
+      inputs: pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [[30, -4, 2], [72.9, 24.1, 18.1], [5, 3, 1], [-20.9, 3.3, 2.5], [10, 10, 10], [400, 60, -40], [0, 3, 40]]
         .map(([tx, ty, tz]) => ({
           ...pair, tx, ty, tz, rate: movingRate(pair), floor1: lightFloor(1, pair.c1x, pair.c1y, pair.c1z), floor2: lightFloor(pair.size, pair.c2x, pair.c2y, pair.c2z)
         })))
@@ -1206,10 +1215,14 @@ export function mirrorRows (m) {
       // The light-time to 2% (F13's bar) on a card; in doubles its shots, aimed to 0.2% of the distance and
       // carried along the ray, hold within 1% of the fine light, the most beside a photon sphere
       said: 0.01,
-      tolerance: 0.02
-    },
-    {
-      name: 'echoMovingGrain, round a turning pair',
+      tolerance: 0.02,
+      ...(waits ? { waits, inDoubles: true } : {})
+    })),
+    ...[
+      { pairs: [0, 1, 2, 3], round: 'a turning pair', waits: 'F30' },
+      { pairs: [4], round: 'a closing pair that precesses', waits: 'E42' }
+    ].map(({ pairs, round, waits }) => ({
+      name: `echoMovingGrain, round ${round}`,
       law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',
       sides: [
         glsl('composite with the moving echo', 'echoMovingGrain', {
@@ -1225,14 +1238,15 @@ export function mirrorRows (m) {
       // Each pair's blast 75 r_s from the camera, 25 r_s / c old, the pair seen face on and edge on; the sheet
       // 13 r_s behind the blast, at it and 13 in front; pixels beside each hole, between the two, off the
       // pair's line and toward the frame's edge, in gaps from the blast across its plane
-      inputs: MOVING_PAIRS.flatMap(pair => [0, 1].flatMap(edge => [-13, 0, 13].flatMap(depth =>
+      inputs: pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [0, 1].flatMap(edge => [-13, 0, 13].flatMap(depth =>
         [[-1.4, 0.3], [-0.6, 0.9], [0.2, 0.5], [0.9, -0.4], [1.6, 0.2], [0.3, -2.5]]
           .map(([ex, ey]) => ({ ...pair, far: 75, edge, since: 25, depth, lookX: ex * pair.gap, lookY: ey * pair.gap, lookZ: 75 })))))
         .filter(input => movingGrainSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) !== null),
       // Places in r_s and tau to 2% (F13's bar) on a card
       said: 0.02,
-      tolerance: 0.02
-    },
+      tolerance: 0.02,
+      ...(waits ? { waits, inDoubles: true } : {})
+    })),
     ...[
       // Light's own pull and clock on the card against the step's own text in light's limit: asked at LIMIT v
       // (ECHO_LIGHT_LIMIT, where the body's c^2 is lost in a float's last digit) and taken over LIMIT squared,
@@ -1242,8 +1256,8 @@ export function mirrorRows (m) {
         of: 'pairPull',
         law: 'light\'s acceleration by its affine parameter and its clock, dt / dl, between two holes that move: the geodesic of their metric in light\'s limit, one function written for light against the step\'s pull and pace asked far past light\'s speed',
         light: 'vec3 pull; float clock = lightPull(at, go, p1, p2, v1, v2, w1, w2, j1, j2, sizes, pull);',
-        step: limit => `vec3 pull = pairPull(at, ${limit} * go, p1, p2, v1, v2, w1, w2, j1, j2, sizes, 1.0) / (${limit} * ${limit}); ` +
-          `float clock = 1.0 / (${limit} * pairPace(at, ${limit} * go, p1, p2, v1, v2, w1, w2, sizes, 1.0));`,
+        step: limit => `vec3 pull = pairPull(at, ${limit} * go, p1, p2, v1, v2, w1, w2, j1, j2, sizes, 1.0, 2) / (${limit} * ${limit}); ` +
+          `float clock = 1.0 / (${limit} * pairPace(at, ${limit} * go, p1, p2, v1, v2, w1, w2, sizes, 1.0, 2));`,
         spins: [[0, 0, 0, 0, 0, 0]]
       },
       {
@@ -1471,24 +1485,25 @@ export function mirrorRows (m) {
     },
     {
       name: 'pairPull',
-      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric, still or moving: each hole\'s Schwarzschild space laid together, the product of their lapses with Einstein, Infeld and Hoffmann\'s interaction and the gauge\'s term, and what the holes\' motion adds at first post-Newtonian order, the shift among it',
+      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric, still or moving: each hole\'s Schwarzschild space laid together, the product of their lapses with Einstein, Infeld and Hoffmann\'s interaction and the gauge\'s term, and each moving hole\'s own field Lorentz-boosted to its velocity',
       sides: [
         glsl('step', 'pairPull', {
-          run: PAIR_RUN + ' vec3 a = pairPull(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, j1, j2, vec4(s1, s2, f1, f2), light);',
+          run: PAIR_RUN + ' vec3 a = pairPull(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, j1, j2, vec4(s1, s2, f1, f2), light, 2);',
           gives: ['a.x', 'a.y', 'a.z']
         }),
         ts('pair_metric.ts', 'pairMotion', input => pairOf(input).slice(0, 3))
       ],
       inputs: PAIR_INPUTS,
       // Up to some 400 scene units a frame squared near a floor: a card's single floats, through a 3 x 3
-      // inverse, keep them to some millionths of themselves
+      // inverse, keep them to 8e-5 of themselves near a moving hole's floor, where the pull is what is left of
+      // terms forty times its size
       tolerance: 0.0001
     },
     {
       name: 'pairPace',
       law: 'the rate of a far camera\'s clock at which a body\'s own runs between two holes, still or moving, 1 / (dt / dtau) of their metric with its shift',
       sides: [
-        glsl('step', 'pairPace', { run: PAIR_RUN, gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, vec4(s1, s2, f1, f2), light)'] }),
+        glsl('step', 'pairPace', { run: PAIR_RUN, gives: ['pairPace(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, vec4(s1, s2, f1, f2), light, 2)'] }),
         ts('pair_metric.ts', 'pairMotion', input => [pairOf(input)[3]])
       ],
       inputs: [...PAIR_INPUTS, ...PAIR_FAST],
@@ -1497,7 +1512,7 @@ export function mirrorRows (m) {
     },
     {
       name: 'pairSpun',
-      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric where either spins, still or moving: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, its space, its lapse and its turn of space, laid together as pairPull lays Schwarzschild\'s, with what the holes\' motion adds and the turn of space boosted',
+      law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric where either spins, still or moving: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, its space, its lapse and its turn of space, laid together as pairPull lays Schwarzschild\'s, each moving hole\'s boosted to its velocity',
       sides: [
         glsl('step', 'pairSpun', {
           run: PAIR_RUN + ` vec3 a = pairSpun(vec3(x, y, z), vec3(vx, vy, vz), p1, p2, v1, v2, w1, w2, j1, j2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2);`,

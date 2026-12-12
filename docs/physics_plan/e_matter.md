@@ -164,9 +164,8 @@ Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/
 
 Sources: E14 (11.12.2026: `PAIR_FLOOR` in `units.ts`, the law waiting for this in `scripts/laws/birth.mjs`);
 E18's and E23's floors (`pairSizes` in `stepSpace`, `pairKerr` in `step_pair_kerr.ts`, `pair_metric.ts`, the
-stars' in `orbiters.ts`). Round a moving hole the metric's own surface where a body cannot move with the
-hole stands outside the floor, out to 1.12 to 1.20 r_s: E36, whose boosted field reads the floor in the hole's
-own frame.
+stars' in `orbiters.ts`). Round a moving hole the field is the hole's own boosted (E36), its floor read in
+the hole's own frame.
 
 - **Now.** Where both holes of a pair pull at nature's knobs a body moves on the pair's metric, read no nearer
   than `PAIR_FLOOR`, 1.05, of either horizon and held nearer as it stands there. A horizon takes a body where
@@ -193,48 +192,6 @@ own frame.
   hole of a pair that spins takes a body where one alone does (`leastCapture`), in the step and for the stars;
   the step's time round a close pair against master's is in the commit.
 
-### E36. Near a moving hole of a pair the field is the hole's own, boosted
-
-Sources: the reading of `measure().fastest` round a moving pair (11.12.2026: the law waiting for this in
-`scripts/laws/pair.mjs`, "A body can move with a moving hole"; `pointOf` and `spunMetric` in `pair_metric.ts`,
-`pairPull` and `pairPace` in `step_pair.ts`, `pairWhirled` in `step_pair_whirl.ts` (the step's, where a hole
-  spins, since E33), `pairSpun` and `pairSpunPace` in `step_pair_kerr.ts` (light's); E17's
-motion terms, `docs/scene/companion.md`, "The field of two holes").
-
-- **Now.** Each hole's space, r_s / (r − r_s) n n, is laid as if the hole stood still, and its motion adds
-  terms of first order in v (the lapse's −(r_s / r)(v² + (n · v)² / 2) / c², the shift −(r_s / r)(v + (n · v)
-  n) / c). They part from the boosted hole's where r_s v / c nears r − r_s: there the vector the hole moves
-  along, (1, v / c), turns null outside its horizon, so a body moving with the hole has to outrun light. That
-  surface stands out to 1.116 r_s round a hole alone at 0.119 c (the default pair's second hole; 1.126 beside
-  its main hole) and 1.202 at 0.21 c (Size 1 at Distance 2.2), past `PAIR_FLOOR` and the sphere a horizon takes
-  at. (−g_00 itself falls below 0 along the motion, out to 1.021 r_s at 0.119 c and 1.066 at 0.21 c, as round a
-  boosted hole; the step's clock takes the root that runs on there, and since this package was entered its twin
-  in `pair_metric.ts` does too.) Bodies cling to it for good by the far camera's clock while their own clock's
-  speed grows 2.4 to 2.7 times a frame. On the step's model the fastest reads 5e3 to 9e6 c after 20 steps (1 500
-  and 3 000 first particles) and 1.5e16 c after 180 round the
-  default pair, spinning or not, 1.3e16 round Size 1 at Distance 2.2 and 4e25 with both holes at Spin 0.9;
-  pieces 4 and 16 times finer give the same to three digits, so it is the metric's, not the pieces'. The same
-  pairs held still read 2 to 3 c, 18 c round spins 0.9 and 0.7. On the card `measure()` read 1.5e7 c by step 98
-  and 7.0e9 c from step 238 round Size 0.7 at Spins 0.9 and 0.7, and the step left 39 floats that are no number
-  round Size 1 at Distance 2.2 and 165 with both at Spin 0.9 in some 120 steps of 24 000 particles (`node
-  scripts/step_pair.mjs same`, as b52f2438's change read them; with E33's whirl ridden whole, 42 and 45 where the
-  step before read 42 and 186); `measure()` read 3.2e14 c there with both holes
-  at Spin 0.9, 2 records no number at steps 94 and 333, which it read as no hole before it counted them apart. `measure()` counts such records apart (`unfinite`) and reads the rest.
-- **Law.** A hole carries its field: near it the metric is the hole's own, Schwarzschild's or Kerr's
-  Lorentz-boosted to its velocity, whose vector (1, v / c) is null at its horizon (round a spin at its
-  ergosphere), contracted along v and nowhere farther out; what the two share stays first post-Newtonian.
-- **Target.** Each hole's own field laid boosted, in a form a boost carries whole (Kerr and Schild's, η + H l
-  l, regular at the horizon) `[inferred]`, its first order in v the motion terms that hold Einstein's equations
-  now (`scripts/laws/pair.mjs`, R_00 as c^-6 and R_0i as c^-5 round a pair on Kepler's circle), so far from the
-  holes the field stays what it is. `PAIR_FLOOR` and the capture sphere are read in the hole's own frame (E31,
-  E35 read the same radius). Estimated: a boost of the place and the velocity a hole an evaluation, some
-  thirty operations, behind a hole that moves.
-- **Done when.** The law waiting for this holds; on the step's model over 120 steps of the first particles of
-  Size 0.7, of Size 1 at Distance 2.2, and of both at Spin 0.9, every step that ends within 3 r_s of a hole ends
-  within a quarter of its room of where the boosted holes' geodesic, followed by RK4, puts it (the bar of the
-  spinning pair's law in `scripts/laws/birth.mjs`); `node scripts/step_pair.mjs same` counts no float that is
-  no number in those scenes, and `node scripts/measure.mjs` reads `unfinite` 0 over 600 steps; the step's time
-  round a close moving pair against master's is in the commit.
 
 ### E38. Round a spinning hole and a pair in a growing space the metric takes the growth
 
@@ -282,6 +239,53 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
 - **Done when.** A law: at Expansion 10 round the default hole the world's r_s against the closed form, and the
   lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
   the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
+
+### E42. Two holes become one where their horizons meet, and neither passes light on the way
+
+Sources: E36 (11.12.2026, `blast_echo_moving.ts`, the mirror row `echoMovingGrain, round a closing pair that
+precesses`); `pair_clock.ts` (F27), `companion.ts` (Peters' closing), `scene.ts` (the holes' velocities the step
+takes).
+
+- **Now.** The pair's clock keeps two holes until their gap's fourth power is spent, a(t)^4 = C (t_c - t), so the
+  gap closes at a' = -C / (4 a^3) and reaches 0 at the merger. Round the echo rows' closing pair (Size 1, 5.7 r_s
+  apart at Inspiral 1 and Precession 1) the gap is 2.08 r_s 1.5 r_s / c before the merger, where the two
+  horizons already overlap, and each hole runs at 0.19 c; at gap 1.21 at 0.90 c, at 1.03 at 1.45 c, at 0.97 at
+  1.76 c with an acceleration of 19 c^2 / r_s, and on without bound. Each moving hole's own field is boosted
+  (E36), its beta held below 1 at 0.999999 (gamma 1 000): every camera ray that sets out just after such a merger
+  meets a pull a million times the field's round it (2.6 against 1e-6) and is thrown, 136 of the row's numbers.
+  The step's hole velocities are the frame's differences of the same places, held only to half a horizon a frame,
+  so a merger's last frames may hand the step speeds past light as well: not yet measured.
+- **Law.** Two black holes are one once their horizons meet; no hole moves at or past light. Peters' closing
+  holds while the two are apart and slow (the quadrupole's order); the plunge after it is shorter than a
+  frame of the closest pair.
+- **Target.** The pair's clock and the scene's pair merge where the horizons meet (the gap the sum of the two
+  horizon radii), the closing refitted so that gap falls at the moment the scene's merger puts, every hole speed
+  below light; the step's hole speeds measured over a merger's last frames, and held to the clock's own if they
+  pass light.
+- **Done when.** `echoMovingGrain, round a closing pair that precesses` holds and joins the turning pairs' row; a law
+  holds every hole speed the clock and the step hand below light over the last second before a merger of the
+  closest pair at Inspiral 1 and 300; the clock's laws (`clockHoles`, `scripts/laws/world.mjs`) hold as now.
+
+### E43. A piece near a moving hole of a pair rides the turn of its boosted space
+
+Sources: E36 (11.12.2026, `step_space_whirl.ts`, `step_pair_whirl.ts`; the waiting law of
+`scripts/laws/birth.mjs`, "Near a hole of a pair that moves the step's pieces end where the metric's geodesic
+does").
+
+- **Now.** Where a hole of a pair moves, the step keeps a body's speed beside space's own, w = u + b T, and the
+  piece rides space's velocity -b where it opens as a rigid motion turning at the turn of space there, each
+  spinning hole's Kerr omega about its axis (`pairWhirled`'s `turn`). Round a moving hole the boosted shift has a
+  curl of its own, the frame-dragging of a moving mass (of the order of r_s v / r^2 beside the hole), and its
+  rate as the boost turns with the orbit, which a still hole has not: the ride takes none of it, so the rest of
+  the piece carries that turn by T, which grows without bound near the horizon. On the step's model over 60
+  frames the farthest a step ending within 3 horizon radii of a hole ends from the moving holes' geodesic is 0.57
+  of its room round the close pair (Size 1, Distance 2.2), 0.27 with both spinning at 0.9 and 0.24 round Size
+  0.7 (0.71, 0.49 and 0.36 over 120 frames), against a quarter, which the still spinning pair's law holds.
+- **Law.** The geodesic of the pair's metric with each moving hole's own field boosted (E36).
+- **Target.** The ride's turn the local turn of space's own velocity, half the curl of b in the space h with
+  the boost's rate term, each moving hole's own in closed form beside Kerr's omega; or the piece bounded by the
+  ride's error where it is not taken. [inferred: that the turn is what the pieces miss; to be measured first.]
+- **Done when.** The waiting law holds: every such step within a quarter of its room, the three pairs.
 
 ### E44. A still hole's well holds up to Nariai's growth
 

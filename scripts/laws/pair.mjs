@@ -1375,7 +1375,7 @@ export default function pair ({ law, waiting }, m) {
     t.below('the farthest dt / dtau of w lay from pairMotion\'s there, as a share', clockOff, 1e-10)
   })
 
-  law('A spinning hole that moves carries its turn of space boosted: the spin\'s part of g_00 (the field with the spin less without) is the Lorentz-boosted Kerr metric\'s to first order in the hole\'s speed, off by its square, 4 times less at half the speed, where the spin\'s part of a still hole\'s parts from it at first order, 2 times less', t => {
+  law('A spinning hole that moves carries its turn of space boosted: the spin\'s part of g_00 (the field with the spin less without) is the Lorentz-boosted Kerr metric\'s, to a thousand millionth of it at 1%, 2% and 21% of light\'s speed, where the spin\'s part of a still hole\'s parts from it at first order in the speed, 2 times less at half the speed', t => {
     const size = 1
     const chi = 0.9
     const axis = [0.48, -0.6, 0.64]
@@ -1385,26 +1385,22 @@ export default function pair ({ law, waiting }, m) {
       return out[0]
     }
     for (const x of [[2.5, 0.4, 0.3], [-1, 2, 1.5]]) {
-      const gaps = [0.02, 0.01].map(speed => {
+      const gaps = [0.02, 0.01, 0.21].map(speed => {
         const beta = [0.6, 0.3, -0.2].map(c => c * speed / 0.7)
         const boosted = kerrMetric(x, size, chi * size / 2, axis, beta)[0][0] - kerrMetric(x, size, 0, axis, beta)[0][0]
-        return [ours(x, beta, 1) - ours(x, beta, 0) - boosted, ours(x, [0, 0, 0], 1) - ours(x, [0, 0, 0], 0) - boosted]
+        return [Math.abs(ours(x, beta, 1) - ours(x, beta, 0) - boosted) / Math.abs(boosted), ours(x, [0, 0, 0], 1) - ours(x, [0, 0, 0], 0) - boosted]
       })
-      t.within(`at ${x}: the moving hole's gap at 2% of light's speed over its gap at 1%`, gaps[0][0] / gaps[1][0], 4, 0.05)
-      t.within(`at ${x}: the still hole's gap over its gap, against the same boosts`, gaps[0][1] / gaps[1][1], 2, 0.05)
+      t.below(`at ${x}: the moving hole's gap at 1%, 2% and 21% of light's speed, as a share`, Math.max(...gaps.map(gap => gap[0])), 1e-9)
+      t.within(`at ${x}: the still hole's gap at 2% over its gap at 1%`, gaps[0][1] / gaps[1][1], 2, 0.05)
     }
   })
 
-  // E36: a moving hole's own field is laid unboosted, Schwarzschild's space r_s / (r - r_s) n n beside motion terms
-  // of first order in v, which part from the boosted hole's where r_s v / c nears r - r_s. There a body moving
-  // with the hole has to outrun light: out to 1.116 r_s round a hole alone at 0.119 c (the second of the default
-  // pair; 1.126 beside its main hole) and 1.202 round one at 0.21 c (the closest pair's), at Spin 0.9 1.03 and 1.08
-  // r_s where the boosted Kerr hole lets a body move with it, outside PAIR_FLOOR and the sphere a horizon takes at; bodies
-  // cling to it for good by the far camera's clock, their speed by their own clock growing 2.4 to 2.7 times a frame
-  // (1.5e16 c over 180 steps of the step's model, past a float's range on the card). Nature's hole carries its
-  // field: the vector it moves along, (1, v / c), is null where its own g_00 is, at its horizon, or round a spin
-  // at its ergosphere, both of them contracted along v and nowhere farther out
-  waiting('E36', 'A body can move with a moving hole of a pair wherever it can round that hole boosted: g(k, k) < 0 for the hole\'s k = (1, v / c) at every place from PAIR_FLOOR of its horizon out to 3 r_s where the Lorentz-boosted Schwarzschild or Kerr metric has it below 0, a hole alone at the speeds of the default pair\'s second hole (0.119 c) and of the closest pair\'s (0.21 c), at no spin and at Spin 0.9', t => {
+  // Nature's hole carries its field (E36): the vector it moves along, (1, v / c), is null where its own g_00 is,
+  // at its horizon, or round a spin at its ergosphere, both of them contracted along v and nowhere farther out.
+  // A hole's own field laid unboosted beside motion terms of first order in v parted from it where r_s v / c nears
+  // r - r_s, and a body moving with the hole had to outrun light out to 1.116 r_s round a hole at 0.119 c and
+  // 1.202 round one at 0.21 c, where bodies clung for good and their speed grew past a float's range
+  law('A body can move with a moving hole of a pair wherever it can round that hole boosted: g(k, k) < 0 for the hole\'s k = (1, v / c) at every place from PAIR_FLOOR of its horizon out to 3 r_s where the Lorentz-boosted Schwarzschild or Kerr metric has it below 0, a hole alone at the speeds of the default pair\'s second hole (0.119 c) and of the closest pair\'s (0.21 c), at no spin and at Spin 0.9', t => {
     const size = 1
     const out = new Float64Array(10)
     const ways = []
@@ -1433,6 +1429,45 @@ export default function pair ({ law, waiting }, m) {
           }
         }
         t.is(`Spin ${chi}, ${speed} c: the places a body cannot move with the hole where it can round the boosted hole (the farthest ${farthest.toFixed(3)} r_s)`, wrong, 0)
+      }
+    }
+  })
+
+  // Beside the other hole a moving hole keeps its horizon where it stands alone: the two holes' parts of -g_00
+  // multiply, as their still lapses do. Laid with the still lapses multiplied and each boost's excess added
+  // beside them, the slices' lapse fell to 0 outside a moving hole's horizon beside the other (-0.0067 at 1.02
+  // horizons, Spin 0.9 at 0.21 c, gap 5.8 r_s), and the step's model threw a body there to 2.5e21 c
+  law('Beside the other hole a moving hole keeps its own lapse: N^2 = L + B h^-1 B / c^2 of the coordinates\' slices, at every place from PAIR_FLOOR of its horizon to 3 horizons in its own frame, is at least half the lone hole\'s there, the two holes at gaps of 5.8 and 12 r_s moving apart at 0.21 and 0.119 c, at no spin and at Spin 0.9', t => {
+    const out = new Float64Array(10)
+    const lapseOf = (row, x) => {
+      m.pair_metric.pairMetric(row, x, out)
+      const h = [[out[4], out[5], out[6]], [out[5], out[7], out[8]], [out[6], out[8], out[9]]]
+      const det = h[0][0] * (h[1][1] * h[2][2] - h[1][2] * h[2][1]) - h[0][1] * (h[1][0] * h[2][2] - h[1][2] * h[2][0]) + h[0][2] * (h[1][0] * h[2][1] - h[1][1] * h[2][0])
+      const inverse = [[h[1][1] * h[2][2] - h[1][2] * h[2][1], h[0][2] * h[2][1] - h[0][1] * h[2][2], h[0][1] * h[1][2] - h[0][2] * h[1][1]],
+        [h[1][2] * h[2][0] - h[1][0] * h[2][2], h[0][0] * h[2][2] - h[0][2] * h[2][0], h[0][2] * h[1][0] - h[0][0] * h[1][2]],
+        [h[1][0] * h[2][1] - h[1][1] * h[2][0], h[0][1] * h[2][0] - h[0][0] * h[2][1], h[0][0] * h[1][1] - h[0][1] * h[1][0]]]
+      let bb = 0
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) bb += out[1 + i] * inverse[i][j] * out[1 + j] / det
+      return -out[0] + bb
+    }
+    for (const [gap, speed] of [[5.8, 0.21], [12, 0.119]]) {
+      for (const chi of [0, 0.9]) {
+        const horizon = m.units.horizonRadius(chi)
+        const gamma = 1 / Math.sqrt(1 - speed * speed)
+        const rowOf = other => m.pair_metric.pairRow({ first: [-gap, 0, 0], second: [0, 0, 0], sizes: [other ? 1 : 1e-12, 1], floors: [0, 0], spins: [[0, 0, chi], [0, 0, chi]], speeds: [[0, -speed, 0], [0, speed, 0]] }, 1)
+        const [beside, alone] = [rowOf(true), rowOf(false)]
+        let least = Infinity
+        for (let r = m.units.PAIR_FLOOR; r <= 3; r += 0.01) {
+          for (let i = 0; i < 200; i++) {
+            const u = 2 * (i + 0.5) / 200 - 1
+            const s = Math.sqrt(1 - u * u)
+            const phi = i * 2.399963
+            // A place r horizons from the hole in its own frame, contracted along its motion in the coordinates
+            const x = [r * horizon * s * Math.cos(phi), r * horizon * s * Math.sin(phi) / gamma, r * horizon * u]
+            least = Math.min(least, lapseOf(beside, x) / lapseOf(alone, x))
+          }
+        }
+        t.above(`gap ${gap} r_s, ${speed} c, Spin ${chi}: the least of N^2 beside the other hole over the lone hole's`, least, 0.5)
       }
     }
   })

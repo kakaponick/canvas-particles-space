@@ -23,6 +23,34 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/mirrors/glsl_run.mjs` (the habit, in `ownSpan` of `step_kerr.ts`: a share near 0 by its series,
   as `turnOf` of `step_stream.ts`, never a trick that leans on a built-in's last digit).
 
+### A reference march stepped by the distance alone (2026-12-11)
+- Wanted / got: the moving echo's laws after E36 boosted each moving hole's field. The out-and-back light read
+  3.2e-4 r_s apart (the bar 1e-4) and the card's camera ray 2% to 7% off its grain, though nothing in either
+  march had changed: both step by the distance to the nearer hole, and the boosted field changes as the pair
+  turns, far from the holes too. Found by a scratch that marched one ray at the step, half and a quarter of it:
+  the reference converged at a quarter, the card's ray at half (left for F30, `e36-echo-boosted`).
+- Missing: a march's laws printing their own convergence, the gap at the step beside the gap at half of it, so a
+  field that outruns the step names itself.
+- Where: `src/lib/blast_echo_moving.ts` (`MOVING_FINE`), `scripts/laws/echo.mjs`.
+
+### Where a row's float gap comes from (2026-12-11)
+- Wanted / got: which part of E36's `pairBoosted` cost `pairPull`'s row its digits on the model of the card
+  (1.2e-4 of its 1e-4); the row names its widest number and input alone. A scratch cut the function with
+  `cutFunction`, put an intermediate in place of its result (`vec4(q)`, a hole's symbols, its carried and slope
+  parts) and read each in doubles and as the card (`readGlsl(text, CARD)`) at that input: in two minutes it
+  named n's last float digit times the 8 700 along n that a hole's carried and slope parts cancel.
+- Missing: `node scripts/laws.mjs --row <name> --input '<json>' --probe '<GLSL expression>'`, a row's function
+  at one input with an expression of its own scope read both ways.
+- Where: `scripts/mirrors/glsl_run.mjs` (the habit, in its header), `scripts/mirrors/cut.mjs`.
+
+### A scene the change never runs read apart by `step_pair.mjs same` (2026-12-11)
+- Wanted / got: E33's step text the same bytes in every scene its loops run in; every still scene was, but one
+  scene that runs none of the new code read 1 533 floats apart. Taken (by the agent that sent E33) as the
+  compiler's rounding of a longer text: nothing in the scene's path had changed.
+- Missing: `step_pair.mjs same` telling a compile's rounding from a law's change, the text before with the new
+  functions joined but never called, read against the text before.
+- Where: `scripts/step_pair.mjs`, docs/checks.md ("The text of the field's step").
+
 ### A law's GLSL function whose local shared a name with the step's (2026-12-11)
 - Wanted / got: F10's law, `footprint` of the step cut out by name and run in Node; the reader stopped at "does
   not read ^ word) * 277803737u", a hash no line of `footprint` calls: its local `drawn` named `drawn` of

@@ -57,9 +57,10 @@ Packages that edit one file take turns; the rest run side by side.
 | E25 | A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says | | `orbiters.ts`, `tidal_debris.ts`, `step_birth.ts` |
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
-| E36 | Near a moving hole of a pair the field is the hole's own, boosted | | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
-| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth | E36 | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
+| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
+| E42 | Two holes become one where their horizons meet, and neither passes light on the way | | `pair_clock.ts`, `companion.ts`, `scene.ts` |
+| E43 | A piece near a moving hole of a pair rides the turn of its boosted space | | `step_space_whirl.ts`, `step_pair_whirl.ts`, `pair_metric.ts` |
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
 | E46 | Each hole's spin precesses at its own rate, and the spins turn each other | | `companion.ts`, `pair_clock.ts`, `scene.ts` |
 | E47 | Under Orbital Force with no flight the past round a second hole leaves the stream's field | | `particle_simulation.ts`, `newborn_swirl.ts`, `field_feedback.ts` |
@@ -71,10 +72,11 @@ Packages that edit one file take turns; the rest run side by side.
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
-| F30 | A spinning pair's echo costs the composite what a turning pair's did | | `blast_echo_moving.ts`, `pair_clock.ts` |
+| F30 | A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did | | `blast_echo_moving.ts`, `pair_clock.ts` |
+| F31 | A blast's light reaches a place by a shadow's edge | | `blast_echo_moving.ts` |
 | F32 | What the composite draws with no shift of its own comes in bluer by the camera's climb | | `composite_sky.ts`, `composite_show.ts`, `composite_bodies.ts` |
 | F33 | Round a spinning hole the lens's camera stands at rest, as the scene's does | | `kerr_trace.ts`, `composite_lens.ts`, `disc_kerr.ts` |
-| F34 | Round a pair a particle's climb and the camera's are the pair's lapse | E36 | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
+| F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F35 | The bloom spreads light, and the grade's exposure multiplies it | | `finish_shaders.ts`, `particle_renderer.ts`, `grade.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |

@@ -93,13 +93,13 @@ export default function echo ({ law, waiting }, m) {
         let late = 0
         let followed = 0
         for (const v of launches) {
-          const state = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], 30, PAIR_FINE, hit)
+          const state = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], 30, E.MOVING_FINE, hit)
           const length = Math.hypot(...v)
           const heading = Math.hypot(hit[H.heading], hit[H.heading + 1], hit[H.heading + 2])
           if (state <= 0 || (v[0] * hit[H.heading] + v[1] * hit[H.heading + 1] + v[2] * hit[H.heading + 2]) / (length * heading) < Math.cos(1)) continue
           followed++
           const reached = E.movingMarch(pair, hit.subarray(H.place, H.place + 3), hit.subarray(H.heading, H.heading + 3).map(c => -c), slow * hit[H.time], -1,
-            v.map(c => -c / length), 0, PAIR_FINE, back)
+            v.map(c => -c / length), 0, E.MOVING_FINE, back)
           t.is(`${name}, Light Crossing ${slow}, launched along ${v}: the ray followed back reaches the blast's plane`, reached, 1)
           apart = Math.max(apart, Math.hypot(back[H.place], back[H.place + 1], back[H.place + 2]))
           late = Math.max(late, Math.abs(back[H.time] - hit[H.time]))
