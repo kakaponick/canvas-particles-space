@@ -124,8 +124,11 @@
 // after holds more temporaries, slots or divisions, or keeps fewer branches, in any shader. A tree is a
 // checkout's folder or a commit, whose src/ is written out of git into the temporary folder; --only takes
 // words of the programs' names split at commas (field.step,TRACED_DISC; the keys of startRendererPrograms, as
-// bloomDown,finish), and words that name no program end the run unread, --keep a folder each shader's HLSL and assembly are
-// written into, for reading where an opcode went. It takes no turn: the browser compiles and never links, so
+// bloomDown,finish; a program prepare starts itself by what it draws, `prepare: echo sheet table`), and words that name no
+// program end the run unread, --keep a folder each shader's HLSL and assembly are written into, for reading where an
+// opcode went, --loops each loop of over 100 slots the assembly keeps, with the temporaries' components live into it
+// and the most live inside it (lab/hlsl_live.mjs), before -> after where two trees keep as many: a value carried
+// through a long loop holds a register its whole run, which temps alone does not place. It takes no turn: the browser compiles and never links, so
 // Direct3D's compiler never runs in it, and the page draws nothing: its browser starts as a job getting ready
 // (getReady), which waits out a measurement and which a measurement waits for, some two seconds. fxc then runs
 // beside whatever the card does, below normal priority, which moves no bench: the step at 200 000 read 1.009 of
@@ -170,13 +173,14 @@ import { fileURLToPath } from 'node:url'
 import { findBrowser, openBrowser } from './chrome.mjs'
 import { getReady, takeTurn } from './turn.mjs'
 import { CACHE, compileAll } from './lab/hlsl_compile.mjs'
+import { loopsOf } from './lab/hlsl_live.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
-  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>]   (each a checkout\'s folder or a commit)'
+  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
@@ -345,9 +349,10 @@ function tellStep (lines) {
 
 // hlsl: the trees to read, each a checkout's folder or a commit, this checkout when none is named
 function hlslOptions (args) {
-  const opts = { trees: [], only: [], keep: null }
+  const opts = { trees: [], only: [], keep: null, loops: false }
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--only') opts.only = (args[++i] ?? '').split(',').map(word => word.trim()).filter(Boolean)
+    else if (args[i] === '--loops') opts.loops = true
     else if (args[i] === '--keep') opts.keep = path.resolve(args[++i] ?? '')
     else if (args[i].startsWith('--')) throw new Error(`hlsl has no option ${args[i]}`)
     else opts.trees.push(args[i])
@@ -398,6 +403,12 @@ const HLSL_COLUMNS = [['temps', 'temps'], ['slots', 'slots'], ['math', 'math'], 
 const hlslRow = result => HLSL_COLUMNS.map(([key]) => result[key])
 // A shader of a full-screen quad or a copy, too small to tell anything by
 const TRIVIAL_SLOTS = 4
+// A loop --loops prints: one of more slots than this, where a value kept through it holds a register its whole run
+const LOOP_SLOTS = 100
+// A shader's long loops, a line each: where it stands in the assembly, its slots, and the components live into it
+// and at the most inside it (lab/hlsl_live.mjs)
+const loopLines = job => job.result.asm ? loopsOf(fs.readFileSync(job.result.asm, 'utf8')).filter(loop => loop.slots > LOOP_SLOTS) : []
+const loopText = loop => `the loop of lines ${loop.from} to ${loop.to}, ${loop.slots} slots: ${loop.into} components live into it, ${loop.most} at the most inside`
 
 async function hlsl (opts) {
   const sides = opts.trees.map(treeOf)
@@ -484,6 +495,7 @@ async function hlsl (opts) {
         continue
       }
       console.log(`${hlslRow(job.result).map(value => pad(value, 6)).join(' ')} ${pad(job.result.seconds.toFixed(1), 7)}  ${job.key}${written(job.result)}`)
+      if (opts.loops) for (const loop of loopLines(job)) console.log(`         ${loopText(loop)}`)
     }
     if (small.length > 0) console.log(`and ${small.length} shaders of ${TRIVIAL_SLOTS} slots or fewer (a full-screen quad, a copy)`)
     if (failed.length > 0) {
@@ -519,6 +531,17 @@ async function hlsl (opts) {
     console.log(HLSL_COLUMNS.map(([field, title], at) => `${title} ${a[field]} -> ${b[field]}${deltas[at] ? ` (${deltas[at] > 0 ? '+' : ''}${deltas[at]})` : ''}`).join(', ') +
       `; fxc ${a.seconds.toFixed(1)} -> ${b.seconds.toFixed(1)} s${a.indexed !== b.indexed ? `; an indexed array of ${a.indexed} -> ${b.indexed}` : ''}`)
     console.log(`  the opcodes it gains and loses: ${moved.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]) || x[0].localeCompare(y[0])).map(([op, change]) => `${op} ${change > 0 ? '+' : ''}${change}`).join(', ')}`)
+    if (opts.loops) {
+      // Its long loops in the order written, before and after side by side where both keep as many
+      const loopsBefore = loopLines(was.get(key))
+      const loopsAfter = loopLines(now.get(key))
+      if (loopsBefore.length === loopsAfter.length) {
+        loopsBefore.forEach((loop, k) => console.log(`  the loop of ${loop.slots} -> ${loopsAfter[k].slots} slots: live into it ${loop.into} -> ${loopsAfter[k].into}, at the most inside ${loop.most} -> ${loopsAfter[k].most}`))
+      } else {
+        for (const loop of loopsBefore) console.log(`  before: ${loopText(loop)}`)
+        for (const loop of loopsAfter) console.log(`  after: ${loopText(loop)}`)
+      }
+    }
     // Dearer: more temporaries, slots or divisions, or a branch the card kept now flattened
     const more = []
     if (b.temps > a.temps) more.push(`temps +${b.temps - a.temps}`)

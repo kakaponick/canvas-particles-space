@@ -160,14 +160,20 @@ Sources: E36 (11.12.2026, `blast_echo_moving.ts`: `movingLeg` and the sheet tabl
   shot lands near the place, and its first guess there falls on the hole's capture side; started instead from
   the bracket's own shot, in either frame, it lit some 950 texels more but one in six by a later image, up to
   37% late. The mirror row `echoMovingLeg, round a close spinning pair` waits for this package: its place (5, 3,
-  1) r_s is dark at 24 shots and 32 and lit at 48.
+  1) r_s is dark at 24 shots and 32 and lit at 48. So does `echoMovingGrain, round a closing pair that precesses`
+  (F37, 12.12.2026): round the closest pair at Inspiral 1 with Spin 0.9 off its axis, one of its 34 grains, at
+  (1.6, 0.2) gaps edge on, 13 r_s behind the blast, reads three texels by a shadow's edge, (90, 26), (91, 25) and
+  (91, 26), dark at 32 shots and lit at 96 within 1e-3 of the fine light, 7.70 to 7.74 r_s / c late where the
+  texels round them read 7.04 to 7.22; of every second texel of that table each way 12 of 8 192 are dark at 32
+  shots, 8 of them lit at 96.
 - **Law.** A place is lit at the least of its images' times wherever light reaches it, as F26's law.
 - **Target.** A search whose step near the critical ray is bounded by how fast the landing turns with the launch
   (the landing's angle goes as the log of the launch's distance from the critical one), or a bracket kept on the
   hole's side through the re-aim, so a texel by the edge lands in shots of the order of one in open sky.
 - **Done when.** A law over the sheet table of the close spinning pair: every texel the fine light reaches is
-  lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` holds and
-  joins the turning pairs' row; the sheet table's time against master is in the commit.
+  lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` and
+  `echoMovingGrain, round a closing pair that precesses` hold and join the turning pairs' rows; the sheet table's
+  time against master is in the commit.
 
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 

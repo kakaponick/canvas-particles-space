@@ -120,6 +120,11 @@ draws (27 825, 28 118). So light a frame, the page drew two frames a step there,
 The default scene 300.5 and 359.4 (367.1, 411.8), its path off and its assembly master's. The grid's own pass is the
 composite's program drawn over a quarter of the pixels and a ring; the composite reads 70% of the pixels facing the sheet
 between its rays and marches some 1 to 3% of them on their own, 3 to 5% of the pulls nature's law takes.
+With the sheet table's shots marched in the pair's own frame (F37, 12.12.2026, against `13e8c34a`, `--rate 60`, Blast Clock 3,
+two runs each, in turn, master's in brackets, us a trace): round Size 0.7 turning 3 215 and 3 440 (3 987, 4 029), 0.80 to 0.86;
+with spins 0.9 and 0.7 4 930 and 4 904 (5 120, 5 119), 0.96; a frame's draws 5 366 and 5 518 (5 762, 5 838), 8 776 and 8 764
+(8 820, 8 874); the composite's program master's. `lab.mjs hlsl --loops`: temps 125 -> 108, the components live into the
+march's loop 204 -> 171 and at the most inside it 387 -> 354, where the composite's moving march holds 107 and 289.
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
@@ -189,7 +194,12 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   of the pulls are rays that meet no sheet and run the loop's 384 (the loop held to 192 read 0.89 of the composite): a third of them head off the sheet far out, which `leavesPair` stops
   for 3 to 4% of the pulls, its answers the same; two thirds circle the main hole by its photon sphere.
   The table's program, 125 temporaries with the aim's search carried through the march, reads 5.1 ms where its lanes
-  at the composite's rate are some 1.4, and 24 vec4 more took it to 54 (the runs in the commit 46a6c2c8).
+  at the composite's rate are some 1.4, and 24 vec4 more took it to 54 (the runs in the commit 46a6c2c8). Marched in
+  the pair's own frame (F37), the pair read from the pass's uniforms and no longer turned into each aim's frame, 108
+  temporaries, 4.9 ms round spins 0.9 and 0.7 and 3.2 to 3.4 round Size 0.7 turning: what still stands live through
+  its march over the composite's, 171 components against 107, is the search's own state, and inside the spinning
+  pull the most live, 354, over the 255 registers a thread of the RTX holds (whether its driver spills there is inferred, not measured). A cut of a long loop is read with
+  `lab.mjs hlsl --loops` before its bench.
   Since then the camera's rays are marched on a coarse grid (F30, docs/scene/lens.md), a quarter of them and the
   pixels where they part: the composite round the spinning pair 0.26 to 0.27 of nature's every ray; the table stays.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a

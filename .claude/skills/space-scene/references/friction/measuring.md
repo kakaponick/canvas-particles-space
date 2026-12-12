@@ -21,7 +21,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: `lab.mjs hlsl --rounds <words>` printing, for the loops of the programs named, the slots, lanes (a
   write mask's width, a `dp3` three), special-function operations (`rcp`, `rsq`, `sqrt`, `div`, `exp`, `log`,
   `sincos`), divisions and texture reads each branch of a round runs, a loop of a count fxc keeps counted that many
-  times, and the components live into and past each loop, before and after.
+  times. The components live into each loop and at the most inside it, before and after, `--loops` prints since
+  F37 (12.12.2026).
 - Where: `scripts/lab.mjs` (`hlsl`), docs/composite_cost.md ("Slots cut from the pull buy a third of their share"
   and "The moving march is its lanes", the habit: a cut read off the assembly first, in lanes, and judged by its
   bench; what bounds a pass told by a probe that adds lanes a round and one that adds temporaries, each benched

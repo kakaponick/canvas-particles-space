@@ -55,6 +55,15 @@ export function translate () {
     }
   }
 
+  // A program prepare starts itself is named by a word only its fragment shader holds, as pass_timer.js names its
+  // pass: the still pair's echo table and the moving pair's sheet table read "prepare" and "prepare #2" (F37)
+  const OWN = [['echo table', /u_echoTableShape/], ['echo sheet table', /u_sheetNormal/]]
+  const ownName = entry => {
+    const source = entry.shaders.map(shader => gl.getShaderSource(shader) ?? '').join('\n')
+    const found = OWN.find(([, word]) => word.test(source))
+    return found ? `: ${found[0]}` : ''
+  }
+
   const built = startRendererPrograms(gl)
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
@@ -80,7 +89,7 @@ export function translate () {
     // told is done. A tree from before the stages (7b82f793) returns nothing from its one call. A program is
     // named by what it is, not by its stage, so two trees' programs meet by name
     for (let calls = 0; renderer.prepare() === false && calls < 10; calls++);
-    for (const entry of linked.slice(made)) entry.name = ['prepare', 'startVariant'].includes(entry.asker) ? 'prepare' : `prepare: ${entry.asker}`
+    for (const entry of linked.slice(made)) entry.name = entry.asker === 'prepare' ? `prepare${ownName(entry)}` : entry.asker === 'startVariant' ? 'prepare' : `prepare: ${entry.asker}`
   } catch (error) {
     note = `the renderer's own programs were read and those its prepare starts were not: ${error.message ?? error}`
   }

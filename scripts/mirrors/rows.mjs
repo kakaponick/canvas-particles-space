@@ -1193,9 +1193,12 @@ export function mirrorRows (m) {
     },
     // Each row by its pairs: those it holds, and a pair the engine does not hold yet, waiting for its package, in
     // doubles too. The close spinning pair's light by a shadow's edge, where 32 shots run out before they land,
-    // waits for F31. The grains of the turning pairs and the closing pair that precesses hold since F30 (12.12.2026):
-    // the camera's ray steps by each hole's turn as well as by its distance and stops short of the merger, and the
-    // table's 32 shots light the texels by a shadow its 24 left dark
+    // waits for F31. The grains of the turning pairs hold since F30 (12.12.2026): the camera's ray steps by each
+    // hole's turn as well as by its distance and stops short of the merger, and the table's 32 shots light the
+    // texels by a shadow its 24 left dark. The closing pair that precesses waits for F31 since F37 (12.12.2026): the
+    // shots are aimed round the hole's unit direction, where a pole shorter than 1 had skewed their frame, and three
+    // texels by a shadow's edge round its grain at (1.6, 0.2) gaps edge on, 13 r_s behind the blast, are dark at 32
+    // shots and lit at 96, 7.70 to 7.74 r_s / c late where the texels round them read 7.04 to 7.22
     ...[
       { pairs: [0, 1, 3, 4], round: 'a turning pair' },
       { pairs: [2], round: 'a close spinning pair', waits: 'F31' }
@@ -1225,7 +1228,8 @@ export function mirrorRows (m) {
       ...(waits ? { waits, inDoubles: true } : {})
     })),
     ...[
-      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
+      { pairs: [0, 1, 2, 3], round: 'a turning pair' },
+      { pairs: [4], round: 'a closing pair that precesses', waits: 'F31' }
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingGrain, round ${round}`,
       law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',

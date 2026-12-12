@@ -24,7 +24,10 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   still beside its law, a line that turns near a hole among its scenes. It takes a built-in function as the
   card does only once that one was read off the card: the pair's turn through `atan(y, x)` held here for a
   day, JavaScript's `atan2` standing in for the compiler's polynomial, while the card stood 1.4 to 13
-  tolerances off.
+  tolerances off. A reference built on the text's own search shares its defects: `movingLegFine` starts from
+  `movingLeg`'s aim and shoots in its frame, so a frame skewed round a closing pair held the row within 3e-3 while
+  both stood up to 0.16 r_s / c off the first image (F37); such a row stands beside a law that shares no line with
+  it (there, the first image found from launches over the whole sky).
 - **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
   `shaders` builds every program cold and prints the driver's log of one that fails: `pnpm build` passes
   with a shader that does not compile. `mirrors` runs the rows on the card itself, a line a row with its

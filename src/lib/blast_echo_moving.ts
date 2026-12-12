@@ -504,6 +504,7 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
 const legPair = new Float64Array(LIGHT_PAIR.length)
 const legHit = new Float64Array(MOVING_HIT.length)
 const launch = new Float64Array(3)
+const turned = new Float64Array(3)
 const ORIGIN = new Float64Array(3)
 const ROUND = new Float64Array(3)
 const AIM = { px: 0, py: 1, dist: 2, start: 3, across: 6, lifted: 9, off: 12, out: 13, miss: 14, found: 15, length: 18 } as const
@@ -528,15 +529,36 @@ function meetAt (pair: ArrayLike<number>) {
     // last stood
     const merger = clockMerger(pair, P.clock)
     layLightPair(pair, merger > 0 ? Math.min(pair[P.slow] * far, MERGER_SHY * merger) : pair[P.slow] * far)
-    for (let c = 0; c < 3; c++) poles[3 * a + c] = (row[PAIR_PLACES + 3 * a + c] - pair[P.centre + c]) / far
+    // A unit direction: a pair that closes has brought the hole in from where it stood at the blast, and a pole
+    // shorter than 1 skewed the frame the shots are aimed in (F37: 3e-3 r_s / c between the card's leg and this one
+    // at (5, 3, 1) round the closing pair, which turns its clock by a matrix where this turns the clock's vectors)
+    const mx = row[PAIR_PLACES + 3 * a] - pair[P.centre]
+    const my = row[PAIR_PLACES + 3 * a + 1] - pair[P.centre + 1]
+    const mz = row[PAIR_PLACES + 3 * a + 2] - pair[P.centre + 2]
+    const met = Math.max(Math.sqrt(mx * mx + my * my + mz * mz), 1e-9)
+    poles[3 * a] = mx / met
+    poles[3 * a + 1] = my / met
+    poles[3 * a + 2] = mz / met
     away[a] = far
+  }
+}
+
+// The pair from its centre, into legPair: the shots march in the pair's own frame from the blast, as the card's
+// do (F37), a launch turned out of the aim's frame and where it lands turned back into it (shoot)
+function fromCentre (pair: ArrayLike<number>) {
+  const P = LIGHT_PAIR
+  for (let k = 0; k < P.length; k++) legPair[k] = pair[k]
+  for (let c = 0; c < 3; c++) {
+    legPair[P.first + c] -= pair[P.centre + c]
+    legPair[P.second + c] -= pair[P.centre + c]
+    legPair[P.centre + c] = 0
   }
 }
 
 // Lays the frame the shots to the place (toX, toY, toZ) are aimed in: x the direction in which the blast's light
 // meets the hole `hole` (1 the main one, else the second: meetAt's), y toward the place's side of it, z square
-// to both, the blast at the origin; the pair in it into legPair and the place into aim. False where the place is
-// the blast's own
+// to both, the blast at the origin; the frame into basis and the place into aim. False where the place is the
+// blast's own
 function aimAt (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, hole: number) {
   const P = LIGHT_PAIR
   const relX = toX - pair[P.centre]
@@ -582,21 +604,6 @@ function aimAt (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, 
   basis[6] = ezX
   basis[7] = ezY
   basis[8] = ezZ
-  legPair.fill(0)
-  legPair[P.sizes] = pair[P.sizes]
-  legPair[P.sizes + 1] = pair[P.sizes + 1]
-  legPair[P.slow] = pair[P.slow]
-  // The holes from the blast, the turn and both spins, in the frame
-  for (let k = 0; k < 5; k++) {
-    const from = k === 0 ? P.first : k === 1 ? P.second : k === 2 ? P.turn : P.spins + 3 * (k - 3)
-    const vx = pair[from] - (k < 2 ? pair[P.centre] : 0)
-    const vy = pair[from + 1] - (k < 2 ? pair[P.centre + 1] : 0)
-    const vz = pair[from + 2] - (k < 2 ? pair[P.centre + 2] : 0)
-    legPair[from] = vx * exX + vy * exY + vz * exZ
-    legPair[from + 1] = vx * eyX + vy * eyY + vz * eyZ
-    legPair[from + 2] = vx * ezX + vy * ezY + vz * ezZ
-  }
-  clockTurned(pair, P.clock, exX, exY, exZ, eyX, eyY, eyZ, ezX, ezY, ezZ, legPair, P.clock)
   aim[AIM.px] = px
   aim[AIM.py] = py
   aim[AIM.dist] = dist
@@ -626,10 +633,19 @@ function startAt (polar: number, round: number) {
 // along the place's polar angle and out of its plane, and whole (2 where it landed past a right angle from the
 // place, where the two say nothing)
 function shoot (a: number, b: number, steps: PairSteps) {
+  const H = MOVING_HIT
   for (let c = 0; c < 3; c++) launch[c] = aim[AIM.start + c] + a * aim[AIM.across + c] + b * aim[AIM.lifted + c]
-  const state = movingMarch(legPair, ORIGIN, launch, 0, 1, ROUND, aim[AIM.dist], steps, legHit)
+  // Marched in the pair's frame, and where it landed and its heading turned back into the aim's
+  for (let c = 0; c < 3; c++) turned[c] = launch[0] * basis[c] + launch[1] * basis[3 + c] + launch[2] * basis[6 + c]
+  const state = movingMarch(legPair, ORIGIN, turned, 0, 1, ROUND, aim[AIM.dist], steps, legHit)
+  for (let k = 0; k < 2; k++) {
+    const from = k === 0 ? H.place : H.heading
+    const x = legHit[from]
+    const y = legHit[from + 1]
+    const z = legHit[from + 2]
+    for (let c = 0; c < 3; c++) legHit[from + c] = x * basis[3 * c] + y * basis[3 * c + 1] + z * basis[3 * c + 2]
+  }
   if (state > 0) {
-    const H = MOVING_HIT
     const dist = aim[AIM.dist]
     const tx = aim[AIM.px] / dist
     const ty = aim[AIM.py] / dist
@@ -690,6 +706,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   const P = LIGHT_PAIR
   const H = MOVING_HIT
   meetAt(pair)
+  fromCentre(pair)
   const relX = toX - pair[P.centre]
   const relY = toY - pair[P.centre + 1]
   const relZ = toZ - pair[P.centre + 2]
@@ -1884,11 +1901,11 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
   }
 
   // The frame the shots to the place "to" are aimed in: x along "pole", y toward the place's side of it, z
-  // square to both, the blast, the pair's centre, at the origin; the pair in it, and the place along x, off it
-  // and its distance
-  void echoMovingAim (vec3 to, vec3 pole, vec3 first, vec3 second, vec3 centre, vec4 turned, vec3 firstSpin, vec3 secondSpin, ${clockParams()},
-    out vec3 ex, out vec3 ey, out vec3 ez, out vec3 legFirst, out vec3 legSecond, out vec4 legTurned, out vec3 legSpin1, out vec3 legSpin2,
-    ${clockParams('legClock', 'out ')}, out vec3 aimed) {
+  // square to both, the blast, the pair's centre "centre", at the origin; and the place along x, off it and its
+  // distance. The shots march in the pair's own frame, a launch turned out of this one and where it lands turned
+  // back, so the march reads the pair as it is handed (F37: the pair turned into this frame, some forty numbers,
+  // stood live through every shot's march, the sheet table's program at 125 temporaries)
+  void echoMovingAim (vec3 to, vec3 pole, vec3 centre, out vec3 ex, out vec3 ey, out vec3 ez, out vec3 aimed) {
     vec3 rel = to - centre;
     float dist = length(rel);
     ex = pole;
@@ -1905,19 +1922,6 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
       ey /= py;
     }
     ez = cross(ex, ey);
-    vec3 d1 = first - centre;
-    vec3 d2 = second - centre;
-    legFirst = vec3(dot(d1, ex), dot(d1, ey), dot(d1, ez));
-    legSecond = vec3(dot(d2, ex), dot(d2, ey), dot(d2, ez));
-    legTurned = vec4(dot(turned.xyz, ex), dot(turned.xyz, ey), dot(turned.xyz, ez), turned.w);
-    legSpin1 = vec3(dot(firstSpin, ex), dot(firstSpin, ey), dot(firstSpin, ez));
-    legSpin2 = vec3(dot(secondSpin, ex), dot(secondSpin, ey), dot(secondSpin, ez));
-    // The clock's frame turned into the leg's
-    legClockX = vec4(ex.x * clockX.xyz + ex.y * clockY.xyz + ex.z * clockZ.xyz, clockX.w);
-    legClockY = vec4(ey.x * clockX.xyz + ey.y * clockY.xyz + ey.z * clockZ.xyz, clockY.w);
-    legClockZ = vec4(ez.x * clockX.xyz + ez.y * clockY.xyz + ez.z * clockZ.xyz, clockZ.w);
-    legClockA = clockA;
-    legClockB = clockB;
     aimed = vec3(px, py, dist);
   }
 
@@ -1954,8 +1958,9 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     for (int k = 0; k < 2; k++) {
       echoMovingHoles(min(slow * (k == 0 ? far1 : far2), merger), first, second, centre, sizes, turned, firstSpin, secondSpin, ${clockArgs()}, at1, at2, speed1,
         speed2, fall1, fall2, jerk1, jerk2, spin1, spin2, held);
-      if (k == 0) pole1 = (at1 - centre) / far1;
-      else pole2 = (at2 - centre) / far2;
+      // A unit direction, the hole brought in where the pair closes (meetAt's)
+      if (k == 0) pole1 = (at1 - centre) / max(length(at1 - centre), 0.000000001);
+      else pole2 = (at2 - centre) / max(length(at2 - centre), 0.000000001);
     }
     float cone1 = echoMovingCone(sizes.x, far1);
     float cone2 = echoMovingCone(sizes.y, far2);
@@ -1966,15 +1971,8 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     vec3 ex;
     vec3 ey;
     vec3 ez;
-    vec3 legFirst;
-    vec3 legSecond;
-    vec4 legTurned;
-    vec3 legSpin1;
-    vec3 legSpin2;
-    ${clockParams('legClock').split(', ').join(';\n    ')};
     vec3 aimed;
-    echoMovingAim(to, behind == 1.0 ? pole1 : pole2, first, second, centre, turned, firstSpin, secondSpin, ${clockArgs()}, ex, ey, ez, legFirst, legSecond,
-      legTurned, legSpin1, legSpin2, ${clockArgs('legClock')}, aimed);
+    echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey, ez, aimed);
     // How far off the frame's axis the place stands
     float stands = atan(aimed.y, aimed.x);
     // Both angles together: whether they are, the last shot that landed (its two angles, its miss and how late
@@ -2055,8 +2053,11 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
       vec3 heading;
       float time;
       float ticking;
-      float state = echoMovingMarch(vec3(0.0), launch, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)}, legFirst, legSecond, vec3(0.0), sizes, legTurned,
-        slow, legSpin1, legSpin2, ${clockArgs('legClock')}, landed, heading, time, ticking);
+      // Marched in the pair's frame from the blast, and landed turned back into the aim's
+      float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)},
+        first - centre, second - centre, vec3(0.0), sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}, landed, heading, time, ticking);
+      landed = vec3(dot(landed, ex), dot(landed, ey), dot(landed, ez));
+      heading = vec3(dot(heading, ex), dot(heading, ey), dot(heading, ez));
       // Its miss as angles, along the place's polar angle and out of its plane, and whole (2 where it landed
       // past a right angle from the place); and how late its light, its time carried on to the place along the
       // ray by light's clock where it landed
@@ -2075,8 +2076,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
             // shot round the hole's direction as moved does not land: the bracket again, round that one
             if (behind == 0.0) {
               behind = state == -1.0 ? 1.0 : state == -2.0 ? 2.0 : from2 < from1 ? 2.0 : 1.0;
-              echoMovingAim(to, behind == 1.0 ? pole1 : pole2, first, second, centre, turned, firstSpin, secondSpin, ${clockArgs()}, ex, ey, ez, legFirst,
-                legSecond, legTurned, legSpin1, legSpin2, ${clockArgs('legClock')}, aimed);
+              echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey, ez, aimed);
               stands = atan(aimed.y, aimed.x);
             }
             both = false;
@@ -2142,8 +2142,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
           vec3 pole = axis.x * ex + axis.y * ey + axis.z * ez;
           if (behind == 1.0) pole1 = pole;
           else pole2 = pole;
-          echoMovingAim(to, pole, first, second, centre, turned, firstSpin, secondSpin, ${clockArgs()}, ex, ey, ez, legFirst, legSecond, legTurned, legSpin1,
-            legSpin2, ${clockArgs('legClock')}, aimed);
+          echoMovingAim(to, pole, centre, ex, ey, ez, aimed);
           stands = atan(aimed.y, aimed.x);
           guess = clamp(launched + (stands - landedAt) / offByA, 0.02, ${Math.PI - 0.02});
           outByB = max(sin(stands), 0.05);

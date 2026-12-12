@@ -185,10 +185,16 @@ export default function echo ({ law, waiting }, m) {
     t.below('the widest gap between the two, a hole\'s place, speed, acceleration and its rate', widest, 1e-12)
   })
 
-  law('The blast\'s light a place is given is the first of the blast to get there: the search\'s light against every image of the blast at the place, found by Newton\'s method from launches all round the sky, behind a moving hole and beside it', t => {
-    const pair = pairOf()
+  // Round the pair that closes the hole the blast's light meets has come in from where it stood at the blast: the
+  // frame a search aims in, laid along a pole shorter than 1, was skewed, and its light stood up to 0.16 r_s / c off
+  // the first image at (30, -4, 2) (F37, 12.12.2026); the frame's pole is a unit direction since
+  law('The blast\'s light a place is given is the first of the blast to get there: the search\'s light against every image of the blast at the place, found by Newton\'s method from launches all round the sky, behind a moving hole and beside it, round a pair on its circle and one that closes and precesses', [
+    ['two equal holes 5.7 r_s apart on their circle', () => pairOf(), [[30, -4, 2], [72.9, 24.1, 18.1], [-20.9, 3.3, 2.5]]],
+    ['the closest equal pair at its Orbit Floor, Inspiral 1, the main hole of Spin 0.9 at 100 degrees to the orbit\'s axis', () => closingPair(), [[5, 3, 1], [30, -4, 2], [10, 10, 10]]]
+  ], (t, [name, pairNow, places]) => {
+    const pair = pairNow()
     const hit = new Float64Array(H.length)
-    for (const to of [[30, -4, 2], [72.9, 24.1, 18.1], [-20.9, 3.3, 2.5]]) {
+    for (const to of places) {
       const dist = Math.hypot(...to)
       const unit = to.map(c => c / dist)
       // Two directions across the place's, and a launch's miss there with its light's time
@@ -254,7 +260,7 @@ export default function echo ({ law, waiting }, m) {
           }
         }
       }
-      t.near(`a place ${to} r_s from the blast: how much later than its distance at c the search's light gets there, against the first of every image's`,
+      t.near(`${name}, a place ${to} r_s from the blast: how much later than its distance at c the search's light gets there, against the first of every image's`,
         E.movingLeg(pair, to[0], to[1], to[2]), first, 0.01)
     }
   })
@@ -485,6 +491,16 @@ export default function echo ({ law, waiting }, m) {
     ['the same pair at Inspiral 0 and Precession 40', { size: 0.7, distance: 8, closest: 1.1, inspiral: 0, share: 40, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], frames: 120 }],
     ['the closest equal pair at Inspiral 1 without spin, through its merger', { size: 1, distance: 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 0, spin1: [0, 0, 0], spin2: [0, 0, 0], frames: 240 }]
   ]
+
+  // The first of CLOCK_PAIRS as light meets it: its holes as the scene's first step lays them and its clock
+  function closingPair () {
+    const states = steppedPair({ ...CLOCK_PAIRS[0][1], frames: 0 })
+    const pair = pairOf({ spins: [states[0].spins.slice(0, 3), states[0].spins.slice(3)] })
+    pair.set(states[0].first, P.first)
+    pair.set(states[0].second, P.second)
+    pair.set(states.clock, P.clock)
+    return pair
+  }
 
   law('The pair\'s clock that light keeps lays the holes where the scene\'s own steps lay them: Peters\' closing with the phase it turns and the Orbit Floor, the plane carried by the spins\' precession and the spins with it, one hole once the two have merged', CLOCK_PAIRS, (t, [name, pair]) => {
     const states = steppedPair(pair)
