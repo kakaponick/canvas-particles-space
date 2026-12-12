@@ -114,29 +114,23 @@ under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redra
   only some births settle, the rest made anew until one does.
 - **Done when.** E22's waiting law holds and is entered as a law; the page's wait where it changes is in
   `docs/past_cost.md`.
-### E25. A star passing near r_t loses part of itself, and is torn whole only as deep as its structure says
+### E48. The core a pass leaves settles to its own star before its next pass
 
-Sources: E7's change (`tear` in `orbiters.ts`, `tidal_debris.ts`).
+Sources: E25 (12.12.2026: `passTear` in `orbiters.ts`, the standing word's yes over it).
 
-- **Now.** A star is torn whole where a move meets the sphere of Tidal Radius times r_t, whatever its pericentre
-  and its Star Index: every star whose orbit dips inside r_t becomes debris at r_t, and one that passes just
-  outside keeps all its mass.
-- **Law.** Hydrodynamic passes of polytropes (Guillochon and Ramirez-Ruiz 2013) give the mass a star loses as a
-  function of the penetration beta = r_t / r_p and its index: a star of index 1.5 begins to lose mass near beta
-  0.5 and is torn whole from beta 0.9, one of index 3 begins near 0.6 and is torn whole only from beta 1.85, so
-  a Sun-like star passing at r_t / 1.5 keeps a core and flies on. What a star loses is still spread by
-  G M R / r_t^2, set at r_t whatever beta (Stone, Sari and Loeb 2013). [inferred: the thresholds are the
-  papers' fits, not measured here]
-- **Target.** A star's fate is decided by its pericentre, read where its orbit turns or found from its constants
-  as it crosses r_t: the share of its mass it loses from the fits' Delta M(beta, n), Debris Share times that
-  share becoming debris laid by E7's law from its outer layers (the table's outer mass), and the star flying on,
-  lighter and smaller by its mass-radius law, or torn whole past beta_d(n). The fits stand in for the star's
-  own hydrodynamics: the operator's yes is asked with what they leave out (the star's spin, its shocks, a
-  relativistic pass), where they stop holding (indices outside 4/3 to 5/3, beta past 4, a pericentre within a
-  few r_s) and what nature's would cost (a smoothed-particle run per star, far past a frame).
-- **Done when.** Laws: a star of index 3 passing at r_p = r_t / 1.5 loses the fits' share of its mass within 5%
-  and flies on, at r_t / 2 is torn whole; one of index 1.5 is torn whole at r_t / 0.95 and keeps all its mass at
-  r_t / 0.45; and in `measure()` the debris of a partial pass has the half-width E7's law gives within 10%.
+- **Now.** A star that a pass leaves part of flies on as the core inside which the rest of its mass lay in the
+  star, at that radius: a star of index 3 that kept 47% of itself is 0.274 of its radius, its r_t 0.35 of the
+  star's, so its next pass at the same pericentre takes nothing.
+- **Law.** Stripped of the layers that pressed on it, the core expands on its dynamical time, spun up and shocked,
+  to the hydrostatic star its entropy makes: a core of index 1.5 that kept half the mass, standing at 0.52 of the
+  radius, settles toward R (M' / M)^(-1/3) = 1.26 R as its gas keeps its entropy, so a convective star's next
+  pass at the same pericentre goes deeper (Guillochon and Ramirez-Ruiz 2013 find the 5/3 remnants swell and the
+  4/3 ones shrink). [inferred: the remnant's radius and its structure from the papers' runs, not measured here]
+- **Target.** A remnant's radius, and its table of mass, from what the passes of the papers' runs leave (Ryu et
+  al. 2020 for main-sequence stars, the remnants of GRR13), or from the core's own entropy solved for its
+  hydrostatic star when a pass ends, a few milliseconds on the main thread once a pass.
+- **Done when.** A law: a star of index 1.5 that kept half its mass flies on at the radius the runs give within
+  10%, and its next pass at the same pericentre takes the share their passes of a remnant give.
 
 ### E30. Under Inertia below 1 a piece moves a body by the drag's own integral
 

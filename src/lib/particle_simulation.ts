@@ -391,7 +391,8 @@ export interface StepSettings {
   cameraClimb: number
   // A star torn apart this step (Tidal Radius): the share of the field set where it came apart (0 none),
   // its place in Schwarzschild radii and velocity in the speed of light, from the main hole in the scene's
-  // axes, its radius and polytropic index, the velocity of the hole that tore it, the kick its pieces are
+  // axes, its radius and polytropic index, the share of it the pass took (its outer layers), the velocity of
+  // the hole that tore it, the kick its pieces are
   // given per Schwarzschild radius of their place in it (tornAt in orbiters.ts), and a number of this tearing's
   // own
   burst: number
@@ -403,6 +404,7 @@ export interface StepSettings {
   burstVZ: number
   burstRadius: number
   burstIndex: number
+  burstLost: number
   burstBodyVX: number
   burstBodyVY: number
   burstBodyVZ: number
@@ -1338,6 +1340,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     burstVZ: 0,
     burstRadius: 0,
     burstIndex: 0,
+    burstLost: 0,
     burstBodyVX: 0,
     burstBodyVY: 0,
     burstBodyVZ: 0,

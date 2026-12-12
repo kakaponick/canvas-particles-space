@@ -960,7 +960,7 @@ export const SIMULATION_SETTING_SPECS = {
     // star rather than tear it
     orbitStarMass: said(spoken(spec('Star Mass', -11.7, 0, 0.01, massPower, 'A star\'s mass, 10^x of the hole\'s', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Mass'), massSaid),
     // Ends: 0, a star of even density; 4.9, its own range: at 5 a polytrope has no surface (STAR_INDEX_MOST)
-    orbitStarIndex: spoken(spec('Star Index', 0, STAR_INDEX_MOST, 0.1, plain(1), 'How its mass gathers in: 0 even, 3 the Sun', { gate: ['orbitCount', 'orbitTidal', 'orbitTidalShare'] }), 'Orbiting Star Polytropic Index'),
+    orbitStarIndex: spoken(spec('Star Index', 0, STAR_INDEX_MOST, 0.1, plain(1), 'How its mass gathers in: 0 even, 3 the Sun', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbiting Star Polytropic Index'),
     // Ends: 0, none; 100%, its own range: the whole field
     orbitTidalShare: spoken(spec('Debris Share', 0, 1, 0.005, share(1), 'Share of particles a torn star becomes', { gate: ['orbitCount', 'orbitTidal'] }), 'Orbit Debris Share'),
     // Ends: 0, none: every piece keeps the star's own energy; 200, where the picture stops: past (M_hole /

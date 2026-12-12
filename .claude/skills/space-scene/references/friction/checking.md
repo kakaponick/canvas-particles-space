@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### The debris of one tearing read on the page (2026-12-12)
+- Wanted / got: E25, measure() of a partial pass's debris; 128 stars on the widest orbit at Orbit Speed 1 tore
+  none in 990 steps, and at Orbit Speed 100 the field held dozens of tearings, their means apart, the
+  half-width 22% over the law.
+- Cause: `measure().field.debris` reads every particle of the kind debris, whichever star it came from.
+- Missing: the debris read by its tearing (`burstSeed`), so a crowd of stars gives each tearing's numbers.
+- Where: `debrisOf` in `src/lib/scene_measure.ts`, `scripts/measure.mjs`; the habit (one star on a tight orbit,
+  the first row with debris) in docs/scene/orbiting_stars.md, "A star loses to a pass".
+
 ### A law run that printed nothing for ten minutes (2026-12-12)
 - Wanted / got: E41 and E46, `node scripts/laws.mjs precess` after a change to the pair's clock; the run printed
   no line at all for ten minutes, no law named as running, and its one process held no workers.
@@ -13,6 +22,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/laws.mjs` (the habit, in its header: `node scripts/laws.mjs "no such law"` times the entering
   alone, 10 s on master on 12.12.2026, before a long run); `carryFar` in `src/lib/pair_clock.ts`, its loop now
   bounded.
+
 ### A uniform a line program is sent in one of its draws, 0 in the other (2026-12-12)
 - Wanted / got: F29, the camera's climb as a line's light (`u_seen`, sent by `sendSides`); `pnpm test`, the
   shaders and the mirrors held, and `lab.mjs disc` read the traced disc's map empty: the flow program draws

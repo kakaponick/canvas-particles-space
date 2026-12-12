@@ -680,7 +680,7 @@ export default function stars ({ law }, m) {
     t.is('torn at Tidal Radius 0', tornWhere({ knobs: { ...star, tidal: 0 } }), null)
   })
 
-  const { STAR_TABLE, debrisOffset, debrisSpeed, starTable } = m.tidal_debris
+  const { STAR_TABLE, debrisOffset, debrisSpeed, massReach, starTable } = m.tidal_debris
   const { energyAt, debrisOf } = m.scene_measure
 
   law('A star\'s table of mass places a piece within 0.2% of its radius of where Lane and Emden\'s solution has its share of the mass, and gives its mean square radius', t => {
@@ -765,7 +765,116 @@ export default function stars ({ law }, m) {
     t.below('at Debris Spread 0: half its width, in G M R / r_t^2', none.debris.halfWidth / spread, 0.05)
   })
 
-  law('A star whose orbit reaches past the hole\'s r_t is born outside it, so it is torn coming in at r_t', t => {
+  // ---- A pass that takes part of a star (E25) ----
+
+  // The share of its mass a polytrope loses passing at beta = r_t / r_p, the fits of Guillochon and Ramirez-Ruiz
+  // (2013, eqs. A9 and A10) as the paper prints them: gamma 5/3 (index 1.5) from beta 0.5, torn whole from 0.9;
+  // gamma 4/3 (index 3) from 0.6, torn whole from 1.85
+  const fitLost = (beta, [a, b, c, d, e, begins, whole]) =>
+    beta < begins ? 0 : beta >= whole ? 1 : Math.exp((a + b * beta + c * beta * beta) / (1 + d * beta + e * beta * beta))
+  const SOFT = [3.1647, -6.3777, 3.1797, -3.4137, 2.4616, 0.5, 0.9]
+  const STIFF = [12.996, -31.149, 12.865, -5.3232, 6.4262, 0.6, 1.85]
+
+  // A star of index `index`, R 1 r_s and a millionth of the hole's mass (r_t 100 r_s), on the geodesic's parabola
+  // whose pericentre is `pericentre` r_s, from 400 r_s out; flown frames of 1 r_s / c until it is 400 r_s out again
+  // or gone. What every tearing left, the star's share of its mass and radius at the end, and whether it lived
+  function passOf ({ index, pericentre, knobs = {}, spin, from = 400, frame = 1 }) {
+    const table = new Float64Array(STAR_TABLE)
+    starTable(index, table)
+    const star = createStar({ spin, knobs: { starRadius: 1, starMass: 1e-6, starIndex: index, starTable: table, ...knobs } })
+    const r = from
+    // E 1 (the energy 0): L^2 = 2 GM r_p / (1 - 2 GM / r_p) turns it at r_p exactly
+    const momentumSq = 2 * GM * pericentre / (1 - 2 * GM / pericentre)
+    const speedSq = 2 * (GM / r + GM * momentumSq / (r * r * r))
+    star.put(r, 0, -Math.sqrt(speedSq - momentumSq / (r * r)), Math.sqrt(momentumSq) / r)
+    const tearings = []
+    let nearest = Infinity
+    for (let step = 0; step < 100000; step++) {
+      star.fly(frame)
+      if (star.orbiters.torn) tearings.push(Array.from(star.orbiters.tornAt))
+      if (star.age === 0) return { tearings, lived: false, table }
+      nearest = Math.min(nearest, star.r)
+      if (star.r > r && star.along > 0) break
+    }
+    return { tearings, lived: true, share: star.orbiters.starShare[0], reach: star.orbiters.starReach[0], nearest, table }
+  }
+
+  law('A star passing near r_t loses the share of its mass the hydrodynamic fits give and flies on, and is torn whole only as deep as its index says', t => {
+    // Index 3 at r_t / 1.5: some half of it is lost and it flies on, its pericentre where the parabola puts it
+    const sun = passOf({ index: 3, pericentre: 100 / 1.5 })
+    t.is('index 3 at r_t / 1.5: lives', sun.lived, true)
+    t.within('index 3 at r_t / 1.5: its pericentre, r_s', sun.nearest, 100 / 1.5, 2e-3)
+    t.within('index 3 at r_t / 1.5: the share of its mass lost', 1 - sun.share, fitLost(1.5, STIFF), 0.05)
+    t.is('index 3 at r_t / 1.5: tearings on the pass', sun.tearings.length, 1)
+    t.within('index 3 at r_t / 1.5: the share its debris is', sun.tearings[0][12], fitLost(1.5, STIFF), 0.05)
+    t.within('index 3 at r_t / 1.5: debris laid at r_t, r_s', Math.hypot(...sun.tearings[0].slice(0, 3)), 100, 1e-9)
+    // What is left is the core where the rest of its mass lay: denser, so its own r_t lies inside the pass's
+    t.within('index 3 at r_t / 1.5: the radius left, where the mass kept lay in the star', sun.reach, massReach(sun.share, 3, sun.table), 1e-12)
+    t.below('index 3 at r_t / 1.5: the r_t of what is left, in the star\'s', sun.reach / Math.cbrt(sun.share), 1)
+    const deep = passOf({ index: 3, pericentre: 50 })
+    t.is('index 3 at r_t / 2: torn whole', deep.lived, false)
+    t.is('index 3 at r_t / 2: the share its debris is', deep.tearings[0][12], 1)
+    const convective = passOf({ index: 1.5, pericentre: 100 / 0.95 })
+    t.is('index 1.5 at r_t / 0.95: torn whole', convective.lived, false)
+    const grazing = passOf({ index: 1.5, pericentre: 100 / 0.45 })
+    t.is('index 1.5 at r_t / 0.45: lives', grazing.lived, true)
+    t.is('index 1.5 at r_t / 0.45: the share of its mass kept', grazing.share, 1)
+    t.is('index 1.5 at r_t / 0.45: tearings', grazing.tearings.length, 0)
+    const partial = passOf({ index: 1.5, pericentre: 100 / 0.7 })
+    t.within('index 1.5 at r_t / 0.7: the share of its mass lost', 1 - partial.share, fitLost(0.7, SOFT), 0.05)
+    // Between the two fits beta_d goes with the index, and the share lost stays between theirs at one beta / beta_d
+    t.is('index 2.25 at r_t / 1.3: lives', passOf({ index: 2.25, pericentre: 100 / 1.3 }).lived, true)
+    t.is('index 2.25 at r_t / 1.4: torn whole', passOf({ index: 2.25, pericentre: 100 / 1.4 }).lived, false)
+    // Round a hole spinning at 0.9 along the orbit's normal, r_t 5 r_s: the pericentre is Carter's R's, the nearest the
+    // pass flies
+    const spun = passOf({ index: 3, pericentre: 5 / 1.5, spin: [0, 0, 0.9], knobs: { starRadius: 0.05 }, from: 20, frame: 0.02 })
+    t.is('index 3 round spin 0.9 at r_t 5 r_s: lives', spun.lived, true)
+    t.within('index 3 round spin 0.9: the share lost, the fit\'s at the nearest it flew', 1 - spun.share, fitLost(5 / spun.nearest, STIFF), 0.01)
+  })
+
+  // The debris of the pass `pass` (passOf's) drawn as the card draws it (burstBirth in step_birth.ts), its pieces'
+  // share of the mass inside them from the outer share the pass took: its energies as measure() reads them, and
+  // the innermost piece, in the star's radii
+  function partialDebris ({ tearings, table }, index) {
+    const torn = tearings[0]
+    const lost = torn[12]
+    const random = createRandom(7)
+    const offset = new Float64Array(3)
+    const velocity = new Float64Array(3)
+    const held = new Float64Array(4)
+    const energies = []
+    let innermost = Infinity
+    for (let i = 0; i < 20000; i++) {
+      debrisOffset(torn[13], index, 1 - lost + lost * nextRandom(random), nextRandom(random), nextRandom(random), table, offset)
+      innermost = Math.min(innermost, Math.hypot(offset[0], offset[1], offset[2]) / torn[13])
+      debrisSpeed(torn[3], torn[4], torn[5], torn[6], torn[7], torn[8], torn[9], torn[10], torn[11], offset[0], offset[1], offset[2], velocity)
+      energies.push(energyAt(torn[0] + offset[0], torn[1] + offset[1], torn[2] + offset[2], velocity[0], velocity[1], velocity[2], 0, 0, 0, 0, held))
+    }
+    return { torn, lost, innermost, debris: debrisOf(energies) }
+  }
+
+  law('The debris of a partial pass is the star\'s outer layers, its energy spread by G M R / d^2 each way where it came apart: at r_t past beta 1, at its pericentre short of it', t => {
+    // Index 3 at r_t / 1.5, torn at r_t: of a polytrope the spread's edges are few, and its deviation is G M R / r_t^2
+    // times the root of a third of the outer layers' <r^2> / R^2, here summed over the table
+    const sun = passOf({ index: 3, pericentre: 100 / 1.5 })
+    const deep = partialDebris(sun, 3)
+    t.within('index 3 at r_t / 1.5: the radius torn, r_s', deep.torn[13], 1, 1e-12)
+    t.within('index 3 at r_t / 1.5: torn at r_t, r_s', Math.hypot(...deep.torn.slice(0, 3)), 100, 1e-9)
+    t.within('index 3 at r_t / 1.5: the innermost piece, where the mass kept ends, in the star\'s radii', deep.innermost, massReach(1 - deep.lost, 3, sun.table), 0.01)
+    let squares = 0
+    const shares = 100000
+    for (let j = 0; j < shares; j++) squares += massReach(1 - deep.lost * (j + 0.5) / shares, 3, sun.table) ** 2 / shares
+    t.within('index 3 at r_t / 1.5: the deviation of its energy, in G M R / r_t^2 (<r^2>_outer / 3 R^2)^(1/2)', deep.debris.deviation / (GM / (100 * 100) * Math.sqrt(squares / 3)), 1, 0.1)
+    t.near('index 3 at r_t / 1.5: its share bound', deep.debris.bound, 0.5, 0.025)
+    // Even density at r_t / 0.7, torn at its pericentre: the half-width E7's law gives there, G M R / r_p^2
+    const even = passOf({ index: 0, pericentre: 100 / 0.7 })
+    const grazed = partialDebris(even, 0)
+    t.within('even density at r_t / 0.7: torn at its pericentre, r_s', Math.hypot(...grazed.torn.slice(0, 3)), 100 / 0.7, 2e-3)
+    t.within('even density at r_t / 0.7: the share lost, the soft fit\'s', grazed.lost, fitLost(0.7, SOFT), 1e-6)
+    t.within('even density at r_t / 0.7: half the width of its energy, in G M R / r_p^2', grazed.debris.halfWidth / (GM * 0.49 / (100 * 100)), 1, 0.1)
+  })
+
+  law('A star whose orbit reaches past where the hole\'s tides begin to take any of it, 2 r_t, is born outside it, so its pass is decided coming in', t => {
     // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s, and a star of r_t 20 r_s
     const orbiters = createOrbiters(createRandom(3))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, closest: 1.3, escape: Infinity, starRadius: 0.2, starMass: 1e-6 }
@@ -775,6 +884,6 @@ export default function stars ({ law }, m) {
     let nearest = Infinity
     for (let i = 0; i < orbiters.count; i++) nearest = Math.min(nearest, Math.hypot(orbiters.x[i], orbiters.y[i], orbiters.z[i]))
     t.is('stars born', orbiters.count, 128)
-    t.above('the nearest born, r_s', nearest, 20)
+    t.above('the nearest born, r_s', nearest, 40)
   })
 }

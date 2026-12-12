@@ -38,7 +38,7 @@ import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
 import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
-import { tidalRadius } from './tidal_debris'
+import { LOSS_REACH, STAR_TABLE, massLost, massReach, tidalRadius } from './tidal_debris'
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
@@ -60,8 +60,8 @@ const SHORTEST_TRACE = 0.05
 // still closes its stretch
 export const STRETCH_SECONDS = 0.016
 // What a torn star leaves (Orbiters.tornAt): its place, its velocity, the velocity of the hole that tore it and
-// the kick of its pieces, three numbers each
-export const TORN_FLOATS = 12
+// the kick of its pieces, three numbers each; then the share of the star the pass took and the star's radius
+export const TORN_FLOATS = 14
 
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
@@ -119,17 +119,24 @@ export interface OrbitTuning {
   starRadius: number
   starMass: number
   debrisSpread: number
+  // Star Index, the polytrope the stars are, and its table of mass (starTable in tidal_debris.ts): how much of
+  // itself a star loses on a pass (massLost) and the radius of the core it keeps (massReach)
+  starIndex: number
+  starTable: ArrayLike<number>
   // How many times finer than the field's step's a whirled piece is cut (whirlStar): 1 in the scene, more for a
   // law that reads the pieces' order
   fine: number
 }
+
+// The table of a star of even density, index 0: its radius cubed goes with its mass
+const EVEN_STAR = Float64Array.from({ length: STAR_TABLE }, (_, i) => (i + 1) / STAR_TABLE)
 
 // The values the code had before they were settings; the field's knobs at nature's
 export function createOrbitTuning (): OrbitTuning {
   return {
     sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6,
     gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 1, starRadius: 0, starMass: 0,
-    debrisSpread: 1, fine: 1
+    debrisSpread: 1, starIndex: 0, starTable: EVEN_STAR, fine: 1
   }
 }
 
@@ -192,6 +199,16 @@ export interface Orbiters {
   // radius of their place in the star; velocities in the direction its time runs
   torn: boolean
   tornAt: Float64Array
+  // What is left of each star, as shares of Star Mass and Star Radius: 1 till a pass takes part of it
+  starShare: Float64Array
+  starReach: Float64Array
+  // Each star's pass decided round each hole (1 the main, 2 the second): set where it comes within the reach of
+  // that hole's tides (LOSS_REACH of its r_t) and its fate is read, cleared once it is outside it again, so a pass
+  // is decided once; and for each star and hole (two numbers a star) the share of it the pass will take, and
+  // where: at r_t, or at 0 where its orbit turns short of it
+  passing: Uint8Array
+  lost: Float64Array
+  tearAt: Float64Array
   // Where the second hole stood at the last frame, in the stars' unit, while `secondKnown`: the frame moves it
   // from there to where it stands now
   secondWas: Float64Array
@@ -222,6 +239,11 @@ export function createOrbiters (random: Random): Orbiters {
     count: 0,
     torn: false,
     tornAt: new Float64Array(TORN_FLOATS),
+    starShare: new Float64Array(MAX_ORBITERS),
+    starReach: new Float64Array(MAX_ORBITERS),
+    passing: new Uint8Array(MAX_ORBITERS),
+    lost: new Float64Array(2 * MAX_ORBITERS),
+    tearAt: new Float64Array(2 * MAX_ORBITERS),
     secondWas: new Float64Array(3),
     secondKnown: false,
     ownSpeeds: true,
@@ -400,9 +422,9 @@ function spawnOrbiter (
   const pericentre = Math.max(semiMajor * (1 - e), orbiters.closest)
   const apocentre = Math.max(semiMajor * (1 + e), pericentre)
 
-  // A star is born outside the main hole's tidal sphere where its orbit reaches past it: one that stood inside
-  // would have been torn coming in, so it comes in from where it can live and is torn at r_t
-  const tidal = tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
+  // A star is born outside the reach of the main hole's tides (LOSS_REACH of its r_t) where its orbit reaches
+  // past it: one that stood inside would have passed the hole coming in, so it comes in from where its pass begins
+  const tidal = LOSS_REACH * tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
   const nearest = tidal > pericentre && tidal < apocentre ? tidal : pericentre
   let r = apocentre
   const circle = apocentre - pericentre < 1e-3 * apocentre
@@ -455,6 +477,11 @@ function spawnOrbiter (
   orbiters.drawnY[i] = NaN
   orbiters.drawnZ[i] = NaN
   orbiters.age[i] = 0
+  orbiters.starShare[i] = 1
+  orbiters.starReach[i] = 1
+  orbiters.passing[i] = 0
+  orbiters.lost.fill(0, 2 * i, 2 * i + 2)
+  orbiters.tearAt.fill(0, 2 * i, 2 * i + 2)
   orbiters.color[i] = samplePaletteColor(palette, random)
   if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.relativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
@@ -622,6 +649,8 @@ export function sphereMet (move: Float64Array | number[]) {
 // The surfaces a substep's move is tested against, laid once a frame: the main body's, the second hole's, then
 // each one's tides; the move (moveEnds, from and to, in the stars' frame); and a move as sphereMet reads it
 const surfaces = new Float64Array(4)
+// The r_t of what is left of the star being moved, round each hole
+const starTides = new Float64Array(BODIES)
 const moveEnds = new Float64Array(6)
 const sphereMove = new Float64Array(8)
 
@@ -640,26 +669,88 @@ function surfaceMet (kind: number) {
 }
 
 /**
- * Writes what the debris of a star torn by body `k` is made from into orbiters.tornAt: the star's place and
- * velocity, the body's velocity and the kick of the star's pieces (debrisSpeed in tidal_debris.ts), Debris
- * Spread less 1 times the tide's energy across a unit of place over the square of the star's speed beside the
- * body. The tide's energy is the body's pull the other way, by the field's law and knobs (bodyPull), whose
- * difference across the star is the spread of its pieces' energy at nature's (`way`, -1 where time runs
- * backwards, turns the velocities to the way it runs; a kick does not turn).
+ * Decides the pass of star `i` that came within the reach of body `k`'s tides (LOSS_REACH times its r_t,
+ * `tidal`) at (px, py, pz) moving at (ux, uy, uz): how deep it goes, beta = r_t / r_p, its pericentre r_p found
+ * from its constants there (nearestPass), and the share of itself it will lose, the fits' for Star Index
+ * (massLost in tidal_debris.ts), into orbiters.lost. It comes apart where it crosses r_t, or where its orbit
+ * turns if it does not come so near (orbiters.tearAt: r_t, or 0 for its pericentre).
  */
-function tear (orbiters: Orbiters, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
-  const at = orbiters.tornAt
+function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, tidal: number, tuning: OrbitTuning) {
+  besideAt(k, px, py, pz, ux, uy, uz, tuning)
+  nearestPass(k, tuning)
+  const nearest = passLaw[NEAREST]
+  orbiters.passing[i] |= 1 << k
+  orbiters.lost[2 * i + k] = massLost(tidal / nearest, tuning.starIndex)
+  orbiters.tearAt[2 * i + k] = nearest < tidal ? tidal : 0
+}
+
+/**
+ * Tears star `i` where body `k`'s tides take what its pass decided it loses (orbiters.lost), at (px, py, pz)
+ * moving at (ux, uy, uz). A star that loses part of itself flies on as what is left: lighter by that share, and its
+ * radius that of the core inside which the rest of its mass lay (massReach). Returns whether it was torn whole.
+ * What it lost becomes the field's debris, one star a frame (orbiters.tornAt): the star's place and velocity,
+ * the body's velocity and the kick of its pieces (debrisSpeed in tidal_debris.ts), Debris Spread less 1 times
+ * the tide's energy across a unit of place over the square of the star's speed beside the body, then the share
+ * it lost and its radius before the pass. The tide's energy is the body's pull the other way, by the field's
+ * law and knobs (bodyPull), whose difference across the star is the spread of its pieces' energy at nature's,
+ * set where it comes apart: at r_t whatever beta past 1 (Stone, Sari and Loeb 2013), at its pericentre short of
+ * it (`way`, -1 where time runs backwards, turns the velocities to the way it runs; a kick does not turn).
+ * The operator's standing word of 09.12.2026, taken 12.12.2026 (E25): the core a pass leaves is taken as it
+ * stood inside the star, its radius where the rest of its mass lay. It leaves out the core's settling once the
+ * layers that pressed on it are gone, its swelling, spin-up and shock heating; it holds for the pass that
+ * strips it and stops holding a few of the star's dynamical times after, on every later pass (a core of index
+ * 1.5 that kept half the mass, 0.52 of the star's radius as it stood, settles toward 1.26 of it, R (M' /
+ * M)^(-1/3), as a star of that index and gas keeps its entropy). Nature's would cost the core's hydrostatic
+ * structure on its shocked entropy, which the papers give no law for (only its mass): a hydrodynamic run of each
+ * remnant (E48 of docs/physics_plan.md)
+ */
+function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
+  const lost = orbiters.lost[2 * i + k]
+  orbiters.lost[2 * i + k] = 0
+  orbiters.tearAt[2 * i + k] = 0
+  if (!(lost > 0)) return false
+  if (!orbiters.torn) {
+    const at = orbiters.tornAt
+    const law = bodyLaw[k]
+    const o = 3 * k
+    besideAt(k, px, py, pz, ux, uy, uz, tuning)
+    const spinning = law[2] > 0
+    const still = spinning ? 0 : 1
+    bodyPull(beside[0], beside[1], beside[2], beside[3] * still, beside[4] * still, beside[5] * still, law, bodyHeld[k], tuning, pulled)
+    const wx = ux - bodySpeed[o]
+    const wy = uy - bodySpeed[o + 1]
+    const wz = uz - bodySpeed[o + 2]
+    const besideSq = wx * wx + wy * wy + wz * wz
+    const kick = besideSq > 0 ? -(tuning.debrisSpread - 1) / besideSq : 0
+    at[0] = px
+    at[1] = py
+    at[2] = pz
+    at[3] = ux * way
+    at[4] = uy * way
+    at[5] = uz * way
+    at[6] = bodySpeed[o] * way
+    at[7] = bodySpeed[o + 1] * way
+    at[8] = bodySpeed[o + 2] * way
+    at[9] = pulled[0] * kick
+    at[10] = pulled[1] * kick
+    at[11] = pulled[2] * kick
+    at[12] = lost
+    at[13] = tuning.starRadius * orbiters.starReach[i]
+    orbiters.torn = true
+  }
+  if (lost >= 1) return true
+  orbiters.starShare[i] *= 1 - lost
+  orbiters.starReach[i] *= massReach(1 - lost, tuning.starIndex, tuning.starTable)
+  return false
+}
+
+// The star at (px, py, pz) moving at (ux, uy, uz) from body `k` and beside it, into `beside`; round a spinning body
+// its Kerr constants into bodyHeld[k], which ask the star's w (on the pair's metric it keeps its own velocity:
+// carrySpeed), in the body's own Schwarzschild radii
+function besideAt (k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, tuning: OrbitTuning) {
   const law = bodyLaw[k]
   const o = 3 * k
-  const rx = px - bodyAt[o]
-  const ry = py - bodyAt[o + 1]
-  const rz = pz - bodyAt[o + 2]
-  const wx = ux - bodySpeed[o]
-  const wy = uy - bodySpeed[o + 1]
-  const wz = uz - bodySpeed[o + 2]
-  const spinning = law[2] > 0
-  if (spinning) {
-    // Kerr's constants ask the star's w, and on the pair's metric it keeps its own velocity (carrySpeed)
+  if (law[2] > 0) {
     tried[0] = px
     tried[1] = py
     tried[2] = pz
@@ -668,24 +759,134 @@ function tear (orbiters: Orbiters, k: number, px: number, py: number, pz: number
     tried[5] = uz
     if (flight[ON_PAIR] > 0) carrySpeed(BODIES, tuning, false)
     const inSize = 1 / law[1]
-    kerrHeld(rx * inSize, ry * inSize, rz * inSize, tried[3] - bodySpeed[o], tried[4] - bodySpeed[o + 1], tried[5] - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k])
+    kerrHeld(
+      (px - bodyAt[o]) * inSize, (py - bodyAt[o + 1]) * inSize, (pz - bodyAt[o + 2]) * inSize, tried[3] - bodySpeed[o], tried[4] - bodySpeed[o + 1],
+      tried[5] - bodySpeed[o + 2], law[3], law[4], law[5], law[2], bodyHeld[k]
+    )
   }
-  bodyPull(rx, ry, rz, spinning ? 0 : wx, spinning ? 0 : wy, spinning ? 0 : wz, law, bodyHeld[k], tuning, pulled)
-  const besideSq = wx * wx + wy * wy + wz * wz
-  const kick = besideSq > 0 ? -(tuning.debrisSpread - 1) / besideSq : 0
-  at[0] = px
-  at[1] = py
-  at[2] = pz
-  at[3] = ux * way
-  at[4] = uy * way
-  at[5] = uz * way
-  at[6] = bodySpeed[o] * way
-  at[7] = bodySpeed[o + 1] * way
-  at[8] = bodySpeed[o + 2] * way
-  at[9] = pulled[0] * kick
-  at[10] = pulled[1] * kick
-  at[11] = pulled[2] * kick
-  orbiters.torn = true
+  beside[0] = px - bodyAt[o]
+  beside[1] = py - bodyAt[o + 1]
+  beside[2] = pz - bodyAt[o + 2]
+  beside[3] = ux - bodySpeed[o]
+  beside[4] = uy - bodySpeed[o + 1]
+  beside[5] = uz - bodySpeed[o + 2]
+}
+
+// Ends the pass of star `i` round body `k`: what it had still to lose there it keeps
+function endPass (orbiters: Orbiters, i: number, k: number) {
+  orbiters.passing[i] &= ~(1 << k)
+  orbiters.lost[2 * i + k] = 0
+  orbiters.tearAt[2 * i + k] = 0
+}
+
+/**
+ * Tears star `i`, at (px, py, pz) moving at (ux, uy, uz), where its orbit turns outward from a body whose pass has
+ * still to take part of it (passTear): short of r_t, or where it turned before the r_t its constants said it
+ * would cross. Returns 3 plus that body's number where it was torn whole, else 0.
+ */
+function passTurned (orbiters: Orbiters, i: number, bodies: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
+  for (let k = 0; k < bodies; k++) {
+    if (!(orbiters.lost[2 * i + k] > 0)) continue
+    const o = 3 * k
+    const out = (px - bodyAt[o]) * (ux - bodySpeed[o]) + (py - bodyAt[o + 1]) * (uy - bodySpeed[o + 1]) + (pz - bodyAt[o + 2]) * (uz - bodySpeed[o + 2])
+    if (out * way >= 0 && passTear(orbiters, i, k, px, py, pz, ux, uy, uz, way, tuning)) return 3 + k
+  }
+  return 0
+}
+
+// A pass's constants about the body it nears, laid by nearestPass and read by passRoom: whether the body spins,
+// then round one that does not the star's energy in the effective potential, its angular momentum squared,
+// Newton's strength and power, Relativity's share and a growing space's push; round one that spins Kerr's E,
+// L and Q, a = chi / 2 and the body's Schwarzschild radius. passRoom leaves its number in ROOM, nearestPass the
+// pericentre in NEAREST
+const passLaw = new Float64Array(9)
+const KERR = 0
+const ROOM = 7
+const NEAREST = 8
+// The step a pericentre is looked for inward by, as a share of the distance, before it is closed in on by halves,
+// and how many halves: to the rounding of doubles, far inside what the fits read. Once a pass, a few hundred
+// evaluations at most
+const PASS_STEP = 0.97
+const PASS_HALVES = 48
+
+// What the star laid in passLaw has to move along the radius with `r` from the body (stars' unit), 0 where it
+// turns, below 0 where it cannot be, into passLaw[ROOM]: round a body that does not spin its energy less the
+// effective potential, half its radial speed squared by its own clock (potential() less a growing space's
+// H^2 r^2 / 2); round one that spins Carter's R, P^2 - Delta (r^2 + (L - a E)^2 + Q), in the body's own r_s
+function passRoom (r: number) {
+  if (passLaw[KERR] > 0) {
+    const x = r / passLaw[6]
+    const a = passLaw[4]
+    const E = passLaw[1]
+    const L = passLaw[2]
+    const P = E * (x * x + a * a) - a * L
+    const delta = x * x - x + a * a
+    const carried = L - a * E
+    passLaw[ROOM] = P * P - delta * (x * x + carried * carried + passLaw[3])
+    return
+  }
+  passLaw[ROOM] = passLaw[1] - potential(r, passLaw[2], passLaw[3], passLaw[4], passLaw[5]) + 0.5 * passLaw[6] * r * r
+}
+
+/**
+ * The pericentre of the star laid in `beside` (its place from body `k` and its velocity beside it) round that
+ * body, into passLaw[NEAREST], found from its constants: by the body's own law and knobs, where its radial
+ * motion first turns inward of where it stands (passRoom), round a spinning body by Kerr's constants in
+ * bodyHeld[k] (kerrHeld). A star that does not turn before the surface that takes it, or before the body's
+ * Schwarzschild radius with no such surface, passes there. The other hole of a pair is not counted: the pass
+ * is the one this body would give, which a second hole nearer than a few of the star's r_t moves.
+ */
+function nearestPass (k: number, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const r0 = Math.sqrt(beside[0] * beside[0] + beside[1] * beside[1] + beside[2] * beside[2])
+  const spinning = law[2] > 0
+  const floor = surfaces[k] > 0 ? surfaces[k] : law[1] * (spinning ? leastCapture(law[2]) : 1)
+  if (spinning) {
+    const held = bodyHeld[k]
+    passLaw[KERR] = 1
+    passLaw[1] = held[0]
+    passLaw[2] = held[1]
+    passLaw[3] = held[3]
+    passLaw[4] = 0.5 * law[2]
+    passLaw[6] = law[1]
+  } else {
+    const cx = beside[1] * beside[5] - beside[2] * beside[4]
+    const cy = beside[2] * beside[3] - beside[0] * beside[5]
+    const cz = beside[0] * beside[4] - beside[1] * beside[3]
+    const momentumSq = cx * cx + cy * cy + cz * cz
+    const power = tuning.falloff
+    const strength = law[0] > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(law[0], power - 1) : 0
+    const relativity = Math.max(tuning.relativity, 0)
+    const push = k === 0 ? flight[GROWTH_PUSH] : 0
+    const speedSq = beside[3] * beside[3] + beside[4] * beside[4] + beside[5] * beside[5]
+    passLaw[KERR] = 0
+    passLaw[2] = momentumSq
+    passLaw[3] = strength
+    passLaw[4] = power
+    passLaw[5] = relativity
+    passLaw[6] = push
+    // Half the speed squared is half the radial speed's and the turn's L^2 / (2 r^2), which potential() holds
+    passLaw[1] = 0.5 * speedSq - 0.5 * momentumSq / (r0 * r0) + potential(r0, momentumSq, strength, power, relativity) - 0.5 * push * r0 * r0
+  }
+  let high = r0
+  let low = r0
+  for (let tries = 0; tries < 4000; tries++) {
+    low = Math.max(high * PASS_STEP, floor)
+    passRoom(low)
+    if (passLaw[ROOM] < 0) break
+    high = low
+    if (low <= floor) {
+      passLaw[NEAREST] = floor
+      return
+    }
+  }
+  for (let half = 0; half < PASS_HALVES; half++) {
+    const middle = 0.5 * (low + high)
+    passRoom(middle)
+    if (passLaw[ROOM] < 0) low = middle
+    else high = middle
+  }
+  passLaw[NEAREST] = high
 }
 
 // The star in `state` from body `k` and beside it, into `beside`
@@ -1349,6 +1550,8 @@ export function stepOrbiters (
   // it takes a star at, inside which it swallows the star whole
   const tidal = tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
   const flareSide = flare * tuning.flareSides
+  // The way the stars' time runs, which a torn star's debris moves along
+  const way = speed < 0 ? -1 : 1
 
   // The bodies: the main one at the stars' origin, and the second hole where it stands, none once the main one
   // has all its mass or while the two stand in one place
@@ -1482,14 +1685,22 @@ export function stepOrbiters (
   // Kerr has no circle that holds (E31 of docs/physics_plan.md)
   surfaces[0] = onPair && spun ? pairField[PAIR_FLOORS] : taken
   surfaces[1] = paired ? (onPair && secondSpun ? pairField[PAIR_FLOORS + 1] : bodyTaken[1]) : 0
-  surfaces[2] = tidal
-  surfaces[3] = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
+  const tidalSecond = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
   // own time
   const paced = farClock > 0 || split
   const light = 2 * redshift
 
   for (let i = 0; i < count; i++) {
+    // Each hole's tides reach the star where its r_t lies, R (M_hole / M_star)^(1/3) of what a pass has left of
+    // it, while no pass round that hole is being decided
+    const share = orbiters.starShare[i]
+    const own = share < 1 ? orbiters.starReach[i] / Math.cbrt(share) : 1
+    const passing = orbiters.passing[i]
+    starTides[0] = tidal * own
+    starTides[1] = tidalSecond * own
+    surfaces[2] = passing & 1 ? orbiters.tearAt[2 * i] : LOSS_REACH * starTides[0]
+    surfaces[3] = passing & 2 ? orbiters.tearAt[2 * i + 1] : LOSS_REACH * starTides[1]
     // The star where a substep starts (s), and as a round of the substep leaves it (p, u), in names of this one
     // loop: a substep reads and writes them a few hundred times a star, and held in the cells of an array, with
     // a call for each step of it, the same arithmetic took five times longer (254 against 48 microseconds a
@@ -1771,6 +1982,43 @@ export function stepOrbiters (
       svx = ux
       svy = uy
       svz = uz
+      // Where the reach of a hole's tides is met the pass is decided (passDecide), and the star comes apart where it
+      // crosses r_t, along this same move too, or where its orbit turns short of it (passTear): a star torn whole
+      // is gone, one the pass leaves goes on
+      if (meeting >= 3) {
+        const k = meeting - 3
+        const kind = meeting - 1
+        if (!(orbiters.passing[i] & (1 << k))) {
+          passDecide(orbiters, i, k, metX, metY, metZ, metVX + (ux - metVX) * metShare, metVY + (uy - metVY) * metShare, metVZ + (uz - metVZ) * metShare, starTides[k], tuning)
+          surfaces[kind] = orbiters.tearAt[2 * i + k]
+          meeting = 0
+          if (surfaces[kind] > surfaces[k]) {
+            surfaceMet(kind)
+            const share = sphereMove[7]
+            if (share >= 0) {
+              meeting = kind + 1
+              metX = moveEnds[0] + (moveEnds[3] - moveEnds[0]) * share
+              metY = moveEnds[1] + (moveEnds[4] - moveEnds[1]) * share
+              metZ = moveEnds[2] + (moveEnds[5] - moveEnds[2]) * share
+              metShare = share
+            }
+          }
+        }
+        if (meeting >= 3) {
+          surfaces[kind] = 0
+          if (!passTear(orbiters, i, k, metX, metY, metZ, metVX + (ux - metVX) * metShare, metVY + (uy - metVY) * metShare, metVZ + (uz - metVZ) * metShare, way, tuning)) meeting = 0
+        }
+      }
+      if (meeting === 0 && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) {
+        meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
+        metX = px
+        metY = py
+        metZ = pz
+        metVX = ux
+        metVY = uy
+        metVZ = uz
+        metShare = 1
+      }
       if (meeting > 0) break
       const r = Math.sqrt(px * px + py * py + pz * pz)
       if (r > escape || r !== r) {
@@ -1788,6 +2036,16 @@ export function stepOrbiters (
       ux = whirlOut[3]
       uy = whirlOut[4]
       uz = whirlOut[5]
+      // A pass whirled to the reach of a hole's tides is decided where it met it, and torn where it meets r_t or its
+      // orbit turns; a star the pass leaves stands where it met either till the next frame
+      if (meeting >= 3) {
+        const k = meeting - 3
+        if (!(orbiters.passing[i] & (1 << k))) {
+          passDecide(orbiters, i, k, px, py, pz, ux, uy, uz, starTides[k], tuning)
+          meeting = 0
+        } else if (!passTear(orbiters, i, k, px, py, pz, ux, uy, uz, way, tuning)) meeting = 0
+      }
+      if (meeting === 0 && !escaped && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
     }
     // A star that met a surface or the tides stands where it met it, moving as it moved there
     if (meeting > 0 && !whirled) {
@@ -1798,10 +2056,7 @@ export function stepOrbiters (
       uy = metVY + (uy - metVY) * metShare
       uz = metVZ + (uz - metVZ) * metShare
     }
-    // Inside Tidal Radius a hole's tides tear the star apart: it is gone, one star a frame becomes the field's
-    // debris (scene.ts), and a new star takes its place
-    if (meeting >= 3 && !orbiters.torn) tear(orbiters, meeting - 3, px, py, pz, ux, uy, uz, speed < 0 ? -1 : 1, tuning)
-
+    // A star a hole's tides tore whole is gone (passFate), and a new star takes its place
     if (meeting > 0 || escaped) {
       // What crosses the main hole's radius of no return lights the photon ring where the camera sees it go
       // in, round the hole as the ring is drawn
@@ -1831,6 +2086,13 @@ export function stepOrbiters (
     const secondY = py - second.y
     const secondZ = pz - second.z
     const secondClimb = paired ? Math.sqrt(secondX * secondX + secondY * secondY + secondZ * secondZ) : 0
+    // A pass is over once the star is outside the reach of the tides on what it left of itself again
+    const passed = orbiters.passing[i]
+    if (passed > 0) {
+      const left = LOSS_REACH * (orbiters.starShare[i] < 1 ? orbiters.starReach[i] / Math.cbrt(orbiters.starShare[i]) : 1)
+      if (passed & 1 && climb > tidal * left) endPass(orbiters, i, 0)
+      if (passed & 2 && !(paired && secondClimb <= tidalSecond * left)) endPass(orbiters, i, 1)
+    }
 
     // A new stretch begins where the star was drawn last; a star that has just appeared begins at itself
     const drawn = drawnX[i] === drawnX[i]

@@ -27,17 +27,22 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
 
 ## Tidal disruption: a star torn into the field
 
-A star is torn where it comes within `orbitTidal` times its tidal radius r_t = R (M_hole / M_star)^(1/3) of a
-hole, R and M_star its `orbitStarRadius` and `orbitStarMass` (powers of ten of the main hole's r_s and mass);
-the debris is particles of the field, so it needs the field on and `gravityStrength` above 0. Keys:
+A hole's tides reach a star at `orbitTidal` times its tidal radius r_t = R (M_hole / M_star)^(1/3), R and
+M_star its `orbitStarRadius` and `orbitStarMass` (powers of ten of the main hole's r_s and mass). A pass takes
+as much of it as its depth r_t / r_p and `orbitStarIndex` say: at 3 (the Sun) the outer layers go from a
+pericentre of r_t / 0.6 and the star is torn whole only within r_t / 1.85 (at r_t / 1.5 it loses half and flies
+on as its core); at 1.5 from 2 r_t, whole within r_t / 0.9. The debris is particles of the field, so it needs
+the field on and `gravityStrength` above 0. Keys:
 `orbitTidal`, `orbitStarRadius`, `orbitStarMass`, `orbitStarIndex`, `orbitTidalShare`, `orbitTidalSpread`.
 
 - At the default star, a white dwarf round Sagittarius A* (`orbitStarRadius` -3.16, `orbitStarMass` -6.86),
   r_t is 0.13 r_s, inside the horizon: every star is swallowed whole. The Sun round Sagittarius A*
-  (`orbitStarRadius` -1.26, `orbitStarMass` -6.63, `orbitStarIndex` 3) is torn 8.9 r_s out, so an orbit
-  must dip inside that (`orbitClosest` below it, `orbitEccentricity` high enough); round a hole of a million
-  Suns (`orbitStarRadius` -0.63, `orbitStarMass` -6) 24 r_s out.
-- One star a frame is torn. The debris stands through the star's body, as its mass lies (`orbitStarIndex`),
+  (`orbitStarRadius` -1.26, `orbitStarMass` -6.63, `orbitStarIndex` 3) has r_t 8.9 r_s: a pass within 14.8 r_s
+  takes some of it and one within 4.8 r_s tears it whole, so an orbit must dip that deep (`orbitClosest` below
+  it, `orbitEccentricity` high enough); round a hole of a million Suns (`orbitStarRadius` -0.63,
+  `orbitStarMass` -6) r_t is 24 r_s.
+- One star a frame leaves debris, `orbitTidalShare` times the share the pass took. It stands through the
+  star's outer layers that pass took, as its mass lies (`orbitStarIndex`),
   with the star's velocity: its energy spreads by G M R / r_t^2 each way at `orbitTidalSpread` 1, nature's,
   and keeps the star's own on average, so of a star on a parabola half comes back and half leaves, while of
   one on a tight ellipse all of it comes back in a thin stream. It flies at the field's pace (the stars' own

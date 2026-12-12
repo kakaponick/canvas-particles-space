@@ -287,7 +287,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   }
 
   // Matter torn from a star (Tidal Radius): a share of the field, chosen afresh for each star, is set where
-  // the star came apart, each piece a tracer of the star's mass, at a place of the star drawn by its mass and
+  // the star came apart, each piece a tracer of the star's mass, at a place of the star drawn by its mass from
+  // the outer layers a pass took of it (s_burstLost of its mass, all of it for a star torn whole) and
   // moving at the star's velocity, sped or slowed by Debris Spread less 1 of the tide across its place
   // (tidal_debris.ts), plus the main hole's own speed. The star's place and radius come in Schwarzschild radii
   // from the hole and its velocity in the speed of light, and the field's own speed of light carries them over,
@@ -299,7 +300,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float worldPerPixel = s_holeDepth / s_focal;
     float unit = s_holeRadius * worldPerPixel / SHADOW_RADII;
     float light = lightIn(worldPerPixel);
-    vec3 offset = debrisOffset(s_burstRadius, s_burstIndex, vec3(chance(), chance(), chance()));
+    vec3 offset = debrisOffset(s_burstRadius, s_burstIndex, vec3(1.0 - s_burstLost + s_burstLost * chance(), chance(), chance()));
     vec3 velocity = debrisSpeed(
       vec3(s_burstVX, s_burstVY, s_burstVZ), vec3(s_burstBodyVX, s_burstBodyVY, s_burstBodyVZ), vec3(s_burstKickX, s_burstKickY, s_burstKickZ), offset
     );

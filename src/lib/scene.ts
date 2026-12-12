@@ -2304,6 +2304,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.starRadius = Math.pow(10, state.orbitStarRadius) / pair.growth
       orbitTuning.starMass = Math.pow(10, state.orbitStarMass) / pair.growth
       orbitTuning.debrisSpread = state.orbitTidalSpread
+      orbitTuning.starIndex = state.orbitStarIndex
+      orbitTuning.starTable = settings.starTable
       if (state.orbitStarIndex !== starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
         starIndexMade = state.orbitStarIndex
         starTable(state.orbitStarIndex, settings.starTable)
@@ -2337,17 +2339,19 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
         state.gravityFarClock, state.gravityRedshift, starSecond, settings.holeLift, starPush
       )
-      // A star torn apart this frame: a share of the field becomes its debris, on its orbit (field_step.ts)
+      // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
+      // took becomes its debris, from its outer layers, on its orbit (field_step.ts)
       if (orbiters.torn && state.orbitTidalShare > 0) {
         const torn = orbiters.tornAt
-        settings.burst = state.orbitTidalShare
+        settings.burst = state.orbitTidalShare * torn[12]
+        settings.burstLost = torn[12]
         settings.burstX = torn[0]
         settings.burstY = torn[1]
         settings.burstZ = torn[2]
         settings.burstVX = torn[3]
         settings.burstVY = torn[4]
         settings.burstVZ = torn[5]
-        settings.burstRadius = orbitTuning.starRadius
+        settings.burstRadius = torn[13]
         settings.burstIndex = state.orbitStarIndex
         settings.burstBodyVX = torn[6]
         settings.burstBodyVY = torn[7]

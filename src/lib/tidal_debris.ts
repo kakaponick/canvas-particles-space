@@ -4,6 +4,10 @@
 // - Where. A star of radius R and mass M_star is torn where the hole's tide across it matches its own pull,
 //   r_t = R (M_hole / M_star)^(1/3) (Hills 1975; Rees 1988): tidalRadius. A hole whose r_t lies inside its
 //   horizon swallows the star whole.
+// - How much. A pass takes as much of a star as its depth beta = r_t / r_p and the star's structure say
+//   (massLost, the hydrodynamic fits of Guillochon and Ramirez-Ruiz 2013): a star of index 1.5 loses its outer
+//   layers from beta 0.5 and is torn whole from 0.9, one of index 3 from 0.6 and 1.85. What is left flies on, the
+//   core where the rest of its mass lay (massReach).
 // - How its mass lies. A star is a polytrope of index n (Star Index): its density rho_c theta^n, theta Lane and
 //   Emden's solution, theta'' + 2 theta' / xi + theta^n = 0, theta(0) = 1, theta'(0) = 0, its surface at the
 //   first zero xi_1 and the mass inside xi the share -xi^2 theta' of -xi_1^2 theta'(xi_1). n = 0 is a star of
@@ -124,20 +128,81 @@ export function tidalRadius (scale: number, radius: number, star: number, hole: 
   return scale > 0 && radius > 0 && star > 0 && hole > 0 ? scale * radius * Math.cbrt(hole / star) : 0
 }
 
+// How much of itself a star loses on one pass, by how deep it passes and how its mass lies: the fits of
+// Guillochon and Ramirez-Ruiz (2013, eqs. A9 and A10) to their hydrodynamic passes of polytropes, the mass a
+// pass leaves unbound to the star, Delta M / M = exp((a + b beta + c beta^2) / (1 + d beta + e beta^2)) of the
+// penetration beta = r_t / r_p; each fit from where its star first loses mass to where it is torn whole
+// (beta_d), the papers' own runs, nothing below and the whole star past it. Index 1.5 (gamma 5/3) loses mass from
+// beta 0.5 and is torn whole from 0.9, index 3 (gamma 4/3) from 0.6 and 1.85.
+// The operator's standing word of 09.12.2026, taken 12.12.2026 (E25): the fits stand in for the star's own
+// hydrodynamics. They leave out its spin, its shocks and the pass's relativity, and an index between 1.5 and 3 is
+// the two fits blended along beta / beta_d, the nearer fit outside them; they stop holding outside indices 1.5 to
+// 3, past beta 4 and for a pericentre within a few r_s. Nature's would cost a smoothed-particle run of each star's
+// pass, hours of a graphics card, far past a frame
+const LOST_SOFT = [3.1647, -6.3777, 3.1797, -3.4137, 2.4616, 0.5, 0.9] as const
+const LOST_STIFF = [12.996, -31.149, 12.865, -5.3232, 6.4262, 0.6, 1.85] as const
+// How far out a star's pass begins to take any of it, in its r_t: 1 / 0.5, where the softer fit begins
+export const LOSS_REACH = 1 / Math.min(LOST_SOFT[5], LOST_STIFF[5])
+const SOFT_INDEX = 1.5
+const STIFF_INDEX = 3
+
+// A fit's share lost at penetration `beta`: its rows a..e, where it begins and where its star is torn whole
+function fitLost (beta: number, fit: readonly number[]) {
+  if (beta < fit[5]) return 0
+  if (beta >= fit[6]) return 1
+  return Math.min(Math.exp((fit[0] + beta * (fit[1] + beta * fit[2])) / (1 + beta * (fit[3] + beta * fit[4]))), 1)
+}
+
+// How far from the soft fit to the stiff an index stands, 0 to 1
+const stiffness = (index: number) => Math.min(Math.max((index - SOFT_INDEX) / (STIFF_INDEX - SOFT_INDEX), 0), 1)
+
 /**
- * Where a piece of a torn star stands from its centre, into `out`: drawn by its mass from the star's table
- * (starTable, for the star's polytropic `index`) by three numbers of [0, 1), the first the share of the mass
- * inside it, the next two its direction, evenly over the sphere. `radius` is the star's, in the unit `out`
- * takes.
+ * The penetration r_t / r_p from which a star of polytropic index `index` is torn whole, beta_d: 0.9 at 1.5
+ * and below, 1.85 at 3 and above, and between the two in step with the index.
  */
-export function debrisOffset (
-  radius: number, index: number, mass: number, upDraw: number, roundDraw: number, table: ArrayLike<number>, out: Float64Array
-) {
+export function tornWholeFrom (index: number) {
+  const stiff = stiffness(index)
+  return LOST_SOFT[6] + (LOST_STIFF[6] - LOST_SOFT[6]) * stiff
+}
+
+/**
+ * The share of its mass a star of polytropic index `index` loses passing a hole at `beta` = r_t / r_p: 0 till
+ * its fit begins, 1 from beta_d (tornWholeFrom), between them the fits' Delta M / M (LOST_SOFT, LOST_STIFF).
+ */
+export function massLost (beta: number, index: number) {
+  if (!(beta > 0)) return 0
+  const stiff = stiffness(index)
+  const whole = tornWholeFrom(index)
+  if (beta >= whole) return 1
+  const depth = beta / whole
+  const soft = stiff < 1 ? fitLost(depth * LOST_SOFT[6], LOST_SOFT) : 0
+  const hard = stiff > 0 ? fitLost(depth * LOST_STIFF[6], LOST_STIFF) : 0
+  return (1 - stiff) * soft + stiff * hard
+}
+
+/**
+ * The radius, as a share of the star's, inside which the share `mass` of its mass lies, by the star's table
+ * (starTable, for its polytropic `index`): where a piece drawn at that share stands (debrisOffset), and the
+ * radius of the core a pass leaves of the star.
+ */
+export function massReach (mass: number, index: number, table: ArrayLike<number>) {
   const along = starStep(mass, index) * STAR_TABLE
   const point = Math.min(Math.floor(along), STAR_TABLE - 1)
   const below = point > 0 ? table[point - 1] : 0
   const cube = below + (table[point] - below) * (along - point)
-  const reach = radius * Math.cbrt(Math.max(cube, 0))
+  return Math.cbrt(Math.max(cube, 0))
+}
+
+/**
+ * Where a piece of a torn star stands from its centre, into `out`: drawn by its mass from the star's table
+ * (starTable, for the star's polytropic `index`) by three numbers of [0, 1), the first the share of the mass
+ * inside it, the next two its direction, evenly over the sphere. `radius` is the star's, in the unit `out`
+ * takes. Of a star that loses the share L of itself the debris is its outer layers, the share drawn 1 - L + L u.
+ */
+export function debrisOffset (
+  radius: number, index: number, mass: number, upDraw: number, roundDraw: number, table: ArrayLike<number>, out: Float64Array
+) {
+  const reach = radius * massReach(mass, index, table)
   const up = 2 * upDraw - 1
   const across = Math.sqrt(Math.max(1 - up * up, 0))
   const round = 2 * Math.PI * roundDraw
