@@ -56,7 +56,10 @@ const STEP_KEYS = [
 const DERIVED_KEYS = [
   'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight', 'pairStood'
 ] as const
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS])
+// McVittie's comoving frame round a lone still hole (E61), worked out once a frame: after the rest, so every number
+// before them keeps its place and a step's text of before them reads the same slots (step_pair.mjs same)
+const FRAME_KEYS = ['holeFlow', 'holeRoot', 'holeTop', 'holeWay'] as const satisfies readonly (keyof StepSettings)[]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS])
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = STEP.floats / 4
 // Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
@@ -74,6 +77,7 @@ const finite = (value: number) => (Number.isFinite(value) ? value : 0)
  */
 export function fillStepNumbers (out: Float32Array, settings: StepSettings, spawnRadius: number, speedVariance: number) {
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
+  for (const key of FRAME_KEYS) out[STEP.slot[key]] = finite(settings[key])
   const placed = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
   const at = STEP.slot
   out[at.hasHole] = settings.holeRadius > 0 && placed ? 1 : 0

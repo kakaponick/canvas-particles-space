@@ -277,6 +277,23 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // out at H R by its own (E56, E60), against the far clock round a lone still hole in a growing space; the well
   // elsewhere
   const shellPace = (dist, shadow, lift) => lift > 0 ? m.units.shellPace(SHADOW_RADII * Math.max(dist, 1e-6) / shadow, lift) : wellOf(dist, shadow, lift)
+  // comoving of step_expansion.ts: McVittie's comoving frame `dist` from a lone still hole (E61), its clock's pace against
+  // the far one, the far clock's own observer's speed against it along the radius (out), s and H R / c
+  const comovingOf = (dist, shadow, lift) => {
+    const r = SHADOW_RADII * Math.max(dist, 1e-6) / shadow
+    const turn = m.units.PHOTON_SPHERE + lift
+    const pace = shellPace(dist, shadow, lift)
+    const s = Math.sqrt(Math.max(1 - 1 / r, 1e-6))
+    const flow = Math.sign(expansion) * r / Math.sqrt(2 * turn * turn * turn)
+    return [pace, -(r < turn ? flow / s : Math.sign(expansion) * Math.sqrt(Math.max(1 - pace * pace, 0))), s, flow]
+  }
+  // comovingClock of step_expansion.ts: a body's clock moving at v, its part along the way out `along`, in that frame
+  const comovingClock = (frame, along, vx, vy, vz) => {
+    const uu = light > 0 ? (vx * vx + vy * vy + vz * vz) / (light * light) : 0
+    return frame[0] / (Math.sqrt(1 + uu) - frame[1] * (light > 0 ? along / light : 0))
+  }
+  // Whether the body of the step stands in that frame this frame (stepFlight)
+  let comoved = false
   const pullAt = (dist, shadow) => {
     const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
     // At Pull Falloff 2 the power is 1, and x to the power 1 is x itself, bit for bit (Math.pow's own rule)
@@ -304,6 +321,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // alone beyond every hole's reach
   function paceAt (x, y, z, vx, vy, vz, by, there = pair) {
     if (step.farClock <= 0) return 1
+    if (comoved) {
+      const ox = x - holes[0].at[0]
+      const oy = y - holes[0].at[1]
+      const oz = z - holes[0].at[2]
+      const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
+      const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
+      return 1 + (comovingClock(frame, (vx * ox + vy * oy + vz * oz) / away, vx, vy, vz) - 1) * step.farClock
+    }
     if (exactPair && by[0] && by[1]) {
       pairMotion(there.row, [x, y, z, vx, vy, vz], pairOut)
       return 1 + (pairOut[3] - 1) * step.farClock
@@ -687,6 +712,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // Whether the record being stepped is a newborn's at its first step, made where the pair stood still (the step's
   // s_newbornFrom): where a moving pair whirls it its first round makes w of its momentum (pairWhirled's `fresh`, E53)
   let newborn = false
+  // The own time the last step of the flight's matter counted (its clock's, summed over its pieces)
+  let livedLast = 0
   // The rounds the loop of the record last stepped ran: its pieces and the round that closes the last
   let ran = 0
   const byHole = [false, false]
@@ -804,7 +831,20 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const alpha = records[o + 7] < 0 ? -1 - records[o + 7] : records[o + 7]
       records[o + 7] = still ? -1 - alpha : alpha
     }
+    // Past it, or in a frame the static one does not hold, it keeps its speed in McVittie's comoving frame (E61): Hubble's
+    // drag by that frame's clock, gamma times its own, Far Clock's share of it (expand)
+    comoved = hasHole && lift > 0 && !still
     if (expansion !== 0 && !still && (!orbiting || lift > 0)) {
+      let drag = 1
+      if (comoved) {
+        const ox = x - hole[0]
+        const oy = y - hole[1]
+        const oz = z - hole[2]
+        const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
+        const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
+        const clock = comovingClock(comovingOf(away, heavy, lift), (kx * ox + ky * oy + ownZ * oz) / away, kx, ky, ownZ)
+        drag = 1 + (Math.sqrt(1 + (kx * kx + ky * ky + ownZ * ownZ) / (light * light)) * clock - 1) * step.farClock
+      }
       const grow = Math.exp(expansion * scale * shells)
       x *= grow
       y *= grow
@@ -812,7 +852,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const own = flightKick(kx, ky, kz, -flowZ, 0, light)
       const away = kx * x + ky * y + own * (z - step.holeDepth)
       if (inertial) {
-        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale), light, dragged)
+        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale * drag), light, dragged)
         kx = dragged[0]
         ky = dragged[1]
         kz = dragged[2]
@@ -946,6 +986,19 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
             cy += pulled[1]
             cz += pulled[2]
           }
+          continue
+        }
+        if (comoved && k === 0) {
+          // In McVittie's comoving frame, Kottler's geodesic in its own lengths (comovingPull of step_expansion.ts)
+          const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
+          const keptSq = kx * kx + ky * ky + kz * kz
+          const radial = pullAt(away, holes[0].shadow) / away * (1 + step.relativity * ((1 + (light > 0 ? keptSq / (light * light) : 0)) / frame[2] - 1))
+          const bend = step.relativity * (1 - frame[2]) / Math.max(away, 1e-6)
+          const along = (kx * ox + ky * oy + kz * oz) / away
+          const f = step.farClock
+          fx -= ox * pull * (1 - f) + f * (ox * radial + bend * (keptSq * ox / away - along * kx))
+          fy -= oy * pull * (1 - f) + f * (oy * radial + bend * (keptSq * oy / away - along * ky))
+          fz -= oz * pull * (1 - f) + f * (oz * radial + bend * (keptSq * oz / away - along * kz))
           continue
         }
         fx -= ox * (pull - pushed)
@@ -1285,19 +1338,34 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       fromX = x
       fromY = y
       fromZ = z
+      let dx = mx * lived
+      let dy = my * lived
+      let dz = mz * lived
       if (turning) {
         streamMove(lived, wx, wy, wz, mx, my, mz)
-        x += streamed[0]
-        y += streamed[1]
-        z += streamed[2]
+        dx = streamed[0]
+        dy = streamed[1]
+        dz = streamed[2]
         mx = streamed[3]
         my = streamed[4]
         mz = streamed[5]
-      } else {
-        x += mx * lived
-        y += my * lived
-        z += mz * lived
       }
+      // In McVittie's comoving frame the scene sees s + beta H R / c of the move along the radius, read where the move is
+      // halfway (comovingMove)
+      if (comoved && step.farClock > 0) {
+        const ox = x + 0.5 * dx - holes[0].at[0]
+        const oy = y + 0.5 * dy - holes[0].at[1]
+        const oz = z + 0.5 * dz - holes[0].at[2]
+        const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
+        const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
+        const stretch = step.farClock * (frame[2] + frame[1] * frame[3] - 1) * (dx * ox + dy * oy + dz * oz) / (away * away)
+        dx += stretch * ox
+        dy += stretch * oy
+        dz += stretch * oz
+      }
+      x += dx
+      y += dy
+      z += dz
       if (inertial) {
         kx = mx
         ky = my
@@ -1310,6 +1378,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       livedAll += lived * sOverHere
       left -= span
     }
+    livedLast = livedAll
     // What it keeps beside space's own is its own speed again where the frame ends
     if (whirl) {
       keptAs[0] = kx
@@ -1349,9 +1418,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     }
     // leftSpace of step_expansion.ts: while space shrinks at Far Clock 1, what stands past the Hubble radius from the
     // middle, brought no nearer it by the frame, rides the horizon, which takes it (E56)
+    // Round a lone still hole that horizon stands where Kottler's g_tt is 0, from the hole (E61)
     if (!orbiting && expansion < 0 && step.farClock >= 1) {
-      const far = x * x + y * y + (z - step.holeDepth) ** 2
-      if (far >= (light / -expansion) ** 2 && far >= records[o] ** 2 + records[o + 1] ** 2 + (records[o + 2] - step.holeDepth) ** 2) outside = true
+      const lift = hasHole ? holes[0].lift : 0
+      const centre = lift > 0 ? hole : [0, 0, step.holeDepth]
+      let horizon = light / -expansion
+      if (lift > 0) {
+        const cube = 2 * (m.units.PHOTON_SPHERE + lift) ** 3
+        horizon = 2 * Math.sqrt(cube / 3) * Math.cos(Math.acos(-1.5 * Math.sqrt(3 / cube)) / 3) * heavy / SHADOW_RADII
+      }
+      const far = (x - centre[0]) ** 2 + (y - centre[1]) ** 2 + (z - centre[2]) ** 2
+      if (far >= horizon * horizon && far >= (records[o] - centre[0]) ** 2 + (records[o + 1] - centre[1]) ** 2 + (records[o + 2] - centre[2]) ** 2) outside = true
     }
     if (outside) return 1
     records[o] = x
@@ -1737,8 +1814,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // the last: what a card pays for a group of its threads is the most among them. The records from `newbornFrom`
     // on are newborn at the first step, made where the pair stood still (the frame's step after a past: the step's
     // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
-    // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2)
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
+    // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2);
+    // `lived` of the own time each one of the flight that its step kept counted, over the step's far time
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
       // Steps of another length than the frame's round a pair that moves are a past the card never steps: its past
       // stands the pair still (`past`), and a frame moves it by the frame's own length (E58)
       if (pairStirs && scale !== step.frameScale) throw new Error(`the step's model ran ${scale} frames a step round a moving pair, whose frame is ${step.frameScale}: a past round a pair is run with \`past\``)
@@ -1795,6 +1873,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           if (rushed && rushes) rushes(i)
           if (took) took(i, ran)
           if (space && how === 0 && spaceSpeed >= 0) space(i, spaceSpeed)
+          if (lived && how === 0 && !sheetPlace) lived(i, livedLast / scale)
         }
       }
     }

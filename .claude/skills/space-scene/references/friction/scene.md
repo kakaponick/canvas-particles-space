@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A package's Done when over a range another package still owes (2026-12-12)
+- Wanted / got: E61, a body's clock through a still hole's turnaround radius within 0.1% at Expansion 1.2, 10 and 15, as
+  its Done when asked; at 15, past `GROWN_MOST`, `handOver` boosts by the real H against the held well, which E59 owes,
+  and the clock stepped 0.185% across the radius: the law was split, its Expansion 15 waiting for E59.
+- Missing: a new package's Done when that names a range another open package owes as waiting for it.
+- Where: `docs/physics_plan.md`, "A new package" (the habit); the waiting law under E59 in `scripts/laws/birth.mjs`.
+
 ### A package's clock that ended inside its own check, and a law's reference with the hole left out (2026-12-12)
 - Wanted / got: E60, McVittie's flow past a still hole's turnaround radius by the far clock its Target named,
   Kottler's static time `[inferred]`; its Done when asks 3 R_t at Expansion 10 and 15, past the growth's own horizon
@@ -10,7 +17,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   stood 5.4% off it; E60's carry moved it to 2.15% of de Sitter's and broke the law.
 - Missing: a check of a package's `[inferred]` stand-in over the range its own Done when asks, before the package
   is entered, and a law's reference written with every body of the scene it runs in.
-- Where: `docs/physics_plan.md`, "A new package" (the habit), the waiting law under E61 in `scripts/laws/birth.mjs`.
+- Where: `docs/physics_plan.md`, "A new package" (the habit), the law "… comes in as deep as Kottler's geodesic does" in
+  `scripts/laws/birth.mjs`.
 
 ### A number added to the pair's clock, laid by hand four times (2026-12-12)
 - Wanted / got: E42, the closing's top speed and the gap the horizons meet at in the pair's clock; the clock is laid

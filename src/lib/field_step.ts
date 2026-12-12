@@ -14,8 +14,9 @@
 //                    a move crosses a horizon), inertiaOver, kickOver (Inertia and Orbital Force's medium over a
 //                    kick), flightKick (the push a change of the flight gives); holeWell and wellOf (a still hole's
 //                    well in a growing space)
-//   step_expansion.ts expanded, shellPace, handOver, expand, hubbleDrag, leftAside and leftSpace (what left the
-//                    field out of its side or through a shrinking space's horizon):
+//   step_expansion.ts expanded, shellPace, comoving, comovingClock, comovingPull and comovingMove (McVittie's
+//                    comoving frame past a still hole's turnaround radius), handOver, expand, hubbleDrag,
+//                    leftAside and leftSpace (what left the field out of its side or through a shrinking space's horizon):
 //                    Expansion, joined into step_laws.ts's text last
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
@@ -46,7 +47,7 @@
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
 // Light
-//   step_light.ts    heldStill and motionShift, climbed, discHeat and heated, stretched
+//   step_light.ts    heldStill and motionShift, climbed, comovingSeen, discHeat and heated, stretched
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture

@@ -249,6 +249,13 @@ export interface StepSettings {
   // (1 with no growth), so the step's energy multiplies by it and divides by nothing
   holeTurn: number
   holeStretch: number
+  // McVittie's comoving frame round it (comoving of step_expansion.ts, E61), worked out once a frame so the step's
+  // loop carries none of them: H R / c over R / R_t, 1 / sqrt(2 R_t) (R_t in r_s), signed as
+  // the growth, the root of the lift, twice the root of the lift times R_t, and the growth's sign (0 with no growth)
+  holeFlow: number
+  holeRoot: number
+  holeTop: number
+  holeWay: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
@@ -1248,6 +1255,10 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeLift: 0,
     holeTurn: 0,
     holeStretch: 1,
+    holeFlow: 0,
+    holeRoot: 0,
+    holeTop: 0,
+    holeWay: 0,
     farRedshift: 0,
     jet: createJetStep(),
     jetField: null,

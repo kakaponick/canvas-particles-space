@@ -1110,6 +1110,61 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
+  // E61: the clock of a body of the flight round the default hole at `settings`, `share` of the turnaround radius R_t
+  // from it on the camera's line, at rest in the carry or moving out (`out` above 0) or in at gamma v `out` beside it,
+  // as the step's model counts it over a frame too short for the pull to move it: its own time over the far time,
+  // within R_t in the hole's static frame it is handed into, past it in McVittie's comoving frame
+  function clockAt (settings, share, out) {
+    const { scene, input } = sceneOf(m, { ...settings, baseSpeed: 0, gravityFarClock: 1, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const light = fieldLight(step) * step.holeDepth / step.focal
+    const hole = holesOf(step)[0]
+    const rs = hole.shadow / m.units.SHADOW_RADII
+    const h = Math.min(growthIn(step), m.units.GROWN_MOST)
+    const r = share * (m.units.PHOTON_SPHERE + m.units.turnaroundLift(h))
+    const record = new Float64Array(RECORD)
+    record.set([hole.at[0], hole.at[1], hole.at[2] + r * rs, 1, 0, 0, out * light, 1])
+    let clock = NaN
+    stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {}).run(record, 1, 1, 1e-6, 0, { lived: (i, own) => { clock = own } })
+    return { clock, r, h }
+  }
+
+  // E61: that clock from Kottler's metric, `r` r_s from a hole of growth `h` in a growing space, the body moving out at
+  // gamma v `out` against McVittie's comoving observer: its four-velocity gamma u_c + u_r e_r, u_c = (s / g_tt, H R) and
+  // e_r = (H R / g_tt, s) in Kottler's static T and R, against the far clock's observer past R_t, the free fall that
+  // leaves R_t at rest, (E / g_tt, sqrt(E^2 - g_tt)), E = sqrt(g_0): d tau / d t_far = g_tt / (E (gamma s + u_r H R) -
+  // sqrt(E^2 - g_tt) (gamma H R + s u_r))
+  const comovingClockOf = (r, h, out) => {
+    const top = kottler(Math.cbrt(0.5 / (h * h)), h)
+    const g = kottler(r, h)
+    const s = Math.sqrt(1 - 1 / r)
+    const gamma = Math.hypot(1, out)
+    return g / (Math.sqrt(top) * (gamma * s + out * h * r) - Math.sqrt(top - g) * (gamma * h * r + s * out))
+  }
+
+  // The clock through R_t and past it at `settings`, at rest in the carry and moving out and in at gamma v 0.5
+  const clockThrough = (t, settings) => {
+    for (const out of [0, 0.5, -0.5]) {
+      const within = clockAt(settings, 1 - 1e-5, out)
+      const past = clockAt(settings, 1 + 1e-5, out)
+      const name = `${JSON.stringify(settings)} (H r_s / c ${within.h.toFixed(4)}), gamma v ${out} out`
+      t.within(`${name}: its clock 1e-5 of R_t past it over 1e-5 within it, ${within.clock.toPrecision(5)} of the far one`, past.clock / within.clock, 1, 0.001)
+      for (const share of [1.5, 3]) {
+        const { clock, r, h } = clockAt(settings, share, out)
+        const want = comovingClockOf(r, h, out)
+        t.within(`${name}, ${r.toFixed(4)} r_s from the hole (${share} R_t${kottler(r, h) < 0 ? ', past the growth\'s own horizon' : ''}): its clock over the comoving frame's, ${want.toPrecision(4)}`, clock / want, 1, 0.01)
+      }
+    }
+  }
+
+  law('A body of the flight keeps its clock through a still hole\'s turnaround radius R_t and past it runs by McVittie\'s comoving frame: on the step\'s model at Far Clock 1 round the default hole at Expansion 1.2 and 10, one at rest in the carry and one moving out and in at gamma v 0.5 beside it, 1e-5 of R_t within R_t (handed into the hole\'s static frame) and past it, keeps its clock within 0.1%, and 1.5 and 3 R_t out its clock against the far one, the free fall that leaves R_t at rest, is Kottler\'s for a body moving so against the comoving observer, within 1% (flat space\'s past R_t jumped 3.6% and 30% at rest)', [{ expansion: 1.2 }, { expansion: 10 }], clockThrough)
+
+  // Past GROWN_MOST handOver boosts by the carry at the real H while the well and the comoving frame are held: at rest in
+  // the carry the clock steps 0.185% across R_t at Expansion 15, where gamma against the far clock's observer is 18
+  waiting('E59', 'Past GROWN_MOST a body of the flight keeps its clock through a still hole\'s turnaround radius R_t and past it runs by McVittie\'s comoving frame: the law of Expansion 1.2 and 10 at Expansion 15, the hole held to GROWN_MOST (flat space\'s past R_t jumped 94% at rest)', [{ expansion: 15 }], clockThrough)
+
   // E56: a body of the flight with no flight of its own (Base Speed 0) `share` of the Hubble radius c / |H| from the
   // field's middle at `settings`, beyond it on the camera's line, moving from the middle at `out` (gamma v, in c), on
   // the step's model in 60 Hz frames at Far Clock 1: the frame a horizon or the field's edge makes it anew in (0 if
@@ -1136,25 +1191,40 @@ export default function birth ({ law, waiting }, m) {
     return { made, least, last }
   }
 
-  law('While space shrinks its horizon takes what rides out on it and lets in what space carries in: on the step\'s model at Far Clock 1, Expansion -3 and -1, a body of the flight half the Hubble radius c / |H| from the middle moving out at gamma v 3 is made anew within 10 seconds, and only once it stood past 0.99 of that radius, where nature has it ride the horizon without end; one 1.01 of the radius out at rest in the carry is carried in past it and is the field\'s a quarter of a second on, and one moving out at gamma v 0.5 is the field\'s then too and rides out to the horizon after', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
+  // E61: where Kottler's g_tt is 0 round the default hole at `settings` (a shrinking space's horizon there), over the
+  // Hubble radius c / |H|: past the turnaround radius g_tt falls, so halving the span finds it
+  const horizonShare = settings => {
+    const h = growthIn(frameOf(m, settings).step)
+    let near = Math.cbrt(0.5 / (h * h))
+    let far = 1 / h
+    for (let i = 0; i < 200; i++) {
+      const r = 0.5 * (near + far)
+      if (kottler(r, h) > 0) near = r
+      else far = r
+    }
+    return near * h
+  }
+
+  law('While space shrinks its horizon takes what rides out on it and lets in what space carries in: on the step\'s model at Far Clock 1, Expansion -3 and -1, a body of the flight half the Hubble radius c / |H| from the default hole moving out at gamma v 3 is made anew within 10 seconds, and only once it stood past 0.99 of where Kottler\'s g_tt is 0, the horizon nature has it ride without end (0.959 and 0.986 of the Hubble radius, E61); one 1.01 of the Hubble radius out at rest in the carry is carried in past it and is the field\'s a quarter of a second on, and one moving out at gamma v 0.5 is the field\'s then too and rides out to the horizon after', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
     const name = JSON.stringify(settings)
+    const horizon = horizonShare(settings)
     const rider = rideOut(settings, 0.5, 3, 600)
     t.above(`${name}: half the Hubble radius out, moving out at gamma v 3: the frame it is made anew in`, rider.made, 0)
-    t.above(`${name}: where it stood the frame before, over the Hubble radius`, rider.last, 0.99)
+    t.above(`${name}: where it stood the frame before, over where g_tt is 0 (${horizon.toFixed(4)} of the Hubble radius)`, rider.last / horizon, 0.99)
     const still = rideOut(settings, 1.01, 0, 15)
     t.is(`${name}: 1.01 of the Hubble radius out at rest in the carry: made anew within a quarter of a second`, still.made > 0, false)
     t.below(`${name}: where it stands a quarter of a second on, over the Hubble radius`, still.last, 1)
     t.is(`${name}: 1.01 of the Hubble radius out moving out at gamma v 0.5: made anew within a quarter of a second`, rideOut(settings, 1.01, 0.5, 15).made > 0, false)
     const dipped = rideOut(settings, 1.01, 0.5, 600)
     t.above(`${name}: the frame it is made anew in, riding out after`, dipped.made, 0)
-    t.above(`${name}: where it stood the frame before, over the Hubble radius`, dipped.last, 0.99)
+    t.above(`${name}: where it stood the frame before, over where g_tt is 0`, dipped.last / horizon, 0.99)
   })
 
   // E60: the default hole's Kottler geodesic, its energy that of a body 1.01 of the Hubble radius out moving out at
   // gamma v 0.5 against McVittie's comoving observer: in McVittie's coordinates at a steady H the comoving observer's
   // own lengths along the radius are 1 / s of R, s = sqrt(1 - r_s / R), and the static frame's Killing vector reads -s
   // against it and -H R along that radius, so E = gamma s + gamma v H R, H below 0; it turns where g_tt = E^2
-  waiting('E61', 'While space shrinks a body that moves out against the carry comes in as deep as Kottler\'s geodesic does: on the step\'s model at Far Clock 1, Expansion -3 and -1, one 1.01 of the Hubble radius c / |H| from the default hole moving out at gamma v 0.5 against the carry comes nearest where g_tt is the square of its energy in the static frame, E = gamma s - 1.01 gamma v (|H| r_s / c) R / r_s, s = sqrt(1 - r_s / R), within 2% (de Sitter\'s, the hole left out, sqrt(1 - E^2) at s = 1, which the step met within 1.07% before E60)', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
+  law('While space shrinks a body that moves out against the carry comes in as deep as Kottler\'s geodesic does: on the step\'s model at Far Clock 1, Expansion -3 and -1, one 1.01 of the Hubble radius c / |H| from the default hole moving out at gamma v 0.5 against the carry comes nearest where g_tt is the square of its energy in the static frame, E = gamma s - 1.01 gamma v (|H| r_s / c) R / r_s, s = sqrt(1 - r_s / R), within 2% (6.5% and 1.9% off while its clock, lengths and pull past the turnaround radius were flat space\'s, before E61; de Sitter\'s, the hole left out, sqrt(1 - E^2) at s = 1)', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
     const h = growthIn(frameOf(m, settings).step)
     const R = 1.01 / h
     const energy = Math.hypot(1, 0.5) * Math.sqrt(1 - 1 / R) - 0.5 * h * R

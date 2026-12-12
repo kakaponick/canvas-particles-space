@@ -39,6 +39,70 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     return (2.0 * sqrt(lift * turn * (r - 1.0)) * inversesqrt(r) + (x - 1.0) * sqrt(x * (x + 2.0))) / (2.0 * lift + x * x);
   }
 
+  // McVittie's comoving frame "from" the main hole while it is a lone still one, whose shadow is "shadow" across, its
+  // well's "lift" (above 0): the frame a body of the flight keeps its speed in while space carries it (E61). x the
+  // frame's clock against the far one (shellPace), y the speed of the far clock's own observer against it along the
+  // radius, out, in light's (within the turnaround radius R_t the one at rest, H R / s in; past it the free fall that
+  // leaves R_t at rest, sqrt(1 - x^2) in; both out while space shrinks), z s = sqrt(1 - r_s / R), the frame's lengths
+  // along the radius being 1 / s of the scene's, and w its speed H R / c, below 0 while space shrinks. (H r_s / c)^2 is
+  // 1 / (2 R_t^3), R_t in r_s, so H R / c is x / sqrt(2 R_t), x = R / R_t. The pace is shellPace's, written out here
+  // beside the rest from the hole's numbers worked out once a frame (s_holeTurn, s_holeFlow, s_holeRoot, s_holeTop,
+  // s_holeWay), which the step's loop would otherwise carry through every piece (lab.mjs hlsl: 3 temporaries)
+  vec4 comoving (vec3 from, float shadow, float lift) {
+    float x = SHADOW_RADII * max(length(from), 0.000001) / (shadow * s_holeTurn);
+    float sq = max(1.0 - 1.0 / (x * s_holeTurn), 0.000001);
+    float flow = x * s_holeFlow;
+    float pace = 0.0;
+    float far = 0.0;
+    if (x < 1.0) {
+      float well = max(1.0 - (1.0 - x) * (1.0 - x) * (x + 2.0) / (2.0 * x * lift), 0.0);
+      pace = well * s_holeRoot * inversesqrt(max(well * lift + 0.5 * x * x, 0.000001));
+      far = -flow * inversesqrt(sq);
+    } else {
+      pace = (s_holeTop * sqrt(sq) + (x - 1.0) * sqrt(x * (x + 2.0))) / (2.0 * lift + x * x);
+      far = -s_holeWay * sqrt(max(1.0 - pace * pace, 0.0));
+    }
+    return vec4(pace, far, sqrt(sq), flow);
+  }
+
+  // The rate of a far camera's clock at which the clock of a body moving at "velocity" (its own clock's speed in its
+  // comoving "frame", along "outward" from the hole) runs: the frame's own pace over the body's Lorentz factor against the
+  // far clock's observer, pace / (gamma - beta u_r), beta that observer's speed against the frame (comoving). It is
+  // that observer the far clock is the clock of, so this is 1 / gamma against it, and at R_t, where it is at rest,
+  // ownClock's in the static frame there: the clock goes on through R_t as the body is handed over (handOver)
+  float comovingClock (vec4 frame, vec3 outward, vec3 velocity, float light) {
+    vec3 u = light > 0.0 ? velocity / light : vec3(0.0);
+    return frame.x / (sqrt(1.0 + dot(u, u)) - frame.y * dot(u, outward));
+  }
+
+  // What the pull of that hole takes from a body keeping "kept" in its comoving frame "frame", "from" it and "dist"
+  // away, by its own clock: Kottler's geodesic in the frame's own lengths, with its energy gamma s + u_r H R and its
+  // angular momentum R u_t held, du / dtau = -gamma H u - (G M / R^2) (1 + u^2) / s n - (1 - s) / R (u^2 n - u_r u), the
+  // first Hubble's drag by the frame's clock (expand takes it), the rest given here as the vector stepSpace takes
+  // from its force, with Newton's "newton" (pullAt over the distance) and Relativity's share of all but Newton's
+  // term. At Far Clock 0, where lengths and clocks are the camera's, the step's own pull "held" (wellPull's)
+  vec3 comovingPull (vec3 from, float dist, vec3 kept, float newton, float held, vec4 frame, float light) {
+    vec3 outward = from / max(dist, 0.000001);
+    float uu = light > 0.0 ? dot(kept, kept) / (light * light) : 0.0;
+    vec3 bent = from * newton * (1.0 + s_relativity * ((1.0 + uu) / frame.z - 1.0)) +
+      s_relativity * (1.0 - frame.z) / max(dist, 0.000001) * (dot(kept, kept) * outward - dot(kept, outward) * kept);
+    return mix(from * held, bent, s_farClock);
+  }
+
+  // A piece's move "move" as the scene sees it, of a body in McVittie's comoving frame "from" a lone still hole whose
+  // shadow is "shadow" across, its well's "lift" (0 for a body the frame does not hold): beside the carry, which
+  // expand gives by the far clock, the frame's own lengths along the radius are 1 / s of the scene's, and its clock
+  // and the far one count the move from different starts, the far clock's observer moving at beta against the frame,
+  // so of the move along the radius the scene sees s + beta H R / c, read where the move is halfway, Far Clock's
+  // share of it. With the carry it is Kottler's geodesic, dR / dtau = gamma H R + s u_r (E61)
+  vec3 comovingMove (vec3 move, vec3 from, float shadow, float lift) {
+    if (lift <= 0.0 || s_farClock <= 0.0) return move;
+    vec3 middle = from + 0.5 * move;
+    vec3 outward = normalize(middle);
+    vec4 frame = comoving(middle, shadow, lift);
+    return move + s_farClock * (frame.z + frame.y * frame.w - 1.0) * dot(move, outward) * outward;
+  }
+
   // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
   // speed beside the hole and the growth pushes it out by H^2 r (stepSpace), where space's carry and Hubble's drag
   // are the flat space's beyond. Which frame a record's kept speed is in rides the sign of its alpha (drift.w): below
@@ -97,33 +161,46 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     return dot(fromHole, fromHole) > dot(farthest, farthest) && dot(fromHole, kept) > 0.0;
   }
 
-  // The square of the distance from the middle the flight's matter stood at before expand carried it this frame: a
-  // number, not the place, so the past's loop holds no register more (lab.mjs hlsl). Where expand did not run, as
-  // within a still hole's turnaround radius, it is past every Hubble radius or an earlier step's, and the body stands
-  // well inside one
+  // The square of the distance from a shrinking space's horizon's middle (horizonFrom) the flight's matter stood at
+  // before expand carried it this frame: a number, not the place, so the past's loop holds no register more (lab.mjs
+  // hlsl). Where expand did not run, as within a still hole's turnaround radius, it is past every horizon or an
+  // earlier step's, and the body stands well inside one
   float expandedFrom = 1.0e30;
 
-  // Whether the flight's matter that stood "expandedFrom" from the middle before the frame and stands at "at" after
-  // it, keeping "kept", has left the field for good round the main hole "hole" ("hasHole"): out of its side at no
-  // Expansion (leftAside), and while space shrinks at Far Clock 1 through its horizon. Past the Hubble radius c / |H|
-  // from the middle space carries every place toward it faster than light, so there nature moves every body toward
-  // the middle: a shrinking space's past horizon lets bodies in and none out. One that moves out against the carry, its
-  // speed held under light's, rides the future horizon: it nears c / |H| without end by the far clock, its momentum
-  // growing as space shrinks, e^(|H| t), and seen from the middle its light reddens without end, as at a hole's
-  // horizon, and nothing brings it back (E56). The step's frame stands such a body a little past the radius, where
-  // the carry over the frame matches light's move, 1.025 of it in a 60 Hz frame and 1.16 in the newborn's past's at
-  // Expansion -3, McVittie's flow (shellPace) putting it 1.0127 of the radius out round the default hole there (where
-  // g_tt is 0, nature's, waits for a body's own frame past the turnaround radius: E61 of docs/physics_plan.md): there
-  // the horizon takes it, a body the frame brought no nearer the middle. What is carried in
-  // past the radius, at rest in the carry or moving out slower than it, comes nearer and is the field's. Below Far
-  // Clock 1 a body has no top speed: it outruns the carry and leaves out of the side (expand)
-  bool leftSpace (vec3 at, vec3 hole, vec3 kept, bool hasHole) {
+  // Where "p" stands from the middle of a shrinking space's horizon: the hole that holds a growing space's well
+  // ("lift" above 0), else the middle space carries a place from
+  vec3 horizonFrom (vec3 p, vec3 hole, float lift) {
+    return p - (lift > 0.0 ? hole : vec3(0.0, 0.0, s_holeDepth));
+  }
+
+  // Whether the flight's matter that stood "expandedFrom" from its horizon's middle before the frame and stands at
+  // "at" after it, keeping "kept", has left the field for good round the main hole "hole" ("hasHole"), whose shadow is
+  // "shadow" across: out of its side at no Expansion (leftAside), and while space shrinks at Far Clock 1 through its
+  // horizon. Past it space carries every place in faster than light, so there nature moves every body in: a shrinking
+  // space's past horizon lets bodies in and none out. One that moves out against the carry, its speed held under
+  // light's, rides the future horizon: it nears it without end by the far clock, its momentum growing as space
+  // shrinks, e^(|H| t), and seen from the middle its light reddens without end, as at a hole's horizon, and nothing
+  // brings it back (E56). With no hole's well that horizon is the Hubble radius c / |H| from the middle; round a lone
+  // still hole it stands where Kottler's g_tt = 1 - r_s / R - (H R / c)^2 is 0, the largest root of R^3 - 2 R_t^3 R +
+  // 2 R_t^3 (R in r_s, (H r_s / c)^2 = 1 / (2 R_t^3)), 0.959 of c / |H| at Expansion -3 round the default hole and
+  // 0.832 at -10: there a body's own frame carries it in as fast as light moves out (E61). The step's frame stands such
+  // a body a little past it, where the carry over the frame matches light's move: there the horizon takes it, a body
+  // the frame brought no nearer. What is carried in past it, at rest in the carry or moving out slower than it, comes
+  // nearer and is the field's. Below Far Clock 1 a body has no top speed: it outruns the carry and leaves out of the
+  // side (expand)
+  bool leftSpace (vec3 at, vec3 hole, vec3 kept, bool hasHole, float shadow) {
     if (s_expansion == 0.0) return hasHole && leftAside(at, hole, kept);
     if (s_expansion > 0.0 || s_farClock < 1.0) return false;
-    vec3 middle = vec3(0.0, 0.0, s_holeDepth);
-    float hubble = lightIn(s_holeDepth / s_focal) / max(-s_expansion, 0.000001);
-    float far = dot(at - middle, at - middle);
-    return far >= hubble * hubble && far >= expandedFrom;
+    float lift = hasHole ? s_holeLift : 0.0;
+    float horizon = lightIn(s_holeDepth / s_focal) / max(-s_expansion, 0.000001);
+    if (lift > 0.0) {
+      float turn = PHOTON_SPHERE + lift;
+      float cube = 2.0 * turn * turn * turn;
+      horizon = 2.0 * sqrt(cube / 3.0) * cos(acos(-1.5 * sqrt(3.0 / cube)) / 3.0) * shadow / SHADOW_RADII;
+    }
+    vec3 from = horizonFrom(at, hole, lift);
+    float far = dot(from, from);
+    return far >= horizon * horizon && far >= expandedFrom;
   }
 
   // Expansion before the step's loop, for the flight's matter at "p" keeping the speed "u" (at Inertia above
@@ -132,14 +209,23 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // while space grows; while it shrinks, into the middle, or past the far end or the side with its own speed
   // carrying it on away from the middle, which a shrinking space no longer brings back once its own speed
   // grows as fast as space shrinks under it. It is then made anew anywhere in the field (rebirth): matter made
-  // evenly everywhere in a space that grows evenly keeps the field as full at every place
-  bool expand (inout vec3 p, inout vec3 u, float flight, float pace) {
-    expandedFrom = dot(p.xy, p.xy) + (p.z - s_holeDepth) * (p.z - s_holeDepth);
+  // evenly everywhere in a space that grows evenly keeps the field as full at every place. Round a lone still hole
+  // ("hole", its shadow "shadow" across, its well's "lift" above 0) the drag is by the clock of the comoving frame the
+  // body keeps its speed in, gamma times the body's clock (comovingClock), Far Clock's share of it (E61)
+  bool expand (inout vec3 p, inout vec3 u, float flight, float pace, vec3 hole, float shadow, float lift) {
+    vec3 fromHole = p - hole;
+    vec3 start = horizonFrom(p, hole, lift);
+    expandedFrom = dot(start, start);
     p = expanded(p, pace);
     float light = lightIn(s_holeDepth / s_focal);
     // Its speed beside the flight, in the frame the flight is at rest in
     vec3 own = flightKick(u, flight, 0.0, light);
-    if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-s_expansion * s_frameScale), light);
+    float dragged = 1.0;
+    if (lift > 0.0) {
+      vec3 o = own / light;
+      dragged = mix(1.0, sqrt(1.0 + dot(o, o)) * comovingClock(comoving(fromHole, shadow, lift), normalize(fromHole), own, light), s_farClock);
+    }
+    if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-s_expansion * s_frameScale * dragged), light);
     bool side = p.z > s_farZ || dot(p.xy, p.xy) > EXPANSE_SIDE * EXPANSE_SIDE * s_spawnRadius * s_spawnRadius;
     vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
     if (s_expansion > 0.0) return side;

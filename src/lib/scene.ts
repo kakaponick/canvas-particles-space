@@ -1670,6 +1670,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.holeLift = turnaroundLift(mainGrowth)
     settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
     settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
+    // McVittie's comoving frame's numbers round it (E61, particle_simulation.ts says which)
+    settings.holeWay = settings.holeLift > 0 ? Math.sign(state.expansion) : 0
+    settings.holeFlow = settings.holeLift > 0 ? settings.holeWay / Math.sqrt(2 * settings.holeTurn) : 0
+    settings.holeRoot = Math.sqrt(settings.holeLift)
+    settings.holeTop = 2 * Math.sqrt(settings.holeLift * settings.holeTurn)
     // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
     const starPush = mainGrowth > 0 ? (mainGrowth / stepMass(massShare)) ** 2 : 0
     settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII

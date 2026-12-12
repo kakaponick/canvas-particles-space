@@ -75,7 +75,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     }
     // and shifted by its own motion, the speed it keeps (the flight's with it) and the turn of space that
     // carries it, as the observer at rest beside it counts it (heldStill), the one the climb above is taken
-    // by: by each hole that does not spin, along that hole's radius. The side of an orbit coming toward the
+    // by: by each hole that does not spin, along that hole's radius (in McVittie's comoving frame round a lone still
+    // hole, the far clock's own observer, comovingSeen). The side of an orbit coming toward the
     // camera bluer and brighter, the side going away redder and dimmer, all of it dimmed by the transverse
     // shift, and a fall into a horizon seen from outside reddened to (1 - r_s / r) / (2 E) with the climb,
     // whatever way it falls. Along the straight line to the camera here; the stroke turns it onto the ray of
@@ -97,7 +98,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         if (spins[k] > 0.0) continue;
         vec3 from = at - centres[k];
         vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
-        motion = heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+        motion = lifts[k] > 0.0 && !still ? comovingSeen(motion, from, comoving(from, shadows[k], lifts[k])) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
       }
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.doppler = s_doppler * motionShift(did.motion, -normalize(seenTo));

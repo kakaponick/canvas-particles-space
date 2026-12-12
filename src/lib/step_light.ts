@@ -78,6 +78,19 @@ ${MOTION_LIGHT_GLSL}
     return climbedBy(wellOf(dist, shadow, lift), shifted);
   }
 
+  // The motion "motion" (u, in light's speed) a body of the flight keeps in McVittie's comoving frame "frame" round a
+  // lone still hole (comoving, E61), "from" the hole, as the far clock's own observer there counts it, the one the
+  // climb above is taken by: at rest within the turnaround radius, where it climbs the well, and past it the free fall
+  // that leaves the radius at rest, whose clock is the far one, so its climb is 1 (climbed). Boosted along the radius
+  // by that observer's speed against the frame, beta: so the body's clock runs 1 / gamma of that observer's, as
+  // comovingClock has it, and its light goes on through the radius as the body is handed over (handOver)
+  vec3 comovingSeen (vec3 motion, vec3 from, vec4 frame) {
+    vec3 outward = normalize(from);
+    float along = dot(motion, outward);
+    float gamma = sqrt(1.0 + dot(motion, motion));
+    return motion + outward * (inversesqrt(max(1.0 - frame.y * frame.y, 0.000001)) * (along - frame.y * gamma) - along);
+  }
+
   // What the camera's own climb out of the holes' wells does to all it sees: it stands at rest where its clock
   // runs slower than a far one's, so every light reaches it s_cameraClimb doublings bluer, whichever way it
   // comes (worked out once a frame on the main thread, restWell and climbSeen of shift_light.ts, to the power

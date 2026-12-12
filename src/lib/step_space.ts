@@ -72,7 +72,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     }
     if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
       bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0),
-        mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock));
+        mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock), hole, heavy, hasHole ? lifts[0] : 0.0);
       outside = left && !orbiting;
     }
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
@@ -282,7 +282,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
           sPace *= 1.0 + s_relativity * lean * lean;
           float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_dragFalloff / 3.0) : 0.0;
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
-        } else if (!paired) force -= from * (pull - pushed);
+        } else if (!paired) force -= lifts[k] > 0.0 && !still ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from, shadows[k], lifts[k]), light) : from * (pull - pushed);
       }
       swirlRate *= sPace;
       swirlAim *= sPace;
@@ -336,7 +336,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
-      at += streamMove(moving, turnOpen, spanS);
+      at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], shadows[0], hasHole && !still ? lifts[0] : 0.0);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;
       turning[0] = middle[0] * piece;
@@ -350,7 +350,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
-    if (!orbiting && leftSpace(at, hole, kept, hasHole)) outside = true;
+    if (!orbiting && leftSpace(at, hole, kept, hasHole, heavy)) outside = true;
     if (outside && taken == 0) {
       did.reborn = 1;
       return;
