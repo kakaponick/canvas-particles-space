@@ -180,7 +180,8 @@ export const BLAST_FRONT_MAIN = `    // Where the bent ray comes from, measured 
       samplePx -= refracted;
     }`
 
-// main: the title's light, its look made light (screenLight)
+// main: the title's light, its look made light (screenLight), which the main takes bluer by the camera's own
+// climb (emitted, climbed in composite_shader.ts)
 export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the words, behind the black hole, so it is read through
     // the same bent rays as the stars. It stays dark until the light front reaches it, flashes as the
     // front passes, cools to a warm glow, then crumbles and drifts towards the hole
@@ -258,7 +259,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
     }`
 
 // main: the light front on the dust, its echo and the collapsing core, each look made light (screenLight) and
-// added
+// added to what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
 export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the front shows where it strikes dust, and the dust
     // keeps glowing for a moment after it passes (the light echo). Where the dust is and how long ago its
     // light shows it lit: on the lensed sky at its distance from the blast, or, in the variant that draws the
@@ -373,12 +374,13 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       emitted += screenLight(remnantColor * u_remnantGlow * (1.0 - u_remnantShape_dim * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius)));
     }`
 
-// main: the progenitor and the blast's glare, straight to the camera, each look made light and added
+// main: the progenitor and the blast's glare, straight to the camera, each look made light and added, bluer
+// by the camera's own climb (climbed) as all it sees
 export const BLAST_GLARE_MAIN = `    // Light from the source itself reaches the camera directly: the progenitor and the blast glare
     if (u_starGlow > 0.0) {
-      color += screenLight(u_colorFlash * u_starGlow * exp(-(centerDist * centerDist) / (2.0 * u_starRadius * u_starRadius)));
+      color += screenLight(u_colorFlash * u_starGlow * exp(-(centerDist * centerDist) / (2.0 * u_starRadius * u_starRadius))) * climbed;
     }
     if (u_sourcePower > 0.0) {
       float glare = u_glareRadius * u_glareRadius / (u_glareRadius * u_glareRadius + centerDist * centerDist);
-      color += screenLight(u_colorFlash * u_sourcePower * glare) * u_exposure;
+      color += screenLight(u_colorFlash * u_sourcePower * glare) * (u_exposure * climbed);
     }`

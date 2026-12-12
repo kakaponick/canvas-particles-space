@@ -464,13 +464,17 @@ ${BLAST_FRONT_MAIN}
     float lit = u_lightSpeed > 0.0 ? (u_lightRadius - sourceDist) / u_lightSpeed : -1.0;
 
     vec2 cssPx = samplePx / u_pixelRatio;
+    // All the camera sees comes in bluer by its own climb out of the holes' wells (u_cameraClimb), so what is
+    // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole,
+    // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays
+    float climbed = shiftLight(u_cameraClimb, u_beam);
     vec3 emitted = vec3(0.0);
 
 ${TITLE_MAIN}
 ${SKY_MAIN}
 ${GRID_MAIN}
 ${BLAST_ECHO_MAIN}
-    color = (color + emitted) * u_exposure;
+    color = (color + emitted * climbed) * u_exposure;
 
 ${ABSORB_MAIN}
 

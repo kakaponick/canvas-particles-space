@@ -95,6 +95,11 @@ Blast Clock 3, two runs each, alternated, master's in brackets): the pair of Siz
 the table 5 709 and 5 708 (3 642, 3 641), a frame 30 659 and 31 961 (21 087, 21 185). Taken as nature's law for
 moving holes, which runs only in a blast between them; F30 of docs/physics_plan.md reads each part's share and
 holds the shots and the ray's share that would light the rest (`e36-echo-boosted`, three times the frame).
+With what is drawn with no shift of its own taking the camera's climb (F32, 12.12.2026, `bench.mjs passes --keep-base
+--runs 3`, in turn, master's in brackets): the default scene against `28d871f7`, the composite 421.8 (330.4 to
+449.0) against 398.2 (380.5 to 469.4), 1.059 of it, the frame 1.001; with the sky on (`{"skyLight":1}`) against
+`5f2b83c0`, 430.4 (403.1 to 480.0) against 452.2 (425.9 to 462.3), 0.952. `lab.mjs hlsl`: the plain composite
++8 slots and +4 of math (one `exp`, `climbed`, on every pixel), its branches master's.
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```

@@ -257,9 +257,11 @@ export interface PhotonDrawer<S extends PhotonSettings = PhotonSettings> {
   // Draws the photons over what is bound, through the sheet as `grid` lays it, at the scene camera's zoom
   // (centre zoomX, zoomY, in CSS pixels) and shake, hidden behind the main hole's shadow (where the frame has it
   // and the radii the clearing takes, in device pixels; a radius of 0: no shadow) unless nearer the camera than
-  // the holes (front, as the sheet takes it). Traces them first when the flash's place or the count changed
+  // the holes (front, as the sheet takes it), their light, in the screen's numbers, the share `seen` the
+  // camera's own climb out of the holes' wells gives all it sees. Traces them first when the flash's place or
+  // the count changed
   draw: (photons: S, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
-    width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number) => void
+    width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number, seen: number) => void
   // Forgets what the table was traced for, so the next draw traces it again: the scene went back to a copy of
   // itself (load in scene.ts), where a version may stand for another table
   forget: () => void
@@ -334,7 +336,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   let lastRun = 0
 
   function draw (photons: S, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
-    width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number) {
+    width: number, height: number, pixelRatio: number, shadow: readonly [number, number, number, number], front: number, seen: number) {
     const count = Math.min(Math.max(Math.round(photons.count), 1), MAX_PHOTONS)
     // The scene says where to trace from (followFlash); the table here only follows it
     if (photons.run <= 0 || Number.isNaN(photons.traceX)) return
@@ -374,7 +376,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     put4(gl, u.run, 'length', photons.run, 'trail', Math.max(photons.trail, 0), 'fade', photons.fade, 'width', Math.max(photons.width, 0))
     put4(gl, u.place, 'throat', grid.throat, 'shift.x', photons.x - x, 'shift.y', photons.y - y, '', 0)
     put4(gl, u.ticks, 'core', clock.core, 'first', clock.first, 'spread', clock.spread, 'last', lastRun)
-    const light = photons.brightness
+    const light = photons.brightness * seen
     put4(gl, u.color, 'light.r', photons.color.r * light, 'light.g', photons.color.g * light, 'light.b', photons.color.b * light, '', 0)
     // Brighter of the stroke and the frame, so the pieces of a trail and crossing trails do not add up
     gl.blendEquation(gl.MAX)

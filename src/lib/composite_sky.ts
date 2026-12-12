@@ -344,7 +344,8 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return light;
   }`
 
-// main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added
+// main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added to
+// what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
 export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPower > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;

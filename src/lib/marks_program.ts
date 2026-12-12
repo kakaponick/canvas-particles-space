@@ -223,9 +223,11 @@ export interface MarksDrawer {
   // Draws the frame's lines over what is bound, through the sheet as `grid` lays it, at the scene camera's
   // zoom (centre zoomX, zoomY, in CSS pixels) and shake, a line behind the main hole hidden inside its body
   // (where the frame has it and the radii, in device pixels; a radius of 0: nothing hidden) unless nearer the
-  // camera than the holes (front, as the sheet takes it). Uploads the table first when the scene changed it
+  // camera than the holes (front, as the sheet takes it), their light, in the screen's numbers, the share `seen`
+  // the camera's own climb out of the holes' wells gives all it sees. Uploads the table first when the scene
+  // changed it
   draw: (marks: SheetMarks, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
-    width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number) => void
+    width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number, seen: number) => void
   // Forgets which table is on the card, so the next draw uploads it again: the scene went back to a copy of
   // itself (load in scene.ts), where a version may stand for another table
   forget: () => void
@@ -268,7 +270,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   let uploaded = NaN
 
   function draw (marks: SheetMarks, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
-    width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number) {
+    width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number, seen: number) {
     if (marks.count <= 0) return
     // The unit is the table's alone, but bound each time, so nothing else drawn on it can stand in its place
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.marks)
@@ -298,7 +300,7 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
       setUniform3f(gl, u.lineZ, frame[6], frame[7], frame[8])
       gl.uniform4fv(turns, line.turns, 0, 4 * line.copies)
       put4(gl, u.dash, 'period', line.dash, 'share', line.dashShare, 'soft', line.soft, '', 0)
-      put4(gl, u.color, 'light.r', line.r, 'light.g', line.g, 'light.b', line.b, '', 0)
+      put4(gl, u.color, 'light.r', line.r * seen, 'light.g', line.g * seen, 'light.b', line.b * seen, '', 0)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, (line.last + 2) * line.copies)
     }
     gl.blendEquation(gl.FUNC_ADD)

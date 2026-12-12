@@ -221,8 +221,10 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
       light = mix(light, screenLight(u_planetHaze) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
     }
     float edge = px / u_planet_radius;
-    // Planet's brightness is a share of the screen's numbers, its light that share to the gamma
-    return mix(color, light * pow(u_planet_light, SCREEN_GAMMA), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
+    // Planet's brightness is a share of the screen's numbers, its light that share to the gamma, and g^Beaming
+    // brighter by the camera's own climb out of the holes' wells, as all light it sees; its colours, a map's,
+    // have no rate a doubling and stay
+    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(u_cameraClimb, u_beam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }`
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
@@ -458,13 +460,15 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_beam);
         gridShade = u_horizonGrid_light * lines;
       }
-      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade));
+      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) * climbed;
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
       if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid);
-        color += screenLight(u_gridColor * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole);
+        // Shifted by the camera's own climb as the main grid is: a whole turn of its colour a doubling
+        vec3 gridLight = shiftTint(u_gridColor, u_cameraClimb, u_ringApproaching, u_ringReceding);
+        color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) * climbed;
       }
 
       // The second black hole's ring: the main ring's line along its own outline, lit by what falls into it

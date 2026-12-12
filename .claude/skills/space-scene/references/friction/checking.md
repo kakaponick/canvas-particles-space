@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A composite's part read alone that carried the part read before it (2026-12-12)
+- Wanted / got: F32, the composite's `main` run for one pixel part by part (the sky's plasma, then the blast's
+  glare at the same pixel); the glare's light read the plasma's to the digit, since the plasma's uniforms
+  handed to the run before stood in this one.
+- Cause: `readGlsl`'s run keeps a uniform handed to it for every run after, until handed again.
+- Missing: a run's `handed` uniforms going back to what `readGlsl` was made with once it ends (or a `fresh`
+  run), so a part read alone is alone.
+- Where: `scripts/mirrors/glsl_run.mjs` (the habit, in `readGlsl`'s comment: hand every other part's uniforms
+  off), `scripts/laws/light.mjs`.
 ### The debris of one tearing read on the page (2026-12-12)
 - Wanted / got: E25, measure() of a partial pass's debris; 128 stars on the widest orbit at Orbit Speed 1 tore
   none in 990 steps, and at Orbit Speed 100 the field held dozens of tearings, their means apart, the
@@ -10,6 +19,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: the debris read by its tearing (`burstSeed`), so a crowd of stars gives each tearing's numbers.
 - Where: `debrisOf` in `src/lib/scene_measure.ts`, `scripts/measure.mjs`; the habit (one star on a tight orbit,
   the first row with debris) in docs/scene/orbiting_stars.md, "A star loses to a pass".
+
 
 ### A law run that printed nothing for ten minutes (2026-12-12)
 - Wanted / got: E41 and E46, `node scripts/laws.mjs precess` after a change to the pair's clock; the run printed

@@ -73,7 +73,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
 | F30 | A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did | | `blast_echo_moving.ts`, `pair_clock.ts` |
 | F31 | A blast's light reaches a place by a shadow's edge | | `blast_echo_moving.ts` |
-| F32 | What the composite draws with no shift of its own comes in bluer by the camera's climb | | `composite_sky.ts`, `composite_show.ts`, `composite_bodies.ts` |
 | F33 | Round a spinning hole the lens's camera stands at rest, as the scene's does | | `kerr_trace.ts`, `composite_lens.ts`, `disc_kerr.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F35 | The bloom spreads light, and the grade's exposure multiplies it | | `finish_shaders.ts`, `particle_renderer.ts`, `grade.ts` |

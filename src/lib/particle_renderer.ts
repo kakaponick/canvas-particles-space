@@ -2900,15 +2900,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       '', 0)
     // Whole no nearer than gone
     put2(gl, u.clearing, 'from', grid.clearFrom, 'to', Math.max(grid.clearTo, grid.clearFrom))
+    // The sheet's light, in the screen's numbers, comes in brighter by the camera's own climb out of the holes'
+    // wells, as all it sees (the share the lines are sent, u_seen)
+    const seen = shiftLight(settings.cameraClimb, settings.beam / SCREEN_GAMMA)
+    const lit = grid.brightness * seen
     put4(gl, u.color,
-      'light.r', settings.gridColor.r * grid.brightness,
-      'light.g', settings.gridColor.g * grid.brightness,
-      'light.b', settings.gridColor.b * grid.brightness,
+      'light.r', settings.gridColor.r * lit,
+      'light.g', settings.gridColor.g * lit,
+      'light.b', settings.gridColor.b * lit,
       '', 1)
     // A light that reaches no farther than nothing sheds none, which keeps the shader off a division by zero
     const light = grid.lightReach > 0 ? Math.max(grid.light, 0) : 0
     put4(gl, u.glow, 'throat', Math.max(grid.throatGlow, 0), 'curve', Math.max(grid.throatCurve, 0.01), 'light', light, 'reach', grid.lightReach)
-    setUniform3f(gl, u.lightColor, grid.lightColor.r * grid.brightness, grid.lightColor.g * grid.brightness, grid.lightColor.b * grid.brightness)
+    setUniform3f(gl, u.lightColor, grid.lightColor.r * lit, grid.lightColor.g * lit, grid.lightColor.b * lit)
     // The flash running over the lines, its lengths from the main well's radii into the plane's units. Off,
     // the shader works none of it out and no field is solved
     let flash = grid.front > 0 && grid.throat > 0 ? grid.front : 0
@@ -2926,13 +2930,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'perLog', (FRONT_FIELD_RADII - 1) / Math.max(frontField ? frontField.outer - frontField.inner : 1, 0.001),
         'perRadian', turned ? (FRONT_FIELD_ROWS - 1) / (2 * Math.PI) : (FRONT_FIELD_ANGLES - 1) / Math.PI,
         'turn', turned ? grid.spinSense : 0)
-      setUniform3f(gl, u.flashColor, grid.frontColor.r * flash, grid.frontColor.g * flash, grid.frontColor.b * flash)
+      const flashLit = flash * seen
+      setUniform3f(gl, u.flashColor, grid.frontColor.r * flashLit, grid.frontColor.g * flashLit, grid.frontColor.b * flashLit)
       // The ghost in its own colour (Ghost Color), a cool white unless set, so it never reads as the warm light itself
       const ghost = grid.frontGhost * flash
       put4(gl, u.flashGhost,
-        'colour.r', grid.frontGhostColor.r * ghost,
-        'colour.g', grid.frontGhostColor.g * ghost,
-        'colour.b', grid.frontGhostColor.b * ghost,
+        'colour.r', grid.frontGhostColor.r * ghost * seen,
+        'colour.g', grid.frontGhostColor.g * ghost * seen,
+        'colour.b', grid.frontGhostColor.b * ghost * seen,
         'on', ghost > 0 ? 1 : 0)
     }
     if (intoLayer) {
@@ -3157,17 +3162,19 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       photonShadow[2] = radius * frame.grid.clearFrom
       photonShadow[3] = radius * Math.max(frame.grid.clearTo, frame.grid.clearFrom)
       const front = sheetFront(frame)
+      // Their light, in the screen's numbers, brighter by the camera's own climb, as the sheet's (drawGrid)
+      const seen = shiftLight(c.cameraClimb, c.beam / SCREEN_GAMMA)
       if (photonsShown) {
         if (photonDrawer === undefined && photonProgramReady()) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
-        photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
+        photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (beamsShown) {
         if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams, false, takePhotonBuild())
-        beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
+        beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (ringShown) {
         if (ringDrawer === undefined && photonProgramReady()) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true, takePhotonBuild())
-        ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front)
+        ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
     }
     // Sheet Marks over the frame and the sheet, a line behind the main hole hidden inside the body's outline
@@ -3190,7 +3197,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
           leftOut++
         }
       }
-      marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame))
+      marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame),
+        shiftLight(c.cameraClimb, c.beam / SCREEN_GAMMA))
     }
     if (finished) {
       const halo = bloomed ? bloom(frame.bloom) : 0

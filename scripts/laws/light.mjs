@@ -13,10 +13,12 @@
 // the renderer sends them (u_energy, u_fade), at frame rates from 30 to 240 a second. The light on the card,
 // stamped, faded and read back, is `node scripts/light.mjs`.
 // What the composite draws adds in light (docs/scene/light.md): its whole main, cut out of the pass's text and
-// run for one pixel, gives the screen's numbers of a ring over the particles' light, of each alone, and of both.
+// run for one pixel, gives the screen's numbers of a ring over the particles' light, of each alone, and of both;
+// and what it draws with no shift of its own comes in g^Beaming brighter by the camera's own climb, read with
+// the number advance hands it from cameras 29, 12 and 3 r_s off, as the sheet's light it sends.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
-import { sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf } from './stand_in.mjs'
 
 // Radii of a disc in device pixels: the least the stamp draws (a particle under a pixel wide), one of the
 // field's near particles at the default size, and a wide one
@@ -290,6 +292,65 @@ export default function light ({ law }, m) {
           t.within(`${where}, the ring alone in ${channel}, the screen's numbers its colour and Ring Light give the line's middle`, alone.ring[i], ring * color[i], 1e-5)
         }
       }
+    }
+  })
+
+  // F32: the camera stands at rest D r_s from the hole, where all light reaches it 1 / sqrt(1 - r_s / D) bluer.
+  // Each part the composite draws with no shift of its own is read for one pixel with the camera's climb advance
+  // hands the composite (u_cameraClimb), against the same pixel with none, a far camera's: the sky's light (the
+  // primordial plasma, which fills the frame at its hottest with no wall; the stars, the nebula, the cosmic web,
+  // the title, the Lensed Grid and the blast's light on its dust are added with it, emitted, and take the same
+  // climbed), a white hole's surface, the blast's glare and a planet. The sheet's light is sent in the screen's
+  // numbers, g^(Beaming / gamma) of its colour at its brightness
+  law('What the composite draws with no shift of its own comes in bluer by the camera\'s own climb: the sky, a white hole, the blast\'s glare and a planet seen from cameras 29, 12 and 3 r_s off g^Beaming as bright as a far camera sees them, g = 1 / sqrt(1 - r_s / D), within 1e-5 and as a card rounds it, and the sheet\'s light sent g^(Beaming / gamma) of its colour', t => {
+    const { SHADOW_RADII } = m.units
+    const scene = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4, gridSheet: 1 }
+    const start = 1 / frameOf(m, scene).composite.traceU
+    // A planet facing the camera, its map one colour, lit from the camera's side; the white hole's surface the
+    // shadow's light; the glare 2 R from the hole, which is where it is read
+    const parts = {
+      sky: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_plasma: 1, u_plasmaHot: [0.3, 0.22, 0.4] } },
+      'white hole': { at: [W / 2, H / 2, 0, 1], set: { u_whiteHole: 1, u_whiteColor: [0.6, 0.5, 0.45] } },
+      glare: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_sourcePower: 0.5, u_glareRadius: 60, u_center: [W / 2 + 2 * R, H / 2], u_colorFlash: [1, 0.9, 0.7] } },
+      planet: {
+        at: [W / 2 + 0.3 * R, H / 2 - 0.2 * R, 0, 1],
+        set: {
+          u_planet: [0.8, R, 0.1, 0], u_planetX: [1, 0, 0], u_planetY: [0, 1, 0], u_planetZ: [0, 0, 1], u_planetSun: [0, 0, 1, 0.25],
+          u_planetMap: table(1, 1, [0.4, 0.5, 0.3], { channels: 3 })
+        }
+      }
+    }
+    // A uniform handed stays for the runs after (glsl_run.mjs), so each part is read with every other's off
+    const off = {}
+    for (const { set } of Object.values(parts)) {
+      for (const [key, value] of Object.entries(set)) off[key] = value.table ? table(1, 1, [0, 0, 0], { channels: 3 }) : Array.isArray(value) ? value.map(() => 0) : 0
+    }
+    for (const D of [29, 12, 3]) {
+      const calls = []
+      const { scene: made, input } = sceneOf(m, { ...scene, cameraMoveIn: (start - D) / SHADOW_RADII }, { calls })
+      for (let frame = 0; frame < 2; frame++) made.advance(1 / 60, input)
+      const { composite, grid } = made.frame
+      const u = composite.traceU
+      t.near(`the camera moved in to ${D} r_s: its distance as the lens's camera has it, r_s`, 1 / u, D, 0.01 * D)
+      const g = 1 / Math.sqrt(1 - u)
+      const want = g ** composite.beam
+      for (const [name, run] of Object.entries(pass)) {
+        for (const [part, { at, set }] of Object.entries(parts)) {
+          const shot = climb => light(run({}, 'main();', ['fragColor.r', 'fragColor.g', 'fragColor.b'],
+            { ...still, ...off, u_fragCoord: at, u_image: table(1, 1, [0, 0, 0], { channels: 3 }), u_ring: 0, ...set, u_cameraClimb: climb }))
+          const far = shot(0)
+          const seen = shot(composite.cameraClimb)
+          for (const [i, channel] of ['r', 'g', 'b'].entries()) {
+            t.above(`${name}: from ${D} r_s, ${part}'s light in ${channel}, seen from far away`, far[i], 0)
+            t.within(`and seen from the camera, over it, against g^Beaming = ${want.toFixed(5)}`, seen[i] / far[i], want, 1e-5)
+          }
+        }
+      }
+      // The sheet's colour at its brightness as the renderer sends it (the row's fourth number 1, the lines' 0)
+      const sent = calls.filter(([key, args]) => key === 'uniform4f' && args[0]?.name === 'u_color' && args[4] === 1).map(([, args]) => args[1])
+      t.above('the sheet\'s colour, sent', sent.length, 0)
+      const share = sent[sent.length - 1] / (composite.gridColor.r * grid.brightness)
+      t.within(`from ${D} r_s, the sheet's light in the screen's numbers made light, against g^Beaming`, share ** m.shift_light.SCREEN_GAMMA, want, 1e-5)
     }
   })
 }

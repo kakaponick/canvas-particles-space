@@ -219,24 +219,6 @@ Sources: E36 (11.12.2026, `blast_echo_moving.ts`: `movingLeg` and the sheet tabl
   lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` holds and
   joins the turning pairs' row; the sheet table's time against master is in the commit.
 
-### F32. What the composite draws with no shift of its own comes in bluer by the camera's climb
-
-Sources: F29 (12.12.2026: `u_cameraClimb`, which the composite's shifts add); F22 (`screenLight`: the composite adds in light).
-
-- **Now.** F29 adds the camera's own climb out of the holes' wells (`climbSeen` in `shift_light.ts`; 1.018 at
-  Redshift 1 from the default 28.9 r_s, 1.22 from 3 r_s) to every shift the scene draws: the step's, the
-  lines', the traced disc's, the Horizon Grid's, the rings' light and a neutron star's heat. What the composite
-  draws with no shift comes in as a far camera sees it: the sky's stars, nebula, cosmic web and plasma, the
-  blast's flash, light and echo, the title, a planet, a white hole; so do the sheet's own programs (its glow,
-  the flash's photons, Sheet Marks), and the rings' colour, whose turn is the contrast's look with no rate a
-  doubling.
-- **Law.** All light reaches a camera at rest D from a hole 1 / sqrt(1 - r_s / D) bluer: its light g^Beaming,
-  its colour with it (a black body's at g T, a palette's by its tint).
-- **Target.** Each takes `u_cameraClimb` (the sheet's programs a uniform of their own), its light by
-  `shiftLight` on the light the composite adds; the rings' tint a rate a doubling, as the Horizon Grid's.
-- **Done when.** A law: the sky's light and a planet's seen from cameras 3, 12 and 29 r_s off are g^Beaming of
-  a far camera's within 1%, g = 1 / sqrt(1 - r_s / D).
-
 ### F33. Round a spinning hole the lens's camera stands at rest, as the scene's does
 
 Sources: F29 (12.12.2026); `kerr_trace.ts`'s header ("The camera is a locally non-rotating observer").

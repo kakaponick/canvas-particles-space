@@ -379,7 +379,9 @@ const direct3d = round => {
 /**
  * Reads a shader's text (as cut.mjs cuts it) and returns `run(inputs, lines, gives, handed)`: the numbers
  * of the float expressions `gives` once the GLSL `lines` have run, with each of `inputs` a float of that
- * name and each of `handed` a uniform's numbers for this run. `uniforms` gives a uniform its numbers by
+ * name and each of `handed` a uniform's numbers from this run on: a uniform handed stays for the runs after
+ * until it is handed again, so a law that reads one part at a time hands every other part's uniforms off
+ * (as "What the composite draws with no shift of its own" does in laws/light.mjs). `uniforms` gives a uniform its numbers by
  * name, and a sampler its table (table above); `single` rounds every result to a 32-bit float and
  * `direct3d` takes that compiler's asin, acos and atan, a card's sin and cos and its weights between a
  * table's points (CARD is both).
