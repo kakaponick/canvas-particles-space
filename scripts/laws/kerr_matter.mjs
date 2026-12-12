@@ -222,7 +222,7 @@ export default function kerrMatter ({ law }, m) {
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, drag }
     const fly = seconds => stepOrbiters(
       orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1,
-      1, 1, palette, null, tuning, TURN, farClock, 0, createStarSecond()
+      1, 1, palette, null, tuning, TURN, farClock, createStarSecond()
     )
     fly(0)
     return {
@@ -439,7 +439,7 @@ export default function kerrMatter ({ law }, m) {
       const pair = { ...createStarSecond(), mass: 0.25, x: 50, radius: 0.25, nearest: 1, capture: second }
       const fly = seconds => stepOrbiters(
         orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1,
-        1, 1, palette, null, tuning, TURN, 0, 0, pair
+        1, 1, palette, null, tuning, TURN, 0, pair
       )
       fly(0)
       orbiters.x[0] = 50 + gap * 0.25

@@ -2376,7 +2376,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
         shadowRadius, mainTaken * holeGrowth, massShare * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
-        state.gravityFarClock, state.gravityRedshift, starSecond, settings.holeLift, starPush
+        state.gravityFarClock, starSecond, settings.holeLift, starPush
       )
       // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
       // took becomes its debris, from its outer layers, on its orbit (field_step.ts)
@@ -2483,6 +2483,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         if (!inMetres) flow.unit = ownUnit + (companionRadius - ownUnit) * around
       }
       flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
+      // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
+      // reached as Around reaches it)
+      flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
       // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
       // hole in the equator, CSS pixels at the hole's distance
       if (settings.ride > 0) {

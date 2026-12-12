@@ -37,7 +37,7 @@ export default function stars ({ law }, m) {
       fly (seconds) {
         stepOrbiters(
           orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, spin[0], spin[1], spin[2], EQUATOR, 1,
-          1, 1, palette, null, tuning, TURN, farClock, 0, pair, turnaroundLift(growth), growth * growth
+          1, 1, palette, null, tuning, TURN, farClock, pair, turnaroundLift(growth), growth * growth
         )
       },
       // Puts it at a place with a velocity, both in the orbit's plane
@@ -880,7 +880,7 @@ export default function stars ({ law }, m) {
     const orbiters = createOrbiters(createRandom(3))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, closest: 1.3, escape: Infinity, starRadius: 0.2, starMass: 1e-6 }
     stepOrbiters(
-      orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, 0, 1, 0, 0, 0, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0, 0, createStarSecond()
+      orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, 0, 1, 0, 0, 0, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0, createStarSecond()
     )
     let nearest = Infinity
     for (let i = 0; i < orbiters.count; i++) nearest = Math.min(nearest, Math.hypot(orbiters.x[i], orbiters.y[i], orbiters.z[i]))

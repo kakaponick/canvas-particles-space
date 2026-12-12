@@ -469,7 +469,7 @@ export function mirrorRows (m) {
   const { RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, rayImpactSlopes, surfaceDepth, surfaceEdge } = m.ray_image
   const slopes = new Float64Array(3)
   const { blackBodyLight } = m.black_body
-  const { heatColor, shiftLight, shiftTint } = m.shift_light
+  const { heatColor, heldStill, shiftLight, shiftTint } = m.shift_light
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
@@ -1898,6 +1898,19 @@ export function mirrorRows (m) {
         ...[-1, 1].map(doublings => ({ doublings, beam: 48 }))
       ],
       // exp2 and log2 on a card are good to some 2e-7 of the value, so to some 3e-7 of the logarithm
+      tolerance: 0.00001
+    },
+    {
+      name: 'heldStill',
+      law: 'a body\'s motion as the observer at rest beside a hole counts it: its part along the hole\'s radius, beside the hole, 1 / sqrt(well) times as large, the well held at LEAST_CLIMB (the step\'s, and the orbiting stars\' on the main thread)',
+      sides: [
+        glsl('step', 'heldStill', { run: 'vec3 h = heldStill(vec3(ux, uy, uz), vec3(fx, fy, fz), well, vec3(hx, hy, hz));', gives: ['h.x', 'h.y', 'h.z'] }),
+        ts('shift_light.ts', 'heldStill', ({ ux, uy, uz, fx, fy, fz, well, hx, hy, hz }) => [...heldStill(new Float64Array([ux, uy, uz]), fx, fy, fz, well, hx, hy, hz)])
+      ],
+      // A fall, an orbit and a slant, at rest beside a still hole and beside one moving, far out, near a
+      // horizon and inside LEAST_CLIMB, where the well is held
+      inputs: [[-0.3, 0.1, 0.05], [0, 0.6, 0], [0.4, -0.2, 0.3]].flatMap(([ux, uy, uz]) => [1, 0.5, 0.01, 0.0001].flatMap(well =>
+        [[0, 0, 0], [0.1, -0.05, 0.02]].map(([hx, hy, hz]) => ({ ux, uy, uz, fx: 3, fy: -1, fz: 0.5, well, hx, hy, hz })))),
       tolerance: 0.00001
     },
     {

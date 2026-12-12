@@ -107,7 +107,11 @@ Front, 223 to 418; the photons, 2 048 on a trail of 2 radii, 100 to 147, and 4 0
 The lines' two images, an end's stretch off its own solve (F23, 11.12.2026, against master `e7d2349e`, two runs
 each, alternated): the Traced Disc preset's flow as strokes 2 648 and 2 659 (master 2 761 and 2 737), 0.96 of it
 (at Ray Image 0, one draw, 1 560 twice, F19); 128 stars' traces, Trail 10, 554 and 537 (579 and 542), within
-master's spread.
+master's spread. Shifted (F20, 12.12.2026, against master `a91edf8b`, two runs each, alternated): the flow as
+strokes under Disc Heat 0.25, 2 747 and 2 799 (master 2 607 and 2 660), 1.05 of it, and at Disc Doppler and Disc Heat
+0, where nothing is shifted, 2 671 and 2 681 (2 654 and 2 645), 1.009; the stars' traces 13.6 ns a stretch (master
+9.6 and 9.4), with each end's light two half floats a slot in one attribute, where two vec4 of floats took 18.3 and
+17.6, and the same stride left unread 9.3 and 9.2: what costs is a corner reading them, and the shift's own math.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'

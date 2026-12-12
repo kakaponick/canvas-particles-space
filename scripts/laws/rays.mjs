@@ -389,8 +389,8 @@ export default function rays ({ law }, m) {
   const pieceRun = readGlsl(pieceText, { ...CARD, uniforms: imageTable })
   const shaderPiece = (D, from, to, width, other) => {
     const inputs = { ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, least: Math.max(0.8660254 * width, 0.25) }
-    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), ${moved}, ${shape})`
-    const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
+    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), ${moved}, ${shape}, ray)`
+    const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); vec4 ray = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
     const [litA, litB, fromX, fromY, toX, toY, apart, ...maps] = pieceRun(inputs, run,
       ['litA', 'litB', 'ax + movedA.x', 'ay + movedA.y', 'bx + movedA.z', 'by + movedA.w', 'length(movedA - movedB)',
         'shapeA.x', 'shapeA.y', 'shapeA.z', 'shapeA.w', 'shapeB.x', 'shapeB.y', 'shapeB.z', 'shapeB.w'])

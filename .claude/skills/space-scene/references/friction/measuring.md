@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### Two instanced attributes that doubled a line pass hlsl read as a seventh more (2026-12-12)
+- Wanted / got: F20, each end of a star's stretch carrying its light, two vec4 of floats more a stretch; `lab.mjs hlsl`
+  read the orbit program's vertex shader +14% math and +4 temps, and the bench read the orbits' pass 9.5 -> 18 ns a
+  stretch, and as dear with the shift off. A build with the same stride whose shader read neither took 9.3: the cost
+  was the corners reading them. One attribute of four half-float pairs took it to 13.6.
+- Cause: every corner of an instanced quad reads every attribute its shader names; fxc's counts hold no input.
+- Missing: `lab.mjs hlsl` counting a shader's inputs (`dcl_input`, their components) beside its temps, so an added
+  attribute reads as a cost before any bench.
+- Where: `scripts/lab.mjs` (hlsl), `STRETCH_FLOATS` in `src/lib/orbiters.ts` (the habit: a per-instance number a line
+  program adds is packed, as half floats where their grain holds, and benched before it lands), docs/frame_cost.md.
+
 ### A slice of the main thread's work that held the page 100 ms (2026-12-12)
 - Wanted / got: E51, the far end's births laid round a spinning pair a slice a frame (`layStream`); `measure.mjs --born`
   read a task of 100 and 102 ms at Relativity 1, where the pair's metric whirls, and none at 0.

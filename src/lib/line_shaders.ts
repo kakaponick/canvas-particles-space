@@ -8,6 +8,11 @@ import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
+import { SHIFT_GLSL } from './shift_light'
+import { MOTION_LIGHT_GLSL } from './step_light'
+import { DISC_HEAT_GLSL } from './disc_glsl'
+import { discHeatPeak } from './disc_heat'
+import { LAST_ORBIT, LEAST_CLIMB, SHADOW_RADII } from './units'
 
 // The traces' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const ORBIT_ROWS = {
@@ -19,7 +24,15 @@ export const ORBIT_ROWS = {
   turnX: ['to.x', 'to.y', 'to.z', 'focal'],
   // Where it turns the scene's y axis, and the black hole's distance in device pixels (below 0: behind the
   // camera, not drawn)
-  turnY: ['to.x', 'to.y', 'to.z', 'depth']
+  turnY: ['to.x', 'to.y', 'to.z', 'depth'],
+  // A star's light shifted (docs/scene/light.md, "One shift of light"): Particle Doppler, Redshift, Beaming,
+  // and the doublings all light reaches the camera bluer by for its own climb out of the holes' wells
+  light: ['doppler', 'redshift', 'beam', 'climb'],
+  // The colour a star of the palette turns toward as its light comes bluer (the photon ring's Approaching
+  // Side), and Doppler Tint, its turn per doubling
+  toward: ['colour.r', 'colour.g', 'colour.b', 'tint'],
+  // The colour it turns toward as its light comes redder (Receding Side)
+  away: ['colour.r', 'colour.g', 'colour.b']
 } as const satisfies UniformRows
 
 // The lattice's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -88,7 +101,18 @@ export const FLOW_ROWS = {
   // The same along the equator's second direction
   inPlaneV: ['step.x', 'step.y', 'step.z', 'centre'],
   // The same along the way the equator faces, its height off it
-  inPlaneH: ['step.x', 'step.y', 'step.z', 'centre']
+  inPlaneH: ['step.x', 'step.y', 'step.z', 'centre'],
+  // Its light shifted as the traced disc's gas is (docs/scene/light.md, "One shift of light"): device pixels in
+  // the Schwarzschild radius of the hole it turns about (0: not shifted, as on the traced disc's map, which the
+  // composite shifts), Disc Doppler, Disc Tint, and the doublings all light reaches the camera bluer by for its
+  // own climb out of the holes' wells
+  shift: ['unit', 'doppler', 'tint', 'climb'],
+  // Disc Heat, Disc Temperature, what a heat's colour is multiplied by (heatScale of shift_light.ts), Beaming
+  heat: ['share', 'kelvin', 'scale', 'beam'],
+  // The colour its light turns toward as it comes bluer (the photon ring's Approaching Side)
+  toward: ['colour.r', 'colour.g', 'colour.b'],
+  // The colour it turns toward as it comes redder (Receding Side)
+  away: ['colour.r', 'colour.g', 'colour.b']
 } as const satisfies UniformRows
 
 // The packed uniforms a line program takes its side of the holes by (uniform_rows.ts), which sendSides in
@@ -147,14 +171,18 @@ ${BEHIND_GLSL}
   // nearer in that hole's own radii (imagedBy), as a particle's is (stroke in step_stroke.ts). Comes back the
   // share of its light the image is drawn with: 1 the primary's, Ray Image's share the second's, 0 for one
   // not drawn: a piece the rays tear (rayTorn, the second image's from the centre as it is seen there), a
-  // second image where Ray Image draws none.
+  // second image where Ray Image draws none. In "ray" the way the light of this corner's end leaves it along
+  // the image's own ray (xyz, the camera's frame: imageShift's "leaving") and the share of its shift taken
+  // along it (w: Ray Image's share for the primary, the whole for the second, 0 for none solved), as the
+  // field's stroke takes a particle's (rayShift in step_stroke.ts)
   // Every solve is one call in one loop, so the card's compiler writes imageShift out once
   // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, this
   // corner's end by the hole whose image it is with its stretch. The ends are solved with no seed, so two
   // pieces of a line meet at one place
-  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape) {
+  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape, out vec4 ray) {
     moved = vec4(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
+    ray = vec4(0.0);
     float near = rayNear(main, second, image);
     if (near <= 0.0) return other ? 0.0 : 1.0;
     int which = imagedBy(to, away.y, main, second, eye);
@@ -174,7 +202,7 @@ ${BEHIND_GLSL}
       bool mapped = by == which && atLast == last;
       float seed = 0.0;
       float stretch;
-      // The way the light leaves the line, which the line's shift does not read yet (F20)
+      // The way the light leaves the line
       vec3 leaving;
       vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed, mapped, stretch, leaving);
       if (atLast) moved.zw += move;
@@ -182,6 +210,7 @@ ${BEHIND_GLSL}
       if (mapped) {
         ownMove = move;
         ownStretch = stretch;
+        ray.xyz = leaving;
       }
     }
     // A step outward goes along the line from the centre by the image's stretch there; a step across the
@@ -193,6 +222,7 @@ ${BEHIND_GLSL}
     float turned = clamp(reach / max(offset, 0.0001), -most, most);
     vec2 beside = vec2(-outward.y, outward.x);
     shape = vec4(radial * outward.x + turned * beside * beside.x, radial * outward.y + turned * beside * beside.y);
+    ray.w = other ? 1.0 : near;
     if (other) return rayTorn(from + moved.xy - hole.xy, to + moved.zw - hole.xy, hole.z) ? 0.0 : near;
     moved *= near;
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, near);
@@ -254,21 +284,23 @@ ${BEHIND_GLSL}
   // Where a piece is drawn: the share of each end in front of the holes ("front": x the first's, y the
   // last's), and where the holes' rays move it (Ray Image, by "imaged" of it: 0 for what is laid on the
   // sheet, which is drawn on a diagram's surface), its ends' moves and the rays' map beside this corner's
-  // end (pieceImage; "width" the line's, in the layer's pixels), at the image this draw is of (u_second).
+  // end (pieceImage; "width" the line's, in the layer's pixels), at the image this draw is of (u_second),
+  // and the ray this corner's end's light leaves along there (pieceImage's "ray").
   // Comes back the share of its light the piece is drawn with, 0 for one not drawn.
   // The rays stretch a line's width no farther than a twelfth of a turn round its hole's centre, as a piece
   // is drawn no farther round it than a sixth (rayTorn): "least" is its half width over the tangent of that,
   // and what an end nearer the centre sweeps round the ring past it is not drawn
-  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, out vec4 moved, out vec2 front, out vec4 shape) {
+  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, out vec4 moved, out vec2 front, out vec4 shape, out vec4 ray) {
     moved = vec4(0.0);
     front = vec2(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
+    ray = vec4(0.0);
     bool other = u_second > 0.0;
     if (u_side_on <= 0.0) return other ? 0.0 : 1.0;
     vec2 spin = vec2(u_sideShape_spins, u_sideShape_spinTurn);
     float image = u_sideEye_rayImage * imaged;
     float near = rayNear(u_sideMain, u_sideSecond, image);
-    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, moved, shape);
+    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, moved, shape, ray);
     // A second image stands in front of the holes whole, and so does what Ray Image takes whole
     front = vec2(1.0);
     if (!other && near < 1.0) {
@@ -281,20 +313,44 @@ ${BEHIND_GLSL}
   }
 `
 
+// The light of what the lines draw as matter, the orbiting stars and the flows: one shift of light
+// (SHIFT_GLSL) and the step's own laws of a body's shift (MOTION_LIGHT_GLSL of step_light.ts), the text the
+// field's particles are shifted by (docs/scene/light.md, "One shift of light"). The lines are drawn in the
+// screen's numbers, so a share of light kept is sent to the power 1 / SCREEN_GAMMA, as u_seen is
+const LINE_LIGHT_GLSL = `${SHIFT_GLSL}
+  const float LEAST_CLIMB = ${LEAST_CLIMB};
+${MOTION_LIGHT_GLSL}
+  // The doublings the light of a body moving at "motion" (u in light's speed, in the camera's frame: the
+  // picture's x and y and the depth) comes in shifted by: along the straight line its light leaves it toward
+  // the camera, "straight", and with Ray Image along its image's own ray, ray.xyz, by the share ray.w of the
+  // way (pieceImage), as the field's stroke takes a particle's anew for each image (rayShift in step_stroke.ts)
+  float seenMotion (vec3 motion, vec3 straight, vec4 ray) {
+    float shift = motionShift(motion, straight);
+    if (ray.w > 0.0) shift += ray.w * (motionShift(motion, ray.xyz) - shift);
+    return shift;
+  }
+`
+
 // The traces of the orbiting stars (orbiters.ts): every stretch a star has flown is kept as a line and
-// all of them are drawn anew each frame, at the camera's zoom and around the black hole as it is now
+// all of them are drawn anew each frame, at the camera's zoom and around the black hole as it is now.
+// Each end of a stretch carries the light the star left with there (its motion as the observers at rest
+// beside the holes count it and its climb out of their wells, orbiters.ts), shifted at that end along the
+// way its light leaves for the image this draw is of; a stretch's two ends, a sixtieth of a second of the
+// star's flight apart, are shifted each by its own, and the colour and light between them run from the one
+// to the other along it
 export const orbitVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the stretch, y the side
   attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
   attribute vec4 a_to;        // its end, and its brightness then
   attribute vec4 a_color;     // rgb as normalized bytes
+  attribute uvec4 a_light;    // the light the star left with at each end, half floats two to a number (orbiters.ts): its start's motion as the observers at rest beside the holes count it, u in light's speed in the scene's axes, and the doublings of its climb out of the holes' wells at Redshift 1; then its end's
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
 ${declareRows(ORBIT_ROWS)}
   uniform float u_dimmed;     // brightness every trace has lost since the traces began
   uniform vec3 u_turnZ;       // where it turns the scene's z axis
   uniform vec2 u_orbitFrom;   // 3D: the black hole's place from the vanishing point, device pixels
-${SIDE_GLSL}
+${SIDE_GLSL}${LINE_LIGHT_GLSL}
   varying vec2 v_ends;
   varying float v_across;
   varying float v_halfWidth;
@@ -310,6 +366,31 @@ ${SIDE_GLSL}
   // How far a point of an orbit stands from the camera along its line of sight, device pixels
   float awayOf (vec3 point) {
     return u_turnY_depth + u_turnX_to.z * point.x + u_turnY_to.z * point.y + u_turnZ.z * point.z;
+  }
+
+  // A point of an orbit in the camera's frame, the picture's x and y and the depth, device pixels at its focal
+  // length: where seenOrbit's own perspective stands it
+  vec3 cameraOf (vec3 point) {
+    vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ * point.z;
+    return vec3(u_orbitFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
+  }
+
+  // The share of its light, in light, a star sends from one end of a stretch as it reaches the eye, the
+  // doublings of its frequency added to "shifted": "left" the light it left with there (its motion as the
+  // observers at rest beside the holes count it, in the scene's axes, and its climb out of their wells;
+  // orbiters.ts), "place" where it stood, device pixels from the hole. The climb at Redshift (climbedAt) and
+  // the motion's Doppler shift at Particle Doppler along the way its light leaves for this image ("ray",
+  // seenMotion), as the field's particles' (step_space_light.ts)
+  float starLight (vec4 left, vec3 place, vec4 ray, inout float shifted) {
+    float kept = 1.0;
+    if (u_light_redshift > 0.0) kept = climbedAt(left.w, u_light_redshift, u_light_beam, shifted);
+    if (u_light_doppler > 0.0) {
+      vec3 motion = u_turnX_to * left.x + u_turnY_to * left.y + u_turnZ * left.z;
+      float doppler = u_light_doppler * seenMotion(motion, -normalize(cameraOf(place)), ray);
+      kept *= shiftLight(doppler, u_light_beam);
+      shifted += doppler;
+    }
+    return kept;
   }
 
   void main () {
@@ -341,11 +422,22 @@ ${SIDE_GLSL}
     vec4 moved;
     vec2 front;
     vec4 shape;
-    float lit = pieceSide(first, last, vec2(awayOf(from), awayOf(to)), toLast, 1.0, width, moved, front, shape);
+    vec4 ray;
+    float lit = pieceSide(first, last, vec2(awayOf(from), awayOf(to)), toLast, 1.0, width, moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
+    // Its light at this corner's end as it reaches the eye, the camera's own climb with it: the palette's
+    // colour turned by the shift (Doppler Tint), its light by the share kept, sent in the screen's numbers.
+    // Taken as soon as the image's ray is known, so the ray is not held through the corner's map
+    bool atLast = a_position.x > 0.0;
+    float shifted = u_light_climb;
+    uvec2 packed = atLast ? a_light.zw : a_light.xy;
+    vec4 left = vec4(unpackHalf2x16(packed.x), unpackHalf2x16(packed.y));
+    left.w = exp2(2.0 * left.w);
+    float kept = starLight(left, atLast ? to : from, ray, shifted);
+    v_color = vec4(shiftTint(a_color.rgb, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
     v_front = a_position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
@@ -358,7 +450,7 @@ ${SIDE_GLSL}
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
-    v_color = vec4(a_color.rgb, min(lit * brightness * light * u_seen, 1.0));
+    v_color.a = min(v_color.a * light, 1.0);
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
@@ -490,7 +582,9 @@ export const flowVertexShaderSource = MODERN_VERTEX + `
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
-${RIDE_GLSL}${SIDE_GLSL}
+${RIDE_GLSL}${SIDE_GLSL}${LINE_LIGHT_GLSL}
+  const float SHADOW_RADII = ${SHADOW_RADII};
+${DISC_HEAT_GLSL}
   varying vec2 v_ends;
   varying float v_across;
   varying float v_halfWidth;
@@ -519,8 +613,10 @@ ${RIDE_GLSL}${SIDE_GLSL}
   // and it turns at a rate of radius^-q (1.5 is Kepler's), whose sum along that fall is a power of the fall's
   // own steps, ((1 + x)^k - 1) / k with k = 1 - q / p, and a logarithm where k is 0. A thick disc is made of
   // orbits each tipped a little, so the height swings with the turn; it is the thickness's share of the radius
-  // at the first radius and grows past there as the radius to the flare's power
-  vec3 placeAt (float age, float band, float turn, vec2 lift) {
+  // at the first radius and grows past there as the radius to the flare's power. "along" comes back the way
+  // its orbit runs there, the place's rate with its angle: round the hole the way it turns, with the height's
+  // swing of its tipped orbit
+  vec3 placeAt (float age, float band, float turn, vec2 lift, out vec3 along) {
     float fallen = mix(u_path_from, u_path_to, age);
     float x = (u_path_to - u_path_from) * age / u_path_from;
     float k = u_law_ratio;
@@ -533,7 +629,49 @@ ${RIDE_GLSL}${SIDE_GLSL}
     float height = u_shape_height * lift.x * radius;
     if (u_shape_grow != 1.0) height *= pow(share * u_law_first, u_shape_grow - 1.0);
     // The screen's y runs down, so a positive swirl turns anticlockwise to the eye
+    along = (u_path_wound < 0.0 ? -1.0 : 1.0) * vec3(-radius * sin(angle), -radius * cos(angle), height * cos(angle + lift.y));
     return vec3(radius * cos(angle), -radius * sin(angle), height * sin(angle + lift.y));
+  }
+
+  // The share of its light, in light, a flow's matter at "place" (device pixels from its hole, in the flow's
+  // own axes; its orbit running "along") sends as it reaches the eye, the doublings of its frequency added
+  // to "shifted": shifted as the traced disc's gas is (discShift, composite_bodies.ts), by the step's own laws
+  // of a body's shift. It moves on the circular orbit there, inside the last stable one on the plunge from it
+  // (discShift's, Schwarzschild's: L = 2 sqrt(3) M, (dr / dtau)^2 = 2 r (r_ms - r)^3 / (3 r_ms r^4), r in M),
+  // its speed as the observer at rest beside it counts it (heldStill), Doppler shifted along the way its light
+  // leaves for this image ("ray", seenMotion), and climbs out of the hole's well (climbedAt), each at Disc
+  // Doppler, which multiplies the whole of the traced disc's shift.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+  // decision is taken as recommended), 12.12.2026, F20 of docs/physics_plan.md. What it leaves out: round a hole
+  // that spins, Kerr's circular orbit and plunge, the turn of space and its lapse (kerrLapse), which the traced
+  // disc takes (discShift at the equator's spin), and Expansion's well round a still hole. Where it stops
+  // holding: at Spin above 0, most near the inner edge (round 0.9 a prograde disc's last stable orbit stands at
+  // 1.16 r_s where this takes 3), and within some 10 r_s at Spin 0.5; at Spin 0 it is the traced disc's law.
+  // What nature's law would cost: some forty operations a corner and the flow's plane against the spin's
+  // equator, no pass; it waits for F28, which brings the same law to the field's particles
+  float flowLight (vec3 place, vec3 along, vec4 ray, inout float shifted) {
+    float dist = length(place);
+    float r = dist / u_shift_unit;
+    if (r <= 0.0) return 1.0;
+    float well = max(1.0 - 1.0 / r, 0.0);
+    // In M: the radius, the last stable orbit; its speed circling the hole and its fall
+    float m = 2.0 * r;
+    float edge = 2.0 * ${LAST_ORBIT.toFixed(1)};
+    float circling = inversesqrt(max(m - 3.0, 0.000001));
+    float fall = 0.0;
+    if (m < edge) {
+      circling = ${(2 * Math.sqrt(3)).toFixed(8)} / m;
+      float gap = edge - m;
+      fall = -sqrt(max(m * 2.0 / (3.0 * edge) * gap * gap * gap, 0.0)) / (m * m);
+    }
+    vec3 motion = normalize(along) * circling + place / dist * fall;
+    motion = heldStill(motion, place, well, vec3(0.0));
+    vec3 moving = u_turnX_to * motion.x + u_turnY_to * motion.y + u_turnZ_to * motion.z;
+    vec3 turned = u_turnX_to * place.x + u_turnY_to * place.y + u_turnZ_to * place.z;
+    vec3 point = vec3(u_flowFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
+    float doppler = u_shift_doppler * seenMotion(moving, -normalize(point), ray);
+    shifted += doppler;
+    return shiftLight(doppler, u_heat_beam) * climbedAt(well, u_shift_doppler, u_heat_beam, shifted);
   }
 
   // A particle appears over the first share of its life and leaves over the last
@@ -589,8 +727,10 @@ ${RIDE_GLSL}${SIDE_GLSL}
     }
 
     // A stroke that comes near the camera fades out and is gone before it would cross the whole frame
-    vec3 placeOlder = placeAt(older, band, turn, lift);
-    vec3 placeNewer = placeAt(newer, band, turn, lift);
+    vec3 alongOlder;
+    vec3 alongNewer;
+    vec3 placeOlder = placeAt(older, band, turn, lift, alongOlder);
+    vec3 placeNewer = placeAt(newer, band, turn, lift, alongNewer);
     vec3 from = seen(placeOlder);
     vec3 to = seen(placeNewer);
     float nearest = min(from.z, to.z);
@@ -658,7 +798,8 @@ ${RIDE_GLSL}${SIDE_GLSL}
     vec4 moved;
     vec2 front;
     vec4 shape;
-    float lit = pieceSide(start, finish, vec2(awayOlder, awayNewer), toNewer, imaged, width, moved, front, shape);
+    vec4 ray;
+    float lit = pieceSide(start, finish, vec2(awayOlder, awayNewer), toNewer, imaged, width, moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -679,7 +820,32 @@ ${RIDE_GLSL}${SIDE_GLSL}
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
-    v_color = vec4(u_light_colour, min(lightOwn * light * u_seen, 1.0));
+    // Its light at this corner's end as it reaches the eye, shifted as the traced disc's gas is (flowLight),
+    // the camera's own climb with it, in the screen's numbers. Under Disc Heat the gas is a black body at its
+    // share of Disc Temperature, its whole light the fourth power of its heat, seen at its heat times g, as
+    // bright to the eye at the hottest ring, unshifted, as the flow's own colour (heatColor; the traced disc's
+    // in composite_bodies.ts); without, the flow's colour turns toward the ring's two by Disc Tint
+    vec3 colour = u_light_colour;
+    if (u_shift_unit > 0.0) {
+      vec3 place = toNewer > 0.5 ? placeNewer : placeOlder;
+      float shifted = u_shift_climb;
+      // At Disc Doppler 0 nothing is shifted, as the traced disc's light is not (discSeen)
+      float kept = u_shift_doppler > 0.0 ? flowLight(place, toNewer > 0.5 ? alongNewer : alongOlder, ray, shifted) : 1.0;
+      if (u_heat_share > 0.0) {
+        float heat = u_heat_share * discHeat(length(place) / u_shift_unit, SHADOW_RADII, ${LAST_ORBIT.toFixed(1)}, ${discHeatPeak(LAST_ORBIT)});
+        vec3 hot = heatColor(u_heat_kelvin * exp2(heat + shifted)) * (u_heat_scale * exp2(4.0 * heat) * kept * dot(pow(colour, vec3(SCREEN_GAMMA)), LUMA));
+        colour = pow(hot, vec3(1.0 / SCREEN_GAMMA));
+      } else {
+        colour = shiftTint(colour, shifted * u_shift_tint, u_toward_colour, u_away_colour) * pow(kept, 1.0 / SCREEN_GAMMA);
+      }
+      // A colour past the layer's white sends its excess as light
+      float most = max(colour.r, max(colour.g, colour.b));
+      if (most > 1.0) {
+        colour /= most;
+        lightOwn *= most;
+      }
+    }
+    v_color = vec4(colour, min(lightOwn * light * u_seen, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `

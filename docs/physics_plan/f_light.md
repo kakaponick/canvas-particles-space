@@ -43,25 +43,6 @@ yes of 09.12.2026 over the oval in `composite_shader.ts`.
   spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck hole at Wobble
   Size 0.1 shows the Einstein ring wobbling by the table's share.
 
-### F20. The orbiting stars and the flows drawn as strokes take the shift
-
-Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
-
-- **Now.** F1 gave every shifted light one text, `SHIFT_GLSL`, and left out two that are not shifted at all.
-  The orbiting stars (`orbiters.ts`, the orbit program of `line_shaders.ts`) are dimmed by the climb alone,
-  (1 - r_s / r)^(2 Redshift), which is g^4 at Redshift 1 but takes no Beaming, and are never coloured and
-  never Doppler shifted, though a star near the hole moves at half light's speed. The flows drawn as strokes
-  (`flowVertexShaderSource`) are not shifted, where the same flows in the traced disc are (`discShift`).
-- **Law.** A star or a flow's matter moving at beta toward n is seen shifted by g = sqrt(1 - beta^2) /
-  (1 - beta . n), and by the climb; its light g^Beaming, its colour as F1's (the palette's turned by
-  `shiftTint`, a flow's gas under Disc Heat a black body at g T).
-- **Target.** Each stretch of a star carries its g at both ends (its velocity is the main thread's), and the
-  orbit program lights and tints it through `SHIFT_GLSL`; the climb's power is Redshift times Beaming over 2,
-  as the step's `climbedBy`. The flow program takes the circular orbit's g where it draws a piece, as
-  `discShift` does, through the same text.
-- **Done when.** A law: a star's light at the defaults is g^4 of its unshifted light at g = 0.5, 1 and 2, its
-  climb included; a still of a flow drawn as strokes and the same flow traced shows the same bright side.
-
 ### F24. A line that sweeps round a hole's ring is drawn along its arc
 
 Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.2026); `docs/scene/front.md`,
@@ -136,7 +117,9 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
   the turn of space that carries it (`carried / lived`), which near the horizon understates a fall's speed
   as the bare dr / dtau did round a still hole, where it lit a fall from rest 26 times too blue at
   `LEAST_CLIMB` [inferred: not measured round a spin]. The way the light leaves is Ray Image's table, a still
-  hole's, in the measure of the spinning hole's outline.
+  hole's, in the measure of the spinning hole's outline. The orbiting stars take the same (F20, `starLight`: a star's motion as it is kept, its climb by
+  `kerrLapse`), and a flow drawn as strokes round a spinning hole moves and climbs as round a still one (`flowLight`),
+  where the traced disc takes Kerr's circular orbit (`discShift`).
 - **Law.** g = 1 / (-p . u) for a photon of energy 1 at the camera, which with the observer who turns with
   space is alpha / (gamma (1 - v . n)): v the body's speed that observer measures (along the radius
   sqrt(Sigma / Delta) dr / dtau, along theta sqrt(Sigma) dtheta / dtau, round the axis its turn less the
@@ -145,7 +128,8 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
   way the light leaves from Kerr's ray to the camera (the lens's `kerrAim`), for each image.
 - **Done when.** A law: the shift of matter on Kerr's prograde and retrograde circular orbits in the equator
   at spins 0.5 and 0.9, seen edge on, against Kerr's null geodesics followed directly (`kerrSky` in
-  `scripts/laws/direct.mjs`), within 1%; the step's microseconds before and after in `docs/step_cost.md`.
+  `scripts/laws/direct.mjs`), within 1%, and a flow drawn as strokes round spin 0.9 against `discShift`; the step's
+  microseconds before and after in `docs/step_cost.md`.
 
 ### F31. A blast's light reaches a place by a shadow's edge
 

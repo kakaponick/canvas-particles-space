@@ -57,6 +57,29 @@ export function restWell (r: number, cosTheta: number, spin: number, lift: numbe
 export const climbSeen = (well: number, redshift: number) => -0.5 * redshift * Math.log2(Math.max(well, LEAST_CLIMB))
 
 /**
+ * A body's motion (`into`, three numbers: u in light's speed, its part along a hole's radius dr / dtau in
+ * Schwarzschild's r) as the observer at rest beside that hole counts it, the one the climb out of its well is
+ * taken by: the part along the radius from the hole to the body (`fromX`, `fromY`, `fromZ`), counted beside
+ * the hole moving at (`holeX`, `holeY`, `holeZ`), 1 / sqrt(`well`) times as large, the well held at
+ * LEAST_CLIMB. heldStill of step_light.ts, which the step and the flows drawn as strokes run; the orbiting
+ * stars' motion is the main thread's, and the mirror row `heldStill` holds this twin to it.
+ */
+export function heldStill (
+  into: Float64Array, fromX: number, fromY: number, fromZ: number, well: number, holeX: number, holeY: number, holeZ: number
+) {
+  const dist = Math.sqrt(fromX * fromX + fromY * fromY + fromZ * fromZ)
+  if (!(dist > 0)) return into
+  const ox = fromX / dist
+  const oy = fromY / dist
+  const oz = fromZ / dist
+  const along = ((into[0] - holeX) * ox + (into[1] - holeY) * oy + (into[2] - holeZ) * oz) * (1 / Math.sqrt(Math.max(well, LEAST_CLIMB)) - 1)
+  into[0] += ox * along
+  into[1] += oy * along
+  into[2] += oz * along
+  return into
+}
+
+/**
  * The light of a black body at `kelvin` seen shifted by `doublings` (log2 g), into `into`: a black body at
  * g kelvin, and the power of g past nature's 4 that `beam` adds.
  */

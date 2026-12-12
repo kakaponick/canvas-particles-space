@@ -52,7 +52,7 @@ import {
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
-import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_SECONDS } from './orbiters'
+import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_LIGHT, STRETCH_SECONDS } from './orbiters'
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
@@ -73,7 +73,7 @@ import {
   sheetHere
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
-import { CRITICAL_IMPACT } from './units'
+import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { compositeGrain } from './composite_film'
 import { SCREEN_GAMMA, shiftLight } from './shift_light'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
@@ -86,6 +86,8 @@ import { traceFieldRing, type FieldRingSettings } from './field_ring'
 
 const STRETCH_STRIDE = STRETCH_FLOATS * 4
 const INSTANCED_ATTRIBUTES = [ATTRIBUTE_LOCATIONS.segment, ATTRIBUTE_LOCATIONS.style, ATTRIBUTE_LOCATIONS.color]
+// An orbit's trace reads those and the light each of its ends left with (pointTraces)
+const TRACE_ATTRIBUTES = [...INSTANCED_ATTRIBUTES, ATTRIBUTE_LOCATIONS.secondLight]
 
 // The most times the bloom halves the frame. Each level holds a quarter of the pixels of the one above it,
 // so the levels past the second cost the frame almost nothing; eight is where the smallest is a few pixels
@@ -982,7 +984,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
       ...position,
       a_from: ATTRIBUTE_LOCATIONS.segment,
       a_to: ATTRIBUTE_LOCATIONS.style,
-      a_color: ATTRIBUTE_LOCATIONS.color
+      a_color: ATTRIBUTE_LOCATIONS.color,
+      a_light: ATTRIBUTE_LOCATIONS.secondLight
     }),
     composite: startProgram(gl, compositeVertexShaderSource, compositeFragmentShaderSource, position),
     grid: startProgram(gl, gridVertexShaderSource, gridFragmentShaderSource, {
@@ -1439,11 +1442,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A stroke is read one record an instance: the field's from the buffer its step wrote (field_feedback.ts),
   // an orbit's trace from the ring of rows. Points the three attributes at the trace `offset` bytes into
   // the trace buffer, which must be bound: its start in the scene and the dimming, its end and brightness,
-  // its colour
+  // its colour, and the light each end left with, as half floats, in the place of a stroke's second light
   function pointTraces (offset: number) {
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, STRETCH_STRIDE, offset)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, STRETCH_STRIDE, offset + 16)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, STRETCH_STRIDE, offset + 32)
+    gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.secondLight, 4, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + STRETCH_LIGHT * 4)
   }
   for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 1)
   gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 1)
@@ -1818,11 +1822,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // Stamps `count` segments into the bound target, keeping the brighter of a segment and what is already
   // there, so stamps do not add up
   function stampSegments (count: number) {
-    for (const location of INSTANCED_ATTRIBUTES) gl.enableVertexAttribArray(location)
+    for (const location of TRACE_ATTRIBUTES) gl.enableVertexAttribArray(location)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT, count)
     gl.blendEquation(gl.FUNC_ADD)
-    for (const location of INSTANCED_ATTRIBUTES) gl.disableVertexAttribArray(location)
+    for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
 
   // Stamps the field's strokes into the bound target, each adding the light its particle gave off over the
@@ -2013,6 +2017,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, orbitUniforms.turnZ, turn[6], turn[7], turn[8])
     // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
     setUniform2f(gl, orbitUniforms.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
+    // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
+    // Redshift, its colour turned toward the ring's two by Doppler Tint (docs/scene/light.md)
+    const step = frame.step
+    put4(gl, orbitUniforms.light, 'doppler', step.doppler, 'redshift', step.redshift, 'beam', step.beam, 'climb', step.cameraClimb)
+    put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.shiftTint)
+    put3(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
 
     // The kept rows lie in one run of the ring, or in two when they pass its end
     const newest = (oldestRow + rowCount - 1) % TRACE_ROWS
@@ -2117,6 +2127,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.side, 'on', 0, 'depth', 0, 'reach', 0, 'letGo', 0)
       // The map holds the flows' own light: the composite shifts the disc by the camera's climb as it reads it (discSeen)
       setUniform1f(gl, u.seen, 1)
+      put4(gl, u.shift, 'unit', 0, 'doppler', 0, 'tint', 0, 'climb', 0)
     } else {
       setUniform2f(gl, u.resolution, width, height)
       put4(gl, u.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
@@ -2125,6 +2136,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // that lies on it
     const step = frame.step
     const images = onMap ? 1 : imagesDrawn(step, front)
+    // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
+    if (!onMap) {
+      put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.beam)
+      put3(gl, u.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b)
+      put3(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
+    }
     setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {
@@ -2158,6 +2175,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         const share = flow.depth > 0 ? 1 / flow.depth : 0
         sendSides(u, front, step, share)
         setUniform2f(gl, u.flowFrom, (flow.x - frame.vanishX) * ratio, (flow.y - frame.vanishY) * ratio)
+        put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
       }
       if (riding) {
         // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;

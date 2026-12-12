@@ -9,8 +9,12 @@
 import { DISC_HEAT_GLSL } from './disc_glsl'
 import { SHIFT_GLSL } from './shift_light'
 
-export const LIGHT_GLSL = `${SHIFT_GLSL}
-
+// The laws of a body's shift that read no knob of the step: its motion as the observer at rest beside it
+// counts it, the Doppler factor of that motion along the way its light leaves, and the climb out of a well
+// at a Redshift and a Beaming handed in. The step joins them (LIGHT_GLSL), and so do the programs of the
+// orbiting stars and the flows drawn as strokes (LINE_LIGHT_GLSL of line_shaders.ts), after SHIFT_GLSL and
+// LEAST_CLIMB
+export const MOTION_LIGHT_GLSL = `
   // A particle's motion as the observer at rest at its place measures it, the one by whose clock the climb
   // out of a hole's well is taken (climbed): "motion" is the speed its own clock counts, u in light's speed,
   // its part along a hole's radius dr / dtau in Schwarzschild's r. That observer's rule along the radius is
@@ -51,12 +55,20 @@ export const LIGHT_GLSL = `${SHIFT_GLSL}
   // the stroke's shift, "shifted", held at LEAST_CLIMB, the least a horizon leaves untaken, and it keeps
   // shiftLight of them, the climb squared at Redshift 1 and Beaming 4, so what nears a horizon reddens as it
   // fades. Its light is the climb to the power Redshift times Beaming over 2, taken whole where that is 2,
-  // with no power taken
-  float climbedBy (float climb, inout float shifted) {
-    shifted += s_redshift * 0.5 * log2(max(climb, LEAST_CLIMB));
-    float power = 0.5 * s_redshift * s_beam;
+  // with no power taken. "redshift" and "beam" are the knobs the caller's light is shifted by
+  float climbedAt (float climb, float redshift, float beam, inout float shifted) {
+    shifted += redshift * 0.5 * log2(max(climb, LEAST_CLIMB));
+    float power = 0.5 * redshift * beam;
     if (power == 2.0) return climb * climb;
-    return climb > 0.0 ? shiftLight(s_redshift * 0.5 * log2(climb), s_beam) : 0.0;
+    return climb > 0.0 ? shiftLight(redshift * 0.5 * log2(climb), beam) : 0.0;
+  }
+`
+
+export const LIGHT_GLSL = `${SHIFT_GLSL}
+${MOTION_LIGHT_GLSL}
+  // The climb of a particle of the step (climbedAt), at Redshift and Beaming
+  float climbedBy (float climb, inout float shifted) {
+    return climbedAt(climb, s_redshift, s_beam, shifted);
   }
 
   // The climb out of the well of a hole that does not spin, for a particle at "dist" from a hole whose shadow

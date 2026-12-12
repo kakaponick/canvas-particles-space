@@ -7,7 +7,7 @@
 // field's step both run: Novikov and Thorne's disc, its closed form held against Page and Thorne's integral,
 // and the text cut out of each shader and run in Node against disc_heat.ts.
 import { cutFunction } from '../mirrors/cut.mjs'
-import { readGlsl } from '../mirrors/glsl_run.mjs'
+import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { frameOf } from './stand_in.mjs'
 
 // Planck's second radiation constant, hc / k, in metre kelvins
@@ -140,6 +140,84 @@ export default function heat ({ law }, m) {
       }
     }
     t.within('the luminance of gas at the hottest ring, unshifted', lightLuma(heatColor(hottest, scratch)) * scale, 1, 1e-12)
+  })
+
+  // F20: the orbiting stars and the flows drawn as strokes are shifted by the step's own text (starLight and
+  // flowLight of line_shaders.ts, which join MOTION_LIGHT_GLSL of step_light.ts), cut out of their programs. A
+  // star's end carries its motion and climb (orbiters.ts); the camera looks down +z at a hole 1 000 device
+  // pixels off, a star at the hole's place, its light leaving along -z, so a motion u toward the camera is
+  // g = gamma + u
+  law('The orbiting stars and the flows drawn as strokes take the shift: at the defaults a star\'s light is g^4 of its unshifted light at g = 0.5, 1 and 2, its climb included, and a flow\'s g is the traced disc\'s (discShift) round a hole that does not spin, on its circular orbits and its plunge, either way round', t => {
+    const frame = frameOf(m, {})
+    t.is('Particle Doppler the stars are handed, nature\'s', frame.step.doppler, 1)
+    t.is('Disc Doppler the flows are handed, nature\'s', frame.composite.discDoppler, 1)
+    const camera = { u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1], u_orbitFrom: [0, 0] }
+    const star = readGlsl(cutFunction(m.webgl_shaders.orbitVertexShaderSource, 'starLight').text, CARD)
+    const light = [frame.step.doppler, frame.step.redshift, frame.step.beam, 0]
+    for (const g of [0.5, 1, 2]) {
+      // By its motion alone, far from the hole, and with a climb of g = 0.8 out of its well
+      for (const climbG of [1, 0.8]) {
+        const own = g / climbG
+        const u = 0.5 * (own - 1 / own)
+        const [kept, shifted] = star({ u, well: climbG * climbG },
+          'float shifted = 0.0; float kept = starLight(vec4(0.0, 0.0, -u, well), vec3(0.0), vec4(0.0), shifted);', ['kept', 'shifted'],
+          { ...camera, u_light: light })
+        t.within(`a star at g = ${g}, its climb's g ${climbG}: its light over g^4`, kept / g ** 4, 1, 1e-5)
+        t.near(`its doublings`, shifted, Math.log2(g), 1e-5)
+      }
+    }
+    // What the main thread hands the orbit program (orbiters.ts): a star on the circle of 6 r_s round a hole
+    // that does not spin, its row's light read back from its half floats as the program unpacks them, is its
+    // speed round the hole as the observer at rest beside it counts it, 1 / sqrt(r / r_s - 1.5) in light's for
+    // GM = 0.5, and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's 2^-11
+    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FLOATS, STRETCH_LIGHT } = m.orbiters
+    const orbiters = createOrbiters(m.random.createRandom(1))
+    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+    const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, 0, 0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1,
+      1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
+    fly(0)
+    orbiters.x[0] = 6
+    orbiters.y[0] = orbiters.z[0] = orbiters.vx[0] = orbiters.vz[0] = 0
+    // Schwarzschild's circle of 6 r_s by its own clock: u_phi = L / r = 1 / sqrt(r / r_s - 1.5), r in r_s, GM = 0.5
+    orbiters.vy[0] = 1 / Math.sqrt(2 * (6 - 1.5))
+    fly(0.01)
+    const unpack = slot => {
+      const bits = orbiters.rowColors[slot]
+      const half = h => { const e = (h >> 10) & 31; const f = h & 1023; return (h & 0x8000 ? -1 : 1) * (e === 0 ? f * 2 ** -24 : (1 + f / 1024) * 2 ** (e - 15)) }
+      return [half(bits & 0xffff), half(bits >>> 16)]
+    }
+    t.is('a stretch\'s numbers', STRETCH_FLOATS, STRETCH_LIGHT + 4)
+    const [ux, uy] = unpack(STRETCH_LIGHT + 2)
+    const [uz, climbed] = unpack(STRETCH_LIGHT + 3)
+    const r = Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0])
+    t.within('the star\'s speed its row hands over, over the circle\'s', Math.hypot(ux, uy, uz) / (1 / Math.sqrt(2 * (r - 1.5))), 1, 1e-3)
+    t.within('its climb\'s doublings, over 0.5 log2(1 - r_s / r)', climbed / (0.5 * Math.log2(1 - 1 / r)), 1, 1e-3)
+    // A flow in the camera's plane round a hole 1 000 device pixels ahead, 100 device pixels to a Schwarzschild
+    // radius, the hole 300 device pixels below the vanishing point: at a point on the hole's right its light leaves
+    // toward the camera, along -z, a little left and up;
+    // its orbit runs along +y or -y (Swirl's sign). The traced disc's g for that photon is discShift with its
+    // angular momentum about the orbit's axis ell = r n_phi / sqrt(1 - 2 / r) and p_r = n_r / (1 - 2 / r), in M
+    const flowText = m.webgl_shaders.flowVertexShaderSource
+    const flow = readGlsl(cutFunction(flowText, 'flowLight').text, CARD)
+    const discText = m.webgl_shaders.compositeDiscFragmentShaderSource
+    const disc = readGlsl(cutFunction(discText, 'discShift').text)
+    const unit = 100
+    for (const sense of [1, -1]) {
+      for (const rs of [1.6, 2.5, 3.5, 6, 20]) {
+        const x = rs * unit
+        const [kept, shifted] = flow({ x, sense },
+          'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, 0.0), vec3(0.0, sense, 0.0), vec4(0.0), shifted);', ['kept', 'shifted'], {
+            u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1, 1], u_flowFrom: [0, 300],
+            u_shift: [unit, frame.composite.discDoppler, 0, 0], u_heat: [0, 0, 0, frame.composite.beam]
+          })
+        const r = 2 * rs
+        const toEye = [-x, -300, -1000].map(c => c / Math.hypot(x, 300, 1000))
+        const nPhi = toEye[1] * sense
+        const lawG = disc({ r, ell: r * nPhi / Math.sqrt(1 - 2 / r), pr: toEye[0] / (1 - 2 / r) }, '', ['discShift(r, ell, pr, 0.0, sqrt(6.0))'])[0]
+        t.within(`a flow's g at ${rs} r_s, Swirl ${sense > 0 ? 'positive' : 'negative'}, over the traced disc's`, 2 ** shifted / lawG, 1, 2e-5)
+        t.within(`its light over g^4`, kept / lawG ** 4, 1, 1e-4)
+      }
+    }
   })
 
   // Novikov and Thorne's disc (disc_heat.ts): Page and Thorne's flux in closed form (their eq. 15n) against the

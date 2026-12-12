@@ -37,12 +37,40 @@ import { depositRingEnergy, type RingEnergy } from './ring_energy'
 import { samplePaletteColor, type PaletteSampler } from './particle_simulation'
 import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMotion } from './kerr_orbit'
 import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
+import { heldStill } from './shift_light'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
 import { LOSS_REACH, STAR_TABLE, massLost, massReach, tidalRadius } from './tidal_debris'
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
 } from './pair_metric'
+
+// A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
+const shownMotion = new Float64Array(3)
+
+// A number as a half float's bits, rounded to the nearest (IEEE 754 binary16: infinities kept, past its most
+// infinite, under its least subnormal 0), through a float's bits
+const halfFloat = new Float32Array(1)
+const halfFloatBits = new Uint32Array(halfFloat.buffer)
+function halfOf (value: number) {
+  halfFloat[0] = value
+  const bits = halfFloatBits[0]
+  const sign = (bits >>> 16) & 0x8000
+  const exponent = ((bits >>> 23) & 0xff) - 112
+  const mantissa = bits & 0x7fffff
+  if (exponent === 143) return sign | 0x7c00 | (mantissa ? 0x200 : 0)
+  if (exponent >= 31) return sign | 0x7c00
+  if (exponent <= 0) {
+    if (exponent < -10) return sign
+    const whole = mantissa | 0x800000
+    const shift = 14 - exponent
+    return sign | ((whole >>> shift) + ((whole >>> (shift - 1)) & 1))
+  }
+  return (sign | (exponent << 10) | (mantissa >>> 13)) + ((mantissa >>> 12) & 1)
+}
+
+// Two numbers as half floats in one slot, the first in its low bits (GLSL's unpackHalf2x16)
+const halves = (low: number, high: number) => (halfOf(low) | (halfOf(high) << 16)) >>> 0
 
 // The most stars (the top of the Orbiting Stars' Count): the main thread integrates each every frame
 export const MAX_ORBITERS = 128
@@ -51,8 +79,14 @@ export const MAX_ORBITERS = 128
 // to hold them only as far as the trail and the count ask
 export const LONGEST_TRACE = 120
 // A stretch: its start and how far the traces had dimmed when it was last flown, its end and its
-// brightness, its colour as four bytes
-export const STRETCH_FLOATS = 9
+// brightness, its colour as four bytes, then the light each end left with (STRETCH_LIGHT): the star's motion
+// there as the observer at rest beside it counts it and the doublings of its climb out of the holes' wells at
+// Redshift 1, four half floats each, two to a slot. Half floats, as frame time holds them: two more vec4 a
+// stretch, read by every corner, took the orbits' pass from 9.3 to 18 ns a stretch on the RTX 3070 (128 stars,
+// Trail 10, F20); a half float keeps a speed and a climb's doublings to 2^-11 of themselves, g to 0.05%
+export const STRETCH_FLOATS = 13
+// Where in a stretch the light of its start begins; its end's follows
+export const STRETCH_LIGHT = 9
 // A trace never loses its brightness faster than over this many seconds, so a trail of 0 still shows the star
 const SHORTEST_TRACE = 0.05
 // Seconds a stretch is flown before the next one begins, whatever the frame rate, so the longest trace
@@ -179,6 +213,10 @@ export interface Orbiters {
   fromX: Float64Array
   fromY: Float64Array
   fromZ: Float64Array
+  // The light each star left with where it was drawn last, and where its stretch began: its motion as the
+  // observer at rest beside it counts it, three numbers, and the climb out of the holes' wells (STRETCH_LIGHT)
+  drawnLight: Float64Array
+  fromLight: Float64Array
   // The stretches the stars are flying, one record each, and the same bytes for their colours
   row: Float32Array
   rowColors: Uint32Array
@@ -250,6 +288,8 @@ export function createOrbiters (random: Random): Orbiters {
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
+    drawnLight: new Float64Array(4 * MAX_ORBITERS),
+    fromLight: new Float64Array(4 * MAX_ORBITERS),
     row,
     rowColors: new Uint32Array(row.buffer),
     rowNew: true,
@@ -1461,8 +1501,7 @@ export function clearOrbiters (orbiters: Orbiters) {
  * taken at, in Schwarzschild radii, the main hole's surface of no return (noReturn in units.ts; 0 takes none);
  * `mass` is the mass of what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the
  * unit of length stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
- * star moves by (0 its own, 1 the far one); `redshift` is the power of the light a star keeps climbing out
- * of the well. `second` is the second hole (StarSecond). In a growing space round a main hole that does not
+ * star moves by (0 its own, 1 the far one). `second` is the second hole (StarSecond). In a growing space round a main hole that does not
  * spin, `lift` is its well's (turnaroundLift in units.ts) and `push` is (H r_s / c)^2, the stars kept in its
  * static frame and pushed out by H^2 r. Returns the number of stars.
  */
@@ -1488,7 +1527,6 @@ export function stepOrbiters (
   tuning: OrbitTuning,
   turn: ArrayLike<number>,
   farClock: number,
-  redshift: number,
   second: StarSecond,
   lift = 0,
   push = 0
@@ -1539,7 +1577,7 @@ export function stepOrbiters (
   orbiters.dimmed += dt / Math.max(trail, SHORTEST_TRACE)
   const dimmed = orbiters.dimmed
 
-  const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, age, color, row, rowColors } = orbiters
+  const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, drawnLight, fromLight, age, color, row, rowColors } = orbiters
   const radius = shadowRadius / SHADOW_RADII
   const taken = capture
   const elapsed = dt * speed * lightSpeed / radius
@@ -1689,7 +1727,6 @@ export function stepOrbiters (
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
   // own time
   const paced = farClock > 0 || split
-  const light = 2 * redshift
 
   for (let i = 0; i < count; i++) {
     // Each hole's tides reach the star where its r_t lies, R (M_hole / M_star)^(1/3) of what a pass has left of
@@ -2112,23 +2149,50 @@ export function stepOrbiters (
     row[o + 4] = px
     row[o + 5] = py
     row[o + 6] = pz
-    // Its light climbs out of each hole's well: (1 - rs / r)^2 of it by Redshift 1, none from inside the
-    // Schwarzschild radius, in a growing space the hole's well (holeWell) squared, and round a spinning hole the
-    // square of the rate of a clock that does not turn against space there (kerrLapse), which its angle from the
-    // axis changes too
-    let left = 1
-    if (light > 0) {
-      if (spun) left = Math.pow(kerrLapse(climb / mass, (px * ax + py * ay + pz * az) / climb, spin), light)
-      else if (bodyLift[0] > 0) left = Math.pow(holeWell(climb / mass, bodyLift[0]), light)
-      else left = climb > mass ? Math.pow(1 - mass / climb, light) : 0
-      if (secondSpun) {
-        left *= Math.pow(kerrLapse(secondClimb / secondRadius, (secondX * bodyLaw[1][3] + secondY * bodyLaw[1][4] + secondZ * bodyLaw[1][5]) / secondClimb, secondSpin), light)
-      } else if (paired) {
-        left *= secondClimb > secondRadius ? Math.pow(1 - secondRadius / secondClimb, light) : 0
-      }
-    }
-    row[o + 7] = opacity * left * (age[i] < fadeIn ? age[i] / fadeIn : 1)
+    row[o + 7] = opacity * (age[i] < fadeIn ? age[i] / fadeIn : 1)
     rowColors[o + 8] = color[i]
+    // The light it leaves with, which the orbit program shifts (docs/scene/light.md, "One shift of light"): the
+    // climb out of each hole's well, 1 - rs / r, in a growing space the hole's well (holeWell), and round a
+    // spinning hole the square of the rate of a clock that does not turn against space there (kerrLapse), which
+    // its angle from the axis changes too; and its motion as the picture shows it (backwards where the stars'
+    // time runs so), the main hole's own about the pair's centre added (Galileo's sum, as the step adds a hole's),
+    // as the observer at rest beside each hole that does not spin counts it (heldStill, the step's order: the
+    // main hole, then the second). Round a spinning hole the observer turns with space and the motion is taken
+    // as it is kept, as the step takes a particle's (F28 of docs/physics_plan.md). The two wells go as their
+    // product, whose doublings are the sum the step adds wherever it is past LEAST_CLIMB
+    const mainWell = spun
+      ? kerrLapse(climb / mass, (px * ax + py * ay + pz * az) / climb, spin)
+      : bodyLift[0] > 0 ? holeWell(climb / mass, bodyLift[0]) : Math.max(1 - mass / climb, 0)
+    const secondWell = !paired
+      ? 1
+      : secondSpun
+        ? kerrLapse(secondClimb / secondRadius, (secondX * bodyLaw[1][3] + secondY * bodyLaw[1][4] + secondZ * bodyLaw[1][5]) / secondClimb, secondSpin)
+        : Math.max(1 - secondRadius / secondClimb, 0)
+    // The second hole's motion beside the main one as the picture shows it, and the main hole's own, its share
+    const shownX = way * bodySpeed[3]
+    const shownY = way * bodySpeed[4]
+    const shownZ = way * bodySpeed[5]
+    const mainShare = pairTurn[SECOND_SHARE]
+    shownMotion[0] = way * vx[i] - mainShare * shownX
+    shownMotion[1] = way * vy[i] - mainShare * shownY
+    shownMotion[2] = way * vz[i] - mainShare * shownZ
+    if (!spun) heldStill(shownMotion, px, py, pz, mainWell, -mainShare * shownX, -mainShare * shownY, -mainShare * shownZ)
+    if (paired && !secondSpun) {
+      const secondShare = 1 - mainShare
+      heldStill(shownMotion, secondX, secondY, secondZ, secondWell, secondShare * shownX, secondShare * shownY, secondShare * shownZ)
+    }
+    const lit = 4 * i
+    if (fresh || !drawn) {
+      for (let k = 0; k < 4; k++) fromLight[lit + k] = drawn ? drawnLight[lit + k] : k < 3 ? shownMotion[k] : 0.5 * Math.log2(mainWell * secondWell)
+    }
+    drawnLight[lit] = shownMotion[0]
+    drawnLight[lit + 1] = shownMotion[1]
+    drawnLight[lit + 2] = shownMotion[2]
+    drawnLight[lit + 3] = 0.5 * Math.log2(mainWell * secondWell)
+    rowColors[o + STRETCH_LIGHT] = halves(fromLight[lit], fromLight[lit + 1])
+    rowColors[o + STRETCH_LIGHT + 1] = halves(fromLight[lit + 2], fromLight[lit + 3])
+    rowColors[o + STRETCH_LIGHT + 2] = halves(drawnLight[lit], drawnLight[lit + 1])
+    rowColors[o + STRETCH_LIGHT + 3] = halves(drawnLight[lit + 2], drawnLight[lit + 3])
   }
 
   return count
