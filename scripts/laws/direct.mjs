@@ -155,17 +155,18 @@ function stepKerr (y, h, a, lambda, c2, c3, c4) {
 }
 
 /**
- * The direction on the sky the light of a pixel came from, for a camera that does not turn with the hole
- * (a ZAMO) at 1 / `u` Schwarzschild radii, `incl` radians from the spin's axis, looking at the hole. The pixel
+ * The direction on the sky the light of a pixel came from, for a camera at rest (u along d/dt, the static
+ * observer) at 1 / `u` Schwarzschild radii, `incl` radians from the spin's axis, looking at the hole. The pixel
  * is `psi` from the camera's forward, `chi` round it from the camera's right (the way the hole turns) toward
  * its up (the north pole). Returns the direction's parts along right, up and forward, or null for a ray that
- * came out of the hole.
+ * came out of the hole, or for a camera inside the ergosphere, where nothing stays at rest.
  *
- * The photon reaches the camera flying against the pixel's direction. In the camera's frame its momentum is
- * E (cos psi, sin psi sin chi, -sin psi cos chi) along e_r, e_theta and e_phi, with E = (1 - omega lambda) /
- * alpha; the frame's legs are sqrt(Delta / Sigma) d_r, d_theta / sqrt(Sigma) and d_phi / w, w = sqrt(A / Sigma)
- * sin(theta), its lapse alpha = sqrt(Sigma Delta / A) and its turn omega = 2 a r / A. The path is then followed
- * back in Mino time until u runs out.
+ * The photon reaches the camera flying against the pixel's direction: in the camera's frame its four-momentum
+ * is e_0 + cos psi e_r + sin psi sin chi e_theta - sin psi cos chi e_phi, of unit energy there. The frame is
+ * built from the metric's own components: e_0 = d_t / sqrt(-g_tt), e_r = d_r / sqrt(g_rr), e_theta =
+ * d_theta / sqrt(g_thth), and e_phi the part of d_phi square to e_0, (d_phi - g_tphi / g_tt d_t) over its
+ * length. The momentum is lowered by the metric, lambda = p_phi / -p_t, and the path is then followed back in
+ * Mino time until u runs out.
  */
 export function kerrSky (psi, chi, spin, incl, u) {
   const a = spin
@@ -174,15 +175,25 @@ export function kerrSky (psi, chi, spin, incl, u) {
   const ci = Math.cos(incl)
   const sigma = r * r + a * a * ci * ci
   const delta = r * r - 2 * r + a * a
-  const big = (r * r + a * a) ** 2 - a * a * delta * si * si
-  const omega = 2 * a * r / big
-  const alpha = Math.sqrt(sigma * delta / big)
-  const width = Math.sqrt(big / sigma) * si
-  const side = -width * Math.sin(psi) * Math.cos(chi) / alpha
-  const lambda = side / (1 + omega * side)
-  const energy = (1 - omega * lambda) / alpha
-  const polar = Math.sqrt(sigma) * energy * Math.sin(psi) * Math.sin(chi)
-  const radial = Math.sqrt(sigma / delta) * energy * Math.cos(psi)
+  // Boyer-Lindquist's metric at the camera
+  const gtt = -(1 - 2 * r / sigma)
+  const gtp = -2 * a * r * si * si / sigma
+  const gpp = ((r * r + a * a) ** 2 - a * a * delta * si * si) * si * si / sigma
+  const grr = sigma / delta
+  const gthth = sigma
+  if (gtt >= 0) return null
+  // The four-momentum's contravariant parts (t, r, theta, phi)
+  const across = Math.sqrt(gpp - gtp * gtp / gtt)
+  const pAlong = -Math.sin(psi) * Math.cos(chi)
+  const kt = 1 / Math.sqrt(-gtt) - pAlong * gtp / (gtt * across)
+  const kr = Math.cos(psi) / Math.sqrt(grr)
+  const kth = Math.sin(psi) * Math.sin(chi) / Math.sqrt(gthth)
+  const kphi = pAlong / across
+  // Lowered, and taken per unit of energy at infinity
+  const energy = -(gtt * kt + gtp * kphi)
+  const lambda = (gtp * kt + gpp * kphi) / energy
+  const polar = gthth * kth / energy
+  const radial = grr * kr / energy
   const eta = polar * polar + ci * ci * (lambda * lambda / (si * si) - a * a)
   const c2 = a * a - lambda * lambda - eta
   const c3 = 2 * (eta + (lambda - a) * (lambda - a))

@@ -219,24 +219,6 @@ Sources: E36 (11.12.2026, `blast_echo_moving.ts`: `movingLeg` and the sheet tabl
   lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` holds and
   joins the turning pairs' row; the sheet table's time against master is in the commit.
 
-### F33. Round a spinning hole the lens's camera stands at rest, as the scene's does
-
-Sources: F29 (12.12.2026); `kerr_trace.ts`'s header ("The camera is a locally non-rotating observer").
-
-- **Now.** The scene's camera stands at rest, and F29 shifts all it sees by a clock at rest's -g_tt
-  (`restWell` in `shift_light.ts`), one number whichever way the light comes. The lens round a spinning hole
-  (`kerr_trace.ts`, and what reads its rays: the shadow's outline, the traced disc round a spin, the echo's
-  Kerr ray) takes its camera as a ZAMO, which moves round the axis at omega varpi / alpha against the camera at
-  rest: 5.5e-4 of light's speed 28.9 r_s off in the equator of spin 0.9, 0.060 at 3 r_s. Its sky is
-  aberrated by that motion against the camera at rest's.
-- **Law.** One camera, the one at rest the scene places (u along d/dt), whose sky the lens draws and whose
-  shift F29 takes.
-- **Target.** The lens's ray taken in the static observer's frame at the camera (a boost of the ZAMO's by
-  -omega varpi / alpha along phi), and what reads its rays with it.
-- **Done when.** A law: round spin 0.9, from cameras 3 and 29 r_s off in the equator, a ray's direction at the
-  camera against Kerr's null geodesics followed directly in the static observer's frame (`kerrSky` in
-  `scripts/laws/direct.mjs`), within 1e-4 rad.
-
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 
 Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metric.ts` (`pairMetric`).

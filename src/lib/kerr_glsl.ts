@@ -149,16 +149,12 @@ export const KERR_GLSL = `
     float rr = 2.0 / u;
     float sigma = rr * rr + a2 * ci * ci;
     float delta = rr * rr - 2.0 * rr + a2;
-    float big = (rr * rr + a2) * (rr * rr + a2) - a2 * delta * si * si;
-    float omega = 2.0 * a * rr / big;
-    float side = -psi.x * chi.y * big / (sigma * sqrt(delta));
-    float ell = side / (1.0 + omega * si * side);
+    float rest = sigma - 2.0 * rr;
+    float ell = -(psi.x * chi.y * sqrt(delta) * sigma + 2.0 * a * rr * si) / rest;
     if (abs(ell) < 1e-6) ell = ell < 0.0 ? -1e-6 : 1e-6;
-    float lambda = si * ell;
-    float boost = 1.0 - omega * lambda;
-    float polar = boost * sqrt(big / delta) * psi.x * chi.x;
-    radial = boost * boost * big * psi.y * psi.y;
-    return vec4(lambda, polar * polar + ci * ci * (ell * ell - a2), ell, polar);
+    float polar = sigma * psi.x * chi.x / sqrt(rest);
+    radial = sigma * sigma * delta * psi.y * psi.y / rest;
+    return vec4(si * ell, polar * polar + ci * ci * (ell * ell - a2), ell, polar);
   }
 
   // kerrRayFrom of kerr_trace.ts: psi and chi as (sine, cosine), hole = (spin, cos(incl), sin(incl), u)

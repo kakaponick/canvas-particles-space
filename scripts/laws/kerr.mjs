@@ -56,6 +56,35 @@ export default function kerr ({ law }, m) {
     }
   })
 
+  law('Round a spinning hole the lens\'s camera stands at rest, as the scene\'s does', t => {
+    // F33: the camera at rest in the equator of spin 0.9, 3 and 29 r_s off, where a camera that turned with space
+    // (a ZAMO) would move round the axis at 0.060 and 5.5e-4 of light's speed against it and see its sky
+    // aberrated by as much. kerrSky builds the static observer's frame from the metric's own components; the
+    // engine has it in closed form (kerrAim). Rays from just outside the shadow's edge on either side of the spin
+    // to far out, and two that leave facing away from the hole
+    const SPIN = 0.9
+    const INCL = 90 * DEGREE
+    const out = [0, 0, 0]
+    for (const far of [3, 29]) {
+      const camera = 1 / far
+      const edge = edgeOf(SPIN, INCL, camera)
+      const rays = [[1.02, 0], [1.02, 180], [1.05, 90], [1.2, 40], [1.5, 230], [3, 320]].map(([share, chi]) => [share * edge(chi), chi])
+      rays.push([150 * DEGREE, 60], [110 * DEGREE, 200])
+      let widest = 0
+      let seen = 0
+      for (const [psi, chi] of rays) {
+        const direct = kerrSky(psi, chi * DEGREE, SPIN, INCL, camera)
+        if (!kerrRay(psi, chi * DEGREE, SPIN, INCL, camera, out) || direct === null) continue
+        seen++
+        widest = Math.max(widest, between(out, direct))
+      }
+      t.is(`rays both follow to the sky from ${far} r_s, of ${rays.length}`, seen, rays.length)
+      t.below(`radians between the engine's ray and the one followed directly from the camera at rest ${far} r_s off, the widest`, widest, 1e-4)
+    }
+    // Inside the ergosphere nothing stands at rest: the direct ray has no camera there
+    t.is('a camera 0.9 r_s off in the equator of spin 0.9, inside the ergosphere, has no frame at rest', kerrSky(1, 0, SPIN, INCL, 1 / 0.9), null)
+  })
+
   law('A Kerr shadow at spin 0 is a circle of sqrt(27) / 2 Schwarzschild radii', t => {
     // A far camera sees a length b at the angle b / distance, a near one at asin(b u sqrt(1 - u))
     const CAMERA = 1 / 30

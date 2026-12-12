@@ -10,10 +10,17 @@
 // Delta (eta + (lambda - a)^2) carries the radius, Theta = eta + a^2 cos^2 - lambda^2 cot^2 the polar angle,
 // and Mino time, the integral of dr / sqrt(R), ties them together.
 //
-// The camera is a locally non-rotating observer (ZAMO) at 1 / u Schwarzschild radii, `incl` from the spin
-// axis. It looks at the hole: forward = -e_r, up = -e_theta (toward the north pole), right = e_phi. A pixel is
-// (psi, chi): psi from forward, chi round forward from right toward up. A ray is followed backwards from the
-// camera, and what comes back is the direction it came from at infinity, in that same basis.
+// The camera is the scene's, at rest (u along d/dt, F33), at 1 / u Schwarzschild radii, `incl` from the spin
+// axis: the observer whose clock F29 shifts all it sees by (restWell in shift_light.ts). It looks at the hole:
+// forward = -e_r, up = -e_theta (toward the north pole), right = e_phi, the legs of its own frame, which against
+// the frame of the observer who turns with space there (a ZAMO) moves against the spin at
+// v = 2 a r sin(incl) / (Sigma sqrt(Delta)), 0.060 of light's speed 3 r_s off in the equator of spin 0.9 and
+// 5.5e-4 at 28.9 r_s: its sky is that motion's aberration of the ZAMO's. Nothing stays at rest inside the
+// ergosphere, Sigma < 2 r (r_s r / Sigma > 1), which reaches 1 r_s from the hole in the equator; no camera the
+// scene hands a Kerr ray stands there, every one held at least CLOSEST_CAMERA (2 r_s) off (cameraAt in
+// lens_trace.ts), where v is at most 0.17 at spin 0.998. A pixel is (psi, chi): psi from forward, chi round
+// forward from right toward up. A ray is followed backwards from the camera, and what comes back is the
+// direction it came from at infinity, in that same basis.
 //
 // A ray that turns round outside the hole (R has four real roots, the outermost the turning point) is taken
 // in closed form: the radius by Legendre's substitution on the roots, the polar angle by Jacobi's functions.
@@ -244,23 +251,24 @@ let aimRadial = 0
 function kerrAim (sinPsi: number, cosPsi: number, sinChi: number, cosChi: number, a: number, ci: number, si: number, u: number) {
   const a2 = a * a
   const rr = 2 / u
-  // The camera's frame: Sigma, Delta, A of the metric and the rate omega at which space turns there
+  // The camera's frame: Sigma and Delta of the metric, and Sigma (-g_tt), the square of its clock's rate
+  // against a far one's times Sigma, above 0 wherever a camera can stand at rest
   const sigma = rr * rr + a2 * ci * ci
   const delta = rr * rr - 2 * rr + a2
-  const big = (rr * rr + a2) * (rr * rr + a2) - a2 * delta * si * si
-  const omega = 2 * a * rr / big
-  // lambda / sin(incl), which stays finite on the axis where lambda is 0
-  const side = -sinPsi * cosChi * big / (sigma * Math.sqrt(delta))
-  let ell = side / (1 + omega * si * side)
+  const rest = sigma - 2 * rr
+  // lambda / sin(incl), which stays finite on the axis where lambda is 0. The camera at rest counts a photon's
+  // energy E / sqrt(-g_tt) whichever way it comes, and its part along right, the static frame's e_phi leg
+  // (d_phi - g_tphi / g_tt d_t) / sqrt(g_phiphi - g_tphi^2 / g_tt), is lambda (-g_tt) + g_tphi over
+  // sqrt(Delta) sin(incl) of it; g_tphi = -2 a r sin^2 / Sigma is the turn of space the camera stands against
+  let ell = -(sinPsi * cosChi * Math.sqrt(delta) * sigma + 2 * a * rr * si) / rest
   if (Math.abs(ell) < ELL_FLOOR) ell = ell < 0 ? -ELL_FLOOR : ELL_FLOOR
   aimEll = ell
   aimLambda = si * ell
-  // The ray's energy at the camera over its energy at infinity is boost / lapse; p_theta and R at the
-  // camera follow from the part of the ray's direction along up and along forward. R at the camera is
-  // kept in this form, a square, and never worked out again from lambda and eta
-  const boost = 1 - omega * aimLambda
-  aimPolar = boost * Math.sqrt(big / delta) * sinPsi * sinChi
-  aimRadial = boost * boost * big * cosPsi * cosPsi
+  // p_theta and R at the camera follow from the part of the ray's direction along up and along forward, by
+  // that energy, sqrt(Sigma / (Sigma - 2 r)). R at the camera is kept in this form, a square, and never
+  // worked out again from lambda and eta
+  aimPolar = sigma * sinPsi * sinChi / Math.sqrt(rest)
+  aimRadial = sigma * sigma * delta * cosPsi * cosPsi / rest
   aimEta = aimPolar * aimPolar + ci * ci * (ell * ell - a2)
 }
 
@@ -649,8 +657,7 @@ export function shadowCurve (spin: number, incl: number, u: number, chiSamples: 
   const si = Math.max(Math.sin(incl), SIN_FLOOR)
   const sigma = rr * rr + a2 * ci * ci
   const delta = rr * rr - 2 * rr + a2
-  const big = (rr * rr + a2) * (rr * rr + a2) - a2 * delta * si * si
-  const omega = 2 * a * rr / big
+  const rest = sigma - 2 * rr
   const cot2 = ci * ci / (si * si)
   // The orbits this camera can see are those whose rays reach its latitude: Theta >= 0 there. They lie
   // between two radii either side of the orbit that passes over the poles (lambda = 0)
@@ -695,9 +702,9 @@ export function shadowCurve (spin: number, incl: number, u: number, chiSamples: 
     for (let i = 0; i < 28; i++) {
       const mid = 0.5 * (from + to)
       photonOrbit(far - 0.5 * (far - near) * (1 - Math.cos(mid)), a)
-      const boost = 1 - omega * edgeLambda
-      across = -edgeLambda * sigma * Math.sqrt(delta) / (si * big * boost)
-      up = Math.sqrt(Math.max(edgeEta + a2 * ci * ci - edgeLambda * edgeLambda * cot2, 0) * delta / big) / boost
+      // kerrAim backwards: the orbit's lambda and p_theta as the camera at rest sees them
+      across = -(edgeLambda * rest / si + 2 * a * rr * si) / (Math.sqrt(delta) * sigma)
+      up = Math.sqrt(Math.max(edgeEta + a2 * ci * ci - edgeLambda * edgeLambda * cot2, 0) * rest) / sigma
       if (Math.atan2(up, across) < chi) from = mid
       else to = mid
     }

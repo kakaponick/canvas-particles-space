@@ -154,8 +154,8 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Round a spinning hole (F15): the camera's ray is Kerr's null geodesic, from the lens's camera (kerr_trace.ts: a
-// locally non-rotating observer 1 / u Schwarzschild radii off, `incl` from the spin axis, a pixel psi from
+// Round a spinning hole (F15): the camera's ray is Kerr's null geodesic, from the lens's camera (kerr_trace.ts: the
+// scene's camera at rest 1 / u Schwarzschild radii off, `incl` from the spin axis, a pixel psi from
 // forward and chi round it from right toward up), and the blast's light is the hole's outgoing principal null
 // rays, Kerr's radial light: dt / dr = (r^2 + a^2) / Delta whatever its latitude, so the blast's light-time
 // from the grain's radius r to the camera's D is the tortoise radius's difference, r*(D) - r*(r), and how deep
@@ -335,16 +335,16 @@ export function echoKerrTraced (psi: number, chi: number, spin: number, incl: nu
   const ci = Math.cos(incl)
   const si = Math.sin(incl)
   const outer = 1 + Math.sqrt(1 - a2)
-  // The camera's frame, a ZAMO's: covariant momenta of a photon of unit energy there coming from the pixel's
-  // direction (forward = -e_r, right = e_phi, up = -e_theta), so moving along e_r cos(psi) - e_phi sin(psi)
-  // cos(chi) + e_theta sin(psi) sin(chi)
+  // The camera's frame, the static observer's (F33): covariant momenta of a photon of unit energy there coming
+  // from the pixel's direction (forward = -e_r, right = e_phi, up = -e_theta), so moving along e_r cos(psi) -
+  // e_phi sin(psi) cos(chi) + e_theta sin(psi) sin(chi). Its legs are d_t / sqrt(-g_tt), sqrt(Delta / Sigma) d_r,
+  // d_theta / sqrt(Sigma) and (d_phi - g_tphi / g_tt d_t) sqrt(-g_tt) / (sqrt(Delta) sin(theta)), so p_t is
+  // -sqrt(-g_tt) whichever way the photon comes and p_phi is (g_tphi + p^phi sqrt(Delta) sin(theta)) / sqrt(-g_tt)
   const sigma0 = far * far + a2 * ci * ci
   const delta0 = far * far - 2 * far + a2
-  const big0 = (far * far + a2) ** 2 - a2 * delta0 * si * si
-  const omega = 2 * a * far / big0
-  const lapse = Math.sqrt(sigma0 * delta0 / big0)
-  const pPhi = Math.sqrt(big0 / sigma0) * si * -Math.sin(psi) * Math.cos(chi)
-  const pT = -(lapse + omega * pPhi)
+  const still = Math.sqrt(1 - 2 * far / sigma0)
+  const pPhi = (-2 * a * far * si * si / sigma0 - Math.sin(psi) * Math.cos(chi) * Math.sqrt(delta0) * si) / still
+  const pT = -still
   const hamilton = (r: number, th: number, pr: number, pth: number) => {
     const s = Math.sin(th)
     const c = Math.cos(th)
