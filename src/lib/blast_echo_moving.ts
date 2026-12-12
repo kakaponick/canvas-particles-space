@@ -1069,7 +1069,9 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   else {
     clockTurned(clockBlast, 0, ax, ay, az, bx, by, bz, fx, fy, fz, out, S.clock)
     if (!exact) {
-      for (const scalar of [C.kepler, C.closing, C.floor, C.merger, C.gap, C.precess, C.lean, C.mergedSize]) out[S.clock + scalar] = roundSigned(out[S.clock + scalar])
+      for (const scalar of [C.kepler, C.closing, C.floor, C.merger, C.gap, C.precess, C.lean, C.mergedSize, C.top, C.meet]) {
+        out[S.clock + scalar] = roundSigned(out[S.clock + scalar])
+      }
       for (const vector of CLOCK_VECTORS) roundVector(out, S.clock + vector, out[S.clock + vector], out[S.clock + vector + 1], out[S.clock + vector + 2])
     }
   }
@@ -1230,7 +1232,12 @@ export function echoMovingFrame (frame: Float64Array, turnX: number, turnY: numb
     const gap = Math.sqrt(ax * ax + ay * ay + az * az)
     if (clockOn(frame, F.clock) && merger > 0 && gap > 0) {
       frame[F.clock + C.gap] = gap
-      if (frame[F.clock + C.closing] > 0 && Number.isFinite(merger)) frame[F.clock + C.closing] = gap * gap * gap * gap / merger
+      // The closing's rate that takes the frame's gap to the merging gap by then, at the closing's top speed
+      const meet = frame[F.clock + C.meet]
+      const room = merger - (gap - meet) / frame[F.clock + C.top]
+      if (frame[F.clock + C.closing] > 0 && Number.isFinite(merger) && gap > meet && room > 0) {
+        frame[F.clock + C.closing] = (gap - meet) * (gap + meet) * (gap * gap + meet * meet) / room
+      }
       clockLine(frame, F.clock, ax / gap, ay / gap, az / gap)
     }
   } else frame.fill(0, F.clock, F.clock + C.length)

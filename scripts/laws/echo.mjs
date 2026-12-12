@@ -435,13 +435,13 @@ export default function echo ({ law, waiting }, m) {
   const C = m.pair_clock.PAIR_CLOCK
   const { SHADOW_RADII } = m.units
   function steppedPair ({ size, distance, closest, inspiral, share, spin1, spin2, speed = 1, perSecond = 39, frames, dt = 1 / 60 }) {
-    const { CARRIED, createPair, stepPair, precessPair, carry } = m.companion
+    const { CARRIED, closingSpan, createPair, stepPair, precessPair, carry } = m.companion
     const pair = createPair()
     const plane = new Float64Array(9)
     const spins = new Float64Array(6)
     const states = []
     for (let frame = 0; frame <= frames; frame++) {
-      stepPair(pair, size, distance, speed, 0, perSecond, dt, (frame + 1) * dt, closest, inspiral, 0, 0)
+      stepPair(pair, size, distance, speed, 0, perSecond, dt, (frame + 1) * dt, closest, inspiral, 0, 0, Math.hypot(...spin1), Math.hypot(...spin2))
       if (share > 0) precessPair(pair, size, speed, perSecond, dt, closest, share, 0, 0, 1, ...spin1, ...spin2)
       carry(pair.carried, CARRIED.plane, 1, 0, 0, plane, 0)
       carry(pair.carried, CARRIED.plane, 0, 1, 0, plane, 3)
@@ -457,7 +457,9 @@ export default function echo ({ law, waiting }, m) {
         clock[C.kepler] = speed * Math.sqrt((1 + size) / 2)
         clock[C.closing] = closing
         clock[C.floor] = (1 + size) * closest * SHADOW_RADII
-        clock[C.merger] = closing > 0 ? gap ** 4 / closing : Infinity
+        clock[C.top] = pair.top / perSecond
+        clock[C.meet] = pair.meet
+        clock[C.merger] = closing > 0 ? closingSpan(gap, pair.meet, closing, clock[C.top]) : Infinity
         clock[C.gap] = gap
         const turn = pair.omega < 0 ? -1 : 1
         clock[C.precess] = share > 0 ? 2 * speed * share / 8 : 0
@@ -539,6 +541,32 @@ export default function echo ({ law, waiting }, m) {
     t.below(`${name}: the velocity off its places' rate, of its largest`, worst[0] / scale[0], 1e-6)
     t.below(`${name}: the acceleration off the velocity's rate, of its largest`, worst[1] / scale[1], 1e-5)
     t.below(`${name}: the acceleration's rate off its rate, of its largest`, worst[2] / scale[2], 1e-4)
+  })
+
+  // The closest pair (two holes of Size 1 at their Orbit Floor, 5.7 r_s apart) at Inspiral 1 and 300, the main hole
+  // of Spin 0.9 100 degrees off the orbit's axis and precessing, and the same pair at Inspiral 300 with both holes
+  // at Spin 0.998 along it, whose horizons meet nearest: at Inspiral 300 Peters' law alone closes such a gap at 5.2 c
+  // and 800 c where the horizons meet
+  const LAST_SECONDS = [
+    ['the closest pair at Inspiral 1, Spin 0.9 100 degrees off the axis', { ...CLOCK_PAIRS[0][1] }],
+    ['the closest pair at Inspiral 300, Spin 0.9 100 degrees off the axis', { ...CLOCK_PAIRS[0][1], inspiral: 300 }],
+    ['the closest pair at Inspiral 300, both holes at Spin 0.998 along the axis', { ...CLOCK_PAIRS[3][1], inspiral: 300, share: 1, spin1: [0, 0, 0.998], spin2: [0, 0, 0.998] }]
+  ]
+
+  law('No hole of a pair moves at or past light (E42): every hole speed the clock hands light over the last second before the closest pair merges, at Inspiral 1 and 300, a hundred thousand moments of it, below light\'s', LAST_SECONDS, (t, [name, pair]) => {
+    const states = steppedPair({ ...pair, frames: 0 })
+    const { clockHoles, clockMerger, CLOCK_HOLES: H } = m.pair_clock
+    const out = new Float64Array(H.length)
+    const merger = clockMerger(states.clock, 0)
+    // A second of the scene is 39 r_s / c of the pair's
+    const from = Math.max(merger - 39, 0)
+    let fastest = 0
+    for (let k = 0; k < 1e5; k++) {
+      clockHoles(states.clock, 0, 0, 0, 0, 1, pair.size, from + (merger - from) * k / 1e5, out)
+      fastest = Math.max(fastest, Math.hypot(out[H.speeds], out[H.speeds + 1], out[H.speeds + 2]), Math.hypot(out[H.speeds + 3], out[H.speeds + 4], out[H.speeds + 5]))
+    }
+    t.above(`${name}: r_s / c to the merger`, merger, 0)
+    t.below(`${name}: the fastest hole, in light's speed`, fastest, 1)
   })
 
   // The clock's table (clockTable of pair_clock.ts), which the card reads where it would work the clock out: its

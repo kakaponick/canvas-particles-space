@@ -1,12 +1,13 @@
 // A second black hole. The two circle their common centre of mass, which is where the scene's black hole
 // used to be, at the rate Kepler gives for their masses and distance, so the pair turns faster as it
 // closes in. Their mass is their size. As their shadows overlap the main one takes the companion's mass,
-// less what the pair's waves carry away; at distance 0 they are one black hole, of the mass a merger of
-// theirs leaves (leaveMass).
+// less what the pair's waves carry away; where their horizons meet they are one black hole, of the mass a
+// merger of theirs leaves (leaveMass).
 //
 // The gap between them is the pair's own: it starts at Distance and moves by every change of that knob, and
 // while the knob stands still the waves the pair sends out close it, by Peters' law for a circular orbit,
-// da / dt = -(64 / 5) G^3 m1 m2 (m1 + m2) / (c^5 a^3), Inspiral times over. With Inspiral 0 it is Distance.
+// da / dt = -(64 / 5) G^3 m1 m2 (m1 + m2) / (c^5 a^3), Inspiral times over, held below light (closingTop).
+// With Inspiral 0 it is Distance.
 //
 // On the way in the pair sends out gravitational waves: a two-armed spiral that turns with it and
 // strengthens as it tightens, the pattern a binary radiates in the plane of its orbit. The wave is
@@ -18,7 +19,7 @@ import {
   type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
 } from './remnant_fit'
 import { kerrTone } from './ringdown'
-import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN } from './units'
+import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN, horizonRadius } from './units'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves
@@ -119,34 +120,166 @@ export interface Pair {
   // the plane's, carried without a turn of its own about its normal, the main hole's spin's and the second's
   // (CARRIED)
   carried: Float64Array
-  // The last step's gap at its start, in Schwarzschild radii of the main hole, and how fast its fourth power
-  // fell over it a second (0 without Inspiral): what precessPair integrates its turn over
+  // The last step's gap at its start, in Schwarzschild radii of the main hole, how fast its fourth power fell
+  // over it a second by Peters' law (0 without Inspiral), and the top speed the gap closes at, r_s a second
+  // (closingTop): what precessPair integrates its turn over
   stepFrom: number
   closing: number
+  top: number
+  // The gap at which the two horizons meet and the two are one, in Schwarzschild radii of the main hole
+  // (horizonGap)
+  meet: number
+  // Each hole's own velocity in the pair's plane at the step's end, by the pair's clock, in radii of the main
+  // hole a second: the turn and the closing, none once the two are one
+  mainVX: number
+  mainVY: number
+  companionVX: number
+  companionVY: number
 }
 
 export function createPair (): Pair {
   return {
     phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
-    carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0
+    carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0, top: Infinity, meet: 2,
+    mainVX: 0, mainVY: 0, companionVX: 0, companionVY: 0
   }
 }
 
+// The closing's law (E42). Peters' law closes the gap at u = C / (4 a^3), C the rate its fourth power falls at,
+// which passes light where the two are near and Inspiral is high: at Inspiral 300 two equal holes 5.7 r_s apart
+// close at 5.2 c. The gap closes at u w / (u + w), w the top speed closingTop gives, so the time a gap takes to
+// close from a to b is (a^4 - b^4) / C + (a - b) / w: Peters' while u is small beside w, never past w, and no hole
+// at or past light. The two are one where their horizons meet (horizonGap), at whatever moment the closing reaches
+// that gap.
+//
+// A simplification, with its three facts, taken on 12.12.2026 under the operator's standing word (09.12.2026): what
+// it leaves out is Peters' rate times Inspiral where it nears light, the share u / (u + w) of it: at Inspiral 1 of
+// the order of (v / c)^6, inside Peters' own first post-Newtonian error (two equal holes without spin at the
+// default Orbit Floor close 17% slower than Peters' where their horizons meet, 2.5% at 4 r_s, 0.2% at 10, 0.02%
+// at 20); at Inspiral 300 the same pair closes 6% slower at 20 r_s, 0.4% at 50. Where it stops holding: wherever the closing
+// nears light, which Peters' law times Inspiral meets inside some (Inspiral)^(1/3) 2 r_s; above Inspiral 1 no
+// law of nature holds the gap at all. What nature's would cost: at Inspiral 1 the late inspiral and plunge of an
+// effective-one-body model (SEOBNRv5's dynamics, which the merger's tables already run offline) laid as a table a
+// pair, read by the clock and the card as the gap is now worked out; above Inspiral 1 nature has none.
+
 /**
- * The phase a pair turns over `dt` seconds while Peters' law closes its orbit from `span`, its fourth power
- * falling by `closing` a second, omega = `kepler` / max(a, `floor`)^1.5 (stepPair's lengths). Above the floor
- * a^4 = span^4 - closing t, so dt = -4 a^3 da / closing and the integral is 8 kepler / (5 closing) (span^2.5 -
- * a^2.5), the difference taken as span^2.5 (1 - (1 - fall / span^4)^(5/8)) so a step that closes little loses
- * no digits; the time past the floor turns at the floor's omega.
+ * The gap two holes are one at, where their horizons meet: the sum of their horizons' radii, the main hole's of
+ * spin `spin1` and the second's, of `size` main holes' mass and spin `spin2`, in Schwarzschild radii of the main
+ * hole.
  */
-export function closedPhase (kepler: number, span: number, closing: number, floor: number, dt: number) {
+export function horizonGap (size: number, spin1: number, spin2: number) {
+  return horizonRadius(spin1) + size * horizonRadius(spin2)
+}
+
+/**
+ * The top speed the gap closes at, so that neither hole ever moves at or past light: the faster hole, the
+ * lighter, moves at max(m1, m2) / M of the gap's speed, which turns at `kepler` / sqrt(h) at most, h the larger of
+ * the Orbit Floor `floor` and the gap the horizons meet at `meet`; so the gap closes at most at sqrt((light M /
+ * max(m1, m2))^2 - kepler^2 / h). `ratio` is the second hole's mass over the main one's, `light` light's speed and
+ * `kepler` the pair's Kepler's constant, in the units the closing is counted in.
+ */
+export function closingTop (kepler: number, light: number, ratio: number, floor: number, meet: number) {
+  const share = (1 + ratio) / Math.max(1, ratio)
+  return Math.sqrt(Math.max(light * light * share * share - kepler * kepler / Math.max(floor, meet), 0))
+}
+
+/**
+ * The time the gap takes to close from `from` to `to` (to <= from) by the closing's law, its fourth power falling
+ * by `closing` and its speed topped at `top`: (from^4 - to^4) / closing + (from - to) / top, as a product so a short
+ * span loses no digits.
+ */
+export function closingSpan (from: number, to: number, closing: number, top: number) {
+  return closingBy(from, from - to, closing, top)
+}
+
+// closingSpan by the gap closed `d` itself, which a short span knows to more digits than the two gaps' difference
+function closingBy (from: number, d: number, closing: number, top: number) {
+  const to = from - d
+  return d * ((from + to) * (from * from + to * to) / closing + 1 / top)
+}
+
+/**
+ * How far the gap closes from `from` over the time `dt` (closingSpan's inverse), no farther than to none: from
+ * above the root one of Newton's steps, then on from below it (the span is concave in the gap closed). Allocates
+ * nothing.
+ */
+export function closedGap (from: number, closing: number, top: number, dt: number) {
+  if (!(dt > 0)) return 0
+  // Each part alone closes more: the least of them is above the root
+  const peters = closing * dt / (from * from * from * from)
+  let d = Math.min(top * dt, from * (peters >= 1 ? 1 : -Math.expm1(0.25 * Math.log1p(-peters))))
+  for (let step = 0; step < 100; step++) {
+    const b = from - d
+    const next = Math.max(d - (closingBy(from, d, closing, top) - dt) / (4 * b * b * b / closing + 1 / top), 0)
+    if (step > 0 && !(next > d)) return d
+    d = next
+  }
+  return d
+}
+
+/**
+ * The gap `left` before the merger by the closing's law: meet + e, closingSpan(meet + e, meet) = left, its root from
+ * above by Newton's steps (the span is convex in e). Bounded as far back as light asks it, 1e16 r_s / c and more.
+ */
+export function gapBefore (meet: number, closing: number, top: number, left: number) {
+  if (!(left > 0)) return meet
+  const m3 = meet * meet * meet
+  // Each part alone, and Peters' at the meet's own speed, opens more: the least is above the root
+  let e = Math.min(top * left, closing * left / (4 * m3), Math.sqrt(Math.sqrt(closing * left)))
+  for (let step = 0; step < 100; step++) {
+    const a = meet + e
+    const next = e - (e * ((a + meet) * (a * a + meet * meet) / closing + 1 / top) - left) / (4 * a * a * a / closing + 1 / top)
+    if (!(next < e)) return a
+    e = next
+  }
+  return meet + e
+}
+
+/**
+ * The gap's first three rates by the closing's law at the gap `a`, into `out` from 1 (out[0] = a): a' = -1 / g',
+ * g' = 4 a^3 / closing + 1 / top, a'' = g'' a'^3 and a''' = g''' a'^4 + 3 g''^2 a'^5.
+ */
+export function gapRates (a: number, closing: number, top: number, out: Float64Array | number[]) {
+  const da = -1 / (4 * a * a * a / closing + 1 / top)
+  const g2 = 12 * a * a / closing
+  const da2 = da * da
+  out[0] = a
+  out[1] = da
+  out[2] = g2 * da2 * da
+  out[3] = 24 * a / closing * da2 * da2 + 3 * g2 * g2 * da2 * da2 * da
+  return out
+}
+
+const gapAt = new Float64Array(4)
+
+/**
+ * The moment the gap reaches the Orbit Floor `floor` by the closing's law, from a law's moment 0 whose merger is at
+ * `merger`: never (-Infinity) without a closing, after the merger (Infinity) where the floor lies inside the gap the
+ * two merge at.
+ */
+export function closingFloor (closing: number, top: number, meet: number, floor: number, merger: number) {
+  if (!(closing > 0)) return -Infinity
+  return floor > meet ? merger - closingSpan(floor, meet, closing, top) : Infinity
+}
+
+/**
+ * The phase a pair turns over `dt` seconds while the closing's law closes its orbit from `span`, its fourth power
+ * falling by `closing` a second and its speed topped at `top`, omega = `kepler` / max(a, `floor`)^1.5 (stepPair's
+ * lengths). Above the floor dt = -(4 a^3 / closing + 1 / top) da, so the integral is 8 kepler / (5 closing) (span^2.5
+ * - a^2.5) + 2 kepler / top (a^-0.5 - span^-0.5), each difference taken from the gap closed (closedGap) so a step
+ * that closes little loses no digits; the time past the floor turns at the floor's omega.
+ */
+export function closedPhase (kepler: number, span: number, closing: number, floor: number, dt: number, top = Infinity) {
   if (span <= floor) return kepler / (floor * Math.sqrt(floor)) * dt
   if (!(closing > 0)) return kepler / (span * Math.sqrt(span)) * dt
-  const span4 = span * span * span * span
-  const within = Math.min(dt, (span4 - floor * floor * floor * floor) / closing)
-  const shrink = -Math.expm1(0.625 * Math.log1p(-closing * within / span4))
-  return 1.6 * kepler / closing * span * span * Math.sqrt(span) * shrink + kepler / (floor * Math.sqrt(floor)) * (dt - within)
+  const within = Math.min(dt, closingSpan(span, floor, closing, top))
+  const d = closedGap(span, closing, top, within)
+  const end = span - d
+  const root = Math.sqrt(span)
+  const shrink = -Math.expm1(2.5 * Math.log1p(-d / span))
+  const bound = top < Infinity ? 2 * kepler / top * d / (root * Math.sqrt(end) * (root + Math.sqrt(end))) : 0
+  return 1.6 * kepler / closing * span * span * root * shrink + bound + kepler / (floor * Math.sqrt(floor)) * (dt - within)
 }
 
 /**
@@ -161,10 +294,11 @@ export function closedPhase (kepler: number, span: number, closing: number, floo
  * `merger` the Merger Clock: above 0 the two are one, that many seconds after they met; 0 leaves the merger
  * to the pair. The seconds since it, whichever clock gives them, are `pair.since`. The spin the two leave is
  * mergeSpins', and their mass, and so the main hole's growth, leaveMass', once the holes' own spins are known.
+ * `spin1` and `spin2` are the holes' own spins, a / M, whose horizons say where the two are one (horizonGap).
  */
 export function stepPair (
   pair: Pair, size: number, distance: number, speed: number, waves: number, perSecond: number, dt: number, time: number,
-  closest: number, inspiral: number, phase = 0, merger = 0
+  closest: number, inspiral: number, phase = 0, merger = 0, spin1 = 0, spin2 = 0
 ) {
   if (size <= 0 || perSecond <= 0) {
     pair.gap = distance
@@ -181,6 +315,7 @@ export function stepPair (
     pair.merged = 0
     carryNone(pair.carried)
     pair.closing = 0
+    pair.mainVX = pair.mainVY = pair.companionVX = pair.companionVY = 0
     return
   }
 
@@ -205,11 +340,18 @@ export function stepPair (
   const touching = 1 + size
   const kepler = clock * Math.sqrt((1 + size) / 2)
   const floor = touching * closest * SHADOW_RADII
+  // Where the horizons meet and the two are one, and the top speed the gap closes at, which keeps either hole
+  // below light (closingTop): light runs |clock| r_s a second
+  const meet = horizonGap(size, spin1, spin2)
+  const top = closingTop(kepler, Math.abs(clock), size, floor, meet)
+  pair.meet = meet
+  pair.top = top
   // The gap: Distance itself, or with Inspiral the pair's own, Distance at its first step, moved by what the
   // knob moved since the last, and closed by the waves over every step whichever way the pair turns. The
-  // fourth power falls evenly, so a step of any length closes it as many short ones would; and the phase the
+  // closing's time falls evenly, so a step of any length closes it as many short ones would; and the phase the
   // step turns is the integral of omega over it, the same at any frame rate (closedPhase)
   let turned = 0
+  let rate = 0
   if (held) {
     pair.gap = 0
     pair.stepFrom = 0
@@ -218,9 +360,12 @@ export function stepPair (
     pair.gap = pair.asked >= 0 ? Math.max(pair.gap + distance - pair.asked, 0) : distance
     const span = pair.gap * SHADOW_RADII
     const closing = PETERS * inspiral * size * (1 + size) * Math.abs(clock)
-    const fourth = span * span * span * span - closing * dt
-    pair.gap = fourth > 0 ? Math.sqrt(Math.sqrt(fourth)) / SHADOW_RADII : 0
-    turned = closedPhase(kepler, span, closing, floor, dt)
+    if (span > meet && dt < closingSpan(span, meet, closing, top)) {
+      const end = span - closedGap(span, closing, top, dt)
+      pair.gap = end / SHADOW_RADII
+      rate = gapRates(end, closing, top, gapAt)[1] / SHADOW_RADII
+    } else pair.gap = 0
+    turned = closedPhase(kepler, span, closing, floor, dt, top)
     pair.stepFrom = span
     pair.closing = closing
   } else {
@@ -231,11 +376,14 @@ export function stepPair (
   pair.asked = distance
   distance = pair.gap
 
-  // The shadows overlap from here on in
-  const merge = distance < touching ? 1 - Math.max(distance, 0) / touching : 0
+  // The shadows overlap from here on in, and the two are one where the horizons meet
+  const meets = meet / SHADOW_RADII
+  const merge = distance < touching ? Math.min((touching - Math.max(distance, 0)) / (touching - meets), 1) : 0
   const merged = merge * merge * (3 - 2 * merge)
   pair.companion = size
   pair.merged = merged
+  // One hole stands where their centre is
+  if (merge >= 1) distance = 0
 
   const orbit = Math.max(distance * SHADOW_RADII, floor)
   pair.omega = kepler / (orbit * Math.sqrt(orbit))
@@ -248,9 +396,9 @@ export function stepPair (
       // With Inspiral the waves spent the gap's fourth power at a moment within the step: the merger is then,
       // at the phase turned by then, the same at any frame rate. The Merger Clock's met where the pair stood
       const from = pair.stepFrom
-      const ending = !held && inspiral > 0 && pair.closing > 0 ? Math.min(dt, from * from * from * from / pair.closing) : dt
+      const ending = !held && inspiral > 0 && pair.closing > 0 ? (from > meet ? Math.min(dt, closingSpan(from, meet, pair.closing, top)) : 0) : dt
       pair.mergedAt = ending < dt ? time - (dt - ending) : time
-      pair.mergedPhase = held ? before : ending < dt ? before + closedPhase(kepler, from, pair.closing, floor, ending) : pair.phase
+      pair.mergedPhase = held ? before : ending < dt ? before + closedPhase(kepler, from, pair.closing, floor, ending, top) : pair.phase
       pair.mergedTurn = pair.omega < 0 ? -1 : 1
     }
     // The clock that runs from the merger: the Merger Clock's seconds while it runs, which the pair's own
@@ -272,6 +420,16 @@ export function stepPair (
   pair.mainY = sin * mainOffset
   pair.companionX = cos * companionOffset
   pair.companionY = sin * companionOffset
+  // Each hole's own velocity by the clock: the gap's rate along the line and the turn across it
+  const moving = merge < 1 && !held
+  const along = moving ? rate : 0
+  const across = moving ? distance * pair.omega : 0
+  const vx = along * cos - across * sin
+  const vy = along * sin + across * cos
+  pair.mainVX = -vx * size / (1 + size)
+  pair.mainVY = -vy * size / (1 + size)
+  pair.companionVX = vx / (1 + size)
+  pair.companionVY = vy / (1 + size)
 
   // The wave grows with either mass and as the two close in, and is at its most as they touch: the
   // ringing of the hole they leave starts from there
@@ -611,29 +769,49 @@ export function mergeSpins (
 // waves, which take L down along itself; |S1|, |S2| and |L| keep but for the waves, and the effective spin (S1 / m1
 // + S2 / m2) . m keeps (Racine's law; without the quadrupole's terms it drifts 2e-3 in 2e5 M of Size 0.5 at r = 12 M).
 // S1 is the main hole's chi, S2 the second's (m2 / m1)^2 of its chi, L = lean sqrt(h) along the plane's normal m,
-// lean signed the way the pair turns, r^3 = 8 h^3, h = max(a, F) the gap in r_s held at the Orbit Floor, a^4 = C (t_c
-// - t) by Peters' law; a second of the pair's time is 2 Orbit Speed r_s / c of the main hole's M / c, so the rates
+// lean signed the way the pair turns, r^3 = 8 h^3, h = max(a, F) the gap in r_s held at the Orbit Floor, a(t) by
+// the closing's law (closingSpan); a second of the pair's time is 2 Orbit Speed r_s / c of the main hole's M / c, so the rates
 // in radians a second are P / h^3 times the bracket, P = 2 speed perSecond Precession / 8 (PRECESSION.rate).
 //
 // What turns is three unit quaternions (CARRIED), each from where the knobs or the clock lay its vector: the plane's,
 // the main hole's spin's and the second's. The plane is carried with no turn of its own about its normal (the frame
 // of least rotation, Boyle, Owen and Pfeiffer 2011): it turns at m x dm / dt, so the pair's phase is Kepler's in the
 // plane so carried. No closed form holds once the spins turn at two rates: the three are stepped by Runge and
-// Kutta's fourth order, above the floor in the root of the gap s = sqrt(a), where dt = -8 s^7 ds / C and the rates
-// are smooth however fast the gap closes, below it in time; in pieces each turning PRECESSION_PIECE radians at most
+// Kutta's fourth order, above the floor in the root of the gap s = sqrt(a), where dt = -(8 s^7 / C + 2 s / w) ds and
+// the rates are smooth however fast the gap closes, below it in time; in pieces each turning PRECESSION_PIECE radians at most
 // by the bound PRECESSION_BOUND lays, their error that turn's fifth power
 //
 // A piece above the floor or below it turns a vector PRECESSION_PIECE radians at most: over a minute of Size 0.5
 // from Distance 8 at Inspiral 300, both holes spinning, the scene's frames left the plane and the spins within
 // 1e-6 of Runge and Kutta's in a million steps (scripts/laws/world.mjs)
 const PRECESSION_PIECE = 0.02
+// And no more than PRECESSION_LOG of the log of the root of the gap weighed by the share of the closing's time its top
+// speed takes (toppedLog): where the top paces the gap the turn's rate by the root takes a term in s^-5, which
+// Runge and Kutta follow only over pieces short beside the root: one step against 10 000 over the second of Size 0.5
+// from Distance 3 at Inspiral 30, through its merger, stood 4.7e-9 off with no such bound and at 0.01 (the law holds
+// it to 1e-9), 8.1e-11 at 0.002, where it stood at 4.9e-11 before E42 (12.12.2026). The bound adds no more pieces
+// than the log of the root's range over 0.002: 300 at most over the closest pair's last 5.7 r_s
+const PRECESSION_LOG = 0.002
+
+/**
+ * The log of the root of the gap `s` weighed by the share of the closing's time its top speed `top` takes, (2 s / w)
+ * / (8 s^7 / C + 2 s / w): ln s - ln(1 + 4 w s^6 / C) / 6, which climbs with s and stands still where the share is
+ * none.
+ */
+export function toppedLog (closing: number, top: number, s: number) {
+  const s3 = s * s * s
+  return Math.log(s) - Math.log1p(4 * top / closing * s3 * s3) / 6
+}
 
 // The law precession is carried by: P, the rate's scale (0 while nothing turns); L's lean; the second's mass over
-// the main one's; C, the rate the gap's fourth power falls at (0 without Inspiral); when the two merge, t_c, from
-// the law's moment 0 (Infinity: never); the gap while C is 0; the Orbit Floor F; and the vectors the turns carry,
-// as they stand where the turns are none: the plane's normal m, S1 and S2. A pair's clock holds it in its first
-// numbers (PAIR_CLOCK in pair_clock.ts), precessPair lays its own
-export const PRECESSION = { rate: 0, lean: 1, ratio: 2, closing: 3, merger: 4, gap: 5, floor: 6, normal: 7, first: 10, second: 13, length: 16 } as const
+// the main one's; C, the rate the gap's fourth power falls at by Peters' law (0 without Inspiral); when the two
+// merge, t_c, from the law's moment 0 (Infinity: never); the gap while C is 0; the Orbit Floor F; the vectors the
+// turns carry, as they stand where the turns are none: the plane's normal m, S1 and S2; and the closing's top
+// speed w and the gap the two merge at (closingTop, horizonGap). A pair's clock holds it in its first numbers
+// (PAIR_CLOCK in pair_clock.ts), precessPair lays its own
+export const PRECESSION = {
+  rate: 0, lean: 1, ratio: 2, closing: 3, merger: 4, gap: 5, floor: 6, normal: 7, first: 10, second: 13, top: 16, meet: 17, length: 18
+} as const
 
 // The slots of a carried turn: three unit quaternions w, x, y, z of the scene's x, y and z, the plane's, the main
 // hole's spin's and the second's
@@ -747,12 +925,20 @@ export function precessionBound (law: ArrayLike<number>, lawAt: number, out: Flo
 const bound = new Float64Array(3)
 
 /**
- * The bound on the turn above the floor from the root of the gap 0 to `s` (precessionBound's rate over dt = -8 s^7 ds
- * / C), |8 P / C| (A s^3 / 3 + B s^2 / 2 + D s): what PRECESSION_PIECE counts pieces by above the floor, and what the
- * pair's clock lays its checkpoints along there. `bounds` is precessionBound's.
+ * The bound on the turn above the floor to the root of the gap `s` (precessionBound's rate over dt = -(8 s^7 / C + 2 s
+ * / w) ds), |P| (8 / C (A s^3 / 3 + B s^2 / 2 + D s) - 2 / w (A / (3 s^3) + B / (4 s^4) + D / (5 s^5))), which climbs
+ * with s: what PRECESSION_PIECE counts pieces by above the floor, and what the pair's clock lays its checkpoints along
+ * there. `bounds` is precessionBound's.
  */
 export function precessionReach (law: ArrayLike<number>, lawAt: number, bounds: ArrayLike<number>, s: number) {
-  return Math.abs(8 * law[lawAt + PRECESSION.rate] / law[lawAt + PRECESSION.closing]) * (bounds[0] * s * s * s / 3 + bounds[1] * s * s / 2 + bounds[2] * s)
+  const s2 = s * s
+  const near = 2 / law[lawAt + PRECESSION.top] * (bounds[0] / 3 + (bounds[1] / 4 + bounds[2] / (5 * s)) / s) / (s2 * s)
+  return Math.abs(law[lawAt + PRECESSION.rate]) * (8 / law[lawAt + PRECESSION.closing] * (bounds[0] * s2 * s / 3 + bounds[1] * s2 / 2 + bounds[2] * s) - near)
+}
+
+/** precessionReach's rate by the root of the gap `s`: the bound on the turn's rate times |dt / ds|. */
+export function precessionSlope (law: ArrayLike<number>, lawAt: number, bounds: ArrayLike<number>, s: number) {
+  return precessionPace(law, lawAt, bounds, s * s) * (8 * s * s * s * s * s * s * s / law[lawAt + PRECESSION.closing] + 2 * s / law[lawAt + PRECESSION.top])
 }
 
 /** The bound on how fast the vectors turn at the gap `h`, radians a unit of the law's time. */
@@ -777,14 +963,14 @@ function normalize (turn: Float64Array, at: number) {
 }
 
 // The gap and the law's time a unit of the variable a piece is stepped in: above the floor the root of the gap `x`
-// (h = x^2, dt / dx = -8 x^7 / C), below it the moment (h `still`)
+// (h = x^2, dt / dx = -(8 x^7 / C + 2 x / w)), below it the moment (h `still`)
 function gapOf (above: boolean, x: number, still: number) {
   return above ? x * x : still
 }
-function paceOf (above: boolean, x: number, closing: number) {
+function paceOf (above: boolean, x: number, closing: number, top: number) {
   if (!above) return 1
   const x2 = x * x
-  return -8 * x2 * x2 * x2 * x / closing
+  return -(8 * x2 * x2 * x2 * x / closing + 2 * x / top)
 }
 
 /**
@@ -795,19 +981,20 @@ export function precessionSteps (
   turn: Float64Array, at: number, law: ArrayLike<number>, lawAt: number, above: boolean, still: number, x0: number, x1: number, pieces: number
 ) {
   const closing = law[lawAt + PRECESSION.closing]
+  const top = law[lawAt + PRECESSION.top]
   const width = (x1 - x0) / pieces
   const n = CARRIED.length
   for (let piece = 0; piece < pieces; piece++) {
     const x = x0 + piece * width
     const half = x + width / 2
     const end = piece === pieces - 1 ? x1 : x + width
-    turnRates(law, lawAt, turn, at, gapOf(above, x, still), paceOf(above, x, closing), k1)
+    turnRates(law, lawAt, turn, at, gapOf(above, x, still), paceOf(above, x, closing, top), k1)
     for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width / 2 * k1[c]
-    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing), k2)
+    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing, top), k2)
     for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width / 2 * k2[c]
-    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing), k3)
+    turnRates(law, lawAt, mid, 0, gapOf(above, half, still), paceOf(above, half, closing, top), k3)
     for (let c = 0; c < n; c++) mid[c] = turn[at + c] + width * k3[c]
-    turnRates(law, lawAt, mid, 0, gapOf(above, end, still), paceOf(above, end, closing), k4)
+    turnRates(law, lawAt, mid, 0, gapOf(above, end, still), paceOf(above, end, closing, top), k4)
     for (let c = 0; c < n; c++) turn[at + c] += width / 6 * (k1[c] + 2 * k2[c] + 2 * k3[c] + k4[c])
     normalize(turn, at)
   }
@@ -828,9 +1015,11 @@ export function precessionTurn (turn: Float64Array, at: number, law: ArrayLike<n
   precessionBound(law, lawAt, bound)
   const rate = law[lawAt + P.closing]
   const floor = law[lawAt + P.floor]
-  const floorAt = rate > 0 ? merger - floor * floor * floor * floor / rate : -Infinity
+  const top = law[lawAt + P.top]
+  const meet = law[lawAt + P.meet]
+  const floorAt = closingFloor(rate, top, meet, floor, merger)
   const still = rate > 0 ? floor : Math.max(law[lawAt + P.gap], floor)
-  const root = (t: number) => Math.sqrt(Math.sqrt(Math.sqrt(rate * (merger - t))))
+  const root = (t: number) => Math.sqrt(gapBefore(meet, rate, top, merger - t))
   // Above the floor and below it, in the order the moments pass through them
   const forward = to > from
   for (let side = 0; side < 2; side++) {
@@ -841,7 +1030,10 @@ export function precessionTurn (turn: Float64Array, at: number, law: ArrayLike<n
     if (above) {
       const s0 = root(a)
       const s1 = root(b)
-      const n = pieces > 0 ? pieces : Math.max(1, Math.ceil(Math.abs(precessionReach(law, lawAt, bound, s1) - precessionReach(law, lawAt, bound, s0)) / PRECESSION_PIECE))
+      const n = pieces > 0 ? pieces : Math.max(1, Math.ceil(Math.max(
+        Math.abs(precessionReach(law, lawAt, bound, s1) - precessionReach(law, lawAt, bound, s0)) / PRECESSION_PIECE,
+        Math.abs(toppedLog(rate, top, s1) - toppedLog(rate, top, s0)) / PRECESSION_LOG
+      )))
       precessionSteps(turn, at, law, lawAt, true, still, s0, s1, n)
     } else {
       const n = pieces > 0 ? pieces : Math.max(1, Math.ceil(precessionPace(law, lawAt, bound, still) * Math.abs(b - a) / PRECESSION_PIECE))
@@ -879,7 +1071,9 @@ export function precessPair (
   stepLaw[P.lean] = (pair.omega < 0 ? -1 : 1) * size * Math.sqrt(2 / (1 + size))
   stepLaw[P.ratio] = size
   stepLaw[P.closing] = closing
-  stepLaw[P.merger] = closing > 0 ? from * from * from * from / closing : Infinity
+  stepLaw[P.merger] = closing > 0 ? (from > pair.meet ? closingSpan(from, pair.meet, closing, pair.top) : 0) : Infinity
+  stepLaw[P.top] = pair.top
+  stepLaw[P.meet] = pair.meet
   stepLaw[P.gap] = from
   stepLaw[P.floor] = (1 + size) * closest * SHADOW_RADII
   stepLaw[P.normal] = normalX

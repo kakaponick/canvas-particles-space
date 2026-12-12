@@ -185,7 +185,9 @@ leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A compo
   (F31), 369 of them lit at 32. At the still pair's share the camera's ray round two equal holes seen edge on lands
   2% to 7% off its grain at 10 of 106 grains, and one ray a hole turns round 106%; at half of it every grain
   within 0.009 (the bar 0.02), and the spinning pair's within 0.0032. The mirror row `echoMovingGrain, round a
-  turning pair` waits for this package, in doubles too.
+  turning pair` waits for this package, in doubles too: 34 of the turning pairs' 560 numbers out, and since E42
+  (12.12.2026) the closing pair that precesses with them, 36 of its 136, a ray the march loses by a shadow or a grain
+  2% to 8% off.
 - **Target, the boosted light.** The same way: each part read off the composite's and the table's assembly first,
   `node scripts/lab.mjs hlsl <before> <after>` (fxc, no turn of the card; temporaries, slots, branches flattened)
   against master's text and `e36-echo-boosted`'s, then one bench a part: `pairBoosted` for

@@ -276,6 +276,7 @@ export function mirrorRows (m) {
     sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
   const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
+  const { closingSpan, closingTop, horizonGap } = m.companion
   const movingRate = ({ size, gap }) => Math.sqrt((1 + size) / 2) / gap ** 1.5
   // The pair's clock (pair_clock.ts) of a pair below that closes (`inspiral`, Peters' law that many times over) or
   // whose plane its spins turn (`precession` times nature's), at its Orbit Floor, the gap it stands at, so it turns
@@ -291,7 +292,10 @@ export function mirrorRows (m) {
     clock[PAIR_CLOCK.closing] = closing
     clock[PAIR_CLOCK.floor] = gap * (input.floorShare ?? 1)
     clock[PAIR_CLOCK.gap] = gap
-    clock[PAIR_CLOCK.merger] = closing > 0 ? gap ** 4 / closing : Infinity
+    // The closing held below light and the two one where their horizons meet (E42), as stepPair has them
+    clock[PAIR_CLOCK.meet] = horizonGap(size, Math.hypot(input.c1x, input.c1y, input.c1z), Math.hypot(input.c2x, input.c2y, input.c2z))
+    clock[PAIR_CLOCK.top] = closingTop(clock[PAIR_CLOCK.kepler], 1, size, clock[PAIR_CLOCK.floor], clock[PAIR_CLOCK.meet])
+    clock[PAIR_CLOCK.merger] = closing > 0 ? closingSpan(gap, clock[PAIR_CLOCK.meet], closing, clock[PAIR_CLOCK.top]) : Infinity
     clock[PAIR_CLOCK.precess] = 2 * input.precession / 8
     clock[PAIR_CLOCK.lean] = size * Math.sqrt(2 / (1 + size))
     clock[PAIR_CLOCK.ratio] = size
@@ -1189,9 +1193,9 @@ export function mirrorRows (m) {
     },
     // Each row by its pairs: those it holds, and a pair the engine does not hold yet, waiting for its package, in
     // doubles too. The close spinning pair's light by a shadow's edge, where 32 shots run out before they land,
-    // waits for F31; the closing pair that precesses, whose clock gives each hole more than light's speed in its
-    // last moments before the two meet, for E42; the grains of the turning pairs, whose rays the boosted field
-    // bends past what the camera's ray steps by and whose table is dark by a shadow at 24 shots, for F30
+    // waits for F31; the grains of the turning pairs and the closing pair that precesses (its clock below light's
+    // speed since E42), whose rays the boosted field bends past what the camera's ray steps by and whose table is
+    // dark by a shadow at 24 shots, for F30
     ...[
       { pairs: [0, 1, 3, 4], round: 'a turning pair' },
       { pairs: [2], round: 'a close spinning pair', waits: 'F31' }
@@ -1221,8 +1225,7 @@ export function mirrorRows (m) {
       ...(waits ? { waits, inDoubles: true } : {})
     })),
     ...[
-      { pairs: [0, 1, 2, 3], round: 'a turning pair', waits: 'F30' },
-      { pairs: [4], round: 'a closing pair that precesses', waits: 'E42' }
+      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair', waits: 'F30' }
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingGrain, round ${round}`,
       law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',

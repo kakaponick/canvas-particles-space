@@ -234,31 +234,6 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
   lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
   the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
 
-### E42. Two holes become one where their horizons meet, and neither passes light on the way
-
-Sources: E36 (11.12.2026, `blast_echo_moving.ts`, the mirror row `echoMovingGrain, round a closing pair that
-precesses`); `pair_clock.ts` (F27), `companion.ts` (Peters' closing), `scene.ts` (the holes' velocities the step
-takes).
-
-- **Now.** The pair's clock keeps two holes until their gap's fourth power is spent, a(t)^4 = C (t_c - t), so the
-  gap closes at a' = -C / (4 a^3) and reaches 0 at the merger. Round the echo rows' closing pair (Size 1, 5.7 r_s
-  apart at Inspiral 1 and Precession 1) the gap is 2.08 r_s 1.5 r_s / c before the merger, where the two
-  horizons already overlap, and each hole runs at 0.19 c; at gap 1.21 at 0.90 c, at 1.03 at 1.45 c, at 0.97 at
-  1.76 c with an acceleration of 19 c^2 / r_s, and on without bound. Each moving hole's own field is boosted
-  (E36), its beta held below 1 at 0.999999 (gamma 1 000): every camera ray that sets out just after such a merger
-  meets a pull a million times the field's round it (2.6 against 1e-6) and is thrown, 136 of the row's numbers.
-  The step's hole velocities are the frame's differences of the same places, held only to half a horizon a frame,
-  so a merger's last frames may hand the step speeds past light as well: not yet measured.
-- **Law.** Two black holes are one once their horizons meet; no hole moves at or past light. Peters' closing
-  holds while the two are apart and slow (the quadrupole's order); the plunge after it is shorter than a
-  frame of the closest pair.
-- **Target.** The pair's clock and the scene's pair merge where the horizons meet (the gap the sum of the two
-  horizon radii), the closing refitted so that gap falls at the moment the scene's merger puts, every hole speed
-  below light; the step's hole speeds measured over a merger's last frames, and held to the clock's own if they
-  pass light.
-- **Done when.** `echoMovingGrain, round a closing pair that precesses` holds and joins the turning pairs' row; a law
-  holds every hole speed the clock and the step hand below light over the last second before a merger of the
-  closest pair at Inspiral 1 and 300; the clock's laws (`clockHoles`, `scripts/laws/world.mjs`) hold as now.
 
 ### E44. A still hole's well holds up to Nariai's growth
 
@@ -333,3 +308,22 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
   bandwidth at 200 000 (`docs/step_cost.md`). The stars carry their dt / dtau (`pairMotionTimed`).
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
+
+### E50. Under Orbit Speed above 1 no hole of a pair moves at or past the world's light
+
+Sources: E42 (12.12.2026): `closingTop` in `companion.ts`, the hole speeds `advance` hands the step in `scene.ts`.
+
+- **Now.** E42 holds every hole of a pair below light in the pair's own time, Orbit Speed's: the closing is topped
+  where the lighter hole meets light, and the turn is Kepler's. Orbit Speed then multiplies those speeds against
+  the world's light, which the step's boosted field (E36) and the clock the echo reads take β by: the closest pair
+  (two holes of Size 1, 5.7 r_s apart) moves each hole at 0.18 c at Inspiral 1 and 0.965 c at Inspiral 300 where
+  their horizons meet, so past the world's light from Orbit Speed 5.5 and 1.04 on; the knob reaches 78. The step
+  holds β at 0.999999 there, where E42 found a camera's ray thrown by a pull a million times the field's.
+- **Law.** No hole moves at or past light.
+- **Target.** One of two, measured first `[inferred]`: the pair's time sped by Orbit Speed against the world's
+  light with the closing's top and the turn counted in the world's light (the turn of a close pair at Orbit Speed
+  78 then held by a floor of its own); or the slider's end where the closest pair at Inspiral 300 stays below the
+  world's light.
+- **Done when.** A law: every hole speed the clock and the step hand over the last second before the closest pair
+  merges stays below the world's light at Orbit Speed's ends, at Inspiral 1 and 300.
+

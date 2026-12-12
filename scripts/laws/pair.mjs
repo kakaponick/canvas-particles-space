@@ -96,8 +96,14 @@ export default function pair ({ law, waiting }, m) {
   const DISTANCE = 8
   const CLOSEST = 0.6
   const clock = LIGHT_SPEED * SHADOW_RADII / SHADOW_SHARE
-  // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size)
+  // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size); held below
+  // light (E42), the gap closing no faster than w, at which the lighter hole, M / m1 of the gap's speed from its
+  // centre, meets light's speed with the turn at its fastest, Kepler's at the larger of the Orbit Floor and the gap
+  // the horizons meet at, r_s + size r_s without spin
   const closing = 6.4 * SIZE * (1 + SIZE)
+  const MEET = 1 + SIZE
+  const TOP = Math.sqrt(((1 + SIZE) / Math.max(1, SIZE)) ** 2 - (1 + SIZE) / 2 / Math.max((1 + SIZE) * CLOSEST * SHADOW_RADII, MEET))
+  const span = (a0, a1) => (a0 ** 4 - a1 ** 4) / closing + (a0 - a1) / TOP
 
   // The pair after `seconds` of the scene in frames of `dt`; the step of no length before them sets the gap
   function flown (seconds, dt) {
@@ -109,19 +115,49 @@ export default function pair ({ law, waiting }, m) {
     return { pair, from, to: pair.gap * SHADOW_RADII, time: frames * dt * clock }
   }
 
-  law('The pair\'s waves close its gap from a0 to a1 in (a0^4 - a1^4) / (6.4 size (1 + size)) r_s / c at Inspiral 1, the same at any frame rate', t => {
+  law('The pair\'s waves close its gap from a0 to a1 in (a0^4 - a1^4) / (6.4 size (1 + size)) + (a0 - a1) / w r_s / c at Inspiral 1, w the top speed that keeps either hole below light, the same at any frame rate, and the two are one where their horizons meet', t => {
     const slow = flown(600, 1 / 30)
     const fast = flown(600, 1 / 240)
     t.above('r_s the gap closed in 600 s', slow.from - slow.to, 1)
-    t.within('r_s / c it took, in frames of 1/30 s', slow.time, (slow.from ** 4 - slow.to ** 4) / closing, 1e-3)
-    t.within('r_s / c it took, in frames of 1/240 s', fast.time, (fast.from ** 4 - fast.to ** 4) / closing, 1e-3)
+    t.within('r_s / c it took, in frames of 1/30 s', slow.time, span(slow.from, slow.to), 1e-3)
+    t.within('r_s / c it took, in frames of 1/240 s', fast.time, span(fast.from, fast.to), 1e-3)
     t.within('the gap after 600 s in frames of 1/240 s against 1/30 s, r_s', fast.to, slow.to, 1e-9)
-    // The two are one hole when the fourth power is spent
-    const merger = DISTANCE ** 4 * SHADOW_RADII ** 4 / closing / clock
+    // The two are one hole when the gap reaches the horizons' radii
+    const merger = span(DISTANCE * SHADOW_RADII, MEET) / clock
     const before = flown(merger - 0.5, 1 / 30)
     const after = flown(merger + 0.5, 1 / 30)
-    t.above('the gap half a second before a0^4 / (6.4 size (1 + size)), r_s', before.to, 0)
-    t.is('the gap half a second after it, r_s', after.to, 0)
+    t.above('the gap half a second before the horizons meet, r_s past where they meet', before.to - MEET, 0)
+    t.below('how far the two have merged half a second before', before.pair.merged, 1)
+    t.is('the gap half a second after, r_s', after.to, 0)
+    t.is('how far the two have merged half a second after', after.pair.merged, 1)
+  })
+
+  law('No hole of a pair moves at or past light (E42): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300, below light\'s; the frame the two holes\' places become their centre\'s hands each its own velocity by the clock', t => {
+    // Two holes of Size 1 at their Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the
+    // orbit's axis, precessing
+    for (const inspiral of [1, 300]) {
+      const { scene, input } = sceneOf(m, {
+        fieldEnabled: false, companionSize: 1, companionDistance: 5.7 / SHADOW_RADII, companionClosest: 5.7 / (2 * SHADOW_RADII),
+        companionInspiral: inspiral, companionPrecession: 1, blackHoleSpin: 0.9, spinTilt: 100
+      })
+      const frames = []
+      for (let frame = 0; frame < 60 * 10 && !(frames.length > 0 && frames[frames.length - 1].since > 0.1); frame++) {
+        scene.advance(1 / 60, input)
+        const step = scene.frame.step
+        const light = step.light * step.holeDepth / step.focal
+        frames.push({
+          time: (frame + 1) / 60, since: scene.measure().pair.since,
+          first: Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ) / light,
+          second: Math.hypot(step.companionVelX, step.companionVelY, step.companionVelZ) / light
+        })
+      }
+      const met = frames.findIndex(f => f.since >= 0)
+      t.above(`Inspiral ${inspiral}: the frame they merge in`, met, 0)
+      const last = frames.slice(Math.max(0, met - 60), met + 1)
+      t.below(`Inspiral ${inspiral}: the main hole's fastest over the last second and the merger's frame, in light's speed`, Math.max(...last.map(f => f.first)), 1)
+      t.below(`Inspiral ${inspiral}: the second hole's fastest, in light's speed`, Math.max(...last.map(f => f.second)), 1)
+      t.above(`Inspiral ${inspiral}: the second hole's fastest, moving`, Math.max(...last.map(f => f.second)), 0.01)
+    }
   })
 
   law('The pair turns at Kepler\'s rate for its two masses, omega^2 a^3 = G (m1 + m2) = (1 + size) / 2', t => {

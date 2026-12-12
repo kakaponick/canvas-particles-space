@@ -167,25 +167,38 @@ export default function world ({ law }, m) {
     t.within('the pair\'s gap, main radii', fast.pair.gap, slow.pair.gap, 1e-6)
   })
 
-  law('The pair\'s phase over a step is the integral of Kepler\'s omega while Peters\' law closes the orbit, through Orbit Floor too', t => {
+  law('The pair\'s phase over a step is the integral of Kepler\'s omega while Peters\' law closes the orbit, held below light or not, through Orbit Floor too', t => {
     const { closedPhase } = m.companion
     const kepler = 1.3
-    // The integral by the midpoint rule in a million steps, a^4 falling evenly and the orbit held at the floor
-    const summed = (span, closing, floor, dt) => {
+    // The integral by the midpoint rule in a million steps, the gap where the time from the span (span^4 - a^4) /
+    // closing + (span - a) / top is the moment, found by halving, and the orbit held at the floor
+    const summed = (span, closing, floor, dt, top) => {
       const count = 1e6
       const h = dt / count
       let sum = 0
+      let hi = span
       for (let i = 0; i < count; i++) {
-        const a = Math.max(Math.sqrt(Math.sqrt(Math.max(span ** 4 - closing * (i + 0.5) * h, 0))), floor)
+        const moment = (i + 0.5) * h
+        let lo = 0
+        let up = hi
+        for (let k = 0; k < 60 && up - lo > 1e-14 * up; k++) {
+          const mid = (lo + up) / 2
+          if ((span ** 4 - mid ** 4) / closing + (span - mid) / top > moment) lo = mid
+          else up = mid
+        }
+        hi = up
+        const a = Math.max((lo + up) / 2, floor)
         sum += kepler / (a * Math.sqrt(a)) * h
       }
       return sum
     }
-    for (const [what, span, closing, floor, dt] of [
-      ['far from the floor', 20, 1e4, 3, 1], ['reaching the floor within the step', 6, 2e3, 5, 1],
-      ['at the floor', 4, 2e3, 5, 1], ['closing by a hair', 20, 1e-6, 3, 1 / 60]
+    for (const [what, span, closing, floor, dt, top] of [
+      ['far from the floor', 20, 1e4, 3, 1, Infinity], ['reaching the floor within the step', 6, 2e3, 5, 1, Infinity],
+      ['at the floor', 4, 2e3, 5, 1, Infinity], ['closing by a hair', 20, 1e-6, 3, 1 / 60, Infinity],
+      ['held below light, far from the floor', 20, 1e4, 3, 1, 1.5], ['held below light, reaching the floor within the step', 6, 3840, 3.12, 2.5, 1.92],
+      ['held below light, closing by a hair', 20, 1e-6, 3, 1 / 60, 1.92]
     ]) {
-      t.within(`${what}: radians`, closedPhase(kepler, span, closing, floor, dt), summed(span, closing, floor, dt), 1e-9)
+      t.within(`${what}: radians`, closedPhase(kepler, span, closing, floor, dt, top), summed(span, closing, floor, dt, top), 1e-9)
     }
   })
 
@@ -231,18 +244,33 @@ export default function world ({ law }, m) {
   // Omega_i = P / h^3 ((2 + 1.5 q_i) L m + 0.5 S_j - 1.5 (S_j . m) m - 1.5 q_i (S_i . m) m), q_1 = m2 / m1 and q_2 its
   // inverse, the plane's normal m takes what they give, dm / dt = -(Omega_1 x S1 + Omega_2 x S2) / L, the waves
   // taking L = lean sqrt(h) down along it; the plane's first direction e turns at m x dm / dt (the frame of least
-  // rotation); the orbit's phase at Kepler's rate k / h^1.5 in that plane; h the gap held at the Orbit Floor, a^4
-  // falling evenly by Peters' law up to the merger. Fourth-order Runge and Kutta, `fine` steps a frame: the kink at
+  // rotation); the orbit's phase at Kepler's rate k / h^1.5 in that plane; h the gap held at the Orbit Floor, the
+  // gap closing by Peters' law held below light up to where the horizons meet (E42): the time from the start
+  // (a0^4 - a^4) / C + (a0 - a) / w, a found by halving. Fourth-order Runge and Kutta, `fine` steps a frame: the kink at
   // the floor holds it to the second order there, so a pair that reaches its floor fast takes 256 (16 left it 3e-6 off)
   function finePrecession ({ size, distance, closest, inspiral, share, spin1, spin2, perSecond, frames, fine }) {
     const P = 2 * perSecond * share / 8
     const lean = size * Math.sqrt(2 / (1 + size))
     const kepler = perSecond * Math.sqrt((1 + size) / 2)
     const closing = 6.4 * inspiral * size * (1 + size) * perSecond
-    const from4 = (distance * SHADOW_RADII) ** 4
+    const from = distance * SHADOW_RADII
     const floor = (1 + size) * closest * SHADOW_RADII
-    const merger = closing > 0 ? from4 / closing : Infinity
-    const held = t => Math.max(Math.sqrt(Math.sqrt(Math.max(from4 - closing * t, 0))), floor)
+    const meet = m.companion.horizonGap(size, Math.hypot(...spin1), Math.hypot(...spin2))
+    const top = m.companion.closingTop(kepler, perSecond, size, floor, meet)
+    const since = a => (from ** 4 - a ** 4) / closing + (from - a) / top
+    const merger = closing > 0 ? since(meet) : Infinity
+    const gapAt = t => {
+      if (!(closing > 0)) return from
+      let lo = meet
+      let hi = from
+      for (let k = 0; k < 200 && hi - lo > 1e-15 * hi; k++) {
+        const mid = (lo + hi) / 2
+        if (since(mid) > t) lo = mid
+        else hi = mid
+      }
+      return (lo + hi) / 2
+    }
+    const held = t => Math.max(gapAt(Math.min(t, merger)), floor)
     const c1 = 2 + 1.5 * size
     const c2 = 2 + 1.5 / size
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -324,7 +352,7 @@ export default function world ({ law }, m) {
     const lean = size * Math.sqrt(2 / (1 + size))
     const floor = (1 + size) * closest * SHADOW_RADII
     for (let frame = 0; frame < frames; frame++) {
-      stepPair(pair, size, distance, 1, 0, perSecond, 1 / REFERENCE_FPS, (frame + 1) / REFERENCE_FPS, closest, inspiral, 0, 0)
+      stepPair(pair, size, distance, 1, 0, perSecond, 1 / REFERENCE_FPS, (frame + 1) / REFERENCE_FPS, closest, inspiral, 0, 0, Math.hypot(...spin1), Math.hypot(...spin2))
       precessPair(pair, size, 1, perSecond, 1 / REFERENCE_FPS, closest, share, 0, 0, 1, ...spin1, ...spin2)
       const shown = (turn, v) => {
         carry(pair.carried, turn, v[0], v[1], v[2], out, 0)

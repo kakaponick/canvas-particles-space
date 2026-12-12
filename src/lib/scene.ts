@@ -44,7 +44,7 @@ import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SW
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { starTable } from './tidal_debris'
-import { CARRIED, carry, carryNone, createPair, kickPair, leaveMass, mergeSpins, precessPair, stepPair } from './companion'
+import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
@@ -1218,7 +1218,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const pairTime = holeTime(world, shadowShare * shortSide) / 2
     stepPair(
       pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
-      state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger
+      state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin
     )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
     // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
@@ -2017,7 +2017,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.burst = 0
     // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
     // which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
-    // any frame rate; a jump of more than half its radius in a frame (a cut, an anchor moved) is no motion
+    // any frame rate; a jump of more than half its radius in a frame (a cut, an anchor moved) is no motion. A
+    // mean at or past light's speed is no hole's motion either (E42: the frame two holes become one, where each
+    // hole's place becomes their centre's, or a knob moved): the hole moves at its own velocity by the pair's
+    // clock, the turn and the closing in the pair's plane and the kick
     {
       const worldPerPixel = pivot / settings.focal
       const nowX = settings.holeWorldX
@@ -2028,17 +2031,36 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const secondZ = settings.companionWorldZ
       const moving = holeMotion.stepped && frameScale > 0
       const most = 0.5 * horizon * worldPerPixel * frameScale
+      const lightMoves = settings.light * worldPerPixel * frameScale
+      // The pair's clock's own velocities, a frame's worth: in its plane, radii a second, and the kick's
+      const ownScale = pairUnit * worldPerPixel / REFERENCE_FPS * frameScale
+      const kickScale = sinceMerger > 0 ? Math.abs(state.companionSpeed) * pairTime / SHADOW_RADII * ownScale : 0
+      const kickX = pair.kickX * kickScale
+      const kickY = pair.kickY * kickScale
+      const kickZ = pair.kickZ * kickScale
       let vx = moving ? nowX - holeMotion.x : 0
       let vy = moving ? nowY - holeMotion.y : 0
       let vz = moving ? nowZ - holeMotion.z : 0
-      if (Math.hypot(vx, vy, vz) > most) vx = vy = vz = 0
+      let mean = Math.hypot(vx, vy, vz)
+      if (mean > most) vx = vy = vz = 0
+      else if (mean >= lightMoves && companionRadius > 0) {
+        vx = (pair.mainVX * pairPlane[0] + pair.mainVY * pairPlane[3]) * ownScale + kickX
+        vy = (pair.mainVX * pairPlane[1] + pair.mainVY * pairPlane[4]) * ownScale + kickY
+        vz = (pair.mainVX * pairPlane[2] + pair.mainVY * pairPlane[5]) * ownScale + kickZ
+      }
       settings.holeVelX = vx / Math.max(frameScale, 1e-6)
       settings.holeVelY = vy / Math.max(frameScale, 1e-6)
       settings.holeVelZ = vz / Math.max(frameScale, 1e-6)
       vx = moving && companionRadius > 0 ? secondX - holeMotion.companionX : 0
       vy = moving && companionRadius > 0 ? secondY - holeMotion.companionY : 0
       vz = moving && companionRadius > 0 ? secondZ - holeMotion.companionZ : 0
-      if (Math.hypot(vx, vy, vz) > most) vx = vy = vz = 0
+      mean = Math.hypot(vx, vy, vz)
+      if (mean > most) vx = vy = vz = 0
+      else if (mean >= lightMoves) {
+        vx = (pair.companionVX * pairPlane[0] + pair.companionVY * pairPlane[3]) * ownScale + kickX
+        vy = (pair.companionVX * pairPlane[1] + pair.companionVY * pairPlane[4]) * ownScale + kickY
+        vz = (pair.companionVX * pairPlane[2] + pair.companionVY * pairPlane[5]) * ownScale + kickZ
+      }
       settings.companionVelX = vx / Math.max(frameScale, 1e-6)
       settings.companionVelY = vy / Math.max(frameScale, 1e-6)
       settings.companionVelZ = vz / Math.max(frameScale, 1e-6)
@@ -2941,7 +2963,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         sceneClock[C.closing] = closing
         sceneClock[C.floor] = (1 + size) * state.companionClosest * SHADOW_RADII * unit
         sceneClock[C.gap] = pair.gap * SHADOW_RADII * unit
-        sceneClock[C.merger] = merged ? -pair.since / lightTime : closing > 0 ? sceneClock[C.gap] ** 4 / closing : Infinity
+        sceneClock[C.top] = pair.top * lightTime * unit
+        sceneClock[C.meet] = pair.meet * unit
+        sceneClock[C.merger] = merged ? -pair.since / lightTime : closing > 0 ? closingSpan(sceneClock[C.gap], sceneClock[C.meet], closing, sceneClock[C.top]) : Infinity
         sceneClock[C.precess] = precessing ? 2 * state.companionSpeed * pairTime * state.companionPrecession * lightTime * unit ** 3 / 8 : 0
         sceneClock[C.lean] = precessing ? pairSense * size * Math.sqrt(2 / (1 + size) / unit) : 0
         sceneClock[C.ratio] = size

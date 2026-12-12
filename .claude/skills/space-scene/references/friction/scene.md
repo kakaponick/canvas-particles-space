@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A number added to the pair's clock, laid by hand four times (2026-12-12)
+- Wanted / got: E42, the closing's top speed and the gap the horizons meet at in the pair's clock; the clock is laid
+  from a pair by hand in four places, and each needed the two numbers and the merger's moment written again.
+- Missing: one function that lays a clock (PAIR_CLOCK) from a stepped pair and its knobs, which the four call.
+- Where: `sceneClock` in `src/lib/scene.ts`, `clockOf` in `scripts/mirrors/rows.mjs`, `steppedPair` in
+  `scripts/laws/echo.mjs`, the moments `blast_echo_moving.ts` refits (`echoMovingFrame`); the habit stands over
+  `PAIR_CLOCK` in `src/lib/pair_clock.ts`.
+
 ### A spin along the line of flight read with exact zeros (2026-12-11)
 - Wanted / got: E22, the stream's own state round a spin whose axis is the line of flight; at Spin Tilt 180 the
   step held Spin Up 1.1e-16 and the swirl's y -1.4e-16, and a test of exact zeros refused the scene.
