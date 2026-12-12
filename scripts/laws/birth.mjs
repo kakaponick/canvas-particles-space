@@ -764,8 +764,8 @@ export default function birth ({ law, waiting }, m) {
   // The field the newborn's past leaves at `settings`, on the step's model, against the same field carried three
   // times as long again: the widest gap of their counts by distance from the hole and from the middle, by speed
   // in the field's light (a third of a decade a bin) and by the way it goes, in standard deviations of the two
-  // counts' noise
-  function againstOlder (settings, particles) {
+  // counts' noise; the readings themselves beside it (fieldReading), and the model's draws by `seed`
+  function againstOlder (settings, particles, { seed = 1 } = {}) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
     scene.advance(0, input, false)
     const { frame } = scene
@@ -777,38 +777,12 @@ export default function birth ({ law, waiting }, m) {
       records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
     }
     const steps = frame.fieldSettle
-    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
-    const unit = step.holeDepth / step.focal
-    const rs = step.holeRadius * unit * step.holeMass / SHADOW_RADII
-    const light = fieldLight(step) * unit
-    const reading = () => {
-      const counts = { hole: new Array(24).fill(0), middle: new Array(12).fill(0), speed: new Array(12).fill(0), way: [0, 0] }
-      for (let o = 0; o < records.length; o += RECORD) {
-        const x = records[o] - step.holeWorldX
-        const y = records[o + 1] - step.holeWorldY
-        const z = records[o + 2] - step.holeWorldZ
-        const d = Math.hypot(x, y, z)
-        counts.hole[Math.min(23, Math.max(0, Math.floor(Math.log10(Math.max(d, 1e-9) / rs) * 6)))]++
-        counts.middle[Math.min(11, Math.floor(Math.hypot(records[o], records[o + 1], records[o + 2] - step.holeDepth) / step.farZ * 12))]++
-        const v = Math.hypot(records[o + 4], records[o + 5], records[o + 6])
-        counts.speed[Math.min(11, Math.max(0, Math.floor(Math.log10(Math.max(v, 1e-12) / light) * 3 + 9)))]++
-        const radial = (x * records[o + 4] + y * records[o + 5] + z * records[o + 6]) / Math.max(d, 1e-9)
-        if (Math.abs(radial) > WAY_LEAST * v) counts.way[radial > 0 ? 0 : 1]++
-      }
-      return counts
-    }
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { seed })
     model.run(records, particles, steps, SETTLE_SCALE, 0)
-    const own = reading()
+    const own = fieldReading(step, records)
     model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
-    const long = reading()
-    let most = 0
-    for (const key of Object.keys(own)) {
-      own[key].forEach((count, k) => {
-        const both = count + long[key][k]
-        if (both > 0) most = Math.max(most, Math.abs(count - long[key][k]) / Math.sqrt(both))
-      })
-    }
-    return { steps, most }
+    const long = fieldReading(step, records)
+    return { steps, most: readingsApart(own, long), own, long }
   }
 
   law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }], (t, settings) => {
@@ -1338,13 +1312,31 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // Round a second hole the step's pieces turn with the stream (E23), and the past without Orbital Force, the
-  // falls, leaves the stream's field: 3.9 standard deviations before E23, 2.97 after it (11.12.2026). It reads one
-  // seed, and a change of the step redraws its 300 particles: before E35 3.11 at it and 2.60 to 4.04 at five others,
-  // since 3.44 and 2.52 to 3.80 (friction/checking.md: a broken count law is read over six seeds on both texts)
-  law('Under Orbital Force with no flight round a second hole, the past without Orbital Force leaves a field that reads as one four times as old, on the step\'s model: 300 particles at Orbital Force 40, Relativity 0 and a second hole of Size 0.5, every count within 3.5 standard deviations', t => {
-    const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, 300)
-    t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
+  // Round a second hole with no flight the past without Orbital Force, two falls, ends with the field still in step
+  // with its first births: those at rest across the column are taken within the first fall (280 of 300) and
+  // made anew at the far end, every birth falls nearly as the last did, and the field breathes with that cycle
+  // until the spread the second hole gives the cycles mixes it. At two falls the bodies passing the second hole,
+  // 15 to 21 r_s from the main one at a tenth to a fifth of light's speed, stood at 20 to 26 of 300 against 33 to
+  // 69 from four falls to 128, every seed alike (the first births fall by no draw). Read at one seed the gap stood
+  // about the bar, and the law held or broke by the draw: 2.52 to 3.80 over six seeds (12.12.2026). Pooled over
+  // seeds the draws' noise falls and the gap stays: over three, two falls against eight read 4.80, four against
+  // 16 1.70, and 32 against 128 1.32. So the law reads six seeds of the model's draws, their counts added bin by
+  // bin, and its bar is the noise of those sums over the same fifty bins (E47)
+  waiting('E47', 'Under Orbital Force with no flight round a second hole, the past leaves a field that reads as one four times as old, on the step\'s model: 300 particles at Orbital Force 40, Relativity 0 and a second hole of Size 0.5, at six seeds of the model\'s draws, their counts added bin by bin, every sum within 3.5 standard deviations', t => {
+    const own = {}
+    const long = {}
+    const alone = []
+    let steps = 0
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const read = againstOlder({ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, 300, { seed })
+      steps = read.steps
+      alone.push(read.most.toFixed(2))
+      for (const key of Object.keys(read.own)) {
+        own[key] = read.own[key].map((count, k) => count + (own[key]?.[k] ?? 0))
+        long[key] = read.long[key].map((count, k) => count + (long[key]?.[k] ?? 0))
+      }
+    }
+    t.below(`${steps} steps against ${4 * steps}, six seeds added, standard deviations at the widest (each seed alone ${alone.join(', ')})`, readingsApart(own, long), 3.5)
   })
 
   // Round a spin whose axis is not the swirl's (the swirl along the line of flight, or turned partway toward the

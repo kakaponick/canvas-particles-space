@@ -62,7 +62,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E41 | The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns | | `companion.ts`, `scene.ts`, `pair_clock.ts` |
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
-| E45 | Under Orbital Force round a second hole the past leaves the stream's field at every seed | | `scripts/laws/birth.mjs`, `step_stream.ts` |
+| E47 | Under Orbital Force with no flight the past round a second hole leaves the stream's field | | `particle_simulation.ts`, `newborn_swirl.ts`, `field_feedback.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

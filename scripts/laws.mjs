@@ -59,6 +59,11 @@
 // - A body stepped against a path followed directly is read at the time it has flown (frames times step), not
 //   at the time asked, or the gap is the step count's rounding (laws/kerr_matter.mjs).
 // - A placing held against a model reads the model against itself first, two seeds, at the length it uses.
+// - A law of counts on the step's model reads several seeds of its draws (stepModel's `seed`), their counts
+//   added bin by bin, its bar the noise of those sums: at one seed a gap about the bar holds or breaks by the
+//   draw, and any change of the step's arithmetic redraws it. A broken count law is read so on both texts
+//   before the change is blamed, and its widest bins named (laws/birth.mjs, "round a second hole": 2.52 to 3.80
+//   at six seeds alone, 7.82 added, the field still in step with its first births).
 // - The laws call the scene's functions from JavaScript, where tsc does not look: after a change to a
 //   signature a law calls, grep scripts/laws/ for its name and run this before the rebase is done.
 // - A paper a law is held to is read with curl, the web-fetch agent being refused arxiv.org and iopscience:

@@ -330,21 +330,33 @@ Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/
   its light under half a level", "No body stands above a horizon in a space that grows or shrinks") and E35's
   falls hold at the new most; the mirror row `holeWell` holds there on the card.
 
-### E45. Under Orbital Force round a second hole the past leaves the stream's field at every seed
+### E47. Under Orbital Force with no flight the past round a second hole leaves the stream's field
 
-Sources: E35 (12.12.2026): `scripts/laws/birth.mjs`, "Under Orbital Force with no flight round a second hole, the
-past without Orbital Force leaves a field that reads as one four times as old"; the friction log's entry "A law
-of counts that holds at its one seed and breaks at most others" (`.claude/skills/space-scene/references/friction/checking.md`).
+Sources: E45 (12.12.2026): `scripts/laws/birth.mjs`, "Under Orbital Force with no flight round a second hole, the
+past leaves a field that reads as one four times as old", waiting for this package; `orbitalSpan` and
+`settleSteps` in `particle_simulation.ts`; `streamKind` in `newborn_swirl.ts`.
 
-- **Now.** The law reads 300 particles at one seed, the widest |count - count| / sqrt(both) over some fifty bins
-  under 3.5. On master's model (`4ff42ae2`) it reads 3.11 at its seed and 2.60, 3.59, 4.04, 3.62 and 3.80 at five
-  others; since E35 3.44, and 2.52 to 3.80. Any change of the step's arithmetic redraws its chaos, so the law passes
-  or breaks by the draw; the largest gaps stand in the far bins of speed and of distance from the middle, not near
-  the holes.
-- **Law.** The past leaves the field a step four times as long leaves, within the counts' noise, whatever the
-  seed.
-- **Target.** The law read over several seeds or more particles, its bar the noise of that many; the gap traced to
-  its bodies, and repaired where the past's fall leaves the stream's field (E23's turn, the falls round a second
-  hole) `[inferred]`.
-- **Done when.** Over six seeds of the step's model every count stands within the bar the counts' noise sets for
-  the bins read, and the law says how many seeds it reads.
+- **Now.** With no flight under Orbital Force round a second hole the past is the one without Orbital Force,
+  `SETTLE_FALLS` (2) falls, and the field it leaves is still in step with its first births. Those at rest across
+  the column are taken within the first fall (280 of 300 on the step's model) and made anew at the far end, every
+  birth falls nearly as the last did, and the field breathes with that cycle until the spread the second hole
+  gives the cycles mixes it. At Orbital Force 40, Relativity 0 and a second hole of Size 0.5 (20.8 r_s off), the
+  bodies passing the second hole, 15 to 21 r_s from the main one at a tenth to a fifth of light's speed, stood at
+  20 to 26 of 300 after two falls against 33 to 69 from four falls to 128, at every seed; the law, six seeds of
+  300 added bin by bin, reads 7.82 standard deviations against 3.5. No body is held: each was made anew within
+  two falls, at every age to 128. The age at which a field reads as the oldest one within the noise of 300 bodies
+  (one seed, 2.5 or under) moves with the pair: 4 falls at Size 0.5, 8 at Size 0.1 and at Size 2, past 16 with the
+  pair half as far apart (Distance 4, 10.4 r_s: 6.02 at 8 falls against 32, 3.21 at 16). As the second hole
+  shrinks or closes on the main one the cycles' spread goes to one hole's, where the field stays in step for
+  hundreds of falls (`ORBIT_FALLS`: 512 at Orbital Force 5 and 40, Relativity 1), so no count of falls short of
+  that holds across the knobs.
+- **Law.** The past is whole: the field is the renewal's stationary state, a body in a cycle drawn with weight its
+  length at an age drawn evenly over it, as an endless stream leaves it.
+- **Target.** The stream's own state round a second hole: the card runs the past in passes as it does round a
+  spin whose axis is not the swirl's (`STREAM_REDRAWN`, each newborn born at its own step of a pass as long as
+  the longest cycle), which leaves the renewal's state however slowly the cycles mix, its span from the far end's
+  births stepped round both holes `[inferred]`; or, where that span cannot be bounded, `ORBIT_FALLS` falls as
+  round one hole, measured at Relativity 0 and round the pair first (15.9 s of the page's past at the defaults,
+  `docs/past_cost.md`).
+- **Done when.** The law waiting for E47 holds, six seeds added; and the same reading holds at Size 0.1, Size 2
+  and Distance 4.
