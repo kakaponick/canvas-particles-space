@@ -37,15 +37,18 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   frame, which no row holds: a scratch build put the renderer's `echoFrame`, `echoHere` and `skyCamera` into a
   global, a copy of `measure.mjs` read it back under the bench's `--set`, and the twin marched every twelfth pixel
   and tiles of a warp's pixels, each step's limit (the stride, the pair's turn, the plane) counted by lines put
-  into its text.
+  into its text. F30's fourth (the coarse grid) bundled it once more for the pulls each ray takes, its stop and its
+  grid's read, while the bench's frame came from the stand-in.
 - Missing: `node scripts/lab.mjs march <row words> --share <s>` printing, for each of a row's inputs, the steps
   a ray takes and its gap at the card's share and at a finer one, and the reference against twice as fine, so a
   stride rule is weighed and an unconverged reference told before a bench; and `--grid <n>`, a row's frame
-  sampled by blocks of pixels, the pulls a ray and the share of pixels a grid's rays read within the bar; and
-  `--page '<json>'`, the frame the page lays under those settings in place of a row's, with the pulls a ray,
-  those of a warp's slowest lane and the limit each step was held by.
+  sampled by blocks of pixels, the pulls a ray; and `--page '<json>'`, the frame the page lays under those
+  settings in place of a row's, with the pulls a ray, those of a warp's slowest lane and the limit each step was
+  held by. The page's frame and the grid's read are laid by a law now (below).
 - Where: `scripts/lab.mjs`, `scripts/mirrors/rows.mjs` (the habit, beside `MOVING_FINE` in
-  `src/lib/blast_echo_moving.ts`: a reference is run at twice its fineness on the inputs it is added for).
+  `src/lib/blast_echo_moving.ts`: a reference is run at twice its fineness on the inputs it is added for); the bench's frame
+  as the renderer lays it from the stand-in's `composite`, and a window of its pixels read by the coarse grid, in
+  the law "The coarse grid of the camera's rays" of `scripts/laws/echo.mjs`.
 
 ### A composite's part read alone that carried the part read before it (2026-12-12)
 - Wanted / got: F32, the composite's `main` run for one pixel part by part (the sky's plasma, then the blast's

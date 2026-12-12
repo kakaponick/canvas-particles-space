@@ -646,6 +646,110 @@ export default function echo ({ law, waiting }, m) {
   function cross (a, b) {
     return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   }
+  // The coarse grid of the camera's rays (F30, echoMovingSeen): the bench's two frames round a pair that moves or
+  // spins, laid as the renderer lays them from what `advance` hands it, each pixel of windows over the picture read
+  // as the composite reads it, the card's text of the read (echoGridBlend) run here on the grid's rays and its own
+  // ray followed by the march's twin at the card's share
+  const GRID_SCENES = [
+    ['round the pair of Size 0.7 at Distance 8 that turns', { blast: 3, companionSize: 0.7 }],
+    ['round it with the main hole at Spin 0.9 and the second at 0.7', { blast: 3, companionSize: 0.7, blackHoleSpin: 0.9, companionOwnSpin: 0.7 }]
+  ]
+  law('The coarse grid of the camera\'s rays round a pair that moves or spins reads a pixel between its rays within the bar of the pixel\'s own ray (0.02 r_s of its place on the sheet and r_s / c of its light-time, echoMovingGrain\'s), and reads dark under a thousandth of the pixels whose own ray meets the sheet', GRID_SCENES, (t, [name, settings]) => {
+    const B = m.blast_echo
+    const F = B.ECHO_PAIR_FRAME
+    const width = 1920
+    const height = 1080
+    const { scene, input } = sceneOf(m, settings, { width, height })
+    for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
+    const c = scene.frame.composite
+    t.is(`${name}: the echo is the moving pair's`, c.echoMoving, 1)
+    // The renderer's frame of the echo (prepareEcho and prepareMovingEcho of particle_renderer.ts): the sky's camera
+    // at the picture's middle moved toward its vanishing point, the holes along their directions through it
+    const sky = [width / 2 + (c.skyVanishX - width / 2) * c.skyCenter, height / 2 + (c.skyVanishY - height / 2) * c.skyCenter, Math.max(width, height) / 2]
+    const toward = (x, y) => {
+      const length = Math.hypot(x - sky[0], y - sky[1], sky[2])
+      return [(x - sky[0]) / length, (y - sky[1]) / length, sky[2] / length]
+    }
+    const frame = new Float64Array(F.length)
+    B.echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
+    const lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.echoSlow, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
+      c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
+    lay(0)
+    const here = E.sheetHere(E.echoSheetShape(new Float64Array(E.ECHO_SHEET.length), frame, c.echoDepth, c.echoSince))
+    lay(here)
+    const pair = new Float64Array(P.length)
+    E.frameLightPair(pair, frame)
+    const hit = new Float64Array(H.length)
+    const way = new Float64Array(3)
+    // A pixel's ray (echoMovingRay): its place on the sheet and light-time, the time -1 where it meets none, or
+    // null where it does not face the sheet
+    const ray = (x, y) => {
+      const look = [x + 0.5 - sky[0], height - y - 0.5 - sky[1], sky[2]]
+      const length = Math.hypot(...look)
+      const facing = (look[0] * frame[F.sheet] + look[1] * frame[F.sheet + 1] + look[2] * frame[F.sheet + 2]) / length
+      if (facing <= 0) return null
+      for (let r = 0; r < 3; r++) way[r] = (look[0] * frame[F.look + r] + look[1] * frame[F.look + 3 + r] + look[2] * frame[F.look + 6 + r]) / length
+      const state = E.movingMarch(pair, [0, 0, 0], way, frame[F.slow] * (frame[F.blast + 3] + here), -1, frame.subarray(F.sheet, F.sheet + 3), frame[F.sheet + 3],
+        E.MOVING_CAMERA_CARD, hit)
+      return state > 0 ? [hit[H.place], hit[H.place + 1], hit[H.place + 2], hit[H.time]] : [0, 0, 0, -1]
+    }
+    const read = readGlsl(cutFunction(E.ECHO_MOVING_READ_GLSL, 'echoGridBlend', ['echoGridBend']).text)
+    const names = Array.from({ length: 12 }, (_, k) => `vec4(r${4 * k}, r${4 * k + 1}, r${4 * k + 2}, r${4 * k + 3})`)
+    const run = `vec4 got = echoGridBlend(${names.join(', ')}, vec2(sx, sy));`
+    const gives = ['got.x', 'got.y', 'got.z', 'got.w']
+    // 80 windows of 16 by 16 pixels over the picture, placed by a fixed sequence, the grid's rays round each
+    let seed = 7
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    let facing = 0
+    let between = 0
+    let darkLit = 0
+    let place = 0
+    let time = 0
+    for (let w = 0; w < 80; w++) {
+      const x0 = 2 * Math.floor(next() * (width / 2 - 8))
+      const y0 = 2 * Math.floor(next() * (height / 2 - 8))
+      const grid = new Map()
+      // Texel k of the grid, the ray of the pixel 2 (k - 1) each way
+      const texel = (kx, ky) => {
+        const key = `${kx},${ky}`
+        if (!grid.has(key)) grid.set(key, ray(2 * (kx - 1), 2 * (ky - 1)) ?? [0, 0, 0, -1])
+        return grid.get(key)
+      }
+      for (let y = y0; y < y0 + 16; y++) {
+        for (let x = x0; x < x0 + 16; x++) {
+          const own = ray(x, y)
+          if (!own) continue
+          facing++
+          const kx = Math.floor(x / 2) + 1
+          const ky = Math.floor(y / 2) + 1
+          const sx = 0.5 * (x - 2 * (kx - 1))
+          const sy = 0.5 * (y - 2 * (ky - 1))
+          if (sx + sy === 0) continue
+          const stencil = [[-1, 0], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [2, 1], [0, -1], [0, 2], [1, -1], [1, 2]].map(([dx, dy]) => texel(kx + dx, ky + dy))
+          const inputs = { sx, sy }
+          stencil.forEach((one, k) => one.forEach((value, i) => { inputs[`r${4 * k + i}`] = value }))
+          const got = read(inputs, run, gives)
+          if (got[3] < -1.5) continue
+          if (got[3] < 0) {
+            if (own[3] >= 0) darkLit++
+            continue
+          }
+          between++
+          if (own[3] < 0) {
+            place = Infinity
+            continue
+          }
+          place = Math.max(place, Math.hypot(got[0] - own[0], got[1] - own[1], got[2] - own[2]))
+          time = Math.max(time, Math.abs(got[3] - own[3]))
+        }
+      }
+    }
+    t.above(`${name}: of the pixels facing the sheet, the share read between the grid's rays`, between / facing, 0.6)
+    t.below(`${name}: the farthest a pixel read between the grid's rays stands from its own ray's place, r_s`, place, 0.02)
+    t.below(`${name}: and from its own ray's light-time, r_s / c`, time, 0.02)
+    t.below(`${name}: the share read dark whose own ray meets the sheet`, darkLit / facing, 0.001)
+  })
+
   function dot (a, b) {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   }

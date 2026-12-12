@@ -23,7 +23,11 @@ texture, program or per-particle value joins it.
    Round a pair that moves or spins the table lies over the dust's sheet, 256 by 128 texels (`prepareMovingEcho`,
    `blast_echo_moving.ts`), traced when the pair as it stood at the blast, or the sheet, has moved a
    ten-thousandth in the sheet's own frame, which a camera turning about itself leaves alone, and its composite
-   is the variant with `ECHO_MOVING` too (bit 8, beside `BLAST_ECHO` only).
+   is the variant with `ECHO_MOVING` too (bit 8, beside `BLAST_ECHO` only). That variant draws first, with
+   `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
+   way, which it reads after. Every one of the 32 units holds a texture, so the grid takes the still pair's table's
+   unit, a frame drawing the one echo or the other: it is bound there when the echo turns from one to the other,
+   never each frame, and the program's sampler of it points at another unit while it is drawn into.
 
 ## Invariants
 

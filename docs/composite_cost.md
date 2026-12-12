@@ -112,6 +112,14 @@ Clock 3, two runs each, in turn, master's in brackets): round Size 0.7 turning, 
 spins 0.9 and 0.7, the composite 22 408 and 21 621 (24 472, 24 661), 0.89 of it, the table 5 181 and 5 160 (6 315,
 6 375), 0.82, a frame's draws 27 976 and 27 156 (31 172, 31 424). The hole laid once alone, its divisions as before,
 read 11 760 and 12 084, 4 011 and 4 032, 16 173 and 16 519; and 22 821 and 22 843, 5 354 and 5 377, 28 551 and 28 597.
+With the camera's rays on a coarse grid and light lost off the sheet stopped (F30, 12.12.2026, against `713da5b0`, `--rate 60`,
+Blast Clock 3, two runs each, in turn, master's in brackets, us): round Size 0.7 turning the composite 3 530 and 3 612 (11 910,
+12 188), the sheet table 4 002 and 4 037 a trace (4 025, 4 038); with spins 0.9 and 0.7 the composite 6 100 and 5 846 (22 272,
+22 510), 0.26 to 0.27 of it, the table 5 119 and 5 138 a trace (5 163, 5 212), a frame with its trace some 11.4 to 11.6 ms of
+draws (27 825, 28 118). So light a frame, the page drew two frames a step there, the table and the step on every other one.
+The default scene 300.5 and 359.4 (367.1, 411.8), its path off and its assembly master's. The grid's own pass is the
+composite's program drawn over a quarter of the pixels and a ring; the composite reads 70% of the pixels facing the sheet
+between its rays and marches some 1 to 3% of them on their own, 3 to 5% of the pulls nature's law takes.
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
@@ -178,9 +186,12 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   sheet) that is 1.6e11 lanes, 15 ms at the RTX's peak of single floats where the composite reads 21; slots had put
   it near 8. A probe with 65% more lanes a round read 1.74 of the composite and 1.75 of the table; 24 vec4 carried
   through the march (temporaries 92 -> 128) 1.12; a warp of 8 by 4 pixels runs 1.02 of its lanes' pulls. A quarter
-  of the pulls are rays that meet no sheet and run the loop's 384 (the loop held to 192 read 0.89 of the composite).
+  of the pulls are rays that meet no sheet and run the loop's 384 (the loop held to 192 read 0.89 of the composite): a third of them head off the sheet far out, which `leavesPair` stops
+  for 3 to 4% of the pulls, its answers the same; two thirds circle the main hole by its photon sphere.
   The table's program, 125 temporaries with the aim's search carried through the march, reads 5.1 ms where its lanes
-  at the composite's rate are some 1.4, and 24 vec4 more took it to 54. F30 of docs/physics_plan.md holds the runs.
+  at the composite's rate are some 1.4, and 24 vec4 more took it to 54 (the runs in the commit 46a6c2c8).
+  Since then the camera's rays are marched on a coarse grid (F30, docs/scene/lens.md), a quarter of them and the
+  pixels where they part: the composite round the spinning pair 0.26 to 0.27 of nature's every ray; the table stays.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The

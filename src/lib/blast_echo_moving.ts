@@ -105,6 +105,46 @@ const ECHO_MOVING_TURN = 1
 // with it (F30, 12.12.2026)
 const MERGER_NEAR = 0.001
 const MERGER_APPROACH = 0.9
+// Light followed toward the sheet's plane that heads away from it, outward from the pair's centre and farther out
+// than LEAVES_REACH times either hole's distance from it, is lost: what the pair can still turn it by is less than
+// the slope it leaves the plane at. A ray outward from the centre at d stays at least sqrt(d^2 + l^2) from it after
+// l more, so 2 R less from a hole, R the holes' reach (doubled for a pair its waves had wider apart earlier in its
+// clock); a pull of light at most LEAVES_PULL r_s / r^2 a hole at rest, (1 + v) / (1 - v) times that for one moving
+// at v, a bound past the boosted field's (light's bend by a moving hole is sqrt((1 + v) / (1 - v)) times a still
+// one's at most); its integral over the rest of the path at most pi / 2 sum r_s d / (d - 2 R)^2. Such a ray ran to
+// the loop's end for no grain: 2.2% of the camera's rays round the pair of spins 0.9 and 0.7, a quarter of the pulls
+// (F30, 12.12.2026). Holes outrunning LEAVES_SWIFT of light hold no stop
+const LEAVES_REACH = 8
+const LEAVES_PULL = 3
+const LEAVES_SWIFT = 0.9
+// Fewer camera rays (F30): a pass of the composite marches the ray of every second pixel each way into a texture of
+// their places on the sheet and light-times (echoMovingSeen), and the composite reads a pixel between them from the
+// four round it where a line between two rays misses the third by at most ECHO_GRID_BAR (r_s and r_s / c) along
+// either row and column of the twelve round its block, the error of the read there an eighth of that miss; where
+// they part, or some meet no sheet, the pixel marches its own ray. Half the bar the march itself is held to (0.02,
+// echoMovingGrain's mirror row), so a read stands within the bar of its own ray: over 80 windows of 16 by 16 pixels of
+// the bench's frames round the pair of Size 0.7 at Distance 8, turning and with spins 0.9 and 0.7, the widest read
+// 0.0041 r_s off its own ray's place and 0.0043 r_s / c off its time, and 70% of the pixels facing the sheet were read
+// so, a quarter more being the grid's own (scripts/laws/echo.mjs, "The coarse grid of the camera's rays").
+// A simplification, the operator's yes under the standing word of 09.12.2026, taken 12.12.2026 (F30): it leaves out
+// each pixel's own ray where its neighbours agree; it stops holding for features smaller than a block of two pixels
+// that its twelve rays do not see (a sliver of light between rays that all meet no sheet is read dark: 0.010 to
+// 0.020% of the pixels facing the sheet); nature's law, every pixel's own ray, costs the composite 22.3 to 22.5 ms a
+// frame round the pair of spins 0.9 and 0.7 on the RTX 3070, the grid and the pixels it leaves 5.8 to 6.1
+// (bench.mjs passes --rate 60, Blast Clock 3, 12.12.2026)
+export const ECHO_GRID_BAR = 0.01
+
+/**
+ * Whether light `off` from the pair's centre, heading outward from it (`outward`, its place from the centre dotted
+ * with its heading, at least 0) and away from the sheet's plane at the sine `away` of its slope, can no longer be
+ * turned back to the plane by holes of r_s summing to `sizes` within `reach` of the centre, the faster running at
+ * `swift` of light: the loop's end would hand it back lost (echoMovingMarch's leavesPair).
+ */
+export function leavesPair (off: number, outward: number, away: number, reach: number, swift: number, sizes: number) {
+  if (outward < 0 || away <= 0 || swift >= LEAVES_SWIFT || off < LEAVES_REACH * reach) return false
+  const room = off - 2 * reach
+  return away > LEAVES_PULL * (1 + swift) / (1 - swift) * 0.5 * Math.PI * sizes * off / (room * room)
+}
 
 // A pair as light meets it: the holes' places at a moment, the centre they turn about, their sizes, the turn (its
 // axis times its rate, radians per r_s / c of the world's light), how many times slower than the world's the
@@ -122,6 +162,8 @@ export const MOVING_HIT = { state: 0, place: 1, heading: 4, time: 7, clock: 8, l
 // more, and is lost where they run out: F26 of docs/physics_plan.md)
 const ECHO_MOVING_STEPS = 2 * ECHO_PAIR_STEPS
 export const MOVING_LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_MOVING_STEPS }
+// The camera's ray in the composite (echoMovingRay): the still pair's share of a stride and the moving loop's steps
+export const MOVING_CAMERA_CARD: PairSteps = { step: ECHO_PAIR_STEP, steps: ECHO_MOVING_STEPS }
 // The references' steps, four times as fine as the still pair's (PAIR_FINE): the field of a turning pair changes
 // as the pair turns, each moving hole's own field boosted (E36), which a stride by the distance to the holes alone
 // does not follow far from them, the more the slower the light. Round two equal holes 5.7 r_s apart at Light
@@ -320,6 +362,33 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
     if (clock < 0) return leave(hit, close1 < close2 ? -1 : -2, at, going, time, 0)
     if (stage === 0) {
       const speed = Math.sqrt(going[0] * going[0] + going[1] * going[1] + going[2] * going[2])
+      if (!round && gap < 0) {
+        // Light headed off the plane past what the pair can bend it back by is lost there, as the loop's end
+        // would hand it back (leavesPair)
+        let reach = 0
+        let swiftest = 0
+        let off = 0
+        let outward = 0
+        for (let a = 0; a < 2; a++) {
+          if (!(row[PAIR_SIZES + a] > 0)) continue
+          let circle = 0
+          let run = 0
+          for (let c = 0; c < 3; c++) {
+            circle += (row[PAIR_PLACES + 3 * a + c] - pair[P.centre + c]) ** 2
+            run += row[PAIR_SPEEDS + 3 * a + c] * row[PAIR_SPEEDS + 3 * a + c]
+          }
+          reach = Math.max(reach, Math.sqrt(circle))
+          swiftest = Math.max(swiftest, Math.sqrt(run))
+        }
+        for (let c = 0; c < 3; c++) {
+          off += (at[c] - pair[P.centre + c]) ** 2
+          outward += (at[c] - pair[P.centre + c]) * going[c]
+        }
+        const away = -(going[0] * way[0] + going[1] * way[1] + going[2] * way[2]) / speed
+        if (leavesPair(Math.sqrt(off), outward, away, reach, slow * swiftest, row[PAIR_SIZES] + Math.max(row[PAIR_SIZES + 1], 0))) {
+          return leave(hit, 0, at, going, time, 0)
+        }
+      }
       // How fast each hole runs by this light's clock, where that is faster than the light, and how near the hole
       // a step is held to it: a hole no nearer than ECHO_MOVING_SWEEP times its distance from the centre stays as
       // far whatever it runs; a hole that is none (the second, once the two are one) holds no step. And how long
@@ -1213,7 +1282,7 @@ function inverse3 (a: Float64Array, out: Float64Array) {
 }
 
 /** The pair of a frame as light meets it (LIGHT_PAIR), in the camera's frame at the frame's moment, into `out`. */
-function frameLightPair (out: Float64Array, frame: ArrayLike<number>) {
+export function frameLightPair (out: Float64Array, frame: ArrayLike<number>) {
   const F = ECHO_PAIR_FRAME
   const P = LIGHT_PAIR
   for (let c = 0; c < 3; c++) {
@@ -1598,6 +1667,15 @@ ${LIGHT_PULL_GLSL}
 
 ${PAIR_CLOCK_GLSL}
 
+  // Whether light "off" from the pair's centre, heading outward from it ("outward", at least 0) and away from the
+  // sheet's plane at the sine "away" of its slope, can no longer be turned back to the plane by holes of r_s summing
+  // to "sizes" within "reach" of the centre, the faster running at "swift" of light (leavesPair's, LEAVES_REACH)
+  bool echoLeavesPair (float off, float outward, float away, float reach, float swift, float sizes) {
+    if (outward < 0.0 || away <= 0.0 || swift >= ${LEAVES_SWIFT.toFixed(2)} || off < ${LEAVES_REACH.toFixed(1)} * reach) return false;
+    float room = off - 2.0 * reach;
+    return away > ${(LEAVES_PULL * 0.5 * Math.PI).toFixed(6)} * (1.0 + swift) / (1.0 - swift) * sizes * off / (room * room);
+  }
+
   // The pair "after" its own moment: the holes at "first" and "second" then turned about "centre" by "turned" (the
   // axis, and the rate in .w), sizes.xy their r_s and sizes.zw the nearest a distance from each is taken, its
   // horizon met, each one's spin chi along its axis; or, where its clock moves it as a circle would not, the holes
@@ -1708,6 +1786,18 @@ ${PAIR_CLOCK_GLSL}
       }
       if (stage == 0) {
         float speed = length(going);
+        if (!round && gap < 0.0) {
+          // Light headed off the plane past what the pair can bend it back by is lost there, as the loop's end
+          // hands it back
+          vec3 off = at - centre;
+          bool second = held.y > 0.0;
+          if (echoLeavesPair(length(off), dot(off, going), -dot(going, way) / speed, max(run.z, second ? run.w : 0.0),
+            slow * max(run.x, second ? run.y : 0.0), held.x + max(held.y, 0.0))) {
+            place = at;
+            heading = going;
+            return 0.0;
+          }
+        }
         vec2 swift = max(vec2(1.0), slow * run.xy);
         h = share * min(echoStride(near.x, held.z / ${HORIZON_MET}) / (near.x < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.z ? swift.x : 1.0),
           held.y > 0.0 ? echoStride(near.y, held.w / ${HORIZON_MET}) / (near.y < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.w ? swift.y : 1.0) : 1.0e30) / speed;
@@ -2193,14 +2283,38 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     return nearest > 0.0 && weight > 0.0 ? dot(weights * lit, texels) / weight : ${ECHO_NONE.toFixed(1)};
   }
 
-  // The grain of the blast's dust the camera's ray along look (the camera's frame) meets round a pair that moves
-  // or spins, as echoPairGrain: (0, its distance from the blast, tau), y below 0 where none is seen, and its
-  // place. The ray is followed back from the camera, against light, through the pair where it stands at each
-  // moment of it: the camera's clock is the frame's and the blast's own light-time to the camera on, so the
-  // pair stands that much past the frame's as the ray sets out and turns back along it. tau is the blast's
-  // light-time to the grain, read from the sheet's table, plus the grain's to the camera, less the blast's to
-  // the camera, which the frame works out (u_echoMoving_here)
-  vec3 echoMovingGrain (vec3 look, out vec3 place) {
+  // The march of the camera's ray along look (the camera's frame) round a pair that moves or spins: where it meets
+  // the sheet and its light-time from the camera there, (place, time), the time below 0 where it meets none or the
+  // echo is drawn straight. The ray is followed back from the camera, against light, through the pair where it
+  // stands at each moment of it: the camera's clock is the frame's and the blast's own light-time to the camera
+  // on, so the pair stands that much past the frame's as the ray sets out and turns back along it
+  vec4 echoMovingRay (vec3 look) {
+    vec3 way = normalize(look);
+    vec3 facing = vec3(u_echoSheet_x, u_echoSheet_y, u_echoSheet_z);
+    if (dot(way, facing) <= 0.0 || u_echoSheet_level <= 0.0 || u_echo_traced <= 0.0) return vec4(0.0, 0.0, 0.0, -1.0);
+    vec3 v = way.x * vec3(u_echoLookX_x, u_echoLookX_y, u_echoLookX_z) + way.y * vec3(u_echoLookY_x, u_echoLookY_y, u_echoLookY_z) +
+      way.z * vec3(u_echoLookZ_x, u_echoLookZ_y, u_echoLookZ_z);
+    vec3 grain;
+    vec3 heading;
+    float time;
+    float clock;
+    if (echoMovingMarch(vec3(0.0), v, u_echoMoving_slow * (u_echoBlast_far + u_echoMoving_here), -1.0, facing, u_echoSheet_level, ${ECHO_PAIR_STEP.toFixed(2)},
+      vec3(u_echoFirst_x, u_echoFirst_y, u_echoFirst_z), vec3(u_echoSecond_x, u_echoSecond_y, u_echoSecond_z), vec3(u_echoBlast_x, u_echoBlast_y, u_echoBlast_z),
+      vec4(u_echoFirst_size, u_echoSecond_size, u_echoMoving_firstFloor, u_echoMoving_secondFloor),
+      vec4(u_echoTurn_x, u_echoTurn_y, u_echoTurn_z, u_echoTurn_rate), u_echoMoving_slow,
+      vec3(u_echoFirstSpin_x, u_echoFirstSpin_y, u_echoFirstSpin_z), vec3(u_echoSecondSpin_x, u_echoSecondSpin_y, u_echoSecondSpin_z),
+      vec4(u_echoClockX_way, u_echoClockX_closing), vec4(u_echoClockY_way, u_echoClockY_merger), vec4(u_echoClockZ_way, u_echoClockZ_gap),
+      vec4(u_echoClockA_start, u_echoClockA_per, u_echoClockA_count, u_echoClockA_split), vec4(u_echoClockB_start, u_echoClockB_per, u_echoClockB_count, u_echoClockB_row),
+      grain, heading, time, clock) <= 0.0) return vec4(0.0, 0.0, 0.0, -1.0);
+    return vec4(grain, time);
+  }
+
+  // The grain of the blast's dust the camera's ray along look meets round a pair that moves or spins, as
+  // echoPairGrain: (0, its distance from the blast, tau), y below 0 where none is seen, and its place, from what
+  // the ray's march found ("marched", as echoMovingRay hands it). tau is the blast's light-time to the grain, read
+  // from the sheet's table, plus the grain's to the camera, less the blast's to the camera, which the frame works
+  // out (u_echoMoving_here)
+  vec3 echoMovingFinish (vec3 look, vec4 marched, out vec3 place) {
     vec3 way = normalize(look);
     vec3 blast = vec3(u_echoBlast_x, u_echoBlast_y, u_echoBlast_z);
     vec3 facing = vec3(u_echoSheet_x, u_echoSheet_y, u_echoSheet_z);
@@ -2212,23 +2326,67 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     vec3 straight = vec3(0.0, straightFrom, straightFrom + length(straightAt) - u_echoBlast_far);
     place = straightAt;
     if (u_echo_traced <= 0.0) return straight;
-    vec3 v = way.x * vec3(u_echoLookX_x, u_echoLookX_y, u_echoLookX_z) + way.y * vec3(u_echoLookY_x, u_echoLookY_y, u_echoLookY_z) +
-      way.z * vec3(u_echoLookZ_x, u_echoLookZ_y, u_echoLookZ_z);
-    vec3 grain;
-    vec3 heading;
-    float time;
-    float clock;
-    if (echoMovingMarch(vec3(0.0), v, u_echoMoving_slow * (u_echoBlast_far + u_echoMoving_here), -1.0, facing, u_echoSheet_level, ${ECHO_PAIR_STEP.toFixed(2)},
-      vec3(u_echoFirst_x, u_echoFirst_y, u_echoFirst_z), vec3(u_echoSecond_x, u_echoSecond_y, u_echoSecond_z), blast,
-      vec4(u_echoFirst_size, u_echoSecond_size, u_echoMoving_firstFloor, u_echoMoving_secondFloor),
-      vec4(u_echoTurn_x, u_echoTurn_y, u_echoTurn_z, u_echoTurn_rate), u_echoMoving_slow,
-      vec3(u_echoFirstSpin_x, u_echoFirstSpin_y, u_echoFirstSpin_z), vec3(u_echoSecondSpin_x, u_echoSecondSpin_y, u_echoSecondSpin_z),
-      vec4(u_echoClockX_way, u_echoClockX_closing), vec4(u_echoClockY_way, u_echoClockY_merger), vec4(u_echoClockZ_way, u_echoClockZ_gap),
-      vec4(u_echoClockA_start, u_echoClockA_per, u_echoClockA_count, u_echoClockA_split), vec4(u_echoClockB_start, u_echoClockB_per, u_echoClockB_count, u_echoClockB_row),
-      grain, heading, time, clock) <= 0.0) return vec3(0.0, -1.0, 0.0);
-    float there = echoSheetAt(grain - blast);
+    if (marched.w < 0.0) return vec3(0.0, -1.0, 0.0);
+    float there = echoSheetAt(marched.xyz - blast);
     if (there < 0.0) return vec3(0.0, -1.0, 0.0);
-    float from = length(grain - blast);
-    place = mix(straightAt, grain, u_echo_traced);
-    return mix(straight, vec3(0.0, from, from + there + time - u_echoBlast_far - u_echoMoving_here), u_echo_traced);
+    float from = length(marched.xyz - blast);
+    place = mix(straightAt, marched.xyz, u_echo_traced);
+    return mix(straight, vec3(0.0, from, from + there + marched.w - u_echoBlast_far - u_echoMoving_here), u_echo_traced);
+  }
+
+  // The grain the pixel's own ray meets: the march and what it finds (echoMovingRay, echoMovingFinish)
+  vec3 echoMovingGrain (vec3 look, out vec3 place) {
+    return echoMovingFinish(look, echoMovingRay(look), place);
+  }
+
+  // How far a straight line from l to r misses c, in place and in light-time, whichever is the more: a second
+  // difference along the coarse grid
+  float echoGridBend (vec4 l, vec4 c, vec4 r) {
+    vec4 bend = l - 2.0 * c + r;
+    return max(length(bend.xyz), abs(bend.w));
+  }
+
+  // The coarse grid's read for a pixel among four of its rays (F30's fewer rays): each ray (place, time) as
+  // echoMovingRay hands it, "row0" four along the block's first row, from the one before its first corner to the
+  // one past its second, "row1" the second row's, "up0" and "down0" the rays above and below the first column's
+  // corners, "up1" and "down1" the second column's; "share" where the pixel stands in the block, 0 or a half each
+  // way. The corners laid between, where a line between two of them misses the middle by at most ECHO_GRID_BAR,
+  // its error there an eighth of the grid's second difference, the most of either row's or column's; no light,
+  // time -1, where all twelve meet none; time -2 where they part, which its own ray decides
+  vec4 echoGridBlend (vec4 a0, vec4 a1, vec4 a2, vec4 a3, vec4 b0, vec4 b1, vec4 b2, vec4 b3, vec4 up0, vec4 down0, vec4 up1, vec4 down1, vec2 share) {
+    vec4 edge = vec4(-0.5);
+    float dark = dot(step(vec4(a0.w, a1.w, a2.w, a3.w), edge) + step(vec4(b0.w, b1.w, b2.w, b3.w), edge) + step(vec4(up0.w, down0.w, up1.w, down1.w), edge), vec4(1.0));
+    if (dark > 11.5) return vec4(0.0, 0.0, 0.0, -1.0);
+    if (dark > 0.5) return vec4(0.0, 0.0, 0.0, -2.0);
+    float across = max(max(echoGridBend(a0, a1, a2), echoGridBend(a1, a2, a3)), max(echoGridBend(b0, b1, b2), echoGridBend(b1, b2, b3)));
+    float down = max(max(echoGridBend(up0, a1, b1), echoGridBend(a1, b1, down0)), max(echoGridBend(up1, a2, b2), echoGridBend(a2, b2, down1)));
+    if (0.25 * (share.x * across + share.y * down) > ${ECHO_GRID_BAR.toFixed(4)}) return vec4(0.0, 0.0, 0.0, -2.0);
+    return mix(mix(a1, a2, share.x), mix(b1, b2, share.x), share.y);
+  }
+
+  // A ray of the coarse grid: texel k, the ray of the pixel 2 (k - 1) each way
+  vec4 echoGridRay (vec2 k) {
+    return texture2D(u_echoGridTable, (k + 0.5) / vec2(u_echoGrid_width, u_echoGrid_height));
+  }
+
+  // What the march finds for the pixel at fc (its gl_FragCoord) whose ray runs along look, as echoMovingRay hands
+  // it: in the coarse grid's pass its own ray's; drawn after it, a pixel of the grid's reads its ray, one between
+  // reads the grid where it agrees (echoGridBlend) and marches its own ray where it does not, as every pixel does
+  // without the grid
+  vec4 echoMovingSeen (vec2 fc, vec3 look) {
+    if (u_echoGrid_on > 0.0 && u_echoGrid_pass <= 0.0) {
+      vec2 n = floor(fc);
+      vec2 k = floor(0.5 * n) + 1.0;
+      vec2 share = 0.5 * n - k + 1.0;
+      vec4 a1 = echoGridRay(k);
+      if (share.x + share.y <= 0.0) return a1;
+      vec4 b1 = echoGridRay(k + vec2(0.0, 1.0));
+      vec4 a2 = echoGridRay(k + vec2(1.0, 0.0));
+      vec4 b2 = echoGridRay(k + vec2(1.0));
+      vec4 found = echoGridBlend(echoGridRay(k - vec2(1.0, 0.0)), a1, a2, echoGridRay(k + vec2(2.0, 0.0)),
+        echoGridRay(k + vec2(-1.0, 1.0)), b1, b2, echoGridRay(k + vec2(2.0, 1.0)),
+        echoGridRay(k - vec2(0.0, 1.0)), echoGridRay(k + vec2(0.0, 2.0)), echoGridRay(k + vec2(1.0, -1.0)), echoGridRay(k + vec2(1.0, 2.0)), share);
+      if (found.w > -1.5) return found;
+    }
+    return echoMovingRay(look);
   }`

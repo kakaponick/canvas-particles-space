@@ -111,6 +111,7 @@ ${declareRows(NEUTRON_ROWS)}
 #endif
 #ifdef ECHO_MOVING
   uniform sampler2D u_echoSheetTable; // the same round a pair that moves or spins (blast_echo_moving.ts), over the dust's sheet: a row a distance from the foot of the blast on the sheet, each of the angle round it
+  uniform sampler2D u_echoGridTable; // the coarse grid of the camera's rays (echoMovingSeen, F30): the place on the sheet and the light-time each meets it at, the time -1 where it meets none, a texel the ray of every second pixel each way
 #endif
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
@@ -374,11 +375,25 @@ ${HORIZON_GLSL}
 
   void main () {
     // Where this pixel is on the screen, and where the zoomed and jolted camera looks through it
-    vec2 screen = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
+    vec2 fc = gl_FragCoord.xy;
+#ifdef ECHO_MOVING
+    // In the coarse grid's pass a texel is the ray of every second pixel each way (echoMovingSeen)
+    if (u_echoGrid_pass > 0.0) fc = 2.0 * floor(fc) - 1.5;
+#endif
+    vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
     vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
     // Pixels of the scene under one pixel of the screen: edges and hairlines are measured in it, so the
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;
+#ifdef ECHO_MOVING
+    // What the march of this pixel's ray finds round a pair that moves or spins, or the coarse grid's read for it;
+    // in the grid's pass, what the pass draws
+    vec4 echoMarched = u_echoPair_on > 0.0 ? echoMovingSeen(fc, cameraRay(frag)) : vec4(0.0, 0.0, 0.0, -1.0);
+    if (u_echoGrid_pass > 0.0) {
+      gl_FragColor = echoMarched;
+      return;
+    }
+#endif
     // A second black hole nearer the camera bends the ray before it reaches the first: the first, its
     // shadow, its lens and its ring are seen where that share of the bend takes the ray. Where the second hole
     // stands on its own plane is worked out once (seenFromCompanion)

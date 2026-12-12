@@ -82,6 +82,9 @@ export const SHOW_ROWS = {
   echoFirstSpin: ['x', 'y', 'z'],
   echoSecondSpin: ['x', 'y', 'z'],
   echoSheetAxis: ['x', 'y', 'z'],
+  // The coarse grid of the camera's rays (F30, echoMovingSeen): 1 in its pass, 1 while it is drawn for the frame, and its
+  // texels across and down
+  echoGrid: ['pass', 'on', 'width', 'height'],
   // The pair's clock at the frame, its table's rows (clockTableRows of pair_clock.ts, frameClockTable of
   // blast_echo_moving.ts): the turn from the table's frame to the camera's with the closing's rate, the merger and
   // the gap; the run above the Orbit Floor, its first moment, steps a unit of time, moments and where the floor is
@@ -288,7 +291,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
         // ray), and on the picture the grain is where a straight view shows its place, pushed out from the blast
         vec3 place;
 #ifdef ECHO_MOVING
-        grain = echoMovingGrain(cameraRay(frag), place);
+        grain = echoMovingFinish(cameraRay(frag), echoMarched, place);
 #else
         grain = echoPairGrain(cameraRay(frag), place);
 #endif

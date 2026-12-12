@@ -74,7 +74,8 @@ export const TEXTURE_UNITS = {
   // every program that reads the sheet's waves reads (SHEET_GLSL)
   mergerTable: 28,
   // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
-  // the composite's echo reads
+  // the composite's echo reads; while the echo round a pair that moves or spins is drawn instead, the coarse grid
+  // of its camera's rays (drawEchoGrid in particle_renderer.ts, F30), bound here as the echo turns from one to the other
   echoTable: 29,
   // The same round a pair that moves or spins, over the dust's sheet, traced when the pair as it stood at the
   // blast or the sheet moves in the sheet's own frame (the sheet's table in blast_echo_moving.ts), which the

@@ -71,7 +71,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
-| F30 | A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did | | `blast_echo_moving.ts`, `pair_clock.ts` |
 | F31 | A blast's light reaches a place by a shadow's edge | | `blast_echo_moving.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | **`g_structure.md`** | | | |

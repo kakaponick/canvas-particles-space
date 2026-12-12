@@ -1111,7 +1111,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // packed ones by their rows
   const compositeUniformsOf = (program: WebGLProgram) => ({
     ...getUniforms(gl, program, COMPOSITE_UNIFORMS),
-    ...rowUniforms(gl, program, COMPOSITE_ROWS)
+    ...rowUniforms(gl, program, COMPOSITE_ROWS),
+    // The unit the coarse grid is read from, which its own pass points elsewhere (drawEchoGrid)
+    echoGridTable: getUniform(gl, program, 'u_echoGridTable')
   })
   const compositeUniforms = compositeUniformsOf(compositeProgram)
   const gridUniforms = {
@@ -1181,6 +1183,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_echoGridTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_clockTable'), TEXTURE_UNITS.clockTable)
   }
   bindCompositeTextures(compositeProgram)
@@ -1233,8 +1236,29 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const echoTableFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, echoTableFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
+  // The coarse grid of the camera's rays round a pair that moves or spins (echoMovingSeen in blast_echo_moving.ts,
+  // F30): a texel the ray of every second pixel each way, with a ring of rays round them, each its place on the
+  // sheet and its light-time there, drawn by the composite's own program in a pass before the composite. Every
+  // unit holds a texture, so it takes the still pair's table's while the moving pair's echo is drawn, as a frame
+  // draws the one echo or the other: bound there when the echo turns from one to the other, never each frame.
+  // Sized by the first frame that draws it, and again when the view's size changes
+  const echoGridTexture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, null)
+  const echoGridFramebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoGridTexture, 0)
+  gl.bindTexture(gl.TEXTURE_2D, echoTableTexture)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  // The grid's texels across and down, and whether the still table's unit holds it
+  let echoGridAcross = 1
+  let echoGridDown = 1
+  let echoGridBound = false
   // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
   const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis',
     ...SHEET_CLOCK_UNIFORMS] as const
@@ -2860,7 +2884,50 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'latitude', gridCell / skyRadius,
         'longitude', 2 * Math.PI / around)
     }
+    // Round a pair that moves or spins, the coarse grid of the camera's rays first, which the composite reads
+    const gridOn = echoRound && echoMoves && echoBent > 0 && settings.echoTraced > 0
+    if (gridOn) drawEchoGrid(u, kneed ? null : finishFrameBuffer)
+    else if (echoGridBound) {
+      // The still pair's table back on its unit
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoTable)
+      gl.bindTexture(gl.TEXTURE_2D, echoTableTexture)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+      echoGridBound = false
+    }
+    put4(gl, u.echoGrid, 'pass', 0, 'on', gridOn ? 1 : 0, 'width', echoGridAcross, 'height', echoGridDown)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+  }
+
+  // The coarse grid's pass (echoMovingSeen in blast_echo_moving.ts, F30): the composite's program, its uniforms
+  // sent, drawn over the grid's texels with u_echoGrid_pass 1, its texture on the still table's unit and the
+  // program's sampler of it pointed at another while it is drawn into. Leaves `target` bound
+  function drawEchoGrid (u: typeof compositeUniforms, target: WebGLFramebuffer | null) {
+    const across = (width >> 1) + 4
+    const down = (height >> 1) + 4
+    if (!echoGridBound || across !== echoGridAcross || down !== echoGridDown) {
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoTable)
+      gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
+      if (across !== echoGridAcross || down !== echoGridDown) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, across, down, 0, gl.RGBA, gl.FLOAT, null)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+      echoGridAcross = across
+      echoGridDown = down
+      echoGridBound = true
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
+    gl.viewport(0, 0, across, down)
+    gl.disable(gl.BLEND)
+    pointGrid(u, TEXTURE_UNITS.echoSheet)
+    put4(gl, u.echoGrid, 'pass', 1, 'on', 1, 'width', across, 'height', down)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    pointGrid(u, TEXTURE_UNITS.echoTable)
+    gl.enable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    gl.viewport(0, 0, width, height)
+  }
+  function pointGrid (u: typeof compositeUniforms, unit: number) {
+    if (u.echoGridTable.x === unit) return
+    u.echoGridTable.x = unit
+    gl.uniform1i(u.echoGridTable.location, unit)
   }
 
   // The flash's delay field for a flash `flash` throat radii from the main hole, solved again (light_front.ts,
@@ -3598,6 +3665,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(discMap)
     gl.deleteFramebuffer(echoTableFramebuffer)
     gl.deleteTexture(echoTableTexture)
+    gl.deleteFramebuffer(echoGridFramebuffer)
+    gl.deleteTexture(echoGridTexture)
     gl.deleteFramebuffer(echoSheetFramebuffer)
     gl.deleteTexture(echoSheetTexture)
     gl.deleteFramebuffer(finishFrameBuffer)
