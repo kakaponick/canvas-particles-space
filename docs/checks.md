@@ -66,6 +66,12 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
     (a gate the compiler flattens shows as a branch fewer and `movc` more). One bench at the end confirms it.
   - A cost above the scatter is chased from `lab.mjs hlsl`: each hypothesis is read off the assembly first,
     and gets at most one bench round (both builds, in turn).
+  - A chase has a budget (the operator, 13.12.2026): its brief's, or two hours of the agent's work where the
+    brief names none, waits for the card apart. At its end the agent stops with the numbers it has, and the
+    agent the operator talks to decides once: the cost is taken and entered in `docs/frame_cost.md`, or what
+    is left is a package with its size (`docs/physics_plan.md`, "A new package") and waits its turn there. A
+    chase is never handed on as it stands: the moving echo's cost (F30, F37, F31) went through eight sessions
+    and eleven hours by 13.12.2026, and its sheet table still stood at 2.0 to 2.3 of master's.
 - **Master's runs are kept, not reused**: `bench.mjs passes <master's dist> <the change's dist> --keep-base`
   runs both in turn, keeps master's runs outside the repository (by its build's hash, the scene, the timing,
   the card, driver and browser), and prints beside its reading what the last bench's kept runs would have read.

@@ -7,14 +7,16 @@ names and this plan does not has landed or been left: `git log --grep '<id>'` fi
 
 ## Taking a package
 
-1. Choose one from **Order** whose "Waits for" is empty.
+1. Choose one from **Order** whose "Waits for" is empty, the largest by its size first ("A new package").
 2. Read its section in its letter's file of `docs/physics_plan/`, then the findings its Sources cite
    (`light 2.3`: `docs/physics_plan/sources.md`, the source, then the item).
 3. **Confirm each finding at HEAD by its symbol, since the sources' line numbers are those of `9043e5a`**,
    and the code has moved since. One marked inferred is also confirmed in numbers or on a still before
    anything changes. A source naming
    `field_step.ts` or `webgl_shaders.ts` means their parts: `field_step.ts`'s header maps each function of
-   the step to its `src/lib/step_*.ts`, `webgl_shaders.ts` says where each shader went.
+   the step to its `src/lib/step_*.ts`, `webgl_shaders.ts` says where each shader went. A package entered
+   before 13.12.2026 carries no size: its taker reads it here, and brings one no frame can show to the agent
+   that sent it before anything changes.
 4. Do it. Done when is the bar, beside the checks CLAUDE.md gives the change's kind. Its numbers come from
    `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs` from a shell), a tracer still (the
    `space-scene` skill) or `node scripts/lab.mjs step`. "A law" is a law of `pnpm test` (`scripts/laws/`,
@@ -36,6 +38,18 @@ takes (one state standing for another, a closed form for a solve) is marked `[in
 what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t), and a law's reference keeps every body of the scene the law runs in. A range its Done when asks that another open package owes (E59's held growth past `GROWN_MOST`, in E61's) is named as waiting for that package. What nature's law
 would cost is read off what the law needs, not off its data's file: of NRSur7dq4's 17.5 MB the last 100 M of its
 dynamics are 0.27 (E27).
+
+**Its size stands in its section, beside Now** (the operator, 13.12.2026): on 12.12.2026 packages were born
+as fast as they landed, 31 against 34, and each was taken as it came.
+- The size is how far the picture, or a law's number, leaves nature: measured, never inferred, at the
+  defaults and at the end of a knob's range where it is largest, in the picture's own unit (a share of a
+  brightness, pixels of the frame, a share of the law's number). A cost gives its microseconds a frame; a
+  package of the code (C, D, G) what it takes away: the places a fact is written in, the lines.
+- The agent the operator talks to takes the largest first, and a package that ends a chain of follow-ups
+  before one that starts another.
+- A finding no frame of a film can show, under a step of an 8-bit channel and half a pixel of the frame over
+  its knobs' ranges and the longest film, is no package: it is brought to that agent with CLAUDE.md's three
+  facts and entered under "Left as it is" with its numbers.
 
 ## Order
 
