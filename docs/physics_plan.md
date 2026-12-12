@@ -60,8 +60,9 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E54 | Round a pair where a hole spins a newborn keeps its momentum as the pair sets off | | `step_pair_whirl.ts`, `step_space.ts` |
 | E55 | Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field | | `step_birth.ts`, `newborn_swirl.ts` |
+| E57 | A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds | | `scene.ts`, `companion.ts` |
+| E58 | Every law that runs a past round a pair on the step's model holds the pair still | | `scripts/laws/birth.mjs`, `scripts/laws/step_model.mjs` |
 | E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
 | E60 | Past a still hole's turnaround radius space carries a place at McVittie's flow | | `step_expansion.ts`, `units.ts` |
 | **`f_light.md`** | | | |

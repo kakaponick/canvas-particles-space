@@ -1261,6 +1261,9 @@ const whirlSpeed = new Float64Array(3)
 const whirlOwn = new Float64Array(3)
 const whirlPush = new Float64Array(3)
 const whirlSlid = new Float64Array(3)
+// The pair as it stood still, and its field, for a fresh body's momentum where a hole spins (E54)
+const stillRow = new Float64Array(PAIR_ROW)
+const stillField = new Float64Array(PAIR_FIELD)
 
 /**
  * The field of the spinning pair `row` at `at`, into `field`, and the rate of the speed a body keeps beside space's
@@ -1268,15 +1271,29 @@ const whirlSlid = new Float64Array(3)
  * step_pair_whirl.ts): h^-1 (F - (dh / dtau) w) - T turned x w, at the speed the closing kick leaves, `rounds` of it
  * from `kept` carried by the shares `closing` with the flight `flow` and the rest of the push `rest`; 0 rounds for
  * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place; with `fresh`
- * a newborn's, made where the pair stood still, which keeps its momentum as the pair sets off where neither hole
- * spins: w = h^-1 p (pairStillMomentum, E53).
+ * a newborn's, made where the pair stood still, which keeps its momentum as the pair sets off: w = h^-1 p, p = h u
+ * where neither hole spins (pairStillMomentum, E53), and where one does p = h u + B T of the still pair's field,
+ * T by its root, the row's speeds, falls and jerks 0 (E54).
  */
 export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
   rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[], fresh = false) {
+  // (the still field first: pairField lays the field's own and boosted parts in this module's numbers)
+  const still = own && fresh && spins(row) && moves(row)
+  if (still) {
+    stillRow.set(row)
+    stillRow.fill(0, PAIR_SPEEDS, PAIR_SIZES)
+    pairField(stillRow, at, stillField)
+    pairClock[PAIR_CLOCK_LIGHT] = row[PAIR_LIGHT]
+    pairClockFrom(stillField, kept, 0)
+    fieldStretch(stillField, kept, 0, whirlSpeed, 0)
+    for (let c = 0; c < 3; c++) whirlSpeed[c] += stillField[F_SHIFT + c] * pairClock[PAIR_CLOCK_TIME]
+  }
   pairField(row, at, field)
   pairClock[PAIR_CLOCK_LIGHT] = row[PAIR_LIGHT]
   if (own && fresh && !spins(row)) {
     pairStillMomentum(row, at, kept, whirlSpeed)
+    fieldSolve(field, whirlSpeed, 0, kept, 0)
+  } else if (still) {
     fieldSolve(field, whirlSpeed, 0, kept, 0)
   } else if (own) {
     pairClockFrom(field, kept, 0)

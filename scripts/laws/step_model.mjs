@@ -220,7 +220,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const inOrbit = i => orbits && drawn(Math.imul(i, 2246822519) + 374761393) < step.orbitShare
   const swirl = [step.swirlX, step.swirlY, step.swirlZ]
   const jetReach = step.jetLength * radius
-  const { pairMotion, pairWhirled, pairField, pairOwnTime, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN } = m.pair_metric
+  const { pairMotion, pairWhirled, pairField, pairOwnTime, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FIELD_LAPSE } = m.pair_metric
   // A spinning pair's field where a round stands and at a piece's middle, and what a whirled piece works with
   // (stepSpace's whirled pieces, step_space_whirl.ts): the turn its ride took it by and the ride's rate of turn,
   // space's own velocity where it opened, the speed beside space's own as the opening kick leaves it, at the
@@ -683,6 +683,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   let takenBy = 0
   // Whether the record last stepped took its last piece past its bound, as the step's rushed records it
   let rushed = false
+  // The speed of the record last stepped against space's own observer, gamma v / c = sqrt((N T)^2 - 1), where it
+  // ended the frame counted beside space's own (whirl); -1 where it did not
+  let spaceSpeed = -1
   // Whether the record being stepped is a newborn's at its first step, made where the pair stood still (the step's
   // s_newbornFrom): where a moving pair whirls it its first round makes w of its momentum (pairWhirled's `fresh`, E53)
   let newborn = false
@@ -1315,6 +1318,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       keptAs[1] = ky
       keptAs[2] = kz
       const time = pairOwnTime(fieldAt, light, keptAs, 0)
+      spaceSpeed = Math.sqrt(Math.max(time * time * fieldAt[PAIR_FIELD_LAPSE] - 1, 0))
       kx -= fieldAt[PAIR_FIELD_CARRY] * time
       ky -= fieldAt[PAIR_FIELD_CARRY + 1] * time
       kz -= fieldAt[PAIR_FIELD_CARRY + 2] * time
@@ -1734,8 +1738,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // rushed), and `took` of each one stepped and the rounds its loop ran, its pieces and the round that closes
     // the last: what a card pays for a group of its threads is the most among them. The records from `newbornFrom`
     // on are newborn at the first step, made where the pair stood still (the frame's step after a past: the step's
-    // s_newbornFrom, 0 for a field made anew)
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
+    // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
+    // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2)
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
           newborn = s === 0 && i >= newbornFrom
@@ -1777,6 +1782,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const sheetPlace = records[o + 3] === SHEET_SHARE
           rushed = false
           ran = 0
+          spaceSpeed = -1
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
           if (how > 0) {
             rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
@@ -1784,6 +1790,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           }
           if (rushed && rushes) rushes(i)
           if (took) took(i, ran)
+          if (space && how === 0 && spaceSpeed >= 0) space(i, spaceSpeed)
         }
       }
     }

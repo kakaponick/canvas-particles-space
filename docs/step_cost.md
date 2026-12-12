@@ -128,12 +128,12 @@ The step is among the programs the first frame waits for; the past's program (`d
 
 | What is compiled | Seconds | Measured |
 |---|---|---|
-| The step, `step_pair.mjs compile` on RTX, `--together`, three rounds | 18.7 to 20.4 (18.2 to 19.7), 1.01 to 1.03 of it, within the rounds' scatter | F23's stretch off an image's own solve, 11.12.2026, against `e7d2349e` |
+| The step, `step_pair.mjs compile` on RTX, `--together`, three rounds | 43.1 to 49.9 (40.4 to 46.2), 1.066 to 1.085 of it, every round apart, beside `pnpm test`'s load | E54's still field laid first for a fresh body round a spinning pair (a second pass of each hole's own field, `pairWhirled`), 12.12.2026, against `a91edf8b`; taken as nature's cost under the operator's standing word (09.12.2026) |
 | The past's program, the same command | 27.3 to 28.9, median 27.6 | E13c, 10.12.2026, beside the step's 8.2 to 11.0 (median 9.8) of that day |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | the integrated card |
 
 `lab.mjs hlsl` counts 10 677 slots and 166 temporaries in the frame's step (E35, 12.12, against `179432b7`'s 10 620 and 168;
-fxc's cold compile of the two in turn 29.1 and 29.0 s), 9 925 and 302 in the past's (12.12, `d9df6993`).
+fxc's cold compile of the two in turn 29.1 and 29.0 s), 9 925 and 302 in the past's (12.12, `d9df6993`). E54 adds 3 temporaries and 72 slots to the frame's step (163 and 11 444, against `c1173700`), its divisions inside the branch of a fresh body round a spinning pair.
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]

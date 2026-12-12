@@ -1591,6 +1591,21 @@ export function mirrorRows (m) {
       tolerance: 0.0001
     },
     {
+      name: 'pairWhirled as a newborn sets off round a spin',
+      law: 'a newborn of a pair where a hole spins, made where the pair stood still, as the pair sets off: its momentum there, p = h u + B T of the still pair\'s field, T by its root, kept, and made the speed beside the moving space\'s own, w = h^-1 p; still, w = u + b T as a body that comes in (E54)',
+      sides: [
+        glsl('step', 'pairWhirled', {
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, true, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
+          gives: ['kept.x', 'kept.y', 'kept.z', 'lapse']
+        }),
+        ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, true, 0, true).slice(3))
+      ],
+      // Still and moving round each spin, and beside a moving hole that spins where -g_00 is below 0
+      inputs: [...SPUN_INPUTS, ...[[0.9, 0], [0.5, 0.9]].flatMap(([chi1, chi2]) => PAIR_FAST.map(input => ({ ...input, chi1, chi2 })))],
+      // As the row before, through Kerr's terms besides
+      tolerance: 0.0001
+    },
+    {
       name: 'fieldRoom',
       law: 'the room a piece of the field\'s step has round a hole: its distance, and its distance from the horizon round a spinning one and round a still one a far clock slows, its field read no nearer than what holds it, and no less than the room of the nearest a horizon takes',
       sides: [

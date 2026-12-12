@@ -44,8 +44,9 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
   // by "closing" (kickOver) with the flight "flow" and the rest of the push "rest"; 0 where only the field is
   // asked (a piece's middle). "own" says that "kept" comes as u, which is then made w. "fresh" says that u is a
   // newborn's, made where the pair stood still through its past (settleStepNumbers), which a moving pair's lapse
-  // and shift give no root where -g_00 is below 0 and B . u above it (E53): where neither hole spins it keeps its
-  // momentum as the pair sets off, w = h^-1 p (pairStillMomentum), the one root the moving space gives it. Into
+  // and shift give no root where -g_00 is below 0 and B . u above it (E53): it keeps its momentum as the pair sets
+  // off, w = h^-1 p, the one root the moving space gives it, p = h u where neither hole spins (pairStillMomentum)
+  // and p = h u + B T of the still pair's field where one does (E54). Into
   // "carry" b, "lapse" N^2, "turn" the turn of space (each hole's own, summed) and "hx", "hy", "hz" the space's
   // rows. Each hole's part is worked out in a loop to "two", 2, a count the compiler is not told, so Kerr's terms
   // are written out once and not for each hole (docs/step_cost.md, "The step's cold compile")
@@ -53,44 +54,69 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
     vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two, int rounds, out vec3 carry,
     out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
     float lightSq = light * light;
-    // Each hole's own part, boosted: the lapse squared ((F - pairExcess) of each, multiplied), the shift and the
-    // space; and its turn of space
-    float lapseSq = 1.0;
-    vec3 shift = vec3(0.0);
-    turn = vec3(0.0);
-    hx = vec3(1.0, 0.0, 0.0);
-    hy = vec3(0.0, 1.0, 0.0);
-    hz = vec3(0.0, 0.0, 1.0);
+    // A fresh body round a moving pair where a hole spins keeps the momentum of the still pair's space, whose shift
+    // is its own: that field is laid first, the holes' speeds and falls 0, and p = h u + B T taken in it, T by its
+    // root, and the moving pair's after it (E54). The fields laid, 1 or 2, are a count the compiler is not told, so
+    // each hole's field is written out once, as for "two"
+    bool spinless = dot(firstSpin, firstSpin) + dot(secondSpin, secondSpin) == 0.0;
+    bool still = own && fresh && !spinless && dot(firstSpeed, firstSpeed) + dot(secondSpeed, secondSpeed) + dot(firstFall, firstFall) + dot(secondFall, secondFall) > 0.0;
+    float stillLapse;
+    vec3 stillShift;
+    vec3 stillStretched;
+    float lapseSq;
+    vec3 shift;
     vec2 held;
     vec3 heldGrad1;
     vec3 heldGrad2;
-    for (int k = 0; k < two; k++) {
-      bool one = k == 0;
-      vec4 boost; vec4 rate; vec2 kappas; vec3 drift; vec3 n; float r; vec3 kerr; vec3 m; vec3 lapsed; vec4 parts; vec4 byR; vec4 byJ;
-      pairHole(at - (one ? first : second), one ? firstSpeed : secondSpeed, one ? firstFall : secondFall, one ? sizes.x : sizes.y, one ? sizes.z : sizes.w,
-        one ? firstSpin : secondSpin, light, boost, rate, kappas, drift, n, r, kerr, m, lapsed, parts, byR, byJ);
-      float excess = pairExcess(boost, n, m, lapsed.x, parts);
-      lapseSq *= lapsed.x - excess;
-      pairOwnField(boost, kappas.x, n, m, lapsed.x, parts, light, shift, hx, hy, hz);
-      turn += kerr * (light * parts.w / (1.0 + parts.y + parts.z * dot(m, m)));
-      vec3 heldGrad;
-      float heldRate;
-      float part = pairHeldOf(boost, rate, kappas, drift, n, r, kerr, m, lapsed, parts, byR, byJ, excess, light, heldGrad, heldRate);
-      if (one) {
-        held.x = part; heldGrad1 = heldGrad;
-      } else {
-        held.y = part; heldGrad2 = heldGrad;
+    vec3 gradient;
+    float shared;
+    for (int laid = still ? 0 : 1; laid < 2; laid++) {
+      bool moving = laid == 1;
+      vec3 firstMoves = moving ? firstSpeed : vec3(0.0);
+      vec3 secondMoves = moving ? secondSpeed : vec3(0.0);
+      vec3 firstFalls = moving ? firstFall : vec3(0.0);
+      vec3 secondFalls = moving ? secondFall : vec3(0.0);
+      // Each hole's own part, boosted: the lapse squared ((F - pairExcess) of each, multiplied), the shift and the
+      // space; and its turn of space
+      lapseSq = 1.0;
+      shift = vec3(0.0);
+      turn = vec3(0.0);
+      hx = vec3(1.0, 0.0, 0.0);
+      hy = vec3(0.0, 1.0, 0.0);
+      hz = vec3(0.0, 0.0, 1.0);
+      for (int k = 0; k < two; k++) {
+        bool one = k == 0;
+        vec4 boost; vec4 rate; vec2 kappas; vec3 drift; vec3 n; float r; vec3 kerr; vec3 m; vec3 lapsed; vec4 parts; vec4 byR; vec4 byJ;
+        pairHole(at - (one ? first : second), one ? firstMoves : secondMoves, one ? firstFalls : secondFalls, one ? sizes.x : sizes.y, one ? sizes.z : sizes.w,
+          one ? firstSpin : secondSpin, light, boost, rate, kappas, drift, n, r, kerr, m, lapsed, parts, byR, byJ);
+        float excess = pairExcess(boost, n, m, lapsed.x, parts);
+        lapseSq *= lapsed.x - excess;
+        pairOwnField(boost, kappas.x, n, m, lapsed.x, parts, light, shift, hx, hy, hz);
+        turn += kerr * (light * parts.w / (1.0 + parts.y + parts.z * dot(m, m)));
+        vec3 heldGrad;
+        float heldRate;
+        float part = pairHeldOf(boost, rate, kappas, drift, n, r, kerr, m, lapsed, parts, byR, byJ, excess, light, heldGrad, heldRate);
+        if (one) {
+          held.x = part; heldGrad1 = heldGrad;
+        } else {
+          held.y = part; heldGrad2 = heldGrad;
+        }
+      }
+      // What the two share, and its gradient (its rate asks nothing here)
+      float sharedRate;
+      shared = pairShared(at, first, second, firstMoves, secondMoves, firstFalls, secondFalls, vec3(0.0), vec3(0.0), sizes, light, held,
+        heldGrad1, heldGrad2, vec2(0.0), gradient, sharedRate);
+      lapseSq += shared;
+      if (!moving) {
+        stillLapse = lapseSq;
+        stillShift = shift;
+        stillStretched = hx * kept.x + hy * kept.y + hz * kept.z;
       }
     }
-    // What the two share, and its gradient (its rate asks nothing here)
-    vec3 gradient;
-    float sharedRate;
-    float shared = pairShared(at, first, second, firstSpeed, secondSpeed, firstFall, secondFall, vec3(0.0), vec3(0.0), sizes, light, held,
-      heldGrad1, heldGrad2, vec2(0.0), gradient, sharedRate);
-    lapseSq += shared;
     carry = pairSolve(shift, hx, hy, hz);
     lapse = lapseSq + dot(carry, shift) / lightSq;
-    if (own && fresh && dot(firstSpin, firstSpin) + dot(secondSpin, secondSpin) == 0.0) kept = pairSolve(pairStillMomentum(at, kept, first, second, sizes), hx, hy, hz);
+    if (own && fresh && (spinless || still)) kept = pairSolve(spinless ? pairStillMomentum(at, kept, first, second, sizes) :
+      stillStretched + stillShift * pairTime(stillLapse, stillShift, kept, dot(kept, stillStretched), light), hx, hy, hz);
     else if (own) kept += carry * pairTime(lapseSq, shift, kept, dot(kept, hx * kept.x + hy * kept.y + hz * kept.z), light);
     vec3 pull = vec3(0.0);
     for (int pass = 0; pass < rounds; pass++) {

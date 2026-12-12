@@ -2,13 +2,25 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A past round a pair spinning at 0.9 under Orbital Force 40 that met no horizon (2026-12-12)
+- Wanted / got: E54, the states the still past leaves within 1.1 horizon radii round a pair whose holes both spin at
+  0.9; under Orbital Force 40 the births circled and met no horizon in 2 000 000 past steps (34 minutes), where at
+  Spin 0.5 they met it in 266 to 304 steps. A bar of 1.3 c on u was also read first round a spin, where u carries the
+  turn of space and no such bar holds.
+- Missing: the model telling how many of a past's births met a horizon before a law's cap of steps ran out, so a
+  case that never reaches one says so in its first minute.
+- Where: `stepModel` in `scripts/laws/step_model.mjs` (its `space` reading, gamma v against space's own observer);
+  the law "keeps its momentum as the pair sets off" of `scripts/laws/birth.mjs` (the habit, in its comment: a
+  spinning pair's case falls from the far end).
+
 ### A past round a pair on the step's model whose field met no change as the frame began (2026-12-12)
 - Wanted / got: E53, why the card threw bodies at 1e4 c after E47's passes round a pair where the step's model in
   doubles, through the same passes, did not; read first as the card's floats. The model ran the past and the frames
   after it with one set of numbers, so the pair's field changed under no body as the frame began, where the card's
   past holds the pair still (`settleStepNumbers`) and its frame moves it. Run so, the model threw them too.
 - Missing: the model taking the past's numbers wherever a law runs a past round a pair: `stepModel`'s `past` is
-  passed by E47's passes and E53's law alone, and the falls and crossings round a pair on the model still move it.
+  passed by E47's passes and E53's law alone, and the falls and crossings round a pair on the model still move it
+  (E58 of `docs/physics_plan.md`).
 - Where: `stepModel` in `scripts/laws/step_model.mjs` (the habit, in its comment), `settleStepNumbers` in
   `src/lib/step_numbers.ts`.
 

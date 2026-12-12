@@ -261,26 +261,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E54. Round a pair where a hole spins a newborn keeps its momentum as the pair sets off
-
-Sources: E53 (12.12.2026): `pairWhirled`'s `fresh` and `pairStillMomentum` (`step_pair_whirl.ts`), the newborn from
-`s_newbornFrom` (`step_space.ts`), `settleStepNumbers`; docs/scene/companion.md, "A newborn keeps its momentum as the pair sets off".
-
-- **Now.** The past stands the pair still, spinning or not, and the frame after it moves the pair. Where neither hole spins a newborn
-  keeps its momentum as the pair sets off, p = h u of the still space (E53). Where a hole spins the still pair's space has a shift of
-  its own, p = h (u + b T), and the newborn takes the moving pair's root from u, which ahead of a moving hole, where -g_00 is below 0,
-  is none for a u with B . u above 0 and is held at L 1e-6, as E53 found it throw bodies at 1e4 c round a pair that spins not
-  `[inferred: on the step's model 6 000 newborn of the falls round Spin 0.5, Size 0.5 at Distance 8 left 3 within 1.1 r_s, none with no
-  root, the fastest 2.07 c]`.
-- **Law.** A sudden change of the field leaves a body its place and momentum.
-- **Target.** For the newborn of the frame after a past alone, the still spinning pair's b, T and h where it stands (`pairWhirled` with the
-  holes' speeds 0) to make p, and the moving pair's h to make w of it; weighed by the step's cold compile (a second pass of each hole's own
-  field, docs/step_cost.md, "The step's cold compile"), first read where it bites: the states the still past leaves near a horizon on the
-  step's model, with no root as the pair sets off.
-- **Done when.** E53's law (`scripts/laws/birth.mjs`, "keeps its momentum as the pair sets off") holds round a pair where the main hole
-  spins at 0.5 and where both spin at 0.9, at nature's knobs: no state the still past leaves within 1.1 r_s is taken by the root as the
-  pair sets off, and each one's dt / dtau at its first round is the moving space's for its momentum.
-
 ### E55. Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field
 
 Sources: E51 (12.12.2026): the waiting law of `scripts/laws/birth.mjs` under E55; `passedField`, `stationaryField` there;
@@ -335,3 +315,39 @@ Sources: E56 (12.12.2026): `shellPace` and `expanded` in `step_expansion.ts`, `h
   step's model against McVittie's comoving path out to a few R_t.
 - **Done when.** A law: on the step's model a body at rest in the carry at 1.001, 1.5 and 3 R_t of the default hole
   at Expansion 1.2, 10 and 15 moves at McVittie's flow by the far clock within 1%; E32's, E35's and E56's laws hold.
+
+### E57. A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds
+
+Sources: E53 and E54 (12.12.2026): the holes' speeds in `advance` (`scene.ts`, "How fast each hole moves", `holeMotion`),
+`stepPair` (`companion.ts`, Orbit Phase and Distance moved by what the knob moved); docs/scene/companion.md, "A restart puts
+the pair back".
+
+- **Now.** The holes' speeds are the mean of their move since the last step, and a restart is a cut (E53). A jump of Orbit
+  Phase or Distance, or a second hole made from Size 0 without a restart, moves the holes' places within a frame: a jump past
+  half a horizon's radius reads as no motion, one past light's move in a frame as the pair's own velocities, and one below both
+  as motion for that frame `[inferred: not measured]`. The field then meets two changes of the pair's field, the false speed and
+  the true one after it, and keeps its momentum through one only where that frame reads the pair still (`s_pairStood`).
+- **Law.** A hole's jump is no motion, and a sudden change of the field leaves a body its place and momentum.
+- **Target.** A knob's jump of the pair, or a second hole appearing, a cut as a restart is (`holeMotion.stepped` false where
+  `stepPair` moved the phase or the gap by a knob, or where there was no pair the step before), so its frame holds the pair still
+  and the next keeps the momentum (E53, E54). Read first on the step's model: from a moving pair to the still one the cut holds,
+  round a spinning pair, a body in an ergosphere whose u the still field gives no root `[inferred]`.
+- **Done when.** A law beside "A restart is a cut for a pair": an Orbit Phase jump of 0.1 rad, a Distance jump of 0.5 and a
+  second hole made from Size 0 move the holes at no speed in the frame after, and on the step's model the states within 1.1 r_s
+  move under 1.3 c by their own clock over the 10 frames from it, spinning neither hole and at Spin 0.5.
+
+### E58. Every law that runs a past round a pair on the step's model holds the pair still
+
+Sources: E53 (12.12.2026): `stepModel`'s `past` (`scripts/laws/step_model.mjs`), which E47's passes and the law "keeps its
+momentum as the pair sets off" pass alone; friction/checking.md, "A past round a pair on the step's model whose field met no
+change as the frame began".
+
+- **Now.** The card's past holds the pair still (`settleStepNumbers`) and its frames move it. The step's model runs a past
+  round a pair with the frame's moving numbers wherever a law does not pass `past`: the falls and the crossings round a second
+  hole in `scripts/laws/birth.mjs` (the field a past leaves in a growing space with a second hole, the far-end births'
+  cycles round a pair), whose numbers then hold a field the card never steps `[inferred: which numbers move]`.
+- **Law.** The model runs a past as the card does: the pair still through it, moving in the frames after.
+- **Target.** Every law of `scripts/laws/` that runs a newborn's past round a pair on the step's model passes `past`, and steps
+  the frames after with the frame's own numbers; each law's numbers before and after in the commit.
+- **Done when.** No `stepModel` call that runs a past round a pair lacks `past` (the friction entry its Sources name deleted), and those
+  laws hold.
