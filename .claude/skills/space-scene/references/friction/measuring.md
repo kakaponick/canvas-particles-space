@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The slots a round of the moving march runs, read off fxc's assembly by hand (2026-12-12)
+- Wanted / got: F30's light-only pull, what a round of the march runs where a hole spins and where none does;
+  `lab.mjs hlsl` counts a shader's slots as written, so a two-hole loop written out read +277 slots where a round
+  runs 280 fewer, and a scratch script walked `--keep`'s assembly by its `loop` and `if` blocks to count each
+  branch's slots, a loop's body counted twice.
+- Missing: `lab.mjs hlsl --rounds <words>` printing, for the loops of the programs named, the slots, divisions and
+  texture reads each branch of a round runs, a loop of a count fxc keeps counted that many times, before and
+  after.
+- Where: `scripts/lab.mjs` (`hlsl`), docs/composite_cost.md ("Slots cut from the pull buy a third of their share",
+  the habit: a cut read off the assembly first and judged by its bench).
+
 ### The second before a merger, timed in two trees that merge at other frames (2026-12-12)
 - Wanted / got: E42's cost to `advance` near a merger, master against the commit before it; `bench.mjs advance`
   times one window of frames in every tree, and E42 moved the merger (Peters' alone against the top and the

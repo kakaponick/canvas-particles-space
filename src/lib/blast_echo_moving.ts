@@ -1399,6 +1399,147 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
     return stretched / max(sqrt(max(along * along + lapseSq * stretched, 0.0)) - along, ${(0.000001 / ECHO_LIGHT_LIMIT).toExponential(4)});
   }
 
+  // pairKerr's field of one hole for light, the same terms with each distance's inverse taken once and multiplied
+  // (four divisions where pairKerr's text writes some twenty: a division is the card's slowest arithmetic, F30)
+  void lightKerr (vec3 from, float size, float least, vec3 spin, out vec3 n, out float r, out vec3 kerr, out vec3 m, out vec3 lapse,
+    out vec4 parts, out vec4 byR, out vec4 byJ) {
+    float placed = max(length(from), 0.000001);
+    n = from * (1.0 / placed);
+    r = max(placed, least);
+    float inR = 1.0 / r;
+    kerr = 0.5 * size * spin;
+    float j = r * dot(n, kerr);
+    float a2 = dot(kerr, kerr);
+    float rr = r * r;
+    float inRR = inR * inR;
+    float inR4 = inRR * inRR;
+    float jj = j * j;
+    float sigma = rr + jj * inRR;
+    float inSigma = 1.0 / sigma;
+    float delta = rr - size * r + a2;
+    float sigmaR = 2.0 * r - 2.0 * jj * inRR * inR;
+    float sigmaJ = 2.0 * j * inRR;
+    float h = size * r * inSigma;
+    float hR = (size - h * sigmaR) * inSigma;
+    float hJ = -h * sigmaJ * inSigma;
+    float inDelta = inRR / delta;
+    float g = (size * r - a2) * inDelta;
+    float gR = (size - g * ((2.0 * r - size) * rr + 2.0 * r * delta)) * inDelta;
+    float phi = size * inSigma * inR;
+    m = cross(kerr, n) * r;
+    lapse = vec3(1.0 - h, -hR, -hJ);
+    parts = vec4(sigma * g, jj * inR4, (1.0 + h) * inR4, phi);
+    byR = vec4(sigmaR * g + sigma * gR, -4.0 * jj * inR4 * inR, hR * inR4 - 4.0 * (1.0 + h) * inR4 * inR, -phi * (sigma + r * sigmaR) * inSigma * inR);
+    byJ = vec4(sigmaJ * g, 2.0 * j * inR4, hJ * inR4, -phi * sigmaJ * inSigma);
+  }
+
+  // pairHole's boost of a moving hole for light, c 1, its field lightKerr's
+  void lightHole (vec3 from, vec3 beta, vec3 betaRate, float size, float least, vec3 spin, out vec4 boost, out vec4 rate, out vec2 kappas,
+    out vec3 drift, out vec3 n, out float r, out vec3 kerr, out vec3 m, out vec3 lapse, out vec4 parts, out vec4 byR, out vec4 byJ) {
+    float bd = dot(beta, betaRate);
+    float gamma = inversesqrt(1.0 - min(dot(beta, beta), 0.999999));
+    float inGrown = 1.0 / (gamma + 1.0);
+    float kappa = gamma * gamma * inGrown;
+    float cubed = gamma * gamma * gamma;
+    boost = vec4(beta, gamma);
+    rate = vec4(betaRate, cubed * bd);
+    kappas = vec2(kappa, cubed * gamma * (gamma + 2.0) * inGrown * inGrown * bd);
+    float along = dot(beta, from);
+    drift = kappas.y * along * beta + kappa * (along * betaRate + dot(betaRate, from) * beta);
+    lightKerr(from + kappa * along * beta, size, least, spin, n, r, kerr, m, lapse, parts, byR, byJ);
+  }
+
+  // pairOwn's gradient through a hole with no lapse of its own (size and other 0, as pairShared asks it), "inR" the
+  // distance's inverse
+  vec3 lightOwn (vec3 n, vec3 otherN, float inR, float shared, float across, float k, float inverseSq, vec3 line, float sign) {
+    float inRSq = inR * inR;
+    float inR3 = inRSq * inR;
+    return n * (-shared * inRSq + across * 2.0 * k * inR3) - (otherN - k * n) * (across * inverseSq * inR) + (line - 3.0 * dot(line, n) * n) * (sign * across * inR3);
+  }
+
+  // pairShared's L_I for light, c 1, each distance's inverse taken once
+  float lightShared (vec3 at, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstJerk,
+    vec3 secondJerk, vec4 sizes, vec2 held, vec3 heldGrad1, vec3 heldGrad2, vec2 heldRates, out vec3 gradient, out float rate) {
+    vec3 d1 = at - first;
+    vec3 d2 = at - second;
+    float l1 = length(d1);
+    float l2 = length(d2);
+    vec3 n1 = d1 * (1.0 / max(l1, 0.000001));
+    vec3 n2 = d2 * (1.0 / max(l2, 0.000001));
+    float in1 = 1.0 / max(l1, sizes.z);
+    float in2 = 1.0 / max(l2, sizes.w);
+    float in1Sq = in1 * in1;
+    float in2Sq = in2 * in2;
+    vec3 apart = first - second;
+    float inGap = 1.0 / max(length(apart), 0.000001);
+    float across = 0.5 * sizes.x * sizes.y;
+    float shared = across * inGap;
+    float k = dot(n1, n2);
+    float inverseSq = in1Sq + in2Sq;
+    vec3 line = -apart * inGap;
+    vec3 lineRate = (secondSpeed - firstSpeed - line * dot(line, secondSpeed - firstSpeed)) * inGap;
+    vec3 through1 = lightOwn(n1, n2, in1, shared, across, k, inverseSq, line, -1.0) - 0.5 * sizes.x * in1 * (firstFall - n1 * dot(n1, firstFall));
+    vec3 through2 = lightOwn(n2, n1, in2, shared, across, k, inverseSq, line, 1.0) - 0.5 * sizes.y * in2 * (secondFall - n2 * dot(n2, secondFall));
+    gradient = held.y * heldGrad1 + held.x * heldGrad2 + through1 + through2;
+    rate = -shared * dot(apart, firstSpeed - secondSpeed) * inGap * inGap * (in1 + in2) + across * (dot(n2, lineRate) * in2Sq - dot(n1, lineRate) * in1Sq) -
+      dot(firstSpeed, through1) - dot(secondSpeed, through2) - 0.5 * (sizes.x * dot(n1, firstJerk) + sizes.y * dot(n2, secondJerk)) +
+      held.y * heldRates.x + held.x * heldRates.y;
+    return shared * (in1 + in2) - across * (k * inverseSq + dot(line, n1) * in1Sq - dot(line, n2) * in2Sq) -
+      0.5 * (sizes.x * dot(n1, firstFall) + sizes.y * dot(n2, secondFall));
+  }
+
+  // pairBoosted's light, c 1 and no rest, into "pull", with its clock, dt / dl, returned: the same terms in the same
+  // order, each hole laid once (lightHole, Kerr's field and the boost) and kept for both of its parts, where the
+  // step's loops lay it a second time to hold its temporaries down; the composite's march holds them (F30). Its
+  // own texts of the hole, Kerr's field, what the holes share and the space's solve take each inverse once
+  float lightBoosted (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
+    vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, out vec3 pull) {
+    vec4 boost1; vec4 rate1; vec2 kappas1; vec3 drift1; vec3 n1; float r1; vec3 kerr1; vec3 m1; vec3 lapse1; vec4 parts1; vec4 byR1; vec4 byJ1;
+    vec4 boost2; vec4 rate2; vec2 kappas2; vec3 drift2; vec3 n2; float r2; vec3 kerr2; vec3 m2; vec3 lapse2; vec4 parts2; vec4 byR2; vec4 byJ2;
+    lightHole(at - first, firstSpeed, firstFall, sizes.x, sizes.z, firstSpin, boost1, rate1, kappas1, drift1, n1, r1, kerr1, m1, lapse1, parts1, byR1,
+      byJ1);
+    lightHole(at - second, secondSpeed, secondFall, sizes.y, sizes.w, secondSpin, boost2, rate2, kappas2, drift2, n2, r2, kerr2, m2, lapse2, parts2,
+      byR2, byJ2);
+    vec3 shift = vec3(0.0);
+    vec3 hx = vec3(1.0, 0.0, 0.0);
+    vec3 hy = vec3(0.0, 1.0, 0.0);
+    vec3 hz = vec3(0.0, 0.0, 1.0);
+    float excess1 = pairExcess(boost1, n1, m1, lapse1.x, parts1);
+    float excess2 = pairExcess(boost2, n2, m2, lapse2.x, parts2);
+    pairOwnField(boost1, kappas1.x, n1, m1, lapse1.x, parts1, 1.0, shift, hx, hy, hz);
+    pairOwnField(boost2, kappas2.x, n2, m2, lapse2.x, parts2, 1.0, shift, hx, hy, hz);
+    vec3 heldGrad1;
+    vec3 heldGrad2;
+    vec2 heldRates;
+    vec2 held = vec2(pairHeldOf(boost1, rate1, kappas1, drift1, n1, r1, kerr1, m1, lapse1, parts1, byR1, byJ1, excess1, 1.0, heldGrad1, heldRates.x),
+      pairHeldOf(boost2, rate2, kappas2, drift2, n2, r2, kerr2, m2, lapse2, parts2, byR2, byJ2, excess2, 1.0, heldGrad2, heldRates.y));
+    vec3 gradient;
+    float rate;
+    float shared = lightShared(at, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstJerk, secondJerk, sizes, held, heldGrad1,
+      heldGrad2, heldRates, gradient, rate);
+    float lapseSq = (lapse1.x - excess1) * (lapse2.x - excess2) + shared;
+    float time = pairRoot(lapseSq, shift, velocity, dot(velocity, hx * velocity.x + hy * velocity.y + hz * velocity.z), 1.0);
+    vec4 U = vec4(time, velocity);
+    vec4 q = vec4(-U.x * dot(velocity, gradient) - 0.5 * U.x * U.x * rate, 0.5 * U.x * U.x * gradient);
+    // g U U = 0: as pairBoosted's, each hole's own eta(U, U) + H(U, U) less the other's H(U, U) and the product's
+    float norm = (held.x * held.y + shared) * U.x * U.x;
+    vec4 leans1;
+    vec4 leans2;
+    float on1;
+    float on2;
+    q += pairHoleSymbols(U, boost1, rate1, kappas1, drift1, n1, r1, kerr1, m1, lapse1, parts1, byR1, byJ1, norm, leans1, on1);
+    q += pairHoleSymbols(U, boost2, rate2, kappas2, drift2, n2, r2, kerr2, m2, lapse2, parts2, byR2, byJ2, norm, leans2, on2);
+    q -= leans1 * on2 + leans2 * on1;
+    // pairSolve's h^-1 on the shift and on Q, by the cross products and the determinant's inverse once
+    vec3 cx = cross(hy, hz);
+    vec3 cy = cross(hz, hx);
+    vec3 cz = cross(hx, hy);
+    float inDet = 1.0 / dot(hx, cx);
+    vec3 b = (cx * shift.x + cy * shift.y + cz * shift.z) * inDet;
+    pull = -(cx * q.y + cy * q.z + cz * q.w) * inDet - b * ((q.x - dot(b, q.yzw)) / max(lapseSq + dot(b, shift), 0.000001));
+    return time;
+  }
+
   // Light's acceleration by its affine parameter between two holes, into "pull", and its clock, dt / dl, returned:
   // where a hole moves pairBoosted's in light's limit, c 1 and no rest; where neither does the static metric's
   // geodesic, pairPull's -h^-1 Q at c 1 with lightTime's dt / dl, and that dt / dl in place of pairPace. "at" where
@@ -1406,10 +1547,8 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
   float lightPull (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec4 sizes, out vec3 pull) {
     if (dot(firstSpeed, firstSpeed) + dot(secondSpeed, secondSpeed) + dot(firstFall, firstFall) + dot(secondFall, secondFall) > 0.0) {
-      float time;
-      pull = pairBoosted(at, velocity, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstJerk, secondJerk, vec3(0.0), vec3(0.0), sizes,
-        1.0, 0.0, 2, time);
-      return time;
+      return lightBoosted(at, velocity, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstJerk, secondJerk, vec3(0.0), vec3(0.0), sizes,
+        pull);
     }
     vec3 d1 = at - first;
     vec3 d2 = at - second;
@@ -1449,10 +1588,8 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
   // limit, each hole's own field Kerr's
   float lightSpun (vec3 at, vec3 velocity, vec3 first, vec3 second, vec3 firstSpeed, vec3 secondSpeed, vec3 firstFall, vec3 secondFall,
     vec3 firstJerk, vec3 secondJerk, vec3 firstSpin, vec3 secondSpin, vec4 sizes, out vec3 pull) {
-    float time;
-    pull = pairBoosted(at, velocity, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstJerk, secondJerk, firstSpin, secondSpin, sizes, 1.0,
-      0.0, 2, time);
-    return time;
+    return lightBoosted(at, velocity, first, second, firstSpeed, secondSpeed, firstFall, secondFall, firstJerk, secondJerk, firstSpin, secondSpin, sizes,
+      pull);
   }`
 
 export const ECHO_MOVING_GLSL = `${PAIR_LIGHT_GLSL}

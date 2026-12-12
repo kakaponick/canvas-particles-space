@@ -15,10 +15,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Wanted / got: F30, which rays of `echoMovingGrain`'s row the camera's march misses and what a step rule costs;
   the row prints only its widest gap, so a harness bundled `movingMarch` with esbuild, counted its steps a ray by
   bisecting the loop's count, and compared shares and integrators with the fine light. Its first finding was the
-  reference's own: across a merger `MOVING_FINE` and twice as fine stood 0.17 of the grain's place apart.
+  reference's own: across a merger `MOVING_FINE` and twice as fine stood 0.17 of the grain's place apart. F30's
+  second part bundled it again, the loop's pulls counted by a line put into its text, to read over blocks of a
+  frame's pixels how many a grid of a quarter of them leaves to its own ray.
 - Missing: `node scripts/lab.mjs march <row words> --share <s>` printing, for each of a row's inputs, the steps
   a ray takes and its gap at the card's share and at a finer one, and the reference against twice as fine, so a
-  stride rule is weighed and an unconverged reference told before a bench.
+  stride rule is weighed and an unconverged reference told before a bench; and `--grid <n>`, a row's frame
+  sampled by blocks of pixels, the pulls a ray and the share of pixels a grid's rays read within the bar.
 - Where: `scripts/lab.mjs`, `scripts/mirrors/rows.mjs` (the habit, beside `MOVING_FINE` in
   `src/lib/blast_echo_moving.ts`: a reference is run at twice its fineness on the inputs it is added for).
 

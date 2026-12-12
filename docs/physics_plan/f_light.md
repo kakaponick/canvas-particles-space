@@ -150,32 +150,34 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
 ### F30. A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did
 
 Sources: F27 and its table (12.12.2026: `pair_clock.ts`, `clockTable`; `blast_echo_moving.ts`, the march and the
-leg); E36 (12.12.2026, each moving hole's field boosted; its branch `e36-echo-boosted`, `19ea8cde`); F30's first
-part (12.12.2026, the march's step held to each hole's turn and short of the merger, 32 shots); `docs/composite_cost.md`,
-"The composite" and "What sets it"; friction/checking.md, "A march's error and cost per share".
+leg); E36 (12.12.2026, each moving hole's field boosted; its branch `e36-echo-boosted`, `19ea8cde`); F30's two
+parts (12.12.2026: the march's step held to each hole's turn and short of the merger, 32 shots; light's own boosted
+pull, `lightBoosted`); `docs/composite_cost.md`, "The composite" and "What sets it"; friction/checking.md, "A march's
+error and cost per share".
 
 - **Landed of it (12.12.2026).** `echoMovingGrain, round a turning pair` holds, the closing pair that precesses
-  among its five pairs, at the still pair's share and none of the half share E36's branch took for it: a step's
-  pair-time turns each hole's velocity by a radian at most and stops short of the merger, and the sheet's table
-  shoots 32 times (`docs/scene/lens.md`). Its cost (`bench.mjs passes --rate 60`, Blast Clock 3, two runs each, alternated, against `e3408438`, master's in
-  brackets, us): the composite the same, round Size 0.7 turning 13 174 and 12 349 (12 722 and one run unread), with
-  spins 0.9 and 0.7 24 339 and 24 560 (24 649, 24 394); the sheet table 1.19 of it for its 32 shots, 4 771 and 4 775
-  (4 025), 6 247 and 6 360 (5 289, 5 251); a frame's draws 18 359 and 17 530 (17 169, 17 157), 30 967 and 31 302
-  (30 316, 30 023).
-- **Now.** Round a pair at Spin 0.9 with the second hole at Spin 0.7 (Size 0.7, Distance 8) the composite reads 24.3 to
-  24.6 ms on the RTX, the sheet's table, traced every frame while the Blast Clock is held, 6.2 to 6.4, a frame's
-  draws 31.0 to 31.3, near twice a 60 Hz frame; round the same pair turning with no spin 12.3 to 13.2, 4.8 and
-  17.5 to 18.4. With the Blast Clock running the table is traced once and the composite alone holds the frame.
-- **Where the time goes** (F30's reading, 12.12.2026). Not the march's length: round a pair whose plane precesses
-  the camera's rays take the steps they take round the same pair on its circle (12.03 and 12.09 a ray round two
-  equal holes 5.7 r_s apart, 5.62 and 5.61 round Size 0.7 at 20.8, 1 734 rays each in Node), so F27's growth is in
-  the pull a step asks, not in how many it asks. Not the integrator: steps sized by their own error (Dormand and
-  Prince's 5(4), Bogacki and Shampine's 3(2)) took as many pulls a ray as RK4 by the stride at the same gap. The
-  pull: fxc's assembly of the variant (`lab.mjs hlsl`) holds 1 848 slots a round of the march's loop, 18 texture
-  reads, and four loops over the holes of 752 slots run twice each (`pairBoosted` lays each hole again in its
-  second loop, which holds the step's temporaries down), at 86 temporaries; a ray takes 20 to 45 pulls at the
-  card's share. The composite is 1920 by 1080 pixels times the pulls a ray times the pull, arithmetic, and the
-  sheet's table 32 768 texels times their shots times the leg's pulls.
+  among its five pairs, at the still pair's share: a step's pair-time turns each hole's velocity by a radian at
+  most and stops short of the merger, and the sheet's table shoots 32 times (`docs/scene/lens.md`). Light's pull
+  where a hole moves or spins is its own text of the boosted field (`lightBoosted`): each hole laid once a pull and
+  each inverse taken once, the pull's slots a round 1 122 -> 843 where a hole spins and its divisions 90 -> 37
+  (`bench.mjs passes --rate 60`, Blast Clock 3, against `bdfffb89`, two runs each in turn, master's in brackets, us):
+  round Size 0.7 turning the composite 12 172 and 12 147 (13 146, 13 126), a frame's draws 16 570 and 16 577 (18 306,
+  18 302); with spins 0.9 and 0.7 the composite 22 408 and 21 621 (24 472, 24 661), the sheet table 5 181 and 5 160
+  (6 315, 6 375), a frame's draws 27 976 and 27 156 (31 172, 31 424).
+- **Now.** Round a pair at Spin 0.9 with the second hole at Spin 0.7 (Size 0.7, Distance 8) a frame's draws read
+  27.2 to 28.0 ms on the RTX, the composite 21.6 to 22.4 and the sheet's table, traced every frame while the Blast
+  Clock is held, 5.2; round the same pair turning with no spin 16.6, under a 60 Hz frame by a hair. With the Blast
+  Clock running the table is traced once and the composite alone holds the frame.
+- **Where the time goes** (12.12.2026). Not the march's length: round a pair whose plane precesses the camera's
+  rays take the steps they take round the same pair on its circle (12.03 and 12.09 a ray round two equal holes 5.7
+  r_s apart, 5.62 and 5.61 round Size 0.7 at 20.8, 1 734 rays each in Node). Not the integrator: steps sized by
+  their own error (Dormand and Prince's 5(4), Bogacki and Shampine's 3(2)) took as many pulls a ray as RK4 by the
+  stride. Not the clock's read (F27: cut to 6 texels of 18 it read the same). Not the pull's arithmetic alone: its
+  executed slots cut by a quarter and its divisions by three fifths took the composite to 0.89 to 0.93 of it, and
+  fxc's slots at the card's rate put the composite near 8 ms where it reads 22; what holds the rest (the variant's
+  92 temporaries, its rays near the holes, which take up to 384 pulls where the mean is 22 to 51) is [inferred]
+  and unread. A third of what a pull runs is left of the cuts the assembly shows: `pairStillMoved`'s eight
+  divisions a hole, 16 and 22 slots a round, which the card's scatter would hide.
 - **The leg's growth, placed but not explained.** At (5, 3, 1) round the closing pair the TypeScript twin
   (`movingLeg`) stands 9.1e-5 off the fine light, and the card's text in Node's model of the card 3.05e-3 (in floats
   3.06e-3; 9.8e-4 on the card, E36's run), the same on master's text and on F30's: the gap is between the GLSL text
@@ -183,18 +185,24 @@ part (12.12.2026, the march's step held to each hole's turn and short of the mer
   the card from its table of floats by Hermite's quintic and worked out by the twin in doubles; that it is the gap's
   cause is [inferred], to be read by the twin run on the table's read before anything changes. Under the bar of 0.02.
 - **Law.** The light's own: no term leaves the march; the frame's time is what it costs.
-- **Target.** The frame: the cost is the pull times the pulls times the pixels, so it comes down by fewer of one of
-  them. Fewer pulls a ray is spent (above); a cheaper pull is `pairBoosted`'s text written for light alone, each
-  hole laid once a pull where the composite's temporaries allow it (the step's 2.0 x 752 slots of laying, read off
-  the assembly before a bench); fewer rays is the option below, a simplification needing its yes.
+- **Target.** Fewer rays, the option below, the one left that reaches the frame; it is a simplification and waits
+  for its yes. Read in Node first, if anything else is tried: what bounds the composite past its arithmetic (its
+  temporaries, by a variant that marches in a pass of its own with the composite reading its texture, which is
+  nature's law and no simplification).
 - **The option of fewer rays, with its three facts.** The camera's rays marched on a grid of a quarter of the
   pixels (half each way) by a pass of their own into a texture of the grain's place and light-time, the composite
-  reading the four round a pixel, and marching the pixel's own ray where they part by more than the bar or one is
-  lost or taken. It leaves out each pixel's own ray where the grain's map is smooth; it stops holding where the map
-  bends within a texel (the shadows' edges and the Einstein rings, which the fallback marches, and a sheet seen near
-  edge on); nature's law costs what the composite costs now, 24.3 to 24.6 ms at spins 0.9 and 0.7. The rays near
-  the holes take the most steps (round the bench's pair 7.2 a ray on average, up to 96) and are the ones the
-  fallback marches, so what it saves is the share of pixels in the smooth map, to be read in Node before it is built.
+  reading the four round a pixel, and marching the pixel's own ray where they part from a straight run by more than
+  the bar or one is lost or taken. It leaves out each pixel's own ray where the grain's map is smooth; it stops
+  holding where the map bends within a texel (the shadows' edges and the Einstein rings, which the fallback marches,
+  and a sheet seen near edge on); nature's law costs what the composite costs now, 21.6 to 22.4 ms at spins 0.9 and
+  0.7. Read in Node on the march's twin at the card's share (12.12.2026, a scratch harness, 4 000 blocks of 2 by 2
+  pixels a scene, the blast 75 r_s off, fields of 60 and 20 degrees across 1 920 pixels; round Size 0.7 at 20.8 with
+  spins 0.9 and 0.7, face on and edge on, and two equal holes 5.7 apart with tilted spins): 72.7 to 74.9% of the
+  pixels facing the sheet stand within 0.02 (r_s and r_s / c) of their own ray when read from the grid, so 25 to 27%
+  of the rays are marched and 26 to 42% of the pulls, the rays near the holes the most of them. The composite's
+  march near 20.5 ms would come to some 5.3 to 8.6, a frame of the bench's pair to some 12.5 to 16 ms with the table
+  held. The read is the oracle's, each pixel against its own ray; the card's test, from the grid alone, marches
+  more.
 - **Done when.** Round the pair at Spin 0.9 with the second hole at Spin 0.7 the frame's draws read under 16.7 ms
   (`bench.mjs passes --rate 60`, a Blast Clock held), every law and mirror holding.
 

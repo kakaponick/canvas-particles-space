@@ -106,6 +106,12 @@ composite the same, round Size 0.7 turning 13 174 and 12 349 (12 722), with spin
 (24 649, 24 394); the sheet table 1.19 of it, 4 771 and 4 775 (4 025), 6 247 and 6 360 (5 289, 5 251); a frame's
 draws 18 359 and 17 530 (17 169, 17 157), 30 967 and 31 302 (30 316, 30 023). The grains of the turning pairs' mirror
 row hold by it, at the still pair's share, where E36's branch took half the share for them at three times the frame.
+With light's own boosted pull, each hole laid once a pull (F30, 12.12.2026, `lightBoosted` against `bdfffb89`, `--rate 60`, Blast
+Clock 3, two runs each, in turn, master's in brackets): round Size 0.7 turning, the composite 12 172 and 12 147 (13 146,
+13 126), the sheet table 4 001 and 4 029 (4 744, 4 767), a frame's draws 16 570 and 16 577 (18 306, 18 302); with
+spins 0.9 and 0.7, the composite 22 408 and 21 621 (24 472, 24 661), 0.89 of it, the table 5 181 and 5 160 (6 315,
+6 375), 0.82, a frame's draws 27 976 and 27 156 (31 172, 31 424). The hole laid once alone, its divisions as before,
+read 11 760 and 12 084, 4 011 and 4 032, 16 173 and 16 519; and 22 821 and 22 843, 5 354 and 5 377, 28 551 and 28 597.
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
@@ -158,6 +164,14 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   gap. Its step held to each hole's turn and short of the merger costs the camera's rays round Size 0.7 at Distance 8
   no step (7.16 a ray either way, 719 rays) and round two equal holes 5.7 r_s apart 11% more; fxc counts 27 slots
   and 3 divisions more in each moving variant, its temporaries the same.
+- **Slots cut from the pull buy a third of their share** (F30, 12.12.2026). `lightBoosted` lays each hole once a pull,
+  the two holes written out where the step loops, and takes each inverse once: the slots a round of the march runs
+  where a hole spins 1 122 -> 843 for the pull (the round some 1 610 -> 1 330) and its divisions 90 -> 37, where
+  neither spins 715 -> 528 and 53 -> 27, at 92 temporaries against 86. The composite came to 0.89 to 0.93 of
+  master's and the sheet table to 0.82 to 0.85; the divisions' part of it was 0 to 4%, and 16 more cut from
+  `pairStillMoved` (22 slots) were left to the card's scatter. The march is not bound by its arithmetic alone: fxc's
+  slots at the card's rate put the composite near 8 ms where it reads 22, so a cut is read off the assembly first
+  and judged by its bench, as the slots never say how far it goes.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
