@@ -635,9 +635,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       starDensity: 0.22
     }
   },
-  // Two holes four radii apart that circle and never close, their spiral wave rippling the whole sheet: the
-  // shot "small" of films/fourth_dimension_pop/clips/08_ripple.js (knobs/companion.md, "Crests seen while the pair
-  // still circles far apart"), on the pair's own clock since Orbit Speed ends at 1 (E50)
+  // Two holes 2.2 radii apart, a fifth past touching, that circle on the pair's own clock (Orbit Speed ends at 1,
+  // E50) and never close (Inspiral 1 would merge them in some 3 s): a turn in 2.3 s, crests some 17 radii apart
+  // rippling the whole sheet (knobs/companion.md, "Crests seen while the pair still circles far apart")
   {
     id: 'binary',
     name: 'Binary',
@@ -648,15 +648,15 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       fieldEnabled: false,
       blackHoleSize: 3.5,
       companionSize: 0.8,
-      companionDistance: 4,
+      companionDistance: 2.2,
       companionWaves: 13.5,
       gridSheet: 1,
       gridCell: 3,
-      gridTilt: 66,
+      gridTilt: 55,
       gridDepth: 0.6,
       gridSpan: 1.8,
       gridLine: 1.5,
-      gridWaveLift: 7.5,
+      gridWaveLift: 10,
       gridClearing: 1.6,
       gridClearingEdge: 4.2,
       gridThroatGlow: 2
