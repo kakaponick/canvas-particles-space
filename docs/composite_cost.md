@@ -169,9 +169,18 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   where a hole spins 1 122 -> 843 for the pull (the round some 1 610 -> 1 330) and its divisions 90 -> 37, where
   neither spins 715 -> 528 and 53 -> 27, at 92 temporaries against 86. The composite came to 0.89 to 0.93 of
   master's and the sheet table to 0.82 to 0.85; the divisions' part of it was 0 to 4%, and 16 more cut from
-  `pairStillMoved` (22 slots) were left to the card's scatter. The march is not bound by its arithmetic alone: fxc's
-  slots at the card's rate put the composite near 8 ms where it reads 22, so a cut is read off the assembly first
-  and judged by its bench, as the slots never say how far it goes.
+  `pairStillMoved` (22 slots) were left to the card's scatter. A cut is read off the assembly first, in lanes, and
+  judged by its bench.
+- **The moving march is its lanes; the sheet's table its temporaries** (F30, 12.12.2026, `bench.mjs passes --rate
+  60` on `e41a68ea` with probes, spins 0.9 and 0.7, Blast Clock 3). The card runs one operation a component, so a
+  slot of fxc's is as many lanes as its write mask is wide (a `dp3` three): a round where a hole spins runs some
+  2 250 lanes where fxc counts 1 280 slots, and on the bench's frame (34.5 pulls a pixel, every pixel facing the
+  sheet) that is 1.6e11 lanes, 15 ms at the RTX's peak of single floats where the composite reads 21; slots had put
+  it near 8. A probe with 65% more lanes a round read 1.74 of the composite and 1.75 of the table; 24 vec4 carried
+  through the march (temporaries 92 -> 128) 1.12; a warp of 8 by 4 pixels runs 1.02 of its lanes' pulls. A quarter
+  of the pulls are rays that meet no sheet and run the loop's 384 (the loop held to 192 read 0.89 of the composite).
+  The table's program, 125 temporaries with the aim's search carried through the march, reads 5.1 ms where its lanes
+  at the composite's rate are some 1.4, and 24 vec4 more took it to 54. F30 of docs/physics_plan.md holds the runs.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The

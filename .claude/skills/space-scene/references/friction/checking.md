@@ -33,11 +33,17 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   bisecting the loop's count, and compared shares and integrators with the fine light. Its first finding was the
   reference's own: across a merger `MOVING_FINE` and twice as fine stood 0.17 of the grain's place apart. F30's
   second part bundled it again, the loop's pulls counted by a line put into its text, to read over blocks of a
-  frame's pixels how many a grid of a quarter of them leaves to its own ray.
+  frame's pixels how many a grid of a quarter of them leaves to its own ray. Its third look wanted the bench's own
+  frame, which no row holds: a scratch build put the renderer's `echoFrame`, `echoHere` and `skyCamera` into a
+  global, a copy of `measure.mjs` read it back under the bench's `--set`, and the twin marched every twelfth pixel
+  and tiles of a warp's pixels, each step's limit (the stride, the pair's turn, the plane) counted by lines put
+  into its text.
 - Missing: `node scripts/lab.mjs march <row words> --share <s>` printing, for each of a row's inputs, the steps
   a ray takes and its gap at the card's share and at a finer one, and the reference against twice as fine, so a
   stride rule is weighed and an unconverged reference told before a bench; and `--grid <n>`, a row's frame
-  sampled by blocks of pixels, the pulls a ray and the share of pixels a grid's rays read within the bar.
+  sampled by blocks of pixels, the pulls a ray and the share of pixels a grid's rays read within the bar; and
+  `--page '<json>'`, the frame the page lays under those settings in place of a row's, with the pulls a ray,
+  those of a warp's slowest lane and the limit each step was held by.
 - Where: `scripts/lab.mjs`, `scripts/mirrors/rows.mjs` (the habit, beside `MOVING_FINE` in
   `src/lib/blast_echo_moving.ts`: a reference is run at twice its fineness on the inputs it is added for).
 

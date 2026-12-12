@@ -6,12 +6,17 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Wanted / got: F30's light-only pull, what a round of the march runs where a hole spins and where none does;
   `lab.mjs hlsl` counts a shader's slots as written, so a two-hole loop written out read +277 slots where a round
   runs 280 fewer, and a scratch script walked `--keep`'s assembly by its `loop` and `if` blocks to count each
-  branch's slots, a loop's body counted twice.
-- Missing: `lab.mjs hlsl --rounds <words>` printing, for the loops of the programs named, the slots, divisions and
-  texture reads each branch of a round runs, a loop of a count fxc keeps counted that many times, before and
-  after.
-- Where: `scripts/lab.mjs` (`hlsl`), docs/composite_cost.md ("Slots cut from the pull buy a third of their share",
-  the habit: a cut read off the assembly first and judged by its bench).
+  branch's slots, a loop's body counted twice. F30's third look did it again for lanes: slots at the card's rate
+  had put the composite near 8 ms where it read 22, and the time hunted for elsewhere (temporaries, rays near the
+  holes) was a scalar card running each slot's components, 2 250 lanes a round for 1 280 slots, 15 ms at its peak.
+- Missing: `lab.mjs hlsl --rounds <words>` printing, for the loops of the programs named, the slots, lanes (a
+  write mask's width, a `dp3` three), special-function operations (`rcp`, `rsq`, `sqrt`, `div`, `exp`, `log`,
+  `sincos`), divisions and texture reads each branch of a round runs, a loop of a count fxc keeps counted that many
+  times, and the components live into and past each loop, before and after.
+- Where: `scripts/lab.mjs` (`hlsl`), docs/composite_cost.md ("Slots cut from the pull buy a third of their share"
+  and "The moving march is its lanes", the habit: a cut read off the assembly first, in lanes, and judged by its
+  bench; what bounds a pass told by a probe that adds lanes a round and one that adds temporaries, each benched
+  once beside master).
 
 ### The second before a merger, timed in two trees that merge at other frames (2026-12-12)
 - Wanted / got: E42's cost to `advance` near a merger, master against the commit before it; `bench.mjs advance`
