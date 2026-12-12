@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A star's speed against light read from place to place (2026-12-12)
+- Wanted / got: E52, the stars' speeds at both ends of Orbit Speed; read from one frame's trace row to the next,
+  the closest stars at the old top, 100, fell in within a frame and read 0, and the fastest at 1 was no pass but a
+  star the flight pushed to 0.70 c, 399 r_s out.
+- Missing: `measure().stars` giving each star's speed against the world's light (its velocity at its clock's
+  pace, Orbit Speed times), so a check reads it at the moment and needs no difference of rows.
+- Where: `measureStars` in `src/lib/scene_measure.ts`; the habit (a star born this frame begins its stretch at
+  itself, and has no speed from the last) in the law "No star moves at or past light" of `scripts/laws/stars.mjs`.
+
 ### A march's error and cost per share, worked out by a scratch harness (2026-12-12)
 - Wanted / got: F30, which rays of `echoMovingGrain`'s row the camera's march misses and what a step rule costs;
   the row prints only its widest gap, so a harness bundled `movingMarch` with esbuild, counted its steps a ray by

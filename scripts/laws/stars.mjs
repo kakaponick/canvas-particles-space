@@ -4,6 +4,7 @@
 // Units are the module's own: Schwarzschild radii and the speed of light, so GM is 1/2 and a time is in
 // r_s / c. The laws are those of a star's own clock (Far Clock 0) but where one names the far camera's: by it a
 // substep's length is taken from the pace at both of its ends, so the leapfrog stays its own mirror.
+import { sceneOf } from './stand_in.mjs'
 const GM = 0.5
 
 export default function stars ({ law }, m) {
@@ -885,5 +886,65 @@ export default function stars ({ law }, m) {
     for (let i = 0; i < orbiters.count; i++) nearest = Math.min(nearest, Math.hypot(orbiters.x[i], orbiters.y[i], orbiters.z[i]))
     t.is('stars born', orbiters.count, 128)
     t.above('the nearest born, r_s', nearest, 40)
+  })
+
+  // The closest stars the knobs make, 128 at Orbit Size's and Closest Pass's lowest and Eccentricity's highest, round
+  // a hole that does not spin and round one of spin 0.998 with half of them going against it; and the Sun round
+  // Sagittarius A* on orbits of 26 r_s, torn by the tides outside the horizon as it comes in (inside 2 r_t, 17.8
+  // r_s, the closest are torn as they are born). Each at both ends of Orbit Speed, read off its slider. The
+  // fastest at 1: 0.26 c, 0.70 c (a star the flight pushed, at 399 r_s) and 0.39 c, its debris 0.30 c
+  const FASTEST_STARS = []
+  for (const [name, knobs] of [
+    ['the closest stars round a hole that does not spin', {}],
+    ['the closest stars round spin 0.998, half going against it', { blackHoleSpin: 0.998, orbitRetrograde: 0.5 }],
+    ['the Sun round Sagittarius A* on orbits of 26 r_s, torn by the tides', { orbitSize: 10, orbitStarRadius: -1.26, orbitStarMass: -6.63, orbitStarIndex: 3 }]
+  ]) {
+    for (const end of ['min', 'max']) FASTEST_STARS.push([name, knobs, end])
+  }
+  law('No star moves at or past light (E52): every star\'s speed `advance` hands over a minute of the closest stars, place to place by the world\'s light at the default Far Clock, and every tearing\'s debris speed by the far camera\'s clock, below light\'s at both ends of Orbit Speed', FASTEST_STARS, (t, [name, knobs, end]) => {
+    const specs = m.simulation_specs.SIMULATION_SETTING_SPECS
+    const speed = specs.orbitSpeed[end]
+    const { STRETCH_FLOATS } = m.orbiters
+    const height = 1080
+    const { scene, input } = sceneOf(m, {
+      fieldEnabled: false, orbitCount: 128, orbitSize: specs.orbitSize.min, orbitClosest: specs.orbitClosest.min,
+      orbitEccentricity: specs.orbitEccentricity.max, orbitSpeed: speed, ...knobs
+    }, { height })
+    const places = new Float64Array(3 * 128)
+    let known = false
+    let fastest = 0
+    let tearings = 0
+    let debris = 0
+    for (let frame = 0; frame < 60 * 60; frame++) {
+      scene.advance(1 / 60, input)
+      const { orbitRow: row, orbitCount: count, orbitUnit: unit, step } = scene.frame
+      // The world's light in the stars' r_s a frame
+      const light = LIGHT_SPEED * height / unit / 60
+      for (let i = 0; i < count; i++) {
+        const o = i * STRETCH_FLOATS
+        // A star born this frame begins its stretch at itself, and has no speed from the last
+        const born = row[o] === row[o + 4] && row[o + 1] === row[o + 5] && row[o + 2] === row[o + 6]
+        if (known && !born) fastest = Math.max(fastest, Math.hypot(row[o + 4] - places[3 * i], row[o + 5] - places[3 * i + 1], row[o + 6] - places[3 * i + 2]) / light)
+        places[3 * i] = row[o + 4]
+        places[3 * i + 1] = row[o + 5]
+        places[3 * i + 2] = row[o + 6]
+      }
+      known = true
+      // The debris's velocity, the torn star's own, by the far camera's clock where it tore: d tau / dt =
+      // (1 - r_s / r) / E of its speed along the radius and across it (the field's step's pace)
+      if (step.burst > 0) {
+        tearings++
+        const r = Math.hypot(step.burstX, step.burstY, step.burstZ)
+        const u = Math.hypot(step.burstVX, step.burstVY, step.burstVZ)
+        const along = (step.burstX * step.burstVX + step.burstY * step.burstVY + step.burstZ * step.burstVZ) / r
+        const well = 1 - 1 / r
+        debris = Math.max(debris, u * well / Math.sqrt(well * (1 + u * u - along * along) + along * along))
+      }
+    }
+    t.below(`${name}, Orbit Speed ${speed}: the fastest star, in light's speed`, fastest, 1)
+    t.above(`${name}, Orbit Speed ${speed}: the fastest star, moving`, fastest, 0.1)
+    if (knobs.orbitStarRadius === undefined) return
+    t.above(`${name}, Orbit Speed ${speed}: tearings in the minute`, tearings, 0)
+    t.below(`${name}, Orbit Speed ${speed}: the fastest debris, in light's speed`, debris, 1)
   })
 }

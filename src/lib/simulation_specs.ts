@@ -915,9 +915,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, circles; 0.99, nature's: a bound orbit's eccentricity is under one, and at one the orbit is a
     // parabola that never comes back
     orbitEccentricity: spec('Eccentricity', 0, 0.99, 0.01, plain(2), '0 = circles · higher: longer ellipses', { gate: ['orbitCount'] }),
-    // Ends: ±100, the frame rate: the last stable orbit of the default hole (3.4 s a turn at 1) turns half a
-    // turn in a 60 Hz frame
-    orbitSpeed: curved(spec('Orbit Speed', -100, 100, 0.05, times(2), 'Rate of the orbits\' time; sign: direction', { real: 1, gate: ['orbitCount'] }), 3),
+    // Ends: ±1, nature's (E52): past it the stars' time outruns the world's light, and a star moves Orbit Speed
+    // times its own speed against it: at 1 the closest stars reach 0.49 c (a pass at 2.1 r_s, or 0.54 r_s round
+    // Spin 0.998) and one the flight pushed 0.70 c, so they pass light from 1.4 on, 70 c where the slider reached
+    // 100; and a torn star's debris, handed the star's own speed, moves on the world's clock
+    orbitSpeed: curved(spec('Orbit Speed', -1, 1, 0.01, times(2), 'Stars\' time × real, ≤ 1; sign: direction', { real: 1, gate: ['orbitCount'] }), 2),
     // Ends: 0, the star alone; 120, frame time and memory: every lit piece of every star's trace is kept and
     // drawn each frame (LONGEST_TRACE)
     orbitTrail: curved(spoken(spec('Trail', 0, LONGEST_TRACE, 0.5, seconds(1), 'Seconds an orbit\'s trace stays lit', { gate: ['orbitCount'] }), 'Orbit Trail'), 2),

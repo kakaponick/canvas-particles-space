@@ -14,6 +14,10 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
 
 - The orbit keys and `orbitCount` make every orbit anew when they change: set them at the start, or step
   them along a track with the hold ease on each key.
+- `orbitSpeed` ends at 1, nature's: past it a star would outrun the world's light (E52), and a film's value above
+  it is clamped to 1; below it the stars move in slow motion. For more turns in a film's seconds bring the orbits
+  in (`orbitSize`: a turn takes its size to the 1.5) or make the hole smaller (`blackHoleSize` 2 runs every clock
+  round it four times as fast as `blackHoleSize` 8, the default, the field's too, with the stars' finest step held down to 1.8).
 - After its birth a star is moved by its motion alone: an equator that turns later leaves the orbits where
   they are. 3D off sees them straight on, where a tipped orbit is only a narrower ellipse; `orbitInclination`
   0 is seen edge-on from the side (`cameraYaw` 90 with a still hole).

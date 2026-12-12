@@ -278,25 +278,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E52. Under the stars' Orbit Speed above 1 no star moves at or past the world's light
-
-Sources: E50 (12.12.2026): the pair's Orbit Speed ends at 1, where a closing pair's holes would pass the world's light
-past it; the stars' Orbit Speed (`orbitSpeed`) runs to 100.
-
-- **Now.** The stars keep time by the world's light, Orbit Speed times (`stepOrbiters` in `orbiters.ts`, docs/scene/
-  orbiting_stars.md), so a star moves Orbit Speed times its own speed against the field's light: a star on the last
-  stable orbit of a hole that does not spin, 0.41 c by a far camera's clock (r Omega, 3 r_s sqrt(0.5 / 27)), passes
-  the world's light from Orbit Speed 2.5 on and runs at 41 c at the slider's top, 100, set by the frame rate. What reads a star's speed
-  against the field (its debris handed to the field by `tidal_debris.ts`, its light's shift, F20) takes that speed
-  `[inferred: not measured]`. docs/scene/orbiting_stars.md reads a tearing at Orbit Speed 20 and 100.
-- **Law.** No star moves at or past light.
-- **Target.** As E50 took for the pair, measured first: the slider's end where nature puts it, 1, the stars' time
-  slowed at most; or the stars' speeds counted in the world's light, which a star that circles has no law for. The
-  tearings the docs read at high Orbit Speed then want a scene of their own (more stars, a closer orbit).
-- **Done when.** A law: every star's speed `advance` hands over a minute of the closest stars (Orbit Size at its
-  end, Eccentricity 0.99) stays below the world's light at Orbit Speed's ends, and the debris a tearing hands the
-  field with it.
-
 ### E51. Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field
 
 Sources: E47 (12.12.2026): `pairCarried` in `newborn_swirl.ts`, which leaves a pair where a hole spins to the falls;

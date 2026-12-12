@@ -61,7 +61,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E52 | Under the stars' Orbit Speed above 1 no star moves at or past the world's light | | `simulation_specs.ts`, `orbiters.ts` |
 | E51 | Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field | | `newborn_swirl.ts` |
 | E53 | After the past round the pair's metric no body at a horizon's edge leaves faster than its fall | | `step_space.ts`, `step_pair.ts` |
 | **`f_light.md`** | | | |
