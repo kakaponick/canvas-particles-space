@@ -10,8 +10,8 @@
 // (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
 // come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
 // what the change owes from its diff against master by the table of "Checking a change", and runs each check
-// once: the processor's (lint and the audit, then the build, then `pnpm test` in as many processes as the
-// machine has free) beside the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn
+// once: the processor's (lint and the audit, then the build, then `pnpm test` in the machine's threads but
+// two, LAW_JOBS) beside the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn
 // themselves). The first check that fails ends the landing: its output is printed and the ticket given back.
 // Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
 // (an older such paragraph replaced), master is fast-forwarded in the main checkout, `pnpm build` runs
@@ -408,17 +408,12 @@ function failure ({ name, output }) {
   return lines.length > TAIL ? [`(its last ${TAIL} lines)`, ...lines.slice(-TAIL)].join('\n') : output
 }
 
-// How many processors the machine has free, by their idle time over a second
-async function freeProcessors () {
-  const take = () => os.cpus().map(cpu => cpu.times)
-  const first = take()
-  await sleep(1000)
-  return take().reduce((free, times, at) => {
-    const spent = key => times[key] - first[at][key]
-    const total = spent('user') + spent('nice') + spent('sys') + spent('idle') + spent('irq')
-    return free + (total > 0 ? spent('idle') / total : 0)
-  }, 0)
-}
+// The processes a landing's laws take: the machine's threads but two, whatever else is busy. Every landing in the
+// queue waits for this run, so it takes the most of the machine, and it runs below normal priority as the work
+// beside it does. Counted from the threads idle over a second it took one on a loaded machine: C4's landing ran
+// `laws.mjs --jobs 1` for over an hour on 13.12.2026, two landings waiting behind it, beside two runs of the laws
+// and seven films' agents. A runner from before the laws shared the machine holds it to its own most, three
+const LAW_JOBS = Math.max(1, os.availableParallelism() - 2)
 
 const node = (...words) => [process.execPath, ...words]
 // The checks this script runs: what each runs, and the line of its output the commit's message carries
@@ -430,10 +425,7 @@ const CHECKS = {
   },
   'pnpm build': { argv: () => node('scripts/low.mjs', 'pnpm', 'build'), says: () => 'clean' },
   'pnpm test': {
-    argv: async () => {
-      const free = Math.max(1, Math.floor(await freeProcessors()))
-      return node('scripts/laws.mjs', '--jobs', String(free))
-    },
+    argv: () => node('scripts/laws.mjs', '--jobs', String(LAW_JOBS)),
     says: output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended'
   },
   'lab.mjs shaders': { argv: () => node('scripts/lab.mjs', 'shaders'), says: verdict },
