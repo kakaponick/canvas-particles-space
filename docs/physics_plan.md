@@ -69,8 +69,8 @@ Packages that edit one file take turns; the rest run side by side.
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
-| F31 | A blast's light reaches a place by a shadow's edge | | `blast_echo_moving.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
+| F38 | A texel of the sheet table that no light reaches stops, and one the search misses is lit | | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

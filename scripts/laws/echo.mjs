@@ -185,84 +185,135 @@ export default function echo ({ law, waiting }, m) {
     t.below('the widest gap between the two, a hole\'s place, speed, acceleration and its rate', widest, 1e-12)
   })
 
+  // The first of every image of the blast at the place `to`, in the card's steps, which shares no line with the
+  // search: Newton's method from launches all round the sky, `side` rings of them, the slopes by differences; how
+  // much later than its distance at c it gets there, or Infinity where none does
+  function skyFirst (pair, to, side = 10) {
+    const hit = new Float64Array(H.length)
+    const dist = Math.hypot(...to)
+    const unit = to.map(c => c / dist)
+    // Two directions across the place's, and a launch's miss there with its light's time
+    const e1 = cross(unit, Math.abs(unit[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])
+    const n1 = Math.hypot(...e1)
+    for (let c = 0; c < 3; c++) e1[c] /= n1
+    const e2 = cross(unit, e1)
+    const shoot = d => {
+      if (E.movingMarch(pair, [0, 0, 0], d, 0, 1, [0, 0, 0], dist, E.MOVING_LEG_CARD, hit) <= 0) return null
+      const q = [hit[H.place] / dist, hit[H.place + 1] / dist, hit[H.place + 2] / dist]
+      if (dot(q, unit) < 0) return null
+      const h = [hit[H.heading], hit[H.heading + 1], hit[H.heading + 2]]
+      const on = dot(h, [0, 1, 2].map(c => to[c] - hit[H.place + c])) / dot(h, h)
+      return { off: dot(q, e1), out: dot(q, e2), late: hit[H.time] + hit[H.clock] * on - dist }
+    }
+    let first = Infinity
+    for (let i = 0; i < side; i++) {
+      const polar = Math.PI * (i + 0.5) / side
+      const round = Math.max(1, Math.round(2 * side * Math.sin(polar)))
+      for (let k = 0; k < round; k++) {
+        const turn = 2 * Math.PI * (k + 0.5) / round
+        let d = [Math.cos(polar), Math.sin(polar) * Math.cos(turn), Math.sin(polar) * Math.sin(turn)]
+        for (let tries = 0; tries < 25; tries++) {
+          const here = shoot(d)
+          if (!here) break
+          const miss = Math.hypot(here.off, here.out)
+          if (miss < 1e-7) {
+            first = Math.min(first, here.late)
+            break
+          }
+          const u = cross(d, Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])
+          const nu = Math.hypot(...u)
+          for (let c = 0; c < 3; c++) u[c] /= nu
+          const w = cross(d, u)
+          const NUDGE = 1e-5
+          const a = shoot(d.map((c, j) => c + NUDGE * u[j]))
+          const b = shoot(d.map((c, j) => c + NUDGE * w[j]))
+          if (!a || !b) break
+          const offA = (a.off - here.off) / NUDGE
+          const outA = (a.out - here.out) / NUDGE
+          const offB = (b.off - here.off) / NUDGE
+          const outB = (b.out - here.out) / NUDGE
+          const whole = offA * outB - offB * outA
+          if (Math.abs(whole) < 1e-9) break
+          let da = -(outB * here.off - offB * here.out) / whole
+          let db = -(offA * here.out - outA * here.off) / whole
+          const reach = Math.hypot(da, db)
+          if (reach > 0.2) {
+            da *= 0.2 / reach
+            db *= 0.2 / reach
+          }
+          // A step into a hole, or one that misses by half as much again, is halved
+          let next = null
+          for (let share = 1; share > 0.005 && !next; share *= 0.5) {
+            const tried = d.map((c, j) => c + share * (da * u[j] + db * w[j]))
+            const length = Math.hypot(...tried)
+            const there = shoot(tried.map(c => c / length))
+            if (there && Math.hypot(there.off, there.out) < 1.5 * miss) next = tried.map(c => c / length)
+          }
+          if (!next) break
+          d = next
+        }
+      }
+    }
+    return first
+  }
+
   // Round the pair that closes the hole the blast's light meets has come in from where it stood at the blast: the
   // frame a search aims in, laid along a pole shorter than 1, was skewed, and its light stood up to 0.16 r_s / c off
-  // the first image at (30, -4, 2) (F37, 12.12.2026); the frame's pole is a unit direction since
-  law('The blast\'s light a place is given is the first of the blast to get there: the search\'s light against every image of the blast at the place, found by Newton\'s method from launches all round the sky, behind a moving hole and beside it, round a pair on its circle and one that closes and precesses', [
+  // the first image at (30, -4, 2) (F37, 12.12.2026); the frame's pole is a unit direction since. Round the close
+  // spinning pair the light at (5, 3, 1) round the far side of the second hole comes 0.87 r_s / c before the light
+  // round the place's side, which the search took before F31 (12.12.2026)
+  law('The blast\'s light a place is given is the first of the blast to get there: the search\'s light against every image of the blast at the place, found by Newton\'s method from launches all round the sky, behind a moving hole and beside it, round a pair on its circle, one whose holes spin and one that closes and precesses', [
     ['two equal holes 5.7 r_s apart on their circle', () => pairOf(), [[30, -4, 2], [72.9, 24.1, 18.1], [-20.9, 3.3, 2.5]]],
+    ['two equal holes 5.7 r_s apart, their spins tilted', () => pairOf({ spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }), [[5, 3, 1], [30, -4, 2], [10, 10, 10]]],
     ['the closest equal pair at its Orbit Floor, Inspiral 1, the main hole of Spin 0.9 at 100 degrees to the orbit\'s axis', () => closingPair(), [[5, 3, 1], [30, -4, 2], [10, 10, 10]]]
   ], (t, [name, pairNow, places]) => {
     const pair = pairNow()
-    const hit = new Float64Array(H.length)
     for (const to of places) {
-      const dist = Math.hypot(...to)
-      const unit = to.map(c => c / dist)
-      // Two directions across the place's, and a launch's miss there with its light's time
-      const e1 = cross(unit, Math.abs(unit[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])
-      const n1 = Math.hypot(...e1)
-      for (let c = 0; c < 3; c++) e1[c] /= n1
-      const e2 = cross(unit, e1)
-      const shoot = d => {
-        if (E.movingMarch(pair, [0, 0, 0], d, 0, 1, [0, 0, 0], dist, E.MOVING_LEG_CARD, hit) <= 0) return null
-        const q = [hit[H.place] / dist, hit[H.place + 1] / dist, hit[H.place + 2] / dist]
-        if (dot(q, unit) < 0) return null
-        const h = [hit[H.heading], hit[H.heading + 1], hit[H.heading + 2]]
-        const on = dot(h, [0, 1, 2].map(c => to[c] - hit[H.place + c])) / dot(h, h)
-        return { off: dot(q, e1), out: dot(q, e2), late: hit[H.time] + hit[H.clock] * on - dist }
-      }
-      let first = Infinity
-      const SIDE = 10
-      for (let i = 0; i < SIDE; i++) {
-        const polar = Math.PI * (i + 0.5) / SIDE
-        const round = Math.max(1, Math.round(2 * SIDE * Math.sin(polar)))
-        for (let k = 0; k < round; k++) {
-          const turn = 2 * Math.PI * (k + 0.5) / round
-          let d = [Math.cos(polar), Math.sin(polar) * Math.cos(turn), Math.sin(polar) * Math.sin(turn)]
-          for (let tries = 0; tries < 25; tries++) {
-            const here = shoot(d)
-            if (!here) break
-            const miss = Math.hypot(here.off, here.out)
-            if (miss < 1e-7) {
-              first = Math.min(first, here.late)
-              break
-            }
-            const u = cross(d, Math.abs(d[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])
-            const nu = Math.hypot(...u)
-            for (let c = 0; c < 3; c++) u[c] /= nu
-            const w = cross(d, u)
-            const NUDGE = 1e-5
-            const a = shoot(d.map((c, j) => c + NUDGE * u[j]))
-            const b = shoot(d.map((c, j) => c + NUDGE * w[j]))
-            if (!a || !b) break
-            const offA = (a.off - here.off) / NUDGE
-            const outA = (a.out - here.out) / NUDGE
-            const offB = (b.off - here.off) / NUDGE
-            const outB = (b.out - here.out) / NUDGE
-            const whole = offA * outB - offB * outA
-            if (Math.abs(whole) < 1e-9) break
-            let da = -(outB * here.off - offB * here.out) / whole
-            let db = -(offA * here.out - outA * here.off) / whole
-            const reach = Math.hypot(da, db)
-            if (reach > 0.2) {
-              da *= 0.2 / reach
-              db *= 0.2 / reach
-            }
-            // A step into a hole, or one that misses by half as much again, is halved
-            let next = null
-            for (let share = 1; share > 0.005 && !next; share *= 0.5) {
-              const tried = d.map((c, j) => c + share * (da * u[j] + db * w[j]))
-              const length = Math.hypot(...tried)
-              const there = shoot(tried.map(c => c / length))
-              if (there && Math.hypot(there.off, there.out) < 1.5 * miss) next = tried.map(c => c / length)
-            }
-            if (!next) break
-            d = next
-          }
-        }
-      }
       t.near(`${name}, a place ${to} r_s from the blast: how much later than its distance at c the search's light gets there, against the first of every image's`,
-        E.movingLeg(pair, to[0], to[1], to[2]), first, 0.01)
+        E.movingLeg(pair, to[0], to[1], to[2]), skyFirst(pair, to), 0.01)
     }
+  })
+
+  // The sheet's tables of the close spinning pair (F31): its blast 75 r_s from the camera, 25 r_s / c old, the pair
+  // edge on with the sheet 13 r_s behind the blast, where places stand within a twentieth of a radian of a hole's
+  // direction, and face on with the sheet through the blast, where places stand beside the holes; every sixteenth
+  // column and eighth row, offset into the table, the first light from the sky in its rings of 8 (every eighth texel
+  // each way held the same: 1 024 texels, the farthest 6.5e-4 off, 325 s of the processor)
+  const SPUN = { size: 1, gap: 5.7, slow: 1, spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }
+  const SPUN_TABLES = [['edge on, the sheet 13 r_s behind the blast', 1, -13], ['face on, the sheet through the blast', 0, 0]]
+    .flatMap(([name, edge, depth]) => [0, 1, 2, 3].map(part => [`${name}, columns ${part * 64 + 4} to ${part * 64 + 52}`, { edge, depth, columns: [part * 64 + 4, part * 64 + 64] }]))
+  law('Round a close pair of spinning holes every texel of the sheet\'s table the blast\'s light reaches is lit at its first light: the search against the first of every image from launches over the whole sky, within the echo\'s bar of 0.02 of the light-time from the blast (F31)', SPUN_TABLES, (t, [name, { edge, depth, columns }]) => {
+    const { ECHO_PAIR_FRAME: F, echoPairFrame } = m.blast_echo
+    const far = 75
+    const first = [-SPUN.gap * SPUN.size / (1 + SPUN.size), 0, far]
+    const second = [SPUN.gap / (1 + SPUN.size), 0, far]
+    const frame = new Float64Array(F.length)
+    echoPairFrame(frame, ...first.map(c => c / Math.hypot(...first)), Math.hypot(...first), 1, ...second.map(c => c / Math.hypot(...second)), Math.hypot(...second), SPUN.size, depth)
+    const rate = Math.sqrt((1 + SPUN.size) / 2) / SPUN.gap ** 1.5
+    E.echoMovingFrame(frame, 0, edge > 0 ? rate : 0, edge > 0 ? 0 : rate, SPUN.slow, ...SPUN.spins[0], ...SPUN.spins[1], 0)
+    const shape = E.echoSheetShape(new Float64Array(E.ECHO_SHEET.length), frame, depth, 25)
+    const pair = E.sheetPair(new Float64Array(P.length), shape)
+    const at = [0, 0, 0]
+    let reached = 0
+    let dark = 0
+    let widest = 0
+    for (let column = columns[0]; column < columns[1]; column += 16) {
+      for (let row = 1; row < m.blast_echo.ECHO_TABLE_RADII; row += 8) {
+        E.sheetPlace(at, shape, column, row)
+        const own = skyFirst(pair, at, 8)
+        if (own === Infinity) continue
+        reached++
+        const got = E.movingLeg(pair, at[0], at[1], at[2])
+        if (got < 0) {
+          dark++
+          continue
+        }
+        widest = Math.max(widest, Math.abs(got - own) / Math.max(1, Math.hypot(...at) + own))
+      }
+    }
+    t.above(`${name}: texels the blast's light reaches, of 64`, reached, 50)
+    t.is(`${name}: of them dark`, dark, 0)
+    t.below(`${name}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, widest, 0.02)
   })
 
   law('A place of the sheet\'s table is where its texel says: sheetCell reads back the column and the row sheetPlace laid a place at', t => {

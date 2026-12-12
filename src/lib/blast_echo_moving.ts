@@ -67,23 +67,41 @@ export const ECHO_LIGHT_LIMIT = 2 ** 14
 // The table over the sheet: its angles round the foot of the blast, a whole turn, at the spacing the still
 // pair's table has over its half turn; the shots a texel is aimed with at most. A shot is taken where it lands
 // within the still pair's miss (ECHO_LEG_AIM of the distance), its time carried to the place along the ray by
-// light's clock there, as the still pair's is. A place by a shadow's edge, where the light grazes a hole, takes
-// the most: round a close spinning pair 2 106 of 32 768 texels are dark at 24 shots, 369 of them lit at 32 and 698
-// at 48, each within 6.4e-4 of the fine light (E36). 32: at 24 three grains of the turning pairs' mirror row stood
-// dark, a texel by a shadow unlit (F30, 12.12.2026); the misses left wait for F31 of docs/physics_plan.md
+// light's clock there, as the still pair's is. A place behind a hole is sought on both sides of it and takes the
+// first light (F31, 12.12.2026): round a moving hole the far side's may come first, by up to 1.1 r_s / c round the
+// closing pair. 96: over every fourth texel each way of 22 tables round ten pairs a texel takes 3.6 to 10.8 shots on
+// the mean, and 14 of 44 881 stand dark or late; 48 leaves 19 more so, 32 leaves 313. The bound is the search's cost:
+// 943 texels of those tables' 720 896 run to it dark, a few dozen a table by a hole, and the card's warps wait on them
+// (the table 2.0 to 2.3 times its time at 32); a test that stops a texel no light reaches waits for a bound on light's
+// arrival the pair's metric proves (F38 of docs/physics_plan.md, which also owes the 56 of them the sky lights)
 export const ECHO_SHEET_ANGLES = 256
-const ECHO_MOVING_SHOTS = 32
+const ECHO_MOVING_SHOTS = 96
 // The search's own numbers (movingLeg), which hold its shots down and shape no picture: a launch's step at most,
-// radians; how far outside the cone a hole takes of the blast's light a place counts as behind the hole; how
-// near the place's angle from the hole's direction a shot lands before both of the launch's angles are found
-// together; how far the hole's direction may stand off the plane that shot's light ran in before it is moved
-// into it, as a sine; and how many misses off the last shot may land for its light to be the place's once the
-// shots are spent
+// radians, aimed straight; how far outside the cone a hole takes of the blast's light a place counts as behind
+// the hole; the shots a plane's bracket takes at most, and the planes a search turns through; the first turn of
+// a search's planes and a turn at most, radians; how near two searches' lights are to be one, r_s / c; and how
+// many misses off the light may land to be the place's once a search's shots or planes are spent
 const ECHO_MOVING_REACH = 0.3
 const ECHO_MOVING_CLEAR = 0.15
-const ECHO_MOVING_NEAR = 0.1
-const ECHO_MOVING_TILT = 0.02
+const ECHO_MOVING_BRACKET = 12
+const ECHO_MOVING_ROUNDS = 8
+const ECHO_MOVING_PROBE = 0.15
+const ECHO_MOVING_SWING = 0.8
+const ECHO_MOVING_SAME = 1e-3
 const ECHO_MOVING_LOOSE = 5
+// The share of a straight search's step that halved so far has stalled it: the place's light bends round the
+// nearer hole, sought in its planes. Run on to the shots' end, such a search took up to 96 shots by a hole, for
+// no light the sky's first image gives (F31, 12.12.2026)
+const ECHO_MOVING_STALL = 1 / 64
+// How near the hole's direction, as a share of the cone it takes, a place is sought from the other side once its
+// own side has found light: over every fourth texel each way of 22 tables round 10 pairs (5 that turn, 2 held still
+// with spins, 3 wider), a place whose first light came round the other side stood at most 0.54 of the cone from
+// the direction (F31, 12.12.2026); none round the pairs at gap 20.8, Distance 8's
+const ECHO_MOVING_SIDE = 0.7
+// A bracket's end that took no light holds a miss of ECHO_MOVING_UNLIT, read as lit below ECHO_MOVING_LIT (the
+// sheet table's text, where a flag would stand live through every shot's march)
+const ECHO_MOVING_UNLIT = 1e30
+const ECHO_MOVING_LIT = 1e20
 // How many radii of its circle from a hole a step is held to the hole's own speed (movingMarch)
 const ECHO_MOVING_SWEEP = 8
 // A hole is met a ten-thousandth outside its horizon, as the still pair's is
@@ -690,16 +708,23 @@ function takenCone (size: number, far: number) {
  *
  * A hole stands before a place within the cone the hole takes of the blast's light and ECHO_MOVING_CLEAR past
  * it, and that cone lies round the direction in which the light meets the hole, not the one the hole stood in at
- * the blast (meetAt). Light for such a place is bent round the hole on the place's side, as round a still
- * pair's: the launch's angle from the hole's direction is found first, in the plane of that direction and the
- * place, between the rays the hole takes and those that land farther from its direction than the place stands
- * (pairLeg's bracket, Anderson and Bjorck's); once one lands within ECHO_MOVING_NEAR of the place's angle, that
- * angle and the angle round the hole's direction are found together as above, the slope along the first the
- * bracket's own and the slope round the second a still hole's.
+ * the blast (meetAt). Light for such a place is sought in planes through that direction: in each the launch's
+ * angle from the direction that lands at the place's angle in the plane (pairLeg's bracket, Anderson and
+ * Bjorck's, between the rays the hole takes and those that land farther out), and from plane to plane the turn
+ * round the direction where that light lands in the plane, by the secant on its miss out of it, the first turn
+ * ECHO_MOVING_PROBE. Round a hole that moves or spins the light that reaches the place leaves in a plane turned
+ * from the place's by up to some two radians, and the miss out of the plane turns with the plane by as little as a
+ * twentieth of the turn by a place near the hole's direction, where a step on both angles at once ran off or
+ * stalled (F31, 12.12.2026). The search starts from the place's side, then from the other, and the place takes
+ * the first light: round a moving hole the far side's may come first, by up to 1.1 r_s / c round the closing
+ * pair. Where both found one light the other is sought from opposite it, and where neither found any, from
+ * square to the place's side either way. A plane is left once its light bent less than the place asks gets as
+ * far as the place's distance no sooner than the light in hand: its own comes later.
  *
- * The shots spent, the last launch that landed within ECHO_MOVING_LOOSE misses gives the place its light: its
- * time is carried to the place along the ray, and what the miss leaves is its square. It is one loop, a shot a
- * round, as the card's text is, where the march is written out once.
+ * A plane's bracket spent, its light is taken within ECHO_MOVING_LOOSE misses of the place's angle in it, and a
+ * search's planes spent, within ECHO_MOVING_LOOSE misses out of it: its time is carried to the place along the
+ * ray, and what the miss leaves is its square. It is one loop, a shot a round, as the card's text is, where the
+ * march is written out once.
  */
 export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, steps: PairSteps = MOVING_LEG_CARD,
   shots = ECHO_MOVING_SHOTS, miss = ECHO_LEG_AIM) {
@@ -714,16 +739,19 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   if (dist <= 0) return 0
   const cone1 = takenCone(pair[P.sizes], away[0])
   const cone2 = takenCone(pair[P.sizes + 1], away[1])
-  // The hole the place stands behind: 2 the second, 1 the main one, 0 neither
+  // The hole the place stands behind, farther from the blast than the hole and within its cone: 2 the second, 1
+  // the main one, 0 neither (a place before a hole is aimed at straight: its light leaves along the hole's
+  // direction, round which no plane turns)
   const from1 = Math.acos(Math.max(-1, Math.min(1, (relX * poles[0] + relY * poles[1] + relZ * poles[2]) / dist)))
   const from2 = Math.acos(Math.max(-1, Math.min(1, (relX * poles[3] + relY * poles[4] + relZ * poles[5]) / dist)))
-  let behind = from2 < cone2 + ECHO_MOVING_CLEAR ? 2 : from1 < cone1 + ECHO_MOVING_CLEAR ? 1 : 0
+  let behind = dist > away[1] && from2 < cone2 + ECHO_MOVING_CLEAR ? 2 : dist > away[0] && from1 < cone1 + ECHO_MOVING_CLEAR ? 1 : 0
   aimAt(pair, toX, toY, toZ, behind)
   // How far off the frame's axis the place stands
   let place = Math.atan2(aim[AIM.py], aim[AIM.px])
-  // Both angles together: whether they are, the last shot that landed (its two angles, its miss and how late its
-  // light), whether there is one, the slopes of the miss by the angles, and the share of a step taken
-  let both = behind === 0
+  // Straight at a place no hole stands before: both of the launch's angles together, the last shot that landed
+  // (its two angles, its miss and how late its light), whether there is one, the slopes of the miss by the angles,
+  // and the share of a step taken
+  let straight = behind === 0
   let started = false
   let goodA = 0
   let goodB = 0
@@ -735,8 +763,13 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let outByA = 0
   let outByB = 1
   let shrink = 1
-  // The angle from the hole's direction: the one in hand, the bracket's two ends, their misses, whether each
-  // landed, the end kept last, and the last shot that landed
+  // Round a hole, in a plane through the hole's direction turned `turn` round it from the place's: the launch's
+  // angle `polar` from that direction, bracketed between `lo` and `hi` (their misses, whether each landed, the end
+  // kept last), the shots this plane has taken, and the shot that landed nearest the place's angle in it (its
+  // angle, its misses in the plane and out of it, and how late its light). The turn is found by the secant on
+  // the miss out of the plane: the rounds taken, the last plane's turn and miss, and the angle the next plane's
+  // bracket starts at (below 0: its own start)
+  let fresh = true
   let polar = 0
   let lo = 0
   let hi = 0
@@ -745,18 +778,38 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let finiteLo = false
   let finiteHi = false
   let side = 0
-  let lastPolar = 0
-  let lastOff = 0
-  let hasLast = false
-  let fresh = true
-  // Whether the hole's direction has been moved to where a shot showed it, and the angle from it the first shot
-  // of both angles is launched at
-  let aimed = false
-  let guess = 0
+  let taken = 0
+  // How the landing's angle in a plane moves with the launch's, from two shots of a bracket, kept from plane to plane
+  // (1 till two have landed), and the bracket's last shot that landed
+  let bend = 1
+  let landedA = 0
+  let landedOff = 0
+  let hasLanded = false
+  let hasBest = false
+  let bestA = 0
+  let bestOff = 0
+  let bestOut = 0
+  let bestLate = 0
+  let turn = 0
+  let rounds = 0
+  let lastTurn = 0
+  let lastOut = 0
+  let fromA = -1
+  // Which search: 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4 from
+  // square to the place's side where neither found any; what each found (its light, the plane's turn and the
+  // launch's angle), and the first light of all
+  let search = 0
+  let nearLate = ECHO_NONE
+  let nearTurn = 0
+  let nearA = 0
+  let otherLate = ECHO_NONE
+  let otherA = 0
+  let squareA = -1
+  let earliest = ECHO_NONE
   for (let i = 0; i < shots; i++) {
-    let a = behind !== 0 && both ? guess : 0
-    let b = 0
-    if (both) {
+    if (straight) {
+      let a = 0
+      let b = 0
       if (started) {
         let whole = offByA * outByB - offByB * outByA
         if (Math.abs(whole) < 1e-6) {
@@ -768,9 +821,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
         }
         let moreA = -(outByB * goodOff - offByB * goodOut) / whole
         let moreB = -(offByA * goodOut - outByA * goodOff) / whole
-        // How far the launch moves: round the hole's direction, by the sine of its angle from it
-        const wide = behind === 0 ? 1 : Math.sin(goodA)
-        const reach = Math.sqrt(moreA * moreA + wide * wide * moreB * moreB)
+        const reach = Math.sqrt(moreA * moreA + moreB * moreB)
         if (reach > ECHO_MOVING_REACH) {
           moreA *= ECHO_MOVING_REACH / reach
           moreB *= ECHO_MOVING_REACH / reach
@@ -778,60 +829,44 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
         a = goodA + shrink * moreA
         b = goodB + shrink * moreB
       }
-    } else if (fresh) {
-      // The bracket: from the hole's direction to the other hole's cone; the first shot ECHO_MOVING_CLEAR outside
-      // the cone, or outside the place
-      const cone = behind === 2 ? cone2 : cone1
-      lo = 0
-      hi = Math.PI - (behind === 2 ? cone1 : cone2)
-      polar = Math.min(Math.max(place, cone) + ECHO_MOVING_CLEAR, 0.5 * (cone + hi))
-      finiteLo = false
-      finiteHi = false
-      side = 0
-      hasLast = false
-      fresh = false
-    }
-    let state = 0
-    if (!both) {
-      startAt(polar, 0)
-      state = shoot(0, 0, steps)
-    } else if (behind === 0) {
       startAt(place, 0)
-      state = shoot(a, b, steps)
-    } else {
-      startAt(a, b)
-      state = shoot(0, 0, steps)
-    }
-    if (both) {
+      const state = shoot(a, b, steps)
       const lands = state > 0 && aim[AIM.miss] < 2
       if (!started) {
         if (!lands) {
-          // A hole stands before the place after all: the one that took the shot, or the nearer. Or the first
-          // shot round the hole's direction as moved does not land: the bracket again, round that one
-          if (behind === 0) {
-            behind = state === -1 ? 1 : state === -2 ? 2 : from2 < from1 ? 2 : 1
-            aimAt(pair, toX, toY, toZ, behind)
-            place = Math.atan2(aim[AIM.py], aim[AIM.px])
-          }
-          both = false
-          fresh = true
+          // A hole stands before the place after all: the one that took the shot, or the nearer
+          behind = state === -1 ? 1 : state === -2 ? 2 : from2 < from1 ? 2 : 1
+          aimAt(pair, toX, toY, toZ, behind)
+          place = Math.atan2(aim[AIM.py], aim[AIM.px])
+          straight = false
           continue
         }
         started = true
-      } else if (!lands || aim[AIM.off] * aim[AIM.off] + aim[AIM.out] * aim[AIM.out] > 2.25 * (goodOff * goodOff + goodOut * goodOut)) {
-        shrink *= 0.5
-        continue
       } else {
-        // The slopes, moved by what this shot found that they did not say (Broyden's)
-        const movedA = a - goodA
-        const movedB = b - goodB
-        const moved = movedA * movedA + movedB * movedB
-        const moreOff = (aim[AIM.off] - goodOff - offByA * movedA - offByB * movedB) / moved
-        const moreOut = (aim[AIM.out] - goodOut - outByA * movedA - outByB * movedB) / moved
-        offByA += moreOff * movedA
-        offByB += moreOff * movedB
-        outByA += moreOut * movedA
-        outByB += moreOut * movedB
+        if (lands) {
+          // The slopes, moved by what this shot found that they did not say (Broyden's), the shot kept or not
+          const movedA = a - goodA
+          const movedB = b - goodB
+          const moved = movedA * movedA + movedB * movedB
+          const moreOff = (aim[AIM.off] - goodOff - offByA * movedA - offByB * movedB) / moved
+          const moreOut = (aim[AIM.out] - goodOut - outByA * movedA - outByB * movedB) / moved
+          offByA += moreOff * movedA
+          offByB += moreOff * movedB
+          outByA += moreOut * movedA
+          outByB += moreOut * movedB
+        }
+        // A shot that misses by half as much again as the last kept is not kept, and the step is halved
+        if (!lands || aim[AIM.off] * aim[AIM.off] + aim[AIM.out] * aim[AIM.out] > 2.25 * (goodOff * goodOff + goodOut * goodOut)) {
+          shrink *= 0.5
+          if (shrink < ECHO_MOVING_STALL) {
+            // Stalled: light that gets there bends round a hole, sought round the nearer
+            behind = from2 < from1 ? 2 : 1
+            aimAt(pair, toX, toY, toZ, behind)
+            place = Math.atan2(aim[AIM.py], aim[AIM.px])
+            straight = false
+          }
+          continue
+        }
         shrink = 1
       }
       goodA = a
@@ -843,164 +878,304 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
       if (Math.abs(goodOff) < miss && Math.abs(goodOut) < miss) break
       continue
     }
-    // In the plane of the hole's direction and the place: how far past the place, away from the hole's direction,
-    // the light landed, as that plane shows it, its angle counted on through the hole's direction to the far
-    // side, and through the opposite one past half a turn
+    const cos = Math.cos(turn)
+    const sin = Math.sin(turn)
+    // The place's angle from the hole's direction in the plane
+    const within = Math.atan2(aim[AIM.py] * cos, aim[AIM.px])
+    if (fresh) {
+      // The bracket: from the hole's direction to the other hole's cone; the first shot where the last plane's
+      // light was found, or ECHO_MOVING_CLEAR outside the cone or the place's angle
+      const cone = behind === 2 ? cone2 : cone1
+      lo = 0
+      hi = Math.PI - (behind === 2 ? cone1 : cone2)
+      polar = fromA >= 0 ? fromA : Math.min(Math.max(within, cone) + ECHO_MOVING_CLEAR, 0.5 * (cone + hi))
+      finiteLo = false
+      finiteHi = false
+      side = 0
+      taken = 0
+      hasBest = false
+      hasLanded = false
+      fresh = false
+    }
+    startAt(polar, turn)
+    const state = shoot(0, 0, steps)
+    taken++
+    // Where it landed: its angle from the hole's direction in the plane, counted on through that direction to the
+    // far side and through the opposite one past half a turn, past the place's; and how far out of the plane past
+    // the place
+    const finite = state > 0
+    const qx = legHit[H.place]
     const qy = legHit[H.place + 1]
     const qz = legHit[H.place + 2]
-    const finite = state > 0
-    const landing = Math.atan2(qy, legHit[H.place])
-    const off = finite ? landing + (landing < polar - Math.PI ? 2 * Math.PI : 0) - place : 0
-    if (finite && Math.abs(off) < ECHO_MOVING_NEAR && aim[AIM.miss] < 2) {
-      // Near the place's angle: both angles together from here
-      both = true
-      const slope = hasLast && polar !== lastPolar ? (off - lastOff) / (polar - lastPolar) : 1
-      offByA = slope > 0.2 ? slope : 1
-      offByB = 0
-      outByA = 0
-      // The plane the light ran in, by its launch and where it landed: round a hole that stands still it holds
-      // the hole's direction, and how far that direction stands off it says where the hole met this light
-      const lx = legHit[H.place] / dist
-      const ly = qy / dist
-      const lz = qz / dist
-      const ux = Math.cos(polar)
-      const uy = Math.sin(polar)
-      const nx = uy * lz
-      const ny = -ux * lz
-      const nz = ux * ly - uy * lx
-      const n = Math.sqrt(nx * nx + ny * ny + nz * nz)
-      const tilt = n > 0.05 ? nx / n : 0
-      if (!aimed && Math.abs(tilt) > ECHO_MOVING_TILT) {
-        // The hole's direction moved into that plane, the frame laid round it, and the launch that lands at the
-        // place's angle from it by the bracket's slope
-        aimed = true
-        let ax = 1 - tilt * tilt
-        let ay = -tilt * ny / n
-        let az = -tilt * nz / n
-        const length = Math.sqrt(ax * ax + ay * ay + az * az)
-        ax /= length
-        ay /= length
-        az /= length
-        const launchCos = ux * ax + uy * ay
-        const landCos = lx * ax + ly * ay + lz * az
-        const sameSide = (lx - landCos * ax) * (ux - launchCos * ax) + (ly - landCos * ay) * (uy - launchCos * ay) - (lz - landCos * az) * launchCos * az
-        const launched = Math.acos(Math.max(-1, Math.min(1, launchCos)))
-        const landedAt = (sameSide < 0 ? -1 : 1) * Math.acos(Math.max(-1, Math.min(1, landCos)))
-        const pole = behind === 1 ? 0 : 3
-        const wx = ax * basis[0] + ay * basis[3] + az * basis[6]
-        const wy = ax * basis[1] + ay * basis[4] + az * basis[7]
-        const wz = ax * basis[2] + ay * basis[5] + az * basis[8]
-        poles[pole] = wx
-        poles[pole + 1] = wy
-        poles[pole + 2] = wz
-        aimAt(pair, toX, toY, toZ, behind)
-        place = Math.atan2(aim[AIM.py], aim[AIM.px])
-        guess = Math.max(0.02, Math.min(Math.PI - 0.02, launched + (place - landedAt) / offByA))
-        outByB = Math.max(Math.sin(place), 0.05)
-        started = false
-        continue
-      }
-      started = true
-      outByB = Math.max(Math.sin(place), 0.05)
-      goodA = polar
-      goodB = 0
-      goodOff = aim[AIM.off]
-      goodOut = aim[AIM.out]
-      goodLate = landed()
-      for (let c = 0; c < 3; c++) aim[AIM.found + c] = launch[c]
-      if (Math.abs(goodOff) < miss && Math.abs(goodOut) < miss) break
-      continue
-    }
+    const landing = Math.atan2(qy * cos + qz * sin, qx)
+    const off = finite ? landing + (landing < polar - Math.PI ? 2 * Math.PI : 0) - within : 0
+    // 1: the plane's light found; -1: none sooner than the light in hand; -2: none found in it
+    let ended = 0
     if (finite) {
-      lastPolar = polar
-      lastOff = off
-      hasLast = true
-    }
-    // The bracket (pairLeg's): its far end where the light landed past the place or the other hole took it
-    if (finite ? off > 0 : state < 0 && state !== -behind) {
-      if (side > 0) {
-        const keep = finite && finiteLo && finiteHi ? 1 - off / missHi : 0.5
-        missLo *= keep > 0 ? keep : 0.5
+      if (hasLanded && polar !== landedA && (off - landedOff) / (polar - landedA) > 0.2) bend = (off - landedOff) / (polar - landedA)
+      hasLanded = true
+      landedA = polar
+      landedOff = off
+      if (!hasBest || Math.abs(off) < Math.abs(bestOff)) {
+        hasBest = true
+        bestA = polar
+        bestOff = off
+        bestOut = ((qz * cos - qy * sin) + aim[AIM.py] * sin) / dist
+        bestLate = landed()
       }
-      hi = polar
-      finiteHi = finite
-      missHi = off
-      side = 1
-    } else {
-      if (side < 0) {
-        const keep = finite && finiteLo && finiteHi ? 1 - off / missLo : 0.5
-        missHi *= keep > 0 ? keep : 0.5
+      if (Math.abs(off) < miss && aim[AIM.miss] < 2) ended = 1
+      // Light bent less than the place asks that gets as far as the place's distance no sooner than the light in
+      // hand got to the place: this plane's light is later
+      else if (off > 0 && earliest >= 0 && legHit[H.time] - dist >= earliest) ended = -1
+    }
+    if (ended === 0) {
+      // The bracket (pairLeg's): its far end where the light landed past the place or the other hole took it
+      if (finite ? off > 0 : state < 0 && state !== -behind) {
+        if (side > 0) {
+          const keep = finite && finiteLo && finiteHi ? 1 - off / missHi : 0.5
+          missLo *= keep > 0 ? keep : 0.5
+        }
+        hi = polar
+        finiteHi = finite
+        missHi = off
+        side = 1
+      } else {
+        if (side < 0) {
+          const keep = finite && finiteLo && finiteHi ? 1 - off / missLo : 0.5
+          missHi *= keep > 0 ? keep : 0.5
+        }
+        lo = polar
+        finiteLo = finite
+        missLo = off
+        side = -1
       }
-      lo = polar
-      finiteLo = finite
-      missLo = off
-      side = -1
+      if (finiteLo && finiteHi && missHi !== missLo) polar = lo + (hi - lo) * -missLo / (missHi - missLo)
+      else {
+        // One end's light landed: as far on as its miss over the bend says, no farther than half way to the other end
+        const half = 0.5 * (lo + hi)
+        const next = polar - off / bend
+        polar = finite && next > lo && next < hi && (off > 0 ? next > half : next < half) ? next : half
+      }
+      if (taken < ECHO_MOVING_BRACKET) continue
+      ended = hasBest && Math.abs(bestOff) < ECHO_MOVING_LOOSE * miss ? 1 : -2
     }
-    if (finiteLo && finiteHi && missHi !== missLo) polar = lo + (hi - lo) * -missLo / (missHi - missLo)
-    else {
-      // One end's light landed: as far on as it missed, no farther than half way to the other end
-      const half = 0.5 * (lo + hi)
-      const next = polar - off
-      polar = finite && next > lo && next < hi && (off > 0 ? next > half : next < half) ? next : half
+    fresh = true
+    // The plane's light ended: the place's own where it lands within the miss out of the plane too, or within
+    // ECHO_MOVING_LOOSE of it once the rounds are spent; else the next plane's turn by the secant, the first
+    // ECHO_MOVING_PROBE on, no step past ECHO_MOVING_SWING
+    let found = false
+    let done = ended < 0
+    if (ended < -1 && rounds > 0 && rounds + 1 < ECHO_MOVING_ROUNDS) {
+      // A plane past the last whose bracket found no light: the first turn the other way, else half way back
+      turn = rounds === 1 ? lastTurn - ECHO_MOVING_PROBE : 0.5 * (lastTurn + turn)
+      rounds++
+      done = false
+    } else if (ended > 0) {
+      if (Math.abs(bestOut) < miss) found = true
+      else if (rounds + 1 >= ECHO_MOVING_ROUNDS) {
+        found = Math.abs(bestOut) < ECHO_MOVING_LOOSE * miss
+        done = true
+      } else {
+        const slope = (bestOut - lastOut) / (turn - lastTurn)
+        let move = rounds === 0 ? ECHO_MOVING_PROBE : -bestOut / slope
+        if (!(Math.abs(move) < Infinity)) done = true
+        if (Math.abs(move) > ECHO_MOVING_SWING) move = move > 0 ? ECHO_MOVING_SWING : -ECHO_MOVING_SWING
+        lastTurn = turn
+        lastOut = bestOut
+        turn += move
+        fromA = bestA
+        rounds++
+      }
     }
+    if (found) {
+      done = true
+      if (earliest < 0 || bestLate < earliest) earliest = bestLate
+      if (search === 0) {
+        nearLate = bestLate
+        nearTurn = turn
+        nearA = bestA
+      } else if (search === 1) {
+        otherLate = bestLate
+        otherA = bestA
+      } else if (search === 3) squareA = bestA
+    }
+    // The place's side takes half the shots at most, so the other's is sought
+    if (search === 0 && i + 1 >= shots >> 1) done = true
+    if (!done) continue
+    // The next search, or none
+    rounds = 0
+    if (search === 0) {
+      // The other side's light comes first only for a place near the hole's direction (ECHO_MOVING_SIDE)
+      if (nearLate >= 0 && place >= ECHO_MOVING_SIDE * (behind === 2 ? cone2 : cone1)) break
+      search = 1
+      turn = Math.PI
+      fromA = nearLate >= 0 ? nearA : -1
+    } else if (search === 1) {
+      if (nearLate >= 0 && (otherLate < 0 || Math.abs(nearLate - otherLate) < ECHO_MOVING_SAME)) {
+        // The other side found no light, or the place's side's: from opposite that
+        search = 2
+        turn = nearTurn + Math.PI
+        fromA = otherLate >= 0 ? otherA : -1
+      } else if (nearLate < 0 && otherLate < 0) {
+        // Neither found any: from square to the place's side, either way
+        search = 3
+        turn = 0.5 * Math.PI
+        fromA = -1
+      } else break
+    } else if (search === 3) {
+      search = 4
+      turn = -0.5 * Math.PI
+      fromA = squareA
+    } else break
   }
-  return started && goodOff * goodOff + goodOut * goodOut < ECHO_MOVING_LOOSE * ECHO_MOVING_LOOSE * miss * miss ? goodLate : ECHO_NONE
+  return straight ? (started && goodOff * goodOff + goodOut * goodOut < ECHO_MOVING_LOOSE * ECHO_MOVING_LOOSE * miss * miss ? goodLate : ECHO_NONE) : earliest
+}
+
+// The reference's launches over the sky (movingLegFine): rings of SKY_RINGS polar angles, each of twice as many
+// launches round as its sine gives; Newton's steps from each, at most SKY_ROUNDS, a step of at most SKY_REACH
+// radians, to SKY_LANDED of the distance in the card's steps, then to FINE_LANDED in the fine ones; two images
+// apart by SKY_APART radians of launch are two, and a launch stepped within SKY_HEADED of one found is that one's
+// (7 rings and 0.05 gave the first light of 10 rings and 0.01 at the mirror rows' 35 places within 4e-12 r_s / c, in
+// 0.6 of the time)
+const SKY_RINGS = 7
+const SKY_ROUNDS = 25
+const SKY_REACH = 0.2
+const SKY_LANDED = 1e-6
+const FINE_LANDED = 1e-9
+const SKY_APART = 1e-3
+const SKY_HEADED = 0.05
+const skyHit = new Float64Array(MOVING_HIT.length)
+const skyImages = new Float64Array(3 * SKY_RINGS * 2 * SKY_RINGS)
+const skyAt = { off: 0, out: 0, late: 0 }
+
+// One shot of the reference from the blast along (dx, dy, dz) to the sphere through the place `to` (the pair from
+// its centre, legPair): false where it lands nowhere or past a right angle from the place, else its miss across the
+// place's direction along e1 and e2 and how late its light gets to the place, into skyAt
+function skyShot (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<number>, dx: number, dy: number, dz: number, steps: PairSteps) {
+  const H = MOVING_HIT
+  const dist = Math.hypot(to[0], to[1], to[2])
+  const length = Math.hypot(dx, dy, dz)
+  turned[0] = dx / length
+  turned[1] = dy / length
+  turned[2] = dz / length
+  if (movingMarch(legPair, ORIGIN, turned, 0, 1, ROUND, dist, steps, skyHit) <= 0) return false
+  const qx = skyHit[H.place] / dist
+  const qy = skyHit[H.place + 1] / dist
+  const qz = skyHit[H.place + 2] / dist
+  if (qx * to[0] + qy * to[1] + qz * to[2] < 0) return false
+  const hx = skyHit[H.heading]
+  const hy = skyHit[H.heading + 1]
+  const hz = skyHit[H.heading + 2]
+  const on = (hx * (to[0] - skyHit[H.place]) + hy * (to[1] - skyHit[H.place + 1]) + hz * (to[2] - skyHit[H.place + 2])) / (hx * hx + hy * hy + hz * hz)
+  skyAt.off = qx * e1[0] + qy * e1[1] + qz * e1[2]
+  skyAt.out = qx * e2[0] + qy * e2[1] + qz * e2[2]
+  skyAt.late = skyHit[H.time] + skyHit[H.clock] * on - dist
+  return true
+}
+
+// Newton's steps from the launch `d` (unit, changed in place) until it lands within `landed` of the place, the
+// slopes by differences: whether it did, the late of its light in skyAt
+function skyNewton (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<number>, d: number[], steps: PairSteps, landed: number, known = 0) {
+  const NUDGE = 1e-6
+  for (let round = 0; round < SKY_ROUNDS; round++) {
+    // Headed for a launch already found: its image is that one's
+    for (let j = 0; j < known; j++) {
+      if (Math.hypot(d[0] - skyImages[3 * j], d[1] - skyImages[3 * j + 1], d[2] - skyImages[3 * j + 2]) < SKY_HEADED) return false
+    }
+    if (!skyShot(to, e1, e2, d[0], d[1], d[2], steps)) return false
+    const off = skyAt.off
+    const out = skyAt.out
+    const miss = Math.hypot(off, out)
+    if (miss < landed) return true
+    // Two steps across the launch
+    const wide = Math.abs(d[0]) < 0.9
+    let ux = wide ? 0 : d[2]
+    let uy = wide ? d[2] : 0
+    let uz = wide ? -d[1] : -d[0]
+    const nu = Math.hypot(ux, uy, uz)
+    ux /= nu
+    uy /= nu
+    uz /= nu
+    const wx = d[1] * uz - d[2] * uy
+    const wy = d[2] * ux - d[0] * uz
+    const wz = d[0] * uy - d[1] * ux
+    if (!skyShot(to, e1, e2, d[0] + NUDGE * ux, d[1] + NUDGE * uy, d[2] + NUDGE * uz, steps)) return false
+    const offA = (skyAt.off - off) / NUDGE
+    const outA = (skyAt.out - out) / NUDGE
+    if (!skyShot(to, e1, e2, d[0] + NUDGE * wx, d[1] + NUDGE * wy, d[2] + NUDGE * wz, steps)) return false
+    const offB = (skyAt.off - off) / NUDGE
+    const outB = (skyAt.out - out) / NUDGE
+    const whole = offA * outB - offB * outA
+    if (Math.abs(whole) < 1e-12) return false
+    let da = -(outB * off - offB * out) / whole
+    let db = -(offA * out - outA * off) / whole
+    const reach = Math.hypot(da, db)
+    if (reach > SKY_REACH) {
+      da *= SKY_REACH / reach
+      db *= SKY_REACH / reach
+    }
+    // A step that lands nowhere, or misses by half as much again, is halved
+    let share = 1
+    for (; share > 0.005; share *= 0.5) {
+      const tx = d[0] + share * (da * ux + db * wx)
+      const ty = d[1] + share * (da * uy + db * wy)
+      const tz = d[2] + share * (da * uz + db * wz)
+      if (skyShot(to, e1, e2, tx, ty, tz, steps) && Math.hypot(skyAt.off, skyAt.out) < 1.5 * miss) break
+    }
+    if (share <= 0.005) return false
+    const tx = d[0] + share * (da * ux + db * wx)
+    const ty = d[1] + share * (da * uy + db * wy)
+    const tz = d[2] + share * (da * uz + db * wz)
+    const length = Math.hypot(tx, ty, tz)
+    d[0] = tx / length
+    d[1] = ty / length
+    d[2] = tz / length
+  }
+  return false
 }
 
 /**
- * The reference's leg: the same light in steps finer (MOVING_FINE), its launch found by Newton's method from where
- * the search above ends, the slopes by differences, to a thousand millionth of a radian.
+ * The reference's leg, which shares no line with movingLeg's search (F31: one that started from that search's
+ * launch shared its defects, a later image taken for the first): every image of the blast at the place, found by
+ * Newton's steps from launches all round the sky in the card's steps, each then found again in steps finer
+ * (MOVING_FINE) to a thousand millionth of the distance; how much later than its distance at c the first of them
+ * gets there, or ECHO_NONE where none does.
  */
 export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number, toZ: number) {
-  const first = movingLeg(pair, toX, toY, toZ, MOVING_FINE, 60)
-  if (first <= 0) return first
-  // The launch found, and two steps across it
-  const fx = aim[AIM.found]
-  const fy = aim[AIM.found + 1]
-  const fz = aim[AIM.found + 2]
-  const length = Math.sqrt(fx * fx + fy * fy + fz * fz)
-  const wide = Math.abs(fx) < 0.9 * length
-  const along = (wide ? fx : fy) / length
-  let ax = (wide ? 1 : 0) - along * fx / length
-  let ay = (wide ? 0 : 1) - along * fy / length
-  let az = -along * fz / length
-  const unit = Math.sqrt(ax * ax + ay * ay + az * az)
-  ax /= unit
-  ay /= unit
-  az /= unit
-  aim[AIM.start] = fx / length
-  aim[AIM.start + 1] = fy / length
-  aim[AIM.start + 2] = fz / length
-  aim[AIM.across] = ax
-  aim[AIM.across + 1] = ay
-  aim[AIM.across + 2] = az
-  aim[AIM.lifted] = (fy * az - fz * ay) / length
-  aim[AIM.lifted + 1] = (fz * ax - fx * az) / length
-  aim[AIM.lifted + 2] = (fx * ay - fy * ax) / length
-  let a = 0
-  let b = 0
-  const NUDGE = 1e-6
-  for (let round = 0; round < 40; round++) {
-    if (shoot(a, b, MOVING_FINE) <= 0) return ECHO_NONE
-    const off = aim[AIM.off]
-    const out = aim[AIM.out]
-    if (Math.hypot(off, out) < 1e-9) return landed()
-    if (shoot(a + NUDGE, b, MOVING_FINE) <= 0) return ECHO_NONE
-    const offByA = (aim[AIM.off] - off) / NUDGE
-    const outByA = (aim[AIM.out] - out) / NUDGE
-    if (shoot(a, b + NUDGE, MOVING_FINE) <= 0) return ECHO_NONE
-    const offByB = (aim[AIM.off] - off) / NUDGE
-    const outByB = (aim[AIM.out] - out) / NUDGE
-    const whole = offByA * outByB - offByB * outByA
-    const moreA = -(outByB * off - offByB * out) / whole
-    const moreB = -(offByA * out - outByA * off) / whole
-    // A step that lands in a hole is halved
-    let share = 1
-    for (let k = 0; k < 12 && shoot(a + share * moreA, b + share * moreB, MOVING_FINE) <= 0; k++) share *= 0.5
-    a += share * moreA
-    b += share * moreB
+  const P = LIGHT_PAIR
+  fromCentre(pair)
+  const to = [toX - pair[P.centre], toY - pair[P.centre + 1], toZ - pair[P.centre + 2]]
+  const dist = Math.hypot(to[0], to[1], to[2])
+  if (dist <= 0) return 0
+  const unit = to.map(c => c / dist)
+  const wide = Math.abs(unit[0]) < 0.9
+  const e1 = wide ? [0, unit[2], -unit[1]] : [-unit[2], 0, unit[0]]
+  const n1 = Math.hypot(e1[0], e1[1], e1[2])
+  for (let c = 0; c < 3; c++) e1[c] /= n1
+  const e2 = [unit[1] * e1[2] - unit[2] * e1[1], unit[2] * e1[0] - unit[0] * e1[2], unit[0] * e1[1] - unit[1] * e1[0]]
+  let images = 0
+  let first = ECHO_NONE
+  const d = [0, 0, 0]
+  for (let i = 0; i < SKY_RINGS; i++) {
+    const polar = Math.PI * (i + 0.5) / SKY_RINGS
+    const round = Math.max(1, Math.round(2 * SKY_RINGS * Math.sin(polar)))
+    for (let k = 0; k < round; k++) {
+      const turn = 2 * Math.PI * (k + 0.5) / round
+      d[0] = Math.cos(polar)
+      d[1] = Math.sin(polar) * Math.cos(turn)
+      d[2] = Math.sin(polar) * Math.sin(turn)
+      if (!skyNewton(to, e1, e2, d, MOVING_LEG_CARD, SKY_LANDED, images)) continue
+      let seen = false
+      for (let j = 0; j < images && !seen; j++) {
+        seen = Math.hypot(d[0] - skyImages[3 * j], d[1] - skyImages[3 * j + 1], d[2] - skyImages[3 * j + 2]) < SKY_APART
+      }
+      if (seen) continue
+      skyImages.set(d, 3 * images++)
+      if (!skyNewton(to, e1, e2, d, MOVING_FINE, FINE_LANDED)) continue
+      if (first < 0 || skyAt.late < first) first = skyAt.late
+    }
   }
-  return ECHO_NONE
+  return first < 0 ? first : Math.max(first, 0)
 }
 
 // The shape the sheet's table is traced for (echoSheetShape): the holes from the blast as they stood when the
@@ -1395,6 +1570,9 @@ const tracedShape = new Float64Array(ECHO_SHEET.length)
 const tracedPair = new Float64Array(LIGHT_PAIR.length)
 const tracedHit = new Float64Array(MOVING_HIT.length)
 const tracedLook = new Float64Array(3)
+// The shape the camera's own light was last found for, and that light: a frame's grains share it
+const tracedHereShape = new Float64Array(ECHO_SHEET.length).fill(NaN)
+let tracedHere = ECHO_NONE
 const tracedRel = new Float64Array(3)
 
 /**
@@ -1411,7 +1589,13 @@ export function echoMovingTraced (frame: Float64Array, look: readonly number[], 
   echoSheetShape(tracedShape, frame, depth, since, true)
   sheetPair(tracedPair, tracedShape)
   const S = ECHO_SHEET
-  const here = movingLegFine(tracedPair, tracedShape[S.camera], tracedShape[S.camera + 1], tracedShape[S.camera + 2])
+  let same = true
+  for (let k = 0; k < S.length && same; k++) same = tracedHereShape[k] === tracedShape[k]
+  if (!same) {
+    tracedHere = movingLegFine(tracedPair, tracedShape[S.camera], tracedShape[S.camera + 1], tracedShape[S.camera + 2])
+    tracedHereShape.set(tracedShape)
+  }
+  const here = tracedHere
   if (here < 0) return null
   const length = Math.hypot(look[0], look[1], look[2])
   for (let row = 0; row < 3; row++) {
@@ -1901,11 +2085,12 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
   }
 
   // The frame the shots to the place "to" are aimed in: x along "pole", y toward the place's side of it, z
-  // square to both, the blast, the pair's centre "centre", at the origin; and the place along x, off it and its
-  // distance. The shots march in the pair's own frame, a launch turned out of this one and where it lands turned
-  // back, so the march reads the pair as it is handed (F37: the pair turned into this frame, some forty numbers,
-  // stood live through every shot's march, the sheet table's program at 125 temporaries)
-  void echoMovingAim (vec3 to, vec3 pole, vec3 centre, out vec3 ex, out vec3 ey, out vec3 ez, out vec3 aimed) {
+  // their cross, the blast, the pair's centre "centre", at the origin; how far off x the place stands, an angle.
+  // The shots march in the pair's own frame, a launch turned out of this one and where it lands turned back, so
+  // the march reads the pair as it is handed (F37: the pair turned into this frame, some forty numbers, stood
+  // live through every shot's march, the sheet table's program at 125 temporaries); and z, the place's two
+  // numbers along x and y, are worked out again each shot from x, y and that angle (F31, below)
+  float echoMovingAim (vec3 to, vec3 pole, vec3 centre, out vec3 ex, out vec3 ey) {
     vec3 rel = to - centre;
     float dist = length(rel);
     ex = pole;
@@ -1921,16 +2106,21 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     } else {
       ey /= py;
     }
-    ez = cross(ex, ey);
-    aimed = vec3(px, py, dist);
+    return atan(py, px);
   }
 
   // The blast's light from the pair's centre to the place "to", through the pair as it turns on from the moment
   // it is handed at, the blast's: how much later it gets there than its distance at c, or ECHO_NONE where none
   // gets there (movingLeg of blast_echo_moving.ts says how it is aimed: straight where no hole stands before the
-  // place, both of the launch's angles found together; round the direction in which the light meets a hole that
-  // does, its angle from that direction between the rays the hole takes and those that land farther off, then
-  // both together). One loop, a shot a round, so the march is written out once
+  // place, both of the launch's angles found together; round a hole that does, in planes through the direction
+  // in which the light meets it, from either side, the first light taken). One loop, a shot a round, so the march
+  // is written out once.
+  //
+  // What the search carries from shot to shot stands live through each shot's march: a flag is a number past its
+  // range (a shot not yet landed, an angle below 0, a miss of ECHO_MOVING_UNLIT), the straight search and the
+  // planes' share no number, and what a shot can work out again from those carried is worked out again (F31,
+  // 12.12.2026: the components live into the march's loop 199 -> 179, at the most 382 -> 362, master's 171 and
+  // 354; the bench read it within the scatter, 3.94 against 4.05 ms a frame of traces round Size 0.7 turning)
   float echoMovingLeg (vec3 to, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned, float slow, vec3 firstSpin, vec3 secondSpin,
     ${clockParams()}) {
     vec3 rel = to - centre;
@@ -1964,54 +2154,71 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     }
     float cone1 = echoMovingCone(sizes.x, far1);
     float cone2 = echoMovingCone(sizes.y, far2);
-    // The hole the place stands behind: 2 the second, 1 the main one, 0 neither
+    // The hole the place stands behind, farther from the blast than the hole and within its cone: 2 the second,
+    // 1 the main one, 0 neither, where the place is aimed at straight
     float from1 = acos(clamp(dot(rel, pole1) / dist, -1.0, 1.0));
     float from2 = acos(clamp(dot(rel, pole2) / dist, -1.0, 1.0));
-    float behind = from2 < cone2 + ${ECHO_MOVING_CLEAR} ? 2.0 : from1 < cone1 + ${ECHO_MOVING_CLEAR} ? 1.0 : 0.0;
+    float behind = dist > far2 && from2 < cone2 + ${ECHO_MOVING_CLEAR} ? 2.0 : dist > far1 && from1 < cone1 + ${ECHO_MOVING_CLEAR} ? 1.0 : 0.0;
     vec3 ex;
     vec3 ey;
-    vec3 ez;
-    vec3 aimed;
-    echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey, ez, aimed);
     // How far off the frame's axis the place stands
-    float stands = atan(aimed.y, aimed.x);
-    // Both angles together: whether they are, the last shot that landed (its two angles, its miss and how late
-    // its light), whether there is one, the slopes of the miss by the angles, and the share of a step taken
-    bool both = behind == 0.0;
-    bool started = false;
-    float goodA = 0.0;
-    float goodB = 0.0;
-    float goodOff = 0.0;
-    float goodOut = 0.0;
-    float late = 0.0;
-    float offByA = 1.0;
-    float offByB = 0.0;
-    float outByA = 0.0;
-    float outByB = 1.0;
-    float shrink = 1.0;
-    // The angle from the hole's direction: the one in hand, the bracket's two ends, their misses, whether each
-    // landed, the end kept last, and the last shot that landed
+    float stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
+    // Straight at a place no hole stands before: both of the launch's angles together, the last shot that
+    // landed (its two angles and its miss; none while "shrink", the share of a step taken, is 0), and the slopes
+    // of the miss by the angles. Round a hole, in a plane through the hole's direction turned "turn" round it from
+    // the place's: the launch's angle "polar" from that direction, bracketed between "lo" and "hi" (their misses,
+    // ECHO_MOVING_UNLIT where the end took no light, and the end kept last), the shots this plane has taken (below
+    // 0 till its bracket is laid). The straight search's angles, misses and slopes are the planes' bracket and
+    // the bend and last landing below, which the bracket lays afresh
     float polar = 0.0;
     float lo = 0.0;
     float hi = 0.0;
     float missLo = 0.0;
     float missHi = 0.0;
-    bool finiteLo = false;
-    bool finiteHi = false;
     float side = 0.0;
-    float lastPolar = 0.0;
-    float lastOff = 0.0;
-    bool hasLast = false;
-    bool fresh = true;
-    // Whether the hole's direction has been moved to where a shot showed it, and the angle from it the first
-    // shot of both angles is launched at
-    bool moved = false;
-    float guess = 0.0;
+    float taken = -1.0;
+    float offByA = 1.0;
+    float offByB = 0.0;
+    float outByA = 0.0;
+    float outByB = 1.0;
+    float shrink = 0.0;
+    // How the landing's angle in a plane moves with the launch's, from two shots of a bracket, kept from plane to
+    // plane (1 till two have landed); the bracket's last shot that landed (below 0: none); and the shot that
+    // landed nearest the place's angle in it (below 0: none), its misses in the plane and out of it, and how late
+    // its light, or the straight search's. The turn is found by the secant on the miss out of the plane: the
+    // rounds taken, the last plane's turn and miss, and the angle the next plane's bracket starts at (below 0: its
+    // own start)
+    float bend = 1.0;
+    float landedA = -1.0;
+    float landedOff = 0.0;
+    float bestA = -1.0;
+    float bestOff = 0.0;
+    float bestOut = 0.0;
+    float bestLate = 0.0;
+    float turn = 0.0;
+    float rounds = 0.0;
+    float lastTurn = 0.0;
+    float lastOut = 0.0;
+    float fromA = -1.0;
+    // Which search: 0 from the place's side, 1 from the other, 2 from opposite the light both found, 3 and 4
+    // from square to the place's side where neither found any; the light the first two found, the plane the
+    // first found it in, and the first light of all
+    float search = 0.0;
+    float nearLate = ${ECHO_NONE.toFixed(1)};
+    float nearTurn = 0.0;
+    float otherLate = ${ECHO_NONE.toFixed(1)};
+    float earliest = ${ECHO_NONE.toFixed(1)};
     for (int i = 0; i < ${ECHO_MOVING_SHOTS}; i++) {
-      float a = behind != 0.0 && both ? guess : 0.0;
+      float a = 0.0;
       float b = 0.0;
-      if (both) {
-        if (started) {
+      float cosTurn = cos(turn);
+      float sinTurn = sin(turn);
+      // The place along the frame's axis and off it
+      vec2 aimed = dist * vec2(cos(stands), sin(stands));
+      // The place's angle from the hole's direction in the plane
+      float within = atan(aimed.y * cosTurn, aimed.x);
+      if (behind == 0.0) {
+        if (shrink > 0.0) {
           float det = offByA * outByB - offByB * outByA;
           if (abs(det) < 0.000001) {
             offByA = 1.0;
@@ -2020,35 +2227,34 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
             outByB = 1.0;
             det = 1.0;
           }
-          float moreA = -(outByB * goodOff - offByB * goodOut) / det;
-          float moreB = -(offByA * goodOut - outByA * goodOff) / det;
-          // How far the launch moves: round the hole's direction, by the sine of its angle from it
-          float wide = behind == 0.0 ? 1.0 : sin(goodA);
-          float reach = sqrt(moreA * moreA + wide * wide * moreB * moreB);
+          float moreA = -(outByB * landedOff - offByB * bestOff) / det;
+          float moreB = -(offByA * bestOff - outByA * landedOff) / det;
+          float reach = sqrt(moreA * moreA + moreB * moreB);
           if (reach > ${ECHO_MOVING_REACH}) {
             moreA *= ${ECHO_MOVING_REACH} / reach;
             moreB *= ${ECHO_MOVING_REACH} / reach;
           }
-          a = goodA + shrink * moreA;
-          b = goodB + shrink * moreB;
+          a = lo + shrink * moreA;
+          b = hi + shrink * moreB;
         }
-      } else if (fresh) {
-        // The bracket: from the hole's direction to the other hole's cone; the first shot ECHO_MOVING_CLEAR
-        // outside the cone, or outside the place
+      } else if (taken < 0.0) {
+        // The bracket: from the hole's direction to the other hole's cone; the first shot where the last plane's
+        // light was found, or ECHO_MOVING_CLEAR outside the cone or the place's angle
         float cone = behind == 2.0 ? cone2 : cone1;
         lo = 0.0;
         hi = ${Math.PI} - (behind == 2.0 ? cone1 : cone2);
-        polar = min(max(stands, cone) + ${ECHO_MOVING_CLEAR}, 0.5 * (cone + hi));
-        finiteLo = false;
-        finiteHi = false;
+        polar = fromA >= 0.0 ? fromA : min(max(within, cone) + ${ECHO_MOVING_CLEAR}, 0.5 * (cone + hi));
+        missLo = ${ECHO_MOVING_UNLIT.toExponential(1)};
+        missHi = ${ECHO_MOVING_UNLIT.toExponential(1)};
         side = 0.0;
-        hasLast = false;
-        fresh = false;
+        taken = 0.0;
+        landedA = -1.0;
+        bestA = -1.0;
       }
-      // The launch: at the bracket's angle in the plane of the hole's direction and the place; straight at the
-      // place moved a and b across; or a from the hole's direction and b round it
-      vec3 launch = !both ? vec3(cos(polar), sin(polar), 0.0) :
-        behind == 0.0 ? vec3(cos(stands) - a * sin(stands), sin(stands) + a * cos(stands), b) : vec3(cos(a), sin(a) * cos(b), sin(a) * sin(b));
+      // The launch: straight at the place moved a and b across, or at the bracket's angle in the plane
+      vec3 launch = behind == 0.0 ? vec3(cos(stands) - a * sin(stands), sin(stands) + a * cos(stands), b) :
+        vec3(cos(polar), sin(polar) * cosTurn, sin(polar) * sinTurn);
+      vec3 ez = cross(ex, ey);
       vec3 landed;
       vec3 heading;
       float time;
@@ -2056,144 +2262,188 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
       // Marched in the pair's frame from the blast, and landed turned back into the aim's
       float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)},
         first - centre, second - centre, vec3(0.0), sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}, landed, heading, time, ticking);
+      ez = cross(ex, ey);
       landed = vec3(dot(landed, ex), dot(landed, ey), dot(landed, ez));
       heading = vec3(dot(heading, ex), dot(heading, ey), dot(heading, ez));
       // Its miss as angles, along the place's polar angle and out of its plane, and whole (2 where it landed
       // past a right angle from the place); and how late its light, its time carried on to the place along the
       // ray by light's clock where it landed
       vec3 q = landed / dist;
-      vec2 t = aimed.xy / dist;
+      vec2 t = aimed / dist;
       float off = q.y * t.x - q.x * t.y;
       float lift = q.z;
       float miss = dot(q.xy, t) > 0.0 ? length(vec3(q.xy - t, q.z)) : 2.0;
-      float along = (dot(heading.xy, aimed.xy - landed.xy) - heading.z * landed.z) / dot(heading, heading);
+      float along = (dot(heading.xy, aimed - landed.xy) - heading.z * landed.z) / dot(heading, heading);
       float lateNow = max(time + ticking * along - dist, 0.0);
-      if (both) {
+      if (behind == 0.0) {
         bool lands = state > 0.0 && miss < 2.0;
-        if (!started) {
+        if (shrink == 0.0) {
           if (!lands) {
-            // A hole stands before the place after all: the one that took the shot, or the nearer. Or the first
-            // shot round the hole's direction as moved does not land: the bracket again, round that one
-            if (behind == 0.0) {
-              behind = state == -1.0 ? 1.0 : state == -2.0 ? 2.0 : from2 < from1 ? 2.0 : 1.0;
-              echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey, ez, aimed);
-              stands = atan(aimed.y, aimed.x);
-            }
-            both = false;
-            fresh = true;
+            // A hole stands before the place after all: the one that took the shot, or the nearer
+            behind = state == -1.0 ? 1.0 : state == -2.0 ? 2.0 : from2 < from1 ? 2.0 : 1.0;
+            stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
             continue;
           }
-          started = true;
-        } else if (!lands || off * off + lift * lift > 2.25 * (goodOff * goodOff + goodOut * goodOut)) {
-          shrink *= 0.5;
-          continue;
         } else {
-          // The slopes, moved by what this shot found that they did not say (Broyden's)
-          float movedA = a - goodA;
-          float movedB = b - goodB;
-          float span = movedA * movedA + movedB * movedB;
-          float moreOff = (off - goodOff - offByA * movedA - offByB * movedB) / span;
-          float moreOut = (lift - goodOut - outByA * movedA - outByB * movedB) / span;
-          offByA += moreOff * movedA;
-          offByB += moreOff * movedB;
-          outByA += moreOut * movedA;
-          outByB += moreOut * movedB;
-          shrink = 1.0;
+          if (lands) {
+            // The slopes, moved by what this shot found that they did not say (Broyden's), the shot kept or not
+            float movedA = a - lo;
+            float movedB = b - hi;
+            float span = movedA * movedA + movedB * movedB;
+            float moreOff = (off - landedOff - offByA * movedA - offByB * movedB) / span;
+            float moreOut = (lift - bestOff - outByA * movedA - outByB * movedB) / span;
+            offByA += moreOff * movedA;
+            offByB += moreOff * movedB;
+            outByA += moreOut * movedA;
+            outByB += moreOut * movedB;
+          }
+          // A shot that misses by half as much again as the last kept is not kept, and the step is halved
+          if (!lands || off * off + lift * lift > 2.25 * (landedOff * landedOff + bestOff * bestOff)) {
+            shrink *= 0.5;
+            if (shrink < ${ECHO_MOVING_STALL}) {
+              // Stalled: light that gets there bends round a hole, sought round the nearer
+              behind = from2 < from1 ? 2.0 : 1.0;
+              stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
+              bend = 1.0;
+            }
+            continue;
+          }
         }
-        goodA = a;
-        goodB = b;
-        goodOff = off;
-        goodOut = lift;
-        late = lateNow;
-        if (abs(goodOff) < ${ECHO_LEG_AIM} && abs(goodOut) < ${ECHO_LEG_AIM}) break;
+        shrink = 1.0;
+        lo = a;
+        hi = b;
+        landedOff = off;
+        bestOff = lift;
+        bestLate = lateNow;
+        if (abs(off) < ${ECHO_LEG_AIM} && abs(lift) < ${ECHO_LEG_AIM}) break;
         continue;
       }
-      // In the plane of the hole's direction and the place: how far past the place, away from the hole's
-      // direction, the light landed, as that plane shows it, its angle counted on through the hole's direction
-      // to the far side, and through the opposite one past half a turn
+      taken += 1.0;
+      // Where it landed: its angle from the hole's direction in the plane, counted on through that direction to
+      // the far side and through the opposite one past half a turn, past the place's; and how far out of the
+      // plane past the place
       bool finite = state > 0.0;
-      float landing = atan(landed.y, landed.x);
-      float past = finite ? landing + (landing < polar - ${Math.PI} ? ${2 * Math.PI} : 0.0) - stands : 0.0;
-      if (finite && abs(past) < ${ECHO_MOVING_NEAR} && miss < 2.0) {
-        // Near the place's angle: both angles together from here
-        both = true;
-        float slope = hasLast && polar != lastPolar ? (past - lastOff) / (polar - lastPolar) : 1.0;
-        offByA = slope > 0.2 ? slope : 1.0;
-        offByB = 0.0;
-        outByA = 0.0;
-        // The plane the light ran in, by its launch and where it landed: round a hole that stands still it
-        // holds the hole's direction, and how far that direction stands off it says where the hole met this
-        // light
-        vec2 u = vec2(cos(polar), sin(polar));
-        vec3 n = vec3(u.y * q.z, -u.x * q.z, u.x * q.y - u.y * q.x);
-        float size = length(n);
-        float tilt = size > 0.05 ? n.x / size : 0.0;
-        if (!moved && abs(tilt) > ${ECHO_MOVING_TILT}) {
-          // The hole's direction moved into that plane, the frame laid round it, and the launch that lands at
-          // the place's angle from it by the bracket's slope
-          moved = true;
-          vec3 axis = vec3(1.0 - tilt * tilt, -tilt * n.y / size, -tilt * n.z / size);
-          axis /= length(axis);
-          float launchCos = u.x * axis.x + u.y * axis.y;
-          float landCos = dot(q, axis);
-          float sameSide = dot(q - landCos * axis, vec3(u, 0.0) - launchCos * axis);
-          float launched = acos(clamp(launchCos, -1.0, 1.0));
-          float landedAt = (sameSide < 0.0 ? -1.0 : 1.0) * acos(clamp(landCos, -1.0, 1.0));
-          vec3 pole = axis.x * ex + axis.y * ey + axis.z * ez;
-          if (behind == 1.0) pole1 = pole;
-          else pole2 = pole;
-          echoMovingAim(to, pole, centre, ex, ey, ez, aimed);
-          stands = atan(aimed.y, aimed.x);
-          guess = clamp(launched + (stands - landedAt) / offByA, 0.02, ${Math.PI - 0.02});
-          outByB = max(sin(stands), 0.05);
-          started = false;
-          continue;
-        }
-        started = true;
-        outByB = max(sin(stands), 0.05);
-        goodA = polar;
-        goodB = 0.0;
-        goodOff = off;
-        goodOut = lift;
-        late = lateNow;
-        if (abs(goodOff) < ${ECHO_LEG_AIM} && abs(goodOut) < ${ECHO_LEG_AIM}) break;
-        continue;
-      }
+      float landing = atan(q.y * cosTurn + q.z * sinTurn, q.x);
+      float past = finite ? landing + (landing < polar - ${Math.PI} ? ${2 * Math.PI} : 0.0) - within : 0.0;
+      // 1: the plane's light found; -1: none sooner than the light in hand; -2: none found in it
+      float ended = 0.0;
       if (finite) {
-        lastPolar = polar;
-        lastOff = past;
-        hasLast = true;
-      }
-      // The bracket (echoLeg's): its far end where the light landed past the place or the other hole took it
-      if (finite ? past > 0.0 : state < 0.0 && state != -behind) {
-        if (side > 0.0) {
-          float keep = finite && finiteLo && finiteHi ? 1.0 - past / missHi : 0.5;
-          missLo *= keep > 0.0 ? keep : 0.5;
+        if (landedA >= 0.0 && polar != landedA && (past - landedOff) / (polar - landedA) > 0.2) bend = (past - landedOff) / (polar - landedA);
+        landedA = polar;
+        landedOff = past;
+        if (bestA < 0.0 || abs(past) < abs(bestOff)) {
+          bestA = polar;
+          bestOff = past;
+          bestOut = q.z * cosTurn - q.y * sinTurn + t.y * sinTurn;
+          bestLate = lateNow;
         }
-        hi = polar;
-        finiteHi = finite;
-        missHi = past;
-        side = 1.0;
-      } else {
-        if (side < 0.0) {
-          float keep = finite && finiteLo && finiteHi ? 1.0 - past / missLo : 0.5;
-          missHi *= keep > 0.0 ? keep : 0.5;
-        }
-        lo = polar;
-        finiteLo = finite;
-        missLo = past;
-        side = -1.0;
+        if (abs(past) < ${ECHO_LEG_AIM} && miss < 2.0) ended = 1.0;
+        // Light bent less than the place asks that gets as far as the place's distance no sooner than the light
+        // in hand got to the place: this plane's light is later
+        else if (past > 0.0 && earliest >= 0.0 && time - dist >= earliest) ended = -1.0;
       }
-      if (finiteLo && finiteHi && missHi != missLo) {
-        polar = lo + (hi - lo) * -missLo / (missHi - missLo);
+      if (ended == 0.0) {
+        // The bracket (echoLeg's): its far end where the light landed past the place or the other hole took it
+        bool both = finite && abs(missLo) < ${ECHO_MOVING_LIT.toExponential(1)} && abs(missHi) < ${ECHO_MOVING_LIT.toExponential(1)};
+        if (finite ? past > 0.0 : state < 0.0 && state != -behind) {
+          if (side > 0.0) {
+            float keep = both ? 1.0 - past / missHi : 0.5;
+            missLo *= keep > 0.0 ? keep : 0.5;
+          }
+          hi = polar;
+          missHi = finite ? past : ${ECHO_MOVING_UNLIT.toExponential(1)};
+          side = 1.0;
+        } else {
+          if (side < 0.0) {
+            float keep = both ? 1.0 - past / missLo : 0.5;
+            missHi *= keep > 0.0 ? keep : 0.5;
+          }
+          lo = polar;
+          missLo = finite ? past : ${ECHO_MOVING_UNLIT.toExponential(1)};
+          side = -1.0;
+        }
+        if (abs(missLo) < ${ECHO_MOVING_LIT.toExponential(1)} && abs(missHi) < ${ECHO_MOVING_LIT.toExponential(1)} && missHi != missLo) {
+          polar = lo + (hi - lo) * -missLo / (missHi - missLo);
+        } else {
+          // One end's light landed: as far on as its miss over the bend says, no farther than half way to the other end
+          float midway = 0.5 * (lo + hi);
+          float next = polar - past / bend;
+          polar = finite && next > lo && next < hi && (past > 0.0 ? next > midway : next < midway) ? next : midway;
+        }
+        if (taken < ${ECHO_MOVING_BRACKET.toFixed(1)}) continue;
+        ended = bestA >= 0.0 && abs(bestOff) < ${ECHO_MOVING_LOOSE * ECHO_LEG_AIM} ? 1.0 : -2.0;
+      }
+      taken = -1.0;
+      // The plane's light ended: the place's own where it lands within the miss out of the plane too, or within
+      // ECHO_MOVING_LOOSE of it once the rounds are spent; else the next plane's turn by the secant, the first
+      // ECHO_MOVING_PROBE on, no step past ECHO_MOVING_SWING
+      bool found = false;
+      bool done = ended < 0.0;
+      if (ended < -1.0 && rounds > 0.0 && rounds + 1.0 < ${ECHO_MOVING_ROUNDS.toFixed(1)}) {
+        // A plane past the last whose bracket found no light: the first turn the other way, else half way back
+        turn = rounds == 1.0 ? lastTurn - ${ECHO_MOVING_PROBE} : 0.5 * (lastTurn + turn);
+        rounds += 1.0;
+        done = false;
+      } else if (ended > 0.0) {
+        if (abs(bestOut) < ${ECHO_LEG_AIM}) {
+          found = true;
+        } else if (rounds + 1.0 >= ${ECHO_MOVING_ROUNDS.toFixed(1)}) {
+          found = abs(bestOut) < ${ECHO_MOVING_LOOSE * ECHO_LEG_AIM};
+          done = true;
+        } else {
+          float slope = (bestOut - lastOut) / (turn - lastTurn);
+          float move = rounds == 0.0 ? ${ECHO_MOVING_PROBE} : -bestOut / slope;
+          if (!(abs(move) < 1.0e30)) done = true;
+          move = clamp(move, -${ECHO_MOVING_SWING}, ${ECHO_MOVING_SWING});
+          lastTurn = turn;
+          lastOut = bestOut;
+          turn += move;
+          fromA = bestA;
+          rounds += 1.0;
+        }
+      }
+      if (found) {
+        done = true;
+        if (earliest < 0.0 || bestLate < earliest) earliest = bestLate;
+        if (search == 0.0) {
+          nearLate = bestLate;
+          nearTurn = turn;
+        } else if (search == 1.0) {
+          otherLate = bestLate;
+        }
+      }
+      // The place's side takes half the shots at most, so the other's is sought
+      if (search == 0.0 && i + 1 >= ${ECHO_MOVING_SHOTS >> 1}) done = true;
+      if (!done) continue;
+      // The next search, or none, its bracket started where this one's light was found (a search ends on the
+      // shot that finds its light)
+      rounds = 0.0;
+      fromA = found ? bestA : -1.0;
+      if (search == 0.0) {
+        // The other side's light comes first only for a place near the hole's direction (movingLeg's)
+        if (nearLate >= 0.0 && stands >= ${ECHO_MOVING_SIDE.toFixed(4)} * (behind == 2.0 ? cone2 : cone1)) break;
+        search = 1.0;
+        turn = ${Math.PI};
+      } else if (search == 1.0) {
+        if (nearLate >= 0.0 && (otherLate < 0.0 || abs(nearLate - otherLate) < ${ECHO_MOVING_SAME})) {
+          // The other side found no light, or the place's side's: from opposite that
+          search = 2.0;
+          turn = nearTurn + ${Math.PI};
+        } else if (nearLate < 0.0 && otherLate < 0.0) {
+          // Neither found any: from square to the place's side, either way
+          search = 3.0;
+          turn = ${0.5 * Math.PI};
+        } else {
+          break;
+        }
+      } else if (search == 3.0) {
+        search = 4.0;
+        turn = -${0.5 * Math.PI};
       } else {
-        // One end's light landed: as far on as it missed, no farther than half way to the other end
-        float midway = 0.5 * (lo + hi);
-        float next = polar - past;
-        polar = finite && next > lo && next < hi && (past > 0.0 ? next > midway : next < midway) ? next : midway;
+        break;
       }
     }
-    return started && goodOff * goodOff + goodOut * goodOut < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? late : ${ECHO_NONE.toFixed(1)};
+    return behind == 0.0 ? (shrink > 0.0 && landedOff * landedOff + bestOff * bestOff < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? bestLate : ${ECHO_NONE.toFixed(1)}) : earliest;
   }`
 
 // The pair's clock as the sheet table's pass is sent it, the five rows of four of its table (clockTableRows of

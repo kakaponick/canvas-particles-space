@@ -131,34 +131,6 @@ Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`
   `scripts/laws/direct.mjs`), within 1%, and a flow drawn as strokes round spin 0.9 against `discShift`; the step's
   microseconds before and after in `docs/step_cost.md`.
 
-### F31. A blast's light reaches a place by a shadow's edge
-
-Sources: E36 (11.12.2026, `blast_echo_moving.ts`: `movingLeg` and the sheet table's `echoMovingLeg`,
-`ECHO_MOVING_SHOTS`).
-
-- **Now.** A texel of the moving echo's sheet table is aimed with 24 shots at most. Where its light grazes a hole,
-  by the edge of the shadow the hole casts from the blast, the search runs out of them before it lands: round a
-  close pair of spins 0.9 and 0.7 (Size 1, 5.7 r_s apart) 2 106 of 32 768 texels were dark at 24 shots, 369 of
-  them lit at 32, 698 at 48 and 975 at 96, each within 6.4e-4 of the fine light, so a band of the sheet beside
-  each shadow stays unlit where light reaches it. The search re-aims round the hole's direction once a bracket
-  shot lands near the place, and its first guess there falls on the hole's capture side; started instead from
-  the bracket's own shot, in either frame, it lit some 950 texels more but one in six by a later image, up to
-  37% late. The mirror row `echoMovingLeg, round a close spinning pair` waits for this package: its place (5, 3,
-  1) r_s is dark at 24 shots and 32 and lit at 48. So does `echoMovingGrain, round a closing pair that precesses`
-  (F37, 12.12.2026): round the closest pair at Inspiral 1 with Spin 0.9 off its axis, one of its 34 grains, at
-  (1.6, 0.2) gaps edge on, 13 r_s behind the blast, reads three texels by a shadow's edge, (90, 26), (91, 25) and
-  (91, 26), dark at 32 shots and lit at 96 within 1e-3 of the fine light, 7.70 to 7.74 r_s / c late where the
-  texels round them read 7.04 to 7.22; of every second texel of that table each way 12 of 8 192 are dark at 32
-  shots, 8 of them lit at 96.
-- **Law.** A place is lit at the least of its images' times wherever light reaches it, as F26's law.
-- **Target.** A search whose step near the critical ray is bounded by how fast the landing turns with the launch
-  (the landing's angle goes as the log of the launch's distance from the critical one), or a bracket kept on the
-  hole's side through the re-aim, so a texel by the edge lands in shots of the order of one in open sky.
-- **Done when.** A law over the sheet table of the close spinning pair: every texel the fine light reaches is
-  lit, at its first image's time within the row's bar; `echoMovingLeg, round a close spinning pair` and
-  `echoMovingGrain, round a closing pair that precesses` hold and join the turning pairs' rows; the sheet table's
-  time against master is in the commit.
-
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 
 Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metric.ts` (`pairMetric`).
@@ -173,3 +145,35 @@ Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metri
   camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
 - **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
   r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.
+
+### F38. A texel of the sheet table that no light reaches stops, and one the search misses is lit
+
+Sources: F31 (13.12.2026, `blast_echo_moving.ts`: `movingLeg`, the sheet table's `echoMovingLeg`,
+`ECHO_MOVING_SHOTS`).
+
+- **Now.** The sheet table's search takes 96 shots at most (F31). Over every texel of 22 tables round ten pairs
+  (docs/scene/lens.md, "A texel takes the first light to get there") 943 of 720 896 run to the bound dark, a few
+  dozen a table, all within a few horizon radii of a hole as the light meets it; a warp of the card waits on its
+  slowest texel, so the table reads 2.0 to 2.3 times its time at 32 shots (7.9 against 3.4 ms a trace round Size
+  0.7 turning at Distance 8, 9.6 against 4.9 with spins 0.9 and 0.7), while 32 shots leave 313 texels of the
+  survey's 44 881 dark or late and 48 leave 19. Of the 943 the sky's images (rings of 8) light 56, all with the
+  sheet through the blast (face on), 4.3 to 7.5 r_s / c late: 29 round the closing pair, 9 round the close
+  spinning pair, 18 round five others. The rest the sky finds no light for.
+- **Why no test stops them yet.** A place no light reaches is told by when light could first get there against
+  when a hole stands over it; one hole's radial light-time, r*(D) - r*(r), is a bound only for one hole. In the
+  pair's metric the lapse at a hole's horizon is not 0 (the two holes' interaction and the gauge's term keep it):
+  1.02 horizon radii off either of two equal holes 5.7 r_s apart light crosses at 0.46 of c where one hole's would
+  at 0.14, and runs radially at 1.8 times one hole's 1 - r_s / r, and a moving hole's shift
+  carries it at up to some r_s / r times twice the hole's speed. A lit texel there lands as the hole leaves it
+  (1 to 1.5 horizon radii off at its arrival, 3.8 to 9.8 r_s / c late), beside one that never lands.
+- **Law.** A place is lit at the least of its images' times wherever light reaches it, and a search stops where
+  none can, by a bound the pair's metric proves (F26's law).
+- **Target.** Light's least arrival time at a place in the pair's metric: the most coordinate speed light has at
+  a point, the lapse over the least stretch of space plus the shift, integrated toward each hole as it moves, the
+  other hole's terms and a spin's bounded; a texel no light can reach before a hole covers it, nor after, stops
+  dark. And the 56 that the sky lights found: by their bracket kept through the hole's passing, or the launches
+  over the sky as F26's table.
+- **Done when.** A law: the bound against light followed finely at places round three pairs, never later than
+  the light; over every texel of the survey's 22 tables (a script in the repository, the friction log's
+  `lab.mjs sheet`) no texel the sky lights is dark and none the bound of 96 lights is lost; the sheet table's
+  time against master in the commit, near 32 shots' (1.38 and 1.17 of master's).

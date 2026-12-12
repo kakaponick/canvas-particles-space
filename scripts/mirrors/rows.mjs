@@ -1191,20 +1191,17 @@ export function mirrorRows (m) {
       // The phase and the plane's turn over 90 r_s / c in a card's floats
       tolerance: 1e-4
     },
-    // Each row by its pairs: those it holds, and a pair the engine does not hold yet, waiting for its package, in
-    // doubles too. The close spinning pair's light by a shadow's edge, where 32 shots run out before they land,
-    // waits for F31. The grains of the turning pairs hold since F30 (12.12.2026): the camera's ray steps by each
-    // hole's turn as well as by its distance and stops short of the merger, and the table's 32 shots light the
-    // texels by a shadow its 24 left dark. The closing pair that precesses waits for F31 since F37 (12.12.2026): the
-    // shots are aimed round the hole's unit direction, where a pole shorter than 1 had skewed their frame, and three
-    // texels by a shadow's edge round its grain at (1.6, 0.2) gaps edge on, 13 r_s behind the blast, are dark at 32
-    // shots and lit at 96, 7.70 to 7.74 r_s / c late where the texels round them read 7.04 to 7.22
+    // Each row holds every pair since F31 (12.12.2026): a place behind a hole is sought in planes turned round the
+    // hole's direction, from either side of it, and takes the first light; the reference finds every image from
+    // launches over the whole sky, where it started from the search's own launch and took the later image for the
+    // first with it: the close spinning pair's place (5, 3, 1) r_s, dark at 32 shots, was lit at 48 at 6.869 r_s / c
+    // late where the first image comes at 5.999, and the closing pair's grain at (1.6, 0.2) gaps edge on, 13 r_s
+    // behind the blast, read texels by a shadow's edge dark at 32 shots
     ...[
-      { pairs: [0, 1, 3, 4], round: 'a turning pair' },
-      { pairs: [2], round: 'a close spinning pair', waits: 'F31' }
+      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingLeg, round ${round}`,
-      law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the same light followed in steps forty times finer and aimed to a thousand millionth of a radian',
+      law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the first of every image of the blast there, found from launches over the whole sky and followed in steps forty times finer to a thousand millionth of the distance',
       sides: [
         glsl('echo sheet table', 'echoMovingLeg', {
           run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
@@ -1216,11 +1213,12 @@ export function mirrorRows (m) {
       // The pairs of echoMovingGrain below; places beside the pair, behind each hole as the light meets it,
       // where the first light comes round the hole, off the orbit's plane and far off. The rate and the floors
       // are the pair's own, handed as the frame hands them
-      inputs: pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [[30, -4, 2], [72.9, 24.1, 18.1], [5, 3, 1], [-20.9, 3.3, 2.5], [10, 10, 10], [400, 60, -40], [0, 3, 40]]
+      // (laid when the row runs: the reference's light from launches over the whole sky takes a second a place)
+      inputs: later(() => pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [[30, -4, 2], [72.9, 24.1, 18.1], [5, 3, 1], [-20.9, 3.3, 2.5], [10, 10, 10], [400, 60, -40], [0, 3, 40]]
         .map(([tx, ty, tz]) => ({
           ...pair, tx, ty, tz, rate: movingRate(pair), floor1: lightFloor(1, pair.c1x, pair.c1y, pair.c1z), floor2: lightFloor(pair.size, pair.c2x, pair.c2y, pair.c2z)
         })))
-        .filter(input => movingLegSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) >= 0),
+        .filter(input => movingLegSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) >= 0)),
       // The light-time to 2% (F13's bar) on a card; in doubles its shots, aimed to 0.2% of the distance and
       // carried along the ray, hold within 1% of the fine light, the most beside a photon sphere
       said: 0.01,
@@ -1228,11 +1226,10 @@ export function mirrorRows (m) {
       ...(waits ? { waits, inDoubles: true } : {})
     })),
     ...[
-      { pairs: [0, 1, 2, 3], round: 'a turning pair' },
-      { pairs: [4], round: 'a closing pair that precesses', waits: 'F31' }
+      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingGrain, round ${round}`,
-      law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',
+      law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely, the blast\'s light the first of every image from launches over the whole sky',
       sides: [
         glsl('composite with the moving echo', 'echoMovingGrain', {
           run: 'vec3 place; vec3 grain = echoMovingGrain(vec3(lookX, lookY, lookZ), place);',
@@ -1247,10 +1244,11 @@ export function mirrorRows (m) {
       // Each pair's blast 75 r_s from the camera, 25 r_s / c old, the pair seen face on and edge on; the sheet
       // 13 r_s behind the blast, at it and 13 in front; pixels beside each hole, between the two, off the
       // pair's line and toward the frame's edge, in gaps from the blast across its plane
-      inputs: pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [0, 1].flatMap(edge => [-13, 0, 13].flatMap(depth =>
+      // (laid when the row runs, as above)
+      inputs: later(() => pairs.map(k => MOVING_PAIRS[k]).flatMap(pair => [0, 1].flatMap(edge => [-13, 0, 13].flatMap(depth =>
         [[-1.4, 0.3], [-0.6, 0.9], [0.2, 0.5], [0.9, -0.4], [1.6, 0.2], [0.3, -2.5]]
           .map(([ex, ey]) => ({ ...pair, far: 75, edge, since: 25, depth, lookX: ex * pair.gap, lookY: ey * pair.gap, lookZ: 75 })))))
-        .filter(input => movingGrainSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) !== null),
+        .filter(input => movingGrainSeen(Object.fromEntries(Object.entries(input).map(([name, value]) => [name, Math.fround(value)]))) !== null)),
       // Places in r_s and tau to 2% (F13's bar) on a card
       said: 0.02,
       tolerance: 0.02,

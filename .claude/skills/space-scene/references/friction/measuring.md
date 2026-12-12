@@ -2,6 +2,28 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The sheet table's search judged by the mirror rows, its cost by shots in doubles (2026-12-12)
+- Wanted / got: F31, why the search by planes read the sheet table 2.2 to 2.8 times master's; a scratch survey ran
+  movingLeg over whole tables in worker threads and modelled a warp of 8 by 4 texels as the sum over shot rounds of
+  its slowest lane's march stages: it read 1.28 for the place's side alone where the card read 2.18, so registers
+  (a probe with 28 components more live through master's march: 1.13 and 0.97), the shots on the card (a mirror row
+  counting them: master's 1 700 over 512 texels, the change's 1 916, each the twin's own) and the far side were
+  chased in turn. Master's own search with its bound 32 -> 96 read 2.27 and 2.03: the few texels by a hole that
+  never land (36 of 32 768 on the bench's table) run to the bound, and their warps set the pass.
+  Before that, the mirror rows' 35 places and 174 grains held while 0 to 5.7% of a table's texels, by a hole's
+  direction, stood dark or lit by a later light: the rows sample a few places a pair, and the hard texels stand within
+  a few tenths of a radian of a hole's direction as the light meets it. And every fourth texel each way showed 8 of
+  the 22 tables' texels dark where the sky lit them, every texel 56 (13.12.2026, the 943 texels that run to the bound
+  dark read against the sky in 2.5 minutes on 14 threads).
+- Cause: the model undercounts what a lane's long tail costs a warp on the card; at a bound of 32 it read 1.38 and
+  1.16 where the card read 1.38 and 1.17.
+- Missing: `node scripts/lab.mjs sheet --set '<json>'`, the bench's sheet table traced on the card with each
+  texel's shots and stages read back, and in Node the table's reference light at every fourth texel each way and at
+  every texel the search leaves dark, in worker threads (`skyFirst`), so a search's cost and its wrong texels are read in one run; built for F31 outside
+  the repository.
+- Where: `ECHO_MOVING_SHOTS` in `src/lib/blast_echo_moving.ts` (the habit: a change to the sheet table's search is
+  benched against master with its bound unchanged first), docs/composite_cost.md.
+
 ### Two instanced attributes that doubled a line pass hlsl read as a seventh more (2026-12-12)
 - Wanted / got: F20, each end of a star's stretch carrying its light, two vec4 of floats more a stretch; `lab.mjs hlsl`
   read the orbit program's vertex shader +14% math and +4 temps, and the bench read the orbits' pass 9.5 -> 18 ns a

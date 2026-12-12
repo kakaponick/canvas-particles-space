@@ -125,6 +125,13 @@ two runs each, in turn, master's in brackets, us a trace): round Size 0.7 turnin
 with spins 0.9 and 0.7 4 930 and 4 904 (5 120, 5 119), 0.96; a frame's draws 5 366 and 5 518 (5 762, 5 838), 8 776 and 8 764
 (8 820, 8 874); the composite's program master's. `lab.mjs hlsl --loops`: temps 125 -> 108, the components live into the
 march's loop 204 -> 171 and at the most inside it 387 -> 354, where the composite's moving march holds 107 and 289.
+With the sheet table's texel taking the first light, sought in planes round a hole from either side, 96 shots at most (F31,
+13.12.2026, against `d503babf`, `--rate 60`, Blast Clock 3, two runs each, in turn, master's in brackets, ms a trace): round
+Size 0.7 turning 7.89 and 7.89 (3.42, 3.42), 2.31 of it; with spins 0.9 and 0.7 9.89 and 9.80 (4.68, 4.91), 2.01 to 2.11; a
+frame's draws 7.70 and 7.72 ms (5.56, 5.46), 11.26 and 11.20 (8.48, 8.73); the composite master's. The bound sets it: master's
+own search with 32 -> 96 shots read 2.27 and 2.10 of itself, and 943 texels of 720 896 over the survey's 22 tables run to it
+dark, a few dozen a table by a hole; 32 shots read 1.38 and 1.17 of master's and leave 313 texels of the survey's 44 881 dark or
+late, 48 leave 19. A test that stops a texel no light reaches waits for a bound on light's arrival in the pair's metric (F38).
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
@@ -154,7 +161,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   F16), some five times the still pair's a pull and near twice that where a hole spins, 96 RK4 steps at most;
   asked as the step's pull and its pace in turn it cost the composite a tenth more and the table an eighth to a
   fifth. Its table over the sheet, 256
-  by 128 shots of up to 24 marches each, is traced when its shape moves a ten-thousandth in the sheet's own frame
+  by 128 shots of up to 96 marches each (F31: a warp waits on its texels that never land, a few dozen a table by a
+  hole, which run to that bound), is traced when its shape moves a ten-thousandth in the sheet's own frame
   (`echoSheetShape`): once for a pair that stood one way at the blast, however the camera turns about itself (Hand
   Float turned the sheet 2 to 3e-5 rad a frame, and a trace with it), once too where a spin turns the orbit's
   plane or the waves close the gap, since the table keeps the pair's clock as it stood at the blast (F27), and on
