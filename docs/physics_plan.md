@@ -60,10 +60,10 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E55 | Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field | | `step_birth.ts`, `newborn_swirl.ts` |
 | E58 | Every law that runs a past round a pair on the step's model holds the pair still | | `scripts/laws/birth.mjs`, `scripts/laws/step_model.mjs` |
 | E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
 | E61 | Past a still hole's turnaround radius a body keeps its speed in McVittie's comoving frame | | `step_laws.ts`, `step_space_clock.ts`, `step_light.ts`, `step_expansion.ts` |
+| E62 | A field law of six seeds reads its bar at a chance it names | | `scripts/laws/birth.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

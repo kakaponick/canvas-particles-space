@@ -261,25 +261,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E55. Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field
-
-Sources: E51 (12.12.2026): the waiting law of `scripts/laws/birth.mjs` under E55; `passedField`, `stationaryField` there;
-`redrawStands` and `redrawWaits` of `step_birth.ts`, `layStream` of `newborn_swirl.ts`.
-
-- **Now.** At Relativity 1, Pull Falloff 2 and Gravity 1, where the pair's metric moves a body, the field the passes
-  leave on the step's model, six seeds of 300 added, reads 3.66 standard deviations off itself carried on three
-  times the falls round a still pair of Size 0.5 (2.89 at seeds 7 to 12), 3.71 with Own Spin 0.5 (2.79) and 2.45
-  with Spin 0.5; against the model's own stationary field 2.98 and 2.01. The widest is a band 5 to 6 twelfths of
-  Field Depth from the middle: 148 bodies where carried on held 218 and the model's own field 204, and the band
-  below it over (166 against 141 and 144), at both seed sets alike. At Relativity 0 the same law holds at every
-  pair E47 and E51 read (2.29 to 3.37). E47 read the field at Relativity 0 alone.
-- **Law.** The past is whole: the field is the renewal's stationary state, as an endless stream leaves it.
-- **Target.** What the passes leave short at the pair's metric found on the step's model first `[inferred: a
-  newborn's birth at the far end at its step of a pass in the metric's clock, or a pass's span against the cycles
-  there; read the field after each pass against the model's own]`, then the passes or the births fixed there.
-- **Done when.** The waiting law under E55 holds and is entered as a law, round a still pair and round a spinning
-  one, and the page's wait where it changes is in `docs/past_cost.md`.
-
 ### E59. Past `GROWN_MOST` space's carry takes the growth the hole's well is held at
 
 Sources: E56 (12.12.2026): `expanded`, `shellPace` and `handOver` in `step_expansion.ts`, the carry handed to
@@ -344,3 +325,27 @@ Sources: E60 (12.12.2026): `shellPace` in `step_expansion.ts` and `units.ts`, `o
   at 1.5 and 3 R_t its clock is the comoving frame's within 1%; the waiting law of `scripts/laws/birth.mjs` under
   E61 ("... comes in as deep as Kottler's geodesic does") holds; E32's, E35's, E56's and E60's laws hold, and "While
   space shrinks its horizon takes what rides out on it" with the horizon where g_tt is 0.
+
+### E62. A field law of six seeds reads its bar at a chance it names
+
+Sources: E55 (12.12.2026): `fieldPassed`, `readingsApart` and `stationaryField` of `scripts/laws/birth.mjs`, the waiting
+law there under E62.
+
+- **Now.** The laws of the field the passes leave (E22, E47, E51, E55) read 300 bodies at each of six seeds, their
+  counts added in some 50 bins, and hold the widest bin within 3.5 standard deviations of the noise two independent
+  counts would have. How often a field that is the stream's reads past 3.5 is not known: the model's own stationary
+  field against itself, six seeds a side, read past it in none of 40 pairs round a pair of Size 0.5 whose second hole
+  spins 0.5 at Relativity 0 (median 2.1, the widest 3.27), and the passes' field there, seeded as the card seeds its
+  passes since E55, reads 3.64 off itself carried on at seeds 1 to 6 (the bodies at the far end in their first steps,
+  66 where carried on held 115), where 24 seeds, 7 200 bodies, read 2.67 at most and a field short by as much would
+  read some 7; at seeds 13 to 18 one of the five scenes of E47's law read 3.84 against the model's own field (the
+  slowest bodies, 65 against 28) `[inferred: chance; a reading may be wider than two independent fields' where a bin
+  holds few]`.
+- **Law.** A law of a stationary field holds where its field is the stream's; a reading past its bar is a finding
+  only at a chance the bar names.
+- **Target.** The bar's chance measured on the model's own field against itself at each law's scenes, for the widest
+  of its bins and for each of its two readings, and a bar (the same 3.5 and six seeds, or a reading over all bins
+  together) whose chance a law states, under 1 in 1 000; a seed's draws apart from another's, as the card's
+  (`fieldSeed` times 0x9e3779b1), wherever a model's draw adds seeds.
+- **Done when.** The waiting law of `scripts/laws/birth.mjs` under E62 holds at the bar chosen, its chance written in
+  the laws' comments; E22's, E47's and E55's field laws hold at it.

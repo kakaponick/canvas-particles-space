@@ -1754,8 +1754,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
               continue
             }
             if (records[o + 3] < STREAM_WAITS_BELOW) {
-              // Its own step of the pass, drawn anew each pass (redrawStep)
-              const own = Math.min(Math.floor(drawn(Math.imul(i, 3812015801) ^ (Math.imul(redrawFrom + pass + seed, 2246822519) + 1500450271)) * redrawSpan), redrawSpan - 1)
+              // Its own step of the pass, drawn anew each pass (redrawStep), from the pass numbered from the seed times
+              // the golden ratio's word, as the card's u_redrawFrom (stepOnce of field_feedback.ts). Numbered from the
+              // pass plus the seed, seed s + 1 drew the passes of seed s one pass on: seeds 1 to 6 left 1 800 bodies
+              // in 1 260 states, and the six added read a field's noise as 1.36 times its spread (E55, 12.12.2026)
+              const own = Math.min(Math.floor(drawn(Math.imul(i, 3812015801) ^ (Math.imul(Math.imul(seed, 0x9e3779b1) + redrawFrom + pass, 2246822519) + 1500450271)) * redrawSpan), redrawSpan - 1)
               if (last || at === own) {
                 rebirth(records, o, 1, i, tick + s, 0)
                 if (born) born(i)

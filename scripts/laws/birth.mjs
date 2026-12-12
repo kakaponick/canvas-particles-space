@@ -1525,10 +1525,12 @@ export default function birth ({ law, waiting }, m) {
   const SPUN_METRIC = [{ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, blackHoleSpin: 0.5 },
     { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, companionOwnSpin: 0.5 }]
   // At Relativity 1, on the pair's metric, the passes' field read off itself carried on at six seeds: 3.66 standard
-  // deviations round a still pair of Size 0.5 (2.89 at the next six), 3.71 with Own Spin 0.5 (2.79), 2.45 with Spin
-  // 0.5, the widest a band 5 to 6 twelfths of Field Depth from the middle, 148 bodies where carried on held 218
-  // and the model's own stationary field 204, every seed set alike; against the model's own field 2.98 and 2.01
-  // (E51, 12.12.2026). The still pair's carry is E47's, unchanged: the passes at Relativity 1 are E55's
+  // deviations round a still pair of Size 0.5, 3.71 with Own Spin 0.5, a band 5 to 6 twelfths of Field Depth from
+  // the middle short (E51). The passes were right and the six seeds were not six: the model drew a body's step of a
+  // pass from the pass plus the seed, so seed s + 1 drew seed s's passes one pass on, and 1 800 bodies stood in 1 260
+  // states, a count's spread 1.36 times the bar (Sum k^2 / Sum k 1.86). Seeded as the card seeds them (stepOnce of
+  // field_feedback.ts) the same six read 2.18, 1.92 and 2.17; 24 seeds a pass apart, 7 200 bodies, read the band 788
+  // where the model's own field holds 769, 2.07 at the widest (E55, 12.12.2026)
   const fieldPassed = (t, settings) => {
     const own = {}
     const long = {}
@@ -1550,8 +1552,14 @@ export default function birth ({ law, waiting }, m) {
     t.below(`${what}: ${told}, six seeds added, against themselves carried on, standard deviations at the widest`, readingsApart(own, long), 3.5)
     t.below(`${what}: six seeds added, against the model's own stationary field, standard deviations at the widest`, readingsApart(own, made), 3.5)
   }
-  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4; and round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0', [...PAIRED, ...SPUN_PAIRED], fieldPassed)
-  waiting('E55', 'Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', SPUN_METRIC, fieldPassed)
+  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', PAIRED, fieldPassed)
+  // Round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0 the six seeds, drawn as the card seeds them,
+  // read 3.64 off themselves carried on (bodies at the far end in their first steps, 66 where carried on held 115) and
+  // 1.50 against the model's own field; 24 seeds, 7 200 bodies, read 2.67 at most and 2.32, where a field
+  // short by what read 3.64 would read some 7. The model's own field against itself, six seeds a side, read past 3.5
+  // in none of 40 pairs, 3.27 at the widest: the bar's chance is not known (E62, 12.12.2026)
+  waiting('E62', 'Under Orbital Force with no flight round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations', SPUN_PAIRED, fieldPassed)
+  law('Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their passes drawn as the card seeds them, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', SPUN_METRIC, fieldPassed)
 
   // A far-end birth round a second hole carried in three dimensions (carrySpace, pairPiece in newborn_swirl.ts)
   // against the step's model, as round a tilted spin. Where the streams nearly hold circles (Orbital Force 1 000 at

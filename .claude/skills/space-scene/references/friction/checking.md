@@ -2,6 +2,19 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Six seeds of the step's model that drew one past (2026-12-12)
+- Wanted / got: E55, why the passes round a pair on its metric left a field 3.66 standard deviations off itself
+  carried on, the same band short at seeds 1 to 6 and 7 to 12; read first as the carry round a pair. The model drew
+  a body's step of each pass from the pass plus the seed, so seed s + 1 drew seed s's passes one pass on: 1 800
+  bodies stood in 1 260 states, and a band's count varied 1.86 times as the six added's bar takes it. The card seeds
+  them by the seed times 0x9e3779b1 (`stepOnce`); so seeded, E55's readings hold, and 24 seeds apart read the passes
+  against the model's own field at 2.07.
+- Missing: a law that a model's draws at the seeds a law adds are apart, so a bar of six seeds' noise stands on six
+  samples; and how often the widest of some 50 bins passes 3.5 by chance (E62: the model's own field against itself,
+  none in 40).
+- Where: `run`'s `redrawSpan` in `scripts/laws/step_model.mjs` (the habit, in its comment: a draw the card seeds is
+  seeded so in the model), `fieldPassed` in `scripts/laws/birth.mjs`.
+
 ### A bar of 1.3 c by a body's own clock read by a moving pair's horizon (2026-12-12)
 - Wanted / got: E57, the states within a few horizon radii of a pair whose Orbit Phase, Distance or Black Hole Size
   jumped, cut, under the plan's bar of 1.3 c by their own clock (E53's). They read 1.6 to 2.0 c, where the same states
