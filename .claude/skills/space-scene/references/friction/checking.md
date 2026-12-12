@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A number off one module before its law (2026-12-12)
+- Wanted / got: E8, the Orbit Floor's share of touching for six pairs and the slider's ends over every pair, read
+  off `orbitFloor` before the law was written; `node --experimental-strip-types` stopped at `companion.ts`'s first
+  import, which names no extension, so the module was bundled by hand with esbuild into a folder outside the
+  repository.
+- Missing: a door to call one export of the laws' bundle from the shell (`node scripts/laws.mjs --eval
+  'm.companion.orbitFloor(1, 1, 0, 0)'`).
+- Where: `scripts/laws.mjs` (the habit, under "Writing one").
+
 ### Eight laws' numbers read before and after a change by a loop of the shell (2026-12-12)
 - Wanted / got: E58, whether the laws that run a past round a pair read other numbers once the model holds the pair
   still. `laws.mjs` takes one phrase a run, so a shell loop ran five phrases in the main checkout and five in the

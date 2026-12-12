@@ -119,6 +119,40 @@ export default function merger ({ law, waiting }, m) {
   const MODE_55 = 6
   const bound = mode => mode === MODE_55 ? 0.45 : 0.08
 
+  law('The pair\'s chirp runs on into the ringing (E8): at Orbit Floor 1 the pair turns no faster inside the gap where its 2 Omega is |omega_22| at the peak, the frequency the merger\'s (2,2) starts its ringing at (fitMerger), within 1e-9 of it, for two equal holes without spin, both at Spin 0.8 along the orbit and against it, and q = 4, 10 and 100; through the scene, the knobs laying the spins and the Distance', t => {
+    const { SHADOW_RADII } = m.units
+    const { horizonGap } = m.companion
+    const fits = createMergerFits()
+    // The pair, the spins' tilt (180 lays a spin along a pair turning at Orbit Speed above 0) and the floor's share of
+    // the gap the shadows touch at, (1 + Size) radii, as docs/scene/companion.md quotes it
+    for (const [name, size, spin, along, share] of [
+      ['two equal holes without spin', 1, 0, 1, 0.604], ['two equal holes, both at Spin 0.8 along the orbit', 1, 0.8, 1, 0.527],
+      ['two equal holes, both at Spin 0.8 against the orbit', 1, 0.8, -1, 0.662], ['q = 4', 0.25, 0, 1, 0.651],
+      ['q = 10', 0.1, 0, 1, 0.690], ['q = 100', 0.01, 0, 1, 0.728]
+    ]) {
+      const tilt = along > 0 ? 180 : 0
+      const far = 20
+      const { scene, input } = sceneOf(m, {
+        fieldEnabled: false, companionClosest: 1, companionSize: size, companionDistance: far, companionInspiral: 0, companionPrecession: 0,
+        blackHoleSpin: spin, spinTilt: tilt, companionOwnSpin: spin, companionSpinTilt: tilt
+      })
+      scene.advance(1 / 60, input)
+      const { floor, omega: farRate } = scene.measure().pair
+      // Inside the floor, outside where the horizons meet: the turn held at the floor's rate
+      const meet = horizonGap(size, spin, spin) / SHADOW_RADII
+      input.settings.companionDistance = (floor + meet) / 2
+      scene.advance(1 / 60, input)
+      const inside = scene.measure().pair
+      t.within(`${name}: the pair's rate inside the floor against Kepler's at the floor`, inside.omega, farRate * (far / floor) ** 1.5, 1e-9)
+      // 2 Omega at the floor in the pair's whole mass M, (1 + Size) / 2 r_s: 2 (M / a)^(3/2)
+      const M = (1 + size) / 2
+      const q = size <= 1 ? 1 / size : size
+      fitMerger(q, along * spin, along * spin, fits, null)
+      t.within(`${name}: 2 Omega at the floor, a unit of M, against |omega_22| at the peak`, 2 * (M / (floor * SHADOW_RADII)) ** 1.5, Math.abs(fits.frequency[0]), 1e-9)
+      t.near(`${name}: the floor's share of the gap the shadows touch at`, floor / (1 + size), share, 5e-4)
+    }
+  })
+
   law(`Each mode of a merger starts its ringing at the phase SEOBNRv5HM's inspiral gives it against (2,2)'s, read between the points of the model's tables by the model's rule of attachment: at the ${CHECKS.checks.length} check points of its run, q 1 to 1100, every mode's phase holds the model's, and every mode leaves at most 0.022 of (2,2)'s strain at the peak`, t => {
     // merger_fits.ts, attachModel: 0.08 rad at most where a mode holds a tenth of its largest, 0.45 for (5,5),
     // whose phase 10 M before the peak against (2,2)'s at it turns fastest over the plane; through the kinks of

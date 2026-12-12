@@ -44,7 +44,7 @@ import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SW
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { starTable } from './tidal_debris'
-import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, stepPair } from './companion'
+import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
@@ -1231,10 +1231,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // world's light, Orbit Speed times
     const shadowShare = state.blackHoleSize / 100
     const pairTime = holeTime(world, shadowShare * shortSide) / 2
-    stepPair(
-      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
-      state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin
-    )
     // The pair circles in a plane of its own, the same in both modes: Orbit Tilt turns it from the plane
     // across the line of flight about a line of the screen, so that the side Tilt Toward points to (0 up,
     // 90 left) goes away from the camera. At no tilt the pair keeps its places, and at 180 it circles the
@@ -1246,20 +1242,29 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const ownAxis = state.spinAxis * DEGREE
     const secondTilt = state.companionSpinTilt * DEGREE
     const secondAxis = state.companionSpinAxis * DEGREE
-    const secondSpin = pair.companion > 0 ? state.companionOwnSpin : 0
+    const secondSpin = state.companionSize > 0 && pairTime > 0 ? state.companionOwnSpin : 0
     spins[0] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.sin(ownAxis)
     spins[1] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.cos(ownAxis)
     spins[2] = -state.blackHoleSpin * Math.cos(ownTilt)
     spins[3] = -secondSpin * Math.sin(secondTilt) * Math.sin(secondAxis)
     spins[4] = -secondSpin * Math.sin(secondTilt) * Math.cos(secondAxis)
     spins[5] = -secondSpin * Math.cos(secondTilt)
+    // The pair steps at its Orbit Floor, worked out from each spin along the orbit as precession has carried the
+    // two to the step's start (orbitFloor), the way the pair turns the way Orbit Speed runs
+    const floorSense = state.companionSpeed > 0 ? 1 : -1
+    stepPair(
+      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
+      state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin,
+      spinAlong(pair.carried, CARRIED.first, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2]),
+      spinAlong(pair.carried, CARRIED.second, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[3], spins[4], spins[5])
+    )
     // Precession: each spin turns at its own rate about the orbit's angular momentum and the other spin, the orbit
     // takes what they give, and the waves take it down along itself (precessPair). The plane and each spin are
     // carried from where the knobs lay them by a turn of their own, the plane's with no turn about its normal, so
     // the pair's angle is counted along its own directions as they are carried
     if (pair.companion > 0 && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)) {
       precessPair(
-        pair, state.companionSize, state.companionSpeed, pairTime, dt, state.companionClosest, state.companionPrecession,
+        pair, state.companionSize, state.companionSpeed, pairTime, dt, state.companionPrecession,
         pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2], spins[3], spins[4], spins[5]
       )
     }
@@ -2964,7 +2969,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const pairSense = pair.omega < 0 ? -1 : 1
         sceneClock[C.kepler] = state.companionSpeed * pairTime * lightTime * Math.sqrt((1 + size) / 2) * unit ** 1.5
         sceneClock[C.closing] = closing
-        sceneClock[C.floor] = (1 + size) * state.companionClosest * SHADOW_RADII * unit
+        sceneClock[C.floor] = pair.floor * unit
         sceneClock[C.gap] = pair.gap * SHADOW_RADII * unit
         sceneClock[C.top] = pair.top * lightTime * unit
         sceneClock[C.meet] = pair.meet * unit

@@ -95,7 +95,7 @@ export default function pair ({ law, waiting }, m) {
   // scene's defaults but for the mass, which is none there. Inspiral 1 is nature's
   const SIZE = 0.5
   const DISTANCE = 8
-  const CLOSEST = 0.6
+  const CLOSEST = 1
   const clock = LIGHT_SPEED * SHADOW_RADII / SHADOW_SHARE
   // Peters' law in these units: d(a^4) / dt = -(256 / 5) G^3 m1 m2 (m1 + m2) / c^5 = -6.4 size (1 + size); held below
   // light (E42), the gap closing no faster than w, at which the lighter hole, M / m1 of the gap's speed from its
@@ -103,7 +103,7 @@ export default function pair ({ law, waiting }, m) {
   // the horizons meet at, r_s + size r_s without spin
   const closing = 6.4 * SIZE * (1 + SIZE)
   const MEET = 1 + SIZE
-  const TOP = Math.sqrt(((1 + SIZE) / Math.max(1, SIZE)) ** 2 - (1 + SIZE) / 2 / Math.max((1 + SIZE) * CLOSEST * SHADOW_RADII, MEET))
+  const TOP = Math.sqrt(((1 + SIZE) / Math.max(1, SIZE)) ** 2 - (1 + SIZE) / 2 / Math.max(m.companion.orbitFloor(SIZE, CLOSEST, 0, 0), MEET))
   const span = (a0, a1) => (a0 ** 4 - a1 ** 4) / closing + (a0 - a1) / TOP
 
   // The pair after `seconds` of the scene in frames of `dt`; the step of no length before them sets the gap
@@ -136,11 +136,13 @@ export default function pair ({ law, waiting }, m) {
   law('No hole of a pair moves at or past light (E42, E50): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300 and at both ends of Orbit Speed, below light\'s; the frame the two holes\' places become their centre\'s is a cut, both at no speed (E57)', t => {
     // Two holes of Size 1 at their Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the
     // orbit's axis, precessing; Orbit Speed's ends read off its slider, whose time runs the pair against the world's
-    // light
+    // light. The floor is worked out from the spin along the orbit, -0.9 cos 100 degrees the way the pair turns
+    // (Spin Tilt 180 lays it along a pair turning at Orbit Speed above 0), which precession keeps for one spin
     const { min, max } = m.simulation_specs.SIMULATION_SETTING_SPECS.companionSpeed
     for (const [inspiral, speed] of [[1, min], [1, max], [300, min], [300, max]]) {
+      const along = (speed > 0 ? 1 : -1) * -0.9 * Math.cos(100 * Math.PI / 180)
       const { scene, input } = sceneOf(m, {
-        fieldEnabled: false, companionSize: 1, companionDistance: 5.7 / SHADOW_RADII, companionClosest: 5.7 / (2 * SHADOW_RADII),
+        fieldEnabled: false, companionSize: 1, companionDistance: 5.7 / SHADOW_RADII, companionClosest: 5.7 / m.companion.orbitFloor(1, 1, along, 0),
         companionInspiral: inspiral, companionSpeed: speed, companionPrecession: 1, blackHoleSpin: 0.9, spinTilt: 100
       })
       const frames = []
@@ -1122,7 +1124,7 @@ export default function pair ({ law, waiting }, m) {
     const pair = createPair()
     stepPair(pair, 1, 0, 1, 0, clock, 1 / 60, 0, CLOSEST, 0)
     t.is('how far the two have merged', pair.merged, 1)
-    precessPair(pair, 1, 1, clock, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
+    precessPair(pair, 1, 1, clock, 1 / 60, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
     t.is('the carried turns of the plane and the spins after a step past the merger, against none', Array.from(pair.carried).join(' '), '1 0 0 0 1 0 0 0 1 0 0 0')
   })
 

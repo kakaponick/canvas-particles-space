@@ -6,7 +6,7 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 
 | What | Keys |
 |---|---|
-| Size (its mass), gap, the waves' own closing, the pair's clock, the closest pace | `companionSize`, `companionDistance`, `companionInspiral`, `companionSpeed`, `companionClosest` |
+| Size (its mass), gap, the waves' own closing, the pair's clock, the gap the chirp stops at (1 nature's, where it meets the ringing) | `companionSize`, `companionDistance`, `companionInspiral`, `companionSpeed`, `companionClosest` |
 | The spiral wave | `companionWaves` |
 | Where it starts on the orbit; the orbit's plane; a lone hole's ringing plane | `companionPhase`, `companionTilt`, `companionNode`, `loneTilt`, `loneNode` |
 | The seconds since the merger | `merger` |

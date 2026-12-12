@@ -53,6 +53,11 @@
 // move. Its repair is the change's own, or the law is entered as waiting for the package that holds it.
 //
 // Writing one:
+// - A number read off a module before its law is written (a knob's end, a share to quote) comes from the module
+//   bundled as the laws bundle it, with the esbuild Vite carries: `node_modules/.pnpm/esbuild@*/node_modules/
+//   esbuild/bin/esbuild src/lib/<module>.ts --bundle --format=esm --outfile=<a folder outside the repository>/m.mjs`,
+//   then imported by a script there. Node's own type stripping stops at the modules' imports, which name no
+//   extension.
 // - The main thread's arithmetic is called in doubles (a Float64Array handed where the scene hands the
 //   staging's floats, as placeNewborn in laws/birth.mjs): the card's floats are read only for what the card
 //   itself is handed, where a record's 32-bit place is a frame's time for a body near rest.

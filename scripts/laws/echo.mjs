@@ -448,7 +448,7 @@ export default function echo ({ law, waiting }, m) {
     const states = []
     for (let frame = 0; frame <= frames; frame++) {
       stepPair(pair, size, distance, speed, 0, perSecond, dt, (frame + 1) * dt, closest, inspiral, 0, 0, Math.hypot(...spin1), Math.hypot(...spin2))
-      if (share > 0) precessPair(pair, size, speed, perSecond, dt, closest, share, 0, 0, 1, ...spin1, ...spin2)
+      if (share > 0) precessPair(pair, size, speed, perSecond, dt, share, 0, 0, 1, ...spin1, ...spin2)
       carry(pair.carried, CARRIED.plane, 1, 0, 0, plane, 0)
       carry(pair.carried, CARRIED.plane, 0, 1, 0, plane, 3)
       carry(pair.carried, CARRIED.plane, 0, 0, 1, plane, 6)
@@ -462,7 +462,7 @@ export default function echo ({ law, waiting }, m) {
         const closing = pair.closing / perSecond
         clock[C.kepler] = speed * Math.sqrt((1 + size) / 2)
         clock[C.closing] = closing
-        clock[C.floor] = (1 + size) * closest * SHADOW_RADII
+        clock[C.floor] = pair.floor
         clock[C.top] = pair.top / perSecond
         clock[C.meet] = pair.meet
         clock[C.merger] = closing > 0 ? closingSpan(gap, pair.meet, closing, clock[C.top]) : Infinity
@@ -485,11 +485,13 @@ export default function echo ({ law, waiting }, m) {
     }
     return states
   }
+  // The Orbit Floor that holds two equal holes, their spins none along the orbit, 5.7 r_s apart (orbitFloor)
+  const CLOSEST_PAIR = 5.7 / m.companion.orbitFloor(1, 1, 0, 0)
   const CLOCK_PAIRS = [
-    ['the closest equal pair at its Orbit Floor, Inspiral 1, the main hole of Spin 0.9 at 100 degrees to the orbit\'s axis', { size: 1, distance: 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], frames: 150 }],
+    ['the closest equal pair at its Orbit Floor, Inspiral 1, the main hole of Spin 0.9 at 100 degrees to the orbit\'s axis', { size: 1, distance: 5.7 / SHADOW_RADII, closest: CLOSEST_PAIR, inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], frames: 150 }],
     ['Size 0.7 at Distance 8 above its floor, Inspiral 300, both holes spinning off the axis', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 1, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], frames: 120 }],
     ['the same pair at Inspiral 0 and Precession 40', { size: 0.7, distance: 8, closest: 1.1, inspiral: 0, share: 40, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], frames: 120 }],
-    ['the closest equal pair at Inspiral 1 without spin, through its merger', { size: 1, distance: 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 0, spin1: [0, 0, 0], spin2: [0, 0, 0], frames: 240 }]
+    ['the closest equal pair at Inspiral 1 without spin, through its merger', { size: 1, distance: 5.7 / SHADOW_RADII, closest: CLOSEST_PAIR, inspiral: 1, share: 0, spin1: [0, 0, 0], spin2: [0, 0, 0], frames: 240 }]
   ]
 
   // The first of CLOCK_PAIRS as light meets it: its holes as the scene's first step lays them and its clock

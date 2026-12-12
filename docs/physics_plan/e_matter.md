@@ -19,25 +19,6 @@ Sources: step 2.9, 2.10.
 - **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum holds
   within 0.1% over 3 000 steps.
 
-### E8. The pair's chirp meets the ringing: the rest
-
-Sources: bodies 2.10.
-
-- **Now.** The chirp is held at Orbit Floor, a share of the gap at which the shadows touch (0.6 by default),
-  and the ringing starts at SEOBNRv5HM's (2,2) frequency at its peak, so the jump between the two is how far
-  2 Omega at the floor stands from |omega_22| at the peak: 0.99 for equal holes without spin at the default,
-  but 1.22 for equal holes of spin 0.8 along the orbit, 0.86 against it, 0.89 at q = 4, 0.81 at q = 10 and
-  0.75 at q = 100. Inspiral 0, the waves at 4.3 times their strain and a lone hole's ringing at 0.28 of its
-  pitch for 5.1 times its length stay by Q1.
-- **Law.** The chirp runs on into the ringing with no jump: the pair stops speeding up where its (2,2)
-  frequency, 2 Omega, is the model's at the peak (`fitMerger`'s `frequency` of (2,2), per M of the pair).
-- **Target.** Orbit Floor is a multiple of the gap a = M (2 / |omega_22|)^(2/3), 1 the real thing: 0.604 of
-  the touching gap for equal holes without spin, 0.527 and 0.662 for spins of 0.8 along and against the
-  orbit, 0.651 at q = 4, 0.690 at q = 10 and 0.728 at q = 100. The floor is worked out once the pair's masses
-  and spins are known each frame (the fits are a few hundred operations); its default 1.
-- **Done when.** A law: at Orbit Floor 1 the pair's 2 Omega at the floor is |omega_22| at the peak within
-  1e-9 for the six pairs above.
-
 ### E9. Expansion's redshift follows from Expansion
 
 Sources: step 2.14.

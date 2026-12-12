@@ -14,7 +14,7 @@
 // strongest as the two become one, and from then on it is the ringing of the hole they leave: a spinning
 // one, which rings higher and longer than a hole without spin, as SEOBNRv5HM's merger-ringdown rings, its
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
-import { finalMass } from './merger_fits'
+import { finalMass, peakFrequency } from './merger_fits'
 import {
   type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
 } from './remnant_fit'
@@ -129,6 +129,8 @@ export interface Pair {
   // The gap at which the two horizons meet and the two are one, in Schwarzschild radii of the main hole
   // (horizonGap)
   meet: number
+  // The Orbit Floor the last step held the turn at, in Schwarzschild radii of the main hole (orbitFloor)
+  floor: number
   // Each hole's own velocity in the pair's plane at the step's end, by the pair's clock, in radii of the main
   // hole a second: the turn and the closing, none once the two are one
   mainVX: number
@@ -141,7 +143,7 @@ export function createPair (): Pair {
   return {
     phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
-    carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0, top: Infinity, meet: 2,
+    carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0, top: Infinity, meet: 2, floor: 0,
     mainVX: 0, mainVY: 0, companionVX: 0, companionVY: 0
   }
 }
@@ -162,6 +164,54 @@ export function createPair (): Pair {
 // law of nature holds the gap at all. What nature's would cost: at Inspiral 1 the late inspiral and plunge of an
 // effective-one-body model (SEOBNRv5's dynamics, which the merger's tables already run offline) laid as a table a
 // pair, read by the clock and the card as the gap is now worked out; above Inspiral 1 nature has none.
+
+// The chirp's law (E8). The pair stops speeding up where its wave's frequency, 2 Omega, is the one (2,2) starts its
+// ringing at, SEOBNRv5HM's |omega_22| at the peak (peakFrequency, merger_fits.ts), so the chirp runs on into the
+// ringing with no jump: by Kepler's law, Omega^2 a^3 = M, at the gap a = M (2 / |omega_22|)^(2/3) in the pair's whole
+// mass M, the Orbit Floor, times the knob, 1 the real thing: 0.604 of the gap the shadows touch at for two equal holes
+// without spin, 0.527 and 0.662 for spins of 0.8 along the orbit and against it, 0.651 at q = 4, 0.690 at q = 10 and
+// 0.728 at q = 100. The fit reads the masses and each hole's spin along the orbit's angular momentum, through the
+// spin the model calls chi, (m1^2 chi1 + m2^2 chi2) / (m1^2 + m2^2): the pair's spin along the orbit over m1^2 + m2^2.
+//
+// A simplification, with its three facts, taken on 12.12.2026 under the operator's standing word (09.12.2026): a step
+// holds the floor at the spins as they stand at its start (scene.ts lays it before the step, from the spins precession
+// carried to there). What it leaves out is the floor's move within a step, where precession moves the pair's spin
+// along the orbit: the precession the scene follows (precessPair) keeps it for two equal holes, for one hole that spins
+// alone and for spins along the orbit, so there the floor stands still for the pair's whole life and nothing is left
+// out (the floor stands within 4e-12 of itself, and a merger's moment and phase at 60 and 240 frames a second within
+// 1e-13); between unequal holes that both spin off the orbit's axis the pair's spin along it, S . m, moves at
+// -(Omega_1 - Omega_2) . (S1 x S2) / L, and a step holds the floor up to that move over a frame off, so the turn
+// below the floor hangs on the frame rate. Where it stops holding: Size other than 1, both spins off the orbit's
+// axis, Precession above 0, the gap at the floor or inside it, where the floor paces the turn (above it the floor
+// moves only the top speed, closingTop): Size 0.5, Spin 0.9 at 50 degrees and the second's 0.7 at 120 closing at
+// Inspiral 1 from 1.3 floors, the floor moves 0.66% to the merger and the phase the two meet at stands 3.7e-4 rad
+// apart at 60 and 240 frames a second, the moment 2.9e-7 s; at Precession 40 1.9%, 1.2e-3 rad and 1.0e-6 s. What
+// nature's would cost: the floor carried inside the
+// precession's Runge and Kutta pieces and the closing integrated against it (closedPhase, closingSpan, the pair's
+// clock), no closed form left for the phase below the floor.
+
+// The last floor worked out and what it was worked out from (size, closest, along1, along2, then the floor), so a
+// frame whose pair has not changed works out nothing
+const floorMemo = new Float64Array(5).fill(NaN)
+
+/**
+ * The Orbit Floor, the gap the pair turns no faster inside, in Schwarzschild radii of the main hole: `closest` times
+ * the gap at which its 2 Omega is |omega_22| at the peak (the chirp's law above), for a second hole of `size` main
+ * holes' mass and each hole's spin (a / M) along the orbit's angular momentum, the main hole's `along1` and the
+ * second's `along2`. Allocates nothing.
+ */
+export function orbitFloor (size: number, closest: number, along1: number, along2: number) {
+  if (size === floorMemo[0] && closest === floorMemo[1] && along1 === floorMemo[2] && along2 === floorMemo[3]) return floorMemo[4]
+  const mainHeavier = size <= 1
+  const ratio = mainHeavier ? 1 / size : size
+  const peak = peakFrequency(ratio, mainHeavier ? along1 : along2, mainHeavier ? along2 : along1)
+  floorMemo[0] = size
+  floorMemo[1] = closest
+  floorMemo[2] = along1
+  floorMemo[3] = along2
+  floorMemo[4] = closest * (1 + size) / 2 * Math.cbrt(4 / (peak * peak))
+  return floorMemo[4]
+}
 
 /**
  * The gap two holes are one at, where their horizons meet: the sum of their horizons' radii, the main hole's of
@@ -287,18 +337,19 @@ export function closedPhase (kepler: number, span: number, closing: number, floo
  * between the centres (the Distance knob), both in main hole radii; `speed` is the rate of the pair's time
  * (Orbit Speed, 1 the real thing); `perSecond` is the main hole's r_s / c, before it grew, that pass in a
  * second of the world's light (holeTime in units.ts, halved), 0 with no hole; `time` is the scene's clock.
- * The pair never turns faster than it would `closest` of the way in from touching, so the last moment
- * before the merger does not spin without bound; `inspiral` is how many times faster than nature the
+ * The pair never turns faster than it would at `closest` times the gap where its 2 Omega is the ringing's
+ * frequency at the peak (orbitFloor), so the chirp runs on into the ringing; `inspiral` is how many times faster than nature the
  * pair's waves close the gap (0: the gap is `distance`). The gap as it now stands is `pair.gap`, which
  * whatever places the pair reads. `phase` is the angle the second hole starts at (Orbit Phase, radians), and
  * `merger` the Merger Clock: above 0 the two are one, that many seconds after they met; 0 leaves the merger
  * to the pair. The seconds since it, whichever clock gives them, are `pair.since`. The spin the two leave is
  * mergeSpins', and their mass, and so the main hole's growth, leaveMass', once the holes' own spins are known.
- * `spin1` and `spin2` are the holes' own spins, a / M, whose horizons say where the two are one (horizonGap).
+ * `spin1` and `spin2` are the holes' own spins, a / M, whose horizons say where the two are one (horizonGap),
+ * and `along1` and `along2` each one's along the orbit's angular momentum, which the floor is worked out from.
  */
 export function stepPair (
   pair: Pair, size: number, distance: number, speed: number, waves: number, perSecond: number, dt: number, time: number,
-  closest: number, inspiral: number, phase = 0, merger = 0, spin1 = 0, spin2 = 0
+  closest: number, inspiral: number, phase = 0, merger = 0, spin1 = 0, spin2 = 0, along1 = 0, along2 = 0
 ) {
   if (size <= 0 || perSecond <= 0) {
     pair.gap = distance
@@ -336,10 +387,11 @@ export function stepPair (
   // the speed of light; its sign is the way the pair turns
   const clock = speed * perSecond
   // Kepler's third law for the two masses, in Schwarzschild radii of the main hole and the speed of light:
-  // omega = kepler / a^1.5, the orbit a held at Orbit Floor times touching
+  // omega = kepler / a^1.5, the orbit a held at the Orbit Floor
   const touching = 1 + size
   const kepler = clock * Math.sqrt((1 + size) / 2)
-  const floor = touching * closest * SHADOW_RADII
+  const floor = orbitFloor(size, closest, along1, along2)
+  pair.floor = floor
   // Where the horizons meet and the two are one, and the top speed the gap closes at, which keeps either hole
   // below light (closingTop): light runs |clock| r_s a second
   const meet = horizonGap(size, spin1, spin2)
@@ -840,6 +892,19 @@ export function carry (turn: ArrayLike<number>, at: number, x: number, y: number
   out[offset + 2] = z + 2 * (qx * cy - qy * cx)
 }
 
+const alongScratch = new Float64Array(6)
+
+/**
+ * A hole's spin (a / M) along the orbit's angular momentum as precession has carried both by `turn` (CARRIED): the
+ * spin `x`, `y`, `z` as the knobs lay it by its quaternion at `at`, the plane's normal as Orbit Tilt lays it by the
+ * plane's, and `sense` the way the pair turns, 1 or -1. Allocates nothing.
+ */
+export function spinAlong (turn: ArrayLike<number>, at: number, sense: number, normalX: number, normalY: number, normalZ: number, x: number, y: number, z: number) {
+  carry(turn, CARRIED.plane, normalX, normalY, normalZ, alongScratch, 0)
+  carry(turn, at, x, y, z, alongScratch, 3)
+  return sense * (alongScratch[0] * alongScratch[3] + alongScratch[1] * alongScratch[4] + alongScratch[2] * alongScratch[5])
+}
+
 // The vectors a turn carries and how fast each turns, scratch: m, S1, S2, then Omega_1, Omega_2 and the plane's turn
 const held = new Float64Array(18)
 const HM = 0
@@ -1047,14 +1112,14 @@ const stepLaw = new Float64Array(PRECESSION.length)
 
 /**
  * Carries the pair's plane and the holes' spins on by precession over a step (precessionTurn's law), from the plane
- * and spins as the knobs lay them: `normal` the way the plane faces as Orbit Tilt sets it, `main` and `second` the
+ * and spins as the knobs lay them, at the Orbit Floor stepPair held the step at: `normal` the way the plane faces as Orbit Tilt sets it, `main` and `second` the
  * holes' spins (a/M) along the scene's x, y and z, the other numbers stepPair's, `share` the Precession knob, times
  * nature's rate. The gap goes as stepPair closed it over the step (`stepFrom` and `closing`), so the turn after a
  * second is the same at any frame rate. Once the two are one (the gap's fourth power spent) there is no orbit left to
  * turn, and what turned stands where the merger left it.
  */
 export function precessPair (
-  pair: Pair, size: number, speed: number, perSecond: number, dt: number, closest: number, share: number,
+  pair: Pair, size: number, speed: number, perSecond: number, dt: number, share: number,
   normalX: number, normalY: number, normalZ: number, mainX: number, mainY: number, mainZ: number,
   secondX: number, secondY: number, secondZ: number
 ) {
@@ -1075,7 +1140,7 @@ export function precessPair (
   stepLaw[P.top] = pair.top
   stepLaw[P.meet] = pair.meet
   stepLaw[P.gap] = from
-  stepLaw[P.floor] = (1 + size) * closest * SHADOW_RADII
+  stepLaw[P.floor] = pair.floor
   stepLaw[P.normal] = normalX
   stepLaw[P.normal + 1] = normalY
   stepLaw[P.normal + 2] = normalZ

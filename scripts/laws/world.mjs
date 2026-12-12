@@ -209,7 +209,7 @@ export default function world ({ law }, m) {
       stepPair(pair, 0.5, distance, 1, 0, 40, 0, 0, 0.6, inspiral)
       for (let step = 0; step < steps; step++) {
         stepPair(pair, 0.5, distance, 1, 0, 40, 1 / steps, (step + 1) / steps, 0.6, inspiral)
-        precessPair(pair, 0.5, 1, 40, 1 / steps, 0.6, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
+        precessPair(pair, 0.5, 1, 40, 1 / steps, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
       }
       // The way the plane faces and its own first direction, carried, and each spin by its own turn
       const shown = (turn, v) => {
@@ -254,7 +254,7 @@ export default function world ({ law }, m) {
     const kepler = perSecond * Math.sqrt((1 + size) / 2)
     const closing = 6.4 * inspiral * size * (1 + size) * perSecond
     const from = distance * SHADOW_RADII
-    const floor = (1 + size) * closest * SHADOW_RADII
+    const floor = m.companion.orbitFloor(size, closest, 0, 0)
     const meet = m.companion.horizonGap(size, Math.hypot(...spin1), Math.hypot(...spin2))
     const top = m.companion.closingTop(kepler, perSecond, size, floor, meet)
     const since = a => (from ** 4 - a ** 4) / closing + (from - a) / top
@@ -350,10 +350,9 @@ export default function world ({ law }, m) {
     const out = new Float64Array(3)
     const states = []
     const lean = size * Math.sqrt(2 / (1 + size))
-    const floor = (1 + size) * closest * SHADOW_RADII
     for (let frame = 0; frame < frames; frame++) {
       stepPair(pair, size, distance, 1, 0, perSecond, 1 / REFERENCE_FPS, (frame + 1) / REFERENCE_FPS, closest, inspiral, 0, 0, Math.hypot(...spin1), Math.hypot(...spin2))
-      precessPair(pair, size, 1, perSecond, 1 / REFERENCE_FPS, closest, share, 0, 0, 1, ...spin1, ...spin2)
+      precessPair(pair, size, 1, perSecond, 1 / REFERENCE_FPS, share, 0, 0, 1, ...spin1, ...spin2)
       const shown = (turn, v) => {
         carry(pair.carried, turn, v[0], v[1], v[2], out, 0)
         return Array.from(out)
@@ -363,7 +362,7 @@ export default function world ({ law }, m) {
       const f = shown(CARRIED.plane, [0, 1, 0])
       const S1 = shown(CARRIED.first, spin1)
       const S2 = shown(CARRIED.second, spin2.map(c => size * size * c))
-      const L = lean * Math.sqrt(Math.max(pair.gap * SHADOW_RADII, floor))
+      const L = lean * Math.sqrt(Math.max(pair.gap * SHADOW_RADII, pair.floor))
       const J = [0, 1, 2].map(c => L * m3[c] + S1[c] + S2[c])
       const n = Math.hypot(...J)
       states.push({ J: J.map(c => c / n), line: e.map((c, k) => Math.cos(pair.phase) * c + Math.sin(pair.phase) * f[k]), m: m3, S1, S2, since: pair.since })
@@ -376,8 +375,10 @@ export default function world ({ law }, m) {
   // Inspiral 300 with both holes spinning off the axis, at Precession 1 and 40; and Size 0.5 from Distance 17 at
   // Inspiral 300, both holes spinning off the axis, over a minute it does not merge in, where the second spin turns
   // 1.8 times as fast as the main one, at Precession 1 and 40
+  // The Orbit Floor that holds two equal holes, their spins none along the orbit, 5.7 r_s apart (orbitFloor)
+  const CLOSEST_PAIR = 5.7 / m.companion.orbitFloor(1, 1, 0, 0)
   const PRECESSING = [
-    ['the closest equal pair from half again its Orbit Floor at Inspiral 1, Spin 0.9 100 degrees off the axis', { size: 1, distance: 1.5 * 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], perSecond: 39, frames: 3600, fine: 8 }],
+    ['the closest equal pair from half again its Orbit Floor at Inspiral 1, Spin 0.9 100 degrees off the axis', { size: 1, distance: 1.5 * 5.7 / SHADOW_RADII, closest: CLOSEST_PAIR, inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], perSecond: 39, frames: 3600, fine: 8 }],
     ['Size 0.7 from Distance 8 at Inspiral 300, both holes spinning off the axis', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 1, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], perSecond: 39, frames: 600, fine: 256 }],
     ['that pair at Precession 40', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 40, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], perSecond: 39, frames: 600, fine: 256 }],
     ['Size 0.5 from Distance 17 at Inspiral 300 over a minute, both holes spinning off the axis', { size: 0.5, distance: 17, closest: 1.1, inspiral: 300, share: 1, spin1: [0.6, 0.2, 0.5], spin2: [-0.3, 0.8, -0.2], perSecond: 39, frames: 3600, fine: 16 }],

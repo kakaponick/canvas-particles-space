@@ -76,8 +76,10 @@ export const NO_LENS: LensMeasure = { camera: 0, shadow: 0, einstein: 0, secondC
 export interface PairMeasure {
   // The second hole's radius, in the main hole's radii before it grew: 0 while there is none
   size: number
-  // The gap between the two centres in those radii, as the pair's waves have closed it
+  // The gap between the two centres in those radii, as the pair's waves have closed it, and the Orbit Floor the
+  // pair turns no faster inside, where its 2 Omega is the ringing's frequency at the peak at Orbit Floor 1
   gap: number
+  floor: number
   // The second hole's angle from the main one in the pair's plane, radians (once the two are one, the angle they
   // met at), and its rate, radians a second
   phase: number
@@ -469,7 +471,7 @@ export function measureScene (
     world,
     lens: { ...lens },
     // A hole alone keeps the spin the last pair would have left, which is no spin of anything
-    pair: { size: pair.companion, gap: pair.gap, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
+    pair: { size: pair.companion, gap: pair.gap, floor: pair.floor / SHADOW_RADII, phase: pair.phase, omega: pair.omega, since: pair.since, merged: pair.merged, growth: pair.growth, spin: pair.companion > 0 ? pair.spin : 0 },
     stars: measureStars(orbiters, step),
     field: measureField(step, world, steps, records, from, to)
   }

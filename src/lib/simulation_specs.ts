@@ -766,11 +766,12 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0° and 180°, its own range: the plane facing the camera and turned over
     companionTilt: spoken(spec('Orbit Tilt', 0, 180, 1, deg(0), '0° = faces the camera · 90° = edge-on', { gate: ['companionSize'] }), 'Pair Orbit Tilt'),
     companionNode: spoken(spec('Tilt Toward', -180, 180, 1, deg(0), 'Edge tipped away; 0° = top · 90° = left', { gate: ['companionSize', 'companionTilt'] }), 'Pair Orbit Tilt Toward'),
-    // Ends: 0.2, where the picture stops: the two are one where their horizons meet (E42), which lies outside a
-    // floor below 0.2046 of touching for every pair (both holes at Spin 0.998: 0.5316 r_s each over 2.598); 550,
-    // where the picture stops: past Distance's top (1 100 radii) over a touching pair's gap (2) every turn runs at
-    // one rate
-    companionClosest: curved(spoken(spec('Orbit Floor', 0.2, 550, 0.05, times(2), 'Pair turns no faster inside, × touching', { gate: ['companionSize'] }), 'Pair Orbit Floor'), 4),
+    // A multiple of the gap where the pair's 2 Omega is the ringing's |omega_22| at the peak (orbitFloor, E8). Ends:
+    // 0.2, where the picture stops: the two are one where their horizons meet (E42), which lies outside the floor
+    // below 0.239 for every pair (Size 1 100, both holes at Spin 0.998 against the orbit); 2310.2, where the picture
+    // stops: past it the floor lies beyond Distance's top (1 100 radii) for every pair (Size 0.01, both holes at
+    // Spin 0.998 along the orbit, the floor nearest: 2310.16), so every turn runs at one rate
+    companionClosest: curved(spoken(spec('Orbit Floor', 0.2, 2310.2, 0.05, times(2), 'Gap the chirp stops at; 1 = real', { real: 1, gate: ['companionSize'] }), 'Pair Orbit Floor'), 4),
     // Ends: 0, none: the merged hole keeps the two holes' own spins alone; 29.7, where the picture stops: past
     // it even the lightest pair (a second hole of Size 0.01, whose orbit leaves 0.0336) is spun to Thorne's
     // 0.998, where every spin is held
