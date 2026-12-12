@@ -67,15 +67,15 @@ Packages that edit one file take turns; the rest run side by side.
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
 | F20 | The orbiting stars and the flows drawn as strokes take the shift | | `orbiters.ts`, `line_shaders.ts` |
-| F22 | What the composite draws adds in light | | `composite_shader.ts`, `composite_bodies.ts`, `composite_sky.ts` |
 | F24 | A line that sweeps round a hole's ring is drawn along its arc | | `line_shaders.ts`, `flows.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
 | F30 | A spinning pair's echo costs the composite what a turning pair's did | | `blast_echo_moving.ts`, `pair_clock.ts` |
-| F32 | What the composite draws with no shift of its own comes in bluer by the camera's climb | F22 | `composite_sky.ts`, `composite_show.ts`, `composite_bodies.ts` |
+| F32 | What the composite draws with no shift of its own comes in bluer by the camera's climb | | `composite_sky.ts`, `composite_show.ts`, `composite_bodies.ts` |
 | F33 | Round a spinning hole the lens's camera stands at rest, as the scene's does | | `kerr_trace.ts`, `composite_lens.ts`, `disc_kerr.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | E36 | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
+| F35 | The bloom spreads light, and the grade's exposure multiplies it | | `finish_shaders.ts`, `particle_renderer.ts`, `grade.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

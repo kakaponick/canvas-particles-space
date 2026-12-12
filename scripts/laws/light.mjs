@@ -12,8 +12,10 @@
 // (stand_in.mjs): the light a frame's stroke is given and the share of the trails a frame's fade takes, as
 // the renderer sends them (u_energy, u_fade), at frame rates from 30 to 240 a second. The light on the card,
 // stamped, faded and read back, is `node scripts/light.mjs`.
+// What the composite draws adds in light (docs/scene/light.md): its whole main, cut out of the pass's text and
+// run for one pixel, gives the screen's numbers of a ring over the particles' light, of each alone, and of both.
 import { cutFunction } from '../mirrors/cut.mjs'
-import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
+import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 import { sceneOf } from './stand_in.mjs'
 
 // Radii of a disc in device pixels: the least the stamp draws (a particle under a pixel wide), one of the
@@ -246,6 +248,48 @@ export default function light ({ law }, m) {
       const { seen, shares } = followed({ trailIntensity: 0, lightEnergy: 2 }, 60 / perSecond, perSecond)
       t.is(`at ${perSecond} a second, fades drawn`, shares.length, 0)
       t.within(`at ${perSecond} a second, the light a second lays`, seen[perSecond - 1], 2 * 60, 1e-12)
+    }
+  })
+
+  // The composite's main for the pixel at u_fragCoord, its gl_FragCoord, which hands back the screen's numbers
+  // in fragColor. The functions of effects a run leaves off are never read (glsl_run.mjs)
+  const composite = 'uniform vec4 u_fragCoord;\nvec4 fragColor;\n' + cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'main').text
+    .replaceAll('gl_FragCoord', 'u_fragCoord').replaceAll('gl_FragColor', 'fragColor')
+  const pass = { exact: readGlsl(composite), card: readGlsl(composite, CARD) }
+  // A still hole straight ahead of the camera, 3D off, the lens off, its ring of 40 device pixels at the line's
+  // defaults lit by its Base Light alone; every other effect 0, the camera's exposure 1 and the knee above all
+  // the light drawn. Width and height of the picture, the focal length, the shadow's radius, device pixels
+  const [W, H, F, R] = [640, 360, 320, 40]
+  const ringLine = { floor: 1.5, offset: 0.6, reach: 1.6, soft: 0.7, width: 0.04 }
+  const still = {
+    u_resolution: [W, H], u_pixelRatio: 1, u_cameraZoom: 1, u_zoomCenter: [W / 2, H / 2], u_layerZoom: [W / 2, H / 2, 1, 0],
+    u_trailScale: 1, u_background: [0, 0, 0], u_exposure: 1, u_knee: [1000, 1, -1],
+    u_skyLens: [W / 2, H / 2, F, F], u_turnRight: [1, 0, 0], u_turnDown: [0, 1, 0], u_turnAhead: [0, 0, 1],
+    u_hole: [W / 2, H / 2], u_holeAhead: [0, 0, 1], u_holeRight: [1, 0, 0], u_holeDown: [0, 1, 0], u_horizon: R,
+    u_ringWidth: ringLine.width, u_ringColor: [1, 0.8, 0.6], u_ringLine: [ringLine.floor, ringLine.offset, ringLine.reach, ringLine.soft],
+    u_ringBase: 1, u_beam: 4, u_ringEnergy: table(1, 1, [0])
+  }
+  const { SCREEN_GAMMA } = m.shift_light
+  const light = screen => screen.map(number => number ** SCREEN_GAMMA)
+
+  law('What the composite draws adds in light: a ring\'s pixel over the particles\' light shows the sum of the two lights, and each alone shows as its look gives it', t => {
+    // The pixel on the middle of the ring's line, to the hole's right
+    const middle = R + ringLine.offset * (ringLine.floor + ringLine.width * R)
+    const at = [W / 2 + middle, H / 2, 0, 1]
+    const color = [1, 0.8, 0.6]
+    for (const [name, run] of Object.entries(pass)) {
+      const shot = (sky, ring) => run({}, 'main();', ['fragColor.r', 'fragColor.g', 'fragColor.b'], { ...still, u_fragCoord: at, u_image: table(1, 1, sky, { channels: 3 }), u_ring: ring })
+      for (const [sky, ring] of [[[0.25, 0.1, 0.04], 0.5], [[0.02, 0.05, 0.3], 0.9], [[1.5, 1.2, 0.8], 0.2]]) {
+        const alone = { sky: shot(sky, 0), ring: shot([0, 0, 0], ring) }
+        const both = light(shot(sky, ring))
+        const sum = [0, 1, 2].map(i => light(alone.sky)[i] + light(alone.ring)[i])
+        const where = `${name}: a ring of ${ring} over a light of ${sky.join(', ')}`
+        for (const [i, channel] of ['r', 'g', 'b'].entries()) {
+          t.within(`${where}, the light of ${channel} over the sum of the two alone`, both[i], sum[i], 1e-5)
+          t.within(`${where}, the particles' light alone in ${channel}, the screen's numbers made light`, light(alone.sky)[i], sky[i], 1e-5)
+          t.within(`${where}, the ring alone in ${channel}, the screen's numbers its colour and Ring Light give the line's middle`, alone.ring[i], ring * color[i], 1e-5)
+        }
+      }
     }
   })
 }

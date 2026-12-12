@@ -164,7 +164,7 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
   // radius its rim is seen at, each pixel the light of the place of the surface whose ray reaches the camera
   // there (neutronSeen, as the star's own gravity bends it), as hot as its field makes it, turning about the
-  // star's spin's axis (neutronLight), made the screen's numbers
+  // star's spin's axis (neutronLight), over the light behind it
   vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
     float d = length(fromHole) / u_neutron_radius;
     if (d >= 1.0) return color;
@@ -180,8 +180,8 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
       at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
       lean = d / max(place.x, 0.000001);
     }
-    vec3 body = pow(neutronLight(at, n.z, lean), vec3(1.0 / 2.2));
-    return mix(color, body * u_neutron_light, smoothstep(1.0, 1.0 - edge, d));
+    // Neutron Star's brightness is a share of the screen's numbers, its light that share to the gamma
+    return mix(color, neutronLight(at, n.z, lean) * pow(u_neutron_light, SCREEN_GAMMA), smoothstep(1.0, 1.0 - edge, d));
   }
 #endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
@@ -192,8 +192,7 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
 export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of
   // its surface wrapped in its map, seen from far enough that its face is a disc, lit by its sun as a matte
   // surface is, its night keeping a share of the light and its air tinting the rim where the light crosses
-  // most of it. The light is worked out on the map's colours made linear, as the eye adds light, and turned
-  // back. The map is read in uniform control flow, every pixel alike, at the place of the ball nearest the
+  // most of it. The light is worked out on the map's colours made light, as the eye adds light. The map is read in uniform control flow, every pixel alike, at the place of the ball nearest the
   // pixel (its rim for a pixel beyond it), so the GPU's level of detail holds along the limb (GLSL ES 1.00
   // under WebGL2 has no textureGrad nor derivatives to give it otherwise). It covers whatever is behind it, never lets it through: its light only dims it
   vec3 planetBody (vec3 color, vec2 fromHole, float px) {
@@ -212,17 +211,18 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
     float nearCut = smoothstep(0.3, 0.42, abs(off));
     vec3 farRead = texture2D(u_planetMap, vec2(u_planetSun_facing + off, v)).rgb;
     vec3 nearRead = texture2D(u_planetMap, vec2(u_planetSun_facing + fract(u - u_planetSun_facing), v)).rgb;
-    vec3 ground = pow(mix(farRead, nearRead, nearCut), vec3(2.2));
+    vec3 ground = screenLight(mix(farRead, nearRead, nearCut));
     float sun = dot(n, u_planetSun_sun);
     vec3 light = ground * (u_planet_night + (1.0 - u_planet_night) * max(sun, 0.0));
     if (u_planet_air > 0.0) {
       // The power is a constant for the frame's time: as a uniform it cost the composite pass of a scene with
       // no planet (docs/composite_cost.md, "Constants that stay constants")
       float slant = pow(1.0 - n.z, 2.5);
-      light = mix(light, pow(u_planetHaze, vec3(2.2)) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
+      light = mix(light, screenLight(u_planetHaze) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
     }
     float edge = px / u_planet_radius;
-    return mix(color, pow(light, vec3(1.0 / 2.2)) * u_planet_light, 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
+    // Planet's brightness is a share of the screen's numbers, its light that share to the gamma
+    return mix(color, light * pow(u_planet_light, SCREEN_GAMMA), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }`
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
@@ -327,6 +327,8 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     vec3 light = vec3(0.0);
     float through = 1.0;
     float x0 = sqrt(2.0 * u_discOrbit_last);
+    // The disc's share dims the screen's numbers it draws, so its light by the share to the gamma
+    float shared = pow(u_disc_share, SCREEN_GAMMA);
     for (int i = 0; i < DISC_CROSSINGS; i++) {
       // The map is read by every pixel, where the ray is no longer there too, and what it holds counts only
       // where it is and inside the map
@@ -337,18 +339,17 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
         float r = radii[i];
         // The doublings of g there
         float shift = discSeen(r, momentum[i], climb[i], x0);
-        // The map holds the screen's numbers, which the composite adds the disc in
+        // The map holds the screen's numbers, made light here
         if (u_discLook_heat > 0.0) {
           // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the
           // fourth power of its heat and g^Beaming, seen at its heat times g (heatColor): at the hottest ring,
-          // unshifted, as bright to the eye as the flows' own light there. Worked out in light, then made the
-          // screen's numbers
+          // unshifted, as bright to the eye as the flows' own light there
           float heat = u_discLook_heat * discHeat(0.5 * r, SHADOW_RADII, u_discOrbit_last, u_discOrbit_peak);
           vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
-          float flows = dot(pow(matter.rgb, vec3(SCREEN_GAMMA)), LUMA);
-          light += through * pow(hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam)), vec3(1.0 / SCREEN_GAMMA)) * u_disc_share;
+          float flows = dot(screenLight(matter.rgb), LUMA);
+          light += through * hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam) * shared);
         } else {
-          light += through * shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding) * (shiftScreen(shift, u_beam) * u_disc_share);
+          light += through * screenLight(shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding)) * (shiftLight(shift, u_beam) * shared);
         }
         through *= 1.0 - matter.a * u_disc_hide * u_disc_share;
       }
@@ -450,20 +451,20 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         vec3 gridLight = u_gridColor;
         // The doublings of g, as far as Horizon Shift says, and the camera's own climb, which all it sees takes:
         // the colour, which has no heat, turns toward the ring's two colours a whole turn a doubling, and its
-        // light goes as g^Beaming (shiftScreen, the grid being added in the screen's numbers)
+        // light goes as g^Beaming
         float shift = u_cameraClimb;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
-        if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding) * shiftScreen(shift, u_beam);
-        color += gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole);
+        if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
+        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_beam);
         gridShade = u_horizonGrid_light * lines;
       }
-      color += u_whiteColor * whiteShare * (1.0 - gridShade);
+      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade));
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
       if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid);
-        color += u_gridColor * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole;
+        color += screenLight(u_gridColor * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole);
       }
 
       // The second black hole's ring: the main ring's line along its own outline, lit by what falls into it
@@ -488,14 +489,14 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         }
         vec3 tint = u_ringColor;
         // Its light comes in bluer by the camera's own climb, as all light does
-        float boost = shiftScreen(u_cameraClimb, u_beam);
+        float shift = u_cameraClimb;
         if (u_companionRing_doppler > 0.0) {
           // Its sides shifted as the main ring's are
           float side = cos(companionAngle - u_companionRing_side);
-          boost = shiftScreen(log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler)) + u_cameraClimb, u_beam);
+          shift += log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler));
           tint = shiftTint(u_ringColor, side * u_companionRing_doppler * u_companionRing_doppler, u_ringApproaching, u_ringReceding);
         }
-        color += tint * u_ring * boost * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0));
+        color += screenLight(tint * u_ring * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_beam);
       }
 
       // Photon ring: light that circled the hole before escaping, a hair-thin line hugging the shadow, along
@@ -531,16 +532,16 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         line *= u_ringBase + u_ringFeed * infall;
 
         // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder.
-        // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming (shiftScreen, the
-        // ring being added in the screen's numbers), scaled so the bright side peaks at the ring's brightness
-        // seen from far away: clipping to white would thicken the line. The camera's own climb out of the holes'
-        // wells adds its doublings, as it does to all light
+        // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming, scaled so the
+        // bright side peaks at the ring's brightness seen from far away: clipping to white would thicken the
+        // line. The camera's own climb out of the holes' wells adds its doublings, as it does to all light
         float side = cos(ringAngle - u_ringSide);
-        float boost = shiftScreen(log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb, u_beam);
+        float shift = log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb;
         // The colour, which has no heat, turns by the square of the contrast: a mild one only brightens and
         // dims the sides of a white ring, a strong one also turns them blue and red
         vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);
-        color += tint * u_ring * boost * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0));
+        // The ring's look is the screen's numbers, made light and added to the light behind it
+        color += screenLight(tint * u_ring * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_beam);
       }
     }`
 

@@ -263,5 +263,6 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
 
 // main: the light the lens's pull takes round the shadow
 export const ABSORB_MAIN = `    // Light is lost in proportion to the lens's pull. Subtracting takes faint light first, so a dark
-    // zone opens around the shadow and grows with absorption, lens radius and falloff
-    if (bend > 0.0 && u_absorption > 0.0) color = max(color - 0.5 * bend * u_absorption, 0.0);`
+    // zone opens around the shadow and grows with absorption, lens radius and falloff: a look, taken from the
+    // screen's numbers, so the light is made them and back
+    if (bend > 0.0 && u_absorption > 0.0) color = screenLight(pow(color, vec3(1.0 / SCREEN_GAMMA)) - 0.5 * bend * u_absorption);`

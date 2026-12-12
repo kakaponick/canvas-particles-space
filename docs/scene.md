@@ -16,7 +16,7 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 |---|---|---|
 | Inertia and 3D's step (`stepSpace`, the camera's poses) | [scene/step.md](scene/step.md) | The step's text lies in parts; A step is a half kick, the move and a half kick; One law of gravity for the field and the stars; One step: 3D off is the camera at rest; The camera in 3D |
 | the flight: a particle's own speed and its changes | [scene/flight.md](scene/flight.md) | The flight is a particle's own speed; A change of the flight pushes everything at once; The flight runs either way; Space grows between the flight's matter |
-| a particle's light | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds |
+| a particle's light; what the composite adds | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds; What the composite draws adds in light |
 | matter in orbit, its gas and its jets | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas when asked; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; The jets' field is a GRMHD simulation's; A disc's gas is what its hole holds |
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream |
 | 3D's places and sky; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | 3D's places and sky; The cosmic web; The primordial plasma |

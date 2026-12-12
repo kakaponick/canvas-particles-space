@@ -3,7 +3,9 @@
 // subject into the composite_*.ts modules; here are what they share (the uniforms, the constants, the noise,
 // the layers) and main, whose order is the order light takes: the lens bends the ray, the matter front slides
 // it, the scene and the sky are read where it comes from, the bodies are drawn over them, then what
-// stands in front, and the film. GLSL ES 1.00, which WebGL2 compiles as it is
+// stands in front, and the film. It works in light from the layers' read to the film, every light it draws
+// added there, and takes the gamma once, before the film (docs/scene/light.md, "What the composite draws adds
+// in light"). GLSL ES 1.00, which WebGL2 compiles as it is
 
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, type UniformRows } from './uniform_rows'
@@ -135,7 +137,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform float u_starRadius;
   uniform float u_sourcePower;   // the explosion's glare in the camera
   uniform float u_glareRadius;
-  uniform float u_exposure;
+  uniform float u_exposure;      // the camera's exposure while the blast blinds it, a multiple of light
   uniform float u_lightRadius;   // light front
   uniform float u_lightWidth;
   uniform float u_lightPower;
@@ -285,6 +287,13 @@ ${LENS_GLOBALS}
 
 ${SHIFT_GLSL}
 
+  // The light a number of the screen stands for. A setting gives its colours and brightnesses, and a look its
+  // shape, in the screen's numbers: each light drawn is made light where it is read, so alone on black it
+  // shows as it did, and where two meet they add
+  vec3 screenLight (vec3 screen) {
+    return pow(max(screen, 0.0), vec3(SCREEN_GAMMA));
+  }
+
 ${DUST_GLSL}
 
 #ifdef BLAST_ECHO
@@ -331,29 +340,29 @@ ${KNEE_GLSL}
     return u_layerZoom_centre + (px - u_layerZoom_centre) * u_layerZoom_zoom;
   }
 
-  // The particle scene at a point of its layer: the trails' light added to the background's in linear light,
-  // given as the screen's numbers through the gamma. A trail the fade left a hair under 0 holds none, and
-  // what is past the most a half float holds is that most, before the share it is carried at is taken back.
-  // Rays that leave the screen reflect off its edge instead of smearing the edge pixels
+  // The particle scene at a point of its layer: the trails' light added to the background's, in light. A
+  // trail the fade left a hair under 0 holds none, and what is past the most a half float holds is that
+  // most, before the share it is carried at is taken back. Rays that leave the screen reflect off its edge
+  // instead of smearing the edge pixels
   vec3 scene (vec2 layerPx) {
     vec3 light = clamp(texture2D(u_image, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb, 0.0, 65504.0) * u_trailScale;
-    return pow(u_background + light, vec3(1.0 / 2.2));
+    return u_background + light;
   }
 
   // What is drawn at a point of the layers: the particles and, while there are any, the orbiting stars
-  // and the lattice, the brighter of the two
+  // and the lattice, the brighter of the two. The lines' layer holds the screen's numbers, made light here
   vec3 drawn (vec2 layerPx) {
     vec3 color = scene(layerPx);
-    if (u_orbits > 0.0) color = max(color, texture2D(u_orbitTrails, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb);
+    if (u_orbits > 0.0) color = max(color, screenLight(texture2D(u_orbitTrails, 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0))).rgb));
     return color;
   }
 
   // What is drawn at a point of the front layers, the same way: the light of the particles in front of the
-  // holes, as the screen's numbers, and, while there are any, the lines in front of them
+  // holes and, while there are any, the lines in front of them
   vec3 drawnInFront (vec2 layerPx) {
     vec2 at = 1.0 - abs(1.0 - mod(layerPx / u_resolution, 2.0));
-    vec3 color = pow(clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0) * u_trailScale, vec3(1.0 / 2.2));
-    if (u_front_lines > 0.0) color = max(color, texture2D(u_frontLines, at).rgb);
+    vec3 color = clamp(texture2D(u_frontImage, at).rgb, 0.0, 65504.0) * u_trailScale;
+    if (u_front_lines > 0.0) color = max(color, screenLight(texture2D(u_frontLines, at).rgb));
     return color;
   }
 
@@ -471,8 +480,7 @@ ${DISC_MAIN}
 
     // What stands between the camera and the black holes (3D): its light comes straight to the camera, so
     // it is read where the pixel is, through the camera's zoom and jolt and not along the bent ray, and is
-    // added to the shadows, the lenses and the rings behind it, in linear light, as light in front of light
-    // adds. The absorption and the second hole's bend are the holes' doing on the light that passes them,
+    // added to the shadows, the lenses and the rings behind it, as light in front of light adds. The absorption and the second hole's bend are the holes' doing on the light that passes them,
     // and leave it alone; the matter front, which passes between the holes and the camera too, slides it by
     // Front Waves of what it slides the rest. The camera's own lens splits its colours and its
     // exposure scales it as they do the rest, and the film below acts on it
@@ -488,11 +496,13 @@ ${DISC_MAIN}
         front.r = drawnInFront(frontPx - split).r;
         front.b = drawnInFront(frontPx + split).b;
       }
-      front *= u_exposure;
-      color = pow(pow(max(color, 0.0), vec3(2.2)) + pow(front, vec3(2.2)), vec3(1.0 / 2.2));
+      color += front * u_exposure;
     }
 
 ${BLAST_GLARE_MAIN}
+
+    // All of it light so far, made the screen's numbers once, which the film acts on
+    color = pow(max(color, 0.0), vec3(1.0 / SCREEN_GAMMA));
 
 ${FILM_MAIN}
 

@@ -277,14 +277,15 @@ export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the
 `
 
 export const STARS_GLSL = `  // The light of a star, by the key of its cell, the draw that put it there, and its distance from the
-  // point, CSS pixels; it flares as the light front passes
+  // point, CSS pixels; it flares as the light front passes. Its look is the screen's numbers, made light here,
+  // so the stars a pixel reads add in light
   vec3 starShade (vec2 key, float presence, float d, float flare) {
     float brightness = hash12(key + 3.7);
     float twinkle = u_starLook_steady + u_starLook_swing * sin(u_time * (u_starLook_rate * (2.0 + 3.0 * brightness)) + presence * 400.0);
     vec3 tint = mix(u_starWarm_tint, u_starCool_tint, hash12(key + 29.0));
     // The square is a constant for the frame's time: this runs for every star of every pixel, the hottest
     // loop of the pass (docs/frame_cost.md)
-    return tint * exp(-d * d / u_starLook_radiusSq) * (u_starWarm_faintest + u_starCool_span * brightness * brightness) * twinkle * (1.0 + flare);
+    return screenLight(tint * exp(-d * d / u_starLook_radiusSq) * (u_starWarm_faintest + u_starCool_span * brightness * brightness) * twinkle * (1.0 + flare));
   }
 
   // The stars, on the sphere of the sky. Its directions are cut by the faces of a cube, and each
@@ -343,24 +344,24 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     return light;
   }`
 
-// main: the sky's light where the bent ray comes from
+// main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added
 export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPower > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
-      emitted += sphereStar(cssPx, flare) * u_backgroundStars;
+      emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA);
     }
     if (u_nebula > 0.0) {
       // Behind the stars and read where the bent ray comes from, like them, on the sky's sphere, and drifting
       // on its own through space (u_nebulaSpace, which the main thread moves along the scene's right and down,
       // or the camera's by Drift Follows Camera)
-      emitted += nebulaSphere(normalize(bentRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula;
+      emitted += screenLight(nebulaSphere(normalize(bentRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula);
     }
     if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid, read where the bent ray lands, as the stars are:
       // light from behind the holes passes them, and their lenses bend it
-      emitted += cosmicWeb(cssPx - u_skyLens_centre) * u_web;
+      emitted += screenLight(cosmicWeb(cssPx - u_skyLens_centre) * u_web);
     }
     if (u_plasma > 0.0) {
       // Round the sky's centre too, the wall the cosmic web lies within
-      emitted += primordialPlasma(cssPx - u_skyLens_centre) * u_plasma;
+      emitted += screenLight(primordialPlasma(cssPx - u_skyLens_centre) * u_plasma);
     }`

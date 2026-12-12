@@ -49,6 +49,6 @@ Changes with it: a new thing drawn in strokes goes through the same fragment sha
 
 The pass reads the front layers where the pixel is (`layerPoint(frag)`), not along the bent ray, after the shadows, the lenses and the rings, behind `u_front`.
 
-- The camera's zoom, jolt, lens fringe, exposure and the film act on them; the holes' absorption and bends do not. The matter front slides them by Front Waves (`u_front_waves`, its slide of the bent ray, `waveMoved`); a gravitational wave slides nothing ("Every gravitational wave"). The light in front adds to the rest in linear light, and the lines in front are kept as the brighter of two.
+- The camera's zoom, jolt, lens fringe, exposure and the film act on them; the holes' absorption and bends do not. The matter front slides them by Front Waves (`u_front_waves`, its slide of the bent ray, `waveMoved`); a gravitational wave slides nothing ("Every gravitational wave"). The light in front adds to the rest in light, as all the composite draws does, and the lines in front are kept as the brighter of two.
 - When the front ends the front scene texture stays bound and fades with the scene's until it is dark (`frontLeft`), and is read until then.
 - The sheet keeps a piece nearer than the holes uncleared (`v_front`).

@@ -1918,7 +1918,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'rayImage', step.rayImage * image)
     put3(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn)
     // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in
-    // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA is the composite's shiftScreen
+    // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA, the light the composite makes of them g^Beaming
     setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.beam / SCREEN_GAMMA))
     if (step.holeSeen > 0) {
       put4(gl, u.sideMain,
@@ -2612,7 +2612,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.starRadius, Math.max(settings.starRadius * ratio, 0.5))
     setUniform1f(gl, u.sourcePower, settings.sourcePower)
     setUniform1f(gl, u.glareRadius, Math.max(settings.glareRadius * ratio, 0.5))
-    setUniform1f(gl, u.exposure, settings.exposure)
+    // The exposure dims the screen's numbers by its share, so the light they stand for by its power the gamma: the
+    // composite works in light (F22)
+    setUniform1f(gl, u.exposure, settings.exposure ** SCREEN_GAMMA)
     setUniform1f(gl, u.lightRadius, settings.lightRadius * ratio)
     setUniform1f(gl, u.lightWidth, Math.max(settings.lightWidth * ratio, 1))
     setUniform1f(gl, u.lightPower, settings.lightPower)

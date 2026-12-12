@@ -108,16 +108,6 @@ export default function heat ({ law }, m) {
         t.within(`${name}: the light at g = ${g} over g^4`, run({ doublings: Math.log2(g), beam: frame.composite.beam }, '', ['shiftLight(doublings, beam)'])[0] / g ** 4, 1, 1e-12)
       }
     }
-    // What the composite adds in the screen's numbers (the rings, the Horizon Grid, the traced disc's flows) it
-    // shifts by shiftScreen, whose light, the number to the screen's gamma, is g^4
-    const { SCREEN_GAMMA } = m.shift_light
-    for (const name of ['the composite', 'the composite with the traced disc']) {
-      const run = readGlsl(cutFunction(PROGRAMS[name], 'shiftScreen').text)
-      for (const g of [0.5, 1, 2]) {
-        const kept = run({ doublings: Math.log2(g), beam: frame.composite.beam }, '', ['shiftScreen(doublings, beam)'])[0]
-        t.within(`${name}: the light a number of the screen stands for at g = ${g}, over g^4`, kept ** SCREEN_GAMMA / g ** 4, 1, 1e-12)
-      }
-    }
     // The climb out of the well: at Redshift 1 light from a body at rest is g = sqrt(1 - r_s / r) times redder,
     // the climb's root, and keeps g^4 of its light
     const climbed = readGlsl(cutFunction(step, 'climbedBy').text)

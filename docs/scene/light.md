@@ -11,7 +11,7 @@ Light seen g times bluer is g^Beaming times brighter, 4 nature's (I / nu^3 is th
 - `advance` works the camera's climb out once a frame from where its pose stands it, c - A^T b, by its true distance from each hole (`cameraClimb`), and every program that shifts light adds it: the stroke (`seenClimbing`), the lines (`u_seen`, in the screen's numbers), and the composite's traced disc (`discSeen`), Horizon Grid, rings' light and neutron star's heat (`u_cameraClimb`).
 - What has a heat is a black body: a disc's gas under Orbit Heat and Disc Heat at its share of Disc Temperature, the step handing the stroke the heat seen (`v_heat`, kelvin), which it colours by `heatColor`; a neutron star's surface by `shiftedHeat`.
 - What has none, a colour of the palette, a ring's or the grid's, turns toward the ring's two side colours by `shiftTint`, a look: Doppler Tint for a particle (`v_style.w`), Disc Tint, the ring's contrast squared, Horizon Shift. The blast's show turns its colours toward the ember's by it too.
-- The composite adds the rings, the Horizon Grid and the traced disc in the screen's numbers, so they take `shiftScreen`, whose light is still g^Beaming; heat's light is worked out in light and then made the screen's numbers.
+- The composite adds all it draws in light ("What the composite draws adds in light"), so the rings, the Horizon Grid, the traced disc and a neutron star's heat take `shiftLight` on that light.
 
 Reads: Beaming (`particleBeam`, `s_beam`, `u_beam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
 
@@ -19,7 +19,7 @@ Changes with it:
 
 - A new light that is shifted reads these functions; a colour turned by a shift anywhere else is a second writing. A new loop that shifts a particle by its motion hands the stroke that motion (`Stepped`'s `motion` and `doppler`), so each image takes its own ray. A new program that draws light adds the camera's climb as these do.
 - What the composite draws with no shift of its own (the sky, the blast's show, a planet) and the rings' colour take no climb of the camera's yet (F32); round a spin the lens's camera is a ZAMO, not the camera at rest (F33); round a pair the camera's and a particle's climbs add the two wells, not the pair's lapse (F34, the yes over `cameraClimb` in `scene.ts`).
-- The orbiting stars and the flows drawn as strokes are not shifted yet (F20), and what the composite draws adds in the screen's numbers, not in light (F22).
+- The orbiting stars and the flows drawn as strokes are not shifted yet (F20).
 
 Checked:
 
@@ -42,7 +42,7 @@ A particle gives off its light whatever its speed: the stamp lays it over the ca
 - A frame's strokes go into layers cleared for the frame (`freshTexture`, `freshFrontTexture`; R11F_G11F_B10F), and the fade's one full-screen draw adds them into the trails, src + dst (1 - share) (`fadeFragmentShaderSource`): stamping straight into the half floats made the card read back every covered pixel, the stamp's main cost (`docs/frame_cost.md`, "The stamp's time, part by part"). One rounding to the layer keeps the steady light within 1.3%.
 - The fade is owed until it comes to a halving (`OWED_MOST`, ln 2): meanwhile the fade adds the frame's light alone, the layers carry light at e^owed / 2 (`trailCarried`), and the composite takes it back (`u_trailScale`). A fade each frame stalled under half a half-float step at low Trail Fade and high frame rates.
 - A fade takes 2^-24 besides its share (`FADE_FLOOR`), so no light that rounds to itself stays; the composite reads below 0 as none and past a half float's most (65 504, where the card clamps the blend) as that most, so the trails hold twice that at most (`TRAIL_MOST`).
-- The composite adds the layer to the background in linear light and takes the gamma after (`scene` in `composite_shader.ts`), the front layer likewise; Highlight Knee rolls off what passes white.
+- The composite adds the layer to the background in light (`scene` in `composite_shader.ts`), the front layer likewise, and all else it draws to them in light ("What the composite draws adds in light"); Highlight Knee rolls off what passes white.
 - The orbits' traces, the lattice and the flows are lines (`lineFragmentShaderSource`), drawn anew each frame, the brighter of two in their layer.
 
 Reads: Light Energy and Trail Fade, handed by `advance` (`frame.lightEnergy`, `frame.fadeRate`); each stroke's light is a share of Light Energy (`style.y`), its width `style.x`; Size, Min Size, Depth Fade, Min and Max Opacity (`s_lineWidth`, `s_minLineWidth`, `s_depthFade`, `s_minOpacity`, `s_maxOpacity`).
@@ -59,3 +59,23 @@ Checked:
 - `pnpm test` (`scripts/laws/light.mjs`): a particle's light at 2, 4 and 8 times a distance is 1/k^2 of it within 1%, under Min Size too, a move from z to 2z lays the inverse square's mean over it, off the middle the light is the ellipse's area, and Depth Fade k makes it 1/z^2k (`footprint`, read in doubles and as a card rounds it); `strokeLight` sums to pi r^2 over the pixels, and a wide disc's rows (radius 4.5 to 3 000 px) to half its area and a row's pixels to twice its chord, within 1e-6 and as a card rounds it 1e-4, two half-frame strokes lay what one whole-frame stroke does, and the fade holds a steady light at Light Energy / -ln(1 - Trail Fade) at 30 to 240 frames a second.
 - On the card, `node scripts/light.mjs`, the mean over five seeds: a particle's light falls as the inverse square of its distance, so the few nearest the camera carry much of a small field's light and one seed swings it (at 3 000 particles and 240 frames a second the seeds read 0.87 to 1.02 of 60's). At 60 frames a second the light per particle from 3 000 to 100 000 particles holds within 1.8% of itself, and 240 against 60 within 2% from 10 000 up (0.993, 1.005, 0.999; 12.12.2026, F10's commit).
 - Waiting: at 240 frames a second the light per particle against 3 000 particles reads 1.043, 1.053 and 1.057 at 10 000, 30 000 and 100 000, past the 5%, since the five seeds' mean at 3 000 stands 3.8% under 60's; against 10 000 it holds within 1.4%. More seeds at the small count tell the reference's swing from a law out.
+
+## What the composite draws adds in light
+
+Light adds: two sources on one pixel give the sum of their lights. The composite works in light from the layers' read to the film: the trails' light and the background's (`scene`), the lines' layers, the sky, the Lensed Grid, the title, the blast's show, the shadows, the Horizon Grid, a white hole, the rings, the traced disc, a planet, a neutron star and the light in front, each added to the light behind it, and the gamma taken once, before the film's vignette, grain and knee (`composite_shader.ts`).
+
+- A setting gives its colours and brightnesses, and a look its shape, in the screen's numbers: each light drawn is made light where it is read (`screenLight`, the number to `SCREEN_GAMMA`), so alone on black it shows as it did, and where two meet the screen shows (L1 + L2)^(1 / 2.2), not the sum of their numbers. A part a pixel draws many of adds them one by one: each background star's light is made so before the stars are summed.
+- A share that hides what lies behind (a shadow's edge, the traced disc's cover, a planet's or a neutron star's rim) takes its share of the light behind; a brightness that dims a body's numbers (Planet, Neutron Star, the disc's share, the blast's exposure) dims its light by that share to the gamma.
+- The lines' layers (the orbits' traces, the lattice, the flows) and the traced disc's map hold the screen's numbers, made light where they are read; the brighter of two lines is kept as before.
+- Light Absorption is a look taken from the screen's numbers: the light is made them, darkened and made light again.
+
+Reads: the gamma, `SCREEN_GAMMA` (`shift_light.ts`), and the camera's exposure as a multiple of light (`u_exposure`, the blast's exposure to the gamma, sent by the renderer).
+
+Changes with it:
+
+- A new light the composite draws is light when it is added: its look made light by `screenLight`, its shift by `shiftLight`; nothing is added in the screen's numbers before the gamma.
+- The film (`FILM_MAIN`: the vignette, the grain, the knee, the letterbox) and the finish's grade act on the screen's numbers after the gamma.
+
+Checked: `pnpm test`, the law "What the composite draws adds in light" (`scripts/laws/light.mjs`): the composite's whole `main`, run for one pixel in doubles and as a card rounds it, shows a ring's line over the particles' light at three lights and three ring brightnesses as the sum of the two lights within 1e-5, and each alone as its screen's numbers give it.
+
+Gated: what each part costs while it is drawn; a part that is off makes no light.

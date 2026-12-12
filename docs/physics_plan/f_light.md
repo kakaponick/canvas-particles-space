@@ -62,24 +62,6 @@ Sources: light 2.16; F1 (11.12.2026), `docs/scene/light.md`, "One shift of light
 - **Done when.** A law: a star's light at the defaults is g^4 of its unshifted light at g = 0.5, 1 and 2, its
   climb included; a still of a flow drawn as strokes and the same flow traced shows the same bright side.
 
-### F22. What the composite draws adds in light
-
-Sources: F1 (11.12.2026), `docs/scene/light.md`, "One shift of light".
-
-- **Now.** The composite reads the particles' layer in light and makes it the screen's numbers at once
-  (`scene` in `composite_shader.ts`, `pow(..., 1 / 2.2)`); all it draws after, the sky's stars, the rings, the
-  Horizon Grid, the traced disc, the planet, the blast's show, is added to those numbers, not to light. Two
-  lights of 0.5 each in the screen's numbers make 1.0 there, where in light they make 0.69. Only the front
-  layer (`u_front_on`) and a neutron star are added in light. F1 keeps a shift's power right on what is added
-  so (`shiftScreen`), not the sum.
-- **Law.** Light adds: two sources on one pixel give the sum of their lights.
-- **Target.** The composite works in light from the layer's read to the film's knee, every body's light added
-  there, and the gamma taken once before the knee and the grade (`composite_film.ts`); the colours a setting
-  gives in the screen's numbers made light where they are read. `shiftScreen` leaves for `shiftLight`. The
-  pass's microseconds before and after in `docs/frame_cost.md`.
-- **Done when.** A law reads a ring's pixel over a lit sky off the composite's text: its light the sum of the
-  ring's and the sky's, within the card's rounding; a still of the defaults beside master in the commit.
-
 ### F24. A line that sweeps round a hole's ring is drawn along its arc
 
 Sources: F3 and F19 (stills of the Traced Disc preset at Traced Disc 0, 11.12.2026); `docs/scene/front.md`,
@@ -188,7 +170,7 @@ leg); `docs/composite_cost.md`, "The composite"; friction/measuring.md, "A compo
 
 ### F32. What the composite draws with no shift of its own comes in bluer by the camera's climb
 
-Sources: F29 (12.12.2026: `u_cameraClimb`, which the composite's shifts add); F22.
+Sources: F29 (12.12.2026: `u_cameraClimb`, which the composite's shifts add); F22 (`screenLight`: the composite adds in light).
 
 - **Now.** F29 adds the camera's own climb out of the holes' wells (`climbSeen` in `shift_light.ts`; 1.018 at
   Redshift 1 from the default 28.9 r_s, 1.22 from 3 r_s) to every shift the scene draws: the step's, the
@@ -200,7 +182,7 @@ Sources: F29 (12.12.2026: `u_cameraClimb`, which the composite's shifts add); F2
 - **Law.** All light reaches a camera at rest D from a hole 1 / sqrt(1 - r_s / D) bluer: its light g^Beaming,
   its colour with it (a black body's at g T, a palette's by its tint).
 - **Target.** Each takes `u_cameraClimb` (the sheet's programs a uniform of their own), its light by
-  `shiftLight` where F22 adds it in light; the rings' tint a rate a doubling, as the Horizon Grid's.
+  `shiftLight` on the light the composite adds; the rings' tint a rate a doubling, as the Horizon Grid's.
 - **Done when.** A law: the sky's light and a planet's seen from cameras 3, 12 and 29 r_s off are g^Beaming of
   a far camera's within 1%, g = 1 / sqrt(1 - r_s / D).
 
@@ -236,3 +218,19 @@ Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metri
   camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
 - **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
   r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.
+
+### F35. The bloom spreads light, and the grade's exposure multiplies it
+
+Sources: F22 (12.12.2026: the composite adds in light and takes the gamma once, before the film); `finish_shaders.ts`.
+
+- **Now.** The finish reads the composite's screen's numbers: the bloom takes what passes Bloom Threshold of
+  them, blurs it over its levels and adds the halo to the numbers (`bloomDownFragmentShaderSource`,
+  `finishFragmentShaderSource`), and the grade undoes the knee and multiplies the numbers by its gain
+  (`readGrade`: 2^Exposure, the temperature's white, Tint), so Grade Exposure 1 multiplies the light by 2^2.2,
+  4.6, and a halo adds to the numbers, not to the light: as the composite's ring did before F22, whose 0.5
+  over a light of 0.25 made 2.3 times the sum of the two lights.
+- **Law.** A lens's scatter spreads light, a convolution of it, and a stop of exposure doubles it.
+- **Target.** The finish makes the frame light (the knee undone, then the gamma), blooms and grades it in
+  light, and takes the gamma and the knee again; Bloom Threshold a level of light.
+- **Done when.** A law reads the finish's text: Grade Exposure 1 doubles a pixel's light within the card's
+  rounding, and the halo of two sources over one another is the sum of their halos.

@@ -80,6 +80,14 @@ pair before F27 (12.1 to 12.5 ms), and the frame 21 ms: F30. Reading the table i
 the line's place (6 texels of 18), or without the spins' Hermite, read the same, 15.9 to 17.4 ms against 15.9 to
 16.6; a read of two texels that lays the holes amiss read 4.8 to 7.0, its rays meeting another pair.
 
+With every light it draws added in light and the gamma taken once (F22, 12.12.2026, on `749856a9`, `--rate 60`, two
+runs each, alternated, master's in brackets): the default scene 382.2 and 461.0 (281.6, 433.5); a blast's light
+out round a hole (`{"blast":3}`) 497.9 and 530.1 (541.1, 459.3); the Traced Disc preset at Disc Heat 1 619.9 and
+674.4 (595.6, 621.7), each within the card's noise. FXC counts the plain composite's slots 6 903 -> 7 058, 21
+`log` and 20 `exp` more, nearly all in the parts a scene draws only when they are on: a part's look is made
+light by its own power of the gamma (`screenLight`), and the gamma the particles' layer and the front's took is
+taken once for the whole.
+
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```

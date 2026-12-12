@@ -114,5 +114,5 @@ export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
         float slant = pow(stretch, u_gridShape_slant) * u_skyLens_focal;
         line += u_gridShape_sphere * gridLineLight(min(latMiss, lonMiss) * slant, u_gridShape_latitude * slant, squeeze);
       }
-      emitted += u_gridColor * u_skyGrid * line;
+      emitted += screenLight(u_gridColor * u_skyGrid * line);
     }`

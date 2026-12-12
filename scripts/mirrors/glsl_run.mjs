@@ -6,7 +6,9 @@
 // below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
 // does not read (a struct, a matrix, a cube's sampler, a macro with arguments, the bitwise operators, a built-in
 // function of ints, as min of two) it says by name and stops: a law that needs one is read once the reader has it,
-// or is written with what it reads (a float's floor for an int's min, a division for a shift). A loop of the
+// or is written with what it reads (a float's floor for an int's min, a division for a shift). A function's
+// body is read when it is first called, so a whole program's main runs with the effects it leaves off unread
+// (the composite's, laws/light.mjs: gl_FragCoord and gl_FragColor renamed to a uniform and a global). A loop of the
 // step takes the `Stepped` struct, so its motion is read as a function of plain values the loop calls once
 // (`sheetFall` in step_sheet.ts: a place, a speed, which took it), run here frame after frame: 2 000 frames in
 // under a second (laws/sheet_matter.mjs).
@@ -292,9 +294,29 @@ function parser (list) {
         }
         if (accept(';')) continue
         expect('{')
-        const body = []
-        while (!accept('}')) body.push(statement())
-        functions.set(`${name}/${params.length}`, { name, type, params, body })
+        // A function's body is read when it is first called: a program's whole main calls functions whose
+        // effect the run leaves off, and what of them the reader does not read (a matrix in the nebula's noise)
+        // stops a run only once it is called
+        const start = at
+        for (let depth = 1; depth > 0; at++) {
+          if (peek() === undefined) throw new Error(`the text ends in the middle of ${name}`)
+          if (is('{')) depth++
+          else if (is('}')) depth--
+        }
+        const inner = list.slice(start, at - 1)
+        let body
+        functions.set(`${name}/${params.length}`, {
+          name, type, params,
+          get body () {
+            if (body === undefined) {
+              const read = parser(inner)
+              const statements = []
+              while (!read.done()) statements.push(read.statement())
+              body = statements
+            }
+            return body
+          }
+        })
       } else {
         if (SAMPLERS.has(type) && !qualifiers.includes('uniform')) throw new Error(`the reader takes a ${type} as a uniform alone`)
         globals.push({ ...declared(type), uniform: qualifiers.includes('uniform') })

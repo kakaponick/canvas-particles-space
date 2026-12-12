@@ -180,7 +180,7 @@ export const BLAST_FRONT_MAIN = `    // Where the bent ray comes from, measured 
       samplePx -= refracted;
     }`
 
-// main: the title's light
+// main: the title's light, its look made light (screenLight)
 export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the words, behind the black hole, so it is read through
     // the same bent rays as the stars. It stays dark until the light front reaches it, flashes as the
     // front passes, cools to a warm glow, then crumbles and drifts towards the hole
@@ -253,11 +253,12 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
           (1.0 + u_titleHeat * infall * (1.0 - infall));
         vec3 light = warm * u_titleGlow * shown + u_colorLight * u_titleFlash * flash;
         light = mix(light, u_colorEmber * u_titleBurnShape_rim, burnRim);
-        emitted += u_titleAlpha * (density + halo * (1.0 - u_titleBurn)) * light;
+        emitted += screenLight(u_titleAlpha * (density + halo * (1.0 - u_titleBurn)) * light);
       }
     }`
 
-// main: the light front on the dust, its echo and the collapsing core
+// main: the light front on the dust, its echo and the collapsing core, each look made light (screenLight) and
+// added
 export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the front shows where it strikes dust, and the dust
     // keeps glowing for a moment after it passes (the light echo). Where the dust is and how long ago its
     // light shows it lit: on the lensed sky at its distance from the blast, or, in the variant that draws the
@@ -347,7 +348,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       if (dustLit > 0.0) dustAt -= grainWay * u_dustBlow * (1.0 - exp2(dustLit * u_dustMotion_ease));
       float cloud = dust(dustAt);
       float density = cloud * left;
-      emitted += u_colorLight * frontAt * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density);
+      emitted += screenLight(u_colorLight * frontAt * front * (1.0 - u_lightDustContrast + u_lightDustContrast * density));
       // The glow swells over a moment instead of switching on, then settles: thin haze lets go of
       // the flash quickly while thick cloud holds it, and what is left stays lit
       float fresh = 0.0;
@@ -359,8 +360,8 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       }
       // Dust the front has just struck still shines with the front's colour and cools to its own
       vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, u_echoTintEase));
-      emitted += echoColor * echoAt * glow * density / (1.0 + grainDist / (u_echoShape_reach * u_resolution.x));
-      emitted += mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud;
+      emitted += screenLight(echoColor * echoAt * glow * density / (1.0 + grainDist / (u_echoShape_reach * u_resolution.x)));
+      emitted += screenLight(mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud);
     }
     if (u_remnantGlow > 0.0) {
       // White-hot, then the ember colour, then the same colour deep and dark: colours with no heat, turned
@@ -369,15 +370,15 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       vec3 remnantColor = shiftTint(u_colorFlash, -smoothstep(0.0, u_remnantShape_emberAt, u_remnantRedshift), ember, ember);
       vec3 deep = u_remnantShape_deep * u_colorEmber * u_colorEmber;
       remnantColor = shiftTint(remnantColor, -smoothstep(u_remnantShape_emberAt, 1.0, u_remnantRedshift), deep, deep);
-      emitted += remnantColor * u_remnantGlow * (1.0 - u_remnantShape_dim * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius));
+      emitted += screenLight(remnantColor * u_remnantGlow * (1.0 - u_remnantShape_dim * u_remnantRedshift) * exp(-(centerDist * centerDist) / (2.0 * u_remnantRadius * u_remnantRadius)));
     }`
 
-// main: the progenitor and the blast's glare, straight to the camera
+// main: the progenitor and the blast's glare, straight to the camera, each look made light and added
 export const BLAST_GLARE_MAIN = `    // Light from the source itself reaches the camera directly: the progenitor and the blast glare
     if (u_starGlow > 0.0) {
-      color += u_colorFlash * u_starGlow * exp(-(centerDist * centerDist) / (2.0 * u_starRadius * u_starRadius));
+      color += screenLight(u_colorFlash * u_starGlow * exp(-(centerDist * centerDist) / (2.0 * u_starRadius * u_starRadius)));
     }
     if (u_sourcePower > 0.0) {
       float glare = u_glareRadius * u_glareRadius / (u_glareRadius * u_glareRadius + centerDist * centerDist);
-      color += u_colorFlash * u_sourcePower * u_exposure * glare;
+      color += screenLight(u_colorFlash * u_sourcePower * glare) * u_exposure;
     }`

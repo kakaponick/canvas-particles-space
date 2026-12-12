@@ -7,9 +7,8 @@
 //
 // - Brightness: I / nu^3 is the same for every observer (Liouville's theorem), so a surface seen g times
 //   bluer sends g^4 times its light, every frequency together (shiftLight). The power is one knob, Beaming
-//   (particleBeam), 4 nature's. What the composite adds in the screen's numbers rather than in light (the
-//   rings, the Horizon Grid, the traced disc's flows) takes shiftScreen, so the light it stands for is still
-//   g^Beaming.
+//   (particleBeam), 4 nature's. The composite adds every light it draws in light (F22), so what it shifts takes
+//   shiftLight too, on the light its screen's numbers are made (screenLight in composite_shader.ts).
 // - Colour of what has a heat: a black body at T is seen as one at g T, Planck's law read at the shifted
 //   heat (shiftedHeat, black_body.ts). heatColor is that colour per the body's whole light, (T / 1e6 K)^4,
 //   for a caller that has lit its light by the fourth power of its heat and shiftLight already: the step lights
@@ -115,13 +114,6 @@ export const SHIFT_GLSL = `${BLACK_BODY_GLSL}
   // sends: g to the power beam, Beaming, 4 nature's (I / nu^3 is the same for every observer)
   float shiftLight (float doublings, float beam) {
     return exp2(beam * doublings);
-  }
-
-  // The share of a number of the screen a shift keeps, for what the composite adds in the screen's numbers
-  // (the rings, the Horizon Grid, the traced disc), light to the 1 / SCREEN_GAMMA: the light it stands for
-  // keeps shiftLight's, where the same power on the number would be some 2.2 times the power in light
-  float shiftScreen (float doublings, float beam) {
-    return exp2(beam * doublings / SCREEN_GAMMA);
   }
 
   // A black body at kelvin seen shifted by "doublings" is one at g kelvin: its light then, and the power of g
