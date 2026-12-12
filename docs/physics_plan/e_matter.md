@@ -255,37 +255,6 @@ Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/
   its light under half a level", "No body stands above a horizon in a space that grows or shrinks") and E35's
   falls hold at the new most; the mirror row `holeWell` holds there on the card.
 
-### E47. Under Orbital Force with no flight the past round a second hole leaves the stream's field
-
-Sources: E45 (12.12.2026): `scripts/laws/birth.mjs`, "Under Orbital Force with no flight round a second hole, the
-past leaves a field that reads as one four times as old", waiting for this package; `orbitalSpan` and
-`settleSteps` in `particle_simulation.ts`; `streamKind` in `newborn_swirl.ts`.
-
-- **Now.** With no flight under Orbital Force round a second hole the past is the one without Orbital Force,
-  `SETTLE_FALLS` (2) falls, and the field it leaves is still in step with its first births. Those at rest across
-  the column are taken within the first fall (280 of 300 on the step's model) and made anew at the far end, every
-  birth falls nearly as the last did, and the field breathes with that cycle until the spread the second hole
-  gives the cycles mixes it. At Orbital Force 40, Relativity 0 and a second hole of Size 0.5 (20.8 r_s off), the
-  bodies passing the second hole, 15 to 21 r_s from the main one at a tenth to a fifth of light's speed, stood at
-  20 to 26 of 300 after two falls against 33 to 69 from four falls to 128, at every seed; the law, six seeds of
-  300 added bin by bin, reads 7.82 standard deviations against 3.5. No body is held: each was made anew within
-  two falls, at every age to 128. The age at which a field reads as the oldest one within the noise of 300 bodies
-  (one seed, 2.5 or under) moves with the pair: 4 falls at Size 0.5, 8 at Size 0.1 and at Size 2, past 16 with the
-  pair half as far apart (Distance 4, 10.4 r_s: 6.02 at 8 falls against 32, 3.21 at 16). As the second hole
-  shrinks or closes on the main one the cycles' spread goes to one hole's, where the field stays in step for
-  hundreds of falls (`ORBIT_FALLS`: 512 at Orbital Force 5 and 40, Relativity 1), so no count of falls short of
-  that holds across the knobs.
-- **Law.** The past is whole: the field is the renewal's stationary state, a body in a cycle drawn with weight its
-  length at an age drawn evenly over it, as an endless stream leaves it.
-- **Target.** The stream's own state round a second hole: the card runs the past in passes as it does round a
-  spin whose axis is not the swirl's (`STREAM_REDRAWN`, each newborn born at its own step of a pass as long as
-  the longest cycle), which leaves the renewal's state however slowly the cycles mix, its span from the far end's
-  births stepped round both holes `[inferred]`; or, where that span cannot be bounded, `ORBIT_FALLS` falls as
-  round one hole, measured at Relativity 0 and round the pair first (15.9 s of the page's past at the defaults,
-  `docs/past_cost.md`).
-- **Done when.** The law waiting for E47 holds, six seeds added; and the same reading holds at Size 0.1, Size 2
-  and Distance 4.
-
 ### E49. Near a moving hole a body keeps its clock's root from one frame to the next
 
 Sources: E43 (12.12.2026): the frame's end in `stepSpace` (`step_space.ts`, "What it kept beside space's own is its
@@ -327,3 +296,42 @@ past it; the stars' Orbit Speed (`orbitSpeed`) runs to 100.
 - **Done when.** A law: every star's speed `advance` hands over a minute of the closest stars (Orbit Size at its
   end, Eccentricity 0.99) stays below the world's light at Orbit Speed's ends, and the debris a tearing hands the
   field with it.
+
+### E51. Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field
+
+Sources: E47 (12.12.2026): `pairCarried` in `newborn_swirl.ts`, which leaves a pair where a hole spins to the falls;
+`docs/scene/birth.md`, "In passes on the card".
+
+- **Now.** With no flight under Orbital Force round a second hole where either hole spins, the past is the one without
+  Orbital Force, `SETTLE_FALLS` (2) falls. Round a pair that does not spin those left a field still in step with its
+  first births, 7.82 standard deviations off a field four times as old over six seeds of the step's model (E45), and
+  the passes now leave the stream's state there (E47); with a spin the falls are `[inferred]` to fall as short.
+- **Law.** The past is whole: the field is the renewal's stationary state, as an endless stream leaves it.
+- **Target.** The passes round a spinning pair: the far end's births carried in three dimensions as round a still
+  pair (`pairPiece`), each spinning hole pulling and turning by Kerr's law where the step keeps each hole's own term
+  (`spunPull`, `kerrTurn`, as round a tilted spin), and on the pair's metric with Kerr's fields where both pull at
+  nature's knobs, its speed kept beside space's own (`pairWhirled` of `pair_metric.ts`). First the falls' field read
+  on the step's model there, six seeds added.
+- **Done when.** E47's field law (`scripts/laws/birth.mjs`, "round a second hole, the field the newborn's past
+  leaves") holds round a pair of Size 0.5 with Spin 0.5 and with Own Spin 0.5, at Relativity 0 and 1, and a far-end
+  birth's cycle holds to the model's there.
+
+### E53. After the past round the pair's metric no body at a horizon's edge leaves faster than its fall
+
+Sources: E47 (12.12.2026): `node scripts/measure.mjs <dist> --born --set '{"orbitalStrength":40,"baseSpeed":0,
+"companionSize":0.5,"frameRateCap":60}' --settle 1 --frames 1800 --every 300 --from 2 --wait 60`;
+`settleStepNumbers` (`step_numbers.ts`), which stands the pair still through the past; E49.
+
+- **Now.** At Relativity 1, where the pair's metric moves a body, the field the passes leave read a fastest body of
+  1.39e4 and 1.21e4 c by its own clock at the first two readings after the past (8 and 109 steps), the flight's mean
+  speed -0.10 and -0.06 c where it reads 0.069 after, and 1.07 to 1.19 c from 406 steps on, as master's falls
+  read throughout (0.94 to 1.19 c); at Relativity 0 0.79 c. The step's model in doubles, 24 000 bodies through the
+  same passes and 150 frames on, read 1.04 to 1.13 c, each fastest body 1.00 to 1.06 r_s from the main hole.
+  `[inferred: the card's floats at a horizon's edge as the pair, still through the past, moves at once, met by the
+  135 to 186 bodies within 2 r_s the stream's state holds there, where the falls left 22 to 443]`.
+- **Law.** A body falling through a horizon's edge moves by its own clock at what its fall gives it there, about
+  light's speed; nothing is thrown.
+- **Target.** The fastest records on the card read back after the past with their places and the piece that
+  threw them, and the step's text fixed there; whether a still pair's past ending beside a moving pair is the
+  cause read first (the same past with the pair's speeds kept).
+- **Done when.** That reading's fastest stays under 1.3 c from its first line, at Relativity 1 and 0.

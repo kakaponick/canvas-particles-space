@@ -5,9 +5,9 @@
 // step with itself for thousands of falls before it reads as the stream. The field whose past is whole is the
 // stream's stationary state, and that has a closed form: each newborn goes up in it, worked out here on the main
 // thread, and the card runs none of its past. Where the spin's axis or the swirl's is off the line of flight no
-// meridian plane holds: there the card runs the past in passes that leave the same state, and this module lays
-// the far end's births alone, in three dimensions, for the passes' numbers ("In three dimensions", below;
-// streamKind says which).
+// meridian plane holds: there, and round a second hole that does not spin (E47), the card runs the past in passes
+// that leave the same state, and this module lays the far end's births alone, in three dimensions, for the
+// passes' numbers ("In three dimensions" and "Round a pair", below; streamKind says which).
 //
 // The law: the step's (stepSpace, kickOver, pullAt, wellPull, ownClock). By its own clock a body's speed goes
 // as dv / dtau = -a v + b (F + rate (w - v)), F the pull with relativity's term, w the stream's speed round the
@@ -45,7 +45,8 @@
 // Checked (scripts/laws/birth.mjs, "Under Orbital Force with no flight"): a body carried so against the step's
 // model; the field placed so against the stationary field the model's own bodies make, and against itself
 // carried on by the model; a ring's basin against the model's far-end births.
-import { SHADOW_RADII, horizonRadius } from './units'
+import { PAIR_FLOOR, SHADOW_RADII, horizonRadius } from './units'
+import { PAIR_FLOORS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, pairMotion } from './pair_metric'
 import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { bornLook } from './newborn_fall'
 import { fieldRoom } from './step_laws'
@@ -94,7 +95,7 @@ const RING_SAMPLES = 32
 
 // The law's numbers, in place (a number handed to a function or returned by one the engine does not fold into
 // its caller is a box made at each call: docs/render.md, "The per-frame path allocates nothing")
-const LAW_NUMBERS = 39
+const LAW_NUMBERS = 48
 const law = new Float64Array(LAW_NUMBERS)
 // The same, worked out for a frame's question (streamKind), which leaves a placing under way alone
 const asked = new Float64Array(LAW_NUMBERS)
@@ -140,6 +141,18 @@ const SPIN_ALONG = 35
 const SPUN = 36
 const KEPT = 37
 const UNENDING = 38
+// Round a second hole that does not spin (E47): 1 where it stands, its place from the main hole, its pull's
+// K, its Schwarzschild radius as its shadow measures it, its capture radius and its reach (stepSpace's second,
+// secondRadius, secondCapture and secondReach), and 1 where both pull by their metric's geodesic (exactPair)
+const PAIRED = 39
+const SECOND_X = 40
+const SECOND_Y = 41
+const SECOND_Z = 42
+const SECOND_K = 43
+const SECOND_HORIZON = 44
+const SECOND_CAPTURE = 45
+const SECOND_REACH = 46
+const EXACT = 47
 
 // The body carried, in the hole's meridian plane: its distance from the swirl's axis and height along it from
 // the hole, its speeds along them, its angular momentum about the axis (the way the axis turns), its angle
@@ -259,6 +272,37 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[SPIN_ALONG] = spun > 0 ? -step.spinToward / spun : 0
   into[KEPT] = 0
   into[UNENDING] = 0
+  // A second hole, as stepSpace has it: Newton's pull from its shadow (pullAt), its reach the main one's in the
+  // ratio of their shadows
+  const second = step.companionRadius > 0 && Number.isFinite(step.companionWorldX) && Number.isFinite(step.companionWorldY) &&
+    Number.isFinite(step.companionWorldZ)
+  const shadow = step.companionRadius * unit
+  into[PAIRED] = second ? 1 : 0
+  into[SECOND_X] = second ? step.companionWorldX - step.holeWorldX : 0
+  into[SECOND_Y] = second ? step.companionWorldY - step.holeWorldY : 0
+  into[SECOND_Z] = second ? step.companionWorldZ - step.holeWorldZ : 0
+  into[SECOND_K] = second ? edgePull(step) * unit * radius * Math.pow(shadow, n - 1) : 0
+  into[SECOND_HORIZON] = shadow / SHADOW_RADII
+  into[SECOND_CAPTURE] = step.companionCapture * unit
+  into[SECOND_REACH] = into[REACH] * step.companionRadius / Math.max(step.holeRadius, 0.000001)
+  into[EXACT] = second && step.relativity === 1 && n === 2 && step.gravityStrength === 1 && into[LIGHT] > 0 ? 1 : 0
+}
+
+// The pair as pair_metric.ts reads it, the main hole at the origin, standing still as the past has it
+// (settleStepNumbers): each hole 2 G M / c^2 across by its pull, read no nearer than its capture radius nor
+// PAIR_FLOOR of that (stepSpace's pairSizes)
+const pairHoles = new Float64Array(PAIR_ROW)
+function layPair () {
+  pairHoles.fill(0)
+  pairHoles[PAIR_PLACES + 3] = law[SECOND_X]
+  pairHoles[PAIR_PLACES + 4] = law[SECOND_Y]
+  pairHoles[PAIR_PLACES + 5] = law[SECOND_Z]
+  const lightSq = law[LIGHT] * law[LIGHT]
+  pairHoles[PAIR_SIZES] = 2 * law[K] / lightSq
+  pairHoles[PAIR_SIZES + 1] = 2 * law[SECOND_K] / lightSq
+  pairHoles[PAIR_FLOORS] = Math.max(law[CAPTURE], PAIR_FLOOR * pairHoles[PAIR_SIZES])
+  pairHoles[PAIR_FLOORS + 1] = Math.max(law[SECOND_CAPTURE], PAIR_FLOOR * pairHoles[PAIR_SIZES + 1])
+  pairHoles[PAIR_LIGHT] = law[LIGHT]
 }
 
 // Frame Drag's share at `away` from the hole (dragAt of step_kerr.ts)
@@ -402,23 +446,24 @@ export const STREAM_REDRAWN = 2
 
 /**
  * How the stream's state carries the newborn's past here: the flight's matter with no flight (Base Speed 0) under
- * Orbital Force round one hole that pulls, no Expansion, none in a shape, no gas (matter in orbit under Collisions
+ * Orbital Force round a hole that pulls, no Expansion, none in a shape, no gas (matter in orbit under Collisions
  * or Pressure, whose push the step gives the flight's matter too), the field within Gravity Reach, the birth disc
  * clear of the capture radius, a capture outside the radius whose lapse is 0 (round a spin its horizon). With the
  * swirl's axis the line of flight and a spin's axis too it is placed on the main thread (STREAM_PLACED), where the
  * balance on the swirl's circles is nowhere nothing but where every circle holds (ringsOf); with either axis off
- * that line the card runs it in passes (STREAM_REDRAWN; prepareStream says whether every cycle ends there).
- * Elsewhere STREAM_NONE.
+ * that line, and round a second hole where neither spins (pairCarried, E47), the card runs it in passes
+ * (STREAM_REDRAWN; prepareStream says whether every cycle ends there). Elsewhere STREAM_NONE.
  */
 export function streamKind (step: StepSettings, spawn: SpawnSettings) {
   if (step.orbitalStrength === 0 || step.speed !== 0 || !(step.gravityStrength > 0)) return STREAM_NONE
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return STREAM_NONE
-  if (!(step.inertia >= 0) || step.expansion !== 0 || step.companionRadius > 0 || step.shape.held > 0) return STREAM_NONE
+  if (!(step.inertia >= 0) || step.expansion !== 0 || step.shape.held > 0) return STREAM_NONE
   if ((step.gasCollisions > 0 || step.gasPressure > 0) && step.orbitShare > 0) return STREAM_NONE
   const plane = along(step.spinRight, step.spinUp, step.spinToward) && step.swirlZ !== 0 && along(step.swirlX, step.swirlY, step.swirlZ)
   setLaw(asked, step, spawn.radius, spawn.speedVariance)
+  if (step.companionRadius > 0 && !pairCarried(step, spawn)) return STREAM_NONE
   // (round a spin its horizon, inside which Kerr's clock has no meaning)
   const spin = plane ? asked[SPIN] : asked[SPUN]
   const horizon = asked[HORIZON] * (spin > 0 ? horizonRadius(spin) : 1)
@@ -426,8 +471,22 @@ export function streamKind (step: StepSettings, spawn: SpawnSettings) {
   const holeAside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY)
   const deep = step.farZ - step.holeWorldZ
   if (!(Math.max(holeAside - spawn.radius, 0) ** 2 + deep * deep > asked[CAPTURE] * asked[CAPTURE])) return STREAM_NONE
-  if (!plane) return STREAM_REDRAWN
+  if (!plane || asked[PAIRED] > 0) return STREAM_REDRAWN
   return ringsOf(asked) !== RINGS_UNPLACED ? STREAM_PLACED : STREAM_NONE
+}
+
+// Whether the passes carry the past round the second hole of `step` (asked laid for it): one that stands
+// somewhere, neither hole spinning (a spin round a pair moves a body by Kerr's law in each hole's own field or in
+// the pair's metric, pairWhirled, which the carry here does not hold: E51), its capture outside its horizon, and
+// the birth disc clear of it
+function pairCarried (step: StepSettings, spawn: SpawnSettings) {
+  if (!(asked[PAIRED] > 0)) return false
+  const turns = step.gravityStrength > 0 && asked[LIGHT] > 0
+  if (turns && (asked[SPUN] > 0 || step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0)) return false
+  if (!(asked[SECOND_CAPTURE] > asked[SECOND_HORIZON] * (1 + 1e-6))) return false
+  const aside = Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY)
+  const deep = step.farZ - step.companionWorldZ
+  return Math.max(aside - spawn.radius, 0) ** 2 + deep * deep > asked[SECOND_CAPTURE] * asked[SECOND_CAPTURE]
 }
 
 // The push and the rate on a body `r` from the axis and `h` along it from the hole, moving at `vr` and `vh`
@@ -1052,6 +1111,10 @@ function pushSpace (x: number, y: number, z: number, ux: number, uy: number, uz:
   force[RATE] = 0
   force[SPACE] = 1
   force[TURN] = 0
+  if (law[PAIRED] > 0) {
+    pushPair(x, y, z, ux, uy, uz)
+    return
+  }
   const distSq = x * x + y * y + z * z
   if (!(distSq < law[REACH] * law[REACH])) return
   const away = Math.sqrt(Math.max(distSq, 1))
@@ -1097,9 +1160,110 @@ function pushSpace (x: number, y: number, z: number, ux: number, uy: number, uz:
   force[SPACE] = pace
 }
 
+// Round two holes that do not spin (E47), stepSpace's loop over them: each within its reach pulls by Newton's
+// law with relativity's term for the angular momentum about it (wellPull), and its stream turns round the
+// swirl's axis through it, the two streams' rates and pushes added (streamOf); where both pull at Pull Falloff
+// 2, Relativity 1 and Gravity 1 the pull is their metric's geodesic (pairClosed, pairMotion of pair_metric.ts)
+// in place of each hole's own term
+const pairBody = new Float64Array(6)
+const motion = new Float64Array(4)
+function pushPair (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
+  const sx = x - law[SECOND_X]
+  const sy = y - law[SECOND_Y]
+  const sz = z - law[SECOND_Z]
+  const mainSq = x * x + y * y + z * z
+  const secondSq = sx * sx + sy * sy + sz * sz
+  const byMain = mainSq < law[REACH] * law[REACH]
+  const bySecond = secondSq < law[SECOND_REACH] * law[SECOND_REACH]
+  const paired = law[EXACT] > 0 && byMain && bySecond
+  let rate = 0
+  for (let k = 0; k < 2; k++) {
+    if (k === 0 ? !byMain : !bySecond) continue
+    const fx = k === 0 ? x : sx
+    const fy = k === 0 ? y : sy
+    const fz = k === 0 ? z : sz
+    const away = Math.sqrt(Math.max(k === 0 ? mainSq : secondSq, 1))
+    const circling = law[k === 0 ? K : SECOND_K] * Math.pow(away, -law[N]) / away
+    if (!paired) {
+      let well = 1
+      if (law[RELATIVITY] > 0 && law[LIGHT] > 0 && law[INERTIA] > 0) {
+        const cx = fy * uz - fz * uy
+        const cy = fz * ux - fx * uz
+        const cz = fx * uy - fy * ux
+        well = 1 + 3 * law[RELATIVITY] * (cx * cx + cy * cy + cz * cz) / Math.max(law[LIGHT] * law[LIGHT] * away * away, 1e-6)
+      }
+      force[0] -= fx * circling * well
+      force[1] -= fy * circling * well
+      force[2] -= fz * circling * well
+    }
+    const aim = law[SCALE] * law[SWIRL] * circling
+    force[0] += (law[SWIRL_Y] * fz - law[SWIRL_Z] * fy) * aim
+    force[1] += (law[SWIRL_Z] * fx - law[SWIRL_X] * fz) * aim
+    force[2] += (law[SWIRL_X] * fy - law[SWIRL_Y] * fx) * aim
+    rate += Math.abs(law[SCALE]) * Math.sqrt(circling)
+  }
+  if (paired) {
+    pairStand(x, y, z, ux, uy, uz)
+    force[0] += motion[0]
+    force[1] += motion[1]
+    force[2] += motion[2]
+  }
+  force[RATE] = rate
+}
+
+// The pair's geodesic at (x, y, z) from the main hole keeping (ux, uy, uz), into `motion`: its acceleration by its
+// own clock, then the pace of its clock against the far camera's
+function pairStand (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
+  pairBody[0] = x
+  pairBody[1] = y
+  pairBody[2] = z
+  pairBody[3] = ux
+  pairBody[4] = uy
+  pairBody[5] = uz
+  pairMotion(pairHoles, pairBody, motion)
+}
+
+// A hole's clock that does not spin at (x, y, z) from it, moving at (ux, uy, uz): ownClock of step_laws.ts, read
+// no nearer than `capture`
+function ownPace (x: number, y: number, z: number, ux: number, uy: number, uz: number, horizon: number, capture: number) {
+  const light = law[LIGHT]
+  const away = Math.max(Math.sqrt(Math.max(x * x + y * y + z * z, 1)), capture)
+  const lapse = Math.max(1 - horizon / away, 0)
+  let along = 0
+  let aroundSq = 0
+  if (light > 0) {
+    along = (ux * x + uy * y + uz * z) / (light * away)
+    aroundSq = Math.max((ux * ux + uy * uy + uz * uz) / (light * light) - along * along, 0)
+  }
+  return lapse / Math.sqrt(Math.max(lapse * (1 + aroundSq) + along * along, 1e-6))
+}
+
+// The pace of its clock round two holes (step_space_clock.ts): each hole's within its reach, Far Clock's share of
+// each, its speed's slowing counted once where both are; where both pull by their metric, the metric's
+function pairPace (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
+  const light = law[LIGHT]
+  const clock = law[CLOCK]
+  const alone = light > 0 ? 1 + (1 / Math.sqrt(1 + (ux * ux + uy * uy + uz * uz) / (light * light)) - 1) * clock : 1
+  const sx = x - law[SECOND_X]
+  const sy = y - law[SECOND_Y]
+  const sz = z - law[SECOND_Z]
+  const byMain = x * x + y * y + z * z < law[REACH] * law[REACH]
+  const bySecond = sx * sx + sy * sy + sz * sz < law[SECOND_REACH] * law[SECOND_REACH]
+  if (!byMain && !bySecond) return alone
+  if (byMain && bySecond && law[EXACT] > 0) {
+    pairStand(x, y, z, ux, uy, uz)
+    return 1 + (motion[3] - 1) * clock
+  }
+  let pace = 1
+  if (byMain) pace *= 1 + (ownPace(x, y, z, ux, uy, uz, law[HORIZON], law[CAPTURE]) - 1) * clock
+  if (bySecond) pace *= 1 + (ownPace(sx, sy, sz, ux, uy, uz, law[SECOND_HORIZON], law[SECOND_CAPTURE]) - 1) * clock
+  return byMain && bySecond && light > 0 ? pace / alone : pace
+}
+
 // The pace of its clock against the far camera's, Far Clock's share of it (paceAt in three dimensions)
 function paceSpace (x: number, y: number, z: number, ux: number, uy: number, uz: number) {
   if (law[CLOCK] <= 0) return 1
+  if (law[PAIRED] > 0) return pairPace(x, y, z, ux, uy, uz)
   const light = law[LIGHT]
   const speedSq = ux * ux + uy * uy + uz * uz
   const distSq = x * x + y * y + z * z
@@ -1158,8 +1322,7 @@ function pacedSpace (x: number, y: number, z: number) {
 
 // How far along the move from (x, y, z) by (mx, my, mz) it first comes within the capture radius, or -1
 // (horizonMet)
-function metSpace (x: number, y: number, z: number, mx: number, my: number, mz: number) {
-  const capture = law[CAPTURE]
+function metSpace (x: number, y: number, z: number, mx: number, my: number, mz: number, capture = law[CAPTURE]) {
   const moveSq = mx * mx + my * my + mz * mz
   const line = moveSq > 0 ? -(x * mx + y * my + z * mz) / moveSq : 0
   const along = Math.min(Math.max(line, 0), 1)
@@ -1189,6 +1352,187 @@ function turnFree (o: number, angle: number) {
   free[o + 2] = vz * c + (ax * vy - ay * vx) * s + az * along
 }
 
+// ---- Round a pair: the exponential midpoint turning with the stream ----
+//
+// Round two holes the streams turn about two axes and no meridian plane holds. The exponential midpoint above
+// holds the push along a piece as a straight line in time, which a body the stream carries round sees turn: a body
+// the streams nearly hold drifted in by that error alone, and under a strong draw at Relativity 0 (Orbital Force
+// 1 000, Size 0.1) its cycles ended 25% to 39% before the step's model's, which hold within 2% from its own
+// pieces to sixteen times finer, and 7% short at four times its pieces (12.12.2026). The step's own split about
+// the stream's turn (a half kick, the move, a half kick: step_stream.ts) kept the circles but not the drag, and
+// below Inertia 1 its pieces ended a cycle 3% late, an error of the first order in the piece (0.73% at four
+// times, 0.18% at sixteen).
+// So round a pair a piece takes the push as turning at the stream's turn w where it opens (streamTurn,
+// streamShare: each hole's share of its stream's rate, weighed as its draw is, as the step reads it), the push
+// taken halfway and turned back to where the piece opens. The law with a push that turns at w is solved
+// exactly: in the frame turning with it the speed u goes as u' = -(g + w x) u + q, so u = e^(-(g + w x) t) (u0 -
+// u_inf) + u_inf with u_inf = (g + w x)^-1 q, and the speed and the move in the scene's frame are v = e^(-g t)
+// (u0 - u_inf) + R(w t) u_inf and its integral, the second a helix's chord (streamMove's). So a circle a stream
+// holds is a point the piece leaves as it found it, and with no turn the piece is the midpoint above.
+
+// The piece's turn, radians a frame about its axis
+const turnBy = new Float64Array(3)
+const sinCos = new Float64Array(2)
+
+// sin(a) / a and (1 - cos a) / a by their series below a radian (turnOf of step_stream.ts), into sinCos
+function turnShares (a: number) {
+  if (a >= 1) {
+    sinCos[0] = Math.sin(a) / a
+    sinCos[1] = (1 - Math.cos(a)) / a
+    return
+  }
+  const sq = a * a
+  sinCos[0] = 1 - sq / 6 * (1 - sq / 20 * (1 - sq / 42 * (1 - sq / 72)))
+  sinCos[1] = a / 2 * (1 - sq / 12 * (1 - sq / 30 * (1 - sq / 56 * (1 - sq / 90))))
+}
+
+// The share of the stream's turn round a hole (fx, fy, fz) away a piece turns a body keeping (vx, vy, vz) at
+// (streamShare): its own rate round the swirl's axis as a share of the stream's there, `stream`, held within 0
+// and 1, times the share of its speed across the axis that goes round it to the 48th power
+function streamShare (fx: number, fy: number, fz: number, vx: number, vy: number, vz: number, stream: number) {
+  if (stream === 0) return 0
+  const sx = law[SWIRL_X]
+  const sy = law[SWIRL_Y]
+  const sz = law[SWIRL_Z]
+  const up = sx * fx + sy * fy + sz * fz
+  const aside = Math.max(fx * fx + fy * fy + fz * fz - up * up, 1e-12)
+  const own = (sx * (fy * vz - fz * vy) + sy * (fz * vx - fx * vz) + sz * (fx * vy - fy * vx)) / aside
+  const along = sx * vx + sy * vy + sz * vz
+  const across = vx * vx + vy * vy + vz * vz - along * along
+  if (across <= 0) return 0
+  const outward = vx * (fx - sx * up) + vy * (fy - sy * up) + vz * (fz - sz * up)
+  let round = Math.max(1 - outward * outward / (aside * across), 0)
+  round *= round
+  round *= round
+  round *= round
+  const round16 = round * round
+  return Math.min(Math.max(own / stream, 0), 1) * round16 * round16 * round16
+}
+
+// The turn a piece opening at (x, y, z) from the main hole keeping (vx, vy, vz) takes, into turnBy (streamTurn):
+// the swirl's axis times each hole's share within its reach, weighed as its draw is, over `rate`, the draws' sum
+function streamTurn (x: number, y: number, z: number, vx: number, vy: number, vz: number, rate: number) {
+  turnBy[0] = 0
+  turnBy[1] = 0
+  turnBy[2] = 0
+  if (!(rate > 0)) return
+  let spin = 0
+  for (let k = 0; k < 2; k++) {
+    const fx = k === 0 ? x : x - law[SECOND_X]
+    const fy = k === 0 ? y : y - law[SECOND_Y]
+    const fz = k === 0 ? z : z - law[SECOND_Z]
+    const distSq = fx * fx + fy * fy + fz * fz
+    const reach = law[k === 0 ? REACH : SECOND_REACH]
+    if (!(distSq < reach * reach)) continue
+    const away = Math.sqrt(Math.max(distSq, 1))
+    const circling = law[k === 0 ? K : SECOND_K] * Math.pow(away, -law[N]) / away
+    const stream = Math.sign(law[SCALE]) * law[SWIRL] * Math.sqrt(circling)
+    spin += law[SCALE] * law[SWIRL] * circling * streamShare(fx, fy, fz, vx, vy, vz, stream)
+  }
+  turnBy[0] = law[SWIRL_X] * spin / rate
+  turnBy[1] = law[SWIRL_Y] * spin / rate
+  turnBy[2] = law[SWIRL_Z] * spin / rate
+}
+
+// The law over `span` from the body's speed in free, the push b q turning at turnBy from where the piece opens and
+// the drag at force's rate held, solved exactly, into stepped: the move, then the speed at its end. With no turn,
+// solvedSpace's
+const steady = new Float64Array(3)
+function solvedTurned (span: number, qx: number, qy: number, qz: number) {
+  const g = law[A] + law[B] * force[RATE]
+  const gs = g * span
+  const keep = Math.exp(-gs)
+  const gained = gs < 1e-3 ? span * (1 - gs * (0.5 - gs / 6)) : (1 - keep) / g
+  const lag = gs < 1e-3 ? span * span * (0.5 - gs * (1 / 6 - gs / 24)) : (span - gained) / g
+  const omega = Math.sqrt(turnBy[0] * turnBy[0] + turnBy[1] * turnBy[1] + turnBy[2] * turnBy[2])
+  const v0x = free[UX]
+  const v0y = free[UY]
+  const v0z = free[UZ]
+  if (!(omega > 0)) {
+    stepped[0] = v0x * gained + qx * lag
+    stepped[1] = v0y * gained + qy * lag
+    stepped[2] = v0z * gained + qz * lag
+    stepped[3] = v0x * keep + qx * gained
+    stepped[4] = v0y * keep + qy * gained
+    stepped[5] = v0z * keep + qz * gained
+    return
+  }
+  const nx = turnBy[0] / omega
+  const ny = turnBy[1] / omega
+  const nz = turnBy[2] / omega
+  // Along the turn's axis the push does not turn: the plain law there
+  const vAlong = nx * v0x + ny * v0y + nz * v0z
+  const qAlong = nx * qx + ny * qy + nz * qz
+  const moveAlong = vAlong * gained + qAlong * lag
+  const speedAlong = vAlong * keep + qAlong * gained
+  // Across it the steady speed in the turning frame, (g + w x)^-1 q: (g q - omega n x q) / (g^2 + omega^2)
+  const px = qx - nx * qAlong
+  const py = qy - ny * qAlong
+  const pz = qz - nz * qAlong
+  const inNorm = 1 / (g * g + omega * omega)
+  steady[0] = (g * px - omega * (ny * pz - nz * py)) * inNorm
+  steady[1] = (g * py - omega * (nz * px - nx * pz)) * inNorm
+  steady[2] = (g * pz - omega * (nx * py - ny * px)) * inNorm
+  // The steady speed carried round at w: its helix's chord and where it has turned to
+  const angle = omega * span
+  turnShares(angle)
+  const sinc = sinCos[0]
+  const cosc = sinCos[1]
+  const c = 1 - cosc * angle
+  const s = sinc * angle
+  for (let k = 0; k < 3; k++) {
+    const n = k === 0 ? nx : k === 1 ? ny : nz
+    const v0 = k === 0 ? v0x : k === 1 ? v0y : v0z
+    const a = steady[k]
+    const turned = k === 0 ? ny * steady[2] - nz * steady[1] : k === 1 ? nz * steady[0] - nx * steady[2] : nx * steady[1] - ny * steady[0]
+    const across = v0 - n * vAlong - a
+    stepped[k] = n * moveAlong + across * gained + span * (a * sinc + turned * cosc)
+    stepped[3 + k] = n * speedAlong + across * keep + a * c + turned * s
+  }
+}
+
+// A piece of `span` of the far camera's time round a pair from (x, y, z), the body's speed in free and the push
+// where it stands in force, its clock's pace there `start`: the push's turn where it opens, the law over half the
+// piece for the push there, its clock and the push read where that leaves it, and the law over the whole for the
+// push halfway turned back by the turn to where it opens. The move into stepped, the speed it ends at into free;
+// its own time
+function pairPiece (x: number, y: number, z: number, span: number, start: number) {
+  streamTurn(x, y, z, free[UX], free[UY], free[UZ], force[RATE])
+  const b = law[B]
+  const half = 0.5 * span * start
+  solvedTurned(half, b * force[0], b * force[1], b * force[2])
+  const hx = x + stepped[0]
+  const hy = y + stepped[1]
+  const hz = z + stepped[2]
+  const lived = span * paceSpace(hx, hy, hz, stepped[3], stepped[4], stepped[5])
+  pushSpace(hx, hy, hz, stepped[3], stepped[4], stepped[5])
+  // The push halfway, turned back by the turn over half the piece
+  const omega = Math.sqrt(turnBy[0] * turnBy[0] + turnBy[1] * turnBy[1] + turnBy[2] * turnBy[2])
+  let qx = force[0]
+  let qy = force[1]
+  let qz = force[2]
+  if (omega > 0) {
+    const nx = turnBy[0] / omega
+    const ny = turnBy[1] / omega
+    const nz = turnBy[2] / omega
+    const back = -omega * half
+    const cb = Math.cos(back)
+    const sb = Math.sin(back)
+    const along = (nx * qx + ny * qy + nz * qz) * (1 - cb)
+    const rx = qx * cb + (ny * qz - nz * qy) * sb + nx * along
+    const ry = qy * cb + (nz * qx - nx * qz) * sb + ny * along
+    const rz = qz * cb + (nx * qy - ny * qx) * sb + nz * along
+    qx = rx
+    qy = ry
+    qz = rz
+  }
+  solvedTurned(lived, b * qx, b * qy, b * qz)
+  free[UX] = stepped[3]
+  free[UY] = stepped[4]
+  free[UZ] = stepped[5]
+  return lived
+}
+
 /**
  * Carries the body in `free` on by the law in three dimensions until the far camera's time since its birth is
  * `until` frames, for `work` of the law's evaluations at most: RAN, ENDED where a horizon takes it or it leaves
@@ -1211,7 +1555,11 @@ function carrySpace (until: number, work = Infinity) {
     const ux = free[UX]
     const uy = free[UY]
     const uz = free[UZ]
-    const away = Math.sqrt(Math.max(x * x + y * y + z * z, 1))
+    // (round a pair, the nearer hole's distance bounds the piece, as the nearest bounds the step's)
+    const sx = x - law[SECOND_X]
+    const sy = y - law[SECOND_Y]
+    const sz = z - law[SECOND_Z]
+    const away = Math.sqrt(Math.max(law[PAIRED] > 0 ? Math.min(x * x + y * y + z * z, sx * sx + sy * sy + sz * sz) : x * x + y * y + z * z, 1))
     // The fastest it goes over the piece (carry), and the hole's turn of its place besides
     const speed = Math.sqrt(ux * ux + uy * uy + uz * uz)
     const pushed = Math.sqrt(force[0] * force[0] + force[1] * force[1] + force[2] * force[2])
@@ -1222,13 +1570,28 @@ function carrySpace (until: number, work = Infinity) {
     let bound = fast > 0 ? away / fast : Infinity
     const back = Math.sqrt(pushed / away)
     if (back > 0 && !damped) bound = Math.min(bound, Math.max(back, draw) / (back * back))
+    // Round a pair, along each hole's radius ROOM_FINE of its room while Far Clock slows the clock, as in the
+    // hole's meridian plane: bounded by the distance alone the last of a fall into the heavier hole of Size 2 was
+    // taken whole, four steps late in a cycle of 191 (12.12.2026)
+    if (law[PAIRED] > 0) {
+      for (let k = 0; k < 2; k++) {
+        const fx = k === 0 ? x : sx
+        const fy = k === 0 ? y : sy
+        const fz = k === 0 ? z : sz
+        const reach = Math.sqrt(Math.max(fx * fx + fy * fy + fz * fz, 1))
+        const radial = Math.abs(fx * ux + fy * uy + fz * uz) / reach
+        const room = fieldRoom(reach, law[k === 0 ? CAPTURE : SECOND_CAPTURE], law[k === 0 ? HORIZON : SECOND_HORIZON], 0, law[CLOCK])
+        if (radial > 0) bound = Math.min(bound, ROOM_FINE / FINE * room / radial)
+      }
+    }
     const sPace = force[SPACE]
     const start = paceSpace(x, y, z, ux, uy, uz)
     const left = until - free[T]
     const span = bound < Infinity && start > 0 ? Math.min(left, fineness * FINE * bound * sPace / start) : left
     if (!(span < Infinity)) return RAN
     let lived = 0
-    if (damped) {
+    if (law[PAIRED] > 0 && !damped) lived = pairPiece(x, y, z, span, start)
+    else if (damped) {
       const half = 0.5 * span * start / sPace
       const hx = x + ux * half
       const hy = y + uy * half
@@ -1259,7 +1622,11 @@ function carrySpace (until: number, work = Infinity) {
       free[UY] = stepped[4]
       free[UZ] = stepped[5]
     }
-    const met = metSpace(x, y, z, stepped[0], stepped[1], stepped[2])
+    let met = metSpace(x, y, z, stepped[0], stepped[1], stepped[2])
+    if (law[PAIRED] > 0) {
+      const metSecond = metSpace(sx, sy, sz, stepped[0], stepped[1], stepped[2], law[SECOND_CAPTURE])
+      if (metSecond >= 0 && (met < 0 || metSecond < met)) met = metSecond
+    }
     if (met >= 0) {
       free[T] += met * span
       return ENDED
@@ -1328,6 +1695,7 @@ function standSpace (x: number, y: number) {
 export function prepareStream (step: StepSettings, disc: number, variance: number, work = Infinity) {
   laid++
   setLaw(law, step, disc, variance)
+  if (law[PAIRED] > 0) layPair()
   nodesLaid = 0
   nodeOpen = false
   return layStream(work)

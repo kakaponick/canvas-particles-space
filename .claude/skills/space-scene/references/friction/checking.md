@@ -127,10 +127,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   short list of modules failed on `m.base_speed`, the whole `MODULES` list ran), and a second drove it a frame
   at a time from `sceneOf`, the model laid anew from each frame's step as the pair moved, naming each body past
   50 c with its distance from both holes. It found the bodies at 1.12 r_s of the second hole in two minutes,
-  where the card's `measure()` waited 20 minutes for its turn.
+  where the card's `measure()` waited 20 minutes for its turn. E47 (2026-12-12) wrote the same throwaway again to
+  read far-end births' cycles on the model against `streamCarry` at fines 1, 4 and 16 over twenty scenes, each
+  run a second where `laws.mjs` spent 110 s entering its subjects on a busy machine.
 - Missing: `node scripts/lab.mjs model --set '<json>' [--frames] [--fine]`, the step's model on a scene's first
   particles frame by frame, printing the fastest each `--every` steps and each body that passes a speed, with its
-  distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's.
+  distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's; and
+  `--cycles <births>`, far-end births' cycles beside the main thread's carry (`streamCarry`) at the same fine.
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
 
 ### The step's model of the sheet stood behind the step's text (2026-12-11)
