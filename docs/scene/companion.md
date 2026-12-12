@@ -12,7 +12,7 @@ Changes with it:
 Checked:
 
 - `pnpm test` (`scripts/laws/pair.mjs`): the gap closes by Peters' law alike at 1/30 and 1/240 s frames, and the pair turns at omega^2 a^3 = (1 + Size) / 2.
-- `pnpm test` (`scripts/laws/world.mjs`): `closedPhase` against omega summed in a million steps, within 1e-9, through Orbit Floor; a second of a scene with a closing, precessing pair in 60 and 240 frames leaves both holes in the same place, within 1e-6 of their distance; a merger within a second falls at the same moment and phase in one step as in 10 000.
+- `pnpm test` (`scripts/laws/world.mjs`): `closedPhase` against omega summed in a million steps, within 1e-9, through Orbit Floor; a second of a scene with a closing, precessing pair in 60 and 240 frames leaves both holes in the same place, within 1e-6 of their distance; a merger within a second falls at the same moment and phase, and the plane is carried to the same place, in one step as in 10 000; the plane stepped at 60 frames a second against simple precession integrated finely, J's way and the line between the two within 1e-6, over a minute of the closest equal pair from half again its Orbit Floor at Inspiral 1 through its merger, and of Size 0.7 at Inspiral 300 at Precession 1 and 40.
 
 Gated:
 

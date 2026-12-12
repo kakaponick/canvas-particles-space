@@ -60,8 +60,8 @@ Packages that edit one file take turns; the rest run side by side.
 | E36 | Near a moving hole of a pair the field is the hole's own, boosted | | `pair_metric.ts`, `step_pair.ts`, `step_pair_kerr.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth | E36 | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
-| E41 | The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns | | `companion.ts`, `scene.ts`, `pair_clock.ts` |
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
+| E46 | Each hole's spin precesses at its own rate, and the spins turn each other | | `companion.ts`, `pair_clock.ts`, `scene.ts` |
 | E47 | Under Orbital Force with no flight the past round a second hole leaves the stream's field | | `particle_simulation.ts`, `newborn_swirl.ts`, `field_feedback.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |

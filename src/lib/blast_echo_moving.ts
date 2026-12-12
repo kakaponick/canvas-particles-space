@@ -1053,16 +1053,13 @@ export function echoSheetShape (out: Float64Array, frame: Float64Array, depth: n
   const reach = 2 ** Math.ceil(Math.log2(4 * (frame[F.blast + 3] + Math.abs(depth) + d1 + d2)))
   out[S.r0] = r0
   out[S.span] = Math.log(1 + reach / r0)
-  // The clock as it stood at the blast, in the sheet's frame: none for a circle; rounded as the rest, its turns to a
-  // ten-thousandth of a radian
+  // The clock as it stood at the blast, in the sheet's frame: none for a circle; rounded as the rest
   const C = PAIR_CLOCK
   if (!clocked) out.fill(0, S.clock, S.clock + C.length)
   else {
     clockTurned(clockBlast, 0, ax, ay, az, bx, by, bz, fx, fy, fz, out, S.clock)
     if (!exact) {
       for (const scalar of [C.kepler, C.closing, C.floor, C.merger, C.gap, C.precess, C.lean, C.mergedSize]) out[S.clock + scalar] = roundSigned(out[S.clock + scalar])
-      const turned = ((out[S.clock + C.turned] % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-      out[S.clock + C.turned] = Math.round(turned * 10000) / 10000
       for (const vector of CLOCK_VECTORS) roundVector(out, S.clock + vector, out[S.clock + vector], out[S.clock + vector + 1], out[S.clock + vector + 2])
     }
   }

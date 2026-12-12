@@ -1053,8 +1053,8 @@ export default function pair ({ law, waiting }, m) {
     const pair = createPair()
     stepPair(pair, 1, 0, 1, 0, clock, 1 / 60, 0, CLOSEST, 0)
     t.is('how far the two have merged', pair.merged, 1)
-    precessPair(pair, 1, 0, 1, clock, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
-    t.is('radians turned in a step after the merger', pair.precessed, 0)
+    precessPair(pair, 1, 1, clock, 1 / 60, CLOSEST, 1, 0, 0, 1, 0.9, 0, 0, 0, 0.5, 0)
+    t.is('the plane\'s carried turn after a step past the merger, against none', Array.from(pair.carried).join(' '), '1 0 0 0 0')
   })
 
   // A pair that stands still, a second hole 24 radii from a main one 5% of the short side, with nothing else

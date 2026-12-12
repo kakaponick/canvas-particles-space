@@ -190,25 +190,160 @@ export default function world ({ law }, m) {
   })
 
   law('A closing pair\'s precession over a second, and the moment and phase of its merger, are the same in one step as in 10 000, through Orbit Floor too', t => {
-    const { createPair, stepPair, precessPair } = m.companion
+    const { createPair, stepPair, precessPair, carry } = m.companion
     const turnedIn = (steps, distance, inspiral) => {
       const pair = createPair()
       stepPair(pair, 0.5, distance, 1, 0, 40, 0, 0, 0.6, inspiral)
       for (let step = 0; step < steps; step++) {
         stepPair(pair, 0.5, distance, 1, 0, 40, 1 / steps, (step + 1) / steps, 0.6, inspiral)
-        precessPair(pair, 0.5, pair.gap, 1, 40, 1 / steps, 0.6, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
+        precessPair(pair, 0.5, 1, 40, 1 / steps, 0.6, 1, 0, 0.6, 0.8, 0.9, 0, 0, 0, 0.35, 0.2)
       }
-      return { turned: pair.precessed, gap: pair.gap, mergedAt: pair.mergedAt, mergedPhase: pair.mergedPhase }
+      // The way the plane faces, carried, and its own first direction, carried and turned back by the twist
+      const face = new Float64Array(3)
+      const first = new Float64Array(3)
+      const twist = pair.carried[4]
+      carry(pair.carried, 0, 0, 0.6, 0.8, face, 0)
+      carry(pair.carried, 0, Math.cos(twist), -0.8 * Math.sin(twist), 0.6 * Math.sin(twist), first, 0)
+      return { face, first, twist, gap: pair.gap, mergedAt: pair.mergedAt, mergedPhase: pair.mergedPhase }
     }
     for (const [what, distance, inspiral] of [['closing a tenth of its gap', 8, 330], ['closing to Orbit Floor within the second', 3, 30]]) {
       const one = turnedIn(1, distance, inspiral)
       const many = turnedIn(10000, distance, inspiral)
       t.above(`${what}: main radii the gap closed`, distance - one.gap, 0.05 * distance)
-      t.within(`${what}: radians the plane turned`, one.turned, many.turned, 1e-9)
+      t.above(`${what}: radians the plane's own directions turned back`, Math.abs(many.twist), 1e-3)
+      t.near(`${what}: the plane's normal, carried, against 10 000 steps`, Math.hypot(...one.face.map((c, k) => c - many.face[k])), 0, 1e-9)
+      t.near(`${what}: the plane's first direction, carried, against 10 000 steps`, Math.hypot(...one.first.map((c, k) => c - many.first[k])), 0, 1e-9)
       if (one.gap > 0) continue
       t.below(`${what}: the second of the merger`, one.mergedAt, 1)
       t.within(`${what}: the second of the merger, in one step against 10 000`, one.mergedAt, many.mergedAt, 1e-9)
       t.within(`${what}: the pair's phase at the merger, radians`, one.mergedPhase, many.mergedPhase, 1e-9)
     }
+  })
+
+  // Simple precession (Apostolatos et al. 1994) integrated finely in the scene's own frame and seconds: the plane's
+  // normal m and the spins' sum S turn about J = L m + S at P |J| / h^3, the waves take L down along m (dJ / dt =
+  // dL / dt m), and the plane's first direction e turns at that rate less its part along m (the frame of least
+  // rotation); the orbit's phase at Kepler's rate k / h^1.5 in that plane; h the gap held at the Orbit Floor, a^4
+  // falling evenly by Peters' law up to the merger. Fourth-order Runge and Kutta, `fine` steps a frame: the kink at
+  // the floor holds it to the second order there, so a pair that reaches its floor fast takes 256 (16 left it 3e-6 off)
+  function finePrecession ({ size, distance, closest, inspiral, share, spin1, spin2, perSecond, frames, fine }) {
+    const P = (2 + 1.5 * size) * 2 * perSecond * share / 8
+    const lean = size * Math.sqrt(2 / (1 + size))
+    const kepler = perSecond * Math.sqrt((1 + size) / 2)
+    const closing = 6.4 * inspiral * size * (1 + size) * perSecond
+    const from4 = (distance * SHADOW_RADII) ** 4
+    const floor = (1 + size) * closest * SHADOW_RADII
+    const merger = closing > 0 ? from4 / closing : Infinity
+    const held = t => Math.max(Math.sqrt(Math.sqrt(Math.max(from4 - closing * t, 0))), floor)
+    // y: m, S, e, the phase
+    const rate = (t, y, out) => {
+      if (t > merger) return out.fill(0)
+      const h = held(t)
+      const L = lean * Math.sqrt(h)
+      const J = [0, 1, 2].map(c => L * y[c] + y[3 + c])
+      const scale = P / (h * h * h)
+      const w = J.map(c => scale * c)
+      const along = w[0] * y[0] + w[1] * y[1] + w[2] * y[2]
+      const frame = w.map((c, k) => c - along * y[k])
+      const cross = (a, b, at) => {
+        out[at] = a[1] * b[2] - a[2] * b[1]
+        out[at + 1] = a[2] * b[0] - a[0] * b[2]
+        out[at + 2] = a[0] * b[1] - a[1] * b[0]
+      }
+      cross(w, y.slice(0, 3), 0)
+      cross(w, y.slice(3, 6), 3)
+      cross(frame, y.slice(6, 9), 6)
+      out[9] = kepler / (h * Math.sqrt(h))
+      return out
+    }
+    const y = Float64Array.from([0, 0, 1, ...spin1.map((c, k) => c + size * size * spin2[k]), 1, 0, 0, 0])
+    const k1 = new Float64Array(10)
+    const k2 = new Float64Array(10)
+    const k3 = new Float64Array(10)
+    const k4 = new Float64Array(10)
+    const at = new Float64Array(10)
+    const states = []
+    const dt = 1 / REFERENCE_FPS / fine
+    for (let step = 0; step < frames * fine; step++) {
+      const t = step * dt
+      // The merger falls within a step: the step ends there
+      const h = Math.min(dt, Math.max(merger - t, 0))
+      if (h > 0) {
+        rate(t, y, k1)
+        for (let c = 0; c < 10; c++) at[c] = y[c] + h / 2 * k1[c]
+        rate(t + h / 2, at, k2)
+        for (let c = 0; c < 10; c++) at[c] = y[c] + h / 2 * k2[c]
+        rate(t + h / 2, at, k3)
+        for (let c = 0; c < 10; c++) at[c] = y[c] + h * k3[c]
+        rate(t + h, at, k4)
+        for (let c = 0; c < 10; c++) y[c] += h / 6 * (k1[c] + 2 * k2[c] + 2 * k3[c] + k4[c])
+      }
+      if ((step + 1) % fine === 0) {
+        const L = lean * Math.sqrt(held(Math.min(t + dt, merger)))
+        const J = [0, 1, 2].map(c => L * y[c] + y[3 + c])
+        const n = Math.hypot(...J)
+        const m = [y[0], y[1], y[2]]
+        const e = [y[6], y[7], y[8]]
+        const f = [m[1] * e[2] - m[2] * e[1], m[2] * e[0] - m[0] * e[2], m[0] * e[1] - m[1] * e[0]]
+        states.push({ J: J.map(c => c / n), line: e.map((c, k) => Math.cos(y[9]) * c + Math.sin(y[9]) * f[k]) })
+      }
+    }
+    return states
+  }
+
+  // The same pair stepped as the scene steps it (stepPair, precessPair, the plane's own directions turned back by
+  // the twist and carried: scene.ts), at 60 frames a second
+  function steppedPrecession ({ size, distance, closest, inspiral, share, spin1, spin2, perSecond, frames }) {
+    const { createPair, stepPair, precessPair, carry } = m.companion
+    const pair = createPair()
+    const out = new Float64Array(3)
+    const states = []
+    const lean = size * Math.sqrt(2 / (1 + size))
+    const floor = (1 + size) * closest * SHADOW_RADII
+    for (let frame = 0; frame < frames; frame++) {
+      stepPair(pair, size, distance, 1, 0, perSecond, 1 / REFERENCE_FPS, (frame + 1) / REFERENCE_FPS, closest, inspiral, 0, 0)
+      precessPair(pair, size, 1, perSecond, 1 / REFERENCE_FPS, closest, share, 0, 0, 1, ...spin1, ...spin2)
+      const twist = pair.carried[4]
+      const shown = v => {
+        carry(pair.carried, 0, v[0], v[1], v[2], out, 0)
+        return Array.from(out)
+      }
+      const m3 = shown([0, 0, 1])
+      const e = shown([Math.cos(twist), -Math.sin(twist), 0])
+      const f = shown([Math.sin(twist), Math.cos(twist), 0])
+      const S = shown(spin1.map((c, k) => c + size * size * spin2[k]))
+      const L = lean * Math.sqrt(Math.max(pair.gap * SHADOW_RADII, floor))
+      const J = [0, 1, 2].map(c => L * m3[c] + S[c])
+      const n = Math.hypot(...J)
+      states.push({ J: J.map(c => c / n), line: e.map((c, k) => Math.cos(pair.phase) * c + Math.sin(pair.phase) * f[k]), since: pair.since })
+    }
+    return states
+  }
+
+  // The closest equal pair from half again its Orbit Floor at Inspiral 1 round the main hole at Spin 0.9, 100
+  // degrees off the orbit's axis, which reaches its floor and merges within the minute; and Size 0.7 from Distance
+  // 8 at Inspiral 300 with both holes spinning off the axis, at Precession 1 and 40
+  const PRECESSING = [
+    ['the closest equal pair from half again its Orbit Floor at Inspiral 1, Spin 0.9 100 degrees off the axis', { size: 1, distance: 1.5 * 5.7 / SHADOW_RADII, closest: 5.7 / (2 * SHADOW_RADII), inspiral: 1, share: 1, spin1: [0.9 * Math.sin(1.745), 0, 0.9 * Math.cos(1.745)], spin2: [0, 0, 0], perSecond: 39, frames: 3600, fine: 8 }],
+    ['Size 0.7 from Distance 8 at Inspiral 300, both holes spinning off the axis', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 1, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], perSecond: 39, frames: 600, fine: 256 }],
+    ['that pair at Precession 40', { size: 0.7, distance: 8, closest: 1.1, inspiral: 300, share: 40, spin1: [0.5, -0.6, 0.3], spin2: [0, 0.7, 0], perSecond: 39, frames: 600, fine: 256 }]
+  ]
+
+  law('The orbit\'s plane precesses about a J the waves take down along the orbit\'s own angular momentum and nothing else turns, its phase Kepler\'s in the plane carried with no turn of its own: the scene\'s steps against simple precession integrated finely, J\'s way within 1e-6 and the line between the two within 1e-6 rad of it every frame', PRECESSING, (t, [name, pair]) => {
+    const fine = finePrecession(pair)
+    const stepped = steppedPrecession(pair)
+    let way = 0
+    let line = 0
+    let swung = 0
+    for (let frame = 0; frame < stepped.length; frame++) {
+      const a = stepped[frame]
+      const b = fine[frame]
+      way = Math.max(way, Math.hypot(...a.J.map((c, k) => c - b.J[k])))
+      line = Math.max(line, Math.hypot(...a.line.map((c, k) => c - b.line[k])))
+      swung = Math.max(swung, Math.hypot(...b.J.map((c, k) => c - fine[0].J[k])))
+    }
+    t.above(`${name}: J's way moved over the run, as the waves took L down along m`, swung, 1e-4)
+    t.below(`${name}: J's way off the fine integration's, at the farthest`, way, 1e-6)
+    t.below(`${name}: the line between the two off the fine integration's, radians at the farthest`, line, 1e-6)
   })
 }

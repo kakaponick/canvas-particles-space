@@ -428,27 +428,27 @@ export default function echo ({ law, waiting }, m) {
     t.is('traces in 60 frames, a pair without spin at Inspiral 1, the Blast Clock running', sheetTraces({ companionInspiral: 1 }, true), 1)
   })
 
-  // The pair stepped as the scene steps it (stepPair, precessPair, and the plane carried by the shortest turn onto
-  // where it faces, the spins turned as they are: scene.ts), `perSecond` r_s / c of the world's light a second, the
-  // plane as its tilt sets it the scene's own x and y; and the clock (pair_clock.ts) laid from its state after the
-  // first step, as advance lays it, in the main hole's r_s and r_s / c
+  // The pair stepped as the scene steps it (stepPair, precessPair, and the plane and the spins carried by its turn,
+  // the plane's own directions turned back by its twist: scene.ts), `perSecond` r_s / c of the world's light a
+  // second, the plane as its tilt sets it the scene's own x and y; and the clock (pair_clock.ts) laid from its state
+  // after the first step, as advance lays it, in the main hole's r_s and r_s / c
   const C = m.pair_clock.PAIR_CLOCK
   const { SHADOW_RADII } = m.units
   function steppedPair ({ size, distance, closest, inspiral, share, spin1, spin2, speed = 1, perSecond = 39, frames, dt = 1 / 60 }) {
-    const { createPair, stepPair, precessPair, precessed } = m.companion
-    const { turnOnto } = m.camera_pose
+    const { createPair, stepPair, precessPair, carry } = m.companion
     const pair = createPair()
-    const turned = new Float64Array(3)
     const plane = new Float64Array(9)
     const spins = new Float64Array(6)
     const states = []
     for (let frame = 0; frame <= frames; frame++) {
       stepPair(pair, size, distance, speed, 0, perSecond, dt, (frame + 1) * dt, closest, inspiral, 0, 0)
-      if (share > 0) precessPair(pair, size, pair.gap, speed, perSecond, dt, closest, share, 0, 0, 1, ...spin1, ...spin2)
-      precessed(pair, 0, 0, 1, turned, 0)
-      for (let column = 0; column < 9; column += 3) turnOnto(0, 0, 1, turned[0], turned[1], turned[2], column === 0 ? 1 : 0, column === 3 ? 1 : 0, column === 6 ? 1 : 0, plane, column)
-      precessed(pair, spin1[0], spin1[1], spin1[2], spins, 0)
-      precessed(pair, spin2[0], spin2[1], spin2[2], spins, 3)
+      if (share > 0) precessPair(pair, size, speed, perSecond, dt, closest, share, 0, 0, 1, ...spin1, ...spin2)
+      const twist = pair.carried[4]
+      carry(pair.carried, 0, Math.cos(twist), -Math.sin(twist), 0, plane, 0)
+      carry(pair.carried, 0, Math.sin(twist), Math.cos(twist), 0, plane, 3)
+      carry(pair.carried, 0, 0, 0, 1, plane, 6)
+      carry(pair.carried, 0, spin1[0], spin1[1], spin1[2], spins, 0)
+      carry(pair.carried, 0, spin2[0], spin2[1], spin2[2], spins, 3)
       const at = (x, y) => [0, 1, 2].map(c => (x * plane[c] + y * plane[3 + c]) * SHADOW_RADII)
       states.push({ first: at(pair.mainX, pair.mainY), second: at(pair.companionX, pair.companionY), spins: Array.from(spins), since: pair.since })
       if (frame === 0) {
@@ -463,12 +463,12 @@ export default function echo ({ law, waiting }, m) {
         const turn = pair.omega < 0 ? -1 : 1
         clock[C.precess] = share > 0 ? (2 + 1.5 * size) * 2 * speed * share / 8 : 0
         clock[C.lean] = turn * size * Math.sqrt(2 / (1 + size))
-        for (let c = 0; c < 3; c++) clock[C.total + c] = spin1[c] + size * size * spin2[c]
-        clock[C.base + 2] = 1
-        clock[C.line] = Math.cos(pair.phase)
-        clock[C.line + 1] = Math.sin(pair.phase)
-        clock[C.turned] = pair.precessed
-        clock.set([...spin1, ...spin2], C.spins)
+        for (let c = 0; c < 3; c++) {
+          clock[C.total + c] = spins[c] + size * size * spins[3 + c]
+          clock[C.base + c] = plane[6 + c]
+          clock[C.line + c] = Math.cos(pair.phase) * plane[c] + Math.sin(pair.phase) * plane[3 + c]
+        }
+        clock.set(spins, C.spins)
         clock[C.mergedSize] = 1 + size
         states.clock = clock
       }

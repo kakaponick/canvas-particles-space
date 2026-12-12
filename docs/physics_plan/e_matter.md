@@ -283,33 +283,6 @@ Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the compo
   lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
   the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
 
-### E41. The orbit's plane precesses about a J that keeps its way, its phase carried in the plane as it turns
-
-Sources: F27 (11.12.2026, `pair_clock.ts`, which lays the light's pair by these laws as the scene keeps them);
-`scene.ts` (the plane carried by `turnOnto`), `companion.ts` (`precessPair`, `precessed`).
-
-- **Now.** Each frame the plane is taken from where Orbit Tilt sets it by the shortest turn onto where precession
-  has turned its normal, and the pair's phase counted from there; the turn is about J worked out afresh each step
-  from that tilt's normal and the knobs' spins with the orbit's L as the gap now gives it. The shortest turn
-  from a fixed normal is not the frame the plane is carried in as its normal circles J: the two part by the
-  cone's own angle, 2 pi (1 - cos theta) of the orbit's phase a round of precession, 0.44 rad round the closest
-  pair at its Orbit Floor with the main hole at Spin 0.9, 100 degrees off the orbit's axis (theta 21 degrees, a
-  round 1 530 r_s / c), and the shortest turn's own twist about the normal adds to the orbit's rate as the turn
-  grows. Under Inspiral L shrinks and the J laid from the tilt's normal swings in space with it, the whole
-  pair turned about the new J by all the precession so far: round the default pair at that spin J stands 15
-  degrees off the tilt's normal at Distance 8 and 30 at its Orbit Floor.
-- **Law.** Simple precession (Apostolatos et al. 1994): J keeps its way while L and the spins circle it, the
-  opening of L's cone growing as L shrinks (dJ / dt = dL / dt along L); the orbit's phase turns at Kepler's
-  rate in the plane as it is carried, with no turn of its own about the normal (Boyle et al. 2011, the frame of
-  least rotation).
-- **Target.** The plane and the spins carried about J step by step in closed form over the step, J's way kept and
-  its length what L and the spins give, the phase counted in the plane so carried; the pair's clock
-  (`pair_clock.ts`) and its mirror row take the same law, so the light's pair stays the scene's.
-- **Done when.** A law holds the scene's plane against simple precession integrated finely: J's way within 1e-6
-  over a minute of the closest pair at Inspiral 1, the phase against Kepler's in the carried plane within 1e-6
-  rad; the pair's clock's law against the scene's steps holds as now; a second in 60 and in 240 frames ends
-  alike (`scripts/laws/world.mjs`).
-
 ### E44. A still hole's well holds up to Nariai's growth
 
 Sources: E35 (12.12.2026): `GROWN_MOST` in `units.ts`, its comment; `docs/scene/flight.md`, "Growth is held to
@@ -360,3 +333,20 @@ past leaves a field that reads as one four times as old", waiting for this packa
   `docs/past_cost.md`).
 - **Done when.** The law waiting for E47 holds, six seeds added; and the same reading holds at Size 0.1, Size 2
   and Distance 4.
+
+### E46. Each hole's spin precesses at its own rate, and the spins turn each other
+
+Sources: E41 (12.12.2026), `precessPair` and `precessionTurn` in `companion.ts`, `pair_clock.ts`.
+
+- **Now.** Both spins and the orbit turn as one about J at (2 + 1.5 m2 / m1) |J| / r³, simple precession, whose
+  law holds where one hole spins or the two weigh alike: the second's spin, counted (m2 / m1)² of its chi, turns
+  with the main one's. Where both spin and Size is not 1 nature turns each at its own rate: the second's at
+  (2 + 1.5 m1 / m2) L / r³, 1.8 times the scene's at Size 0.5, 4.1 times at 0.2. No yes stands over it (found by E41).
+- **Law.** The precession equations to second post-Newtonian order, orbit-averaged (Kidder 1995, PRD 52 821, eq.
+  2.4; Racine 2008): dS_i / dt = Omega_i x S_i, Omega_1 = ((2 + 1.5 m2 / m1) L + 0.5 (S2 - 3 (S2 . L^) L^)) / r³
+  and the second's likewise, L turned so J moves only as the waves take L down along itself.
+- **Target.** The plane and the two spins stepped as three vectors by that law over the step (a closed-form turn
+  no longer holds: an integrator of a few pieces a step, on the main thread), and the pair's clock carrying the
+  same state from checkpoints as it carries the turn now. Estimated: microseconds a frame, no pass of the card.
+- **Done when.** A law holds the scene's plane and both spins against those equations integrated finely within
+  1e-6 over a minute of Size 0.5 with both holes spinning at Inspiral 300; the laws of E41 hold.
