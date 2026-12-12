@@ -133,7 +133,7 @@ export default function pair ({ law, waiting }, m) {
     t.is('how far the two have merged half a second after', after.pair.merged, 1)
   })
 
-  law('No hole of a pair moves at or past light (E42, E50): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300 and at both ends of Orbit Speed, below light\'s; the frame the two holes\' places become their centre\'s hands each its own velocity by the clock', t => {
+  law('No hole of a pair moves at or past light (E42, E50): every hole speed the scene hands the step over the last second before the closest pair merges and the frame it merges in, at Inspiral 1 and 300 and at both ends of Orbit Speed, below light\'s; the frame the two holes\' places become their centre\'s is a cut, both at no speed (E57)', t => {
     // Two holes of Size 1 at their Orbit Floor, 5.7 r_s apart, the main one of Spin 0.9 100 degrees off the
     // orbit's axis, precessing; Orbit Speed's ends read off its slider, whose time runs the pair against the world's
     // light
@@ -160,6 +160,7 @@ export default function pair ({ law, waiting }, m) {
       t.below(`Inspiral ${inspiral}, Orbit Speed ${speed}: the main hole's fastest over the last second and the merger's frame, in light's speed`, Math.max(...last.map(f => f.first)), 1)
       t.below(`Inspiral ${inspiral}, Orbit Speed ${speed}: the second hole's fastest, in light's speed`, Math.max(...last.map(f => f.second)), 1)
       t.above(`Inspiral ${inspiral}, Orbit Speed ${speed}: the second hole's fastest, moving`, Math.max(...last.map(f => f.second)), 0.01)
+      t.is(`Inspiral ${inspiral}, Orbit Speed ${speed}: the holes' speeds in the frame they merge in`, frames[met].first + frames[met].second, 0)
     }
   })
 

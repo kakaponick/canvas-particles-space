@@ -61,7 +61,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E55 | Under Orbital Force with no flight the passes round a pair on its metric leave the stream's field | | `step_birth.ts`, `newborn_swirl.ts` |
-| E57 | A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds | | `scene.ts`, `companion.ts` |
 | E58 | Every law that runs a past round a pair on the step's model holds the pair still | | `scripts/laws/birth.mjs`, `scripts/laws/step_model.mjs` |
 | E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
 | E61 | Past a still hole's turnaround radius a body keeps its speed in McVittie's comoving frame | | `step_laws.ts`, `step_space_clock.ts`, `step_light.ts`, `step_expansion.ts` |

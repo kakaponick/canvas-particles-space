@@ -298,26 +298,6 @@ Sources: E56 (12.12.2026): `expanded`, `shellPace` and `handOver` in `step_expan
   hole's turnaround radius space carries a place at McVittie's flow…") hold within 0.01% at Expansion 15 and 128,
   E32's and E35's laws hold.
 
-### E57. A knob that moves the pair, or a second hole that appears, is a cut for the holes' speeds
-
-Sources: E53 and E54 (12.12.2026): the holes' speeds in `advance` (`scene.ts`, "How fast each hole moves", `holeMotion`),
-`stepPair` (`companion.ts`, Orbit Phase and Distance moved by what the knob moved); docs/scene/companion.md, "A restart puts
-the pair back".
-
-- **Now.** The holes' speeds are the mean of their move since the last step, and a restart is a cut (E53). A jump of Orbit
-  Phase or Distance, or a second hole made from Size 0 without a restart, moves the holes' places within a frame: a jump past
-  half a horizon's radius reads as no motion, one past light's move in a frame as the pair's own velocities, and one below both
-  as motion for that frame `[inferred: not measured]`. The field then meets two changes of the pair's field, the false speed and
-  the true one after it, and keeps its momentum through one only where that frame reads the pair still (`s_pairStood`).
-- **Law.** A hole's jump is no motion, and a sudden change of the field leaves a body its place and momentum.
-- **Target.** A knob's jump of the pair, or a second hole appearing, a cut as a restart is (`holeMotion.stepped` false where
-  `stepPair` moved the phase or the gap by a knob, or where there was no pair the step before), so its frame holds the pair still
-  and the next keeps the momentum (E53, E54). Read first on the step's model: from a moving pair to the still one the cut holds,
-  round a spinning pair, a body in an ergosphere whose u the still field gives no root `[inferred]`.
-- **Done when.** A law beside "A restart is a cut for a pair": an Orbit Phase jump of 0.1 rad, a Distance jump of 0.5 and a
-  second hole made from Size 0 move the holes at no speed in the frame after, and on the step's model the states within 1.1 r_s
-  move under 1.3 c by their own clock over the 10 frames from it, spinning neither hole and at Spin 0.5.
-
 ### E58. Every law that runs a past round a pair on the step's model holds the pair still
 
 Sources: E53 (12.12.2026): `stepModel`'s `past` (`scripts/laws/step_model.mjs`), which E47's passes and the law "keeps its

@@ -1719,6 +1719,169 @@ export default function birth ({ law, waiting }, m) {
     t.within('the second hole\'s', next[1], before[1], 0.01)
   })
 
+  // E57: a hole moved at or past light in a step was put there, by a knob's jump or the merger, and is no motion; a
+  // knob that glides (a film's key) moves it below light, and is
+  law('A hole moved at or past light is a cut, and a knob\'s glide is motion: round a second hole of Size 0.5 at Distance 8, the frame Orbit Phase jumps 0.1 rad, Distance 0.5 or Black Hole Size from 8 to 9, the frame the second hole goes and the frame it comes back from Size 0 move the holes at no speed, and the frame after at their own speed by Kepler\'s law, within 1%; as Orbit Phase glides 0.1 rad over a second the second hole moves at its speed without the glide and the glide\'s, within 2%, and as Distance glides 0.5 over a second, and as the second hole grows from Size 0 over a second from the frame after it appears, both holes move in every frame', t => {
+    const speeds = step => {
+      const light = step.light * step.holeDepth / step.focal
+      return [Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ) / light, Math.hypot(step.companionVelX, step.companionVelY, step.companionVelZ) / light]
+    }
+    const run = (changes, frames = 60, from = { companionSize: 0.5 }) => {
+      const { scene, input } = sceneOf(m, { ...from, numParticles: 100 })
+      for (let k = 0; k < 30; k++) scene.advance(1 / 60, input)
+      const read = []
+      for (let k = 0; k < frames; k++) {
+        Object.assign(input.settings, changes(input.settings, k))
+        scene.advance(1 / 60, input)
+        read.push(speeds(scene.frame.step))
+      }
+      read.step = scene.frame.step
+      return read
+    }
+    const plain = run(() => ({}), 2)
+    const distance = defaults.companionDistance
+    const JUMPED = [
+      ['Orbit Phase jumps 0.1 rad', s => ({ companionPhase: s.companionPhase + 0.1 * 180 / Math.PI }), 1],
+      ['Distance jumps 0.5', s => ({ companionDistance: s.companionDistance + 0.5 }), Math.sqrt(distance / (distance + 0.5))],
+      ['Black Hole Size jumps from 8 to 9', () => ({ blackHoleSize: 9 }), 1]
+    ]
+    for (const [what, jump, kepler] of JUMPED) {
+      const read = run((s, k) => k === 0 ? jump(s) : {}, 2)
+      t.is(`${what}: the main hole's speed in its frame`, read[0][0], 0)
+      t.is(`${what}: the second hole's`, read[0][1], 0)
+      t.within(`${what}: the second hole's speed in the frame after, against Kepler's`, read[1][1], plain[1][1] * kepler, 0.01)
+    }
+    const went = run((s, k) => k === 0 ? { companionSize: 0 } : k === 2 ? { companionSize: 0.5 } : {}, 4)
+    t.is('the frame the second hole goes: the main hole\'s speed', went[0][0], 0)
+    t.is('the frame it comes back from Size 0: the main hole\'s speed', went[2][0], 0)
+    t.is('the second hole\'s', went[2][1], 0)
+    t.within('the second hole\'s in the frame after, against its speed had it stayed', went[3][1], plain[1][1], 0.01)
+    // A glide of Orbit Phase moves the second hole along its orbit at 0.1 rad a second times its distance from the
+    // centre, Distance / 1.5 of the main hole's shadow radii
+    const turned = run(s => ({ companionPhase: s.companionPhase + 0.1 / 60 * 180 / Math.PI }))
+    const glide = 0.1 * distance / 1.5 * turned.step.holeRadius / (turned.step.light * 60)
+    t.within('Orbit Phase glides 0.1 rad over a second: the second hole\'s speed less its speed with no glide, against the glide\'s', Math.abs(turned[30][1] - plain[1][1]), glide, 0.02)
+    const opened = run(s => ({ companionDistance: s.companionDistance + 0.5 / 60 }))
+    t.above('Distance glides 0.5 over a second: the slowest hole in any frame, in light\'s speed', Math.min(...opened.flat()), 0)
+    const grown = run((s, k) => ({ companionSize: 0.5 * (k + 1) / 60 }), 60, {})
+    t.is('the second hole grows from Size 0 over a second: the frame it appears in moves the holes at no speed', grown[0].join(' and '), '0 and 0')
+    t.above('the slowest hole in the frames after it', Math.min(...grown.slice(1).flat()), 0)
+  })
+
+  // E57 (12.12.2026): a knob that moves the pair moves the holes' places within a frame, and their speeds, the mean of
+  // their move since the last step, read the jump as motion: the field then met two changes of the pair's field, the
+  // false speed and the true one after it. Read so, on this model, an Orbit Phase jump of 0.1 rad round Size 0.5 at
+  // Distance 8 (the main hole at its own speed, the second at none, a jump past half its shadow's radius) threw the
+  // states within a few horizon radii at gamma v 2.1e5 against space's own observer (1.4e4 c by their own clock), a
+  // Distance jump of 0.5 (the main hole at 0.67 c) at 1.7e7 (3.8e6 c), Black Hole Size from 8 to 9 at 4.3e5 (3.0e4
+  // c); the same states with no jump read 2.78 (1.10 c). A hole moved at or past light is a cut: the frame holds the
+  // pair still where the knob put it, and the next makes each body's momentum of that still field. By its own clock
+  // in the scene's coordinates a body by a moving horizon carries u = w - b T, T without bound toward it, so the bar is
+  // E54's, gamma v against the same states round the pair held still where the jump put it, boosted by the faster
+  // hole's speed. Round the second hole made from Size 0 the states are made round the pair, which goes the first
+  // frame and comes back where it stood as the knob jumps; read as motion, it read gamma v 1.01, the holes' jump there
+  // past half a shadow's radius
+  const JUMPS = [
+    { what: 'Orbit Phase jumps 0.1 rad', jump: s => ({ companionPhase: s.companionPhase + 0.1 * 180 / Math.PI }) },
+    { what: 'Distance jumps 0.5', jump: s => ({ companionDistance: s.companionDistance + 0.5 }) },
+    { what: 'the second hole goes and comes back from Size 0', gone: { companionSize: 0 }, jump: () => ({ companionSize: 0.5 }) },
+    { what: 'Black Hole Size jumps from 8 to 9', jump: () => ({ blackHoleSize: 9 }) },
+    { what: 'Orbit Phase jumps 0.1 rad, the main hole at Spin 0.5', spun: { blackHoleSpin: 0.5 }, births: 200, jump: s => ({ companionPhase: s.companionPhase + 0.1 * 180 / Math.PI }) }
+  ]
+  law('A knob\'s jump of the pair is a cut for the holes\' speeds: on the step\'s model, far-end births carried through the still pair at the past\'s step, each state within 3 horizon radii of either hole kept and carried three frames of the moving pair, move over the 10 frames from a jump no faster against space\'s own observer (gamma v) than the same states round the pair held still where the jump put it, boosted by the faster hole\'s speed; round a second hole of Size 0.5 at Distance 8 under Orbital Force 40 with no flight, as Orbit Phase jumps 0.1 rad, Distance 0.5, Black Hole Size from 8 to 9, and the second hole goes and comes back from Size 0, and as Orbit Phase jumps where the main hole spins 0.5 (E57)', JUMPS, (t, { what, gone = null, spun = {}, births = 400, jump }) => {
+    const settings = { companionSize: 0.5, orbitalStrength: 40, baseSpeed: 0, ...spun }
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    // (the past is the law's: none is run, nor any birth laid by the frame)
+    Object.defineProperty(scene.frame, 'fieldSettle', { get: () => 0, set: () => {} })
+    Object.defineProperty(scene.frame, 'fieldRedrawn', { get: () => false, set: () => {} })
+    scene.advance(0, input, false)
+    for (let k = 0; k < 3; k++) scene.advance(1 / 60, input, false)
+    const before = { ...scene.frame.step }
+    const shape = { spawnRadius: scene.frame.spawnRadius, speedVariance: scene.frame.speedVariance }
+    const unit = before.holeDepth / before.focal
+    const light = fieldLight(before) * unit
+    const spinsOf = step => [[step.spinRight, -step.spinUp, -step.spinToward], [step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward]]
+    const sizesOf = step => {
+      const radius = step.holeRadius * unit
+      return [radius * step.holeMass, step.companionRadius * unit].map(S => 2 * edgePull(step) * unit * radius * S / (light * light))
+    }
+    const placesOf = step => [[step.holeWorldX, step.holeWorldY, step.holeWorldZ], [step.companionWorldX, step.companionWorldY, step.companionWorldZ]]
+    const near = sizesOf(before).map((size, k) => size * m.units.horizonRadius(Math.hypot(...spinsOf(before)[k])))
+    const past = stepModel(m, before, shape, { past: true })
+    let word = 977
+    const draw = () => {
+      word = (Math.imul(word, 1103515245) + 12345) >>> 0
+      return word / 4294967296
+    }
+    const kept = []
+    for (let b = 0; b < births; b++) {
+      const angle = 2 * Math.PI * draw()
+      const r = shape.spawnRadius * Math.sqrt(draw())
+      const record = new Float64Array(RECORD)
+      record.set([Math.cos(angle) * r, Math.sin(angle) * r, before.farZ, 1, 0, 0, 0, 1])
+      let ended = false
+      for (let s = 0; s < 20000 && !ended; s++) {
+        past.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
+        if (!ended && placesOf(before).some((at, k) => Math.hypot(record[0] - at[0], record[1] - at[1], record[2] - at[2]) < 3 * near[k])) kept.push(record.slice())
+      }
+    }
+    const bodies = kept.length
+    const records = new Float64Array(bodies * RECORD)
+    kept.forEach((record, i) => records.set(record, i * RECORD))
+    const speedsOf = step => [Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ) / light, Math.hypot(step.companionVelX, step.companionVelY, step.companionVelZ) / light]
+    // Three frames of the moving pair, the first where it sets off (a newborn's, E53), the second hole gone through
+    // them where it goes; the jump; and nine frames on. A frame after one whose holes stood makes each body's momentum
+    // of the still field, as the card's s_pairStood
+    if (gone) Object.assign(input.settings, gone)
+    let stood = true
+    let moving = 0
+    let own = 0
+    let start = null
+    let jumped = null
+    const told = []
+    for (let f = 0; f < 13; f++) {
+      if (f === 3) Object.assign(input.settings, gone ? settings : {}, jump(input.settings))
+      scene.advance(1 / 60, input, false)
+      const step = { ...scene.frame.step }
+      if (f === 3) {
+        start = records.slice()
+        jumped = step
+      }
+      if (f >= 3 && f <= 4) told.push(speedsOf(step).map(v => v.toFixed(3)).join(' and '))
+      stepModel(m, step, shape).run(records, bodies, 1, step.frameScale, f, {
+        newbornFrom: stood ? 0 : Infinity, space: (i, speed) => { if (f >= 3) moving = Math.max(moving, speed) }
+      })
+      if (f >= 3) {
+        for (let o = 0; o < records.length; o += RECORD) {
+          own = Math.max(own, Math.hypot(records[o + 4] - step.holeVelX, records[o + 5] - step.holeVelY, records[o + 6] - step.holeVelZ) / light)
+        }
+      }
+      stood = speedsOf(step).every(v => v === 0)
+    }
+    t.is(`${what}: the holes' speeds in the frame of the jump, in light's (the frame after: ${told[1]})`, told[0], '0.000 and 0.000')
+    // The same states from the jump on round the pair held still where it put them, their gamma v the normal
+    // observer's Lorentz factor, N dt / dtau, by the root of the still field
+    const held = start.slice()
+    const sizes = sizesOf(jumped)
+    const spins = spinsOf(jumped)
+    const floors = [jumped.captureRadius, jumped.companionCapture].map((capture, k) => Math.max(capture * unit, m.units.PAIR_FLOOR * sizes[k] * m.units.horizonRadius(Math.hypot(...spins[k]))))
+    const placed = m.pair_metric.pairAt(...placesOf(jumped), [0, 0, 0], [0, 0, 0], [before.holeRadius * unit * jumped.holeMass, jumped.companionRadius * unit], jumped.frameScale, jumped.frameScale)
+    const row = m.pair_metric.pairRow({ ...placed, sizes, floors, spins }, light)
+    const field = new Float64Array(m.pair_metric.PAIR_FIELD)
+    let still = 0
+    for (let f = 0; f < 10; f++) {
+      stepModel(m, jumped, shape, { past: true }).run(held, bodies, 1, jumped.frameScale, f, { space: (i, speed) => { still = Math.max(still, speed) } })
+      for (let o = 0; o < held.length; o += RECORD) {
+        m.pair_metric.pairField(row, held.subarray(o, o + 3), field)
+        const time = m.pair_metric.pairFieldTime(field, light, held.subarray(o + 4, o + 7), 0)
+        if (Number.isFinite(time)) still = Math.max(still, Math.sqrt(Math.max(time * time * field[m.pair_metric.PAIR_FIELD_LAPSE] - 1, 0)))
+      }
+    }
+    const beta = Math.max(...speedsOf(scene.frame.step))
+    const bar = (still + beta * Math.sqrt(1 + still * still)) / Math.sqrt(1 - beta * beta)
+    t.below(`${what}: of ${bodies} states, the fastest against space's own observer over 10 frames, gamma v (by its own clock ${own.toPrecision(3)} c), against the pair held still's ${still.toPrecision(4)} boosted by ${beta.toFixed(3)} c`, moving, bar)
+  })
+
   // A far-end birth round a pair of Size 0.5 whose main hole spins 0.5 at Relativity 0 settles 3.4 to 3.7 r_s from it
   // and is held there, turned, for 40 000 steps of the step's model and the carry's 2^18 pieces (E51, 12.12.2026): a
   // ring the stream holds, whose state is no renewal's (E22)

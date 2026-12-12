@@ -550,8 +550,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // counted along, then the one it faces, which their orbit turns about
   const pairPlane = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
   // Where the two black holes stood when the field was last stepped, in scene units, so matter born round a
-  // hole moves with it; a tearing's own number, so each torn star takes another share of the field
-  const holeMotion = { stepped: false, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
+  // hole moves with it, and how many holes it had (a cut where that changes, E57); a tearing's own number, so each torn star takes another share of the field
+  const holeMotion = { stepped: false, holes: 0, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
   let tearings = 0
   // The Star Index the stars' table of mass was last written for (settings.starTable), NaN before it was
   let starIndexMade = NaN
@@ -2034,10 +2034,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.burst = 0
     // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
     // which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
-    // any frame rate; a jump of more than half its radius in a frame (a cut, an anchor moved) is no motion. A
-    // mean at or past light's speed is no hole's motion either (E42: the frame two holes become one, where each
-    // hole's place becomes their centre's, or a knob moved): the hole moves at its own velocity by the pair's
-    // clock, the turn and the closing in the pair's plane and the kick
+    // any frame rate, a knob's glide (a film's key) with it. A step that moves a hole at or past light is no
+    // motion (E57): no hole of a pair moves so on its own clock (E42, E50), so a hole that did was put there, by a
+    // knob's jump (Orbit Phase, Distance, either Size, the hole's place), or by the merger, where each place becomes
+    // their centre's. So is a step where a hole appears, goes or two become one, and a restart (E53). Such a step is
+    // a cut: both holes move at no speed in it, so the field meets one change, a still pair's, and the step after it
+    // makes each body's momentum of the still field (s_pairStood); their speeds run from where it left them. Read
+    // as motion, a jump of Orbit Phase by 0.1 rad threw bodies within a horizon's tenth at 1.4e4 c by their own
+    // clock, of Distance by 0.5 at 3.8e6 c, and of Black Hole Size from 8 to 9 at 3.0e4 c, on the step's model
     {
       const worldPerPixel = pivot / settings.focal
       const nowX = settings.holeWorldX
@@ -2046,43 +2050,22 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const secondX = settings.companionWorldX
       const secondY = settings.companionWorldY
       const secondZ = settings.companionWorldZ
-      const moving = holeMotion.stepped && frameScale > 0
-      const most = 0.5 * horizon * worldPerPixel * frameScale
+      const paired = companionRadius > 0
+      const holes = (settings.holeRadius > 0 ? 1 : 0) + (paired && sinceMerger < 0 ? 1 : 0)
       const lightMoves = settings.light * worldPerPixel * frameScale
-      // The pair's clock's own velocities, a frame's worth: in its plane, radii a second, and the kick's
-      const ownScale = pairUnit * worldPerPixel / REFERENCE_FPS * frameScale
-      const kickScale = sinceMerger > 0 ? Math.abs(state.companionSpeed) * pairTime / SHADOW_RADII * ownScale : 0
-      const kickX = pair.kickX * kickScale
-      const kickY = pair.kickY * kickScale
-      const kickZ = pair.kickZ * kickScale
-      let vx = moving ? nowX - holeMotion.x : 0
-      let vy = moving ? nowY - holeMotion.y : 0
-      let vz = moving ? nowZ - holeMotion.z : 0
-      let mean = Math.hypot(vx, vy, vz)
-      if (mean > most) vx = vy = vz = 0
-      else if (mean >= lightMoves && companionRadius > 0) {
-        vx = (pair.mainVX * pairPlane[0] + pair.mainVY * pairPlane[3]) * ownScale + kickX
-        vy = (pair.mainVX * pairPlane[1] + pair.mainVY * pairPlane[4]) * ownScale + kickY
-        vz = (pair.mainVX * pairPlane[2] + pair.mainVY * pairPlane[5]) * ownScale + kickZ
-      }
-      settings.holeVelX = vx / Math.max(frameScale, 1e-6)
-      settings.holeVelY = vy / Math.max(frameScale, 1e-6)
-      settings.holeVelZ = vz / Math.max(frameScale, 1e-6)
-      vx = moving && companionRadius > 0 ? secondX - holeMotion.companionX : 0
-      vy = moving && companionRadius > 0 ? secondY - holeMotion.companionY : 0
-      vz = moving && companionRadius > 0 ? secondZ - holeMotion.companionZ : 0
-      mean = Math.hypot(vx, vy, vz)
-      if (mean > most) vx = vy = vz = 0
-      else if (mean >= lightMoves) {
-        vx = (pair.companionVX * pairPlane[0] + pair.companionVY * pairPlane[3]) * ownScale + kickX
-        vy = (pair.companionVX * pairPlane[1] + pair.companionVY * pairPlane[4]) * ownScale + kickY
-        vz = (pair.companionVX * pairPlane[2] + pair.companionVY * pairPlane[5]) * ownScale + kickZ
-      }
-      settings.companionVelX = vx / Math.max(frameScale, 1e-6)
-      settings.companionVelY = vy / Math.max(frameScale, 1e-6)
-      settings.companionVelZ = vz / Math.max(frameScale, 1e-6)
+      const mainMoved = Math.hypot(nowX - holeMotion.x, nowY - holeMotion.y, nowZ - holeMotion.z)
+      const secondMoved = paired ? Math.hypot(secondX - holeMotion.companionX, secondY - holeMotion.companionY, secondZ - holeMotion.companionZ) : 0
+      const moving = holeMotion.stepped && frameScale > 0 && holes === holeMotion.holes && mainMoved < lightMoves && secondMoved < lightMoves
+      const perFrame = 1 / Math.max(frameScale, 1e-6)
+      settings.holeVelX = moving ? (nowX - holeMotion.x) * perFrame : 0
+      settings.holeVelY = moving ? (nowY - holeMotion.y) * perFrame : 0
+      settings.holeVelZ = moving ? (nowZ - holeMotion.z) * perFrame : 0
+      settings.companionVelX = moving && paired ? (secondX - holeMotion.companionX) * perFrame : 0
+      settings.companionVelY = moving && paired ? (secondY - holeMotion.companionY) * perFrame : 0
+      settings.companionVelZ = moving && paired ? (secondZ - holeMotion.companionZ) * perFrame : 0
       if (frameScale > 0) {
         holeMotion.stepped = true
+        holeMotion.holes = holes
         holeMotion.x = nowX
         holeMotion.y = nowY
         holeMotion.z = nowZ

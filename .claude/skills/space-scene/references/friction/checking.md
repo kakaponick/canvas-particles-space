@@ -2,6 +2,19 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A bar of 1.3 c by a body's own clock read by a moving pair's horizon (2026-12-12)
+- Wanted / got: E57, the states within a few horizon radii of a pair whose Orbit Phase, Distance or Black Hole Size
+  jumped, cut, under the plan's bar of 1.3 c by their own clock (E53's). They read 1.6 to 2.0 c, where the same states
+  with no jump read 1.10 c: a jump sets some deeper by the main hole's horizon (1.006 to 1.08 horizon radii) than the
+  still past leaves them. In the scene's coordinates a body there carries u = w - b T, T without bound toward a moving
+  horizon, so no bar on u holds there; against space's own observer (gamma v) they moved under the same states round
+  the pair held still, boosted by the faster hole's speed (E54's bar). States kept within 1.1 horizon radii had all
+  fallen in three frames on, so none stood by a hole as it jumped: kept within 3, 316 to 387 of 1 287 did.
+- Missing: the law "keeps its momentum as the pair sets off" (`scripts/laws/birth.mjs`) read by gamma v where neither
+  hole spins too, as E54's case is, so its bar holds by nature at any depth and not by where its states happen to stand.
+- Where: `scripts/laws/birth.mjs`, the laws "keeps its momentum as the pair sets off" and "A knob's jump of the pair is
+  a cut" (the habit, in the latter's comment); `stepModel`'s `space` in `scripts/laws/step_model.mjs`.
+
 ### A past round a pair spinning at 0.9 under Orbital Force 40 that met no horizon (2026-12-12)
 - Wanted / got: E54, the states the still past leaves within 1.1 horizon radii round a pair whose holes both spin at
   0.9; under Orbital Force 40 the births circled and met no horizon in 2 000 000 past steps (34 minutes), where at
