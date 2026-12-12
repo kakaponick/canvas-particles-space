@@ -87,6 +87,12 @@ runs' spread (8.6% and 10.7%). A grade alone (`gradeSaturation` 0.5): the finish
 (36.7 to 38.6), the gamma taken both ways, the frame 1.040 within its spread (566 to 630 against 586 to 710). A
 frame that neither blooms nor is graded takes no pass and draws the composite's text unchanged.
 
+- The film's grain, laid by the finish's program with the grain (F36, 12.12.2026, three runs each in turn against
+  `6222ae99`): at Bloom 3 and Film Grain 0.1 the finish 65.5 (65.2 to 65.7) against 66.7 (65.8 to 67.0), the
+  composite, which lays none there now, 477.0 (476.3 to 478.0) against 477.8 (425.5 to 478.2), the frame 0.988
+  within its spread; at Film Grain 0 the finish draws master's program, the same assembly (`lab.mjs hlsl`), 64.4
+  (64.3 to 64.8) against 64.4 (64.1 to 64.7).
+
 - The bright pass reads four texels a pixel of its level, each made light once: the dual filter's sixteen, each made
   light four times over, read the frame at 1.095 of the build before at Bloom 3 (855 against 781, ranges apart).
 

@@ -12,7 +12,7 @@ import { declareRows, type UniformRows } from './uniform_rows'
 import { SHOW_ROWS, DUST_GLSL, TITLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
 import { ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
 import { ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
-import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, FILM_MAIN } from './composite_film'
+import { FILM_ROWS, FRINGE_GLSL, KNEE_GLSL, HASH_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
@@ -265,12 +265,7 @@ ${declareRows(FILM_ROWS)}
   const float TRACE_FAR = 64.0;
   const float SHADOW_SAMPLES = ${SHADOW_SAMPLES}.0;
 
-  // Hash without sine (Dave Hoskins), stable across GPUs
-  float hash12 (vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-  }
+${HASH_GLSL}
 
   float valueNoise (vec2 p) {
     vec2 i = floor(p);

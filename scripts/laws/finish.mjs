@@ -1,7 +1,8 @@
 // The finish works in light (docs/scene/finish.md, F35): the bright pass and the finish, their mains cut out of
 // the programs' text and run for each pixel in doubles and as a card rounds them. A stop of Grade Exposure
 // doubles a pixel's light, Bloom Threshold is a level of light, the bright pass keeps the light of the frame's
-// area, and the halo of two sources over one another is the sum of their halos.
+// area, and the halo of two sources over one another is the sum of their halos. The film's grain is laid after
+// the halo (F36): the halo is the same whatever the grain, and the grain the finish lays is the composite's.
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 
@@ -80,8 +81,8 @@ export default function finish ({ law }, m) {
     }
     return data
   }
-  const halved = (run, sources, threshold, knee) => {
-    const frame = table(FRAME, FRAME, frameOf(sources).map(part => part ** (1 / SCREEN_GAMMA)), { channels: 3 })
+  // The bright pass's level of the frame of `sources`, or of the frame of the screen's numbers handed
+  const halved = (run, sources, threshold, knee, frame = table(FRAME, FRAME, frameOf(sources).map(part => part ** (1 / SCREEN_GAMMA)), { channels: 3 })) => {
     const level = []
     for (let y = 0; y < LEVEL; y++) {
       for (let x = 0; x < LEVEL; x++) {
@@ -146,6 +147,89 @@ export default function finish ({ law }, m) {
       const [seenA, seenB, seenSum] = [laid(a), laid(b), laid(sum)]
       for (let at = 0; at < seenSum.length; at++) {
         t.within(`${how}: the finish's light at a pixel of the halo, channel ${'rgb'[at % 3]}, over the sum of the two halos' lights`, seenSum[at] / (seenA[at] + seenB[at]), 1, ROUNDING)
+      }
+    }
+  })
+
+  // The composite's grain at a pixel of its screen (y down) and second: its hash, cut from the composite's text,
+  // and the expression of the grain both programs are written with
+  const { compositeFragmentShaderSource, finishGrainFragmentShaderSource } = m.webgl_shaders
+  // The finish the renderer draws while Film Grain is above 0, and the one it draws at 0
+  const grainedFinish = both(mainOf(finishGrainFragmentShaderSource))
+  const { GRAIN_GLSL, compositeGrain } = m.composite_film
+  const grainText = 'uniform vec2 u_screen;\nuniform float u_time;\nuniform float u_filmGrain;\n' + cutFunction(compositeFragmentShaderSource, 'hash12').text +
+    `\nfloat grainAt (vec2 screen) { return ${GRAIN_GLSL}; }`
+  const grains = both(grainText)
+  // A frame of light 0.1 (a screen's number of 0.35, which no grain to 0.5 takes below black) with B's sources on it
+  const BASE = 0.1
+  const lit = frameOf(B).map(part => part + BASE)
+  const PIXELS = []
+  for (let y = 0; y < FRAME; y++) for (let x = 0; x < FRAME; x++) if ((x + 2 * y) % 3 === 0) PIXELS.push([x, y])
+
+  law('The film\'s grain is laid after the lens\'s halo: the halo of a pixel is the same at Film Grain 0 and 0.5, and the grain the finish lays is the composite\'s at that pixel and second', t => {
+    t.is('the composite\'s text lays the grain\'s expression', compositeFragmentShaderSource.includes(`color + ${GRAIN_GLSL}`), true)
+    for (const how of Object.keys(finished)) {
+      const grainAt = (x, y, grain, time) => grains[how]({}, '', ['grainAt(u_screen)'], { u_screen: [x + 0.5, FRAME - y - 0.5], u_time: time, u_filmGrain: grain })[0]
+      for (const time of [0.37, 41.9]) {
+        // The finish's numbers at each pixel, Film Grain `grain`, with the halo or without, graded by `stops` or not.
+        // The frame is the composite's, its grain what the renderer sends it on a finished frame
+        const finish = (grain, halo, stops) => {
+          const sent = compositeGrain(grain, false)
+          const numbers = []
+          for (let y = 0; y < FRAME; y++) {
+            for (let x = 0; x < FRAME; x++) {
+              const swing = sent > 0 ? grainAt(x, y, sent, time) : 0
+              for (let i = 0; i < 3; i++) numbers.push(Math.max(lit[(y * FRAME + x) * 3 + i] ** (1 / SCREEN_GAMMA) + swing, 0))
+            }
+          }
+          const frame = table(FRAME, FRAME, numbers, { channels: 3 })
+          const level = halved(bright[how], [], 0, 0, frame)
+          const grade = m.grade.createGrade()
+          m.grade.readGrade(grade, { ...defaults, gradeExposure: stops, gradeContrast: 1, gradeSaturation: 1, gradeTemperature: m.grade.NEUTRAL_KELVIN, gradeTint: '#ffffff', gradeShadows: '#000000' })
+          const run = grain > 0 ? grainedFinish[how] : finished[how]
+          return PIXELS.map(([x, y]) => run({}, 'main();', ['fragColor.r', 'fragColor.g', 'fragColor.b'], {
+            ...OFF,
+            u_fragCoord: [x + 0.5, y + 0.5, 0, 1],
+            u_resolution: [FRAME, FRAME],
+            u_texel: [0.5 / LEVEL, 0.5 / LEVEL],
+            u_frame: frame,
+            u_bloom: table(LEVEL, LEVEL, level, { channels: 3 }),
+            u_tint: halo ? [1, 1, 1, 1] : [0, 0, 0, 0],
+            u_grade: grade.on ? [1, grade.contrast, grade.pivot, grade.saturation] : [0, 1, 1, 1],
+            u_gain: [grade.gain.r, grade.gain.g, grade.gain.b],
+            u_knee: KNEES.none,
+            ...grain > 0 ? { u_filmGrain: grain, u_time: time } : {}
+          }))
+        }
+        // The halo in the screen's numbers: what it adds to a pixel over the same pixel with none
+        const haloOf = grain => {
+          const [on, off] = [finish(grain, true, 0), finish(grain, false, 0)]
+          return on.map((pixel, at) => pixel.map((number, i) => number - off[at][i]))
+        }
+        const [clean, grained] = [haloOf(0), haloOf(0.5)]
+        let widest = 0
+        let least = Infinity
+        for (let at = 0; at < PIXELS.length; at++) {
+          for (let i = 0; i < 3; i++) {
+            widest = Math.max(widest, Math.abs(grained[at][i] - clean[at][i]))
+            least = Math.min(least, clean[at][i])
+          }
+        }
+        t.above(`${how}, second ${time}: the least halo of a pixel read, in the screen's numbers`, least, 1e-3)
+        t.below(`${how}, second ${time}: the widest gap of a pixel's halo at Film Grain 0.5 from its halo at 0, in the screen's numbers`, widest, 1e-6)
+        // The grain laid on the finished pixel, graded or not: the pixel at Film Grain 0.5 less the pixel at 0
+        for (const stops of [0, 1]) {
+          const [bare, laid] = [finish(0, true, stops), finish(0.5, true, stops)]
+          let gap = 0
+          let swing = 0
+          for (const [at, [x, y]] of PIXELS.entries()) {
+            const own = grainAt(x, y, 0.5, time)
+            swing = Math.max(swing, Math.abs(own))
+            for (let i = 0; i < 3; i++) gap = Math.max(gap, Math.abs(laid[at][i] - bare[at][i] - own))
+          }
+          t.above(`${how}, second ${time}, ${stops} stops: the widest grain of a pixel read`, swing, 0.1)
+          t.below(`${how}, second ${time}, ${stops} stops: the widest gap of the grain laid on a finished pixel from the composite's there`, gap, 1e-6)
+        }
       }
     }
   })

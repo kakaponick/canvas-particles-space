@@ -11,10 +11,17 @@
 // The finished frame holds the composite's screen's numbers with no knee (the renderer leaves the knee to the
 // finish while a frame is finished, UNKNEED there): the bright pass makes each of its texels light, the
 // levels hold light, and the finish makes the frame light, adds the halo, grades it, and takes the gamma and
-// the film's knee once
+// the film's knee once.
+//
+// The film's grain is laid after the halo (F36, 12.12.2026): a camera's lens scatters the light before its film
+// takes it, so the composite lays no grain on a frame the finish takes (compositeGrain, composite_film.ts), and
+// the finish lays it on the light the lens and the grade gave, the composite's text at the same pixel and
+// second. The halo so spreads none of it, and Grade Exposure leaves it as it is. The grain is a program of its
+// own (finishGrainFragmentShaderSource), drawn while Film Grain is above 0: Direct3D flattens a branch this
+// small, and the finish with none would work the hash out for every pixel (lab.mjs hlsl: 15 math, a temporary)
 
 import { LUMA } from './black_body'
-import { KNEE_GLSL } from './composite_film'
+import { GRAIN_GLSL, HASH_GLSL, KNEE_GLSL } from './composite_film'
 import { SCREEN_GAMMA } from './shift_light'
 import { declareRows, type UniformRows } from './uniform_rows'
 
@@ -116,7 +123,8 @@ export const bloomUpFragmentShaderSource = `
 // The finish (particle_renderer.ts, finish): the last pass of a frame that blooms or is graded. It reads the
 // finished frame, the sheet over it included, from a half-float texture, makes it light, adds the bloom's halo
 // (the first level doubled back by the same tent, times Bloom and Bloom Color's light over the levels' summed
-// weights), grades the light, takes the gamma and the film's knee and writes it to the screen with a dither.
+// weights), grades the light, takes the gamma, lays the film's grain, takes the film's knee and writes it to the
+// screen with a dither.
 //
 // The grade is the colourist's, on the light before the film's knee rolls its highlights off, so a raised
 // exposure or a warm white fills the room above the knee as the scene's own light does and never clips. There
@@ -141,10 +149,18 @@ ${declareRows(FINISH_ROWS)}
   uniform float u_letterbox;  // the bars' height in device pixels, 0 = none
   uniform vec3 u_gain;        // what the light is multiplied by: the exposure, the temperature's white and Tint's light together
   uniform vec3 u_lift;        // the colour black is lifted to (Shadows)
+#ifdef FILM_GRAIN
+  uniform float u_filmGrain;  // Film Grain, above 0: the grain the composite leaves to the finish
+  uniform float u_time;       // the composite's seconds, which the grain changes with
+#endif
 
 ${GAMMA_GLSL}
 
 ${KNEE_GLSL}
+
+#ifdef FILM_GRAIN
+${HASH_GLSL}
+#endif
 
   void main () {
     vec2 at = gl_FragCoord.xy / u_resolution;
@@ -166,7 +182,14 @@ ${KNEE_GLSL}
       light = u_grade_pivot * pow(max(light, 0.0) / u_grade_pivot, vec3(u_grade_contrast));
       light = max(mix(vec3(dot(light, vec3(${LUMA.join(', ')}))), light, u_grade_saturation), 0.0);
     }
-    vec3 color = softKnee(pow(max(light, 0.0), vec3(1.0 / SCREEN_GAMMA)));
+    vec3 color = pow(max(light, 0.0), vec3(1.0 / SCREEN_GAMMA));
+    // The film's grain on the light the lens and the grade gave, as the composite lays it on its screen's numbers,
+    // at the composite's place of the pixel (y down); the bars dim it as they dim the frame
+#ifdef FILM_GRAIN
+    vec2 screen = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
+    color = max(color + ${GRAIN_GLSL} * clear, 0.0);
+#endif
+    color = softKnee(color);
     if (u_grade_on > 0.0) {
       color += u_lift * (1.0 - color);
       color *= clear;
@@ -175,3 +198,6 @@ ${KNEE_GLSL}
     gl_FragColor = vec4(color + dither, 1.0);
   }
 `
+
+// The finish with the film's grain, drawn while Film Grain is above 0
+export const finishGrainFragmentShaderSource = '#define FILM_GRAIN\n' + finishFragmentShaderSource

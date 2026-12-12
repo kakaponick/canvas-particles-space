@@ -75,7 +75,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F30 | A spinning pair's echo costs the composite what a turning pair's did, and the boosted light what the still did | | `blast_echo_moving.ts`, `pair_clock.ts` |
 | F31 | A blast's light reaches a place by a shadow's edge | | `blast_echo_moving.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
-| F36 | The film's grain is laid after the lens's halo | | `finish_shaders.ts`, `particle_renderer.ts`, `composite_film.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

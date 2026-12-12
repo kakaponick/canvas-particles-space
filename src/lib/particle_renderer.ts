@@ -27,6 +27,7 @@ import {
   bloomDownFragmentShaderSource,
   bloomUpFragmentShaderSource,
   finishFragmentShaderSource,
+  finishGrainFragmentShaderSource,
   NEBULA_LAYERS,
   STARS_PER_CELL,
   STAR_RINGS,
@@ -73,6 +74,7 @@ import {
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT } from './units'
+import { compositeGrain } from './composite_film'
 import { SCREEN_GAMMA, shiftLight } from './shift_light'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
@@ -957,6 +959,7 @@ export interface RendererPrograms {
   bloomDown: ProgramBuild | null
   bloomUp: ProgramBuild | null
   finish: ProgramBuild | null
+  finishGrain: ProgramBuild | null
   field: FieldPrograms
 }
 
@@ -998,6 +1001,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
+    finishGrain: startProgram(gl, compositeVertexShaderSource, finishGrainFragmentShaderSource, position),
     field: startFieldPrograms(gl)
   }
 }
@@ -1008,7 +1012,7 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (!parallel) return true
   // The composite first: it is by far the longest to compile, and the others are done before it
-  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish]
+  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish, programs.finishGrain]
   for (const build of builds) {
     if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
   }
@@ -1034,10 +1038,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const bloomDownProgram = finishProgram(gl, built.bloomDown)
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram]
+  const grainProgram = finishProgram(gl, built.finishGrain)
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
 
   if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram ||
-    !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram) {
+    !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
     }
@@ -1139,16 +1144,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const bloomBrightUniforms = { ...getUniforms(gl, bloomBrightProgram, ['texel', 'target'] as const), ...rowUniforms(gl, bloomBrightProgram, BLOOM_ROWS) }
   const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['texel', 'target'] as const)
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
-  const lastUniforms = { ...getUniforms(gl, lastProgram, ['resolution', 'texel', 'letterbox', 'gain', 'lift'] as const), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
+  const FINISH_UNIFORMS = ['resolution', 'texel', 'letterbox', 'gain', 'lift'] as const
+  const lastUniforms = { ...getUniforms(gl, lastProgram, FINISH_UNIFORMS), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
+  const grainUniforms = { ...getUniforms(gl, grainProgram, [...FINISH_UNIFORMS, 'filmGrain', 'time'] as const), ...rowUniforms(gl, grainProgram, FINISH_ROWS) }
   gl.useProgram(bloomBrightProgram)
   gl.uniform1i(gl.getUniformLocation(bloomBrightProgram, 'u_source'), TEXTURE_UNITS.frame)
   gl.useProgram(bloomDownProgram)
   gl.uniform1i(gl.getUniformLocation(bloomDownProgram, 'u_source'), TEXTURE_UNITS.bloom)
   gl.useProgram(bloomUpProgram)
   gl.uniform1i(gl.getUniformLocation(bloomUpProgram, 'u_source'), TEXTURE_UNITS.bloom)
-  gl.useProgram(lastProgram)
-  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_frame'), TEXTURE_UNITS.frame)
-  gl.uniform1i(gl.getUniformLocation(lastProgram, 'u_bloom'), TEXTURE_UNITS.bloom)
+  for (const program of [lastProgram, grainProgram]) {
+    gl.useProgram(program)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_frame'), TEXTURE_UNITS.frame)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_bloom'), TEXTURE_UNITS.bloom)
+  }
   gl.useProgram(fadeProgram)
   gl.uniform1i(gl.getUniformLocation(fadeProgram, 'u_fresh'), TEXTURE_UNITS.fresh)
   gl.uniform1i(gl.getUniformLocation(fadeProgram, 'u_freshFront'), TEXTURE_UNITS.freshFront)
@@ -2496,7 +2505,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.lensFringe, settings.lensFringe * ratio)
     setUniform1f(gl, u.lensFringeEase, Math.max(settings.lensFringeEase, 0.01))
     setUniform1f(gl, u.vignette, settings.vignette)
-    setUniform1f(gl, u.filmGrain, settings.filmGrain)
+    setUniform1f(gl, u.filmGrain, compositeGrain(settings.filmGrain, kneed))
     setUniform1f(gl, u.letterbox, settings.letterbox * ratio)
     put2(gl, u.vignetteSpan, 'from', settings.vignetteStart, 'to', Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
     // The knee and the room above it, which the roll-off fills; none, for a frame the finish knees
@@ -3307,15 +3316,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // The finish pass (finishFragmentShaderSource): the finished frame onto the screen, with the bloom's halo
   // at `halo` of its first level (0 with no bloom, and that level is not read), graded while the grade is
-  // on, kneed and dithered as it is cut to 8 bits. Bloom Color is a colour of the screen's numbers, its light
+  // on, grained, kneed and dithered as it is cut to 8 bits. Bloom Color is a colour of the screen's numbers, its light
   // to the gamma
   function finish (halo: BloomSettings, haloScale: number, grade: GradeSettings, film: CompositeSettings) {
     const first = bloomLevels[0]
     gl.disable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, width, height)
-    gl.useProgram(lastProgram)
-    const u = lastUniforms
+    // The finish with the film's grain while there is grain (finishGrainFragmentShaderSource), so one with none
+    // works none of it out
+    const grained = film.filmGrain > 0
+    gl.useProgram(grained ? grainProgram : lastProgram)
+    const u = grained ? grainUniforms : lastUniforms
     setUniform2f(gl, u.resolution, width, height)
     setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
     put4(gl, u.tint,
@@ -3326,6 +3338,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.letterbox, film.letterbox * ratio)
     const knee = Math.min(film.filmKnee, 0.999)
     put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
+    // The film's grain, which the composite left to the finish, at the composite's second
+    if (grained) {
+      setUniform1f(gl, grainUniforms.filmGrain, film.filmGrain)
+      setUniform1f(gl, grainUniforms.time, film.time)
+    }
     if (grade.on) {
       put4(gl, u.grade, 'on', 1, 'contrast', grade.contrast, 'pivot', Math.max(grade.pivot, 0.001), 'saturation', grade.saturation)
       setUniform3f(gl, u.gain, grade.gain.r, grade.gain.g, grade.gain.b)

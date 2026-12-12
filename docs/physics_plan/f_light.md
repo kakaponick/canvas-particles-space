@@ -233,19 +233,3 @@ Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metri
   camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
 - **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
   r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.
-
-### F36. The film's grain is laid after the lens's halo
-
-Sources: F35 (12.12.2026: the finish blooms and grades in light, the composite's knee left to it while a frame is finished); `docs/scene/finish.md`, "The finish works in light".
-
-- **Now.** While a frame is finished, the composite lays the film's vignette and grain on its screen's numbers
-  (`FILM_MAIN` in `composite_film.ts`) before the finish blooms it: the halo spreads the grain, and the grain's
-  swing G adds 0.11 G^2 / s^2 of itself to the mean light a screen's number s stands for (0.2% at Film Grain
-  0.04 and s 0.3, 1.2% at 0.1, past 40% at 1 near s 0.5); Grade Exposure doubles the grain with the light.
-- **Law.** A camera's lens scatters the light before its film takes it: the grain is the film's, laid on the
-  light the lens and the exposure gave.
-- **Target.** While a frame is finished the composite sends no grain (its uniform 0, its text untouched), and
-  the finish lays it after the halo and the grade, before the knee, from the same hash at the same pixel; a
-  frame neither bloomed nor graded keeps it in the composite.
-- **Done when.** A law reads the finish's text: the halo of a pixel is the same with Film Grain 0 and 0.5, and
-  the grain laid on a finished pixel is the composite's at that pixel and second.
