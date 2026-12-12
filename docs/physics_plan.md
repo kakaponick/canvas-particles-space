@@ -62,7 +62,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E44 | A still hole's well holds up to Nariai's growth | | `units.ts`, `step_expansion.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E51 | Under Orbital Force with no flight the past round a pair where a hole spins leaves the stream's field | | `newborn_swirl.ts` |
-| E53 | After the past round the pair's metric no body at a horizon's edge leaves faster than its fall | | `step_space.ts`, `step_pair.ts` |
+| E54 | Round a pair where a hole spins a newborn keeps its momentum as the pair sets off | | `step_pair_whirl.ts`, `step_space.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

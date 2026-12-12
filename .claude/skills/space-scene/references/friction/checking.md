@@ -2,6 +2,22 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A past round a pair on the step's model whose field met no change as the frame began (2026-12-12)
+- Wanted / got: E53, why the card threw bodies at 1e4 c after E47's passes round a pair where the step's model in
+  doubles, through the same passes, did not; read first as the card's floats. The model ran the past and the frames
+  after it with one set of numbers, so the pair's field changed under no body as the frame began, where the card's
+  past holds the pair still (`settleStepNumbers`) and its frame moves it. Run so, the model threw them too.
+- Missing: the model taking the past's numbers wherever a law runs a past round a pair: `stepModel`'s `past` is
+  passed by E47's passes and E53's law alone, and the falls and crossings round a pair on the model still move it.
+- Where: `stepModel` in `scripts/laws/step_model.mjs` (the habit, in its comment), `settleStepNumbers` in
+  `src/lib/step_numbers.ts`.
+
+### A parameter named as a function of the step, cut out with it (2026-12-12)
+- Wanted / got: the mirror rows of `pairWhirled` with a new `bool stood`; every one stopped at "the reader does not
+  read ^ word": the cutter took `stood` for the step's `stood()`, which draws by a bitwise hash.
+- Missing: `cutFunction` reading a function's own parameters and locals as its own.
+- Where: `scripts/mirrors/cut.mjs` (the habit, in its header).
+
 ### A star's speed against light read from place to place (2026-12-12)
 - Wanted / got: E52, the stars' speeds at both ends of Orbit Speed; read from one frame's trace row to the next,
   the closest stars at the old top, 100, fell in within a frame and read 0, and the fastest at 1 was no pass but a

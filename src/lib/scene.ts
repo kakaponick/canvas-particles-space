@@ -1070,6 +1070,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     pair.asked = -1
     pair.mergedAt = -1
     pair.since = -1
+    // and the holes' jump there is a cut, no motion: their speeds start from the step after it (E53: read as motion,
+    // the first frame moved them at -0.87 of the speed the next gave, and the field's clock had no root by a horizon)
+    holeMotion.stepped = false
     carryNone(pair.carried)
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
     // The field is made anew at the flight its settings give, which its first step flies on at

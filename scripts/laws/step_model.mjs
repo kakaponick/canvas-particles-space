@@ -100,9 +100,13 @@ function sheetNumber (m, name) {
 
 /**
  * The model for `step` (StepSettings as the scene fills them; `scene.frame.step`) and a birth disc of
- * `spawnRadius`, Speed Variance `speedVariance`. `m` is the laws' bundle.
+ * `spawnRadius`, Speed Variance `speedVariance`. `m` is the laws' bundle. With `past` it steps the newborn's past as
+ * the card does, a pair standing still where the frame placed it (settleStepNumbers): the frame's step moves it
+ * through the frame's arc, which each step of a past would sweep again. A law that runs a past round a pair here
+ * passes it, and steps the frames after with the frame's own numbers: run with one set of numbers for both, the
+ * pair's field changes under no body as the frame begins, where the card's does (E53).
  */
-export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true } = {}) {
+export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true, past = false } = {}) {
   const { SHADOW_RADII } = m.units
   const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan } = m.step_laws
   const { handOver } = m.base_speed
@@ -171,7 +175,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // A pair moves through the frame (pairTurn and pairAt of step_pair.ts): each round of a particle's step takes
   // the holes where they stand then, from the frame's start, and the exact pair's field their speeds there;
   // `midPair` is the pair at a piece's middle, for its clock
-  const holeSpeeds = [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
+  const holeSpeeds = past ? [[0, 0, 0], [0, 0, 0]] : [[step.holeVelX, step.holeVelY, step.holeVelZ], [step.companionVelX, step.companionVelY, step.companionVelZ]]
   const pairMoves = holes.length === 2
   // Whether a hole of the pair moves: then, as where one spins, the speed a body keeps is counted beside space's
   // own (pairWhirls of step_pair.ts, E36)
@@ -643,6 +647,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   let takenBy = 0
   // Whether the record last stepped took its last piece past its bound, as the step's rushed records it
   let rushed = false
+  // Whether the record being stepped is a newborn's at its first step, made where the pair stood still (the step's
+  // s_newbornFrom): where a moving pair whirls it its first round makes w of its momentum (pairWhirled's `fresh`, E53)
+  let newborn = false
   // The rounds the loop of the record last stepped ran: its pieces and the round that closes the last
   let ran = 0
   const byHole = [false, false]
@@ -920,7 +927,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         shutRest[0] = fx + ax
         shutRest[1] = fy + ay
         shutRest[2] = fz + az
-        pairWhirled(pair.row, spot, keptAs, whirled && inertial && !whirl, shut, shutFlow, shutRest, turnedBy, whirled ? 2 : 0, fieldAt, pairOut)
+        pairWhirled(pair.row, spot, keptAs, whirled && inertial && !whirl, shut, shutFlow, shutRest, turnedBy, whirled ? 2 : 0, fieldAt, pairOut, newborn && i === 0)
         if (!whirled) {
           const time = pairOwnTime(fieldAt, light, keptAs, 0)
           for (let c = 0; c < 3; c++) keptAs[c] -= fieldAt[PAIR_FIELD_CARRY + c] * time
@@ -1643,10 +1650,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // step takes the marks away. `born`, when given, is told the number of each particle made anew, `rushes` of
     // each whose step of the flight or of orbit round a spin took its last piece past its bound (the step's
     // rushed), and `took` of each one stepped and the rounds its loop ran, its pieces and the round that closes
-    // the last: what a card pays for a group of its threads is the most among them
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0 } = {}) {
+    // the last: what a card pays for a group of its threads is the most among them. The records from `newbornFrom`
+    // on are newborn at the first step, made where the pair stood still (the frame's step after a past: the step's
+    // s_newbornFrom, 0 for a field made anew)
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
       for (let s = 0; s < steps; s++) {
         for (let i = 0, o = 0; i < count; i++, o += RECORD) {
+          newborn = s === 0 && i >= newbornFrom
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
           if (redrawSpan > 0 && records[o + 3] > 0 && !onSheet(i) && !inOrbit(i)) {
             const since = tick + s - redrawFrom

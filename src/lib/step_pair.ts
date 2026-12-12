@@ -234,9 +234,9 @@ ${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins or moves, which asks the
   }
 
   // pairWhirled of the pair as the loop carries it
-  vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light, int two, int rounds,
-    out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
-    return pairWhirled(at, kept, own, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
+  vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, bool fresh, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light, int two,
+    int rounds, out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
+    return pairWhirled(at, kept, own, fresh, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
       pair.firstSpin, pair.secondSpin, sizes, light, two, rounds, carry, lapse, turn, hx, hy, hz);
   }
 

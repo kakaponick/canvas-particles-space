@@ -103,6 +103,8 @@ export interface FieldCopy {
   flown: number
   newbornFrom: number
   newbornFlight: number
+  // Whether the field's last step stood a pair still
+  pairStood: boolean
 }
 
 // What a frame says about the field
@@ -567,12 +569,15 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let heldBefore = 0
   let morphBefore = 0
   // The flight the field's records last flew at (NaN before the field's first step), and the records made
-  // since that step, from `newbornFrom` on, with the flight they were made at. A change of the flight is the
-  // acceleration of the camera's and the holes' frame, which the next step pushes every particle by, each
-  // from the flight it flew at (flightStepNumbers, stepSpace)
+  // since that step, from `newbornFrom` on (0 for a field made anew), with the flight they were made at. A change of
+  // the flight is the acceleration of the camera's and the holes' frame, which the next step pushes every particle
+  // by, each from the flight it flew at (flightStepNumbers, stepSpace)
   let flown = NaN
   let newbornFrom = Infinity
   let newbornFlight = NaN
+  // Whether the field's last step stood a pair still: a past's (settleStepNumbers), or a frame's whose holes moved at
+  // no speed. A body the pair then moves keeps its momentum as it sets off (pairWhirled, E53)
+  let pairStood = true
 
   // The gas of matter in orbit (Collisions, Pressure): the census of it (gasCensusVertexShaderSource), floats
   // added up as the shape's census is, with a spare column at each end of the angle, and its means, which the
@@ -842,7 +847,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     else {
       flightStepNumbers(
         numbers, Number.isFinite(flown) ? flown : settings.speed, Math.min(newbornFrom, input.fieldCount),
-        Number.isFinite(newbornFlight) ? newbornFlight : settings.speed
+        Number.isFinite(newbornFlight) ? newbornFlight : settings.speed, pairStood
       )
     }
     gl.uniform4fv(u.step, numbers)
@@ -1006,14 +1011,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     const count = placeTo
     // They are made at this frame's flight: a whole field made anew flies at it from now on, and a growth's
     // newborn stand apart from the rest until the next step, which pushes the rest from the flight they last
-    // flew at and these from the one they were made at
-    if (from === 0) {
-      flown = input.step.speed
-      newbornFrom = Infinity
-    } else {
-      newbornFrom = Math.min(newbornFrom, from)
-      newbornFlight = input.step.speed
-    }
+    // flew at and these from the one they were made at. Either way the step takes them as newborn, made where a
+    // pair stood still (settleStepNumbers), whose momentum a moving pair's space takes over (pairWhirled, E53)
+    if (from === 0) flown = input.step.speed
+    newbornFrom = Math.min(newbornFrom, from)
+    newbornFlight = input.step.speed
     // The stream's state on the card: the past is its passes, which the newborn went up marked for (send), and
     // the frame is told their steps
     redrawSpan = 0
@@ -1058,6 +1060,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       done += took
     }
     if (pastLeft === 0) held = pastTo
+    pairStood = true
     return draws
   }
 
@@ -1166,6 +1169,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     flown = input.step.speed
     newbornFrom = Infinity
     newbornFlight = NaN
+    const s = input.step
+    pairStood = s.holeVelX === 0 && s.holeVelY === 0 && s.holeVelZ === 0 && s.companionVelX === 0 && s.companionVelY === 0 && s.companionVelZ === 0
   }
 
   // The gas of matter in orbit as the step is about to find it: the census of the records, then its means,
@@ -1298,7 +1303,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function save (into: FieldCopy | null): FieldCopy {
     if (placing && placeInput) carryPast(placeInput, false)
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
-    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0, flown: NaN, newbornFrom: Infinity, newbornFlight: NaN }
+    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0, flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
     copy.held = held
@@ -1307,6 +1312,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     copy.flown = flown
     copy.newbornFrom = newbornFrom
     copy.newbornFlight = newbornFlight
+    copy.pairStood = pairStood
     if (ringKept) {
       copy.ring = copyTarget(gl, copy.ring, RING_BINS, 2, gl.R16F)
       copyPixels(gl, ringFramebuffer, copy.ring.framebuffer, RING_BINS, 2)
@@ -1328,6 +1334,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     flown = copy.flown
     newbornFrom = copy.newbornFrom
     newbornFlight = copy.newbornFlight
+    pairStood = copy.pairStood
     if (ringKept && copy.ring) copyPixels(gl, copy.ring.framebuffer, ringFramebuffer, RING_BINS, 2)
   }
 

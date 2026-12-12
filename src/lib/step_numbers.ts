@@ -54,7 +54,7 @@ const STEP_KEYS = [
   'companionSheetLastOrbit', 'heatPeak', 'companionHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'
 ] as const satisfies readonly (keyof StepSettings)[]
 const DERIVED_KEYS = [
-  'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight'
+  'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight', 'pairStood'
 ] as const
 const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS])
 // The vec4s they fill, the last one padded with zeros
@@ -88,19 +88,23 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   out[at.flightBefore] = out[at.speed]
   out[at.newbornFrom] = 0
   out[at.newbornFlight] = out[at.speed]
+  out[at.pairStood] = 0
 }
 
 /**
  * Makes the numbers fillStepNumbers wrote into `out` push the field by the change of the flight since its
  * last step, the acceleration of the frame the camera and the holes share (stepSpace, flightKick): the
  * records below `newbornFrom` last flew at `before`, and those from it on were made since that step, at
- * `newbornFlight`. Each is pushed from its own flight to the step's.
+ * `newbornFlight`. Each is pushed from its own flight to the step's. With `stood` the field's last step stood
+ * a pair still (a past, settleStepNumbers, or a frame whose holes moved at no speed), and a body the pair now
+ * moves keeps its momentum as it sets off, as a newborn does (pairWhirled, E53).
  */
-export function flightStepNumbers (out: Float32Array, before: number, newbornFrom: number, newbornFlight: number) {
+export function flightStepNumbers (out: Float32Array, before: number, newbornFrom: number, newbornFlight: number, stood = false) {
   const at = STEP.slot
   out[at.flightBefore] = finite(before)
   out[at.newbornFrom] = newbornFrom
   out[at.newbornFlight] = finite(newbornFlight)
+  out[at.pairStood] = stood ? 1 : 0
 }
 
 /**

@@ -243,7 +243,8 @@ export default function flight ({ law }, m) {
     t.near('the least flight the field made anew was made at, by its angular momentum, scene units a frame', anew.least, FASTER_FLIGHT, 1e-4)
     t.near('the most', anew.most, FASTER_FLIGHT, 1e-4)
     const made = flownOf(stepsIn(calls).at(-1))
-    t.is('and its first step pushes it by nothing', made.before === made.speed && made.newbornFrom >= PARTICLES, true)
+    // (its records are newborn from 0, made at the step's flight: E53)
+    t.is('and its first step pushes it by nothing', made.before === made.speed && (made.newbornFrom >= PARTICLES || made.newbornFlight === made.speed), true)
   })
 
   // Matter on the sheet: flightPush of the step's own text for a record on the sheet, in doubles and as a card

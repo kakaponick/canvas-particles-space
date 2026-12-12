@@ -13,6 +13,19 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
     return sqrt(light * light + dot(beside, hx * beside.x + hy * beside.y + hz * beside.z)) / (light * sqrt(max(lapse, 0.000001)));
   }
 
+  // The momentum p = h u of a body "at" moving at "velocity" by its own clock where a pair that spins neither hole
+  // stands still at "first" and "second" (sizes as pairPull's): its static space, the identity stretched by
+  // A = r_s / (r - r_s) along each hole's radius, r read no nearer than the hole's floor (E53)
+  vec3 pairStillMomentum (vec3 at, vec3 velocity, vec3 first, vec3 second, vec4 sizes) {
+    vec3 d1 = at - first;
+    vec3 d2 = at - second;
+    vec3 n1 = d1 / max(length(d1), 0.000001);
+    vec3 n2 = d2 / max(length(d2), 0.000001);
+    float r1 = max(length(d1), sizes.z);
+    float r2 = max(length(d2), sizes.w);
+    return velocity + n1 * (sizes.x / (r1 - sizes.x) * dot(n1, velocity)) + n2 * (sizes.y / (r2 - sizes.y) * dot(n2, velocity));
+  }
+
   // The field of two holes where either spins, and what it asks of a body "at" it whose speed beside space's own
   // is "kept" (E33). Space's own velocity is -b, b = h^-1 B: round a spinning hole the turn of space, c phi J x r /
   // (1 + W + V m^2), Kerr's omega about its axis, and with a moving hole what it carries along. A body's speed by
@@ -29,11 +42,14 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
   // in dT / dtau, which is the one that grows as 1 / N^4.
   // The pull asks the speed the closing kick leaves, as pairClosed's does: "rounds" of it, 2, from "kept" carried
   // by "closing" (kickOver) with the flight "flow" and the rest of the push "rest"; 0 where only the field is
-  // asked (a piece's middle). "own" says that "kept" comes as u, which is then made w. Into "carry" b, "lapse"
-  // N^2, "turn" the turn of space (each hole's own, summed) and "hx", "hy", "hz" the space's rows. Each hole's
-  // part is worked out in a loop to "two", 2, a count the compiler is not told, so Kerr's terms are written out
-  // once and not for each hole (docs/step_cost.md, "The step's cold compile")
-  vec3 pairWhirled (vec3 at, inout vec3 kept, bool own, vec3 closing, vec3 flow, vec3 rest, vec3 turned, vec3 first, vec3 second, vec3 firstSpeed,
+  // asked (a piece's middle). "own" says that "kept" comes as u, which is then made w. "fresh" says that u is a
+  // newborn's, made where the pair stood still through its past (settleStepNumbers), which a moving pair's lapse
+  // and shift give no root where -g_00 is below 0 and B . u above it (E53): where neither hole spins it keeps its
+  // momentum as the pair sets off, w = h^-1 p (pairStillMomentum), the one root the moving space gives it. Into
+  // "carry" b, "lapse" N^2, "turn" the turn of space (each hole's own, summed) and "hx", "hy", "hz" the space's
+  // rows. Each hole's part is worked out in a loop to "two", 2, a count the compiler is not told, so Kerr's terms
+  // are written out once and not for each hole (docs/step_cost.md, "The step's cold compile")
+  vec3 pairWhirled (vec3 at, inout vec3 kept, bool own, bool fresh, vec3 closing, vec3 flow, vec3 rest, vec3 turned, vec3 first, vec3 second, vec3 firstSpeed,
     vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two, int rounds, out vec3 carry,
     out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
     float lightSq = light * light;
@@ -74,7 +90,8 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
     lapseSq += shared;
     carry = pairSolve(shift, hx, hy, hz);
     lapse = lapseSq + dot(carry, shift) / lightSq;
-    if (own) kept += carry * pairTime(lapseSq, shift, kept, dot(kept, hx * kept.x + hy * kept.y + hz * kept.z), light);
+    if (own && fresh && dot(firstSpin, firstSpin) + dot(secondSpin, secondSpin) == 0.0) kept = pairSolve(pairStillMomentum(at, kept, first, second, sizes), hx, hy, hz);
+    else if (own) kept += carry * pairTime(lapseSq, shift, kept, dot(kept, hx * kept.x + hy * kept.y + hz * kept.z), light);
     vec3 pull = vec3(0.0);
     for (int pass = 0; pass < rounds; pass++) {
       vec3 beside = pass == 0 ? kept : kept * closing.x + flow * closing.y + (rest + pull) * closing.z;

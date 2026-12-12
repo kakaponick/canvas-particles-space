@@ -297,22 +297,22 @@ Sources: E47 (12.12.2026): `pairCarried` in `newborn_swirl.ts`, which leaves a p
   leaves") holds round a pair of Size 0.5 with Spin 0.5 and with Own Spin 0.5, at Relativity 0 and 1, and a far-end
   birth's cycle holds to the model's there.
 
-### E53. After the past round the pair's metric no body at a horizon's edge leaves faster than its fall
+### E54. Round a pair where a hole spins a newborn keeps its momentum as the pair sets off
 
-Sources: E47 (12.12.2026): `node scripts/measure.mjs <dist> --born --set '{"orbitalStrength":40,"baseSpeed":0,
-"companionSize":0.5,"frameRateCap":60}' --settle 1 --frames 1800 --every 300 --from 2 --wait 60`;
-`settleStepNumbers` (`step_numbers.ts`), which stands the pair still through the past; E49.
+Sources: E53 (12.12.2026): `pairWhirled`'s `fresh` and `pairStillMomentum` (`step_pair_whirl.ts`), the newborn from
+`s_newbornFrom` (`step_space.ts`), `settleStepNumbers`; docs/scene/companion.md, "A newborn keeps its momentum as the pair sets off".
 
-- **Now.** At Relativity 1, where the pair's metric moves a body, the field the passes leave read a fastest body of
-  1.39e4 and 1.21e4 c by its own clock at the first two readings after the past (8 and 109 steps), the flight's mean
-  speed -0.10 and -0.06 c where it reads 0.069 after, and 1.07 to 1.19 c from 406 steps on, as master's falls
-  read throughout (0.94 to 1.19 c); at Relativity 0 0.79 c. The step's model in doubles, 24 000 bodies through the
-  same passes and 150 frames on, read 1.04 to 1.13 c, each fastest body 1.00 to 1.06 r_s from the main hole.
-  `[inferred: the card's floats at a horizon's edge as the pair, still through the past, moves at once, met by the
-  135 to 186 bodies within 2 r_s the stream's state holds there, where the falls left 22 to 443]`.
-- **Law.** A body falling through a horizon's edge moves by its own clock at what its fall gives it there, about
-  light's speed; nothing is thrown.
-- **Target.** The fastest records on the card read back after the past with their places and the piece that
-  threw them, and the step's text fixed there; whether a still pair's past ending beside a moving pair is the
-  cause read first (the same past with the pair's speeds kept).
-- **Done when.** That reading's fastest stays under 1.3 c from its first line, at Relativity 1 and 0.
+- **Now.** The past stands the pair still, spinning or not, and the frame after it moves the pair. Where neither hole spins a newborn
+  keeps its momentum as the pair sets off, p = h u of the still space (E53). Where a hole spins the still pair's space has a shift of
+  its own, p = h (u + b T), and the newborn takes the moving pair's root from u, which ahead of a moving hole, where -g_00 is below 0,
+  is none for a u with B . u above 0 and is held at L 1e-6, as E53 found it throw bodies at 1e4 c round a pair that spins not
+  `[inferred: on the step's model 6 000 newborn of the falls round Spin 0.5, Size 0.5 at Distance 8 left 3 within 1.1 r_s, none with no
+  root, the fastest 2.07 c]`.
+- **Law.** A sudden change of the field leaves a body its place and momentum.
+- **Target.** For the newborn of the frame after a past alone, the still spinning pair's b, T and h where it stands (`pairWhirled` with the
+  holes' speeds 0) to make p, and the moving pair's h to make w of it; weighed by the step's cold compile (a second pass of each hole's own
+  field, docs/step_cost.md, "The step's cold compile"), first read where it bites: the states the still past leaves near a horizon on the
+  step's model, with no root as the pair sets off.
+- **Done when.** E53's law (`scripts/laws/birth.mjs`, "keeps its momentum as the pair sets off") holds round a pair where the main hole
+  spins at 0.5 and where both spin at 0.9, at nature's knobs: no state the still past leaves within 1.1 r_s is taken by the root as the
+  pair sets off, and each one's dt / dtau at its first round is the moving space's for its momentum.

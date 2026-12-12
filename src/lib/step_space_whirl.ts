@@ -70,7 +70,7 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
             streamMove(start, -turnOpen, 0.5 * own);
             there = from + streamMove(start, turnOpen, 0.5 * own);
             vec3 none = vec3(0.0);
-            pairWhirl(there, none, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), pairAt(turn, left - 0.5 * piece), pairSizes, light, holes, 0, carryMid,
+            pairWhirl(there, none, false, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), pairAt(turn, left - 0.5 * piece), pairSizes, light, holes, 0, carryMid,
               lapseMid, turnMid, mx, my, mz);
           }
           time = pairOwnTime(middle, mx, my, mz, lapseMid, light);

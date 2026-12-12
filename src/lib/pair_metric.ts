@@ -1235,6 +1235,28 @@ export function pairSlid (row: ArrayLike<number>, field: ArrayLike<number>, u: A
   }
 }
 
+/**
+ * The momentum p = h u, into `out`, of a body at the three numbers of `at` moving at those of `u` by its own clock
+ * where the pair `row` stands still at its places and spins neither hole (pairStillMomentum of step_pair_whirl.ts):
+ * the static space, the identity stretched by A = r_s / (r - r_s) along each hole's radius, r read no nearer than
+ * the hole's floor (E53)
+ */
+export function pairStillMomentum (row: ArrayLike<number>, at: ArrayLike<number>, u: ArrayLike<number>, out: Float64Array | number[]) {
+  for (let c = 0; c < 3; c++) out[c] = u[c]
+  for (let k = 0; k < 2; k++) {
+    const dx = at[0] - row[PAIR_PLACES + 3 * k]
+    const dy = at[1] - row[PAIR_PLACES + 3 * k + 1]
+    const dz = at[2] - row[PAIR_PLACES + 3 * k + 2]
+    const length = Math.hypot(dx, dy, dz)
+    const r = Math.max(length, row[PAIR_FLOORS + k])
+    const size = row[PAIR_SIZES + k]
+    const stretch = size / (r - size) * (dx * u[0] + dy * u[1] + dz * u[2]) / Math.max(length * length, 1e-12)
+    out[0] += dx * stretch
+    out[1] += dy * stretch
+    out[2] += dz * stretch
+  }
+}
+
 const whirlSpeed = new Float64Array(3)
 const whirlOwn = new Float64Array(3)
 const whirlPush = new Float64Array(3)
@@ -1245,13 +1267,18 @@ const whirlSlid = new Float64Array(3)
  * own there, w = u + b T, less the turn `turned` its piece's ride gives it, into `out` (pairWhirled of
  * step_pair_whirl.ts): h^-1 (F - (dh / dtau) w) - T turned x w, at the speed the closing kick leaves, `rounds` of it
  * from `kept` carried by the shares `closing` with the flight `flow` and the rest of the push `rest`; 0 rounds for
- * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place.
+ * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place; with `fresh`
+ * a newborn's, made where the pair stood still, which keeps its momentum as the pair sets off where neither hole
+ * spins: w = h^-1 p (pairStillMomentum, E53).
  */
 export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
-  rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[]) {
+  rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[], fresh = false) {
   pairField(row, at, field)
   pairClock[PAIR_CLOCK_LIGHT] = row[PAIR_LIGHT]
-  if (own) {
+  if (own && fresh && !spins(row)) {
+    pairStillMomentum(row, at, kept, whirlSpeed)
+    fieldSolve(field, whirlSpeed, 0, kept, 0)
+  } else if (own) {
     pairClockFrom(field, kept, 0)
     for (let c = 0; c < 3; c++) kept[c] += field[F_CARRY + c] * pairClock[PAIR_CLOCK_TIME]
   }

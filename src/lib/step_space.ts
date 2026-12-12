@@ -288,11 +288,11 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
       // Where a hole of the pair spins or moves, the pair's field where the round stands and the rate of w in it: the speed
-      // kept is made w as it comes into both holes' reach, and its own speed again as it leaves
+      // kept is made w as it comes into both holes' reach (at its first round by its momentum where the pair stood, made or last stepped there), and u again as it leaves
       bool whirled = paired && pairWhirls(pair);
       if (whirled || beside) {
-        vec3 pull = pairWhirl(at, kept, whirled && inertial && !beside, shut, flow, force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0,
-          carry, lapse, turnHere, hx, hy, hz);
+        vec3 pull = pairWhirl(at, kept, whirled && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom), shut, flow,
+          force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0, carry, lapse, turnHere, hx, hy, hz);
         if (!whirled) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
         beside = whirled && inertial;
         force += pull;

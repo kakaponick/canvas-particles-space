@@ -1373,6 +1373,112 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
+  // E53 (12.12.2026): the past stands the pair still (settleStepNumbers) and the frame after it moves it. A newborn the
+  // past leaves at a horizon's edge keeps a speed u of the still pair's space, and ahead of a moving hole, where its
+  // -g_00 falls below 0, the moving pair's shift leaves g u u = -c^2 no root for a u with B . u above 0: the root held at
+  // L 1e-6 gave such a body dt / dtau of 1.2e6 to 2.1e6, the same in doubles and in the card's floats, and threw it at
+  // some 1e4 c by its own clock for a hundred steps, on the card (2.67e4 c three steps after E47's passes, 24 000
+  // bodies) and on this model alike (2.33e4 c, the same passes; 0.94 to 1.04 c kept as below). A sudden change of the
+  // field leaves a body its place and momentum: it keeps p = h u, w = h^-1 p in the moving space (pairWhirled's
+  // `fresh`). The bar is E53's reading, at a hole moving at 0.063 c: by its own clock in the scene's coordinates a body
+  // at a moving horizon carries u = w - b T, b of the hole's speed and T growing as the horizon nears, so round a
+  // hole at 0.09 and 0.21 c (Size 0.5 at Distance 4, Size 1 at 2.2) the same states read 1.35 and 2.7 c kept, where the
+  // root threw them at 1.6e5 and 6.4e5 c
+  law('Round a pair that spins neither hole, at Relativity 1, Pull Falloff 2 and Gravity 1, a newborn made where the pair stood still through its past keeps its momentum as the pair sets off: on the step\'s model, 400 far-end births carried through the still pair at the past\'s step, each state within 1.1 r_s of the main hole kept, of which some the moving pair\'s clock has no root for (-g_00 below 0 and B . u above 0), move by their own clock under 1.3 c over the 10 frames from the one the pair sets off in; round a second hole of Size 0.5 at Distance 8 under Orbital Force 40 with no flight (E47\'s passes, E53)', t => {
+    const settings = { companionSize: 0.5, orbitalStrength: 40, baseSpeed: 0 }
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    // (the past is the law's: none is run, nor any birth laid by the frame)
+    Object.defineProperty(scene.frame, 'fieldSettle', { get: () => 0, set: () => {} })
+    Object.defineProperty(scene.frame, 'fieldRedrawn', { get: () => false, set: () => {} })
+    scene.advance(0, input, false)
+    for (let k = 0; k < 3; k++) scene.advance(1 / 60, input, false)
+    // The pair where the past stood it, still (settleStepNumbers): where this frame placed it, which the next
+    // frame's step starts from
+    const before = { ...scene.frame.step }
+    const shape = { spawnRadius: scene.frame.spawnRadius, speedVariance: scene.frame.speedVariance }
+    const unit = before.holeDepth / before.focal
+    const radius = before.holeRadius * unit
+    const light = fieldLight(before) * unit
+    const rs = 2 * edgePull(before) * unit * radius * radius / (light * light)
+    const past = stepModel(m, before, shape, { past: true })
+    let word = 977
+    const draw = () => {
+      word = (Math.imul(word, 1103515245) + 12345) >>> 0
+      return word / 4294967296
+    }
+    const kept = []
+    for (let b = 0; b < 400; b++) {
+      const angle = 2 * Math.PI * draw()
+      const r = shape.spawnRadius * Math.sqrt(draw())
+      const record = new Float64Array(RECORD)
+      record.set([Math.cos(angle) * r, Math.sin(angle) * r, before.farZ, 1, 0, 0, 0, 1])
+      let ended = false
+      for (let s = 0; s < 20000 && !ended; s++) {
+        past.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
+        if (!ended && Math.hypot(record[0] - before.holeWorldX, record[1] - before.holeWorldY, record[2] - before.holeWorldZ) < 1.1 * rs) kept.push(record.slice())
+      }
+    }
+    const bodies = kept.length
+    const made = new Float64Array(bodies * RECORD)
+    kept.forEach((record, i) => made.set(record, i * RECORD))
+    // The frame the pair sets off in, and the moving pair's field where each body stands as it opens
+    scene.advance(1 / 60, input, false)
+    const first = scene.frame.step
+    const speeds = [[first.holeVelX, first.holeVelY, first.holeVelZ], [first.companionVelX, first.companionVelY, first.companionVelZ]]
+    const shadows = [radius * first.holeMass, first.companionRadius * unit]
+    const sizes = shadows.map(S => 2 * edgePull(first) * unit * radius * S / (light * light))
+    const floors = [first.captureRadius, first.companionCapture].map((capture, k) => Math.max(capture * unit, m.units.PAIR_FLOOR * sizes[k]))
+    const placed = m.pair_metric.pairAt([first.holeWorldX, first.holeWorldY, first.holeWorldZ], [first.companionWorldX, first.companionWorldY, first.companionWorldZ],
+      speeds[0], speeds[1], shadows, first.frameScale, first.frameScale)
+    const row = m.pair_metric.pairRow({ ...placed, sizes, floors, spins: [[0, 0, 0], [0, 0, 0]] }, light)
+    const field = new Float64Array(m.pair_metric.PAIR_FIELD)
+    let rootless = 0
+    for (let o = 0; o < made.length; o += RECORD) {
+      m.pair_metric.pairField(row, made.subarray(o, o + 3), field)
+      if (field[0] <= 0 && field[4] * made[o + 4] + field[5] * made[o + 5] + field[6] * made[o + 6] > 0) rootless++
+    }
+    t.above(`the states the moving pair's clock has no root for as it sets off, of ${bodies} (the main hole at ${(Math.hypot(...speeds[0]) / light).toFixed(3)} c)`, rootless, 0)
+    // Ten frames from it, the scene moving the pair on, the newborn marked in the first; and by the root, for the record
+    const steps = []
+    for (let f = 0; f < 10; f++) {
+      if (f > 0) scene.advance(1 / 60, input, false)
+      steps.push({ ...scene.frame.step })
+    }
+    const fastest = newbornFrom => {
+      const records = made.slice()
+      let most = 0
+      for (const [f, step] of steps.entries()) {
+        stepModel(m, step, shape).run(records, bodies, 1, step.frameScale, f, { newbornFrom: f === 0 ? newbornFrom : Infinity })
+        for (let o = 0; o < records.length; o += RECORD) {
+          most = Math.max(most, Math.hypot(records[o + 4] - step.holeVelX, records[o + 5] - step.holeVelY, records[o + 6] - step.holeVelZ) / light)
+        }
+      }
+      return most
+    }
+    const rooted = fastest(Infinity)
+    t.below(`the fastest by its own clock over 10 frames, c, where ${rootless} of ${bodies} have no root (taken by the root, ${rooted.toPrecision(3)} c)`, fastest(0), 1.3)
+  })
+
+  // E53 on the card: a restart puts the pair back at its Distance and Orbit Phase, and the holes' speeds, the mean of
+  // their move since the last step, read that jump as motion: the first frame after the past moved the main hole at
+  // -0.87 of the speed the next frame gave it, so the field met a second change of the pair's field it kept no
+  // momentum through, and the fastest read 3.5e4 c with the newborn's momentum kept
+  law('A restart is a cut for a pair: the frame after it moves the holes at no speed, and the frame after that at the speed they moved at before it, within 1%, round a second hole of Size 0.5', t => {
+    const { scene, input } = sceneOf(m, { companionSize: 0.5, numParticles: 100 })
+    for (let k = 0; k < 30; k++) scene.advance(1 / 60, input)
+    const speeds = step => [Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), Math.hypot(step.companionVelX, step.companionVelY, step.companionVelZ)]
+    const before = speeds(scene.frame.step)
+    scene.restart(input)
+    scene.advance(1 / 60, input)
+    const first = speeds(scene.frame.step)
+    t.is('the main hole\'s speed in the frame after the restart', first[0], 0)
+    t.is('the second hole\'s', first[1], 0)
+    scene.advance(1 / 60, input)
+    const next = speeds(scene.frame.step)
+    t.within('the main hole\'s speed in the frame after that, against its speed before the restart', next[0], before[0], 0.01)
+    t.within('the second hole\'s', next[1], before[1], 0.01)
+  })
+
   law('Under Orbital Force with no flight round a second hole that spins, the past stays the one without Orbital Force, and round one that does not the scene hands the card the passes, the far end\'s births laid a slice a frame first', t => {
     const carried = settings => {
       const { scene, input } = sceneOf(m, settings)
@@ -1420,7 +1526,7 @@ export default function birth ({ law, waiting }, m) {
     m.newborn_swirl.prepareStream(frame.step, frame.spawnRadius, frame.speedVariance)
     const span = m.newborn_swirl.streamSpan()
     const passes = m.newborn_swirl.streamPasses(particles)
-    const model = (fine = 1, seed = 1) => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine, seed })
+    const model = (fine = 1, seed = 1) => stepModel(m, frame.step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { fine, seed, past: true })
     return { frame, step: frame.step, model, kind, span, passes, falls }
   }
 
