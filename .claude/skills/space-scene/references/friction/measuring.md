@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### The values a loop carries, found by cutting the text one call at a time (2026-12-13)
+- Wanted / got: E63, the step's temporaries at the defaults back to 163 after E61's 166; `lab.mjs hlsl --loops` told
+  how many components the loop of the pieces carried (223 before E61, 235 after E63's first form), never which, so
+  each guess was a copy of src/ with one call cut and a run of fxc, fifteen of them, a minute to three each.
+- Cause: fxc keeps values of uniforms alone, and values worked out on both sides of a loop, in registers through it.
+- Missing: `lab.mjs hlsl --loops` naming the HLSL expressions (by their line) whose values stand live into a loop,
+  before and after.
+- Where: `scripts/lab/hlsl_live.mjs`, docs/step_cost.md ("What the step works out of the frame's numbers alone is a
+  step number", the habit).
+
 ### The sheet table's search judged by the mirror rows, its cost by shots in doubles (2026-12-12)
 - Wanted / got: F31, why the search by planes read the sheet table 2.2 to 2.8 times master's; a scratch survey ran
   movingLeg over whole tables in worker threads and modelled a warp of 8 by 4 texels as the sum over shot rounds of

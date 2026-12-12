@@ -75,7 +75,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
 | E62 | A field law of six seeds reads its bar at a chance it names | | `scripts/laws/birth.mjs` |
-| E63 | A frame's carry and drag move with its pieces | | `step_expansion.ts`, `step_space.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

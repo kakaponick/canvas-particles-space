@@ -35,7 +35,7 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
       float middle[2] = float[2](0.0, 0.0);
       // Whether it keeps its speed in McVittie's comoving frame round a lone still hole: a body space carries, not one
       // the hole's static frame holds (E61)
-      bool comoved = hasHole && lifts[0] > 0.0 && !still;
+      bool comoved = pushed < 0.0;
       // The pace of s against the far camera's time where the piece starts, its slope along s, and the most s
       float start = 1.0;
       float slope = 0.0;
@@ -62,7 +62,7 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
           }
         }
         // That frame's clock (comovingClock), at any distance, as space carries it at any distance
-        if (s_farClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0], shadows[0], lifts[0]), normalize(there - centres[0]), moving, light), s_farClock);
+        if (s_farClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_farClock);
         else if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
         // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)

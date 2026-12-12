@@ -3,12 +3,14 @@
 // particles stands here. It is handed what the frame found of the gas (Gas of step_gas.ts) and a Stepped to
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
 // its text that step_space_light.ts holds, the time a piece takes one that step_space_clock.ts holds, and the piece
-// of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, joined where they stand, and
-// the end of a frame in the step of the newborn's past one that step_space_past.ts holds
+// of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, Expansion before the loop and
+// after it two that step_space_carry.ts holds, joined where they stand, and the end of a frame in the step of the
+// newborn's past one that step_space_past.ts holds
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 import { SPACE_PAST_GLSL } from './step_space_past'
+import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
 
 // The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
 // step_space_past.ts and goes on to the next step
@@ -53,29 +55,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     // shadow would be this wide (a planet's: s_holeMass of the hole's)
     float heavy = radius * s_holeMass;
     float secondRadius = s_companionRadius * worldPerPixel;
-    // Space grows between the flight's matter (Expansion), which carries it, at the pace of light along each hole's radius there
-    // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it.
-    // A lone still hole's well in the growing space (holeWell, by how far its turnaround radius stands past the photon sphere; none round a spin or a pair, E38) stands in its clocks and its light
-    float lifts[2] = float[2](s_holeLift, 0.0);
-    // Within its turnaround radius a lone still hole that pulls holds what keeps its speed in its static frame, which the growth pushes
-    // out by H^2 r and does not carry (E40), handed over as it crosses (handOver, the frame on alpha's sign); past it space carries
-    // matter in orbit too. A hole that pushes (Gravity 0 or below) has no turnaround radius and holds nothing: space carries all round it
-    bool still = false;
-    float pushed = 0.0;
-    if (s_holeLift > 0.0 && inertial) {
-      still = s_gravityStrength > 0.0 && length(at - hole) < (PHOTON_SPHERE + s_holeLift) * heavy / SHADOW_RADII;
-      pushed = still ? s_expansion * s_expansion : 0.0;
-      if (still != (drift.w < 0.0)) {
-        drift.xyz = handOver(drift.xyz, at - hole, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, s_holeLift, lightIn(worldPerPixel), still);
-        drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
-      }
-    }
-    if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
-      bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0),
-        mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock), hole, heavy, hasHole ? lifts[0] : 0.0);
-      outside = left && !orbiting;
-    }
-    // Matter in orbit feels the holes at any distance: the reach is the flight's cut
+${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
     float secondReach = orbiting ? 1.0e18 : reach * s_companionRadius / max(s_holeRadius, 0.000001);
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
@@ -282,7 +262,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
           sPace *= 1.0 + s_relativity * lean * lean;
           float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_dragFalloff / 3.0) : 0.0;
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
-        } else if (!paired) force -= lifts[k] > 0.0 && !still ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from, shadows[k], lifts[k]), light) : from * (pull - pushed);
+        } else if (!paired) force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
       }
       swirlRate *= sPace;
       swirlAim *= sPace;
@@ -336,7 +316,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
       moveFrom = at;
-      at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], shadows[0], hasHole && !still ? lifts[0] : 0.0);
+      at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);
       if (inertial) kept = moving;
       closeSpan = 0.5 * spanS;
       turning[0] = middle[0] * piece;
@@ -346,11 +326,11 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
     }
     // What it kept beside space's own is its own speed again where the frame ends
     if (beside) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
-    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
+${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
-    if (!orbiting && leftSpace(at, hole, kept, hasHole, heavy)) outside = true;
+    if (!orbiting && leftSpace(at, hole, kept, hasHole)) outside = true;
     if (outside && taken == 0) {
       did.reborn = 1;
       return;

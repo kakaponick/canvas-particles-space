@@ -15,7 +15,7 @@
 //                    kick), flightKick (the push a change of the flight gives); holeWell and wellOf (a still hole's
 //                    well in a growing space)
 //   step_expansion.ts expanded, shellPace, comoving, comovingClock, comovingPull and comovingMove (McVittie's
-//                    comoving frame past a still hole's turnaround radius), handOver, expand, hubbleDrag,
+//                    comoving frame past a still hole's turnaround radius), handOver, expandHalf and expand, hubbleDrag,
 //                    leftAside and leftSpace (what left the field out of its side or through a shrinking space's horizon):
 //                    Expansion, joined into step_laws.ts's text last
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
@@ -35,6 +35,8 @@
 //                    is halfway: a block of stepSpace's text joined into step_space.ts's text where it stands
 //   step_space_whirl.ts  the piece of a body both holes of a spinning pair pull, which rides space's own velocity:
 //                    a block of stepSpace's text joined into step_space.ts's text where it stands
+//   step_space_carry.ts  Expansion before stepSpace's loop and after it, two blocks of its text joined into
+//                    step_space.ts's text where they stand
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops

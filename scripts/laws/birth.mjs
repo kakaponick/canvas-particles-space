@@ -1224,7 +1224,7 @@ export default function birth ({ law, waiting }, m) {
   // gamma v 0.5 against McVittie's comoving observer: in McVittie's coordinates at a steady H the comoving observer's
   // own lengths along the radius are 1 / s of R, s = sqrt(1 - r_s / R), and the static frame's Killing vector reads -s
   // against it and -H R along that radius, so E = gamma s + gamma v H R, H below 0; it turns where g_tt = E^2
-  law('While space shrinks a body that moves out against the carry comes in as deep as Kottler\'s geodesic does: on the step\'s model at Far Clock 1, Expansion -3 and -1, one 1.01 of the Hubble radius c / |H| from the default hole moving out at gamma v 0.5 against the carry comes nearest where g_tt is the square of its energy in the static frame, E = gamma s - 1.01 gamma v (|H| r_s / c) R / r_s, s = sqrt(1 - r_s / R), within 2% (6.5% and 1.9% off while its clock, lengths and pull past the turnaround radius were flat space\'s, before E61; de Sitter\'s, the hole left out, sqrt(1 - E^2) at s = 1)', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
+  law('While space shrinks a body that moves out against the carry comes in as deep as Kottler\'s geodesic does: on the step\'s model at Far Clock 1, Expansion -3 and -1, one 1.01 of the Hubble radius c / |H| from the default hole moving out at gamma v 0.5 against the carry comes nearest where g_tt is the square of its energy in the static frame, E = gamma s - 1.01 gamma v (|H| r_s / c) R / r_s, s = sqrt(1 - r_s / R), within 0.5% at 60 Hz (6.5% and 1.9% off while its clock, lengths and pull past the turnaround radius were flat space\'s, before E61, and 1.91% and 0.65% while a frame\'s carry and drag were taken whole before its pieces, before E63; de Sitter\'s, the hole left out, sqrt(1 - E^2) at s = 1)', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
     const h = growthIn(frameOf(m, settings).step)
     const R = 1.01 / h
     const energy = Math.hypot(1, 0.5) * Math.sqrt(1 - 1 / R) - 0.5 * h * R
@@ -1237,7 +1237,7 @@ export default function birth ({ law, waiting }, m) {
     }
     const deepest = near * h
     const dipped = rideOut(settings, 1.01, 0.5, 600)
-    t.within(`${JSON.stringify(settings)} (H r_s / c ${h.toFixed(4)}): the nearest it comes, over the Hubble radius, against Kottler's ${deepest.toFixed(4)} (de Sitter's ${Math.sqrt(1 - (Math.hypot(1, 0.5) - 1.01 * 0.5) ** 2).toFixed(4)})`, dipped.least / deepest, 1, 0.02)
+    t.within(`${JSON.stringify(settings)} (H r_s / c ${h.toFixed(4)}): the nearest it comes, over the Hubble radius, against Kottler's ${deepest.toFixed(4)} (de Sitter's ${Math.sqrt(1 - (Math.hypot(1, 0.5) - 1.01 * 0.5) ** 2).toFixed(4)})`, dipped.least / deepest, 1, 0.005)
   })
 
   // The newborn's past at `settings` over the defaults as the scene works it out

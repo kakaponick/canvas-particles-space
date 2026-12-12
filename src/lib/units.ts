@@ -213,6 +213,18 @@ export const grownHorizon = (growth: number) => growth > 0 ? wellAt(growth, 0) :
 export const grownCapture = (growth: number) => growth > 0 ? wellAt(growth, LEAST_CLIMB) : leastCapture(0)
 
 /**
+ * Where a shrinking space's horizon stands round a lone still hole whose growing space's well is `lift`
+ * (turnaroundLift), in Schwarzschild radii: past the turnaround radius R_t where Kottler's g_tt is 0, the largest root
+ * of R^3 - 2 R_t^3 R + 2 R_t^3 ((H r_s / c)^2 = 1 / (2 R_t^3), E61); 0 with no well. The step's leftSpace reads it
+ * (s_holeHorizon).
+ */
+export function spaceHorizon (lift: number) {
+  if (lift <= 0) return 0
+  const cube = 2 * (PHOTON_SPHERE + lift) ** 3
+  return 2 * Math.sqrt(cube / 3) * Math.cos(Math.acos(-1.5 * Math.sqrt(3 / cube)) / 3)
+}
+
+/**
  * The surface of no return, in Schwarzschild radii: what reaches it is taken. Event Horizon (`eventHorizon`)
  * times the horizon of a hole spinning at `spin` (horizonRadius), never nearer than the sphere its light is
  * lost at (leastCapture) while Event Horizon is above 0; or the surface of a body standing in the hole's

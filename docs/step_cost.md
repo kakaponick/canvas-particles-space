@@ -166,6 +166,14 @@ and a loop of a count it knows out again for each pass.
   step 186 temporaries (`dcl_temps`) against master's 165, and the defaults, which run no pair, 1.10 to 1.18 of
   their step. Each hole worked out again in the second loop: 157, and 158 with the closed form along n, the
   defaults at master's.
+- **What the step works out of the frame's numbers alone is a step number.** fxc keeps a value of uniforms alone
+  (a product, a compare, a shellPace's `PHOTON_SPHERE + lift`) in a register through the loop, and a value worked out
+  both before the loop and after it from the same numbers through the loop too: E61's comoving frame read 163 -> 166
+  temporaries at the defaults, which run none of it. Its flag in the sign of `pushed`, a value the loop holds
+  already, and its numbers as step numbers (`s_holeScale`, `s_holeHalf`, `s_holeHorizon`, worked out in
+  `fillStepNumbers`) took back two; E63's second half of the carry after the loop, its gate read off
+  `expandedFrom`, holds one, at 164 (`lab.mjs hlsl --loops`, the loop of the pieces 229 components live into it
+  against 223).
 - **Ray Image's images** (F3) took 1.06 to 1.11 of the compile, their stretch off the solve's slopes (F23) 1.01 to
   1.03, within the rounds' scatter, and **a piece turning with the stream** (E23) 1.12 to 1.19, median 1.15:
   `streamKick` is written out at its three calls.

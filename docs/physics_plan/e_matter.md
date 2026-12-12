@@ -284,23 +284,3 @@ law there under E62.
   (`fieldSeed` times 0x9e3779b1), wherever a model's draw adds seeds.
 - **Done when.** The waiting law of `scripts/laws/birth.mjs` under E62 holds at the bar chosen, its chance written in
   the laws' comments; E22's, E47's and E55's field laws hold at it.
-
-### E63. A frame's carry and drag move with its pieces
-
-Sources: E61 (12.12.2026): `expand` in `step_expansion.ts`, its call before the loop in `step_space.ts`, its twin in
-`scripts/laws/step_model.mjs`; `docs/scene/flight.md`, "Past R_t a body keeps its speed in McVittie's comoving frame".
-
-- **Now.** Expansion's carry and Hubble's drag are taken once a frame, before its pieces, at where the frame starts
-  (`expand`), and the body's own motion after them: a first-order split of the carry from the motion. On the step's
-  model a body 1.01 of c / |H| from the default hole moving out at gamma v 0.5 against a shrinking carry turns 1.91%
-  and 0.65% past Kottler's geodesic at Expansion -3 and -1 (the law's bar 2%), and 0.49% and 0.16% with the frame cut
-  in four, so the gap goes as |Expansion| times the frame.
-- **Law.** Space's carry, its drag and the body's own motion are one flow through the frame: Kottler's geodesic in
-  McVittie's comoving frame (E61).
-- **Target.** The carry and the drag split about the pieces, half before and half after (Strang's split, the gap the
-  frame's square) or taken piece by piece; `leftSpace` reads the distance where the frame starts and ends
-  `[inferred: the symmetric split takes the gap below 0.2% at Expansion -3]`. Its cost, one more `exp` and pace a
-  particle a frame behind Expansion's gate, read by `lab.mjs hlsl` first.
-- **Done when.** "While space shrinks a body that moves out against the carry comes in as deep as Kottler's geodesic
-  does" holds within 0.5% at Expansion -3 and -1 at 60 Hz; E32's, E35's, E56's, E60's and E61's laws hold;
-  `step_pair same` at Expansion 0 gives the same bytes.

@@ -805,16 +805,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let fromX = x
     let fromY = y
     let fromZ = z
-    // Expansion carries it and drags its speed beside its flight before the loop (expand of step_laws.ts), whose
-    // first round asks whether that carry crossed a horizon: at the pace of light along each hole's radius there
-    // (shellPace), Far Clock's share of it, the holes where the frame stands them
+    // Expansion carries it and drags its speed beside its flight, half the frame before the loop and half after it
+    // (expand of step_expansion.ts, Strang's split about the pieces, E63), the loop's first round asking whether the
+    // first half's carry crossed a horizon
     let carriedOut = false
-    let pace = 1
-    for (const [k, h] of (hasHole && expansion !== 0 ? holes : []).entries()) {
-      const at = k === 0 ? hole : second
-      pace *= shellPace(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
-    }
-    const shells = 1 - step.farClock + pace * step.farClock
     // Within a lone still hole's turnaround radius its static frame holds what keeps its speed (stepSpace, E40):
     // no carry, the growth's push H^2 r, the speed handed over as it crosses from McVittie's comoving observer, whose
     // speed is the carry unslowed (E56), the frame on alpha's sign
@@ -834,29 +828,43 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Past it, or in a frame the static one does not hold, it keeps its speed in McVittie's comoving frame (E61): Hubble's
     // drag by that frame's clock, gamma times its own, Far Clock's share of it (expand)
     comoved = hasHole && lift > 0 && !still
-    if (expansion !== 0 && !still && (!orbiting || lift > 0)) {
+    const carries = expansion !== 0 && !still && (!orbiting || lift > 0)
+    // Space's carry and Hubble's drag over `share` of the frame, read where it stands: at the pace of light along each
+    // hole's radius there (shellPace), Far Clock's share of it, the holes at `first` and `other`; the drag by the
+    // clock of the comoving frame it keeps its speed in round a lone still hole, gamma times its own (E61)
+    const carry = (share, first, other) => {
+      let pace = 1
+      for (let k = 0; k < (hasHole ? holes.length : 0); k++) {
+        const at = k === 0 ? first : other
+        pace *= shellPace(Math.hypot(x - at[0], y - at[1], z - at[2]), holes[k].shadow, holes[k].lift)
+      }
       let drag = 1
       if (comoved) {
-        const ox = x - hole[0]
-        const oy = y - hole[1]
-        const oz = z - hole[2]
+        const ox = x - first[0]
+        const oy = y - first[1]
+        const oz = z - first[2]
         const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
         const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
         const clock = comovingClock(comovingOf(away, heavy, lift), (kx * ox + ky * oy + ownZ * oz) / away, kx, ky, ownZ)
         drag = 1 + (Math.sqrt(1 + (kx * kx + ky * ky + ownZ * ownZ) / (light * light)) * clock - 1) * step.farClock
       }
-      const grow = Math.exp(expansion * scale * shells)
+      const grow = Math.exp(expansion * scale * share * (1 - step.farClock + pace * step.farClock))
       x *= grow
       y *= grow
       z = step.holeDepth + (z - step.holeDepth) * grow
-      const own = flightKick(kx, ky, kz, -flowZ, 0, light)
-      const away = kx * x + ky * y + own * (z - step.holeDepth)
       if (inertial) {
-        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale * drag), light, dragged)
+        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale * share * drag), light, dragged)
         kx = dragged[0]
         ky = dragged[1]
         kz = dragged[2]
       }
+    }
+    if (carries) {
+      const ownX = kx
+      const ownY = ky
+      const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
+      carry(0.5, hole, second)
+      const away = ownX * x + ownY * y + ownZ * (z - step.holeDepth)
       const side = z > farZ || x * x + y * y > (EXPANSE_SIDE * spawnRadius) ** 2
       if (expansion > 0) carriedOut = side && !orbiting
       else carriedOut = !orbiting && (x * x + y * y + (z - step.holeDepth) ** 2 < (EXPANSE_MIDDLE * farZ) ** 2 || (side && inertial && away > 0))
@@ -1390,6 +1398,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       ky -= fieldAt[PAIR_FIELD_CARRY + 1] * time
       kz -= fieldAt[PAIR_FIELD_CARRY + 2] * time
     }
+    // The other half of the frame's carry and drag, read where the pieces left it, the holes where the frame ends (E63)
+    if (carries) carry(0.5, holes[0].at, holes[holes.length - 1].at)
     let outside = z <= 0 || (z > farZ && kz > 0)
     if (orbiting && !outside) {
       // Viscosity takes its speed round the hole by the radians it turned, and past Jet Length it is made anew
@@ -1416,19 +1426,27 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const oz = z - hole[2]
       if (ox * ox + oy * oy + oz * oz > edgeSq && ox * kx + oy * ky + oz * kz > 0) outside = true
     }
-    // leftSpace of step_expansion.ts: while space shrinks at Far Clock 1, what stands past the Hubble radius from the
-    // middle, brought no nearer it by the frame, rides the horizon, which takes it (E56)
-    // Round a lone still hole that horizon stands where Kottler's g_tt is 0, from the hole (E61)
+    // leftSpace of step_expansion.ts: while space shrinks at Far Clock 1, what the frame brought no nearer the horizon's
+    // middle rides the horizon, which takes it once it stands past it or, past the turnaround radius, once its light sent
+    // back in reaches the far clock's own observer there under LEAST_CLIMB (E56, E63): from the Hubble radius from the
+    // middle, or round a lone still hole where Kottler's g_tt is 0, from the hole (E61)
     if (!orbiting && expansion < 0 && step.farClock >= 1) {
       const lift = hasHole ? holes[0].lift : 0
       const centre = lift > 0 ? hole : [0, 0, step.holeDepth]
-      let horizon = light / -expansion
-      if (lift > 0) {
-        const cube = 2 * (m.units.PHOTON_SPHERE + lift) ** 3
-        horizon = 2 * Math.sqrt(cube / 3) * Math.cos(Math.acos(-1.5 * Math.sqrt(3 / cube)) / 3) * heavy / SHADOW_RADII
+      const horizon = lift > 0 ? m.units.spaceHorizon(lift) * heavy / SHADOW_RADII : light / -expansion
+      const ox = x - centre[0]
+      const oy = y - centre[1]
+      const oz = z - centre[2]
+      const far = ox * ox + oy * oy + oz * oz
+      const turn = lift > 0 ? (m.units.PHOTON_SPHERE + lift) * heavy / SHADOW_RADII : 0
+      let dim = false
+      if (far > turn * turn && light > 0) {
+        const away = Math.sqrt(far)
+        const beta = lift > 0 ? comovingOf(away, heavy, lift)[1] : 0
+        const out = (kx * ox + ky * oy + kz * oz) / (away * light)
+        dim = (Math.sqrt(1 + (kx * kx + ky * ky + kz * kz) / (light * light)) + out) * Math.sqrt((1 - beta) / (1 + beta)) >= 1 / m.units.LEAST_CLIMB
       }
-      const far = (x - centre[0]) ** 2 + (y - centre[1]) ** 2 + (z - centre[2]) ** 2
-      if (far >= horizon * horizon && far >= (records[o] - centre[0]) ** 2 + (records[o + 1] - centre[1]) ** 2 + (records[o + 2] - centre[2]) ** 2) outside = true
+      if ((far >= horizon * horizon || dim) && far >= (records[o] - centre[0]) ** 2 + (records[o + 1] - centre[1]) ** 2 + (records[o + 2] - centre[2]) ** 2) outside = true
     }
     if (outside) return 1
     records[o] = x

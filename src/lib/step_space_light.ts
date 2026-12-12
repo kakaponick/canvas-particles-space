@@ -98,7 +98,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         if (spins[k] > 0.0) continue;
         vec3 from = at - centres[k];
         vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
-        motion = lifts[k] > 0.0 && !still ? comovingSeen(motion, from, comoving(from, shadows[k], lifts[k])) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+        motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
       }
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.doppler = s_doppler * motionShift(did.motion, -normalize(seenTo));

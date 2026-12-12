@@ -8,6 +8,7 @@
 // each number's place among the floats sent, its name in the shader and the uniform's declaration. So no
 // component is told by a comment alone, and the order sent cannot part from the order read.
 import type { StepSettings } from './particle_simulation'
+import { SHADOW_RADII, spaceHorizon } from './units'
 
 // A uniform of numbers packed four to a vec4, as its one list of names gives it
 export interface Packed<Key extends string> {
@@ -59,7 +60,11 @@ const DERIVED_KEYS = [
 // McVittie's comoving frame round a lone still hole (E61), worked out once a frame: after the rest, so every number
 // before them keeps its place and a step's text of before them reads the same slots (step_pair.mjs same)
 const FRAME_KEYS = ['holeFlow', 'holeRoot', 'holeTop', 'holeWay'] as const satisfies readonly (keyof StepSettings)[]
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS])
+// and three more worked out here (E63): the turnaround radius's inverse in the scene's units, R_t / r_s being
+// s_holeTurn, the lift's half inverse, and where a shrinking space's horizon stands from the hole (spaceHorizon), so the
+// loop reads them and carries no value of its own through its pieces
+const FRAME_DERIVED_KEYS = ['holeScale', 'holeHalf', 'holeHorizon'] as const
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS])
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = STEP.floats / 4
 // Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
@@ -93,6 +98,11 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   out[at.newbornFrom] = 0
   out[at.newbornFlight] = out[at.speed]
   out[at.pairStood] = 0
+  // The main hole's shadow is s_holeRadius s_holeMass of its depth's pixels across (stepSpace's heavy)
+  const shadow = settings.holeRadius * settings.holeMass * settings.holeDepth / settings.focal
+  out[at.holeScale] = settings.holeLift > 0 ? finite(SHADOW_RADII / (shadow * settings.holeTurn)) : 0
+  out[at.holeHalf] = settings.holeLift > 0 ? 0.5 / settings.holeLift : 0
+  out[at.holeHorizon] = finite(spaceHorizon(settings.holeLift) * shadow / SHADOW_RADII)
 }
 
 /**
