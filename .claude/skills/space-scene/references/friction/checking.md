@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A march's error and cost per share, worked out by a scratch harness (2026-12-12)
+- Wanted / got: F30, which rays of `echoMovingGrain`'s row the camera's march misses and what a step rule costs;
+  the row prints only its widest gap, so a harness bundled `movingMarch` with esbuild, counted its steps a ray by
+  bisecting the loop's count, and compared shares and integrators with the fine light. Its first finding was the
+  reference's own: across a merger `MOVING_FINE` and twice as fine stood 0.17 of the grain's place apart.
+- Missing: `node scripts/lab.mjs march <row words> --share <s>` printing, for each of a row's inputs, the steps
+  a ray takes and its gap at the card's share and at a finer one, and the reference against twice as fine, so a
+  stride rule is weighed and an unconverged reference told before a bench.
+- Where: `scripts/lab.mjs`, `scripts/mirrors/rows.mjs` (the habit, beside `MOVING_FINE` in
+  `src/lib/blast_echo_moving.ts`: a reference is run at twice its fineness on the inputs it is added for).
+
 ### A composite's part read alone that carried the part read before it (2026-12-12)
 - Wanted / got: F32, the composite's `main` run for one pixel part by part (the sky's plasma, then the blast's
   glare at the same pixel); the glare's light read the plasma's to the digit, since the plasma's uniforms

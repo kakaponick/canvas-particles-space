@@ -1193,9 +1193,9 @@ export function mirrorRows (m) {
     },
     // Each row by its pairs: those it holds, and a pair the engine does not hold yet, waiting for its package, in
     // doubles too. The close spinning pair's light by a shadow's edge, where 32 shots run out before they land,
-    // waits for F31; the grains of the turning pairs and the closing pair that precesses (its clock below light's
-    // speed since E42), whose rays the boosted field bends past what the camera's ray steps by and whose table is
-    // dark by a shadow at 24 shots, for F30
+    // waits for F31. The grains of the turning pairs and the closing pair that precesses hold since F30 (12.12.2026):
+    // the camera's ray steps by each hole's turn as well as by its distance and stops short of the merger, and the
+    // table's 32 shots light the texels by a shadow its 24 left dark
     ...[
       { pairs: [0, 1, 3, 4], round: 'a turning pair' },
       { pairs: [2], round: 'a close spinning pair', waits: 'F31' }
@@ -1225,7 +1225,7 @@ export function mirrorRows (m) {
       ...(waits ? { waits, inDoubles: true } : {})
     })),
     ...[
-      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair', waits: 'F30' }
+      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingGrain, round ${round}`,
       law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely',

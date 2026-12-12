@@ -69,10 +69,10 @@ export const ECHO_LIGHT_LIMIT = 2 ** 14
 // within the still pair's miss (ECHO_LEG_AIM of the distance), its time carried to the place along the ray by
 // light's clock there, as the still pair's is. A place by a shadow's edge, where the light grazes a hole, takes
 // the most: round a close spinning pair 2 106 of 32 768 texels are dark at 24 shots, 369 of them lit at 32 and 698
-// at 48, each within 6.4e-4 of the fine light (E36); the misses wait for F31 of docs/physics_plan.md, a count
-// past 24 for F30
+// at 48, each within 6.4e-4 of the fine light (E36). 32: at 24 three grains of the turning pairs' mirror row stood
+// dark, a texel by a shadow unlit (F30, 12.12.2026); the misses left wait for F31 of docs/physics_plan.md
 export const ECHO_SHEET_ANGLES = 256
-const ECHO_MOVING_SHOTS = 24
+const ECHO_MOVING_SHOTS = 32
 // The search's own numbers (movingLeg), which hold its shots down and shape no picture: a launch's step at most,
 // radians; how far outside the cone a hole takes of the blast's light a place counts as behind the hole; how
 // near the place's angle from the hole's direction a shot lands before both of the launch's angles are found
@@ -91,6 +91,20 @@ const HORIZON_MET = 1.0001
 // The share of the time to the merger the search's aim takes the pair at, at most (movingLeg): the two as they last
 // stood apart, which aims a shot and shapes no picture
 const MERGER_SHY = 0.999999
+// How far a step of the card's share (ECHO_PAIR_STEP) turns each hole's velocity at most, radians: a step's pair-time
+// is held to that share of |v| / |w|, the time the hole takes to turn its velocity by one, as a step's length is held
+// to a share of the distance from a hole. A stride by distance alone left the field of a close fast pair turning
+// some 2 rad under a step far off: the camera's ray round two equal holes 5.7 r_s apart came 0.22 off the fine
+// light where the bar is 0.02, 0.0088 at half the share. Held to one radian, 0.0091 for 11% more steps, and round
+// the pair of Size 0.7 at Distance 8 no step more (F30, 12.12.2026)
+const ECHO_MOVING_TURN = 1
+// The merger, where the pair's field is two holes on one side of a moment and one on the other: a step stops short of
+// it, at a share of the pair-time to it, until it stands within MERGER_NEAR r_s / c of it, and crosses it then in a
+// step of twice that, so no stage of a longer step stands across it. Stepped over, the stage that stood across it
+// moved the camera's ray past a merging pair by 0.029 of its place at any share; a reference four times finer moved
+// with it (F30, 12.12.2026)
+const MERGER_NEAR = 0.001
+const MERGER_APPROACH = 0.9
 
 // A pair as light meets it: the holes' places at a moment, the centre they turn about, their sizes, the turn (its
 // axis times its rate, radians per r_s / c of the world's light), how many times slower than the world's the
@@ -112,7 +126,9 @@ export const MOVING_LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_MOV
 // as the pair turns, each moving hole's own field boosted (E36), which a stride by the distance to the holes alone
 // does not follow far from them, the more the slower the light. Round two equal holes 5.7 r_s apart at Light
 // Crossing 3, light sent 30 r_s out and followed back came back 3.2e-4 r_s off the blast at PAIR_FINE's step,
-// 8.2e-5 at half of it and 2.2e-5 at a quarter
+// 8.2e-5 at half of it and 2.2e-5 at a quarter. The habit: a reference is run at twice its fineness on the inputs it
+// is added for; across a merger, before steps stopped short of it (F30), this one and twice as fine stood 0.17 r_s
+// of a grain's place apart, the card's march and the reference stepping over it alike
 export const MOVING_FINE: PairSteps = { step: PAIR_FINE.step / 4, steps: 4 * PAIR_FINE.steps }
 
 /** The nearest light's distance from a hole is taken: its horizon met, the hole's r_s `size` and its spin chi along its axis. */
@@ -306,20 +322,31 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
       const speed = Math.sqrt(going[0] * going[0] + going[1] * going[1] + going[2] * going[2])
       // How fast each hole runs by this light's clock, where that is faster than the light, and how near the hole
       // a step is held to it: a hole no nearer than ECHO_MOVING_SWEEP times its distance from the centre stays as
-      // far whatever it runs; a hole that is none (the second, once the two are one) holds no step
+      // far whatever it runs; a hole that is none (the second, once the two are one) holds no step. And how long
+      // each takes to turn its velocity by a radian, |v| / |w|, which a step's pair-time is held to
       h = Infinity
+      let turning = Infinity
       for (let a = 0; a < 2; a++) {
         if (!(row[PAIR_SIZES + a] > 0)) continue
         let run = 0
         let circle = 0
+        let fall = 0
         for (let c = 0; c < 3; c++) {
           run += row[PAIR_SPEEDS + 3 * a + c] * row[PAIR_SPEEDS + 3 * a + c]
           circle += (row[PAIR_PLACES + 3 * a + c] - pair[P.centre + c]) ** 2
+          fall += row[PAIR_FALLS + 3 * a + c] * row[PAIR_FALLS + 3 * a + c]
         }
         const swift = Math.max(1, slow * Math.sqrt(run))
         h = Math.min(h, pairStride(near[a], row[PAIR_FLOORS + a] / HORIZON_MET) / (near[a] < ECHO_MOVING_SWEEP * Math.sqrt(circle) ? swift : 1))
+        if (run > 0 && fall > 0) turning = Math.min(turning, Math.sqrt(run / fall))
       }
       h *= step / speed
+      // A step's pair-time, slow times its light-time, at most its share of a radian's turn of each hole
+      // (ECHO_MOVING_TURN), and short of the merger until it stands at it (MERGER_NEAR)
+      const paced = Math.max(slow * clock, 1e-6)
+      h = Math.min(h, ECHO_MOVING_TURN * step / ECHO_PAIR_STEP * turning / paced)
+      const ahead = sense * (clockMerger(pair, P.clock) - t)
+      if (ahead > 0) h = Math.min(h, (ahead > MERGER_NEAR ? MERGER_APPROACH * ahead : 2 * MERGER_NEAR) / paced)
       const outward = Math.sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2])
       const rate = round ? (outward > 0 ? (at[0] * going[0] + at[1] * going[1] + at[2] * going[2]) / outward : speed) : going[0] * way[0] + going[1] * way[1] + going[2] * way[2]
       if (rate > 0 && gap < 0) h = Math.min(h, (-gap + 0.5 * step * Math.min(near[0], near[1])) / rate)
@@ -1461,9 +1488,10 @@ ${PAIR_CLOCK_GLSL}
   // by its affine parameter, with it where "sense" is 1 and against it where it is -1, and its clock, dt / dl,
   // returned; -1 at a horizon. The pair stands "after" its own moment, as echoMovingHoles lays it. The pull and the
   // clock are light's own (lightPull, lightSpun where a hole spins); "near" is the distance from each hole, "held"
-  // the holes' sizes and nearest distances, and "run" how fast each runs and how far it stands from the centre
+  // the holes' sizes and nearest distances, "run" how fast each runs and how far it stands from the centre, and
+  // "turning" the least time either takes to turn its velocity by a radian, |v| / |w|
   float echoMovingPull (vec3 x, vec3 v, float after, float sense, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned,
-    vec3 firstSpin, vec3 secondSpin, ${clockParams()}, out vec3 pull, out vec2 near, out vec4 held, out vec4 run) {
+    vec3 firstSpin, vec3 secondSpin, ${clockParams()}, out vec3 pull, out vec2 near, out vec4 held, out vec4 run, out float turning) {
     pull = vec3(0.0);
     vec3 at1;
     vec3 at2;
@@ -1479,6 +1507,10 @@ ${PAIR_CLOCK_GLSL}
       spin1, spin2, held);
     near = vec2(length(x - at1), length(x - at2));
     run = vec4(length(speed1), length(speed2), length(at1 - centre), length(at2 - centre));
+    float fell1 = dot(fall1, fall1);
+    float fell2 = dot(fall2, fall2);
+    turning = min(run.x > 0.0 && fell1 > 0.0 ? run.x * inversesqrt(fell1) : 1.0e30,
+      held.y > 0.0 && run.y > 0.0 && fell2 > 0.0 ? run.y * inversesqrt(fell2) : 1.0e30);
     if (near.x <= held.z || near.y <= held.w) return -1.0;
     if (dot(spin1, spin1) + dot(spin2, spin2) > 0.0) {
       return lightSpun(x, sense * v, at1, at2, speed1, speed2, fall1, fall2, jerk1, jerk2, spin1, spin2, held, pull);
@@ -1494,7 +1526,9 @@ ${PAIR_CLOCK_GLSL}
   // turn; 0 where it is lost elsewhere. The still pair's march (echoMarch) with the pair's time one more number
   // a step carries, each of its four stages laying the pair where it stands then; the stages are rounds of one
   // loop, so the pull is written out once. A step near a hole that outruns the light is held to the hole's speed,
-  // where the hole stands as the step starts; a hole that is none, the second once the two are one, holds none
+  // where the hole stands as the step starts; a hole that is none, the second once the two are one, holds none.
+  // A step's pair-time is held to its share of a radian's turn of each hole (ECHO_MOVING_TURN) and stops short of the
+  // merger, clockY.w, until it stands at it, as movingMarch's
   float echoMovingMarch (vec3 x0, vec3 v0, float t0, float sense, vec3 way, float level, float share, vec3 first, vec3 second, vec3 centre,
     vec4 sizes, vec4 turned, float slow, vec3 firstSpin, vec3 secondSpin, ${clockParams()}, out vec3 place, out vec3 heading, out float time,
     out float clock) {
@@ -1522,11 +1556,12 @@ ${PAIR_CLOCK_GLSL}
     float begun = 0.0;
     float middle = 0.0;
     vec2 near = vec2(0.0);
+    float turning = 1.0e30;
     int stage = 0;
     for (int i = 0; i < ${4 * ECHO_MOVING_STEPS}; i++) {
       vec3 pull;
       float ticking = echoMovingPull(stageAt, stageGoing, stageTime, sense, first, second, centre, sizes, turned, firstSpin, secondSpin, ${clockArgs()}, pull,
-        near, held, run);
+        near, held, run, turning);
       close1 = min(close1, near.x / held.x);
       close2 = held.y > 0.0 ? min(close2, near.y / held.y) : close2;
       if (ticking < 0.0) {
@@ -1539,6 +1574,10 @@ ${PAIR_CLOCK_GLSL}
         vec2 swift = max(vec2(1.0), slow * run.xy);
         h = share * min(echoStride(near.x, held.z / ${HORIZON_MET}) / (near.x < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.z ? swift.x : 1.0),
           held.y > 0.0 ? echoStride(near.y, held.w / ${HORIZON_MET}) / (near.y < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.w ? swift.y : 1.0) : 1.0e30) / speed;
+        float paced = max(slow * ticking, 0.000001);
+        h = min(h, ${(ECHO_MOVING_TURN / ECHO_PAIR_STEP).toFixed(6)} * share * turning / paced);
+        float ahead = sense * (clockY.w - t);
+        if (ahead > 0.0) h = min(h, (ahead > ${MERGER_NEAR.toFixed(4)} ? ${MERGER_APPROACH.toFixed(2)} * ahead : ${(2 * MERGER_NEAR).toFixed(4)}) / paced);
         float outward = length(at);
         float rate = round ? (outward > 0.0 ? dot(at, going) / outward : speed) : dot(going, way);
         if (rate > 0.0 && gap < 0.0) h = min(h, (-gap + 0.5 * share * min(near.x, near.y)) / rate);

@@ -100,6 +100,12 @@ With what is drawn with no shift of its own taking the camera's climb (F32, 12.1
 449.0) against 398.2 (380.5 to 469.4), 1.059 of it, the frame 1.001; with the sky on (`{"skyLight":1}`) against
 `5f2b83c0`, 430.4 (403.1 to 480.0) against 452.2 (425.9 to 462.3), 0.952. `lab.mjs hlsl`: the plain composite
 +8 slots and +4 of math (one `exp`, `climbed`, on every pixel), its branches master's.
+With the moving march's step held to each hole's turn and short of the merger and the sheet's table shot 32 times (F30,
+12.12.2026, against `e3408438`, `--rate 60`, Blast Clock 3, two runs each, alternated, master's in brackets): the
+composite the same, round Size 0.7 turning 13 174 and 12 349 (12 722), with spins 0.9 and 0.7 24 339 and 24 560
+(24 649, 24 394); the sheet table 1.19 of it, 4 771 and 4 775 (4 025), 6 247 and 6 360 (5 289, 5 251); a frame's
+draws 18 359 and 17 530 (17 169, 17 157), 30 967 and 31 302 (30 316, 30 023). The grains of the turning pairs' mirror
+row hold by it, at the still pair's share, where E36's branch took half the share for them at three times the frame.
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```
@@ -141,7 +147,17 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   `clockTable`'s unit): 18 texels and Hermite's quintic, the gap the closed form's. Its arithmetic worked out on
   the card, the precession's five-point quadrature and the exact rates, read 0.9 to 2.5 ms dearer a frame. A
   spinning pair's composite still reads some two fifths over a turning pair's before F27, which the table's read
-  does not explain (F30).
+  does not explain, nor the march's length: round a pair whose plane precesses the camera's rays take the steps
+  they take round the same pair on its circle (12.03 and 12.09 a ray round two equal holes 5.7 r_s apart, 5.62 and
+  5.61 round Size 0.7 at 20.8, 1 734 rays each in Node; F30).
+- **The moving march is its pull** (F30, 12.12.2026, fxc's assembly by `lab.mjs hlsl`): the loop's round holds 1 848
+  slots and 18 texture reads, its four loops over the two holes 752 slots run twice each (`pairBoosted` lays each
+  hole again in its second loop, which holds the step's temporaries down), at 86 temporaries; a ray takes 20 to 45
+  pulls at the card's share, so the composite is pixels times pulls times the pull. A step sized by its own error
+  (Dormand and Prince's 5(4), Bogacki and Shampine's 3(2)) took as many pulls a ray as RK4 by the stride at the same
+  gap. Its step held to each hole's turn and short of the merger costs the camera's rays round Size 0.7 at Distance 8
+  no step (7.16 a ray either way, 719 rays) and round two equal holes 5.7 r_s apart 11% more; fxc counts 27 slots
+  and 3 divisions more in each moving variant, its temporaries the same.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
