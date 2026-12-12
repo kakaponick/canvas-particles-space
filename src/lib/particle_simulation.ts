@@ -205,8 +205,8 @@ export interface StepSettings {
   gravityReach: number
   // The depth of the point the camera circles, on the line of flight at the black hole's depth
   holeDepth: number
-  // Stroke width of the nearest particles, in CSS pixels, and of the farthest: the far end of the field is
-  // drawn this wide
+  // A particle's width at the hole's depth, CSS pixels (footprint in step_stroke.ts: it goes as 1 / z), and
+  // the least width drawn, its light spread over it
   lineWidth: number
   minLineWidth: number
   // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole; Orbital Force,

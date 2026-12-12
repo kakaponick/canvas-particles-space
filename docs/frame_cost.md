@@ -144,11 +144,9 @@ the stamp and the flows stepped by `--rate 60`), µs a frame at a width in CSS p
 | Path Width | Light Path | marks | 2 400: 3 528 | the reach |
 | Straight Width | Straight Path | marks | 2 400: 2 746 | the reach |
 | a flow's Size | Flow A 1.8, 6 000 particles | flows | 160: 15 012; 176: 17 981 | 168 |
-| Particle Size | 3D, the defaults | stamp | 76: 851; 256: 7 796 | 76, the picture's |
-| Particle Size | flat | stamp | 128: 1 529; 256: 5 516 | 3D's |
-| Min Size | 3D | stamp | 59: 2 467; 96: 5 984 | 59, the picture's |
-| Min Size | flat | stamp | 59: 2 370; 96: 5 864 | 3D's |
-| Size Spread | 3D, the defaults | stamp | 7: 864; 7.99: 2 776 | 7.99, its own range |
+| Particle Size | 3D, the defaults | stamp | 4: 52 | 4, the picture's |
+| Min Size | 3D | stamp | 48: 2 904; 64: 5 146; 80: 7 882 | 64, a third of the frame (below) |
+| Size Spread | 3D, the defaults | stamp | not read at 3.74 | 3.74, its own range |
 | Beam Width | Beams, Beam Run 6 | photons | 2 400: 298 | the reach |
 | Path Arrow, Turn Arrow Head, Ring Head | their lines | marks | 2 400: under the clock | the reach |
 | Orbiting Star Size | 8 stars | orbits | 2 400: 13 503 | the reach |
@@ -162,6 +160,11 @@ node scripts/bench.mjs passes <a build, ranges widened> --rate 60 --seconds 2 --
   the square of its width, so a line through thin widths misses the end by half. Every knob is read at one width
   before any at the next, in one bench, so a lost context stops the climb at its first width; a background shell
   stops at two hours, so a longer probe goes in parts.
+- **The particles' rows are F10's** (12.12.2026, the stamp read back at `--rate 60` on the build with the inverse
+  square): Size's picture ends at 4, where the nearest bodies hold the camera within their radius in some frames.
+  Min Size's picture still moves at 59 (118 moves it 36% as much as the default to 59), and its end was taken at
+  64, where the stamp alone takes 5.1 ms, a third of a 60 Hz frame, by the decision of 12.12.2026 under the
+  standing word; this table's 16.7 ms would put it near 116, unmeasured.
 - **The picture's end holds where it comes first**, its reason in the spec's comment (Particle Size, Min Size, Size
   Spread; Light Strength at 153, Light Path's tracer 2 to 4 ms at any value). A line's width was not looked at for its picture.
 - The ends are RTX's, and every other pass of a frame comes on top of them. On the integrated card the lines took

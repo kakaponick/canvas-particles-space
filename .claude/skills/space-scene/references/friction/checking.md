@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A law's GLSL function whose local shared a name with the step's (2026-12-11)
+- Wanted / got: F10's law, `footprint` of the step cut out by name and run in Node; the reader stopped at "does
+  not read ^ word) * 277803737u", a hash no line of `footprint` calls: its local `drawn` named `drawn` of
+  `step_chance.ts`, which the cut took in with its bitwise operators.
+- Cause: `cutFunction` (`scripts/mirrors/cut.mjs`) follows every word of a piece, a local's name too.
+- Missing: the cut leaving out a word the piece declares itself, or the reader's refusal naming the word that
+  brought the piece in.
+- Where: `scripts/mirrors/cut.mjs` (the habit, in its header: a cut function's locals are named apart from the
+  program's functions).
+
 ### A subject's laws run by a word other subjects share (2026-12-11)
 - Wanted / got: the lines' laws of `rays.mjs` after F23's change, by the word "piece"; the run took in
   twenty-three laws of the step's model and the pair as well, eight minutes of the processor beside other

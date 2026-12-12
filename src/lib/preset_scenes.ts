@@ -417,7 +417,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // A flight just under the field's speed of light, seen down its line: nature's Doppler shift brightens
-  // and blues what comes head on and reddens the sides, and the flight's tint is whole at this speed
+  // and blues what comes head on and reddens the sides, and the flight's tint is whole at this speed. Its
+  // bodies are small (Size 0.5): at the default 1.5 those passing near the camera, beamed g^4, drowned the
+  // frame white round the hole (1080p stills, 11.12.2026)
   {
     id: 'warp-flight',
     name: 'Warp Flight',
@@ -425,6 +427,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     description: 'A flight near the speed of light: blue ahead, red at the edges, the hole dead ahead',
     sets: {
       blackHoleSize: 5,
+      particleSize: 0.5,
       baseSpeed: 0.889,
       trailIntensity: 0.06,
       lightEnergy: 1.2,

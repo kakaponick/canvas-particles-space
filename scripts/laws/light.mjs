@@ -6,7 +6,9 @@
 // the pixels it is the disc's area, wherever the stroke stands on them and however long it is, and two
 // strokes of half a frame lay on every pixel what the stroke of the whole frame lays. The pixels here lie
 // square to the stroke, which is where a sum over them is the integral itself; on a stroke at a slant the
-// sum is the integral's on a slanted grid. What the trails hold is read off the scene itself on the stand-in
+// sum is the integral's on a slanted grid. A particle's disc by its depth is footprint of the field's step
+// (step_stroke.ts), cut out the same way: its light, each pixel's times the area drawn, falls as the inverse
+// square of its distance, under Min Size too. What the trails hold is read off the scene itself on the stand-in
 // (stand_in.mjs): the light a frame's stroke is given and the share of the trails a frame's fade takes, as
 // the renderer sends them (u_energy, u_fade), at frame rates from 30 to 240 a second. The light on the card,
 // stamped, faded and read back, is `node scripts/light.mjs`.
@@ -51,6 +53,35 @@ export default function light ({ law }, m) {
     }
   })
 
+  // A disc past WIDE_DISC takes its rows by Gauss and Legendre (rowChord): a body near the camera is
+  // hundreds to thousands of device pixels across (footprint, step_stroke.ts). Its pixels are too many to sum
+  // whole, so its rows are summed across and one row's pixels along, which multiply to the sum over all
+  const rowText = cutFunction(m.webgl_shaders.particleFragmentShaderSource, 'rowChord').text
+  const rows = { exact: readGlsl(rowText), card: readGlsl(rowText, CARD) }
+  const rowChord = (how, across, r) => rows[how]({ across, r }, '', ['rowChord(across, r)'])[0]
+  law('A wide disc lays its area of light too: its rows add to half its area, and each row\'s pixels to twice its chord at any length', t => {
+    for (const how of ['exact', 'card']) {
+      // Gauss and Legendre's three points miss the chord's integral by under a millionth where it bends
+      // least, and a card's float rounds each row
+      const tolerance = how === 'exact' ? 1e-6 : 1e-4
+      for (const r of [4.5, 12, 100, 1000, 3000]) {
+        for (const off of [0, 0.5, 0.23]) {
+          let total = 0
+          for (let row = -Math.ceil(r) - 2; row <= Math.ceil(r) + 2; row++) total += rowChord(how, row + off, r)
+          t.within(`${how}: a disc of radius ${r} px, its rows ${off} of a pixel off, summed against pi r^2 / 2`, total, Math.PI * r * r / 2, tolerance)
+        }
+        // One row, a third of the way out, its pixels along the stroke
+        const across = r / 3 + 0.23
+        const chord = rowChord(how, across, r)
+        for (const len of [0.004, 0.37, 5, 41.3]) {
+          let total = 0
+          for (let column = -Math.ceil(r) - 3; column <= Math.ceil(r + len) + 3; column++) total += share(how, across, column + 0.71, len, r)
+          t.within(`${how}: radius ${r}, ${len} px long: a row's pixels against twice its chord`, total, 2 * chord, tolerance)
+        }
+      }
+    }
+  })
+
   law('Two strokes of half a frame, each at half the light, lay on every pixel what the stroke of the whole frame lays', t => {
     for (const r of RADII) {
       for (const len of [0.37, 5, 41.3]) {
@@ -66,6 +97,61 @@ export default function light ({ law }, m) {
           }
         }
         t.below(`a disc ${r} px wide, ${len} px long: the widest gap on a pixel between the halves and the whole`, widest, 1e-12)
+      }
+    }
+  })
+
+  // A particle's disc by its depth: footprint of the field's step (step_stroke.ts), cut out by name and worked
+  // out as the stamp lays it. The light a particle lays on the frame is each pixel's light (its brightness by
+  // depth times the spread of a disc drawn wider than it is) times the area drawn, which the law above holds
+  // the stamp to; a disc the step draws under a device pixel the stamp draws a pixel wide, its light spread
+  // by its width squared (particleVertexShaderSource), which keeps the same product
+  const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+  const footprintText = cutFunction(stepText, 'footprint').text
+  const footprints = { exact: readGlsl(footprintText), card: readGlsl(footprintText, CARD) }
+  // The light on the frame of a particle `size` wide at the hole's depth whose move runs from z0 to z1 (shares
+  // of the hole's depth), seen `seen` focal lengths off the middle, under Min Size `least` and Depth Fade `fade`
+  const laidLight = (how, z0, z1, seen, size, least, fade) => {
+    const [drawn, bright, spread] = footprints[how]({ z0, z1, sx: seen[0], sy: seen[1], size, least, fade }, '',
+      ['footprint(vec2(z0, z1), vec2(sx, sy), size, least, fade).x', 'footprint(vec2(z0, z1), vec2(sx, sy), size, least, fade).y',
+        'footprint(vec2(z0, z1), vec2(sx, sy), size, least, fade).z'])
+    return { drawn, light: bright * spread * Math.PI * drawn * drawn / 4 }
+  }
+  // Depths in shares of the hole's: a particle near the camera, at the hole and past it; and the multiples of
+  // each the law asks for
+  const DEPTHS = [0.05, 0.3, 1, 2.5]
+  const TIMES = [2, 4, 8]
+
+  law('A particle\'s light falls as the inverse square of its distance, and under the least footprint its light is kept', t => {
+    for (const how of ['exact', 'card']) {
+      const share = 0.01
+      for (const z of DEPTHS) {
+        // Size 3 and Min Size 0: the footprint above the floor at every depth; Min Size 40: under it from the
+        // nearest depths out
+        for (const least of [0, 40]) {
+          const near = laidLight(how, z, z, [0, 0], 3, least, 1)
+          for (const k of TIMES) {
+            const far = laidLight(how, k * z, k * z, [0, 0], 3, least, 1)
+            const floor = far.drawn > 3 / (k * z) * 1.0000001 ? `, under the floor (${far.drawn.toFixed(1)} px drawn)` : ''
+            t.within(`${how}: at ${k} times ${z} of the hole's depth${floor}, its light against 1/${k}^2 of it`, far.light / near.light, 1 / (k * k), share)
+          }
+        }
+        // Over a move at a steady pace from z to 2z, the mean of the inverse square along it
+        const steps = 100000
+        let mean = 0
+        for (let i = 0; i < steps; i++) mean += 1 / (z * (1 + (i + 0.5) / steps)) ** 2 / steps
+        t.within(`${how}: a move from ${z} to twice it lays the inverse square's mean over it`, laidLight(how, z, 2 * z, [0, 0], 3, 0, 1).light, mean * Math.PI * 9 / 4, share)
+        // Off the middle a flat picture's image of a body is an ellipse D / z long along the line from the
+        // middle, as wide across: its area D / z times the one straight ahead
+        for (const seen of [[0.4, 0], [0.7, 0.4], [1, 0.5625]]) {
+          const stretch = Math.hypot(1, seen[0], seen[1])
+          t.within(`${how}: ${seen.join(', ')} focal lengths off the middle at ${z}, its light against the ellipse's area`, laidLight(how, z, z, seen, 3, 0, 1).light / laidLight(how, z, z, [0, 0], 3, 0, 1).light, stretch, share)
+        }
+        // Depth Fade is the inverse square's power in multiples of nature's
+        for (const fade of [0, 0.5, 2]) {
+          const at = laidLight(how, z, z, [0, 0], 3, 0, fade).light
+          t.within(`${how}: Depth Fade ${fade}, at twice ${z} its light against 1/2^${2 * fade} of it`, laidLight(how, 2 * z, 2 * z, [0, 0], 3, 0, fade).light / at, 2 ** (-2 * fade), share)
+        }
       }
     }
   })

@@ -239,7 +239,7 @@ export interface ParticleState extends FlowState {
   flightTintLimit: number
   flightTintFrom: number
   flightTintFull: number
-  // Stroke width of the nearest particles and of the farthest, CSS pixels
+  // A particle's width at the hole's depth and the least width drawn, its light kept, CSS pixels
   particleSize: number
   particleSizeMin: number
   particleSizeSpread: number
@@ -1023,8 +1023,8 @@ export const useParticleStore = createWithEqualityFn<ParticleState>((set) => ({
   flightTintLimit: 0.8,
   flightTintFrom: 0.059,
   flightTintFull: 0.356,
-  particleSize: 3,
-  particleSizeMin: 0.3,
+  particleSize: 1.5,
+  particleSizeMin: 0,
   particleSizeSpread: 0.5,
   particleLightSpread: 0.6,
   gravityRedshift: 1,

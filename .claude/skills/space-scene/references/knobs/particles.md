@@ -11,7 +11,7 @@ lighting.md.
 | How many, how deep, how wide, round what point | `numParticles`, `farZ`, `spawnRadius`, `fieldAtHole` |
 | How fast and which way | `baseSpeed`, `speedVariance`, `flightDirection`, `scaleFlight` |
 | Space growing between its matter, the far end's redshift | `expansion`, `expansionRedshift` |
-| Width near and far, how particles differ, the trails | `particleSize`, `particleSizeMin`, `particleSizeSpread`, `trailIntensity` |
+| Width at the hole's depth and the least drawn, how particles differ, the trails | `particleSize`, `particleSizeMin`, `particleSizeSpread`, `trailIntensity` |
 | Colours; the field itself | `colorPalette`, `fieldEnabled` (the sky behind: `backgroundR`, `backgroundG`, `backgroundB`, stars.md) |
 
 - Predict a stroke: its direction is the particle's move on the screen (out from the point ahead, bent
@@ -23,9 +23,9 @@ lighting.md.
   just slowed streams on at about 0.3 of the old flight until it is made anew; `gravityInertia` 0 brings it
   to the new flight within the frame. Matter on the sheet takes the push's part in its plane: none round a
   hole that does not spin, 0.96 of it at `blackHoleSpin` 0.9 and the default `spinTilt` 80°.
-- Trap, the far end: what a hole takes is reborn at the far end, a hairline at the default `particleSizeMin`
-  -> the field round the hole empties. Raise the floor to `particleSize` for a look that must last
-  (strokes of one width, a flat graphic look). At `baseSpeed` 0, where the far end is a speck at the
+- Trap, the far end: what a hole takes is reborn at the far end, dim as the inverse square of its distance
+  -> the field round the hole empties. `depthFade` 0 gives every particle the same light at any distance
+  for a look that must last; raising `particleSizeMin` only spreads a far particle's light over a wider disc. At `baseSpeed` 0, where the far end is a speck at the
   vanishing point, a particle it cannot hold outside the horizon comes back anywhere out to the frame's
   corners, evenly: the field thickens toward the hole by itself.
 - `trailIntensity` 0 with `baseSpeed` 0: the frame is the map of the hole's pull, drawn over seconds.

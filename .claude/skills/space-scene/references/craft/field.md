@@ -86,13 +86,13 @@ What decides whether a field look shows:
   usually stands, so the default streaks run away from the hole. A shot that says "falls in" lets gravity
   carry the motion (the ring, bent paths, the infall) or goes to 3D.
 - A particle gives off the same light whatever its speed (`lightEnergy`), so a fast streak is faint and a
-  slow look bright, and a far particle is a hairline (`particleSizeMin`) that gives off little: judge a look
-  at full size.
+  slow look bright, and a far particle is narrow and dim as the inverse square of its distance (`depthFade`
+  1, nature's): judge a look at full size.
 - With `baseSpeed` 0 the hole uses the field up (knobs/black-hole.md, "Capture"), so the look thins over a
-  long shot: judge it at the shot's last second. Every particle alike (`gravityReach` at its default,
-  `depthFade` 0, `particleSizeMin` raised to `particleSize`, all three, at `gravityInertia` 0) keeps it full
-  and heaps the whole depth's fall into a bright band at the shadow's edge, on the Einstein ring with the
-  lens on; any two of the three leave no band. Take every particle alike for a shot seen from afar, where the
+  long shot: judge it at the shot's last second. Every particle alike in light (`gravityReach` at its
+  default and `depthFade` 0, at `gravityInertia` 0) keeps it full and heaps the whole depth's fall into
+  a bright band at the shadow's edge, on the Einstein ring with the lens on.
+  `particleSizeMin` spreads a far particle's light over a wider disc and adds none. Take every particle alike for a shot seen from afar, where the
   band reads as matter gathered at the hole; keep the defaults for a shot about what happens close to the
   shadow (frame dragging, the lens, a ring at a zoom), where the band would cover it.
 - Before a 3D shot that follows a long `baseSpeed` 0 look, the field is one cloud at its far end: set
@@ -123,7 +123,8 @@ hole at 0.5:
   The flight's knobs (`baseSpeed`, `gravityInertia`, `orbitalStrength` beyond its sign, `fieldAtHole`) leave
   matter on the sheet as it is.
 - The disc reaches `gridRideReach` radii: 9 keeps it on a sheet of `gridSpan` 0.6 at `blackHoleSize` 8.
-  `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle alike.
+  `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle beyond the hole's depth
+  alike, nearer ones wider and as bright in all.
 - **The count is the shot's**: how many read as matter on the sheet depends on how much of the frame the
   well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 2.4, 20000 particles at
   `baseBrightness` 0.6 and `trailIntensity` 0.15 streak the flat densely and hide the lines under it: sweep

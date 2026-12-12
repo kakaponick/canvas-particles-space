@@ -5,13 +5,14 @@
 // and the page built (pnpm build).
 //
 //   node scripts/light.mjs [<dist>] [--counts 1000,3000,10000,30000,100000] [--rates 60,240] [--warm 4]
-//                          [--over 2] [--seed 11] [--patch x,y,w,h] [--set '<json>']
+//                          [--over 2] [--seeds 11,12,13,14,15] [--patch x,y,w,h] [--set '<json>']
 //
 // It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with ?agent,
 // ends its opening and steps the paused page's scene itself at a fixed frame rate (window.space.step): for each
-// rate and count, the scene of --set on a black background with Particles at the count, from the start of one
+// rate and count, the scene of --set on a black background with Particles at the count, from the start of each
 // seed, --warm seconds of the scene, then --over seconds more read eight times (window.space.measure({ light })),
-// whose mean is the patch's light, behind the holes and in front of them together, in linear light. The patch is
+// whose mean over the reads and the seeds is the patch's light (a particle's light falls as the inverse square
+// of its distance, so the few nearest the camera carry much of a small field's and one seed swings it), behind the holes and in front of them together, in linear light. The patch is
 // in device pixels from the top left, the whole frame unless --patch names one. A line a count: the mean light
 // at each rate, that light per particle as a share of its value at the first count, and the last rate against
 // the first. The script takes the machine's turn (turn.mjs), as every script that draws in Chrome does.
@@ -45,7 +46,7 @@ const counts = numbers(flag('--counts') ?? '1000,3000,10000,30000,100000')
 const rates = numbers(flag('--rates') ?? '60,240')
 const warm = Number(flag('--warm') ?? 4)
 const over = Number(flag('--over') ?? 2)
-const seed = Number(flag('--seed') ?? 11)
+const seeds = numbers(flag('--seeds') ?? flag('--seed') ?? '11,12,13,14,15')
 const patch = numbers(flag('--patch') ?? '0,0,1920,1080')
 const scene = flag('--set')
 const extra = scene === undefined ? {} : JSON.parse(scene)
@@ -89,7 +90,7 @@ async function run () {
     await evaluate('window.space.opening.skip()')
     await evaluate('window.space.frames(30)')
     const card = await evaluate('(() => { const gl = document.createElement("canvas").getContext("webgl2"); const info = gl && gl.getExtension("WEBGL_debug_renderer_info"); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "a card it does not name" })()')
-    console.log(`${path.relative(root, dist) || dist} at 1920x1080 on ${card}; patch ${patch.join(',')}; seed ${seed}; ${warm} s warm, ${over} s read ${READS} times${scene === undefined ? '' : `; set ${scene}`}`)
+    console.log(`${path.relative(root, dist) || dist} at 1920x1080 on ${card}; patch ${patch.join(',')}; seeds ${seeds.join(',')}; ${warm} s warm, ${over} s read ${READS} times${scene === undefined ? '' : `; set ${scene}`}`)
     const steps = async (count, rate, from) => {
       for (let done = 0; done < count; done += CHUNK) {
         const now = Math.min(CHUNK, count - done)
@@ -103,17 +104,23 @@ async function run () {
         const set = { ...extra, numParticles: count, backgroundR: 0, backgroundG: 0, backgroundB: 0 }
         const clamped = await evaluate(`JSON.stringify(window.space.set(${JSON.stringify(set)}).clamped)`)
         if (clamped !== '[]' && clamped !== '{}') console.log(`set clamped: ${clamped}`)
-        await steps(Math.round(warm * rate), rate, seed)
-        // One step more than an even share, so the reads do not land at one phase of anything that beats
+        // Each seed from its start, the light the mean over the seeds: under the inverse square the few
+        // particles nearest the camera carry much of a small field's light, so one seed swings it
         const each = Math.max(1, Math.round(over * rate / READS)) + 1
-        let sum = 0
-        for (let read = 0; read < READS; read++) {
-          await steps(each, rate)
-          const got = JSON.parse(await evaluate(`JSON.stringify(window.space.measure({ light: ${JSON.stringify(patch)} }).light)`))
-          sum += got.behind + got.front
+        const bySeed = []
+        for (const seed of seeds) {
+          await steps(Math.round(warm * rate), rate, seed)
+          // One step more than an even share, so the reads do not land at one phase of anything that beats
+          let sum = 0
+          for (let read = 0; read < READS; read++) {
+            await steps(each, rate)
+            const got = JSON.parse(await evaluate(`JSON.stringify(window.space.measure({ light: ${JSON.stringify(patch)} }).light)`))
+            sum += got.behind + got.front
+          }
+          bySeed.push(sum / READS)
         }
-        light[`${rate} ${count}`] = sum / READS
-        console.error(`  ${rate} Hz, ${count}: light ${(sum / READS).toExponential(4)}`)
+        light[`${rate} ${count}`] = bySeed.reduce((a, b) => a + b, 0) / bySeed.length
+        console.error(`  ${rate} Hz, ${count}: light ${light[`${rate} ${count}`].toExponential(4)}, by seed ${bySeed.map(value => value.toExponential(3)).join(' ')}`)
       }
     }
     // The table: per count, the light at each rate, per particle against the first count, the last rate

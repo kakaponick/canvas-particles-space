@@ -453,24 +453,22 @@ export const SIMULATION_SETTING_SPECS = {
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles', { gate: ['fieldEnabled'] }), 2),
     trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, share(0), 'Higher: shorter trails', { gate: ['fieldEnabled'] }), 2),
-    // Ends: 0.3, where the picture stops: 0.075 draws as 0.3 does; 76, where the picture stops: each disc lays
-    // light as its area, so discs this wide draw half the frame white, and 152 moves it 24% as much as the
-    // default to 76 does (1080p stills). Frame time stops it later, past 256: there, in 3D, the default, the
-    // strokes' stamp alone takes 7.8 ms, strokes a 60 Hz frame long at the default count, laid into a layer
-    // cleared for the frame (1.5 at 105, 3.2 at 160; flat: 1.5 at 128, 5.5 at 256; bench.mjs passes --rate 60
-    // at 1080p, read back on an RTX 3070; docs/frame_cost.md)
-    particleSize: curved(spoken(spec('Size', 0.3, 76, 0.1, px(1), 'Width of the nearest particles', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size'), 3),
-    // Ends: 0, its own range: the farthest particles thin away to nothing; 59, where the picture stops: 118 moves
-    // the frame 22% as much as the default to 59 does (1080p stills). Frame time stops it later, past 96: there,
-    // in 3D, the default, where the far particles take it, the strokes' stamp alone takes 6.0 ms, strokes a 60
-    // Hz frame long at the default count, laid into a layer cleared for the frame (2.5 at 59; flat: 2.4 at 59,
-    // 5.9 at 96; bench.mjs passes --rate 60 at 1080p, read back on an RTX 3070; docs/frame_cost.md)
-    particleSizeMin: curved(spoken(spec('Min Size', 0, 59, 0.05, px(2), 'Width of the farthest particles', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Min Size'), 3),
-    // Ends: 0, alike; 7.99, its own range: the widths it spreads reach Size's whole range (0.3 to 76 px) from
-    // any Size, log2(76 / 0.3) = 7.985. Frame time comes later: there, at the defaults (3D, Size 3), the
-    // strokes' stamp alone takes 2.8 ms, 0.9 at 7, strokes a 60 Hz frame long at the default count (bench.mjs
-    // passes --rate 60 at 1080p, read back on an RTX 3070; docs/frame_cost.md)
-    particleSizeSpread: curved(spoken(spec('Size Spread', 0, 7.99, 0.01, plain(2), 'How much the particles differ in width', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size Spread'), 2),
+    // Ends: 0.3, where the picture stops: 0.15 moves the frame 15% as much as the default to 0.3 does; 4,
+    // where the picture stops: a particle is a body Size wide at the hole's depth, so from 5 the camera stands
+    // within the nearest bodies' radius in some frames and the frame is white (5 white at 1 s, 6 at 116 of 255
+    // at another second; 1080p stills at the defaults). The strokes' stamp at 4: 52 us (bench.mjs passes
+    // --rate 60 --readback 8 at 1080p on an RTX 3070; docs/frame_cost.md)
+    particleSize: curved(spoken(spec('Size', 0.3, 4, 0.05, px(2), 'Width at the hole\'s depth', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size'), 3),
+    // Ends: 0, nature's: the least footprint is the stamp's pixel, under which a disc's light is spread over
+    // it; 64, frame time: there, in 3D, the default, where the far particles take it, the strokes' stamp alone
+    // takes 5.1 ms, a third of a 60 Hz frame (2.9 at 48, 7.9 at 80), strokes a 60 Hz frame long at the default
+    // count, laid into a layer cleared for the frame (bench.mjs passes --rate 60 --readback 8 at 1080p on an RTX
+    // 3070; docs/frame_cost.md, the decision of 12.12.2026). The picture still moves past 59: 118 moves the frame
+    // 36% as much as the default to 59 does (1080p stills)
+    particleSizeMin: curved(spoken(spec('Min Size', 0, 64, 0.05, px(2), 'Least width drawn, its light kept', { real: 0, gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Min Size'), 3),
+    // Ends: 0, alike; 3.74, its own range: the widths it spreads reach Size's whole range (0.3 to 4 px) from
+    // any Size, log2(4 / 0.3) = 3.737
+    particleSizeSpread: curved(spoken(spec('Size Spread', 0, 3.74, 0.01, plain(2), 'How much the particles differ in width', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Size Spread'), 2),
     // Ends: 50, where the picture stops: 12.5 moves the frame 14% as much as the default to 50 does; 10 000,
     // where the picture stops: 20 000 moves the frame 5% as much as the default to 5 000 does
     spawnRadius: curved(spec('Spawn Radius', 50, 10000, 50, scene, 'Birth disc radius, in scene units', { gate: ['fieldEnabled'] }), 3),
@@ -583,11 +581,11 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, all alike; 24, where the picture stops: 30 moves it 9%, a doubling about a quarter, of what the
     // default to 3 does
     particleLightSpread: curved(spoken(spec('Light Spread', 0, 24, 0.01, plain(2), 'How much the particles differ in light', { gate: ['fieldEnabled', 'lightEnergy'] }), 'Particle Light Spread'), 3),
-    // Ends: -66, where the picture stops: -138 moves the frame 17% as much as the default to -3 does; 6, where
-    // the picture stops: 15 moves the frame 2% as much as the default to 6 does (1080p stills)
-    depthFade: curved(spec('Depth Fade', -66, 6, 0.05, plain(2), 'Higher: far particles fade more', { gate: ['fieldEnabled', 'lightEnergy'] }), 2),
-    minOpacity: spec('Min Opacity', 0, 1, 0.01, share(0), 'Floor for far, faint particles', { gate: ['fieldEnabled', 'lightEnergy'] }),
-    maxOpacity: spec('Max Opacity', 0, 1, 0.01, share(0), 'Ceiling for near, bright particles', { gate: ['fieldEnabled', 'lightEnergy'] }),
+    // Ends: -4, where the picture stops: -8 moves the frame 16% as much as the default to -4 does; 8, where
+    // the picture stops: 16 moves it 13% as much as the default to 8 does (1080p stills at Size 1.5)
+    depthFade: spec('Depth Fade', -4, 8, 0.05, times(2), 'Inverse square\'s power; 1 = nature', { real: 1, gate: ['fieldEnabled', 'lightEnergy'] }),
+    minOpacity: spec('Min Opacity', 0, 1, 0.01, share(0), 'Floor for the faintest particles', { gate: ['fieldEnabled', 'lightEnergy'] }),
+    maxOpacity: spec('Max Opacity', 0, 1, 0.01, share(0), 'Ceiling for the brightest particles', { gate: ['fieldEnabled', 'lightEnergy'] }),
     // Ends: 0, none; 40, where the picture stops: 80 moves the frame 22% as much as the default to 10 does
     pulseIntensity: curved(spec('Pulse Intensity', 0, 40, 0.05, plain(2), 'Strength of the brightness pulse', { gate: ['fieldEnabled', 'lightEnergy'] }), 3),
     // Ends: 0, no pulse; 94, the frame rate: the fastest beat (2 radians a second times this) is half a cycle

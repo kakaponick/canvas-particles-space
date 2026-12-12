@@ -10,11 +10,48 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // Strokes are cut where they pass this close in front of the camera, in scene units
   const float NEAR = 1.0;
 
-  // Whether a stroke from "start" to "end" on the screen lies off the picture past one of its edges, by the
-  // margin stroke clips to: stroke would clip all of it away, so a loop that finds it so leaves its light,
-  // its shifts and its image alone
-  bool offPicture (vec2 start, vec2 end) {
-    float margin = max(MIN_CLIP_MARGIN, s_lineWidth * 0.5 + 2.0);
+  // A particle's disc on the screen, as a body seen from afar: its width goes as 1 / z from the camera, and
+  // at a steady brightness its light as its area, the inverse square. "size" is its width at the hole's
+  // depth (s_holeDepth) straight ahead, CSS pixels; "away" its depth at the two ends of its move, in shares
+  // of the hole's; "seen" where its end stands off the picture's middle, in focal lengths. Over a move at a
+  // steady pace from z0 to z1 the inverse square's mean is 1 / (z0 z1), so the disc is that wide, and lays
+  // the light of the frame whole. Off the middle a flat picture stretches a body's image along the line from
+  // its middle by D / z, D its distance: its area goes as D / z^3, and the disc takes that area.
+  // A simplification, yes of 11.12.2026 by the operator's standing word of 09.12.2026: the disc is drawn
+  // round, of the ellipse's area, where the picture's stretch makes it an ellipse D / z as long along the
+  // line from its middle as across. What it leaves out: the ellipse's shape, its light whole; where it stops
+  // holding: off the middle, the stretch 1.52 at the corners of a 16:9 frame (the focal length half its long
+  // side), seen only on a disc some pixels wide; nature's would cost the stamp (stroke_shaders.ts) an ellipse
+  // turned to each stroke, its fragment's chords taken through a stretched disc on every pixel, and two
+  // floats more a particle.
+  // Depth Fade (fade) is the power of the inverse square in multiples of nature's, 1 nature's: the light
+  // of each pixel of the disc goes as its area to the power fade - 1, read as the share of the hole's depth.
+  // A disc narrower than "least" (Min Size) is drawn that wide, its light spread over it, as the stamp does
+  // below a pixel: a body smaller than the least footprint keeps its light. Gives the width drawn, the
+  // share of the light Depth Fade gives each pixel, and the share the spread leaves (law: scripts/laws/
+  // light.mjs, "A particle's light falls as the inverse square of its distance")
+  vec3 footprint (vec2 away, vec2 seen, float size, float least, float fade) {
+    float width = size * inversesqrt(max(away.x * away.y, 1e-12) * inversesqrt(1.0 + dot(seen, seen)));
+    float bright = 1.0;
+    if (fade != 1.0) bright = pow(width / size, 2.0 * (fade - 1.0));
+    float wide = max(width, least);
+    return vec3(wide, bright, width < wide ? (width / wide) * (width / wide) : 1.0);
+  }
+
+  // The disc a particle "did" draws, its move ending at "end" on the screen and standing "away" (CSS
+  // pixels seen straight on) at its ends: its own width (Size Spread) at its depth (footprint)
+  vec3 discOf (vec2 away, vec2 end) {
+    float size = s_lineWidth;
+    // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
+    if (s_sizeSpread > 0.0) size *= exp2(s_sizeSpread * (2.0 * ownWidth() - 1.0));
+    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, size, s_minLineWidth, s_depthFade);
+  }
+
+  // Whether a stroke from "start" to "end" on the screen, "width" wide, lies off the picture past one of
+  // its edges, by the margin stroke clips to: stroke would clip all of it away, so a loop that finds it so
+  // leaves its light, its shifts and its image alone
+  bool offPicture (vec2 start, vec2 end, float width) {
+    float margin = max(MIN_CLIP_MARGIN, width * 0.5 + 2.0);
     vec2 least = min(start, end);
     vec2 most = max(start, end);
     return most.x < -margin || most.y < -margin || least.x > s_width + margin || least.y > s_height + margin;
@@ -49,12 +86,15 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     vec2 vanish = vec2(s_vanishX, s_vanishY);
     vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
     vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
-    if (offPicture(start, end)) return false;
+    vec2 away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
+    vec3 disc = discOf(away, end);
+    if (offPicture(start, end, disc.x)) return false;
     did.drawn = true;
     did.start = start;
     did.end = end;
-    did.away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
+    did.away = away;
     did.kept = kept;
+    did.disc = disc;
     return true;
   }
 
@@ -75,7 +115,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
 
   // The stroke of a particle, as its loop handed it on ("did"): from "start" to "end" on the screen, "away"
   // from the camera at its two ends (CSS pixels seen straight on), "distanceFactor" of the way to the far
-  // end of the field. On the sheet it lies where the surface does over its two places in the main hole's
+  // end of the field (the pulse grows with it), its disc as wide and as bright as its depth makes it
+  // (footprint). On the sheet it lies where the surface does over its two places in the main hole's
   // equator ("inFrom", "inTo"), as far as it rides there. "fromBlast" is its distance from the blast in CSS
   // pixels; its light comes shifted by the doublings its loop found. Its light is the light its particle
   // gives off, a share of Light Energy, whatever its speed: the stamp spreads it along the stroke
@@ -99,10 +140,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     vec3 inTo = did.rideTo;
     float shown = did.shown;
     float fromBlast = did.fromBlast;
-    float depthFactor = 1.0 - distanceFactor * s_depthFade;
-    float lineWidth = max((1.0 - distanceFactor) * s_lineWidth, s_minLineWidth);
-    // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
-    if (s_sizeSpread > 0.0) lineWidth *= exp2(s_sizeSpread * (2.0 * ownWidth() - 1.0));
+    // Its pulse, each particle on its own beat
     float pulse = s_pulseIntensity != 0.0
       ? 1.0 + sin(s_time * (0.5 + 1.5 * ownPulse()) * s_pulseSpeedMultiplier + look.x) * s_pulseIntensity * distanceFactor
       : 1.0;
@@ -110,15 +148,17 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     // are dim, as clumps of matter differ
     float spread = 3.0 * s_lightSpread;
     float lit = spread > 0.0 ? (spread + 1.0) * pow(ownLight(), spread) : 1.0;
-    // The light it lays: its share of Light Energy, times the share of its move seen in front of the camera
-    float opacity = max(min(depthFactor * drift.w * pulse * s_baseBrightness * lit, s_maxOpacity), s_minOpacity) * s_opacityScale * shown * did.kept;
+    float own = drift.w * pulse * s_baseBrightness * lit;
+    // The share of its light it lays: the share of its move seen in front of the camera, as its loop shows it
+    float laid = s_opacityScale * shown * did.kept;
 
     // Only particles within reach of the explosion are drawn (the blast's matter front)
     if (s_revealing > 0.5) {
       if (fromBlast > s_revealRadius) return;
-      opacity *= min((s_revealRadius - fromBlast) / max(s_revealFeather, 1.0), 1.0);
+      laid *= min((s_revealRadius - fromBlast) / max(s_revealFeather, 1.0), 1.0);
     }
-    if (opacity <= 0.0) return;
+    if (laid <= 0.0 || max(min(own, s_maxOpacity), s_minOpacity) <= 0.0) return;
+    vec3 disc = did.disc;
 
     // Particles on Sheet: what lives on the sheet is drawn on its surface, whole
     if (did.sheetLaid) {
@@ -137,13 +177,13 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
             start = mix(start, end, cut);
             away.x = mix(away.x, away.y, cut);
             shareFrom = mix(shareFrom, shareTo, cut);
-            opacity *= 1.0 - cut;
+            laid *= 1.0 - cut;
           } else {
             laidTo = mix(laidFrom, laidTo, cut);
             end = mix(start, end, cut);
             away.y = mix(away.x, away.y, cut);
             shareTo = mix(shareFrom, shareTo, cut);
-            opacity *= cut;
+            laid *= cut;
           }
         }
         // A stroke the sheet stretches spreads its particle's light over its length on the surface, and one
@@ -152,10 +192,16 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         end = laidOn(end, away.y, laidTo, shareTo);
         // A ridden stroke stands as far away as laidOn sets it
         away = vec2(mix(away.x, laidFrom.z, shareFrom), mix(away.y, laidTo.z, shareTo));
+        // and is as wide as its depth there makes it
+        disc = discOf(away, end);
       }
     }
+    float lineWidth = disc.x;
+    // The light it lays on each pixel of its disc, a share of Light Energy: its own, as bright as its depth
+    // leaves it (Depth Fade's) within Min and Max Opacity, spread as its disc is drawn wider than it is
+    float opacity = max(min(disc.y * own, s_maxOpacity), s_minOpacity) * disc.z * laid;
 
-    float margin = max(MIN_CLIP_MARGIN, s_lineWidth * 0.5 + 2.0);
+    float margin = max(MIN_CLIP_MARGIN, lineWidth * 0.5 + 2.0);
     vec2 low = vec2(-margin);
     vec2 high = vec2(s_width, s_height) + margin;
     if (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high))) {

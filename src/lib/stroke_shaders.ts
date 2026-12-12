@@ -239,8 +239,8 @@ ${SHIFT_GLSL}
 // stood there, added to what the trails hold. A disc of radius r, whose centre went "len" along the stroke
 // over the frame, lit a point for the share of the frame it covered it: the length of the chord through the
 // point that lies on the way, over len. Across, each row of pixels takes the disc's area between its edges,
-// the chord there its mean (rowArea), so the rows' light adds up to the disc's whole light; along, the
-// chord's share is taken over the pixel's width (chordSum). So a stroke lays exactly the light of its disc
+// the chord there its mean (rowChord), so the rows' light adds up to the disc's whole light; along, the
+// chord's share is taken over the pixel's width (swept). So a stroke lays exactly the light of its disc
 // over the frame, two strokes of half a frame lay what one of the whole frame lays, a particle that stands
 // still lays its light on its disc, and the frame rate changes nothing. Blended by adding, into half floats
 export const particleFragmentShaderSource = `#version 300 es
@@ -267,24 +267,70 @@ export const particleFragmentShaderSource = `#version 300 es
     return u * sqrt(max(r * r - u * u, 0.0)) + r * r * asin(clamp(u / r, -1.0, 1.0));
   }
 
-  // The integral up to t of the integral of a chord 2c long centred on 0: twice integrated, so a pixel's
-  // width and the stroke's length are each a difference of two
-  float chordSum (float t, float c) {
-    return t < -c ? 0.0 : (t > c ? 2.0 * c * t : 0.5 * (t + c) * (t + c));
+  // A disc wider than WIDE_DISC device pixels across takes its rows' areas by Gauss and Legendre's three
+  // points, never as a difference of two areas: those are r^2 large where a row's is r, and a card's float
+  // keeps seven digits and Direct3D's asin four, so a disc a hundred pixels across lost a share of its rows
+  // and one a thousand across drew noise. A body near the camera is that wide (footprint, step_stroke.ts)
+  const float WIDE_DISC = 4.0;
+  // The band within a pixel of the disc's edge, where the chord's square root bends: there u = r - t^2, so
+  // the integral of the chord is of 2 t^2 sqrt(2 r - t^2), smooth in t
+  const float EDGE_BAND = 1.0;
+  // The integral of sqrt(r^2 - u^2) over u from "near" to "far" from the disc's middle, within the band at
+  // its edge: three points of Gauss and Legendre in t, u = r - t^2
+  float edgeChord (float near, float far, float r) {
+    if (far <= near) return 0.0;
+    float lo = sqrt(max(r - far, 0.0));
+    float hi = sqrt(max(r - near, 0.0));
+    vec3 t = 0.5 * (lo + hi) + 0.5 * (hi - lo) * vec3(-0.7745966692, 0.0, 0.7745966692);
+    return 0.5 * (hi - lo) * dot(vec3(0.5555555556, 0.8888888889, 0.5555555556), 2.0 * t * t * sqrt(2.0 * r - t * t));
+  }
+
+  // The integral of sqrt(r^2 - u^2) from a to b, off the band: three points of Gauss and Legendre in u, the
+  // square under the root taken as a product
+  float innerChord (float a, float b, float r) {
+    if (b <= a) return 0.0;
+    vec3 u = 0.5 * (a + b) + 0.5 * (b - a) * vec3(-0.7745966692, 0.0, 0.7745966692);
+    return 0.5 * (b - a) * dot(vec3(0.5555555556, 0.8888888889, 0.5555555556), sqrt(max((r - u) * (r + u), 0.0)));
+  }
+
+  // The mean half chord of a disc of radius r over the row of pixels whose middle is "across" from its
+  // middle: the integral of sqrt(r^2 - u^2) over the row, which summed over the rows is half the disc's area
+  float rowChord (float across, float r) {
+    if (r <= WIDE_DISC) return 0.5 * (discArea(across + 0.5, r) - discArea(across - 0.5, r));
+    float a = max(across - 0.5, -r);
+    float b = min(across + 0.5, r);
+    float band = r - EDGE_BAND;
+    return edgeChord(-min(b, -band), -a, r) + innerChord(max(a, -band), min(b, band), r) + edgeChord(max(a, band), b, r);
+  }
+
+  // Half the square of x past 0, the integral of the integral of a step
+  float rise (float x) {
+    float p = max(x, 0.0);
+    return 0.5 * p * p;
+  }
+
+  // A pixel's share of a chord's end swept along a stroke len long, x the end's distance past the pixel's
+  // middle at the stroke's start: the integral up to the pixel's two edges of the integral of the step at the
+  // end, taken at the stroke's two ends, the four as one second difference. A chord swept wholly past the
+  // pixel gives len, one wholly short of it 0, each without the squares of a wide disc's numbers
+  float swept (float x, float len) {
+    if (x - len - 0.5 >= 0.0) return len;
+    if (x + 0.5 <= 0.0) return 0.0;
+    return rise(x + 0.5) - rise(x - 0.5) - rise(x - len + 0.5) + rise(x - len - 0.5);
   }
 
   // The share of a stroke's light a pixel takes, for a disc of radius r swept over a frame along a stroke
   // len long, the pixel's middle "across" from the stroke's line and "from" along it past its start, device
-  // pixels: the area of the disc's strip on the pixel's row, swept along the stroke over the frame and seen
-  // through the pixel's width. Summed over the pixels it is the disc's area at any length, and two strokes of
-  // half a frame, each at half the light, lay on each pixel what the stroke of the whole frame lays
-  // (scripts/laws/light.mjs). A stroke shorter than a hundredth of a pixel is its disc: the chord's share of
-  // the pixel's width
+  // pixels: the area of the disc's strip on the pixel's row (rowChord), swept along the stroke over the
+  // frame and seen through the pixel's width (swept, from the chord's two ends). Summed over the pixels it is
+  // the disc's area at any length and any width, and two strokes of half a frame, each at half the light,
+  // lay on each pixel what the stroke of the whole frame lays (scripts/laws/light.mjs). A stroke shorter than
+  // a hundredth of a pixel is its disc: the chord's share of the pixel's width
   float strokeLight (float across, float from, float len, float r) {
-    float c = 0.5 * (discArea(across + 0.5, r) - discArea(across - 0.5, r));
+    float c = rowChord(across, r);
     return len < 0.01
-      ? clamp(from + 0.5 + c, 0.0, 2.0 * c) - clamp(from - 0.5 + c, 0.0, 2.0 * c)
-      : (chordSum(from + 0.5, c) - chordSum(from - 0.5, c) - chordSum(from - len + 0.5, c) + chordSum(from - len - 0.5, c)) / len;
+      ? max(min(from + 0.5, c) - max(from - 0.5, -c), 0.0)
+      : (swept(from + c, len) - swept(from - c, len)) / len;
   }
 
   void main () {

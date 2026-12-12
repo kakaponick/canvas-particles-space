@@ -41,9 +41,9 @@ diving in. Key: `horizonScale`.
 - `horizonScale` counts Schwarzschild radii (a radius over 2.6) for the field and the orbiting stars, black
   hole radii for a flow's end.
 - Trap: at `baseSpeed` 0 the hole uses its surroundings up over the warm-up, and the well and the ring dim as
-  the field drains; what is reborn far out, beyond the pull, is a hairline at the default size floor.
-  `gravityReach` 2 100, the default, holds the whole field, and with `particleSizeMin` raised to
-  `particleSize` keeps it all pulled and visible.
+  the field drains; what is reborn far out, beyond the pull, is dim as the inverse square of its distance.
+  `gravityReach` 2 100, the default, holds the whole field, and with `depthFade` 0 keeps it all pulled and
+  visible.
 - measure() gives the share of the field whose frame ran out of pieces: a horizon takes whatever a move or the
   flight's slide carries across it, however fast.
 

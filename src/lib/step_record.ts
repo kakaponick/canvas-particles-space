@@ -138,6 +138,9 @@ ${KINDS_GLSL}
     // The share of the move the camera sees in front of its near plane, which is the share of the particle's
     // light the stroke lays
     float kept;
+    // Its disc as footprint gives it: the width drawn, CSS pixels, the share of its light its depth gives
+    // each pixel of it (Depth Fade's), and the share a disc drawn wider than it is spreads it by
+    vec3 disc;
     // Its two places round the main hole in the hole's equator, along its two directions and the height off
     // it, CSS pixels seen straight on, for the sheet
     vec3 rideFrom;
@@ -163,6 +166,6 @@ ${KINDS_GLSL}
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), 0.0, false, 0.0);
   }
 `
