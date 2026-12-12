@@ -900,10 +900,10 @@ export default function birth ({ law, waiting }, m) {
   // A body let go with no speed of its own `out` Schwarzschild radii from the default hole at the field's middle,
   // on the line of the camera, at `settings`: the frames the step's model takes to make it anew at the horizon, and
   // the far camera's time of Kottler's geodesic from there to the sphere the step takes at, in frames. Space carries
-  // it from the middle at H r times the well (shellPace, at Far Clock 1), so the geodesic starts at that speed along
-  // the radius by the camera's clock, T_0, Kottler's static time counted at the turnaround radius: dR / dT_0 = w g /
-  // (E sqrt(g_0)), w = dR / dtau, E^2 = w^2 + g, g = g_tt, g_0 its top; then dw / dtau = -1 / (2 R^2) + h^2 R, dT_0 /
-  // dtau = E sqrt(g_0) / g, by Runge and Kutta's fourth order in steps a thousandth of what g's change allows. `still`
+  // it from the middle, the hole, as McVittie's flow at a steady H, so the geodesic starts as that flow's comoving
+  // observer, w = dR / dtau = H R (E56), and runs by the camera's clock, T_0, Kottler's static time counted at the
+  // turnaround radius: E^2 = w^2 + g, g = g_tt, g_0 its top; dw / dtau = -1 / (2 R^2) + h^2 R, dT_0 / dtau =
+  // E sqrt(g_0) / g, by Runge and Kutta's fourth order in steps a thousandth of what g's change allows. `still`
   // lets it go at rest in the hole's static frame, its place a 32-bit float (fallToHorizon), and the geodesic from rest
   function kottlerFall (settings, out, still = false) {
     const fall = fallToHorizon(settings, 0, out, 1, still)
@@ -914,11 +914,9 @@ export default function birth ({ law, waiting }, m) {
     const h = Math.min(growthIn(step), m.units.GROWN_MOST)
     const top = kottler(Math.cbrt(0.5 / (h * h)), h)
     const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
-    const g0 = kottler(out, h)
-    const v = still ? 0 : Math.sign(step.expansion) * h * out * g0 / top
     let r = out
-    let w = v * Math.sqrt(top * g0 / (g0 * g0 - v * v * top))
-    const energy = Math.sqrt(w * w + g0)
+    let w = still ? 0 : Math.sign(step.expansion) * h * out
+    const energy = Math.sqrt(w * w + kottler(out, h))
     let far = 0
     const pull = rr => -0.5 / (rr * rr) + h * h * rr
     const pace = rr => energy * Math.sqrt(top) / kottler(rr, h)
@@ -1004,6 +1002,122 @@ export default function birth ({ law, waiting }, m) {
         }
       }
     }
+  })
+
+  // E56: a body of the flight at `share` of the turnaround radius of the default hole at `settings`, on the camera's
+  // line, at rest in space's carry (`still` false) or in the hole's static frame: on the step's model, a frame of a
+  // millionth of a 60 Hz frame, which hands its speed over as it stands across the radius and moves it no further,
+  // its speed along the radius by its own clock against one at rest in the frame it is handed into, gamma v, in c;
+  // where it stands, in r_s; and the growth
+  function handedAcross (settings, share, still) {
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const hole = holesOf(step)[0]
+    const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+    const h = Math.min(growthIn(step), m.units.GROWN_MOST)
+    const out = share * (m.units.PHOTON_SPHERE + m.units.turnaroundLift(h))
+    const record = new Float64Array(RECORD)
+    record.set([hole.at[0], hole.at[1], hole.at[2] + out * rs, 1, 0, 0, 0, still ? -2 : 1])
+    stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {}).run(record, 1, 1, 1e-6, 0)
+    const r = Math.hypot(record[0] - hole.at[0], record[1] - hole.at[1], record[2] - hole.at[2]) / rs
+    // Against one at rest in the hole's frame, along lengths at rest there, Kottler's, the root of g_tt longer (its
+    // top's past the turnaround radius, where the scene's well is held); against the carry, flat space's
+    const across = still ? 1 : Math.sqrt(kottler(Math.min(r, Math.cbrt(0.5 / (h * h))), h))
+    return { speed: record[6] / light / across, r, h }
+  }
+
+  law('Space\'s carry hands a body into a still hole\'s static frame and out of it at McVittie\'s flow: on the step\'s model a body of the flight at rest in the carry 0.999 of the default hole\'s turnaround radius from it, at Expansion 5, 10 and 15 (held to GROWN_MOST), at Far Clock 0 and 1, is handed into the hole\'s frame with the speed of McVittie\'s comoving observer against one at rest there, gamma v = H R / sqrt(g_tt), within 1%, and at Far Clock 1, relativity whole, one at rest in the hole\'s frame 1.001 of that radius out is handed into the carry at that speed the other way: 0.554, 1.036 and 17.9 at the growths 0.128, 0.2568 and the most, under light\'s', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }], (t, settings) => {
+    for (const gravityFarClock of [0, 1]) {
+      for (const [share, still] of gravityFarClock === 1 ? [[0.999, false], [1.001, true]] : [[0.999, false]]) {
+        const { speed, r, h } = handedAcross({ ...settings, gravityFarClock }, share, still)
+        const flow = h * r / Math.sqrt(kottler(Math.min(r, Math.cbrt(0.5 / (h * h))), h))
+        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), at rest in ${still ? 'the hole\'s frame' : 'the carry'} ${r.toFixed(4)} r_s from the hole: gamma v along the radius ${still ? 'against the carry' : 'against one at rest in the hole\'s frame'}, over McVittie's flow's, ${flow.toPrecision(4)}`, speed / (still ? -flow : flow), 1, 0.01)
+      }
+    }
+  })
+
+  // E56: a body of the flight at Inertia 0, which keeps no speed, with no flight, at `share` of the turnaround radius
+  // of the default hole at `settings`, on the camera's line: on the step's model, over a frame of a millionth of a
+  // 60 Hz frame, how fast space carries it from the hole by the scene's clock, in c, and where it stands, in r_s
+  function carriedWithin (settings, share) {
+    const { scene, input } = sceneOf(m, { ...settings, baseSpeed: 0, gravityInertia: 0, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const hole = holesOf(step)[0]
+    const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+    const h = Math.min(growthIn(step), m.units.GROWN_MOST)
+    const out = share * (m.units.PHOTON_SPHERE + m.units.turnaroundLift(h))
+    const record = new Float64Array(RECORD)
+    record.set([hole.at[0], hole.at[1], hole.at[2] + out * rs, 1, 0, 0, 0, 1])
+    const scale = 1e-6
+    // The hole's pull left out of the frame's numbers, the well kept: what keeps no speed the pull moves at a speed
+    // of a 60 Hz frame's push, however short the frame, and the carry alone moves it here
+    stepModel(m, { ...step, gravityStrength: 0 }, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {}).run(record, 1, 1, scale, 0)
+    return { pace: (record[2] - hole.at[2] - out * rs) / scale / light, r: out }
+  }
+
+  law('Within a still hole\'s turnaround radius space carries a place at McVittie\'s flow by the far clock: on the step\'s model a body of the flight that keeps no speed (Inertia 0), at a tenth, a half and 0.999 of the default hole\'s turnaround radius past its horizon, at Expansion 5, 10 and 15 (held to GROWN_MOST), moves from the hole at the speed of McVittie\'s comoving observer, at Far Clock 0 by its own clock, H R, and at Far Clock 1 by Kottler\'s time counted at that radius, H R g_tt / sqrt((1 - r_s / R) g_0), g_0 the top of g_tt, under light\'s there, g_tt / sqrt(g_0), within 1%', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }], (t, settings) => {
+    const { GROWN_MOST, PHOTON_SPHERE, grownHorizon, turnaroundLift } = m.units
+    const h = Math.min(growthIn(frameOf(m, settings).step), GROWN_MOST)
+    for (const gravityFarClock of [0, 1]) {
+      for (const share of [0.1, 0.5, 0.999]) {
+        const horizon = grownHorizon(h)
+        const turn = PHOTON_SPHERE + turnaroundLift(h)
+        const { pace, r } = carriedWithin({ ...settings, gravityFarClock }, (horizon + share * (turn - horizon)) / turn)
+        const top = kottler(turn, h)
+        const flow = gravityFarClock === 0 ? h * r : h * r * kottler(r, h) / Math.sqrt((1 - 1 / r) * top)
+        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), ${r.toFixed(4)} r_s from the hole: the carry by the scene's clock over McVittie's flow's, ${flow.toPrecision(4)} c, light's there ${(kottler(r, h) / Math.sqrt(top)).toPrecision(4)}`, pace / flow, 1, 0.01)
+      }
+    }
+  })
+
+  // E56: a body of the flight with no flight of its own (Base Speed 0) `share` of the Hubble radius c / |H| from the
+  // field's middle at `settings`, beyond it on the camera's line, moving from the middle at `out` (gamma v, in c), on
+  // the step's model in 60 Hz frames at Far Clock 1: the frame a horizon or the field's edge makes it anew in (0 if
+  // none within `frames`), and the least and the last distance it stood at before, over the Hubble radius
+  function rideOut (settings, share, out, frames) {
+    const { scene, input } = sceneOf(m, { ...settings, baseSpeed: 0, gravityFarClock: 1, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const light = fieldLight(step) * step.holeDepth / step.focal
+    const hubble = light / -step.expansion
+    const record = new Float64Array(RECORD)
+    record.set([0, 0, step.holeDepth + share * hubble, 1, 0, 0, out * light, 1])
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, {})
+    let made = 0
+    let least = share
+    let last = share
+    for (let k = 0; k < frames && made === 0; k++) {
+      model.run(record, 1, 1, 1, k, { born: () => { made = k + 1 } })
+      if (made > 0) break
+      last = (record[2] - step.holeDepth) / hubble
+      least = Math.min(least, last)
+    }
+    return { made, least, last }
+  }
+
+  law('While space shrinks its horizon takes what rides out on it and lets in what space carries in: on the step\'s model at Far Clock 1, Expansion -3 and -1, a body of the flight half the Hubble radius c / |H| from the middle moving out at gamma v 3 is made anew within 10 seconds, and only once it stood past 0.99 of that radius, where nature has it ride the horizon without end; one 1.01 of the radius out at rest in the carry is carried in past it and is the field\'s a quarter of a second on, and one moving out at gamma v 0.5 is the field\'s then too, comes in as deep as de Sitter\'s geodesic does, sqrt(1 - E^2) of the radius, E = gamma - 1.01 gamma v its energy in the static frame, within 2%, and rides out to the horizon after', [{ expansion: -3 }, { expansion: -1 }], (t, settings) => {
+    const name = JSON.stringify(settings)
+    const rider = rideOut(settings, 0.5, 3, 600)
+    t.above(`${name}: half the Hubble radius out, moving out at gamma v 3: the frame it is made anew in`, rider.made, 0)
+    t.above(`${name}: where it stood the frame before, over the Hubble radius`, rider.last, 0.99)
+    const still = rideOut(settings, 1.01, 0, 15)
+    t.is(`${name}: 1.01 of the Hubble radius out at rest in the carry: made anew within a quarter of a second`, still.made > 0, false)
+    t.below(`${name}: where it stands a quarter of a second on, over the Hubble radius`, still.last, 1)
+    t.is(`${name}: 1.01 of the Hubble radius out moving out at gamma v 0.5: made anew within a quarter of a second`, rideOut(settings, 1.01, 0.5, 15).made > 0, false)
+    const dipped = rideOut(settings, 1.01, 0.5, 600)
+    const deepest = Math.sqrt(1 - (Math.hypot(1, 0.5) - 1.01 * 0.5) ** 2)
+    t.within(`${name}: the nearest it comes, over the Hubble radius, against de Sitter's ${deepest.toFixed(4)}`, dipped.least / deepest, 1, 0.02)
+    t.above(`${name}: the frame it is made anew in, riding out after`, dipped.made, 0)
+    t.above(`${name}: where it stood the frame before, over the Hubble radius`, dipped.last, 0.99)
   })
 
   // The newborn's past at `settings` over the defaults as the scene works it out

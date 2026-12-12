@@ -180,12 +180,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   run a second where `laws.mjs` spent 110 s entering its subjects on a busy machine. E44 (2026-12-12) wrote it a
   third time, as a waiting law in `scripts/laws/birth.mjs` run by its words: a body let go at rest round the hole at
   seven growths up to Nariai's, at Size 1, 8 and 102, its place rounded to a 32-bit float each frame as the card's
-  record keeps it; each of five runs spent 60 to 175 s entering the subjects for 0.1 s of laws.
+  record keeps it; each of five runs spent 60 to 175 s entering the subjects for 0.1 s of laws. E56 (2026-12-12)
+  wrote it a fourth and fifth time: the newborn's past at Expansion −3 in its own frames, to name the 8 of 1 500
+  first particles never made anew (bodies riding a shrinking space's horizon, 10¹⁶ c) and count those past the
+  Hubble radius by distance and speed, and a body set at a share of that radius moving out, frame by frame.
 - Missing: `node scripts/lab.mjs model --set '<json>' [--frames] [--fine]`, the step's model on a scene's first
   particles frame by frame, printing the fastest each `--every` steps and each body that passes a speed, with its
   distances from the holes in r_s and its history, and `--fine` to tell the pieces' share from the law's; and
   `--cycles <births>`, far-end births' cycles beside the main thread's carry (`streamCarry`) at the same fine;
-  and `--float`, the record's place rounded to a 32-bit float between frames, as the card keeps it.
+  and `--float`, the record's place rounded to a 32-bit float between frames, as the card keeps it; and `--past`,
+  the newborn's past in its frames (`SETTLE_SCALE`), naming the first particles it never made anew.
 - Where: `scripts/laws/step_model.mjs` (the habit, in its header), `scripts/laws/stand_in.mjs`, `scripts/lab.mjs`.
 
 ### The step's model of the sheet stood behind the step's text (2026-12-11)

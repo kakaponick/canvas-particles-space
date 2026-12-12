@@ -57,7 +57,6 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     // (Far Clock's share of it), and drags its speed before the loop (expand): what it left the field by is made anew, unless a horizon took it.
     // A lone still hole's well in the growing space (holeWell, by how far its turnaround radius stands past the photon sphere; none round a spin or a pair, E38) stands in its clocks and its light
     float lifts[2] = float[2](s_holeLift, 0.0);
-    float shells = mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock);
     // Within its turnaround radius a lone still hole that pulls holds what keeps its speed in its static frame, which the growth pushes
     // out by H^2 r and does not carry (E40), handed over as it crosses (handOver, the frame on alpha's sign); past it space carries
     // matter in orbit too. A hole that pushes (Gravity 0 or below) has no turnaround radius and holds nothing: space carries all round it
@@ -67,12 +66,13 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
       still = s_gravityStrength > 0.0 && length(at - hole) < (PHOTON_SPHERE + s_holeLift) * heavy / SHADOW_RADII;
       pushed = still ? s_expansion * s_expansion : 0.0;
       if (still != (drift.w < 0.0)) {
-        drift.xyz = handOver(drift.xyz, at - hole, s_expansion * shells * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, s_holeLift, lightIn(worldPerPixel), still);
+        drift.xyz = handOver(drift.xyz, at - hole, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, s_holeLift, lightIn(worldPerPixel), still);
         drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
       }
     }
     if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
-      bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0), shells);
+      bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0),
+        mix(1.0, (hasHole ? shellPace(at - hole, heavy, lifts[0]) : 1.0) * (hasSecond ? shellPace(at - second, secondRadius, lifts[1]) : 1.0), s_farClock));
       outside = left && !orbiting;
     }
     // Matter in orbit feels the holes at any distance: the reach is the flight's cut
@@ -349,8 +349,8 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
     // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
-    // and out of its side (leftAside); under Expansion its own law says what has left (expand)
-    if (hasHole && !orbiting && s_expansion == 0.0 && leftAside(at, hole, kept)) outside = true;
+    // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
+    if (!orbiting && leftSpace(at, hole, kept, hasHole)) outside = true;
     if (outside && taken == 0) {
       did.reborn = 1;
       return;

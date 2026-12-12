@@ -45,31 +45,27 @@ export function hubbleDrag (ux: number, uy: number, uz: number, flight: number, 
 /**
  * A kept speed handed over between space's carry and a lone still hole's static frame (handOver of the step's
  * text, step_expansion.ts, which says why), in Schwarzschild radii and light's speed: `u` the speed, `from` the
- * place from the hole, `carry` the carry there a unit of time, `lift` the well's (turnaroundLift of units.ts)
- * and `farClock` Far Clock's share; `toStill` into the hole's frame. Writes the speed into `out`.
+ * place from the hole, `carry` the carry there a unit of time (McVittie's comoving observer's speed by its own
+ * clock), `lift` the well's (turnaroundLift of units.ts), above 0, and `farClock` Far Clock's share, relativity's;
+ * `toStill` into the hole's frame. Writes the speed into `out`.
  */
 export function handOver (
   u: ArrayLike<number>, from: ArrayLike<number>, carry: ArrayLike<number>, lift: number, farClock: number, toStill: boolean, out: number[] | Float64Array
 ) {
   const r = Math.max(Math.hypot(from[0], from[1], from[2]), 1e-6)
   const n = [from[0] / r, from[1] / r, from[2] / r]
-  const well = Math.max(holeWell(r, lift), 1e-6)
-  const turn = PHOTON_SPHERE + lift
-  const top = lift > 0 && r < turn ? lift / turn : 1
+  const stretch = Math.pow(Math.max(holeWell(r, lift), 1e-6) * lift / (PHOTON_SPHERE + lift), 0.5 * farClock)
+  const share = farClock * farClock
   const dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-  let along = dot(u, n)
-  const pace = 1 + farClock * (well / Math.sqrt(along * along / top + well * (1 + dot(u, u) - along * along)) - 1)
+  const flowAlong = (1 / stretch - 1) * dot(carry, n)
+  const flow = [carry[0] + flowAlong * n[0], carry[1] + flowAlong * n[1], carry[2] + flowAlong * n[2]]
   const side = toStill ? 1 : -1
-  const move = [u[0] * pace + side * carry[0], u[1] * pace + side * carry[1], u[2] * pace + side * carry[2]]
-  along = dot(move, n)
-  const square = along * along / top + well * (dot(move, move) - along * along)
-  const most = Math.sqrt(well / Math.max(well * well - square, 1e-4 * well * well))
-  let k = 1 + farClock * (most - 1)
-  for (let round = 0; round < 6; round++) {
-    const root = Math.sqrt(k * k * square + well)
-    k = Math.min(k - (k * (1 - farClock) + farClock * k * well / root - 1) / (1 - farClock + farClock * well * well / (root * root * root)), most)
-  }
-  for (let c = 0; c < 3; c++) out[c] = move[c] * k
+  const along = toStill ? 0 : (1 / stretch - 1) * dot(u, n)
+  const v = [u[0] + along * n[0], u[1] + along * n[1], u[2] + along * n[2]]
+  const boost = side * (Math.sqrt(1 + share * dot(v, v)) + side * share * dot(flow, v) / (1 + Math.sqrt(1 + share * dot(flow, flow))))
+  for (let c = 0; c < 3; c++) v[c] += boost * flow[c]
+  const back = toStill ? (stretch - 1) * dot(v, n) : 0
+  for (let c = 0; c < 3; c++) out[c] = v[c] + back * n[c]
   return out
 }
 

@@ -271,6 +271,14 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // wellOf, pullAt, wellPull and ownClock of step_laws.ts, for a hole whose shadow is `shadow` across, its well's
   // `lift` (holeWell of units.ts, 1 - r_s / r at no growth)
   const wellOf = (dist, shadow, lift) => lift > 0 ? m.units.holeWell(SHADOW_RADII * Math.max(dist, 1e-6) / shadow, lift) : Math.max(1 - shadow / (SHADOW_RADII * Math.max(dist, 1e-6)), 0)
+  // shellPace of step_expansion.ts: within a lone still hole's turnaround radius the pace of McVittie's comoving
+  // observer's clock, moving out at H R by its own (E56), the well elsewhere
+  const shellPace = (dist, shadow, lift) => {
+    const well = wellOf(dist, shadow, lift)
+    const turn = m.units.PHOTON_SPHERE + lift
+    const r = SHADOW_RADII * dist / shadow
+    return lift > 0 && r < turn ? well / Math.sqrt(well + r * r / (2 * turn * turn * lift)) : well
+  }
   const pullAt = (dist, shadow) => {
     const ratioSq = shadow * shadow / Math.max(dist * dist, 1e-6)
     // At Pull Falloff 2 the power is 1, and x to the power 1 is x itself, bit for bit (Math.pow's own rule)
@@ -776,19 +784,19 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     let pace = 1
     for (const [k, h] of (hasHole && expansion !== 0 ? holes : []).entries()) {
       const at = k === 0 ? hole : second
-      pace *= wellOf(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
+      pace *= shellPace(Math.hypot(x - at[0], y - at[1], z - at[2]), h.shadow, h.lift)
     }
     const shells = 1 - step.farClock + pace * step.farClock
     // Within a lone still hole's turnaround radius its static frame holds what keeps its speed (stepSpace, E40):
-    // no carry, the growth's push H^2 r, the speed handed over as it crosses, the frame on alpha's sign
+    // no carry, the growth's push H^2 r, the speed handed over as it crosses from McVittie's comoving observer, whose
+    // speed is the carry unslowed (E56), the frame on alpha's sign
     const lift = holes[0].lift
     const still = lift > 0 && step.gravityStrength > 0 && inertial && Math.hypot(x - hole[0], y - hole[1], z - hole[2]) < (m.units.PHOTON_SPHERE + lift) * heavy / SHADOW_RADII
     const pushed = still ? expansion * expansion : 0
     if (lift > 0 && inertial && still !== (records[o + 7] < 0)) {
       const rs = heavy / SHADOW_RADII
       handOver([kx / light, ky / light, kz / light], [(x - hole[0]) / rs, (y - hole[1]) / rs, (z - hole[2]) / rs],
-        [expansion * shells * x / light, expansion * shells * y / light, expansion * shells * (z - step.holeDepth) / light],
-        lift, step.farClock, still, handed)
+        [expansion * x / light, expansion * y / light, expansion * (z - step.holeDepth) / light], lift, step.farClock, still, handed)
       kx = handed[0] * light
       ky = handed[1] * light
       kz = handed[2] * light
@@ -1336,6 +1344,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const oy = y - hole[1]
       const oz = z - hole[2]
       if (ox * ox + oy * oy + oz * oz > edgeSq && ox * kx + oy * ky + oz * kz > 0) outside = true
+    }
+    // leftSpace of step_expansion.ts: while space shrinks at Far Clock 1, what stands past the Hubble radius from the
+    // middle, brought no nearer it by the frame, rides the horizon, which takes it (E56)
+    if (!orbiting && expansion < 0 && step.farClock >= 1) {
+      const far = x * x + y * y + (z - step.holeDepth) ** 2
+      if (far >= (light / -expansion) ** 2 && far >= records[o] ** 2 + records[o + 1] ** 2 + (records[o + 2] - step.holeDepth) ** 2) outside = true
     }
     if (outside) return 1
     records[o] = x

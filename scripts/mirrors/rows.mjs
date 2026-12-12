@@ -2072,7 +2072,7 @@ export function mirrorRows (m) {
     },
     {
       name: 'handOver',
-      law: 'a kept speed handed over between space\'s carry and a lone still hole\'s static frame as a body crosses its turnaround radius: the move by the scene\'s clock kept, the carry joined into the hole\'s frame and left out of the growth\'s, the speed what gives that move at the pace there, at any Far Clock',
+      law: 'a kept speed handed over between space\'s carry and a lone still hole\'s static frame as a body crosses its turnaround radius: boosted by the speed of McVittie\'s comoving observer, the carry by its own clock, along lengths at rest, Kottler\'s along the radius, into the hole\'s frame and back out of it, relativity Far Clock\'s share',
       sides: [
         glsl('step', 'handOver', {
           gives: ['handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).x', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).y', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).z'],
@@ -2100,7 +2100,7 @@ export function mirrorRows (m) {
         const [fx, fy, fz] = place.map(value => value * r / Math.hypot(...place))
         return { ux, uy, uz, fx, fy, fz, cx: carry * fx, cy: carry * fy, cz: carry * fz, lift: turnaroundLift(growth), still, farClock }
       })),
-      // Speeds of a fifth of light's: a float's last digits of the clock's square root and the well, read whole
+      // Speeds of a fifth of light's: a float's last digits of the root of g_tt and of the boost, read whole
       tolerance: 0.00002
     },
     {
