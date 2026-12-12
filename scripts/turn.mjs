@@ -18,13 +18,57 @@
 // job getting ready, which draws nothing; a job getting ready for the earlier measurements. A job that got
 // ready keeps its place for the turn it takes next (lab.mjs, measure.mjs). A script of an older checkout holds
 // no ticket and still takes a free turn when it looks first, until it is rebased.
+//
+// Each turn given writes a line to turns.jsonl of the logs' folder (LOGS), outside the repository, as it is
+// given back: what it was for, its kind (alone, turn, or ready for a job that got ready), its process and
+// checkout, and when it was asked, taken and given back. A turn whose process was killed writes none. The waits
+// are summed by kind over the last hours by
+//
+//   node scripts/turn.mjs waits [--hours 24]
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { pathToFileURL } from 'node:url'
 
 // The folder the turn is kept in: the temporary folder, another only for a test of this file (SPACE_TURN_DIR)
 const DIR = process.env.SPACE_TURN_DIR ?? os.tmpdir()
+// The folder of the logs the next audit of the machine reads (the turns', the landings' of land.mjs): the
+// home's, which no cleaner of the temporary folder empties; a test's own folder under SPACE_TURN_DIR
+export const LOGS = process.env.SPACE_TURN_DIR ? path.join(process.env.SPACE_TURN_DIR, 'logs') : path.join(os.homedir(), '.canvas-particles-space')
+
+// Adds a record as a line of the log `name` (a .jsonl of LOGS). A log that cannot be written costs the job
+// nothing
+export function logLine (name, record) {
+  try {
+    fs.mkdirSync(LOGS, { recursive: true })
+    fs.appendFileSync(path.join(LOGS, name), `${JSON.stringify(record)}\n`)
+  } catch {
+    // A full disk or a folder refused: the turn is given all the same
+  }
+}
+
+// The records of the log `name` given back since `from` (ms)
+export function readLog (name, from = 0) {
+  let text = ''
+  try {
+    text = fs.readFileSync(path.join(LOGS, name), 'utf8')
+  } catch {
+    return []
+  }
+  return text.split('\n').filter(line => line.trim() !== '').flatMap(line => {
+    try {
+      return [JSON.parse(line)]
+    } catch {
+      // A line cut by a write a crash ended
+      return []
+    }
+  }).filter(record => Date.parse(record.given ?? record.ended ?? record.asked) >= from)
+}
+
+const TURNS_LOG = 'turns.jsonl'
+const at = ms => new Date(ms).toISOString()
+const logTurn = (what, kind, asked, taken) => logLine(TURNS_LOG, { what, kind, pid: process.pid, checkout: process.cwd(), asked: at(asked), taken: at(taken), given: at(Date.now()) })
 const HELD = path.join(DIR, 'space-chrome-turn')
 // A file for each job that is getting ready, named by its process
 const READY = path.join(DIR, 'space-chrome-ready')
@@ -182,11 +226,13 @@ export async function takeTurn (what, say = text => console.error(text), { alone
     mine.drop()
   }
   let held = true
+  const taken = Date.now()
   const release = () => {
     if (!held) return
     held = false
     process.off('exit', release)
     fs.rmSync(HELD, { force: true })
+    logTurn(what, alone ? 'alone' : 'turn', asked, taken)
   }
   process.on('exit', release)
   if (alone) {
@@ -211,6 +257,7 @@ export async function getReady (work, say = text => console.error(text)) {
   const asked = Date.now()
   const queued = ticket('ready', 'a job getting ready', asked)
   let told = false
+  let taken = 0
   const leave = () => fs.rmSync(mine, { force: true })
   try {
     for (;;) {
@@ -233,10 +280,44 @@ export async function getReady (work, say = text => console.error(text)) {
     process.on('exit', leave)
     if (told) say(`the measurement ended after ${seconds(asked)} s`)
     place = asked
+    taken = Date.now()
     return await work()
   } finally {
     process.off('exit', leave)
     leave()
     queued.drop()
+    if (taken) logTurn('a job getting ready', 'ready', asked, taken)
   }
+}
+
+// The waits of the turns given back over the last `hours`, by kind: how many, their waits summed, the median
+// and the longest, and how long they held the turn
+function waits (hours) {
+  const records = readLog(TURNS_LOG, Date.now() - hours * 3600 * 1000)
+  const kinds = {}
+  for (const record of records) {
+    const kind = (kinds[record.kind] ??= { waits: [], held: 0, longest: null })
+    const wait = (Date.parse(record.taken) - Date.parse(record.asked)) / 1000
+    kind.waits.push(wait)
+    kind.held += (Date.parse(record.given) - Date.parse(record.taken)) / 1000
+    if (!kind.longest || wait > kind.longest.wait) kind.longest = { wait, what: record.what, asked: record.asked }
+  }
+  console.log(`${records.length} turns given back over the last ${hours} h (${path.join(LOGS, TURNS_LOG)})`)
+  const minutes = s => `${(s / 60).toFixed(1)} min`
+  for (const [kind, { waits: list, held, longest }] of Object.entries(kinds)) {
+    const sorted = [...list].sort((a, b) => a - b)
+    const summed = list.reduce((sum, wait) => sum + wait, 0)
+    console.log(`${kind.padEnd(6)} ${String(list.length).padStart(5)} turns, waited ${minutes(summed)} in all, median ${sorted[Math.floor(sorted.length / 2)].toFixed(1)} s, ` +
+      `longest ${minutes(longest.wait)} (${longest.what}, asked ${longest.asked}), held ${minutes(held)}`)
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const [word, flag, value] = process.argv.slice(2)
+  const hours = flag === '--hours' ? Number(value) : 24
+  if (word !== 'waits' || (flag && flag !== '--hours') || !(hours > 0)) {
+    console.error('node scripts/turn.mjs waits [--hours 24]')
+    process.exit(2)
+  }
+  waits(hours)
 }

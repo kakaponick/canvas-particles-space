@@ -107,7 +107,10 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
 - **Checks take turns across the machine** (`scripts/turn.mjs`): `bench.mjs`, `lab.mjs` and the film
   server's previews and renders wait for one another, since a build measured beside another agent's Chrome
   measures that agent. The turn goes in the order it was asked for, a ticket a waiter, a dead waiter's skipped
-  (the header says who waits for whom); a script of a checkout older than 12.12.2026 holds no ticket. A preview holds the turn a second or two, `lab.mjs` for its compiles, a bench for its
+  (the header says who waits for whom); a script of a checkout older than 12.12.2026 holds no ticket. Each
+  turn writes a line as it is given back (`turns.jsonl` of `~/.canvas-particles-space/`: what for, its kind,
+  when asked, taken and given back), and `node scripts/turn.mjs waits [--hours 24]` sums the waits by kind: how
+  long the checks wait for the card is read there. A preview holds the turn a second or two, `lab.mjs` for its compiles, a bench for its
   whole run (minutes), so start a bench once the task's previews are done. A wait prints `waiting for ...`:
   a slow call is a call in the queue, so read a preview's output unfiltered. A new script that drives Chrome
   takes the turn too, unless it draws and links nothing (`lab.mjs hlsl`): its browser starts as a job getting
@@ -117,6 +120,12 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   of its own at that commit (`git worktree add --detach <path> <commit>`, `pnpm install --offline
   --frozen-lockfile`, `node scripts/screen.mjs dev` for a page of it), dropped after with
   `node scripts/worktree.mjs drop`.
+- **Landings take turns across the machine too** (`scripts/land.mjs`, whose header says what it runs, in what
+  order, and what it does when master moves by hand): a branch waits its ticket, rebases once, on the landing
+  before it, and its checks are raced by no other landing; 12.12.2026's 37 landings cost 106 rebases, 114 runs
+  of `pnpm test` and 180 builds. `land.mjs owes` prints what a change owes and why (a mirror by its GLSL cut
+  as the card cuts it, the laws by the modules they bundle), `who` who lands and who waits, and `log` reads
+  `landings.jsonl` beside the turns' log: a landing's wait, its end and each check's seconds.
 - **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
   `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
   `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself.

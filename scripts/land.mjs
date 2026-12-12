@@ -1,0 +1,719 @@
+#!/usr/bin/env node
+// Lands a task's branch on master, one landing at a time across the machine (CLAUDE.md, "Working here"):
+//
+//   node scripts/land.mjs [--drop]        from the task's worktree, its work committed
+//   node scripts/land.mjs owes            what the change owes against master, and why: run it any time
+//   node scripts/land.mjs who             who holds the landing, and who waits
+//   node scripts/land.mjs log [--hours 24]  the landings of the last hours, from the log
+//
+// A landing takes a ticket in the queue's folder and waits for every earlier one, as the card's turn does
+// (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
+// come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
+// what the change owes from its diff against master by the table of "Checking a change", and runs each check
+// once: the processor's (lint and the audit, then the build, then `pnpm test` in as many processes as the
+// machine has free) beside the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn
+// themselves). The first check that fails ends the landing: its output is printed and the ticket given back.
+// Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
+// (an older such paragraph replaced), master is fast-forwarded in the main checkout, `pnpm build` runs
+// there, the build's strays are deleted, and with --drop the worktree is dropped (worktree.mjs).
+//
+// Master moves under a landing only by hand, from a checkout older than this script: it is looked for every
+// few seconds and before the fast-forward, and the landing then rebases and checks again (three rounds at
+// most), never forces. The main checkout's uncommitted files are never touched: a landing whose files the
+// main checkout holds changes to is refused, naming them.
+//
+// What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
+// by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
+// the agent has run those before asking. Each check's output is kept in the temporary folder (its path is
+// printed); a landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
+// its command's words, which every agent's landing shares.
+//
+// Each landing writes a line to landings.jsonl of the logs' folder (turn.mjs, LOGS), outside the repository:
+// its branch, when it was asked, taken and ended, landed or refused and why, and each check's seconds. A
+// landing whose process died is written by the waiter that skips it. SPACE_TURN_DIR gives a test its own
+// queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ processor, card } as
+// stages of { name, argv }, and `main`, the main checkout's build).
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import process from 'node:process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { LOGS, logLine, readLog } from './turn.mjs'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const QUEUE = path.join(process.env.SPACE_TURN_DIR ?? os.tmpdir(), 'space-landing-queue')
+const LANDINGS = 'landings.jsonl'
+// How often a waiter looks at the queue, and the holder at master
+const POLL_MS = 2000
+const MASTER_MS = 5000
+// A ticket its process has not touched for this long is left behind, its process frozen or its number taken by
+// another; a waiter that was asleep itself longer than WOKE_MS judges no ticket by its age that round
+const STALE_MS = 10 * 60 * 1000
+const WOKE_MS = 30 * 1000
+const TOUCH_MS = 15 * 1000
+// The rounds a landing rebases and checks again when master is moved under it by hand
+const ROUNDS = 3
+// What `pnpm build` and `tsc -b` leave in a checkout's root (CLAUDE.md)
+const STRAYS = ['vite.config.js', 'vite.config.d.ts']
+
+// What stops each check running now: a signal to the landing stops them all
+const STOPS = new Set()
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const git = (args, cwd = root) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const tryGit = (args, cwd = root) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+const short = sha => sha.slice(0, 8)
+const at = ms => new Date(ms).toISOString()
+const seconds = ms => Math.round(ms / 1000)
+
+function alive (pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
+}
+
+// A process and all it started, stopped
+function stopTree (pid) {
+  if (!pid || !alive(pid)) return
+  if (process.platform === 'win32') spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' })
+  else {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // Gone already
+      }
+    }
+  }
+}
+
+function deleteStrays (checkout) {
+  for (const name of fs.readdirSync(checkout)) {
+    if (STRAYS.includes(name) || name.endsWith('.tsbuildinfo')) fs.rmSync(path.join(checkout, name), { force: true })
+  }
+}
+
+// The main checkout: the first of git's worktrees
+function mainCheckout () {
+  const first = git(['worktree', 'list', '--porcelain']).split('\n').find(line => line.startsWith('worktree '))
+  return path.resolve(first.slice('worktree '.length))
+}
+
+// --- The queue ---
+
+function readTicket (name) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(QUEUE, name), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+// The tickets standing, oldest first; those of processes that are gone, or left untouched for STALE_MS, are
+// taken away, their landings logged as died and the checks they started stopped
+let lastLook = 0
+function standing () {
+  let names
+  try {
+    names = fs.readdirSync(QUEUE).sort()
+  } catch {
+    return []
+  }
+  const now = Date.now()
+  const judgeAge = lastLook === 0 || now - lastLook < WOKE_MS
+  lastLook = now
+  const live = []
+  for (const name of names) {
+    const pid = Number(name.split('-')[1])
+    let age = 0
+    try {
+      age = now - fs.statSync(path.join(QUEUE, name)).mtimeMs
+    } catch {
+      continue
+    }
+    const held = readTicket(name)
+    if (pid === process.pid || (alive(pid) && !(judgeAge && age > STALE_MS))) {
+      live.push({ name, pid, ...held })
+      continue
+    }
+    fs.rmSync(path.join(QUEUE, name), { force: true })
+    for (const child of held?.children ?? []) stopTree(child)
+    if (held) logLine(LANDINGS, { ...held, children: undefined, pid, ended: at(now), outcome: 'died', why: alive(pid) ? `its ticket untouched for ${seconds(age)} s` : 'its process was gone' })
+  }
+  return live
+}
+
+function takeTicket (record) {
+  fs.mkdirSync(QUEUE, { recursive: true })
+  const name = `${String(Date.now()).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}`
+  const file = path.join(QUEUE, name)
+  let held = { ...record }
+  const write = () => fs.writeFileSync(file, JSON.stringify(held))
+  write()
+  const touch = setInterval(() => {
+    try {
+      const now = new Date()
+      fs.utimesSync(file, now, now)
+    } catch {
+      // Taken away by a waiter that judged it dead: the check of master before the fast-forward still holds
+    }
+  }, TOUCH_MS)
+  touch.unref()
+  const drop = () => {
+    clearInterval(touch)
+    process.off('exit', drop)
+    fs.rmSync(file, { force: true })
+  }
+  process.on('exit', drop)
+  return {
+    name,
+    drop,
+    update (more) {
+      held = { ...held, ...more }
+      try {
+        write()
+      } catch {
+        // As above
+      }
+    },
+    stands: () => fs.existsSync(file)
+  }
+}
+
+async function waitForTurn (ticket) {
+  let said = ''
+  for (;;) {
+    const first = standing()[0]
+    if (!first || first.name === ticket.name) return
+    const text = `waiting for the landing of ${first.branch ?? 'a branch'} (process ${first.pid}, ${first.checkout ?? ''}), asked ${first.asked ?? ''}${first.taken ? `, landing since ${first.taken}` : ''}`
+    if (text !== said) console.log(text)
+    said = text
+    await sleep(POLL_MS)
+  }
+}
+
+// --- What a change owes ---
+
+const SKILL = '.claude/skills/space-scene/'
+const isFriction = file => file.startsWith(`${SKILL}references/friction`)
+// What CLAUDE.md's last row calls films/ or docs: docs/, films/, and any Markdown but the skill's guides
+const isDoc = file => file.startsWith('docs/') || file.startsWith('films/') || (file.endsWith('.md') && (!file.startsWith(SKILL) || isFriction(file)))
+const base = file => file.split('/').pop()
+// What the traced disc's map is drawn from, by file: the composite's TRACED_DISC by any composite file that holds it
+const DISC_FILES = ['line_shaders.ts', 'flows.ts', 'disc_trace.ts', 'scene.ts', 'particle_renderer.ts']
+// The per-frame path (CLAUDE.md, "Render performance")
+const isFramePath = file => /^src\/(components\/particle_canvas\.tsx|lib\/(scene|field_feedback|field_step|step_\w+|particle_renderer|composite_\w+)\.ts)$/.test(file)
+const isStepText = file => /^src\/lib\/(field_step|step_\w+)\.ts$/.test(file)
+
+function changedFiles (from, to) {
+  const listed = to ? git(['diff', '--name-only', '--no-renames', from, to]) : git(['diff', '--name-only', '--no-renames', from])
+  const files = listed.split('\n').filter(Boolean)
+  if (!to) files.push(...git(['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean))
+  return [...new Set(files)].sort()
+}
+
+function esbuildOf () {
+  const fromRoot = createRequire(path.join(root, 'package.json'))
+  return createRequire(fromRoot.resolve('vite'))('esbuild')
+}
+
+// The modules `pnpm test` bundles, read off scripts/laws.mjs: each under its name, the store beside them
+function lawModules () {
+  const text = fs.readFileSync(path.join(root, 'scripts', 'laws.mjs'), 'utf8')
+  const list = /const MODULES = \[([\s\S]*?)\]/.exec(text)
+  const store = /const STORE = '(\w+)'/.exec(text)
+  if (!list || !store) return null
+  return { modules: [...list[1].matchAll(/'(\w+)'/g)].map(match => match[1]), store: store[1] }
+}
+
+const entryOf = (tree, { modules, store }) => {
+  const source = (name, folder = 'lib') => JSON.stringify(path.join(tree, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
+  return [...modules.map(name => `export * as ${name} from ${source(name)}`), `export * as ${store} from ${source(store, 'store')}`].join('\n')
+}
+
+// The files of the repository a bundle of `contents` reads, as paths from the root
+async function inputsOf (contents) {
+  const result = await esbuildOf().build({
+    stdin: { contents, resolveDir: root, loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', write: false, metafile: true, logLevel: 'silent', absWorkingDir: root
+  })
+  return Object.keys(result.metafile.inputs).map(file => file.replaceAll(path.sep, '/')).filter(file => !file.startsWith('node_modules/') && !file.startsWith('<'))
+}
+
+// The scene's modules of `tree` bundled into `folder` and imported, as the laws take them
+async function modulesOf (tree, names, folder, label) {
+  const outfile = path.join(folder, `${label}.mjs`)
+  await esbuildOf().build({
+    stdin: { contents: entryOf(tree, names), resolveDir: tree, loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent', nodePaths: [path.join(root, 'node_modules')]
+  })
+  return import(pathToFileURL(outfile).href)
+}
+
+// The rows of the mirrors whose GLSL side, cut out as the card's run cuts it, reads otherwise at `from` than in
+// the checkout, and the rows whose TypeScript side reads a changed file
+async function mirrorsMoved (from, names, changed) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-land-owes-'))
+  try {
+    const before = path.join(folder, 'before')
+    fs.mkdirSync(before)
+    const archive = spawnSync('git', ['archive', '--format=tar', from, 'src'], { cwd: root, maxBuffer: 1 << 30 })
+    if (archive.status !== 0) throw new Error(`git archive ${from}: ${archive.stderr}`)
+    const unpacked = spawnSync('tar', ['-x'], { cwd: before, input: archive.stdout })
+    if (unpacked.status !== 0) throw new Error(`tar: ${unpacked.stderr}`)
+    const { mirrorRows, shaderTexts } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'rows.mjs')).href)
+    const { cutFunction, words } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'cut.mjs')).href)
+    const now = await modulesOf(root, names, folder, 'now')
+    let then = null
+    try {
+      then = await modulesOf(before, names, folder, 'then')
+    } catch {
+      // A module the laws read was not yet there: every row's GLSL is new
+    }
+    const rows = mirrorRows(now)
+    const textsNow = shaderTexts(now)
+    let textsThen = {}
+    try {
+      textsThen = then ? shaderTexts(then) : {}
+    } catch {
+      // As above
+    }
+    const cut = (texts, side) => {
+      try {
+        return cutFunction(texts[side.of], side.function, words(side.run ?? '')).text
+      } catch {
+        return null
+      }
+    }
+    const moved = []
+    const tsInputs = new Map()
+    for (const row of rows) {
+      for (const side of row.sides) {
+        if (side.glsl) {
+          if (cut(textsNow, side) !== cut(textsThen, side)) moved.push(`the GLSL of "${row.name}" (${side.of}, ${side.function})`)
+          continue
+        }
+        if (!tsInputs.has(side.of)) tsInputs.set(side.of, await inputsOf(`export * from ${JSON.stringify(path.join(root, 'src', 'lib', side.of.endsWith('.ts') ? side.of : `${side.of}.ts`).replaceAll(path.sep, '/'))}`))
+        const read = tsInputs.get(side.of).filter(file => changed.includes(file))
+        if (read.length > 0) moved.push(`the TypeScript of "${row.name}" (${side.of}, ${side.function}) reads ${read.join(', ')}`)
+      }
+    }
+    return [...new Set(moved)]
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+// What the change from `from` to `to` (the checkout's files when `to` is null) owes: the checks this script
+// runs, each with why, and those it names
+async function owed (from, to) {
+  const changed = changedFiles(from, to)
+  const run = new Map()
+  const named = []
+  const owe = (check, why) => run.has(check) || run.set(check, why)
+  if (changed.length === 0) return { changed, run, named }
+  owe('pnpm build', 'every change')
+  owe('pnpm lint', 'every change')
+  owe('audit', 'every landing: seconds, and it reads all of src/, films/, the skill and the guides, more than a rule of the diff could name')
+  const docsAlone = changed.every(isDoc)
+  if (docsAlone) return { changed, run, named }
+  owe('lab.mjs shaders', 'every change but one of films/ and docs alone')
+
+  const lab = changed.filter(file => file === 'scripts/lab.mjs' || file.startsWith('scripts/lab/'))
+  const names = lawModules()
+  let lawInputs = null
+  try {
+    if (names) lawInputs = await inputsOf(entryOf(root, names))
+  } catch {
+    // A module that does not build: the build says so; the laws are owed by any file of src/
+  }
+  const lawFiles = changed.filter(file => file === 'scripts/laws.mjs' || file.startsWith('scripts/laws/') || file.startsWith('scripts/mirrors/') ||
+    (lawInputs ? lawInputs.includes(file) : file.startsWith('src/')))
+  if (lawFiles.length > 0) owe('pnpm test', `${lawFiles.slice(0, 4).join(', ')}${lawFiles.length > 4 ? ` and ${lawFiles.length - 4} more` : ''}: ${lawFiles.length === 1 ? 'a law\'s or a module the laws bundle' : 'laws\' or modules the laws bundle'}`)
+
+  const mirrorTexts = changed.filter(file => file.startsWith('scripts/mirrors/'))
+  if (mirrorTexts.length > 0) owe('lab.mjs mirrors', `${mirrorTexts.join(', ')}: a mirror's text or the model of the card`)
+  else if (lab.length > 0) owe('lab.mjs mirrors', `${lab.join(', ')}: the lab's own code`)
+  else if (lawFiles.some(file => file.startsWith('src/'))) {
+    try {
+      const moved = await mirrorsMoved(from, names, changed)
+      if (moved.length > 0) owe('lab.mjs mirrors', `${moved.slice(0, 3).join('; ')}${moved.length > 3 ? `; and ${moved.length - 3} more sides` : ''}`)
+    } catch (error) {
+      owe('lab.mjs mirrors', `the mirrors' texts could not be compared (${String(error.message ?? error).split('\n')[0]}), so they are run`)
+    }
+  }
+
+  const composites = changed.filter(file => /^src\/lib\/composite_\w+\.ts$/.test(file) && fs.existsSync(path.join(root, file)) &&
+    fs.readFileSync(path.join(root, file), 'utf8').includes('TRACED_DISC'))
+  const disc = changed.filter(file => file.startsWith('src/') && DISC_FILES.includes(base(file))).concat(composites)
+  if (disc.length > 0) owe('lab.mjs disc', `${disc.join(', ')}: what the traced disc's map is drawn from`)
+  else if (lab.length > 0) owe('lab.mjs disc', `${lab.join(', ')}: the lab's own code`)
+
+  const step = changed.filter(isStepText)
+  if (step.length > 0) named.push(`the step's text (${step.join(', ')}): \`node scripts/step_hash.mjs\` before and after, the same lines if the text stays; else \`node scripts/step_pair.mjs same <the text before>\``)
+  const specs = changed.filter(file => file.startsWith('src/'))
+  if (specs.length > 0) {
+    const lines = (to ? tryGit(['diff', '-U0', from, to, '--', ...specs]) : tryGit(['diff', '-U0', from, '--', ...specs])).stdout ?? ''
+    if (lines.split('\n').some(line => /^[+-](?![+-])/.test(line) && /\b(gate|mode)\b/.test(line))) {
+      named.push('a gate or mode, if one was entered or changed (a changed line names one): `node scripts/gates.mjs --keys <keys>`, no failure')
+    }
+  }
+  const frame = changed.filter(isFramePath)
+  if (frame.length > 0) named.push(`a bench, if the change claims a cheaper per-frame path (${frame.slice(0, 3).join(', ')}${frame.length > 3 ? ', ...' : ''}): \`node scripts/bench.mjs passes\` or \`advance\`, its numbers in docs/frame_cost.md`)
+  if (changed.some(file => file.startsWith('src/lib/'))) named.push('stills of what it draws, if it changes a picture (the space-scene skill)')
+  return { changed, run, named }
+}
+
+function printOwed ({ changed, run, named }, against) {
+  console.log(`The change against ${against}: ${changed.length} file${changed.length === 1 ? '' : 's'}`)
+  for (const file of changed) console.log(`  ${file}`)
+  if (changed.length === 0) return
+  console.log('Run by land.mjs, each once:')
+  const width = Math.max(...[...run.keys()].map(check => check.length))
+  for (const [check, why] of run) console.log(`  ${check.padEnd(width)}  ${why}`)
+  if (named.length > 0) {
+    console.log('Owed and not run by land.mjs, which cannot judge them: yours, before you ask')
+    for (const line of named) console.log(`  ${line}`)
+  }
+}
+
+// --- The checks ---
+
+const lastLine = (output, test) => output.split('\n').map(line => line.trim()).filter(line => line !== '' && test(line)).at(-1)
+const verdict = output => lastLine(output, line => line.startsWith('VERDICT'))?.replace(/^VERDICT\s*/, '') ?? 'no VERDICT'
+
+// What a failed check's output is printed as: the laws' broken ones with their numbers and the run's end, any
+// other's last lines, its whole output kept in its file
+const TAIL = 400
+function failure ({ name, output }) {
+  const lines = output.split('\n')
+  if (name === 'pnpm test') {
+    const kept = []
+    let broken = false
+    for (const line of lines) {
+      if (/^(ok|BROKEN|waits for|holds now)\s/.test(line)) broken = line.startsWith('BROKEN')
+      else if (line === '') broken = false
+      if (broken) kept.push(line)
+    }
+    const end = lines.findLastIndex(line => /\blaws? holds?\b/.test(line))
+    return [...kept, '', ...(end >= 0 ? lines.slice(end) : lines.slice(-TAIL))].join('\n')
+  }
+  return lines.length > TAIL ? [`(its last ${TAIL} lines)`, ...lines.slice(-TAIL)].join('\n') : output
+}
+
+// How many processors the machine has free, by their idle time over a second
+async function freeProcessors () {
+  const take = () => os.cpus().map(cpu => cpu.times)
+  const first = take()
+  await sleep(1000)
+  return take().reduce((free, times, at) => {
+    const spent = key => times[key] - first[at][key]
+    const total = spent('user') + spent('nice') + spent('sys') + spent('idle') + spent('irq')
+    return free + (total > 0 ? spent('idle') / total : 0)
+  }, 0)
+}
+
+const node = (...words) => [process.execPath, ...words]
+// The checks this script runs: what each runs, and the line of its output the commit's message carries
+const CHECKS = {
+  'pnpm lint': { argv: () => node('scripts/low.mjs', 'pnpm', 'lint'), says: () => 'clean' },
+  audit: {
+    argv: () => node('.claude/skills/space-scene/scripts/audit.mjs'),
+    says: output => `no problem: ${(output.trim().split('\n')[0] ?? '').split(': ').slice(1).join(': ').split('. ')[0]}`
+  },
+  'pnpm build': { argv: () => node('scripts/low.mjs', 'pnpm', 'build'), says: () => 'clean' },
+  'pnpm test': {
+    argv: async () => {
+      const free = Math.max(1, Math.floor(await freeProcessors()))
+      return node('scripts/laws.mjs', '--jobs', String(free))
+    },
+    says: output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended'
+  },
+  'lab.mjs shaders': { argv: () => node('scripts/lab.mjs', 'shaders'), says: verdict },
+  'lab.mjs mirrors': { argv: () => node('scripts/lab.mjs', 'mirrors'), says: verdict },
+  'lab.mjs disc': { argv: () => node('scripts/lab.mjs', 'disc'), says: verdict }
+}
+// The two lanes, each stages of checks run together: the processor's and the card's, side by side
+const LANES = {
+  processor: [['pnpm lint', 'audit'], ['pnpm build'], ['pnpm test']],
+  card: [['lab.mjs shaders'], ['lab.mjs mirrors'], ['lab.mjs disc']]
+}
+
+function testChecks () {
+  const file = process.env.SPACE_LAND_CHECKS
+  return file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
+}
+
+// Runs one check in the checkout; its output kept in `folder` and printed if it fails. `children` hears of the
+// process started, so the queue's ticket names it
+function runCheck ({ name, argv, says }, folder, children) {
+  return new Promise(resolve => {
+    const began = Date.now()
+    const out = path.join(folder, `${name.replaceAll(/[^\w]+/g, '_')}.txt`)
+    const sink = fs.createWriteStream(out)
+    let output = ''
+    const child = spawn(argv[0], argv.slice(1), { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true })
+    children.add(child.pid)
+    const take = chunk => {
+      output += chunk
+      sink.write(chunk)
+    }
+    child.stdout.on('data', take)
+    child.stderr.on('data', take)
+    const stopped = () => stopTree(child.pid)
+    STOPS.add(stopped)
+    child.on('error', error => take(`\n${error.stack}`))
+    child.on('close', code => {
+      STOPS.delete(stopped)
+      children.delete(child.pid)
+      sink.end()
+      const text = output.replaceAll('\r\n', '\n')
+      const ok = code === 0
+      resolve({ name, ok, seconds: (Date.now() - began) / 1000, output: text, file: out, says: ok ? says(text) : `exit ${code}` })
+    })
+  })
+}
+
+// Runs the owed checks of both lanes; ends at the first that fails or when `halt` says why to stop
+async function runChecks (owes, folder, ticket, halt) {
+  const given = testChecks()
+  const lanes = given
+    ? { processor: given.processor ?? [], card: given.card ?? [] }
+    : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
+  const children = new Set()
+  const results = []
+  let failed = null
+  let halted = null
+  const ended = () => failed || halted
+  const watch = setInterval(() => {
+    const why = halt()
+    if (why && !ended()) {
+      halted = why
+      for (const stopped of STOPS) stopped()
+    }
+  }, MASTER_MS)
+  const lane = async stages => {
+    for (const stage of stages) {
+      if (ended()) return
+      const started = await Promise.all(stage.map(async check => {
+        const argv = typeof check.argv === 'function' ? await check.argv() : check.argv
+        if (ended()) return null
+        const says = check.says ?? (() => 'clean')
+        const running = runCheck({ name: check.name, argv, says }, folder, children)
+        ticket.update({ children: [...children] })
+        const result = await running
+        ticket.update({ children: [...children] })
+        if (!ended()) console.log(`${result.ok ? 'passed' : 'FAILED'}  ${result.name}  ${result.seconds.toFixed(0)} s: ${result.says}`)
+        results.push(result)
+        if (!result.ok && !ended()) {
+          failed = result
+          for (const stopped of STOPS) stopped()
+        }
+        return result
+      }))
+      deleteStrays(root)
+      if (started.includes(null)) return
+    }
+  }
+  try {
+    await Promise.all(Object.values(lanes).map(lane))
+  } finally {
+    clearInterval(watch)
+  }
+  // In the lanes' order, whatever order they ended in
+  const order = [...lanes.processor.flat(), ...lanes.card.flat()].map(check => check.name)
+  results.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+  return { results, failed, halted }
+}
+
+// The commit's message with a paragraph of what each check printed, an older one taken away, before the trailers
+const CHECKED = 'Checks run by land.mjs'
+function messageWith (message, results, onto) {
+  const paragraphs = message.replaceAll('\r\n', '\n').trim().split(/\n{2,}/).filter(paragraph => !paragraph.startsWith(CHECKED))
+  const trailers = paragraphs.length > 1 && paragraphs.at(-1).split('\n').every(line => /^[A-Za-z-]+: \S/.test(line)) ? paragraphs.pop() : null
+  const lines = results.map(result => `- ${result.name}: ${result.says} (${result.seconds.toFixed(0)} s)`)
+  paragraphs.push(`${CHECKED} on ${short(onto)}, each once:\n${lines.join('\n')}`)
+  if (trailers) paragraphs.push(trailers)
+  return `${paragraphs.join('\n\n')}\n`
+}
+
+// --- A landing ---
+
+function refuse (record, why, detail = '') {
+  console.log(`\nREFUSED: ${why}${detail ? `\n${detail}` : ''}`)
+  logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'refused', why })
+  process.exitCode = 1
+}
+
+async function land ({ drop }) {
+  const main = mainCheckout()
+  if (path.resolve(root) === main) throw new Error('land.mjs lands a worktree\'s branch: run it from the task\'s worktree, not the main checkout')
+  const branch = git(['branch', '--show-current'])
+  if (!branch) throw new Error('the worktree stands on no branch')
+  const dirty = git(['status', '--porcelain', '--untracked-files=no'])
+  if (dirty) throw new Error(`commit the work first; uncommitted:\n${dirty}`)
+  if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
+  deleteStrays(root)
+
+  const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
+  const ticket = takeTicket(record)
+  console.log(`land.mjs, process ${process.pid} (stop it with its tree: taskkill /T /F /PID ${process.pid}); the log: ${path.join(LOGS, LANDINGS)}`)
+  const stopped = signal => {
+    for (const stop of STOPS) stop()
+    refuse(record, `stopped by ${signal}`)
+    ticket.drop()
+    process.exit(130)
+  }
+  process.on('SIGINT', stopped)
+  process.on('SIGTERM', stopped)
+  try {
+    await waitForTurn(ticket)
+    record.taken = at(Date.now())
+    ticket.update({ taken: record.taken })
+    console.log(`the landing is ${branch}'s, after ${seconds(Date.parse(record.taken) - Date.parse(record.asked))} s in the queue`)
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), `space-land-${branch.replaceAll(/[^\w-]+/g, '_')}-`))
+    console.log(`each check's output: ${folder}`)
+    const checks = {}
+    for (let round = 1; ; round++) {
+      const onto = git(['rev-parse', 'master'])
+      const before = git(['rev-parse', 'HEAD'])
+      if (tryGit(['merge-base', '--is-ancestor', onto, 'HEAD']).status !== 0) {
+        const rebased = tryGit(['rebase', onto])
+        if (rebased.status !== 0) {
+          const files = git(['diff', '--name-only', '--diff-filter=U'])
+          tryGit(['rebase', '--abort'])
+          return refuse(record, `the rebase on master (${short(onto)}) stopped on a conflict`, `in:\n${files}\nRebase and resolve them, then ask again.`)
+        }
+        console.log(`rebased on master ${short(onto)}`)
+      }
+      if (git(['rev-parse', 'HEAD']) === onto) return refuse(record, 'the branch holds nothing master does not, once rebased')
+      if (tryGit(['diff', '--quiet', before, 'HEAD', '--', 'pnpm-lock.yaml']).status !== 0) {
+        execFileSync('pnpm install --offline --frozen-lockfile', { cwd: root, stdio: 'inherit', shell: true })
+      }
+      console.log(git(['diff', '--stat', onto, 'HEAD']))
+      const owes = await owed(onto, 'HEAD')
+      printOwed(owes, `master ${short(onto)}`)
+      record.base = onto
+      const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
+      const { results, failed, halted } = await runChecks(owes.run, folder, ticket, halt)
+      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), ok: result.ok, round }
+      record.checks = checks
+      record.rounds = round
+      if (failed) {
+        console.log(`\n${failed.name} failed; its output (${failed.file}):\n${failure(failed)}`)
+        return refuse(record, `${failed.name} failed`)
+      }
+      const moved = halted ?? halt()
+      if (moved) {
+        console.log(`\n${moved} (now ${short(git(['rev-parse', 'master']))})`)
+        if (round === ROUNDS) return refuse(record, `${moved}, ${ROUNDS} rounds running`)
+        console.log(`round ${round + 1}: rebasing on it and checking again`)
+        continue
+      }
+      if (!ticket.stands()) return refuse(record, 'the landing\'s ticket was taken away by a waiter that judged it dead')
+
+      // Every check passed: the message carries them, and master moves on
+      const messageFile = path.join(folder, 'message.txt')
+      fs.writeFileSync(messageFile, messageWith(git(['log', '-1', '--format=%B']), results, onto))
+      git(['commit', '--amend', '--quiet', '-F', messageFile])
+      const head = git(['rev-parse', 'HEAD'])
+      const files = git(['diff', '--name-only', onto, head]).split('\n').filter(Boolean)
+      const mainBranch = tryGit(['symbolic-ref', '--short', 'HEAD'], main).stdout.trim()
+      if (mainBranch !== 'master') return refuse(record, `the main checkout (${main}) stands on ${mainBranch || 'no branch'}, not master`)
+      // Porcelain's lines begin with a space where the index is clean, so its output is not trimmed
+      const held = tryGit(['status', '--porcelain'], main).stdout.split('\n').filter(Boolean).map(line => line.slice(3).replace(/^"|"$/g, '').split(' -> ').pop())
+      const touched = files.filter(file => held.includes(file))
+      if (touched.length > 0) return refuse(record, 'the main checkout holds uncommitted changes to files this landing changes', touched.join('\n'))
+      const merged = tryGit(['merge', '--ff-only', head], main)
+      if (merged.status !== 0) {
+        if (git(['rev-parse', 'master']) !== onto && round < ROUNDS) {
+          console.log(`master moved by hand just before the fast-forward; round ${round + 1}`)
+          continue
+        }
+        return refuse(record, 'the fast-forward of the main checkout was refused', `${merged.stdout}${merged.stderr}`)
+      }
+      record.landed = head
+      console.log(`\nLANDED ${short(head)} on master (${main})`)
+      break
+    }
+
+    // The main checkout's build, inside the landing, so the next waits for it
+    const began = Date.now()
+    if (tryGit(['diff', '--quiet', record.base, record.landed, '--', 'pnpm-lock.yaml'], main).status !== 0) {
+      execFileSync('pnpm install --offline --frozen-lockfile', { cwd: main, stdio: 'inherit', shell: true })
+    }
+    const given = testChecks()
+    const argv = given?.main ?? node(path.join(main, 'scripts', 'low.mjs'), 'pnpm', 'build')
+    const built = spawnSync(argv[0], argv.slice(1), { cwd: main, encoding: 'utf8', windowsHide: true })
+    deleteStrays(main)
+    record.mainBuild = { seconds: seconds(Date.now() - began), ok: built.status === 0 }
+    if (built.status !== 0) {
+      console.log(`\nthe main checkout's build FAILED after the landing:\n${built.stdout}${built.stderr}`)
+      process.exitCode = 1
+    } else console.log(`the main checkout built in ${record.mainBuild.seconds} s`)
+    logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'landed' })
+  } finally {
+    ticket.drop()
+  }
+  if (drop && record.landed) dropTree(main, branch)
+}
+
+function dropTree (main, branch) {
+  process.chdir(main)
+  const dropped = spawnSync(process.execPath, [path.join(main, 'scripts', 'worktree.mjs'), 'drop', root], { cwd: main, encoding: 'utf8' })
+  process.stdout.write(`${dropped.stdout}${dropped.stderr}`)
+  if (dropped.status === 0) return
+  // Windows removes no folder a live process stands in, as the agent's own shell stands in its worktree
+  const deleted = tryGit(['branch', '-d', branch], main)
+  console.log(deleted.status === 0
+    ? `deleted branch ${branch}; the folder ${root} stays until the process standing in it leaves (worktree.mjs)`
+    : `the worktree was not dropped: drop it from the main checkout with node scripts/worktree.mjs drop ${root}`)
+}
+
+// --- The words that read ---
+
+function who () {
+  const tickets = standing()
+  if (tickets.length === 0) return console.log('No landing is asked for.')
+  tickets.forEach((ticket, place) => {
+    const state = place === 0 ? `LANDING since ${ticket.taken ?? '(taking it)'}` : `waits, ${place} ahead`
+    console.log(`${state}: ${ticket.branch} (process ${ticket.pid}, ${ticket.checkout}), asked ${ticket.asked}`)
+  })
+}
+
+function log (hours) {
+  const records = readLog(LANDINGS, Date.now() - hours * 3600 * 1000)
+  console.log(`${records.length} landings over the last ${hours} h (${path.join(LOGS, LANDINGS)})`)
+  const minutes = (from, to) => (from && to ? `${((Date.parse(to) - Date.parse(from)) / 60000).toFixed(1)} min` : '-')
+  for (const record of records) {
+    const checks = Object.entries(record.checks ?? {}).map(([name, check]) => `${name} ${check.seconds} s${check.ok ? '' : ' FAILED'}`).join(', ')
+    console.log(`${record.ended}  ${record.outcome.padEnd(7)} ${record.branch}: waited ${minutes(record.asked, record.taken)}, held ${minutes(record.taken, record.ended)}` +
+      `${record.why ? `; ${record.why}` : ''}${checks ? `; ${checks}` : ''}`)
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const [word, ...rest] = process.argv.slice(2)
+  try {
+    if (word === undefined || word === '--drop') await land({ drop: word === '--drop' })
+    else if (word === 'owes') {
+      const from = git(['merge-base', 'master', 'HEAD'])
+      printOwed(await owed(from, null), `master's merge base ${short(from)}, the uncommitted files with it`)
+    } else if (word === 'who') who()
+    else if (word === 'log' && (rest.length === 0 || (rest[0] === '--hours' && Number(rest[1]) > 0))) log(rest.length ? Number(rest[1]) : 24)
+    else {
+      console.error('node scripts/land.mjs [--drop] | owes | who | log [--hours 24]')
+      process.exitCode = 2
+    }
+  } catch (error) {
+    console.error(error.message ?? error)
+    process.exitCode = 2
+  }
+}

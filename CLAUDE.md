@@ -13,9 +13,12 @@ them.
      from it (the `space` MCP server serves the `dist/` of the checkout the session started in). Commit work
      in progress before an experiment and undo it by its own edit, never `git checkout <file>`. Rebase as
      soon as master lands on your files (`git log <base>..master -- <files>`), while a conflict is a few hunks.
-  3. Once its checks pass: rebase on master, `git -C <main checkout> merge --ff-only <branch>`, `pnpm build`
-     in the main checkout. Fold commits onto `git merge-base HEAD master`, never onto `master` (it moves
-     between two commands); before the merge `git diff --stat master HEAD` lists the task's files alone.
+  3. Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
+     onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master HEAD` listing the
+     task's files alone. It waits for the machine's one landing, rebases, runs the checks the diff owes,
+     writes their lines into the commit message and fast-forwards master; a conflict or a failed check comes
+     back with its files or its output, to fix and ask again. `land.mjs owes` names the checks it runs and
+     those it cannot judge, which are yours before you ask.
   4. Remove it with `node scripts/worktree.mjs drop <worktree>` from the main checkout: it stops the dev
      server and never walks a `node_modules` junction, which would empty the folder it points at.
 - **The friction log**: before a film or a change to the scene, read the file of its kind that
@@ -66,8 +69,8 @@ Each check owed is run once on the finished change, and what it prints goes into
 | A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in `docs/frame_cost.md` |
 | Only `films/` or docs | build and lint |
 
-- **After a rebase on a master that moved**, run build, lint, shaders, and the audit and `pnpm test` where
-  owed, again, then fast-forward at once.
+- **Build, lint, shaders, the audit, `pnpm test`, `lab.mjs mirrors` and `disc` run once, at the landing**
+  (`land.mjs`), never again by hand after a rebase; while working, run a law by its words or one lab command.
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as `waiting`
   for the package of `docs/physics_plan.md` that repairs it, never a threshold or a mirror's tolerance moved
   to pass.
