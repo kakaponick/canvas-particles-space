@@ -2937,10 +2937,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // is drawn while a grain on the frame may still be seen lit: while the light the nearest grain got is
     // above what 8 bits show, and the front's seen run is short of the farthest grain's, at the frame's
     // corner, twice its distance (its two legs less the camera's) and what the holes' bend may add, plus what
-    // the echo holds after the front has passed
+    // the echo holds after the front has passed; or while the matter's flare on the nearest grain shows and its
+    // band may still stand on a grain of the frame. Once none may, the dust gives the frame no echo and no
+    // flare, which the flat front would draw in the blast's plane, seen at once
     composite.echo = 0
     composite.echoPair = 0
     composite.echoMoving = 0
+    let dustDark = false
     // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
     // blast's light; one that merges while the light runs keeps its clock (F27)
     const echoPair = companionRadius > 0 && companionHere && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
@@ -3050,9 +3053,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.echoShock = state.dustShock
       composite.echoShockReach = explosionReach * frontScale
       const nearest = Math.abs(composite.echoDepth) * composite.echoUnit
+      const struckNear = composite.echoShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
       const lights = composite.echoFront * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
-        composite.echoGlow * Math.exp(-nearest * composite.echoGlowFade) >= FADED ||
-        composite.echoShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
+        composite.echoGlow * Math.exp(-nearest * composite.echoGlowFade) >= FADED || struckNear
       const blastX = echoPair ? centreX : holeX
       const blastY = echoPair ? centreY : holeY
       const sx = Math.max(blastX, viewportWidth - blastX)
@@ -3064,10 +3067,25 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // sphere's turn
       const bend = around * (2 * Math.log(1 + far * reach) + 10)
       const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
-      if (lights && composite.lightRadius <= (2 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) composite.echo = 1
+      // The matter front lights a grain r from the blast once it has run r, and is seen there while its radius
+      // is r + (Matter Speed)(tau - r): for a grain within the flare's reach and the frame corner's, (1 - s) r +
+      // s tau of that corner's at most. Its flare stands from Flare Place of the front's widths outside its
+      // middle to as many inside it as Flare Sharpness keeps above what 8 bits show, every width at Sharpness 0
+      let struck = false
+      if (struckNear) {
+        const s = state.matterSpeed
+        const seen = (1 - s) * Math.min(reach * composite.echoUnit, composite.echoShockReach) + s * (2 * reach + bend) * composite.echoUnit
+        const band = state.dustShockSharpness > 0
+          ? state.waveWidth * shortSide * (Math.sqrt(Math.log(state.dustShock / FADED) / state.dustShockSharpness) - state.dustShockOffset)
+          : Infinity
+        struck = blast.matterFront * composite.echoShockReach <= seen + band
+      }
+      if ((lights && composite.lightRadius <= (2 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
+      else dustDark = true
     }
     composite.echoFloor = state.echoFloor
-    composite.dustShock = blast.dustShock
+    if (dustDark) composite.echoPower = 0
+    composite.dustShock = dustDark ? 0 : blast.dustShock
     composite.dustBlow = state.dustBlow
     composite.dustDrift = reducedMotion ? 0 : state.dustDrift
     composite.dustBlowTime = state.dustBlowTime
