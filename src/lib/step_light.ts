@@ -141,6 +141,51 @@ ${MOTION_LIGHT_GLSL}
     return motion + outward * (inversesqrt(max(1.0 - frame.y * frame.y, 0.000001)) * (along - frame.y * gamma) - along);
   }
 
+  // The motion of a body of a pair whose holes move and spin neither (F47), in light's speed in the camera's frame,
+  // as the observers at rest beside the holes count it, from its 4-velocity (c T, u) in the pair's coordinates
+  // ("u", "time" T) and its place from each hole in that hole's own frame ("fromFirst", "fromSecond"; ownPlace),
+  // the holes' boosts ("boostFirst", "boostSecond"; ownBoostOf), shadows and lifts. Near a moving hole alone the
+  // metric is its own boosted (E36), so the observer at rest beside it is at rest in its frame, where the body
+  // moves at u' (ownSpeedOf): that observer counts u' so (heldStill), and its own motion with the hole carries that
+  // into the camera's frame, a boost (labSpeedOf), so a body at rest in the frame is seen moving as the hole does.
+  // The other hole's observer counts what that carries along its own radius beside its motion (heldStill), as
+  // round a still pair. The coordinates' u, less the hole's velocity as heldStill counts it, kept gamma beta c
+  // (dt' / dtau - 1) along the hole's motion: a body falling from rest 4 r_s from a hole of the default pair
+  // (0.110 c) was seen 2.0 c faster at its floor and 0.08 c at 2 r_s. "otherwise" where no well counts in a float.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 13.12.2026, F47 of docs/physics_plan.md. What it leaves out: the shift a moving pair's
+  // field gives light on its way out, its metric changing under the ray as the holes move, which no observer at
+  // rest beside a body holds where neither hole's well is the whole of it; the step takes each hole's frame by the
+  // fourth power of its well's depth there, 1 / (1 - r_s / r) - 1, against the other's: the nearer hole's frame
+  // alone near it, the two frames' mean where both wells are as deep, a body's motion going smoothly from one to
+  // the other. Where it stops holding: between the holes, where the farther well is a share of the nearer's;
+  // there the two frames part by some 2 beta (T - 1), 0.06 c in the middle of the default pair for a body at rest
+  // in the coordinates, and the mean is off by up to half of it; near a hole by the other's well times beta, 0.01 c
+  // round the default pair [inferred: from the frames' boosts alone, not measured]. What nature's law would cost:
+  // the light's frequency followed along its ray through the pair's metric as the holes move, a ray solved for
+  // every particle a frame, Ray Image's solve (imageShift) with the metric's time in it, where a pair with Ray
+  // Image off is to take no more time than before
+  vec3 pairSeen (vec3 u, float time, vec3 fromFirst, vec3 fromSecond, vec4 boostFirst, vec4 boostSecond, vec2 shadows, vec2 lifts, float light,
+    vec3 otherwise) {
+    vec3 froms[2] = vec3[2](fromFirst, fromSecond);
+    vec4 boosts[2] = vec4[2](boostFirst, boostSecond);
+    vec3 seen = vec3(0.0);
+    float weights = 0.0;
+    for (int k = 0; k < 2; k++) {
+      int o = 1 - k;
+      float well = max(wellOf(length(froms[k]), shadows[k], lifts[k]), LEAST_CLIMB);
+      vec3 near = heldStill(ownSpeedOf(u, time, boosts[k], light) / light, froms[k], well, vec3(0.0));
+      near = labSpeedOf(near, sqrt(1.0 + dot(near, near)), boosts[k], 1.0);
+      near = heldStill(near, froms[o], wellOf(length(froms[o]), shadows[o], lifts[o]), boosts[o].xyz);
+      float deep = 1.0 / well - 1.0;
+      deep *= deep;
+      deep *= deep;
+      seen += near * deep;
+      weights += deep;
+    }
+    return weights > 0.0 ? seen / weights : otherwise;
+  }
+
   // What the camera's own climb out of the holes' wells does to all it sees: it stands at rest where its clock
   // runs slower than a far one's, so every light reaches it s_cameraClimb doublings bluer, whichever way it
   // comes (worked out once a frame on the main thread, restWell and climbSeen of shift_light.ts, to the power

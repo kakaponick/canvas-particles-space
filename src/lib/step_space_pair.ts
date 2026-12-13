@@ -262,16 +262,42 @@ ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = stre
     }
 `
 
-// Where the frame ends: the place in a moving hole's frame is the place in the coordinates again (ownAt keeps the
-// frame's, for its light), and the hole's speed is read for its light
-export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66) is its place in the coordinates again where the frame ends, and the
-    // hole's speed is read for its light
+// Where the frame ends: the place in a hole's frame is the place in the coordinates again (ownAt keeps the frame's,
+// and ownSpeed the hole's, for the light of a body inside a spinning hole's floor: E66), and what it kept beside
+// space's own is its own speed u again. Where no hole spins its light reads its motion in the moving holes' own
+// frames (F47, pairSeen in SPACE_LIGHT_GLSL of step_space_light.ts), from its 4-velocity (c T, u) in the
+// coordinates ("lit", litSpeed u and litTime T): inside a floor from its speed u' there and the hole's own clock
+// dt' / dtau (labSpeedOf, and T = gamma (dt' / dtau + beta . u' / c)), and outside one on the pair's metric from the
+// pair's own T there (pairOwnTime), which u keeps along a moving hole's motion as gamma beta c (dt' / dtau - 1), no
+// motion of the body
+export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66) is its place in the coordinates again where the frame ends, the hole's
+    // speed read for its light, and where no hole spins its 4-velocity (c T, u) there (F47)
     vec3 ownAt = at;
     vec3 ownSpeed = vec3(0.0);
+    bool lit = false;
+    float litTime = 0.0;
+    vec3 litSpeed = kept;
     if (ownHole >= 0) {
       Pair ended = pairAt(turn, left);
+      if (spins[0] + spins[1] == 0.0) {
+        vec4 boost = ownBoostOf(ended, ownHole, light);
+        float own = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
+        litSpeed = labSpeedOf(kept, own, boost, light);
+        litTime = boost.w * (own + dot(boost.xyz, kept) / light);
+        lit = true;
+      }
       at = pairLab(at, ended, ownHole, light);
       ownSpeed = ownHole == 0 ? ended.firstSpeed : ended.secondSpeed;
+    }
+    // What it kept beside space's own is its own speed again where the frame ends
+    if (beside) {
+      float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
+      kept -= carry * time;
+      if (spins[0] + spins[1] == 0.0) {
+        lit = true;
+        litTime = time;
+        litSpeed = kept;
+      }
     }
 `
 

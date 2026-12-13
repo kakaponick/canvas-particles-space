@@ -761,6 +761,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The speed of the record last stepped against space's own observer, gamma v / c = sqrt((N T)^2 - 1), where it
   // ended the frame counted beside space's own (whirl); -1 where it did not
   let spaceSpeed = -1
+  // The motion the light of the record last stepped reads round a pair whose holes move and spin neither (F47,
+  // stepSpace's lit and pairSeen of step_light.ts), in light's speed in the camera's frame, and whether it read it
+  const seenMotion = [0, 0, 0]
+  let seenLit = false
+  // (its 4-velocity's T in the pair's coordinates where it ended the frame counted beside space's own: whirl)
+  let seenTime = -1
   // Whether the record being stepped is a newborn's at its first step, made where the pair stood still (the step's
   // s_newbornFrom): where a moving pair whirls it its first round makes w of its momentum (pairWhirled's `fresh`, E53)
   let newborn = false
@@ -1605,6 +1611,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       keptAs[2] = kz
       const time = pairOwnTime(fieldAt, light, keptAs, 0)
       spaceSpeed = Math.sqrt(Math.max(time * time * fieldAt[PAIR_FIELD_LAPSE] - 1, 0))
+      seenTime = time
       kx -= fieldAt[PAIR_FIELD_CARRY] * time
       ky -= fieldAt[PAIR_FIELD_CARRY + 1] * time
       kz -= fieldAt[PAIR_FIELD_CARRY + 2] * time
@@ -1660,6 +1667,26 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if ((far >= horizon * horizon || dim) && far >= (records[o] - centre[0]) ** 2 + (records[o + 1] - centre[1]) ** 2 + (records[o + 2] - centre[2]) ** 2) outside = true
     }
     if (outside) return 1
+    // Its light round a pair whose holes move and spin neither reads its 4-velocity (c T, u) in the pair's
+    // coordinates in the holes' own frames (F47, SPACE_OWN_END_GLSL of step_space_pair.ts and SPACE_LIGHT_GLSL of
+    // step_space_light.ts): inside a floor from its speed in the frame and the hole's own clock, outside one from
+    // the pair's T where the frame ends
+    if (pairStirs && !spinning && (owned || (whirl && seenTime >= 0))) {
+      let time = seenTime
+      const u = [kx, ky, kz]
+      const lab = [x, y, z]
+      if (owned) {
+        const own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
+        labSpeedOf([kx, ky, kz], own, ownBoost, light, u)
+        time = ownBoost[3] * (own + (ownBoost[0] * kx + ownBoost[1] * ky + ownBoost[2] * kz) / light)
+        labPlace(ownAt, ownBoost, lab)
+        for (let c = 0; c < 3; c++) lab[c] += holes[ownHole].at[c]
+      }
+      const boosts = [0, 1].map(k => pairBoostBy(pair.speeds[k], light, [0, 0, 0, 1]))
+      const froms = [0, 1].map(k => ownPlace([lab[0] - holes[k].at[0], lab[1] - holes[k].at[1], lab[2] - holes[k].at[2]], boosts[k], [0, 0, 0]))
+      m.pair_metric.pairSeen(u, time, froms, boosts, [holes[0].shadow, holes[1].shadow], [holes[0].lift, holes[1].lift], light, u.map(c => c / light), seenMotion)
+      seenLit = true
+    }
     records[o] = x
     records[o + 1] = y
     records[o + 2] = z
@@ -2049,10 +2076,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // on are newborn at the first step, made where the pair stood still (the frame's step after a past: the step's
     // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
     // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2);
-    // `lived` of the own time each one of the flight that its step kept counted, over the step's far time. With
+    // `lived` of the own time each one of the flight that its step kept counted, over the step's far time; `seen` of
+    // the motion its light reads where it ends a step round a pair whose holes move and spin neither (F47: pairSeen of
+    // pair_metric.ts, in light's speed in the camera's frame, an array the model writes again), where it reads it. With
     // `from`, the records from that one to `count` alone: a body is stepped by its own record, number, step and seed,
     // so its steps are the same bits whichever others are run beside it
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0 } = {}) {
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0, seen = null } = {}) {
       // Steps of another length than the frame's round a pair that moves are a past the card never steps: its past
       // stands the pair still (`past`), and a frame moves it by the frame's own length (E58)
       if (pairStirs && scale !== step.frameScale) throw new Error(`the step's model ran ${scale} frames a step round a moving pair, whose frame is ${step.frameScale}: a past round a pair is run with \`past\``)
@@ -2101,6 +2130,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           rushed = false
           ran = 0
           spaceSpeed = -1
+          seenLit = false
+          seenTime = -1
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
           if (how > 0) {
             rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
@@ -2109,6 +2140,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           if (rushed && rushes) rushes(i)
           if (took) took(i, ran)
           if (space && how === 0 && spaceSpeed >= 0) space(i, spaceSpeed)
+          if (seen && how === 0 && seenLit) seen(i, seenMotion)
           if (lived && how === 0 && !sheetPlace) lived(i, livedLast / scale)
         }
       }

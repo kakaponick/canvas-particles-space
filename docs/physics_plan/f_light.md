@@ -281,24 +281,26 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
 
-### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u
+### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u: where a hole spins, and the stars
 
-Sources: E67 (13.12.2026, found while it was built): `motion` and `heldStill` in `step_space_light.ts`, the
-speed the step keeps outside a moving pair's floors (`kept`, u in the pair's coordinates, `pairOwnTime`).
+Sources: E67 (13.12.2026, found while it was built); F47's first part (13.12.2026): where no hole of a moving pair
+spins the step's light reads a body's 4-velocity (c T, u) in the holes' own frames (`pairSeen` of `step_light.ts`,
+its twin in `pair_metric.ts`, the step's model's `seen`; docs/scene/light.md, "Round a pair whose holes move and
+spin neither"), and the law written in `scripts/laws/birth.mjs` ("Outside the floor of a hole of a moving pair a
+falling body is seen shifted as its speed in the hole's own frame says"), not run under the operator's word of
+13.12.2026.
 
-- **Now.** Outside a moving hole's floor the light law takes the speed kept, u = dx/dtau in the pair's
-  coordinates, less the hole's velocity (`heldStill`), as the body's motion beside the observer at rest by the
-  hole. On a moving hole's boosted metric u holds gamma beta c (dt'/dtau - 1) along the hole's motion that is
-  no motion of the body: on the default pair (beta 0.110), for a body falling from rest 4 r_s from the second
-  hole, 2.0 c at the floor and 0.08 c at 2 r_s; inside the floor since E67 the light reads the body's speed in
-  the hole's own frame.
-- **Size.** Not measured on the picture: at 2 r_s some 37% of the brightness at Beaming 4 `[inferred: from the
-  motion alone, not through the light law]`.
-- **Law.** A body's light is shifted by its motion against the observer at rest beside it in the field it moves
-  in: round a moving hole that observer is at rest in the hole's frame, where the body's speed is u' (E67's
-  `ownSpeedOf`).
-- **Target.** The size read first on the step's model and its light law, by eighths of a frame, at the defaults
-  and Beaming 0 and 4; then the motion the light reads outside the floor taken in the nearer hole's frame (u',
-  with E67's boost) where its well holds the shift.
-- **Done when.** A law: a body falling from rest 4 r_s from either hole of the default pair is seen, outside the
-  floor, shifted as its speed in the hole's frame says, within a step of an 8-bit channel at Beaming 0 and 4.
+- **Now.** Round a moving pair one of whose holes spins the step's light still takes the coordinates' speed, w
+  handed back to u, less each hole's velocity as `kerrSeen` and `heldStill` count it (Galileo's sum), as round a
+  still hole; that u holds gamma beta c (dt'/dtau - 1) along a moving hole's motion, as the field's did. Inside
+  a spinning hole's floor (E66) it takes Kerr's w kept in the hole's frame with the hole's velocity added (Galileo's
+  sum, `ownSpeed` in `SPACE_OWN_END_GLSL`). The
+  orbiting stars round a moving pair add the main hole's motion to theirs the same way (`orbiters.ts`, the light
+  it leaves with) `[inferred: from their text, the size not read]`.
+- **Size.** Not read.
+- **Law.** A body's light is shifted by its motion against the observer beside it in the field it moves in: round
+  a moving hole that observer is at rest in, or turns with space in, the hole's own frame (E36's boosted metric).
+- **Target.** Round a spinning moving hole the motion its light reads taken in the hole's frame, `kerrSeen` there
+  and the hole's boost after it, as `pairSeen` takes a hole that does not spin; the stars' the same in their twin.
+- **Done when.** The law of F47's first part held round the default pair with Own Spin 0.9, and a star of a moving
+  pair seen as its speed in the nearer hole's frame says, within a step of an 8-bit channel at Beaming 0 and 4.

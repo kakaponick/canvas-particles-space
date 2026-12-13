@@ -46,13 +46,20 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_endFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
-    // Light from near a hole is seen dimmed by its climb out of the well, by the true distance (inside a moving
-    // hole's floor its own, in that hole's frame: E67), and round a spinning hole by its angle from the axis too, as
-    // a clock that does not turn against space keeps time there
+    // A body of a moving pair read in the holes' own frames (lit: SPACE_OWN_END_GLSL of step_space_pair.ts, F47): its
+    // place from each hole in that hole's frame
+    vec3 litFrom[2] = vec3[2](vec3(0.0), vec3(0.0));
+    if (lit) {
+      for (int k = 0; k < holes; k++) litFrom[k] = ownPlace(at - centres[k], ownBoostOf(pair, k, light));
+    }
+    // Light from near a hole is seen dimmed by its climb out of the well, by the true distance (round a moving
+    // pair its distance in that hole's own frame: E67, F47), and round a spinning hole by its angle from the axis
+    // too, as a clock that does not turn against space keeps time there
     if (hasHole && s_redshift > 0.0) {
       for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
         if (k == ownHole) from = ownAt;
+        if (lit) from = litFrom[k];
         float dist = length(from);
         if (spins[k] > 0.0) {
           float schwarzschild = shadows[k] / SHADOW_RADII;
@@ -70,15 +77,20 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
       if (ownHole >= 0) beside = kept;
+      // (round a moving pair its place and speed in that hole's own frame: F47)
+      if (lit) {
+        off = litFrom[cooler ? 1 : 0];
+        beside = ownSpeedOf(litSpeed, litTime, ownBoostOf(pair, cooler ? 1 : 0, light), light);
+      }
       float holder = cooler ? secondRadius : heavy;
       if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst, cooler ? 0.0 : s_holeLift)) {
         shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit, cooler ? s_companionHeatPeak : s_heatPeak), did.heat);
         did.hot = true;
       }
     }
-    // and shifted by its own motion, the speed it keeps (the flight's with it; inside a moving hole's floor its speed
-    // in the hole's frame with the hole's, as heldStill counts a hole's motion), as the observer at rest beside
-    // it counts it (heldStill), the one the climb above is taken by: by each hole that does not spin, along that
+    // and shifted by its own motion, the speed it keeps (the flight's with it; round a moving pair its speed in
+    // each hole's own frame, below), as the observer at rest beside it counts it (heldStill), the one the climb
+    // above is taken by: by each hole that does not spin, along that
     // hole's radius (in McVittie's comoving frame round a lone still hole, the far clock's own observer,
     // comovingSeen), and by each that spins, the observer who turns with space (kerrSeen), whose own turn
     // shifts the light by the way it leaves (framed): the turn of space that carried the body is that
@@ -109,6 +121,10 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         if (spins[k] > 0.0) motion = kerrSeen(motion, from, shadows[k] / SHADOW_RADII, axes[k], spins[k], holeMoves, frame);
         else motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
       }
+      // Round a moving pair where no hole spins, its motion in the holes' own frames, as the observers at rest beside
+      // them count it (pairSeen of step_light.ts, F47), laid over what the coordinates' u gives
+      if (lit) motion = pairSeen(litSpeed, litTime, litFrom[0], litFrom[1], ownBoostOf(pair, 0, light), ownBoostOf(pair, 1, light),
+        vec2(shadows[0], shadows[1]), vec2(lifts[0], lifts[1]), light, motion);
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));
       vec3 toEye = -normalize(seenTo);

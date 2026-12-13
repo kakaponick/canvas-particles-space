@@ -2590,6 +2590,39 @@ export function mirrorRows (m) {
           ({ x, y, z, ux, uy, uz, energy, ax, ay, az, spin, rs, light }) => kerrMotion([x, y, z], [ux, uy, uz], energy, [ax, ay, az], spin, rs, light, [0, 0, 0]))
       ]
     })(),
+    // The motion a body of a moving pair is seen at, in the holes' own frames (F47, pairSeen of step_light.ts): a
+    // pair whose holes move at 0.11 c each way and one at 0.05 and 0.3 c, a body near the first hole, at its floor,
+    // between the two and far from both, at rest in the coordinates, falling and going round, its T from the climb
+    // of a body at rest to 400 times the far camera's, as near a horizon
+    (() => {
+      const { pairSeen } = m.pair_metric
+      const light = 0.65
+      const shadow = m.units.SHADOW_RADII
+      const boostOf = ([x, y, z]) => [x, y, z, 1 / Math.sqrt(1 - (x * x + y * y + z * z))]
+      const pairs = [[[0.11, 0, 0], [-0.11, 0, 0]], [[0, 0.05, 0.01], [0.3, -0.1, 0]]]
+      const places = [[[1.1, 0.2, 0], [11, 0.2, 0]], [[1.05, 0, 0], [-8.95, 0, 0.1]], [[5, 1, 0], [-5, 1, 0]], [[40, -30, 20], [30, -30, 20]]]
+      const speeds = [[0, 0, 0], [-0.9, 0.1, 0], [0.2, 0.7, -0.3]]
+      return {
+        name: 'pairSeen',
+        law: 'the motion a body of a pair whose holes move and spin neither is seen at, as the observers at rest beside the holes count it, each in its hole\'s own frame, by the fourth power of its well\'s depth (the step\'s, and the step\'s model\'s)',
+        sides: [
+          glsl('step', 'pairSeen', {
+            run: 'vec3 s = pairSeen(vec3(ux, uy, uz), time, vec3(ax, ay, az), vec3(bx, by, bz), vec4(fx, fy, fz, fw), vec4(gx, gy, gz, gw), vec2(shadow, shadow * 0.8), vec2(0.0), light, vec3(0.5));',
+            gives: ['s.x', 's.y', 's.z']
+          }),
+          ts('pair_metric.ts', 'pairSeen', ({ ux, uy, uz, time, ax, ay, az, bx, by, bz, fx, fy, fz, fw, gx, gy, gz, gw, shadow, light }) =>
+            pairSeen([ux, uy, uz], time, [[ax, ay, az], [bx, by, bz]], [[fx, fy, fz, fw], [gx, gy, gz, gw]], [shadow, shadow * 0.8], [0, 0], light, [0.5, 0.5, 0.5], [0, 0, 0]))
+        ],
+        inputs: pairs.flatMap(([first, second]) => {
+          const [fx, fy, fz, fw] = boostOf(first)
+          const [gx, gy, gz, gw] = boostOf(second)
+          return places.flatMap(([[ax, ay, az], [bx, by, bz]]) => speeds.flatMap(([x, y, z]) => [1.2, 20, 400].map(time =>
+            ({ ux: x * light, uy: y * light, uz: z * light, time, ax, ay, az, bx, by, bz, fx, fy, fz, fw, gx, gy, gz, gw, shadow, light }))))
+        }),
+        // Motions of up to some 400 times light's speed, near a horizon: a float's millionths of them
+        tolerance: 0.0001
+      }
+    })(),
     {
       name: 'debrisOffset',
       law: 'where a piece of a torn star stands in it, drawn by its mass from the star\'s table of mass (Lane and Emden\'s polytrope) and evenly over the sphere',

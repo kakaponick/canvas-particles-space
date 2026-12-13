@@ -3221,6 +3221,101 @@ export default function birth ({ law, waiting }, m) {
     t.below('the most frames one stayed within a floor on end', longest, 61)
   })
 
+  // Outside PAIR_FLOOR of a horizon of a moving pair a body's light reads its motion in the hole's own frame (F47,
+  // pairSeen of step_light.ts and pair_metric.ts): the observer at rest beside the hole is at rest there, where a
+  // radial fall from rest 4 r_s out moves at gamma v = E v / sqrt(1 - r_s / r), v = sqrt(1 - (1 - r_s / r) / E^2)
+  // by that observer's clock, E^2 = 1 - 1 / 4, boosted with the hole into the camera's frame; the other hole's
+  // observer counts it along its own radius as the step does. The coordinates' u less the hole's velocity read
+  // gamma beta c (dt' / dtau - 1) more along the hole's motion: 2.0 c at the floor, 0.08 c at 2 r_s. Lit at half of
+  // white at the brightest the fall is seen, at a gamma of 2.2; at Beaming 0 the shift turns its colour alone, by
+  // its doublings, a channel a level for each 255th of one
+  law('Outside the floor of a hole of a moving pair a falling body is seen shifted as its speed in the hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: on the step\'s model round the default pair at Orbit Speed 1, a body let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, read each eighth of a frame from there to the floor along the straight line to the camera', t => {
+    const floor = m.units.PAIR_FLOOR
+    const { SCREEN_GAMMA, heldStill } = m.shift_light
+    const { pairBoostBy, ownPlace, labPlace, labSpeedOf } = m.pair_metric
+    const levels = kept => 255 * Math.min(kept, 1) ** (1 / SCREEN_GAMMA)
+    // motionShift of step_light.ts: the doublings of a motion (u in light's speed) toward the eye
+    const shiftOf = (motion, toEye) => {
+      const uu = motion[0] * motion[0] + motion[1] * motion[1] + motion[2] * motion[2]
+      const gamma = Math.sqrt(1 + uu)
+      const along = motion[0] * toEye[0] + motion[1] * toEye[1] + motion[2] * toEye[2]
+      if (along <= 0) return -Math.log2(gamma - along)
+      return Math.log2((gamma + along) / (1 + Math.max(uu - along * along, 0)))
+    }
+    for (const k of [0, 1]) {
+      const { scene, input } = sceneOf(m, { companionSize: 1, numParticles: 100 })
+      scene.advance(0, input, false)
+      for (let f = 0; f < 16; f++) scene.advance(1 / 480, input)
+      // Each hole's place, velocity and size where the frame ends
+      const holeOf = (step, h) => {
+        const unit = step.holeDepth / step.focal
+        const light = fieldLight(step) * unit
+        const hole = holesOf(step)[h]
+        return {
+          light, at: hole.at, rs: 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light),
+          speed: h === 0 ? [step.holeVelX, step.holeVelY, step.holeVelZ] : [step.companionVelX, step.companionVelY, step.companionVelZ]
+        }
+      }
+      const first = holeOf(scene.frame.step, k)
+      const boost = pairBoostBy(first.speed, first.light, [0, 0, 0, 1])
+      const apart = [0, 1, 2].map(c => first.at[c] - holeOf(scene.frame.step, 1 - k).at[c])
+      const out = ownPlace(apart, boost, [0, 0, 0])
+      const n = out.map(c => c / Math.hypot(...out))
+      const start = labPlace(n.map(c => 4 * first.rs * c), boost, [0, 0, 0])
+      // At rest in the hole's frame: u = gamma beta c dt' / dtau, dt' / dtau = 1 / sqrt(1 - 1 / 4) at 4 r_s
+      const record = new Float64Array(RECORD)
+      record.set([0, 1, 2].map(c => first.at[c] + start[c]).concat([1], first.speed.map(v => v * boost[3] / Math.sqrt(0.75)), [1]))
+      const energySq = 1 - 1 / 4
+      const read = []
+      let gone = false
+      for (let f = 0; f < 8 * 120 && !gone; f++) {
+        scene.advance(1 / 480, input)
+        const step = scene.frame.step
+        let motion = null
+        stepModel(m, step, { spawnRadius: scene.frame.spawnRadius, speedVariance: scene.frame.speedVariance }).run(record, 1, 1, step.frameScale, f, {
+          born: () => { gone = true },
+          seen: (i, seen) => { motion = [...seen] }
+        })
+        if (gone) break
+        const now = holeOf(step, k)
+        const other = holeOf(step, 1 - k)
+        const nowBoost = pairBoostBy(now.speed, now.light, [0, 0, 0, 1])
+        const otherBoost = pairBoostBy(other.speed, other.light, [0, 0, 0, 1])
+        const there = ownPlace([0, 1, 2].map(c => record[c] - now.at[c]), nowBoost, [0, 0, 0])
+        const r = Math.hypot(...there) / now.rs
+        if (r < floor) break
+        if (!motion) continue
+        // The fall's speed in the hole's frame by the observer at rest there, inward, boosted into the camera's
+        // frame, and counted by the other hole's observer along its radius
+        const well = 1 - 1 / r
+        const gammaV = Math.sqrt(Math.max(energySq - well, 0) / well)
+        const inward = there.map(c => -c / (r * now.rs))
+        const law = labSpeedOf(inward.map(c => c * gammaV), Math.sqrt(energySq / well), nowBoost, 1, [0, 0, 0])
+        const fromOther = ownPlace([0, 1, 2].map(c => record[c] - other.at[c]), otherBoost, [0, 0, 0])
+        heldStill(law, fromOther[0], fromOther[1], fromOther[2], 1 - other.rs / Math.hypot(...fromOther), otherBoost[0], otherBoost[1], otherBoost[2])
+        const away = Math.hypot(record[0], record[1], record[2])
+        const toEye = [0, 1, 2].map(c => -record[c] / away)
+        read.push({ r, got: shiftOf(motion, toEye), law: shiftOf(law, toEye) })
+      }
+      const name = k === 0 ? 'main' : 'second'
+      t.above(`the hole ${name}: the eighths of a frame read outside its floor`, read.length, 8)
+      const lit = 0.5 / Math.max(...read.map(({ law }) => 2 ** (4 * law)))
+      let worst = read[0]
+      let worstLevels = 0
+      let worstTurn = 0
+      for (const one of read) {
+        const off = Math.abs(levels(lit * 2 ** (4 * one.got)) - levels(lit * 2 ** (4 * one.law)))
+        if (off > worstLevels) {
+          worstLevels = off
+          worst = one
+        }
+        worstTurn = Math.max(worstTurn, 255 * Math.abs(one.got - one.law))
+      }
+      t.below(`the hole ${name}, at Beaming 4: the levels its light stands off at most, at ${worst.r.toFixed(2)} r_s`, worstLevels, 1)
+      t.below(`the hole ${name}, at Beaming 0: the levels its colour's turn stands off at most`, worstTurn, 1)
+    }
+  })
+
   law('Round a circular pair at Pull Falloff 2 and Relativity 1 the step keeps E - Omega J, its field turning rigidly with the pair (the helical symmetry), where nature keeps no energy: on the step\'s model, over 40 of the page\'s longest frames of a close pair\'s first particles, it moves as the square of the pieces, 8 times less and more at pieces 4 times finer, while E itself moves more than ten times as far', t => {
     const settings = { ...METRIC_PAIRS[0], numParticles: 1500 }
     const moved = []

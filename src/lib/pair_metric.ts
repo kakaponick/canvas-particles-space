@@ -14,6 +14,9 @@
 // The main thread steps the stars by it every frame, so what it works with allocates nothing: a pair is one
 // row of numbers (PAIR_ROW), a body another, and what a point of the field is lives in this module's arrays.
 
+import { heldStill } from './shift_light'
+import { SHADOW_RADII, LEAST_CLIMB, holeWell } from './units'
+
 export type Vec3 = [number, number, number]
 
 export interface PairHoles {
@@ -1463,5 +1466,51 @@ export function kerrMotion (at: ArrayLike<number>, w: ArrayLike<number>, energy:
   const { a, rr, sigma, delta, m } = kerrFrame(at, axis, spin, rs)
   const along = a * (energy * light - a * (m[0] * w[0] + m[1] * w[1] + m[2] * w[2])) / delta
   for (let c = 0; c < 3; c++) out[c] = (rr / sigma) * (w[c] + m[c] * along)
+  return out
+}
+
+// The motion a body of a pair whose holes move and spin neither is seen at (F47): pairSeen of step_light.ts, whose
+// comment says the law and the simplification it takes, the step's model's (scripts/laws/step_model.mjs), and the
+// mirror row `pairSeen` holds the two together. Its 4-velocity (c T, u) in the pair's coordinates (`u`, `time`),
+// its place from each hole in that hole's own frame (`froms`, two rows of three; ownPlace), the holes' boosts
+// (`boosts`, two rows of four; pairBoostBy), shadows and lifts (the step's wellOf of each: holeWell at
+// SHADOW_RADII times the distance over the shadow), light's speed; into `out`, in light's speed in the camera's
+// frame, or `otherwise` where no well counts
+const seenNear = new Float64Array(3)
+const seenOwn = [0, 0, 0]
+export function pairSeen (
+  u: ArrayLike<number>, time: number, froms: ArrayLike<ArrayLike<number>>, boosts: ArrayLike<ArrayLike<number>>, shadows: ArrayLike<number>,
+  lifts: ArrayLike<number>, light: number, otherwise: ArrayLike<number>, out: number[] | Float64Array
+) {
+  let sx = 0
+  let sy = 0
+  let sz = 0
+  let weights = 0
+  for (let k = 0; k < 2; k++) {
+    const o = 1 - k
+    const from = froms[k]
+    const other = froms[o]
+    const well = Math.max(holeWell(SHADOW_RADII * Math.max(Math.hypot(from[0], from[1], from[2]), 1e-6) / shadows[k], lifts[k]), LEAST_CLIMB)
+    ownSpeedOf(u, time, boosts[k], light, seenOwn)
+    for (let c = 0; c < 3; c++) seenNear[c] = seenOwn[c] / light
+    heldStill(seenNear, from[0], from[1], from[2], well, 0, 0, 0)
+    labSpeedOf(seenNear, Math.sqrt(1 + seenNear[0] * seenNear[0] + seenNear[1] * seenNear[1] + seenNear[2] * seenNear[2]), boosts[k], 1, seenNear)
+    const otherWell = holeWell(SHADOW_RADII * Math.max(Math.hypot(other[0], other[1], other[2]), 1e-6) / shadows[o], lifts[o])
+    heldStill(seenNear, other[0], other[1], other[2], otherWell, boosts[o][0], boosts[o][1], boosts[o][2])
+    let deep = 1 / well - 1
+    deep *= deep
+    deep *= deep
+    sx += seenNear[0] * deep
+    sy += seenNear[1] * deep
+    sz += seenNear[2] * deep
+    weights += deep
+  }
+  if (!(weights > 0)) {
+    for (let c = 0; c < 3; c++) out[c] = otherwise[c]
+    return out
+  }
+  out[0] = sx / weights
+  out[1] = sy / weights
+  out[2] = sz / weights
   return out
 }

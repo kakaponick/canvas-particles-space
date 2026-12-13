@@ -327,9 +327,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       lived += span;
       left -= piece;
     }
-${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}    // What it kept beside space's own is its own speed again where the frame ends
-    if (beside) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
-${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
+${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion
