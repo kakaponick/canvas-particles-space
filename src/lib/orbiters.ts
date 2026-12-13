@@ -43,7 +43,7 @@ import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './ti
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
-  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairSeen, pairWhirled
+  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMotion, pairSeen, pairWhirled
 } from './pair_metric'
 
 // A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
@@ -63,6 +63,14 @@ const seenShadows = new Float64Array(2)
 const seenLifts = new Float64Array(2)
 const seenSpins = new Float64Array(2)
 const seenAxes = [new Float64Array(3), new Float64Array(3)]
+// Round a pair a star's light climbs out of the pair's metric (pairLapse of pair_metric.ts, F34), as the field's
+// does: its place from each hole (in that hole's own frame where the pair moves or spins on its metric), and for the
+// frame the unit line from the main hole to the second, the holes' r_s and their accelerations about their centre
+// of mass, the main hole's first (layPair's)
+const climbFroms = [new Float64Array(3), new Float64Array(3)]
+const climbLine = new Float64Array(3)
+const climbSizes = new Float64Array(2)
+const climbFalls = new Float64Array(6)
 
 // A number as a half float's bits, rounded to the nearest (IEEE 754 binary16: infinities kept, past its most
 // infinite, under its least subnormal 0), through a float's bits
@@ -2149,6 +2157,25 @@ export function stepOrbiters (
       for (let c = 0; c < 3; c++) seenAxes[k][c] = way * bodyLaw[k][3 + c]
     }
   }
+  // The pair a star's light climbs out of (pairLapse, F34), where it stands as the frame ends: the line from the main
+  // hole to the second, their r_s as their wells take them, and each one's acceleration at its share of the circle's
+  // turning at the frame's rate, -rate^2 times its line across the turn's axis from their centre (layPair's, on the
+  // metric or off it, as the step's pairAt lays it for the field's climb); none while the pair stands still. Where the
+  // stars' time runs backwards the rate turns round and its square stays
+  const climbGap = paired ? Math.sqrt(apartSq) : 0
+  if (paired) {
+    const rateSq = pairTurn[TURN_RATE] * pairTurn[TURN_RATE]
+    const along = pairTurn[0] * second.x + pairTurn[1] * second.y + pairTurn[2] * second.z
+    for (let c = 0; c < 3; c++) {
+      const toSecond = c === 0 ? second.x : c === 1 ? second.y : second.z
+      const across = toSecond - pairTurn[c] * along
+      climbLine[c] = toSecond / climbGap
+      climbFalls[c] = pairTurn[SECOND_SHARE] * rateSq * across
+      climbFalls[3 + c] = -pairTurn[FIRST_SHARE] * rateSq * across
+    }
+    climbSizes[0] = mass
+    climbSizes[1] = secondRadius
+  }
 
   for (let i = 0; i < count; i++) {
     // Each hole's tides reach the star where its r_t lies, R (M_hole / M_star)^(1/3) of what a pass has left of
@@ -2635,8 +2662,8 @@ export function stepOrbiters (
     // who turns with space beside each that does (kerrSeen, F40), whose own speed against the far camera's frame
     // shifts its light by the way it leaves (framed in the orbit program). Where the stars' time runs backwards the
     // picture is of the time reversed, round holes moving and turning the other way, so that observer's speed turns
-    // round with the motion. The two wells go as their product, whose doublings are the sum the step adds wherever
-    // it is past LEAST_CLIMB.
+    // round with the motion. Round a pair the climb is out of the pair's metric, as the step's (pairLapse, F34): the
+    // two wells' product with the terms the two share, below.
     // Round a pair on its metric that moves or spins (seenLit) its distance from each hole is the one in that hole's
     // own frame, and its motion its 4-velocity (c T, U) in the pair's coordinates where the frame ends read in each
     // hole's own frame (pairSeen of pair_metric.ts, F47, the field's bodies' law: SPACE_OWN_END_GLSL and pairSeen of
@@ -2737,7 +2764,22 @@ export function stepOrbiters (
     }
     if (spun || secondSpun) orbiters.framedTill = dimmed + 1
     const lit = LIGHT_NUMBERS * i
-    const climbed = 0.5 * Math.log2(mainWell * secondWell)
+    // Round a pair the climb is out of the pair's metric, as the field's (pairLapse, F34): the wells' product with the
+    // terms the two share and the holes' accelerations', -(r_s / 2)(n . w) / c^2 of each, n by its place in that hole's
+    // frame as its wells take it
+    let lapse = mainWell * secondWell
+    if (paired) {
+      climbFroms[0][0] = mainX
+      climbFroms[0][1] = mainY
+      climbFroms[0][2] = mainZ
+      climbFroms[1][0] = fromSecondX
+      climbFroms[1][1] = fromSecondY
+      climbFroms[1][2] = fromSecondZ
+      const carried = -0.5 * (mass * (mainX * climbFalls[0] + mainY * climbFalls[1] + mainZ * climbFalls[2]) / Math.max(mainAway, 0.000001) +
+        secondRadius * (fromSecondX * climbFalls[3] + fromSecondY * climbFalls[4] + fromSecondZ * climbFalls[5]) / Math.max(secondAway, 0.000001))
+      lapse = pairLapse(lapse, carried, climbFroms[0], climbFroms[1], climbLine, climbGap, climbSizes)
+    }
+    const climbed = 0.5 * Math.log2(lapse)
     if (fresh || !drawn) {
       for (let k = 0; k < LIGHT_NUMBERS; k++) {
         fromLight[lit + k] = drawn ? drawnLight[lit + k] : k < 3 ? shownMotion[k] : k === 3 ? climbed : shownFrame[k - 4]

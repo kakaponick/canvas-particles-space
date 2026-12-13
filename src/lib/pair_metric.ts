@@ -425,6 +425,32 @@ export function pairMetric (row: ArrayLike<number>, place: ArrayLike<number>, ou
   }
 }
 
+/**
+ * -g_00 of two holes, which light climbs out of (F34): pairLapse of step_light.ts written again (the mirror row
+ * `pairLapse`), for the orbiting stars (orbiters.ts). `own` is the product of the holes' own wells as a body's
+ * observers take them (1 - r_s / r, holeWell, kerrLapse; round a pair that moves or spins each in that hole's own
+ * frame, F47, whose boosts count the holes' velocities, so the metric's terms of them are not taken twice); to it are
+ * added the terms the two share, as pointOf lays L: Einstein, Infeld and Hoffmann's interaction, r_s1 r_s2 / (2 d)
+ * (1 / r1 + 1 / r2), and the gauge's, -r_s1 r_s2 / 2 ((n1 . n2)(1 / r1^2 + 1 / r2^2) + e . n1 / r1^2 - e . n2 / r2^2);
+ * and `carried`, what the holes' accelerations add, -(r_s / 2)(n . w) / c^2 of each (E36), which no boost counts.
+ * `from1` and `from2` are the place from each hole, `line` the unit e from the main hole to the second, `gap` long,
+ * `sizes` their r_s, all in one unit. Inside a horizon (`own` 0) nothing climbs out: 0. Round a pair one of whose
+ * holes spins the cross terms of the two turns of space are left out, the simplification over the step's climb in
+ * step_space_light.ts, its three facts dated there
+ */
+export function pairLapse (own: number, carried: number, from1: ArrayLike<number>, from2: ArrayLike<number>, line: ArrayLike<number>, gap: number, sizes: ArrayLike<number>) {
+  if (own <= 0) return 0
+  const r1 = Math.max(Math.sqrt(from1[0] * from1[0] + from1[1] * from1[1] + from1[2] * from1[2]), 0.000001)
+  const r2 = Math.max(Math.sqrt(from2[0] * from2[0] + from2[1] * from2[1] + from2[2] * from2[2]), 0.000001)
+  const across = 0.5 * sizes[0] * sizes[1]
+  const inverseSq = 1 / (r1 * r1) + 1 / (r2 * r2)
+  const cosine = (from1[0] * from2[0] + from1[1] * from2[1] + from1[2] * from2[2]) / (r1 * r2)
+  const along1 = (line[0] * from1[0] + line[1] * from1[1] + line[2] * from1[2]) / (r1 * r1 * r1)
+  const along2 = (line[0] * from2[0] + line[1] * from2[1] + line[2] * from2[2]) / (r2 * r2 * r2)
+  const shared = across / Math.max(gap, 0.000001) * (1 / r1 + 1 / r2) - across * (cosine * inverseSq + along1 - along2)
+  return Math.max(own + shared + carried, 0)
+}
+
 // Where a hole spins (the field pairWhirled of step_pair_whirl.ts lays): each hole's own field is Kerr's in Boyer and
 // Lindquist's coordinates, r the distance from the hole and theta the angle from its axis, as the step's Kerr law
 // has it: its space (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = J x r n with

@@ -1773,6 +1773,27 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'pairLapse',
+      law: '-g_00 of two holes that light climbs out of (F34): the product of the holes\' own wells with the terms the two share, Einstein, Infeld and Hoffmann\'s interaction and the gauge\'s, and the holes\' accelerations\', the field\'s climb and the orbiting stars\'',
+      sides: [
+        glsl('step', 'pairLapse', { gives: ['pairLapse(own, carried, vec3(x1, y1, z1), vec3(x2, y2, z2), vec3(ex, ey, ez), gap, vec2(s1, s2))'] }),
+        ts('pair_metric.ts', 'pairLapse', ({ own, carried, x1, y1, z1, x2, y2, z2, ex, ey, ez, gap, s1, s2 }) =>
+          [m.pair_metric.pairLapse(own, carried, [x1, y1, z1], [x2, y2, z2], [ex, ey, ez], gap, [s1, s2])])
+      ],
+      // The main hole of r_s 1 at the origin, the second (r_s 1, or a quarter) 10 or 4 r_s off along a line out of
+      // the axes' planes; places beside each, between them, past the second, far off and inside the main horizon
+      // (own 0); own the wells' product there, still (carried 0) and with a circle's accelerations' term either way
+      inputs: [[10, 1], [4, 1], [10, 0.25]].flatMap(([gap, s2]) => [[0, 6, 0], [3, 1.5, 0.5], [3, 0.5, 4.5], [-1.5, 0.2, 0], [7, 0.3, 9], [40, -30, 20], [0.5, 0, 0]]
+        .flatMap(([x, y, z]) => {
+          const [ex, ey, ez] = [0.6, 0, 0.8]
+          const [x2, y2, z2] = [x - gap * ex, y - gap * ey, z - gap * ez]
+          const own = Math.max(1 - 1 / Math.hypot(x, y, z), 0) * Math.max(1 - s2 / Math.hypot(x2, y2, z2), 0)
+          return [0, -0.01, 0.004].map(carried => ({ own, carried, x1: x, y1: y, z1: z, x2, y2, z2, ex, ey, ez, gap, s1: 1, s2 }))
+        })),
+      // A share between 0 and 1, the terms the two share a few tenths of it at most: a float's last digits
+      tolerance: 0.000002
+    },
+    {
       name: 'pairSpun',
       law: 'the acceleration by its own clock of a body on the geodesic of two holes\' metric where either spins, still or moving: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, its space, its lapse and its turn of space, laid together as pairPull lays Schwarzschild\'s, each moving hole\'s boosted to its velocity',
       sides: [

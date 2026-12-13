@@ -1283,7 +1283,7 @@ export default function stars ({ law }, m) {
   // motion and the whole count turned round. Read each frame, outside the floor and inside it, from where it was let go
   // to where the hole takes it, along five ways to the eye, lit at half of white at the brightest the law sees it, at a
   // gamma of 2.2; at Beaming 0 the shift turns its colour alone, a channel a level for each 255th of a doubling. Its
-  // climb out of both wells is taken at its distances in their frames
+  // climb is out of the pair's metric (F34), both wells taken at its distances in their frames
   law('Round a pair on its metric that moves or spins an orbiting star is seen shifted as its speed in the nearer hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it, the main hole\'s away from the other, read each frame to where the hole takes it; with its time run backwards; and with the second spinning at 0.9 about the pair\'s axis, the second\'s star let go along that axis', t => {
     const { pairBoostBy, ownPlace, labSpeedOf } = m.pair_metric
     const { SCREEN_GAMMA, heldStill, kerrSeen } = m.shift_light
@@ -1357,7 +1357,10 @@ export default function stars ({ law }, m) {
           const seenFrame = [...star.orbiters.drawnLight.subarray(4, 7)]
           const lawSeen = [...law].map(c => way * c)
           const lawTurn = [...lawFrame].map(c => way * c)
-          // Its climb: each well at its distance in that hole's frame, Kerr's on the axis round the spinning hole
+          // Its climb, out of the pair's metric (F34): each well at its distance in that hole's frame, Kerr's on the axis
+          // round the spinning hole, with the terms the two share, Einstein, Infeld and Hoffmann's interaction and the
+          // gauge's, e the unit line from the main hole to the second, and each hole's acceleration's -(r_s / 2)(n . w) /
+          // c^2, either hole at half of the circle's, rate^2 times the line toward the other
           const wellOf = h => {
             const d = Math.hypot(...froms[h])
             if (!(spins[h] > 0)) return 1 - 1 / d
@@ -1365,12 +1368,20 @@ export default function stars ({ law }, m) {
             const up = dot(froms[h], axis) / d
             return 1 - d / (d * d + s * s * up * up)
           }
-          climbOff = Math.max(climbOff, Math.abs(star.orbiters.drawnLight[3] - 0.5 * Math.log2(wellOf(0) * wellOf(1))))
+          const line = holeAt(1, time)
+          const e = line.map(c => c / apart)
+          const r1 = Math.hypot(...froms[0])
+          const r2 = Math.hypot(...froms[1])
+          const falls = [line.map(c => 0.5 * rate * rate * c), line.map(c => -0.5 * rate * rate * c)]
+          const lapse = wellOf(0) * wellOf(1) + 0.5 / apart * (1 / r1 + 1 / r2) -
+            0.5 * (dot(froms[0], froms[1]) / (r1 * r2) * (1 / (r1 * r1) + 1 / (r2 * r2)) + dot(e, froms[0]) / r1 ** 3 - dot(e, froms[1]) / r2 ** 3) -
+            0.5 * (dot(froms[0], falls[0]) / r1 + dot(froms[1], falls[1]) / r2)
+          climbOff = Math.max(climbOff, Math.abs(star.orbiters.drawnLight[3] - 0.5 * Math.log2(lapse)))
           for (const toEye of eyes) read.push({ r, toEye, got: shiftOf(seen, seenFrame, toEye), law: shiftOf(lawSeen, lawTurn, toEye) })
         }
         const name = `${what}, the hole ${k === 0 ? 'main' : 'second'}`
         t.above(`${name}: the frames read`, read.length / eyes.length, 8)
-        t.below(`${name}: its climb's doublings off the wells at its distances in the holes' frames`, climbOff, 1e-9)
+        t.below(`${name}: its climb's doublings off the pair's metric's, the wells at its distances in the holes' frames`, climbOff, 1e-9)
         let worstLevels = 0
         let worstTurn = 0
         let worst = read[0]
@@ -1390,5 +1401,36 @@ export default function stars ({ law }, m) {
         t.below(`${name}, at Beaming 0: the levels its colour's turn stands off at most`, worstTurn, 1)
       }
     }
+  })
+
+  // F34: round a pair an orbiting star's light climbs out of the pair's metric, as the field's particles' does
+  // (pairLapse of step_light.ts, its twin in pair_metric.ts): sqrt(-g_00) where it stands, which pairMetric gives,
+  // the product of the holes' wells with the terms the two share. Two equal still holes 10 r_s apart, a star let go at
+  // rest 4 r_s behind the main one and 4 to its side, read each frame of its fall; the product of the wells, which the
+  // stars took before, stands some 0.005 of a doubling off the metric's where it starts
+  law('Round a still pair an orbiting star climbs out of the pair\'s metric, as the field does: two equal still holes 10 r_s apart, a star let go at rest 4 r_s behind the main one and 4 to its side, its climb\'s doublings those of -g_00 of pairMetric where it stands within 1e-9 each frame of 100 of its fall, where the product of the two wells stands off them by over 1e-3', t => {
+    const { pairRow, pairMetric } = m.pair_metric
+    const apart = 10
+    const star = createStar({ capture: LEAST, second: { mass: 1, x: apart, radius: 1, capture: LEAST } })
+    ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => { star.orbiters[name][0] = [-4, 4, 0, 0, 0, 0][c] })
+    const row = pairRow({ first: [0, 0, 0], second: [apart, 0, 0], sizes: [1, 1], floors: [PAIR_FLOOR, PAIR_FLOOR] }, 1)
+    const metric = new Array(10).fill(0)
+    let off = 0
+    let productOff = 0
+    let read = 0
+    for (let f = 0; f < 100; f++) {
+      star.fly(0.1)
+      if (star.age === 0) break
+      const place = [star.orbiters.x[0], star.orbiters.y[0], star.orbiters.z[0]]
+      pairMetric(row, place, metric)
+      const climbed = star.orbiters.drawnLight[3]
+      off = Math.max(off, Math.abs(climbed - 0.5 * Math.log2(-metric[0])))
+      const wells = (1 - 1 / Math.hypot(...place)) * (1 - 1 / Math.hypot(place[0] - apart, place[1], place[2]))
+      productOff = Math.max(productOff, Math.abs(climbed - 0.5 * Math.log2(wells)))
+      read++
+    }
+    t.is('the frames read before any surface took it', read, 100)
+    t.below('its climb\'s doublings off -log2(-g_00) / 2 of the pair\'s metric where it stands', off, 1e-9)
+    t.above('and the product of the two wells\' off them', productOff, 1e-3)
   })
 }
