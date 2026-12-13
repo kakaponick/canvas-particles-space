@@ -25,8 +25,13 @@ what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star 
   `line_shaders.ts`).
 - **The traced disc, the Horizon Grid and a ringing hole's bend** follow each pixel's path as the static camera's of
   the direction the path leaves the camera at, `comovingStill` (`composite_lens.ts`): s sin(theta), g D + s cos(theta);
-  the grid seen from the comoving camera (`u_horizonGrowth`). Their light takes the static camera's climb, F41's
-  remainder.
+  the grid seen from the comoving camera (`u_horizonGrowth`).
+- **Its climb** (`cameraClimb` in `advance`): its own clock against the step's far clock, `shellPace` of its distance
+  in the lighter hole's r_s, so all it sees comes in 1 / pace bluer, whichever way it comes; the Doppler of its carry
+  against the static frame is the light's stretch over its way (E9 of the flight, `stretched`), which no term of the
+  direction joins. A body carried with the growth climbs by its comoving frame's pace too (`step_space_light.ts`), so
+  one carried beside the camera is seen unshifted.
+- **The orbiting stars** circle the lighter hole the step pulls with: their mass, well, lift and push are its.
 - **Each image's place** is where the place stood when its light left, by McVittie's clock (`step_retarded.ts`):
   - its light's time, `mcVittieTime` of `LIGHT_TIME_GLSL` (`comovingLightTime` of `light_time.ts` its law): along the
     light's way dt / dR = 1 / (s S (e s +- g R S)), + out and - in, e = sqrt(1 - (g b')^2); (e s u - g S)(e s u + g S)
@@ -35,11 +40,17 @@ what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star 
     at eight Gauss-Legendre points in ln(u / (1 - u)), a leg that ends at the ray's nearest point in the square root
     of its distance from it. Light moves in only within the growth's horizon; a path no light of the camera's runs
     gives 10 000 r_s / c (`MCVITTIE_LOST`), and the solve moves back along the place's line;
+  - the slice: the step keeps each place on its far clock's slice of the frame's end, which stands `sliceLead` later by
+    McVittie's clock than the camera's moment there (`lens_trace.ts`, its card twin in `step_retarded.ts`): the far clock
+    is e t + k(R) on McVittie's t, so the lead is the integral from the place to the camera of g R / (s f) within the
+    turnaround radius, Kottler's static time there, and (s^2 - e^2) / (e s (e g R + s sqrt(e^2 - f))) past it, the
+    free fall's from there at rest, e = sqrt(1 - 3 / (2 R_t)); the place is taken back by its light's time and that
+    lead (`sliceFrames`), and the line's reach is its horizon's less the lead;
   - the place's past, `pastPlace`: its own move beside the growth's carry (H pace R a frame of the step's far clock,
     `comoving` of `step_expansion.ts`) to the line's third order, over s sqrt(1 - r_s / R) / pace frames of that
     clock, then carried back along McVittie's comoving line by the delay (`comovingPast`), its reach where that line
     leaves the hole's horizon (`growthReach`). A simplification with its three facts over `pastPlace`: the own move
-    to third order, and the frame's places taken on the step's slice, not McVittie's.
+    to third order, and the camera's own clock left out of the stroke's span.
 
 ## It sees a place carried with the growth where the place stood when its light left
 
@@ -74,4 +85,7 @@ what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star 
   ...", `comovingLightTime` against `comovingBack`'s time stepped along the ray at Expansion 1.2, 3 and 10, within
   0.05 r_s / c; "The step draws a place carried with the growth where comovingImage sees it", the step's chain in
   doubles (that light time, `comovingPast`, the static path's b' seen by `comovingSeen`) against `comovingImage` at
-  Expansion 3, within half a pixel; the mirror rows `comovingPast` and `mcVittieTime`.
+  Expansion 3 and 10, within half a pixel, the place on the step's slice; "The camera that moves with the growth
+  climbs by its own clock against the far one" (`scripts/laws/light.mjs`); "In a growing space the orbiting stars
+  circle the comoving camera's lighter hole" (`scripts/laws/stars.mjs`); the mirror rows `comovingPast`,
+  `mcVittieTime` and `sliceLead`.

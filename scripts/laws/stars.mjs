@@ -1433,4 +1433,41 @@ export default function stars ({ law }, m) {
     t.below('its climb\'s doublings off -log2(-g_00) / 2 of the pair\'s metric where it stands', off, 1e-9)
     t.above('and the product of the two wells\' off them', productOff, 1e-3)
   })
+
+  // F41: round a lone still hole in a growing space the scene takes the comoving camera, whose hole is "lighter" of
+  // the one Size draws, and the step pulls with that mass (holeMass); the stars circle the same hole, so their well,
+  // its lift and the growth's push are that hole's. Read off the row advance hands the renderer: each star's place
+  // at the stretch's end, in the stars' unit (Size's r_s), and the climb its light ends with, the high half of the
+  // row's fourth light slot, a half float of its doublings at Redshift 1
+  const halfValue = bits => {
+    const exponent = (bits >>> 10) & 0x1f
+    const fraction = bits & 0x3ff
+    const value = exponent === 0 ? fraction * 2 ** -24 : (1 + fraction / 1024) * 2 ** (exponent - 15)
+    return bits & 0x8000 ? -value : value
+  }
+  law('In a growing space the orbiting stars circle the comoving camera\'s lighter hole: at Expansion 0.15 and 0.5 round the default hole each star\'s climb is the well of the mass the step pulls with, -log2 of holeWell(r / mass) / 2 at its lift, to a half float\'s 2^-10 of itself', t => {
+    const { STRETCH_FLOATS, STRETCH_LIGHT } = m.orbiters
+    const { holeWell } = m.units
+    for (const expansion of [0.15, 0.5]) {
+      const { scene, input } = sceneOf(m, { fieldEnabled: false, orbitCount: 16, orbitEccentricity: 0, gravityRedshift: 1, expansion })
+      for (let frame = 0; frame < 30; frame++) scene.advance(1 / 60, input)
+      const { orbitRow: row, orbitCount: count, step } = scene.frame
+      t.above(`Expansion ${expansion}: the hole the step pulls with is lighter than Size's, its mass`, 1, step.holeMass)
+      t.above(`Expansion ${expansion}: its turnaround radius stands past the photon sphere, r_s`, step.holeLift, 0)
+      const bits = new Uint32Array(row.buffer, row.byteOffset, row.length)
+      let read = 0
+      let worst = 0
+      for (let i = 0; i < count; i++) {
+        const o = i * STRETCH_FLOATS
+        const r = Math.hypot(row[o + 4], row[o + 5], row[o + 6])
+        if (!(r > 2 * step.holeMass) || r / step.holeMass >= 1.5 + step.holeLift) continue
+        const climbed = halfValue(bits[o + STRETCH_LIGHT + 3] >>> 16)
+        const want = 0.5 * Math.log2(holeWell(r / step.holeMass, step.holeLift))
+        worst = Math.max(worst, Math.abs(climbed - want) / Math.max(Math.abs(want), 1e-6))
+        read++
+      }
+      t.above(`Expansion ${expansion}: stars read within the turnaround radius`, read, 0)
+      t.below(`Expansion ${expansion}, the lighter hole ${step.holeMass.toFixed(3)} of Size's: a star's climb off its well's, a share`, worst, 2 ** -10)
+    }
+  })
 }

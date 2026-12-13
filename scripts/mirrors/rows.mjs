@@ -154,7 +154,7 @@ export function mirrorRows (m) {
   const { lastOrbit } = m.kerr_orbit
   const { SHADOW_RADII } = m.units
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
-  const { comovingCamera, comovingPast, comovingSeen, comovingShadow, comovingSweep, growthHorizon, shadowAngle, traceSweep } = m.lens_trace
+  const { comovingCamera, comovingPast, comovingSeen, comovingShadow, comovingSweep, growthHorizon, sliceLead, shadowAngle, traceSweep } = m.lens_trace
   // The camera that moves with the growth round the default hole (F41): r_s worked out from Size's shadow seen 28.87
   // r_s off, at Expansion 1.2 (within the growth's horizon), 3 and 10 (past it), the growth 0.0257 a unit of Expansion
   const comovingCameras = () => [1.2, 3, 10].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion))
@@ -1497,6 +1497,26 @@ export function mirrorRows (m) {
         .map(back => ({ now: 1 / R, back, g })))),
       // 1 / R's share: the card's closed form in e^-2a, the twin's in tanh
       tolerance: 0.0001
+    },
+    {
+      name: 'sliceLead',
+      law: 'how much later by McVittie\'s clock the step\'s far clock\'s slice stands at a place than at the camera that moves with the growth round a still hole (F41)',
+      // The card's: eight Gauss-Legendre points within the turnaround radius and eight past it, the hole's horizon by
+      // two Newton steps. Its twin: forty-eight stretches of eight each, the horizon halved to a double's last digit
+      sides: [
+        glsl('step', 'sliceLead', { run: 'imageGrowth = g; float lead = sliceLead(far, camera, lift, turn);', gives: ['lead'] }),
+        ts('lens_trace.ts', 'sliceLead', ({ far, camera, g }) => [sliceLead(far, camera, g)])
+      ],
+      // The same cameras' growths, places from 1.5 r_s to 3 000 r_s against the camera where it stands, nearer and
+      // farther, so within the turnaround radius, across it and past it
+      inputs: comovingCameras().flatMap(({ u, g }) => [1.5, 3, 6, 40, 300, 3000].map(far => ({
+        far, camera: 1 / u, g, lift: turnaroundLift(g), turn: m.units.PHOTON_SPHERE + turnaroundLift(g)
+      }))),
+      // In r_s / c: eight points a stretch against the twin's 384, near the horizon where the term goes as
+      // 1 / (R - R_h) at its root (not run: the operator's word of 13.12.2026, no tests)
+      said: 0.0001,
+      // and a card's floats in the logarithms and the root of e^2 - f
+      tolerance: 0.001
     },
     {
       name: 'mcVittieTime',

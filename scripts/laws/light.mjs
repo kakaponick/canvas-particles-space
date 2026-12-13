@@ -418,4 +418,32 @@ export default function light ({ law }, m) {
       t.within(`the body's light seen from the camera, g, against the pair's metric's${how}`, 2 ** (shifted + composite.cameraClimb), want, 0.001)
     }
   })
+
+  // F41: in a growing space round a lone still hole the camera moves with the growth, McVittie's comoving observer,
+  // whose clock runs shellPace of the step's far clock (units.ts), against which every particle's climb is counted
+  // (wellOf of step_laws.ts; a body carried with the growth by its comoving frame's pace, comoving of
+  // step_expansion.ts): all it sees comes in 1 / pace bluer, whichever way it comes, the Doppler of its carry against
+  // the static frame being the light's stretch over its way (E9). The camera on the hole's line, D read off the lens's
+  // camera in the lighter hole's r_s; Expansion 0.15 stands it within the turnaround radius, 3 past it; a shrinking
+  // space keeps the static camera, its well Kottler's counted at the turnaround radius (holeWell). The step's text
+  // takes a carried body's clock so, a body carried beside the camera seen unshifted
+  law('The camera that moves with the growth climbs by its own clock against the far one: at Expansion 0.15 and 3 round the default hole its climb is -log2(shellPace(D)) at Redshift 1 within 1e-5, D its distance in the lighter hole\'s r_s, a shrinking space\'s static camera at Expansion -1 -log2(holeWell(D)) / 2, and the step climbs a body carried with the growth by its comoving frame\'s pace', t => {
+    const { holeWell, shellPace } = m.units
+    for (const expansion of [0.15, 3, -1]) {
+      const { composite, step } = frameOf(m, { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, expansion })
+      const D = 1 / composite.traceU
+      t.above(`Expansion ${expansion}: the hole's turnaround radius stands past the photon sphere, r_s`, step.holeLift, 0)
+      if (expansion > 0) {
+        t.above(`Expansion ${expansion}: the camera moves with the growth, the lens's growth`, step.lensGrowth, 0)
+        t.within(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off (the turnaround radius ${(1.5 + step.holeLift).toFixed(1)}): its climb against -log2(shellPace(D)), doublings`,
+          composite.cameraClimb, -Math.log2(shellPace(D, step.holeLift)), 1e-5)
+      } else {
+        t.is(`Expansion ${expansion}: the camera stands still, the lens's growth`, step.lensGrowth, 0)
+        t.within(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off: its climb against -log2(holeWell(D)) / 2, doublings`,
+          composite.cameraClimb, -0.5 * Math.log2(holeWell(D, step.holeLift)), 1e-5)
+      }
+    }
+    const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    t.is('the step\'s climb of a body carried with the growth is its comoving frame\'s pace squared', /k == 0 && pushed < 0\.0\) \{[^}]*float pace = comoving\(from\)\.x;\s*climb \*= pace \* pace;/.test(stepText), true)
+  })
 }

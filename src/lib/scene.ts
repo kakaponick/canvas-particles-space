@@ -50,7 +50,7 @@ import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, spunGrowth, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -2265,7 +2265,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
           const axisZ = -(k === 0 ? settings.spinToward : settings.companionSpinToward)
           const spin = turns ? Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ) : 0
           const up = spin > 0 && dist > 0 ? (fromX * axisX + fromY * axisY + fromZ * axisZ) / (spin * dist) : 0
-          const well = k === 0 && spin > 0 && settings.spinGrowth > 0 ?
+          // The camera that moves with the growth (F41) keeps no clock at rest: its own runs shellPace of the step's far
+          // clock (McVittie's comoving observer, F / sqrt(F + (H D / c)^2 / g_0) within the turnaround radius, the
+          // free fall's count past it), which every particle's climb is counted against (wellOf of step_laws.ts), so all
+          // it sees comes in 1 / pace bluer, whichever way it comes; its well for climbSeen is pace^2. The light's
+          // stretch over its way (E9, stretched of step_light.ts, by McVittie's clock while this camera stands) carries
+          // the Doppler of the camera's carry against the static frame, so no term of its direction joins it
+          const comovingClimb = k === 0 && settings.lensGrowth > 0 && settings.holeLift > 0
+          const pace = comovingClimb ? shellPace(dist / rs, settings.holeLift) : 0
+          const well = comovingClimb ? pace * pace : k === 0 && spin > 0 && settings.spinGrowth > 0 ?
             grownRest(dist / rs, up, spin, settings.spinGrowth, settings.spinReach, settings.spinTop) : restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0)
           cameraClimb += climbSeen(well, settings.redshift)
         }
@@ -2535,7 +2543,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
       // right, y down, z away), and are born near the equator. They are taken at the surface of no return
       // the field is taken at (noReturn in units.ts), pulled by the mass of what stands there (a planet's
-      // own), as much of it as has formed, as the field is, and move by Far Clock of a far camera's clock. The
+      // own; round a lone hole in a growing space the comoving camera's lighter hole the step pulls with, F41, so
+      // their well, lift and push are that hole's), as much of it as has formed, as the field is, and move by Far
+      // Clock of a far camera's clock. The
       // second hole pulls them by the same law from where it stands off the main one, round its own spin, in
       // their unit, the Schwarzschild radius of the main hole as it has grown, at its full size as they are;
       // its mass is what the main one has not taken of it yet, so the two weigh together what the pair weighs
@@ -2556,7 +2566,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       kickOrbiters(orbiters, speed, settings.light * settings.holeDepth / settings.focal)
       frame.orbitCount = stepOrbiters(
         orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-        shadowRadius, mainTaken * holeGrowth, massShare * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
+        shadowRadius, mainTaken * holeGrowth, massShare * lighter * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
         Math.min(holeGrowth, 1) * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
         state.gravityFarClock, starSecond, settings.holeLift, starPush
       )

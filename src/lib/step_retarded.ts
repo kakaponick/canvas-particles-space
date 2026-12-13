@@ -197,36 +197,92 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
     return 4.0 * grown / ((1.0 + grown) * (1.0 + grown));
   }
 
-  // How many frames back the comoving line of a place "at" (the camera's measure) round the hole "hole" leaves the
-  // hole's horizon, by McVittie's clock: 2 artanh(s) / g r_s / c (comovingPast). No delay solved reaches past it
+  // What the step's far clock's slice leads McVittie's by along the radius (sliceLead of lens_trace.ts): at "r" r_s
+  // from the hole, of growth imageGrowth, whose turnaround radius "turn" stands "lift" past the photon sphere, dt / dR
+  // of McVittie's time across the far clock's slice. Within the turnaround radius the far clock is Kottler's static
+  // time, gR / (s f); past it the free fall's from there at rest, of energy e = sqrt(lift / turn),
+  // (s^2 - e^2) / (e s (e g R + s sqrt(e^2 - f))), which meets it at the turnaround radius and holds no 1 / f
+  vec4 sliceTerm (vec4 r, float lift, float turn, bool within) {
+    vec4 s2 = max(1.0 - 1.0 / r, vec4(0.000001));
+    vec4 s = sqrt(s2);
+    vec4 gr = imageGrowth * r;
+    vec4 f = s2 - gr * gr;
+    if (within) return gr / (s * max(f, vec4(0.000001)));
+    float e2 = lift / turn;
+    float e = sqrt(e2);
+    return (s2 - e2) / (e * s * (e * gr + s * sqrt(max(e2 - f, vec4(0.0)))));
+  }
+
+  // How much later by McVittie's clock, in r_s / c, the step's slice of the frame's end stands at "far" r_s from the
+  // hole than at the camera "camera" r_s from it (F41): the far clock is t_far = e t + k(R) on McVittie's time t, its
+  // slice t_far = T so t - t_camera = (k(camera) - k(far)) / e, the integral of sliceTerm from "far" to "camera".
+  // Within the turnaround radius at Gauss-Legendre's eight points in ln(R - R_h), R_h the hole's horizon in the growth
+  // (s = g R, two Newton steps from r_s), where sliceTerm goes as 1 / (R - R_h); past it at eight in ln R
+  float sliceLead (float far, float camera, float lift, float turn) {
+    if (imageGrowth <= 0.0 || lift <= 0.0) return 0.0;
+    float g2 = imageGrowth * imageGrowth;
+    float horizon = 1.0 + g2 / (1.0 - 2.0 * g2);
+    horizon -= (1.0 - 1.0 / horizon - g2 * horizon * horizon) / (1.0 / (horizon * horizon) - 2.0 * g2 * horizon);
+    float low = max(min(far, camera), horizon + 0.0001);
+    float high = max(max(far, camera), low);
+    vec4 x = 0.5 + 0.5 * vec4(0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565);
+    vec4 y = 1.0 - x;
+    vec4 w = vec4(0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363);
+    float lead = 0.0;
+    if (low < turn) {
+      float zl = log(low - horizon);
+      float span = log(min(high, turn) - horizon) - zl;
+      vec4 a = exp(zl + span * x);
+      vec4 b = exp(zl + span * y);
+      lead += 0.5 * span * (dot(w, a * sliceTerm(horizon + a, lift, turn, true)) + dot(w, b * sliceTerm(horizon + b, lift, turn, true)));
+    }
+    if (high > turn) {
+      float zl = log(max(low, turn));
+      float span = log(high) - zl;
+      vec4 a = exp(zl + span * x);
+      vec4 b = exp(zl + span * y);
+      lead += 0.5 * span * (dot(w, a * sliceTerm(a, lift, turn, false)) + dot(w, b * sliceTerm(b, lift, turn, false)));
+    }
+    return far < camera ? lead : -lead;
+  }
+
+  // sliceLead in frames for a place "at" (the camera's measure, the camera where it is measured from) round the hole
+  // "hole", the comoving camera's lighter one (imageMass) of the step's lift
+  float sliceFrames (vec3 at, vec4 hole, vec3 eye, float light) {
+    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    return sliceLead(length(at - centre) / unit, length(centre) / unit, s_holeLift, s_holeTurn) * unit / light;
+  }
+
+  // How many frames back from the camera's moment the comoving line of a place "at" (the camera's measure) round the
+  // hole "hole" leaves the hole's horizon, by McVittie's clock: 2 artanh(s) / g r_s / c (comovingPast) less what the
+  // step's slice leads McVittie's by there (sliceFrames), none past 0. No delay solved reaches past it
   float growthReach (vec3 at, vec4 hole, vec3 eye, float light) {
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     float now = min(unit / max(length(at - centre), 0.000001), 1.0);
     float s = sqrt(1.0 - now);
-    return log((1.0 + s) * (1.0 + s) / max(now, 1.0e-30)) / imageGrowth * unit / light;
+    return max(log((1.0 + s) * (1.0 + s) / max(now, 1.0e-30)) / imageGrowth * unit / light - sliceFrames(at, hole, eye, light), 0.0);
   }
 
   // Where the world line put the body "s" frames before the frame's end (linePlace), while the camera moves with the
   // growth (F41, imageGrowth above 0) "s" of McVittie's clock, which the image's light time is counted by
   // (mcVittieTime): the body's own move beside the growth's carry, to the line's order by the step's far clock, then
-  // the place carried back along McVittie's comoving line by "s" (comovingPast), as comovingImage of lens_trace.ts
-  // takes a place carried with the growth. The carry is McVittie's flow, H R by the clock of one carried with it,
-  // which the far clock reads "pace" of (comoving of step_expansion.ts): H pace R a frame of the far clock, and s
-  // frames of McVittie's are s sqrt(1 - r_s / R) / pace of the far clock's along the line. The move beside the carry
-  // is taken in the lengths of the frame's end and carried back with the place; within the line's reach (lineReach)
-  // of its own speed.
+  // the place carried back along McVittie's comoving line (comovingPast), as comovingImage of lens_trace.ts takes a
+  // place carried with the growth. The step's place stands on its far clock's slice of the frame's end, which here
+  // is sliceFrames later by McVittie's clock than the camera's moment, so it is taken back s and that. The carry is
+  // McVittie's flow, H R by the clock of one carried with it, which the far clock reads "pace" of (comoving of
+  // step_expansion.ts): H pace R a frame of the far clock, and a frame of McVittie's is sqrt(1 - r_s / R) / pace of
+  // the far clock's along the line. The move beside the carry is taken in the lengths of the frame's end and carried
+  // back with the place; within the line's reach (lineReach) of its own speed.
   // A simplification, taken by F41's remainder on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working
   // here": a decision is taken as recommended), 13.12.2026. What it leaves out: the body's own move beside the carry
   // to third order, as RETARDED_GLSL's yes has it, and not stretched by the growth over the delay but carried back
-  // whole; the frame's places taken where the step's far clock puts them, not on McVittie's slice of the camera's
-  // moment (the two slices part by what the far clock's pace / s gains along the radius); the camera's own clock,
-  // s of McVittie's, in the stroke's span. Where it stops holding: a body whose own speed beside the carry is a
-  // share of light's over a delay of the growth's time, 1 / H (the default hole at Expansion 3, H r_s / c 0.0235 of
-  // the comoving camera's r_s, 43 r_s / c), a fall within some 4 r_s (RETARDED_GLSL's), and the slices past the turnaround radius, where the pace
-  // leaves s (not measured: no tests, 13.12.2026). What nature's law would cost: the body's geodesic in McVittie's
-  // comoving frame stepped back over the delay, F43's Target, and the far clock's slice laid against McVittie's by
-  // an integral of (1 - s / pace) / (g R s) along the radius a place
+  // whole; the camera's own clock, s of McVittie's, in the stroke's span. Where it stops holding: a body whose own
+  // speed beside the carry is a share of light's over a delay of the growth's time, 1 / H (the default hole at
+  // Expansion 3, H r_s / c 0.0235 of the comoving camera's r_s, 43 r_s / c), and a fall within some 4 r_s
+  // (RETARDED_GLSL's) (not measured: no tests, 13.12.2026). What nature's law would cost: the body's geodesic in
+  // McVittie's comoving frame stepped back over the delay, F43's Target
   vec3 pastPlace (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
     if (imageGrowth <= 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
@@ -236,9 +292,11 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
     float pace = max(comoving(from * (s_holeDepth / s_focal)).x, 0.000001);
     vec3 own = speed - from * (pace * imageGrowth * light / unit);
     float reach = lineReach(own, pull, rate, light);
-    vec3 moved = linePlace(at, own, pull, rate, clamp(s * sqrt(1.0 - 1.0 / far) / pace, -reach, reach)) - centre;
+    // From the step's slice, which stands sliceFrames later than McVittie's slice of the camera's moment here
+    float back = s + sliceFrames(at, hole, eye, light);
+    vec3 moved = linePlace(at, own, pull, rate, clamp(back * sqrt(1.0 - 1.0 / far) / pace, -reach, reach)) - centre;
     float size = max(length(moved), 0.000001 * unit);
-    return centre + moved * (unit / (comovingPast(unit / size, s * light / unit) * size));
+    return centre + moved * (unit / (comovingPast(unit / size, back * light / unit) * size));
   }
 
   // How long before the frame's end the body on the world line (the camera's measure, through this frame's

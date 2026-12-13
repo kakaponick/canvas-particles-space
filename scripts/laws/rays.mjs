@@ -10,7 +10,7 @@ const DEGREE = Math.PI / 180
 
 export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon } = m.lens_trace
+  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, sliceLead } = m.lens_trace
   const { comovingLightTime } = m.light_time
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
@@ -2110,44 +2110,54 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
-  law('The step draws a place carried with the growth where comovingImage sees it, within half a pixel: its light time by McVittie\'s clock (comovingLightTime) and the place taken back along its comoving line (comovingPast) solved for where its light left, that place\'s path seen by the comoving camera (comovingSeen), at Expansion 3 round the default hole, the camera past the growth\'s horizon, places past that horizon and between it and the camera, 30, 90 and 150 degrees round, their primary images', t => {
+  // The step's place stands on its far clock's slice of the frame's end, sliceLead later by McVittie's clock than
+  // the camera's moment there (F41's remainder): the place comovingImage names at 1 / "now" on McVittie's slice is
+  // carried on along its comoving line to where the step has it, R_p = comovingPast(1 / now, -sliceLead(R_p)), and
+  // the step takes it back from there by its light's time and that lead
+  law('The step draws a place carried with the growth where comovingImage sees it, within half a pixel: the place on the step\'s far clock\'s slice, its light time by McVittie\'s clock (comovingLightTime) and the place taken back along its comoving line (comovingPast) by that time and the slice\'s lead there (sliceLead), solved for where its light left, that place\'s path seen by the comoving camera (comovingSeen), at Expansion 3 and 10 round the default hole, the camera past the growth\'s horizon, places past that horizon and between it and the camera, 30, 90 and 150 degrees round, their primary images', t => {
     const u0 = cameraOf(8)
-    const { u, g } = comovingCamera(u0, 3 * crossingOf(8))
-    const D = 1 / u
-    const horizon = 1 / growthHorizon(g)
-    let worst = 0
-    let images = 0
-    for (const now of [1.2 * horizon, 0.5 * (horizon + D)]) {
-      for (const psi of [30 * DEGREE, 90 * DEGREE, 150 * DEGREE]) {
-        const seen = comovingImage(u, g, 1 / now, psi, false)
-        if (!seen) continue
-        // s = T(place(s)), halved from now back to where the place's line leaves the hole's horizon
-        const timeAt = back => {
-          const at = comovingPast(1 / now, back, g)
-          const { b, turned } = staticPath(u, at, psi)
-          return comovingLightTime(at, b, D, g, turned)
+    for (const expansion of [3, 10]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const D = 1 / u
+      const horizon = 1 / growthHorizon(g)
+      let worst = 0
+      let images = 0
+      for (const now of [1.2 * horizon, 0.5 * (horizon + D)]) {
+        // where the step has the place: carried on by the slice's lead at its own radius
+        let stepped = now
+        for (let k = 0; k < 40; k++) stepped = 1 / comovingPast(1 / now, -sliceLead(stepped, D, g), g)
+        const lead = sliceLead(stepped, D, g)
+        for (const psi of [30 * DEGREE, 90 * DEGREE, 150 * DEGREE]) {
+          const seen = comovingImage(u, g, 1 / now, psi, false)
+          if (!seen) continue
+          // s = T(place(s)), halved from now back to where the place's line leaves the hole's horizon
+          const timeAt = back => {
+            const at = comovingPast(1 / stepped, back + lead, g)
+            const { b, turned } = staticPath(u, at, psi)
+            return comovingLightTime(at, b, D, g, turned)
+          }
+          const rapidity = Math.atanh(Math.sqrt(1 - 1 / stepped))
+          let low = 0
+          let high = Math.max(2 * rapidity / g - lead, 0)
+          for (let k = 0; k < 60; k++) {
+            const middle = 0.5 * (low + high)
+            const time = timeAt(middle)
+            if (!(time < Infinity) || time > middle) low = middle
+            else high = middle
+          }
+          const back = 0.5 * (low + high)
+          const { b } = staticPath(u, comovingPast(1 / stepped, back + lead, g), psi)
+          const sine = b * u * Math.sqrt(1 - u)
+          const drawn = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
+          t.is(`R ${now.toFixed(1)} r_s, ${Math.round(psi / DEGREE)} degrees: the step's image on the camera's sky`, drawn !== null, true)
+          if (!drawn) continue
+          images++
+          worst = Math.max(worst, FRAME_FOCAL * Math.abs(drawn.sine / drawn.cosine - Math.tan(seen.theta)))
         }
-        const rapidity = Math.atanh(Math.sqrt(1 - 1 / now))
-        let low = 0
-        let high = 2 * rapidity / g
-        for (let k = 0; k < 60; k++) {
-          const middle = 0.5 * (low + high)
-          const time = timeAt(middle)
-          if (!(time < Infinity) || time > middle) low = middle
-          else high = middle
-        }
-        const back = 0.5 * (low + high)
-        const { b } = staticPath(u, comovingPast(1 / now, back, g), psi)
-        const sine = b * u * Math.sqrt(1 - u)
-        const drawn = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
-        t.is(`R ${now.toFixed(1)} r_s, ${Math.round(psi / DEGREE)} degrees: the step's image on the camera's sky`, drawn !== null, true)
-        if (!drawn) continue
-        images++
-        worst = Math.max(worst, FRAME_FOCAL * Math.abs(drawn.sine / drawn.cosine - Math.tan(seen.theta)))
       }
+      t.above(`Expansion ${expansion}: images read`, images, 3)
+      t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the step's image off comovingImage's, px`, worst, 0.5)
     }
-    t.above('images read', images, 3)
-    t.below(`the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the step's image off comovingImage's, px`, worst, 0.5)
   })
 
   law('The camera that moves with the growth keeps the growth under Nariai\'s for any shadow under the frame: at Expansion 128 and -215 round a hole of Size 102, and round the default hole, r_s worked out from the shadow leaves H r_s / c under GROWN_MOST', t => {

@@ -8,7 +8,7 @@
 // (cameraAt): the hole stands as far from it as the frame draws it, and the picture is its perspective, so
 // a direction theta from the hole lies F tan(theta) from it on the plane square to the hole's direction, F
 // the camera's focal length (gnomonic: the plane of the screen itself, for a hole in the frame's middle).
-import { CRITICAL_IMPACT } from './units'
+import { CRITICAL_IMPACT, PHOTON_SPHERE, grownHorizon, turnaroundLift } from './units'
 
 // The nearest the camera may stand, outside the photon sphere at 1.5
 export const CLOSEST_CAMERA = 2
@@ -249,6 +249,60 @@ export function comovingCamera (u0: number, g0: number) {
 export function comovingPast (now: number, back: number, g: number) {
   const s = Math.tanh(Math.atanh(Math.sqrt(1 - now)) - 0.5 * g * back)
   return s > 0 ? 1 - s * s : 1
+}
+
+// Gauss-Legendre's eight points on [-1, 1] and their weights, and the stretches sliceLead's sums are cut in
+const SLICE_AT = [-0.9602898565, -0.7966664774, -0.5255324099, -0.1834346425, 0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565]
+const SLICE_WEIGHT = [0.1012285363, 0.2223810345, 0.3137066459, 0.3626837834, 0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363]
+const SLICE_PANELS = 48
+
+/**
+ * How much later by McVittie's time t, in r_s / c, the step's far clock's slice of one moment stands `far` r_s from a
+ * still hole of growth `g` than `camera` r_s from it (F41): the step moves its bodies by the far clock (shellPace of
+ * units.ts), Kottler's static time counted at the turnaround radius R_t within it, e t_K with e = sqrt(1 - 3 / (2 R_t))
+ * the lapse there, and past it the proper time of the free fall that leaves R_t at rest, of Kottler's energy e,
+ * e t_K - the integral of sqrt(e^2 - f) / f dR from R_t. McVittie's t is t_K less the integral of g R / (s f) dR
+ * (its metric -f dt^2 - 2 g R / s dt dR + dR^2 / s^2 + R^2 dphi^2 has no cross term in t_K), so the far clock is
+ * e t + k(R) and its slice t_far = T stands (k(camera) - k(R)) / e later at R than at the camera: the integral from
+ * `far` to `camera` of g R / (s f) within R_t and (s^2 - e^2) / (e s (e g R + s sqrt(e^2 - f))) past it, which meet
+ * at R_t and hold no 1 / f at the growth's horizon. Along a comoving line dt_far / dt is s / pace, as shellPace has
+ * it. 0 with no growth. Summed finely: within R_t in ln(R - R_h), R_h the hole's horizon in the growth
+ * (grownHorizon), where g R / (s f) goes as 1 / (R - R_h); past it in ln R. The step's twin is sliceLead of
+ * step_retarded.ts, eight points a stretch.
+ */
+export function sliceLead (far: number, camera: number, g: number) {
+  if (!(g > 0)) return 0
+  const lift = turnaroundLift(g)
+  if (!(lift > 0)) return 0
+  const turn = PHOTON_SPHERE + lift
+  const e2 = lift / turn
+  const e = Math.sqrt(e2)
+  const horizon = grownHorizon(g)
+  const term = (r: number, within: boolean) => {
+    const s2 = 1 - 1 / r
+    const s = Math.sqrt(s2)
+    const gr = g * r
+    const f = s2 - gr * gr
+    return within ? gr / (s * f) : (s2 - e2) / (e * s * (e * gr + s * Math.sqrt(Math.max(e2 - f, 0))))
+  }
+  const summed = (from: number, to: number, at: (z: number) => number, within: boolean) => {
+    const width = (to - from) / SLICE_PANELS
+    let sum = 0
+    for (let i = 0; i < SLICE_PANELS; i++) {
+      for (let k = 0; k < 8; k++) {
+        const z = from + (i + 0.5) * width + 0.5 * width * SLICE_AT[k]
+        const r = at(z)
+        sum += SLICE_WEIGHT[k] * term(r, within) * (within ? r - horizon : r)
+      }
+    }
+    return 0.5 * width * sum
+  }
+  const low = Math.max(Math.min(far, camera), horizon * (1 + 1e-9))
+  const high = Math.max(far, camera, low)
+  let lead = 0
+  if (low < turn) lead += summed(Math.log(low - horizon), Math.log(Math.min(high, turn) - horizon), z => horizon + Math.exp(z), true)
+  if (high > turn) lead += summed(Math.log(Math.max(low, turn)), Math.log(high), z => Math.exp(z), false)
+  return far < camera ? lead : -lead
 }
 
 // The comoving camera's ray at theta from the hole's direction (at 1 / u, the growth g above 0) followed back from

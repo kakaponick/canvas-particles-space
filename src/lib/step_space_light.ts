@@ -65,6 +65,11 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         if (spins[k] > 0.0) {
           float schwarzschild = shadows[k] / SHADOW_RADII;
           climb *= kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]);
+        } else if (k == 0 && pushed < 0.0) {
+          // carried with the growth (F41): its clock is McVittie's comoving frame's, pace of the far one (comoving),
+          // not a clock at rest's, as the camera that moves with the growth counts its own (cameraClimb in scene.ts)
+          float pace = comoving(from).x;
+          climb *= pace * pace;
         } else {
           climb *= wellOf(dist, shadows[k], lifts[k]);
         }
