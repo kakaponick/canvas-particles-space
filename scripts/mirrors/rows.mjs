@@ -2468,6 +2468,44 @@ export function mirrorRows (m) {
       // Shares of moves of up to 60: a float's millionths of the move, its root at a graze a few more
       tolerance: 0.0001
     },
+    // A moving hole's own frame inside its floor (E67, step_space_pair.ts): its boost, a place and a 4-velocity into
+    // it and back, and the far camera's pace of a clock in it. Boosts of 0 to 0.6 c along three ways, places a few
+    // r_s out, speeds by the body's own clock up to light's in it and its coordinates' clock to 400 times the far
+    // camera's, as near the horizon where a hole takes a body
+    ...(() => {
+      const { pairBoostBy, ownPlace, labPlace, ownSpeedOf, labSpeedOf, ownPace } = m.pair_metric
+      const boosts = [[0, 0, 0], [0.11, 0, 0], [0.05, -0.12, 0.03], [0.3, 0.4, -0.2]]
+      const boostOf = ([x, y, z]) => ({ bx: x, by: y, bz: z, gamma: 1 / Math.sqrt(1 - (x * x + y * y + z * z)) })
+      const places = [[3, 0, 0], [-1.2, 0.4, 0.9], [0.1, -2.5, 1]]
+      const speeds = [[0, 0, 0], [-0.8, 0.1, 0.2], [0.3, -0.5, -0.4]]
+      const light = 0.65
+      const work = [0, 0, 0, 0]
+      const one = (name, args, run, gives, inputs, side) => ({
+        name,
+        law: 'a moving hole\'s own frame, in which a body inside its floor moves by the hole\'s own law: ' + args,
+        sides: [glsl('step', name, { run, gives }), ts('pair_metric.ts', name, side)],
+        inputs,
+        // Lengths of a few and times to 400: a float's millionths of them
+        tolerance: 0.00002
+      })
+      return [
+        one('pairBoostBy', 'its boost at the hole\'s velocity, beta and gamma', 'vec4 b = pairBoostBy(vec3(vx, vy, vz), light);', ['b.x', 'b.y', 'b.z', 'b.w'],
+          boosts.map(([x, y, z]) => ({ vx: x * light, vy: y * light, vz: z * light, light })), ({ vx, vy, vz, light }) => [...pairBoostBy([vx, vy, vz], light, work)]),
+        one('ownPlace', 'a place from the hole in its frame', 'vec3 o = ownPlace(vec3(x, y, z), vec4(bx, by, bz, gamma));', ['o.x', 'o.y', 'o.z'],
+          boosts.flatMap(b => places.map(([x, y, z]) => ({ x, y, z, ...boostOf(b) }))), ({ x, y, z, bx, by, bz, gamma }) => ownPlace([x, y, z], [bx, by, bz, gamma], [0, 0, 0])),
+        one('labPlace', 'a place in its frame back in the coordinates', 'vec3 o = labPlace(vec3(x, y, z), vec4(bx, by, bz, gamma));', ['o.x', 'o.y', 'o.z'],
+          boosts.flatMap(b => places.map(([x, y, z]) => ({ x, y, z, ...boostOf(b) }))), ({ x, y, z, bx, by, bz, gamma }) => labPlace([x, y, z], [bx, by, bz, gamma], [0, 0, 0])),
+        one('ownSpeedOf', 'a 4-velocity (c T, u) in its frame', 'vec3 o = ownSpeedOf(vec3(ux, uy, uz), time, vec4(bx, by, bz, gamma), light);', ['o.x', 'o.y', 'o.z'],
+          boosts.flatMap(b => speeds.flatMap(([x, y, z]) => [1.1, 20, 400].map(time => ({ ux: x * light, uy: y * light, uz: z * light, time, ...boostOf(b), light })))),
+          ({ ux, uy, uz, time, bx, by, bz, gamma, light }) => ownSpeedOf([ux, uy, uz], time, [bx, by, bz, gamma], light, [0, 0, 0])),
+        one('labSpeedOf', 'a speed in its frame, with its own clock, back in the coordinates', 'vec3 o = labSpeedOf(vec3(ux, uy, uz), own, vec4(bx, by, bz, gamma), light);', ['o.x', 'o.y', 'o.z'],
+          boosts.flatMap(b => speeds.flatMap(([x, y, z]) => [1.1, 20, 400].map(own => ({ ux: x * light, uy: y * light, uz: z * light, own, ...boostOf(b), light })))),
+          ({ ux, uy, uz, own, bx, by, bz, gamma, light }) => labSpeedOf([ux, uy, uz], own, [bx, by, bz, gamma], light, [0, 0, 0])),
+        one('ownPace', 'the far camera\'s pace of a clock in its frame', 'float p = ownPace(clock, vec3(ux, uy, uz), vec4(bx, by, bz, gamma), light);', ['p'],
+          boosts.flatMap(b => speeds.flatMap(([x, y, z]) => [1, 0.05, 0.0025].map(clock => ({ clock, ux: x * light, uy: y * light, uz: z * light, ...boostOf(b), light })))),
+          ({ clock, ux, uy, uz, bx, by, bz, gamma, light }) => [ownPace(clock, [ux, uy, uz], [bx, by, bz, gamma], light)])
+      ]
+    })(),
     {
       name: 'debrisOffset',
       law: 'where a piece of a torn star stands in it, drawn by its mass from the star\'s table of mass (Lane and Emden\'s polytrope) and evenly over the sphere',

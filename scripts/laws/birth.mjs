@@ -3029,7 +3029,7 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // Inside PAIR_FLOOR of a horizon of a still pair a body moves by that hole's own law (E31, pairHolds), whose
+  // Inside PAIR_FLOOR of a horizon of a still pair a body moves by that hole's own law (E31, pairOwnFloor), whose
   // geodesic slows it to nothing by the far camera's clock: dt / dr = E / ((1 - r_s / r) sqrt(E^2 - 1 + r_s / r))
   // with E^2 = 1 - 1 / 4 for a fall from rest 4 r_s out, summed here over even steps of ln(r - r_s). The other
   // hole, 10 r_s away, slows that clock a twentieth more, which the frame allowed holds. The metric held as it
@@ -3067,6 +3067,68 @@ export default function birth ({ law, waiting }, m) {
       }
       t.above(`the hole ${k === 0 ? 'main' : 'second'}: the eighth of a frame it is taken in`, gone, 0)
       t.near(`the hole ${k === 0 ? 'main' : 'second'}: the frames from ${floor} of its horizon to where it is taken, ${(law * rs / light).toFixed(2)} by its own geodesic`, (gone - entered) / 8, law * rs / light, 1)
+    }
+  })
+
+  // Inside PAIR_FLOOR of a horizon of a moving pair a body moves by that hole's own law in the hole's own frame
+  // (E67, step_space_pair.ts), the hole's metric there Schwarzschild's boosted to its velocity (E36): its
+  // geodesic slows it to nothing by the far camera's clock, t = gamma (t' + beta . x' / c), t' the hole's own as
+  // above. The default pair (Size 1, Distance 8, Orbit Speed 1) moves each hole at some 0.11 c, so each eighth of a
+  // frame is a frame of the scene of its own, the pair where it stands then, and the body is let go at rest in the
+  // hole's frame, on the side away from the other. The other hole slows that clock some 3% more, which the frame
+  // allowed holds. The metric held as it stands at the floor crossed it in 1.375 frames, where the geodesic takes 6.19
+  law('A fall into a hole of a moving pair takes the far camera\'s time of the hole\'s own boosted geodesic from PAIR_FLOOR of its horizon to where it is taken, within a frame: on the step\'s model round the default pair at Orbit Speed 1, a body let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, counted in eighths of a frame', t => {
+    const floor = m.units.PAIR_FLOOR
+    const { pairBoostBy, ownPlace, labPlace } = m.pair_metric
+    for (const k of [0, 1]) {
+      const { scene, input } = sceneOf(m, { companionSize: 1, numParticles: 100 })
+      scene.advance(0, input, false)
+      for (let f = 0; f < 16; f++) scene.advance(1 / 480, input)
+      // The hole's place, velocity, size and capture radius where the frame ends, and the other's place
+      const holeOf = step => {
+        const unit = step.holeDepth / step.focal
+        const light = fieldLight(step) * unit
+        const [main, second] = holesOf(step)
+        const hole = k === 0 ? main : second
+        return {
+          light, at: hole.at, other: (k === 0 ? second : main).at, rs: 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light),
+          speed: k === 0 ? [step.holeVelX, step.holeVelY, step.holeVelZ] : [step.companionVelX, step.companionVelY, step.companionVelZ],
+          taken: (k === 0 ? step.captureRadius : step.companionCapture) * unit
+        }
+      }
+      const first = holeOf(scene.frame.step)
+      const boost = pairBoostBy(first.speed, first.light, [0, 0, 0, 1])
+      const apart = [0, 1, 2].map(c => first.at[c] - first.other[c])
+      const out = ownPlace(apart, boost, [0, 0, 0])
+      const away = Math.hypot(...out)
+      const n = out.map(c => c / away)
+      const start = labPlace(n.map(c => 4 * first.rs * c), boost, [0, 0, 0])
+      // At rest in the hole's frame: u = gamma beta c dt' / dtau, dt' / dtau = 1 / sqrt(1 - 1 / 4) at 4 r_s
+      const record = new Float64Array(RECORD)
+      record.set([0, 1, 2].map(c => first.at[c] + start[c]).concat([1], first.speed.map(v => v * boost[3] / Math.sqrt(0.75)), [1]))
+      const energySq = 1 - 1 / 4
+      const from = Math.log(first.taken / first.rs - 1)
+      const to = Math.log(floor - 1)
+      let own = 0
+      for (let cell = 0; cell < 4000; cell++) {
+        const room = Math.exp(from + (to - from) * (cell + 0.5) / 4000)
+        own += (to - from) / 4000 * Math.sqrt(energySq) * (1 + room) / Math.sqrt(energySq - room / (1 + room))
+      }
+      const beta = boost.slice(0, 3)
+      const law = boost[3] * (own + (first.taken / first.rs - floor) * (beta[0] * n[0] + beta[1] * n[1] + beta[2] * n[2])) * first.rs / first.light
+      let entered = -1
+      let gone = -1
+      for (let f = 0; f < 8 * 120 && gone < 0; f++) {
+        scene.advance(1 / 480, input)
+        const step = scene.frame.step
+        stepModel(m, step, { spawnRadius: scene.frame.spawnRadius, speedVariance: scene.frame.speedVariance }).run(record, 1, 1, step.frameScale, f, { born: () => { gone = f } })
+        const now = holeOf(step)
+        const there = ownPlace([0, 1, 2].map(c => record[c] - now.at[c]), pairBoostBy(now.speed, now.light, [0, 0, 0, 1]), [0, 0, 0])
+        if (entered < 0 && (gone >= 0 || Math.hypot(...there) < floor * now.rs)) entered = f
+      }
+      const name = k === 0 ? 'main' : 'second'
+      t.above(`the hole ${name}, moving at ${Math.hypot(...beta).toFixed(3)} c: the eighth of a frame it is taken in`, gone, 0)
+      t.near(`the hole ${name}: the frames from ${floor} of its horizon to where it is taken, ${law.toFixed(2)} by its own boosted geodesic`, (gone - entered) / 8, law, 1)
     }
   })
 

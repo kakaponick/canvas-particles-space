@@ -407,3 +407,25 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
 - **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
+
+### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u
+
+Sources: E67 (13.12.2026, found while it was built): `motion` and `heldStill` in `step_space_light.ts`, the
+speed the step keeps outside a moving pair's floors (`kept`, u in the pair's coordinates, `pairOwnTime`).
+
+- **Now.** Outside a moving hole's floor the light law takes the speed kept, u = dx/dtau in the pair's
+  coordinates, less the hole's velocity (`heldStill`), as the body's motion beside the observer at rest by the
+  hole. On a moving hole's boosted metric u holds gamma beta c (dt'/dtau - 1) along the hole's motion that is
+  no motion of the body: on the default pair (beta 0.110), for a body falling from rest 4 r_s from the second
+  hole, 2.0 c at the floor and 0.08 c at 2 r_s; inside the floor since E67 the light reads the body's speed in
+  the hole's own frame.
+- **Size.** Not measured on the picture: at 2 r_s some 37% of the brightness at Beaming 4 `[inferred: from the
+  motion alone, not through the light law]`.
+- **Law.** A body's light is shifted by its motion against the observer at rest beside it in the field it moves
+  in: round a moving hole that observer is at rest in the hole's frame, where the body's speed is u' (E67's
+  `ownSpeedOf`).
+- **Target.** The size read first on the step's model and its light law, by eighths of a frame, at the defaults
+  and Beaming 0 and 4; then the motion the light reads outside the floor taken in the nearer hole's frame (u',
+  with E67's boost) where its well holds the shift.
+- **Done when.** A law: a body falling from rest 4 r_s from either hole of the default pair is seen, outside the
+  floor, shifted as its speed in the hole's frame says, within a step of an 8-bit channel at Beaming 0 and 4.

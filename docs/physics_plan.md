@@ -75,8 +75,8 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_laws.ts`, `step_space.ts`, `scripts/laws/step_model.mjs` |
-| E67 | Inside the floor of a moving hole of a pair a body moves by that hole's boosted law | | `step_space_pair.ts`, `step_pair_boost.ts`, `scripts/laws/step_model.mjs` |
 | E66 | A spinning hole of a pair takes a body where one alone does | | `step_space_pair.ts`, `scripts/laws/step_model.mjs`, `orbiters.ts` |
+| E68 | The pair's floor path costs nothing at the defaults | | `step_space.ts`, `step_space_pair.ts`, `step_space_clock.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
@@ -90,6 +90,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | F43 | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left | | `step_stroke.ts`, `ray_image.ts`, `behind_glsl.ts`, `particle_renderer.ts` (F44's table's unit) |
 | F45 | Round a spinning hole each image's light takes its time along Kerr's ray | F40, F43 | `light_time.ts`, `kerr_trace.ts` |
+| F47 | Round a moving pair the light law reads a body's motion, not the coordinates' u | | `step_space_light.ts`, `scripts/laws/step_model.mjs` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

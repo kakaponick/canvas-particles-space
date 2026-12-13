@@ -10,9 +10,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   knobs' ends.
 - Missing: `lab.mjs` (or a law's helper) that runs one body's fall on the step's model beside the hole's own
   geodesic and prints, a frame at a time, its place in pixels and its 8-bit level over Redshift, Beaming, Exposure
-  and Ray Image, round a still or a spinning hole of a pair.
+  and Ray Image, round a still, a spinning or a moving hole of a pair (E67 took a script of its own again: round a
+  moving pair each eighth is a frame of the scene of its own, a model for each, and the geodesic is the hole's own
+  boosted, t = gamma (t' + beta . x' / c)).
 - Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
-  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's and E67's Size in `docs/physics_plan/e_matter.md`.
+  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's Size in `docs/physics_plan/e_matter.md`.
 
 ### A reference ray that never met a spinning horizon, and a front an hour deep (2026-12-13)
 - Wanted / got: F42's light front over the sheet, rays launched over the whole sky through the pair's metric. A ray
@@ -28,6 +30,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   again).
 - Where: `scripts/lab/sheet_front.mjs` (the habit, in its march: light 16 r_s / c within 1.5 horizons, or past a
   million a step, is the hole's), `node scripts/lab.mjs sheet --deep`, F42 of docs/physics_plan/f_light.md.
+
+### The defaults' bytes moved by a path they never run (2026-12-13)
+- Wanted / got: E67's moving floor, a path no frame without a second hole takes, writing the defaults' same bytes
+  (`step_pair.mjs same`); it wrote 170 000 to 250 000 of 86 million floats other by their last digits, four runs of
+  some five minutes each (the turn's wait among them) and three texts to find the edit, a select inside the
+  clock's loop over the holes.
+- Missing: `step_pair.mjs same` taking several texts in one turn (`same <a> <b> ...`), so the parts of a change are
+  told apart in one run; it takes one.
+- Where: `docs/checks.md`, "A path the defaults do not run keeps their bytes" (the habit); `scripts/step_pair.mjs`.
 
 ### A change to a module the scene imports runs every law again (2026-12-13)
 - Wanted / got: a law whose inputs did not move left alone; a kept law is keyed by its subject, and 21 of 27

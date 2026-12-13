@@ -1398,3 +1398,40 @@ export function pairAt (first: Vec3, second: Vec3, firstSpeed: Vec3, secondSpeed
     jerks: [part(one, 9), part(two, 9)]
   }
 }
+
+// A moving hole's own frame, inside whose floor a body moves by the hole's own law (E67; step_space_pair.ts says the
+// law, its functions of the same names are the step's, and scripts/mirrors/rows.mjs holds the two together): the
+// hole's boost at the velocity `v`, beta = v / c and gamma; a place `from` the hole at one time of the coordinates
+// in its frame, x' = from + kappa (beta . from) beta, kappa = gamma^2 / (gamma + 1), and back; a 4-velocity
+// (c T, u) in its frame, u', and u' with its own dt' / dtau `own` back in the coordinates; and the pace of the far
+// camera's clock at which a body's own runs, its clock `clock` there (dtau / dt') moving at `u` there, dt = gamma
+// (dt' + beta . dx' / c). Each writes into `out`, which may be its input
+// (beta^2 held at 0.999999, as the step's float holds it)
+export function pairBoostBy (v: ArrayLike<number>, light: number, out: number[] | Float64Array) {
+  for (let c = 0; c < 3; c++) out[c] = v[c] / light
+  out[3] = 1 / Math.sqrt(1 - Math.min(out[0] * out[0] + out[1] * out[1] + out[2] * out[2], 0.999999))
+  return out
+}
+export function ownPlace (from: ArrayLike<number>, boost: ArrayLike<number>, out: number[] | Float64Array) {
+  const along = boost[3] * boost[3] / (boost[3] + 1) * (boost[0] * from[0] + boost[1] * from[1] + boost[2] * from[2])
+  for (let c = 0; c < 3; c++) out[c] = from[c] + boost[c] * along
+  return out
+}
+export function labPlace (own: ArrayLike<number>, boost: ArrayLike<number>, out: number[] | Float64Array) {
+  const along = boost[3] / (boost[3] + 1) * (boost[0] * own[0] + boost[1] * own[1] + boost[2] * own[2])
+  for (let c = 0; c < 3; c++) out[c] = own[c] - boost[c] * along
+  return out
+}
+export function ownSpeedOf (u: ArrayLike<number>, time: number, boost: ArrayLike<number>, light: number, out: number[] | Float64Array) {
+  const along = boost[3] * boost[3] / (boost[3] + 1) * (boost[0] * u[0] + boost[1] * u[1] + boost[2] * u[2]) - boost[3] * light * time
+  for (let c = 0; c < 3; c++) out[c] = u[c] + boost[c] * along
+  return out
+}
+export function labSpeedOf (u: ArrayLike<number>, own: number, boost: ArrayLike<number>, light: number, out: number[] | Float64Array) {
+  const along = boost[3] * boost[3] / (boost[3] + 1) * (boost[0] * u[0] + boost[1] * u[1] + boost[2] * u[2]) + boost[3] * light * own
+  for (let c = 0; c < 3; c++) out[c] = u[c] + boost[c] * along
+  return out
+}
+export function ownPace (clock: number, u: ArrayLike<number>, boost: ArrayLike<number>, light: number) {
+  return clock / (boost[3] * (1 + clock * (boost[0] * u[0] + boost[1] * u[1] + boost[2] * u[2]) / light))
+}

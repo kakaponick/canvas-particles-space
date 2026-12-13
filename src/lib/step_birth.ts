@@ -305,7 +305,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       vec3(s_burstVX, s_burstVY, s_burstVZ), vec3(s_burstBodyVX, s_burstBodyVY, s_burstBodyVZ), vec3(s_burstKickX, s_burstKickY, s_burstKickZ), offset
     );
     place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + (vec3(s_burstX, s_burstY, s_burstZ) + offset) * unit, -1.0);
-    drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), s_holeLift > 0.0 ? -1.0 - alphaOf(drift.w) : drift.w);
+    drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), s_holeLift > 0.0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w));
   }
 
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette

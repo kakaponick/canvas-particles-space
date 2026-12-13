@@ -100,6 +100,13 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   page's records and gives their ratio by the page's clock; `passes --readback 8` times a pass drawn over
   what is there, and `passes --rate 60` a whole step, the card waited for, which is what a change to the
   frame's passes is judged by there. `same` runs the frame's program alone: a change to the past's text alone (`fieldStepVertexShaderSource(..., true)`) is held by `node scripts/lab.mjs step --steps <n>` beside the same run without `--steps`, their records' hashes equal, on scenes where the change runs (`--aim` for the flight, `--collisions 0` for a ring the gas leaves alone).
+- **A path the defaults do not run keeps their bytes by leaving master's expressions whole** (E67, 13.12.2026):
+  its value is laid over theirs in a block of its own, behind its gate, after the loop or the expression it
+  replaces, never folded into them as a select. The compiler shares and reorders arithmetic across a whole
+  expression: a select of the frame's place inside the clock's loop over the holes, never taken at the defaults,
+  moved 170 000 of 86 million floats by their last digits there, and the same value laid after that loop moved
+  none. `same` against a text with one part of the change taken out (`step_hash.mjs --text`, the part cut from
+  the file) tells which part moves the bytes, one run each.
 - **A cold compile is timed in turn**: `node scripts/step_pair.mjs compile <a> <b>`. Other agents' builds
   move one compile by a half, so a difference counts only when every round shows it; the header says how to
   read the two texts linked at the same moment. `node scripts/step_hash.mjs --text` writes a checkout's text

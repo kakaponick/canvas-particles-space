@@ -108,7 +108,8 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
   // speed beside the hole and the growth pushes it out by H^2 r (stepSpace), where space's carry and Hubble's drag
   // are the flat space's beyond. Which frame a record's kept speed is in rides the sign of its alpha (drift.w): below
-  // 0 the hole's, -1 - alpha. The alpha itself
+  // 0 the hole's, -1 - alpha (round a pair, where no still hole of a growing space stands, a moving hole's own inside
+  // its floor: E67, step_space_pair.ts). The alpha itself
   float alphaOf (float w) {
     return w < 0.0 ? -1.0 - w : w;
   }

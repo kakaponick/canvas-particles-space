@@ -16,6 +16,8 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
       // within 0.3 of a frame of the geodesic's far camera only while the room bounded each piece, ten for each
       // e-fold of the room a fall crossed; so taken, no room bounds a fall into a still hole (E35, 11.12.2026). Where
       // the pace quickens along s (a climb out of the well) the piece is held to the far time of its most s (farSpan).
+      // In a moving hole's own frame (E67) its clock there is read where its move there is halfway, and the far
+      // camera's time is gamma (dt' + beta . dx' / c) of that frame's (ownPace).
       // Where no clock changes (Far Clock 0) the move's middle is read once for a spinning hole's turn, and twice
       // while Relativity changes s's pace. A middle is taken no nearer a hole that does not spin than the sphere that
       // takes what reaches it, inside which its clock stops.
@@ -60,6 +62,19 @@ export const SPACE_CLOCK_GLSL = `      // The piece it takes, of the far camera'
           } else if (s_farClock > 0.0 && !comoved) {
             clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_farClock);
           }
+        }
+        // In a moving hole's frame (E67, where no hole spins) each hole's clock where the move there is read: the
+        // hole's own by the far camera's pace of its frame (ownPace), the other's where that place stands in the
+        // coordinates, the two holes written out with no loop of their own. (Worked out after the loop above, which
+        // reads the coordinates' place, and not in it: so written, the step's text of a frame with no such hole
+        // compiles to the same arithmetic)
+        if (ownHole >= 0 && s_farClock > 0.0) {
+          vec4 boost = ownBoost;
+          int other = 1 - ownHole;
+          clock.x = mix(1.0, ownPace(ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, 0.0), moving, boost, light),
+            s_farClock);
+          vec3 from = centres[ownHole] + labPlace(there, boost) - centres[other];
+          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], moving, light, 0.0), s_farClock);
         }
         // That frame's clock (comovingClock), at any distance, as space carries it at any distance
         if (s_farClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_farClock);

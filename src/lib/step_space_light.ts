@@ -46,11 +46,13 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_endFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
-    // Light from near a hole is seen dimmed by its climb out of the well, by the true distance, and round a
-    // spinning hole by its angle from the axis too, as a clock that does not turn against space keeps time there
+    // Light from near a hole is seen dimmed by its climb out of the well, by the true distance (inside a moving
+    // hole's floor its own, in that hole's frame: E67), and round a spinning hole by its angle from the axis too, as
+    // a clock that does not turn against space keeps time there
     if (hasHole && s_redshift > 0.0) {
       for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
+        if (k == ownHole) from = ownAt;
         float dist = length(from);
         if (spins[k] > 0.0) {
           float schwarzschild = shadows[k] / SHADOW_RADII;
@@ -67,13 +69,15 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
+      if (ownHole >= 0) beside = kept;
       float holder = cooler ? secondRadius : heavy;
       if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst, cooler ? 0.0 : s_holeLift)) {
         shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit, cooler ? s_companionHeatPeak : s_heatPeak), did.heat);
         did.hot = true;
       }
     }
-    // and shifted by its own motion, the speed it keeps (the flight's with it), as the observer at rest beside
+    // and shifted by its own motion, the speed it keeps (the flight's with it; inside a moving hole's floor its speed
+    // in the hole's frame with the hole's, as heldStill counts a hole's motion), as the observer at rest beside
     // it counts it (heldStill), the one the climb above is taken by: by each hole that does not spin, along that
     // hole's radius (in McVittie's comoving frame round a lone still hole, the far clock's own observer,
     // comovingSeen), and by each that spins, the observer who turns with space (kerrSeen), whose own turn
@@ -96,9 +100,11 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // than before
     if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
       vec3 motion = kept / light;
+      if (ownHole >= 0) motion = (kept + ownSpeed) / light;
       vec3 frame = vec3(0.0);
       for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
+        if (k == ownHole) from = ownAt;
         vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
         if (spins[k] > 0.0) motion = kerrSeen(motion, from, shadows[k] / SHADOW_RADII, axes[k], spins[k], holeMoves, frame);
         else motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
