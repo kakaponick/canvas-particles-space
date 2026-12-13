@@ -61,8 +61,11 @@ const LIGHT = (() => {
 })()
 const AMBIENT = 0.24
 const DIFFUSE = 0.76
-// The pixels a piece's own colour spreads past its edge, so neighbouring pieces show no seam between them
-const SEAM = 0.6
+// The width in pixels of the stroke a piece's own colour spreads past its edge with, so neighbouring pieces
+// show no seam between them: half of it a side, past a pixel's half diagonal (0.71), so a pixel on a shared
+// edge is covered whole at any slope. At 0.6 the black behind showed through every edge, a faint lattice of
+// the pieces on each face of a 1080p render (films/falling_cube, 13.12.2026)
+const SEAM = 1.5
 // The pieces' edges at most: a face's triangles cut finer than this cost frame time for no curve that shows
 export const MAX_PIECES = 10
 
@@ -382,9 +385,13 @@ function rayTo (from: number, u: number, sweep: number) {
 }
 
 // Shades a piece's colour is drawn in: its key light in LIT steps, its light's shift in SHIFTED steps; each
-// pair one string, made once for a body as it is first needed
-const LIT = 32
-const SHIFTED = 32
+// pair one string, made once for a body as it is first needed. Each step is under one 8-bit level of the
+// brightest channel, so a face whose pieces' light or shift lie across a step shows no seam: the key light
+// moves DIFFUSE / LIT of white a step, the shift's g^4 about 4 / SHIFTED of it near g = 1. At 32 steps each
+// a cube's face showed a diagonal seam where its two halves fell either side of a step, and the shift's
+// fall to the rim ran in bands up to an eighth of the light apart (films/falling_cube, 13.12.2026)
+const LIT = 256
+const SHIFTED = 1024
 const shadesOf = new WeakMap<BodyGraphic, string[]>()
 function colourOf (body: BodyGraphic, light: number, shift: number) {
   let list = shadesOf.get(body)
