@@ -24,7 +24,8 @@
 //
 // What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
 // by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
-// the agent has run those before asking. Each check's output is kept in the temporary folder (its path is
+// the agent has run those before asking. A change that edits a doc runs `node scripts/doc_sizes.mjs` (seconds)
+// before asking too: lint refuses a line past its bound only after the wait in the queue. Each check's output is kept in the temporary folder (its path is
 // printed); a landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
 // its command's words, which every agent's landing shares.
 //

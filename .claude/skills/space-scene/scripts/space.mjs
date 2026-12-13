@@ -39,7 +39,9 @@
 // at 16 is black), the largest step between two frames (a flash), and `blend=all_mode=difference` of two
 // seconds (whether what should move moved). A still's part is read the same way, `crop=w:h:x:y` before
 // signalstats (two sides of a ring in boxes mirrored about its middle); ffmpeg is the film server's
-// (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH.
+// (SPACE_FFMPEG, ~/.space-film, or the PATH), which may be on no PATH. A ring's radius is read off one row of
+// pixels through its middle (`-vf format=rgb24,crop=1920:1:0:540:exact=1 -f rawvideo -pix_fmt rgb24`): without
+// the format a JPEG's halved chroma rounds a crop one pixel high to none.
 //
 // A zoom into the Mandelbrot set takes the same commands with "fractal-" before them (fractal-guide,
 // fractal-check, fractal-preview, fractal-render) and a fractal film, a .json file or a .js script.

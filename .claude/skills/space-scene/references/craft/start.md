@@ -66,6 +66,11 @@ One law each, popular science in Russian, each with a frame of its own (the grad
   hole; signs with dark letters on a plate).
 - `late_echo.js`: Light Front's train of flashes passing a hole, then the same flash as photons, black and
   white, the frame turned a quarter, words in stacks on black strips.
+- `dust_echo.js`: a blast's light echo on Dust Depth's sheet with the camera locked off and the Blast Clock
+  alone moving: the flash at the clock's own pace, run back, then 16 times slower beside a dashed ring at
+  light's speed, which the echo on dust before the star outruns; the sheet behind the star lit late, as a ring
+  round the new hole's shadow; the matter front at `matterSpeed` 0.03 at the clock's own pace (no field: the
+  blast's dust and fronts alone).
 - `standoff.js`: Expansion against the pull along one narrow current seen from the side, marks where the two
   are even, the frame's black lifted to a pale sea green (stream past one way, a ring of matter in orbit).
 - `spin_cycle.js`: Magnetic Field's jets with Field Lines drawn over them, the hole held low by the camera's

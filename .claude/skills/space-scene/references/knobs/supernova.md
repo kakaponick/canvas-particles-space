@@ -33,6 +33,15 @@ title the hole takes, every part a track), is a tested start for any of them.
   (-40 and more) is seen late, so the clock runs long for it; a late grain is no dimmer for it. With a
   second hole the blast stands between the two, and its light and the grains' bend round both: dust behind
   either hole, seen from the blast, lights late, by light that went round that hole.
+- A film moves the one sheet between depths while no grain of either is lit on the frame: a still just
+  before and just after the key shows the same black. The light crosses a sheet 4 radii before the star in
+  0.6 s of the clock; one 8 behind a hole first lights some 1.15 s in, later than twice its depth by the
+  hole's bend. A long `echoDecay` keeps a sheet lit long after its ring has left: at 0.35 the sheet 8 behind
+  a hole still showed grey wisps at 3.3 s of the clock and was black by 5 (`films/dust_echo/dust_echo.js`).
+- An echo whose light is the dust's alone takes `lightPower` 0 and `lightDustContrast` 1: the front's band,
+  `lightWidth` 0.008 at its default, a sixth as wide as a 0.04 s flash's rise, drew a hard bright circle round
+  every ring, and below `lightDustContrast` 1 a share of it stands over bare black; the echo's swell, weighted
+  by the dust, draws the ring's leading edge then.
 - The blast happens where the hole stands (`blackHoleX`, `blackHoleY`); `fieldAtHole` 1 has the field fly
   out of there too, which a blast that bears the field wants.
 - A hole that forms is three tracks from 0 to 1: `blackHoleFormed` (the shadow, the horizon and everything

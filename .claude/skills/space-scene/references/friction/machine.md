@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A landing refused on a doc's line after its wait in the queue (2026-12-13)
+- Wanted / got: the echo gate's fix landed; after its turn in the queue `pnpm lint` refused it, a line of
+  docs/scene/lens.md at 1 254 characters (`doc_sizes.mjs`, 1 000 at most), and the second landing waited its
+  turn again behind the other agents' films.
+- Missing: `land.mjs` running the lint's scripts of seconds (`doc_sizes.mjs`, `films.mjs check`,
+  `scene_kinds.mjs`, `step_parts.mjs`) on the diff before it takes its ticket.
+- Where: `scripts/land.mjs` (the habit, in its header), `scripts/doc_sizes.mjs`.
+
 ### A build's stray file folded into a package's commit (2026-12-11)
 - Wanted / got: E37's commit, its task's files alone; it carried `tsconfig.tsbuildinfo`, which a `tsc -b`
   left in the worktree before a work-in-progress commit staged everything (`git add -A`), and the landing's

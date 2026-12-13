@@ -139,7 +139,8 @@ from the first second.
   s of film.
 - Send a set of films through each step in one call (`check a.js b.js c.js`, `preview a.js a.jpg - b.js
   b.jpg -`, `render a.js a.mp4 high b.js b.mp4 high`): one browser for the line, 1.2 s for five checks
-  where five calls took 6 s. A drawing call queues behind the other agents' drawings and says when its wait
+  where five calls took 6 s. Each `-` there is a film's seconds list left to the film, no mark between
+  jobs: with seconds given the jobs follow each other bare (`preview a.js a.jpg 1,2 b.js b.jpg 3,4`). A drawing call queues behind the other agents' drawings and says when its wait
   begins and ends: read its output whole. After a fix, preview again only the films and seconds that
   changed.
 - A look matched to a reference is judged with a still beside the reference, fixing what differs; a
