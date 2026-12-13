@@ -496,9 +496,11 @@ export const SIMULATION_SETTING_SPECS = {
     // all but a few particles out of the field as fast as they are made, and 256, which leaves none, moves the
     // frame 24% as much as the default to 128 does (1080p stills)
     expansion: curved(spec('Expansion', -215, 128, 0.01, perSecond(2), 'Share of its size space grows a second', { default: 0, gate: ['fieldEnabled'] }), 3),
-    // Ends: 0, none; 10, where the picture stops: the far field's light is shifted out of sight (to 20 moves
-    // the frame by 0.3 of a level)
-    expansionRedshift: spec('Far Redshift', 0, 10, 0.05, plain(2), 'Redshift z at the far end of the field', { default: 1, gate: ['expansion', 'fieldEnabled'] }),
+    // A multiple of the redshift growing space gives the light (stretched of step_light.ts, E9), of its doublings, 1 the
+    // real thing. Ends: 0, none; 10, where the picture stops: at the Expansion of a film of growth, 0.15 a second, the
+    // far end's 0.45 doublings at the defaults become 4.5, its light 2^-18 of itself at Beaming 4, out of sight
+    // (worked out, not measured: the operator's word of 13.12.2026, no tests)
+    expansionRedshift: spec('Far Redshift', 0, 10, 0.05, times(2), 'Growth\'s redshift; 1 = nature\'s', { default: 1, real: 1, gate: ['expansion', 'fieldEnabled'] }),
     // The jets' field: which simulation's (jet_table.ts)
     magnet: choice('Magnetic Field', JET_KINDS, 'Field that throws jets: SANE or MAD', { default: 0, gate: ['gravityStrength', 'blackHoleSize', 'fieldEnabled'] }),
     // Ends: 0.001, where the picture stops: a jet's Lorentz factor may reach 1 001, past any jet measured, and

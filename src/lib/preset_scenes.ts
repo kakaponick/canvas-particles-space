@@ -552,7 +552,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       blackHoleSize: 0,
       baseSpeed: 0,
       expansion: 0.15,
-      expansionRedshift: 2,
       numParticles: 30000,
       trailIntensity: 0.06,
       lightEnergy: 1,

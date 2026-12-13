@@ -13,7 +13,7 @@
 // reads it back (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
-import { sceneOf } from './stand_in.mjs'
+import { frameOf, sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
 export default function flight ({ law }, m) {
@@ -424,4 +424,39 @@ export default function flight ({ law }, m) {
       const most = Math.max(...still)
       t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
     }))
+
+  // E9: growing space stretches the light of the flight's matter by as much as space grew while it came, 1 + z =
+  // e^(H t) (stretched of step_light.ts, cut out of the step's text and run as a card rounds it, on the numbers
+  // advance hands the step). In flat space a particle d from the camera, its light d / c on the way, holds Hubble's
+  // z = H d / c while z is small, and one whose light took de Sitter's time from a place now d away, ln(1 + H d / c) /
+  // H, writes 1 + H d / c exactly, growing and shrinking. Far Redshift multiplies the doublings. Which time the step
+  // hands it (the image's light time, seenStroke's lightLeft) needs the card: `node scripts/lab.mjs step`
+  const stretchText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'stretched').text
+  const stretchRun = readGlsl(stretchText, CARD)
+  law('Growing space reddens the flight\'s matter by Hubble\'s law: at Far Redshift 1 a particle d from the camera, its light d / c on the way, is shifted -log2(1 + H d / c) doublings within 1% while |H d / c| is at most 0.01, a place d away now in de Sitter\'s space exactly that to 1e-5 at H d / c from -0.9 to 3, its light 2^(Beaming shift), and Far Redshift 2 twice the doublings, as a card rounds it, on the numbers advance hands the step at Expansion 0.15, 1.2 and -1 with no hole', t => {
+    for (const expansion of [0.15, 1.2, -1]) {
+      for (const redshift of [1, 2]) {
+        const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion, expansionRedshift: redshift })
+        t.within(`Expansion ${expansion}: the step's growth a 60 Hz frame, a sixtieth of it`, step.expansion, expansion / 60, FLOAT)
+        t.within(`Far Redshift ${redshift}: the step's multiple`, step.farRedshift, redshift, FLOAT)
+        const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+        for (const key of ['expansion', 'farRedshift', 'beam']) numbers[STEP_SLOTS[key]] = step[key]
+        const H = step.expansion
+        const shifted = time => stretchRun({ time }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
+        // Hubble's law, H d / c in light's d / c
+        for (const x of [0.001, 0.005, 0.01]) {
+          const z = Math.sign(H) * x
+          const [shift] = shifted(z / H)
+          t.within(`Expansion ${expansion}, Far Redshift ${redshift}: a particle at H d / c = ${z}, its shift against Hubble's -log2(1 + H d / c), doublings`, shift, -redshift * Math.log2(1 + z), 0.01)
+        }
+        // De Sitter's: a place now d away whose light took ln(1 + H d / c) / H
+        for (const z of H > 0 ? [0.5, 1, 3] : [-0.5, -0.9]) {
+          const [shift, kept] = shifted(Math.log(1 + z) / H)
+          const law = -redshift * Math.log2(1 + z)
+          t.within(`Expansion ${expansion}, Far Redshift ${redshift}: a place now at H d / c = ${z} in de Sitter's space, doublings`, shift, law, 1e-5)
+          t.within('and its light, 2^(Beaming shift)', kept, 2 ** (step.beam * law), 1e-4)
+        }
+      }
+    }
+  })
 }

@@ -136,7 +136,23 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       shown *= shiftLight(did.doppler, s_beam);
       did.shift += did.doppler;
     }
-    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) shown *= stretched(seenTo.z, did.shift);
+    // and stretched by the growth over the time its light took to come (stretched, E9): the time its image's place was
+    // taken back by (seenStroke left it in lightLeft, counted from the frames every body shares, s_focal / s_light), no
+    // less than the straight line's from where it is drawn, which a delay held at its line's reach (lineReach) falls short of.
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+    // taken as recommended), 13.12.2026, E9 of docs/physics_plan.md: the light is stretched as the camera that moves with
+    // the growth sees it. What it leaves out: where F41 keeps the static camera (a shrinking space, a spin, a pair, a planet,
+    // a neutron star, and no hole), that camera's own motion against the carry at its place, H D toward the field's middle
+    // D away, which blues the field ahead by up to gamma (1 + H D / c). Where it stops holding: 0.16 doublings at Expansion
+    // 0.15 a second at the default depth, worked out (c 2 025 scene units a second at 1080p, D 1 500), and past H D / c = 1,
+    // Expansion 1.35 there, no static camera stands at all. What nature's law would cost: a dot product a particle, but the
+    // static camera's own motion first, which the composite's lens, the lines and the scene's drawn motion do not take
+    // either (F41's remainder for a shrinking space, E38 for a spin and a pair)
+    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) {
+      float came = length(seenTo) / light;
+      if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);
+      shown *= stretched(came, did.shift);
+    }
     did.farShare = min(seenTo.z / s_farZ, 1.0);
     did.shown = shown;
     // A blast reveals the field by the true distance from it, which happened at the hole's depth where the

@@ -5,14 +5,22 @@ The particles, the stars, the pair and the bodies. A package that changes the st
 
 ### E9. Expansion's redshift follows from Expansion
 
-Sources: step 2.14.
+Sources: E9's flight part (13.12.2026): `stretched` (`step_light.ts`) and its call (`step_space_light.ts`);
+`docs/scene/flight.md`, "The light is stretched by as much as space grew while it came".
 
-- **Now.** `expanded` carries the flight's matter from the middle of the field at the rate Expansion;
-  `stretched` reddens it by Far Redshift times its share of Field Depth, whatever Expansion is.
-- **Law.** z = H d / c for a small z: H is Expansion, d the distance from the camera, c `world.light`.
-- **Target.** Far Redshift is a multiple of that z, 1 the real thing.
-- **Done when.** In `lab.mjs step`, at Far Redshift 1, a particle d away writes a shift of -log2(1 + H d / c)
-  doublings within 1%.
+- **Now.** The flight's matter is stretched by 1 + z = e^(H t), t its image's light time (`lightLeft`, McVittie's
+  while the camera moves with the growth, F41), Far Redshift a multiple of the doublings, 1 nature's. Not
+  stretched, though their light crosses the same growing space: matter in orbit (the call's `!orbiting`), the
+  orbiting stars (`orbiters.ts`), the flows' lines (`line_shaders.ts`), the traced disc and the ring. Where F41
+  keeps the static camera the stretch is the moving camera's, a simplification with its three facts over the call.
+- **Law.** Every light that crosses space growing at a steady H arrives e^(H t) longer in wave, t its time on the
+  way by de Sitter's cosmic clock (McVittie's near a lone still hole): z = H d / c for a small z.
+- **Target.** The same stretch for matter in orbit, the orbiting stars, the flows' lines and the traced disc, from
+  the light time each image already has or the straight line's.
+- **Done when.** The law "Growing space reddens the flight's matter by Hubble's law" (`scripts/laws/flight.mjs`,
+  written 13.12.2026, not run: the operator's word, no tests) holds; in `lab.mjs step`, at Far Redshift 1, a
+  particle d away writes a shift of -log2(1 + H d / c) doublings within 1%, and a body in orbit as far away the
+  same.
 
 ### E13. A bound field's newborn stand where their fall puts them
 

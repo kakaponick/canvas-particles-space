@@ -238,12 +238,19 @@ ${DISC_HEAT_GLSL}
     return exp2(4.0 * heat);
   }
 
-  // The doublings of its frequency the light of the flight's matter "away" from the camera is stretched
-  // by on its way through growing space: 1 + z = 1 + Far Redshift times its share of Field Depth, Hubble's
-  // law for light (z = H d / c), bluer by as much while space shrinks. Its light goes as shiftLight, as any
-  // shift's does. Gives the share of the light kept and adds the doublings to the stroke's shift, "shifted"
-  float stretched (float away, inout float shifted) {
-    float shift = (s_expansion > 0.0 ? -1.0 : 1.0) * log2(1.0 + s_farRedshift * clamp(away / s_farZ, 0.0, 1.0));
+  // The doublings of its frequency the light of the flight's matter is stretched by on its way through growing
+  // space to the camera that moves with the growth, its light having taken "time" 60 Hz frames to come (E9). Space
+  // grows at one steady H, Expansion (s_expansion, a 60 Hz frame's share), so its scale goes as a(t) = e^(H t), and
+  // light between two places that move with the growth arrives a(now) / a(then) = e^(H time) longer in wave: 1 + z =
+  // e^(H time), -H time / ln 2 doublings. "time" is by de Sitter's cosmic clock, which past a still hole's turnaround
+  // radius is the far one, and McVittie's along the image's path while the camera moves with the growth round a lone
+  // still hole (mcVittieTime, F41). In flat space it is Hubble's law, z = H d / c for a small z, and exactly 1 + z =
+  // 1 + H d / c, d the place's distance now. Bluer by as much while space shrinks, H below 0. Far Redshift is a
+  // multiple of the doublings, of ln(1 + z), which is z for a small z: 1 the real thing, and a shrinking space's blue
+  // never passes 1 + z = 0. Its light goes as shiftLight, as any shift's does. Gives the share of the light kept and
+  // adds the doublings to the stroke's shift, "shifted"
+  float stretched (float time, inout float shifted) {
+    float shift = -s_farRedshift * s_expansion * time * 1.44269504;
     shifted += shift;
     return shiftLight(shift, s_beam);
   }

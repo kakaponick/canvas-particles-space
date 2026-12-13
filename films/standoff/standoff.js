@@ -54,7 +54,7 @@ film({
     cameraYaw: 70, cameraPitch: 0, cameraRoll: ROLL, cameraFloat: 0.2, blackHoleSize: 100 * SHARE,
     // The field as one narrow current through the mass; nothing flies, so only growth and the pull move it
     baseSpeed: 0, spawnRadius: 150, numParticles: 50000,
-    expansion: H, expansionRedshift: 2, gravityStrength: 0, gravityInertia: 1, gravityFalloff: 2, orbitalStrength: 0, gravityReach: 200,
+    expansion: H, gravityStrength: 0, gravityInertia: 1, gravityFalloff: 2, orbitalStrength: 0, gravityReach: 200,
     fieldOrbit: 0, fieldOrbitRadius: 6, fieldOrbitSpread: 2.5, fieldViscosity: 0,
     // Each speck gives off its light whether it drifts or hangs still, and the long trails keep the drift
     trailIntensity: 0.05, baseBrightness: 2.4, particleSize: 2.4, particleSizeMin: 1.5,

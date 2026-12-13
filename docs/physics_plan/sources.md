@@ -43,9 +43,6 @@ numbers or on a still.
   orbit's speed. No energy, no height, nothing round the second hole.
 - **2.12 Light.** `dopplerShift` is exact but takes the straight line to the eye, and its light is
   `shiftLight` of it (`shift_light.ts`); `heated` is the fourth power of `discHeat`.
-- **2.14 Expansion's redshift is its own knob.** `expanded` carries a particle from the field's middle by
-  `exp(s_expansion * s_frameScale)`; `stretched` takes 1 + z = 1 + Far Redshift times the share of Field
-  Depth, whatever `s_expansion` is.
 
 ## light
 
