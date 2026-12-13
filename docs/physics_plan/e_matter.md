@@ -33,29 +33,38 @@ cases keep the whole past today).
 
 ### E38. Round a spinning hole and a pair in a growing space the metric takes the growth
 
-Sources: E32 (11.12.2026): `growthOf`, `noReturn` and `turnaroundLift` in `units.ts`, where `scene.ts` hands a
-spinning hole no growth; `kerrLapse`, `kerrClock` and `kerrHeld` (`step_kerr.ts`, `step_laws.ts`); `pairClosed`
-and `pairClock` (`step_pair.ts`); `gravityPace` in `flows.ts`; `docs/scene/flight.md`, "Round a still hole space
-that grows is Kottler's".
+Sources: E32 (11.12.2026): `growthOf`, `noReturn`, `turnaroundLift` and `spunGrowth` in `units.ts`; `kerrLapse`,
+`grownLapse`, `kerrClock` and `kerrHeld` (`step_kerr.ts`, `step_laws.ts`); `pairClosed` and `pairClock`
+(`step_pair.ts`); `layPath` in `flows.ts`; `docs/scene/flight.md`, "Round a still hole space that grows is
+Kottler's".
 
-- **Now.** A still hole lone in a growing space has Kottler's well, horizon and capture (E32). A spinning hole
-  keeps Kerr's whatever Expansion, so round Spin 0.9 at Expansion 10 it takes a body at 1.0023 of Kerr's horizon
-  where the growth's horizon stands some 8% farther out; the holes of a pair keep Schwarzschild's and Kerr's
-  wells, horizons and clocks, on their metric (`paired`) and off it, since a carry slowed by a grown well beside
-  the pair's clock, which takes none, outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle at
-  Expansion 3 (`scripts/laws/birth.mjs`, "No body stands above a horizon"); and a flow's Gravity Pace is
-  Schwarzschild's, 0.08 where a flow ends at the default hole's grown sphere at Expansion 10, where it should be 0.
+- **Now.** A still hole lone in a growing space has Kottler's well, horizon and capture (E32). A lone spinning hole
+  has Kerr and de Sitter's well, horizon and capture (13.12.2026): its lapse (`grownLapse`, the step's `kerrLapse`
+  under growth), the camera's climb (`grownRest`), `boundTo` and the sphere it takes at (`spunGrowth`, `noReturn`),
+  normalized at the turnaround radius on its axis; its far clock is alpha / gamma with Kerr's gamma, and its
+  constants, pull and turn (`kerrHeld`, `kerrPull`, `kerrTurn`) stay Kerr's in the space the growth carries, a
+  simplification dated over `kerrClock`; the orbiting stars, the newborn's swirl and the sheet's pull round it keep
+  Kerr's. The holes of a pair keep Schwarzschild's and Kerr's wells, horizons and clocks, on their metric (`paired`)
+  and off it, since a carry slowed by a grown well beside the pair's clock, which takes none, outran a fall 1.1 r_s
+  from a main hole 7 r_s off the field's middle at Expansion 3 (`scripts/laws/birth.mjs`, "No body stands above a
+  horizon"); and a flow's path under Gravity Pace (`layPath`) is Schwarzschild's or Kerr's, ending at the photon
+  sphere or light's circle whatever the growth.
 - **Law.** Kerr and de Sitter's metric (Carter 1968): Delta_r = (r^2 + a^2)(1 - (H r / c)^2) - r_s r, Delta_theta
-  = 1 + (a H / c)^2 cos^2 theta, time counted by Xi = 1 + (a H / c)^2; the horizon where Delta_r is 0, and on the
-  axis a clock at rest runs at the root of Delta_r / (r^2 + a^2). Two holes in a growing space have no metric in
-  closed form; to the order the pair's own is taken, its lapse takes -(H R / c)^2 about the pair's centre.
-- **Target.** `kerrLapse`, `kerrClock`, `kerrHeld` and the sphere a spinning hole takes at take Delta_r's term,
-  gated on Expansion and normalized at the turnaround radius as a still hole's is; each hole of a pair its well,
-  horizon and capture, and the pair's clock and pull the growth's; a flow's pace the hole's well (`holeWell`).
-- **Done when.** A law: round Spin 0.9 at Expansion 10 the sphere the step takes at stands where the climb on
-  the axis leaves `LEAST_CLIMB` by Kerr and de Sitter's metric, and a body lit white is under half a level there
-  by the step's own text; round a still pair at Expansion 3 a fall into either hole ends at its grown sphere with
-  its light under half a level; a flow's pace is 0 at the grown horizon.
+  = 1 + (a H / c)^2 cos^2 theta, Xi = 1 + (a H / c)^2; a geodesic's Carter R = Xi^2 ((r^2 + a^2) E - a L)^2 -
+  Delta_r (r^2 + K) and Theta = Delta_theta (K - a^2 cos^2 theta) - Xi^2 (a E sin^2 theta - L)^2 / sin^2 theta in
+  Mino's time. Two holes in a growing space have no metric in closed form; to the order the pair's own is taken, its
+  lapse takes -(H R / c)^2 about the pair's centre.
+- **Target.** Round a lone spinning hole the step's `kerrHeld`, `kerrPull` and `kerrTurn` take Carter's R and Theta
+  with Delta_r, Delta_theta and Xi in the hole's static frame within its turnaround radius on the axis, with E61's
+  hand-over from the carry for a spinning hole, and `kerrClock` its own dt / dtau, lifting the simplification over
+  it; each hole of a pair its well, horizon and capture, and the pair's clock and pull the growth's term about the
+  pair's centre; a flow's path (`layPath`) the hole's grown well, Kottler's or Kerr and de Sitter's, its pace 0 at
+  the grown horizon.
+- **Done when.** `scripts/laws/kerr_matter.mjs`, "In a growing space a spinning hole takes a body", holds (written
+  13.12.2026, not run); a law: round Spin 0.9 at Expansion 10 a body let go at rest on the axis inside the
+  turnaround radius falls in the far camera's time of Kerr and de Sitter's geodesic; round a still pair at
+  Expansion 3 a fall into either hole ends at its grown sphere with its light under half a level; a flow's pace is
+  0 at the grown horizon.
 
 ### E49. Near a moving hole a body keeps its clock's root from one frame to the next
 

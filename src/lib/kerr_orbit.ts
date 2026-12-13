@@ -340,11 +340,49 @@ export function kerrTurn (x: number, y: number, z: number, ax: number, ay: numbe
 }
 
 /**
+ * Round a lone spinning hole in a growing space (E38), the square of the rate a clock that does not turn against
+ * space keeps `r` from it and `cosTheta` from its axis, against the camera's: Kerr and de Sitter's alpha^2 = Delta_r
+ * Delta_theta Sigma / (Xi^2 A) over its value at the turnaround radius on the axis, `reach`, which is `top` / Xi^2
+ * (spunGrowth of units.ts), read no farther out than that radius and held under 1; `push` is (H r_s / c)^2, above 0.
+ * The step's grownLapse is its twin.
+ */
+export function grownLapse (r: number, cosTheta: number, spin: number, push: number, reach: number, top: number) {
+  const a2 = 0.25 * spin * spin
+  const x = Math.min(r, reach)
+  const x2 = x * x
+  const cosSq = cosTheta * cosTheta
+  const sum = x2 + a2
+  const deltaR = sum * (1 - push * x2) - 2 * GM * x
+  const deltaT = 1 + push * a2 * cosSq
+  const big = deltaT * sum * sum - deltaR * a2 * (1 - cosSq)
+  return Math.min(Math.max((x2 + a2 * cosSq) * deltaT * deltaR / (big * top), 0), 1)
+}
+
+/**
+ * The square of the rate a clock at rest keeps there, against the camera's, round that hole: Kerr and de Sitter's
+ * -g_tt = (Delta_r - Delta_theta a^2 sin^2 theta) / (Xi^2 Sigma) over the same top, read no farther out than
+ * `reach`; 0 inside the ergosphere, where nothing stays at rest. Kerr's 1 - r_s r / Sigma at no growth (restWell of
+ * shift_light.ts), which the camera's own climb reads (scene.ts).
+ */
+export function grownRest (r: number, cosTheta: number, spin: number, push: number, reach: number, top: number) {
+  const a2 = 0.25 * spin * spin
+  const x = Math.min(r, reach)
+  const x2 = x * x
+  const cosSq = cosTheta * cosTheta
+  const deltaR = (x2 + a2) * (1 - push * x2) - 2 * GM * x
+  const deltaT = 1 + push * a2 * cosSq
+  return Math.min(Math.max((deltaR - deltaT * a2 * (1 - cosSq)) / ((x2 + a2 * cosSq) * top), 0), 1)
+}
+
+/**
  * The pace of the clocks a body `x`..`z` from the hole with the constants `held` is moved by, into `out`:
  * [0] its own clock against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), which is (1 - r_s /
- * r) / E at no spin, and [1] its own clock against s, dtau / ds = Sigma / r^2.
+ * r) / E at no spin, and [1] its own clock against s, dtau / ds = Sigma / r^2. Round a lone spinning hole in a
+ * growing space (`grown`: (H r_s / c)^2, the turnaround radius on the axis and the top, as grownLapse takes them;
+ * none or a push of 0 at no growth) [0] is alpha / gamma, Kerr's alpha taken out and Kerr and de Sitter's put in:
+ * the step's simplification, which its kerrClock dates and says the three facts of (step_kerr.ts).
  */
-export function kerrClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array) {
+export function kerrClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
@@ -356,6 +394,7 @@ export function kerrClock (x: number, y: number, z: number, ax: number, ay: numb
   const delta = r2 - 2 * GM * r + a2
   const big = (r2 + a2) * (r2 + a2) - a2 * delta * (1 - cosSq)
   out[0] = sigma * delta / (big * held[0] - 2 * GM * a * r * held[1])
+  if (grown && grown[0] > 0) out[0] *= Math.sqrt(grownLapse(r, up, spin, grown[0], grown[1], grown[2]) * big / Math.max(sigma * delta, 1e-6))
   out[1] = sigma / r2
 }
 
@@ -363,9 +402,11 @@ export function kerrClock (x: number, y: number, z: number, ax: number, ay: numb
  * The square of the rate a clock that does not turn against space keeps `r` from a hole spinning at `spin`
  * and `cosTheta` from its axis as a cosine, against a far camera's: alpha^2 = Sigma Delta / A, which is 1 -
  * r_s / r at no spin. Its light climbs out of the well by alpha, so the light of a body there arrives alpha
- * times redder and alpha^2 times dimmer. 0 at the horizon and inside it.
+ * times redder and alpha^2 times dimmer. 0 at the horizon and inside it. Round a lone spinning hole in a growing
+ * space (`grown`, as kerrClock takes it), Kerr and de Sitter's (grownLapse).
  */
-export function kerrLapse (r: number, cosTheta: number, spin: number) {
+export function kerrLapse (r: number, cosTheta: number, spin: number, grown?: ArrayLike<number>) {
+  if (grown && grown[0] > 0) return grownLapse(r, cosTheta, spin, grown[0], grown[1], grown[2])
   const a = 0.5 * spin
   const a2 = a * a
   const r2 = r * r

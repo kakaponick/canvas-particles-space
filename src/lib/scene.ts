@@ -49,8 +49,8 @@ import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
-import { lastOrbit } from './kerr_orbit'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, spunGrowth, turnaroundLift } from './units'
+import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
@@ -1715,11 +1715,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // out; or a planet's
     // surface or a neutron star's, the sphere of its own radius, where that lies farther out. In a growing space a
     // lone hole that does not spin has its own horizon, farther out (growthOf, its H r_s / c, by the mass the step
-    // pulls with, stepMass), whose well its clocks, light and carry take in the step (holeWell). A spinning hole's and
-    // a pair's wait for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
+    // pulls with, stepMass), whose well its clocks, light and carry take in the step (holeWell); a lone spinning hole
+    // Kerr and de Sitter's, whose well its clocks and light take (spunGrowth in units.ts, grownLapse in step_kerr.ts:
+    // E38). A pair's waits for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
     // slowed by a grown well beside it outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle
     const crossing = world.light > 0 ? world.rs / world.light : 0
-    const lone = spin === 0 && companionRadius === 0
+    const alone = companionRadius === 0
+    const lone = spin === 0 && alone
     // In a growing space round a lone still hole the scene's camera moves with the growth (F41 of
     // docs/physics_plan.md, McVittie's comoving observer; comovingCamera of lens_trace.ts): Black Hole Size is the
     // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
@@ -1732,7 +1734,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
     const lighter = comoving && comoving.g > 0 ? comoving.u / pivotU : 1
     const massCrossing = stepMass(massShare) * lighter * crossing
-    const mainGrowth = lone ? growthOf(state.expansion, massCrossing) : 0
+    const aloneGrowth = alone ? growthOf(state.expansion, massCrossing) : 0
+    const mainGrowth = lone ? aloneGrowth : 0
     // Past GROWN_MOST the hole keeps its last well, and the space it stands in grows at the H that well is held at,
     // GROWN_MOST c / r_s (E59): Kottler's metric, McVittie's at a steady H, has one H, and the hole's comoving frame,
     // which reaches the whole field (E61), is built of the held one, so the carry, the hand-over into the hole's
@@ -1749,7 +1752,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). Taken by
     // E59 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended),
     // 13.12.2026; lifted for a growing space by F41 on the same word, 13.12.2026
-    const spaceRate = mainGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
+    const spaceRate = aloneGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
       Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
     // The lens's growth and the horizon it sees its sky at (comovingSweep): the hole's own, H r_s / c, while the
     // camera moves with the growth
@@ -1758,7 +1761,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.lensMass = lighter
     settings.lensGrowth = lensGrowth > 0 && lensHorizon > 0 ? lensGrowth : 0
     // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface
-    const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII / lighter, mainGrowth)
+    const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII / lighter, aloneGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
     settings.holeLift = turnaroundLift(mainGrowth)
     settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
@@ -1768,6 +1771,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.holeFlow = settings.holeLift > 0 ? settings.holeWay / Math.sqrt(2 * settings.holeTurn) : 0
     settings.holeRoot = Math.sqrt(settings.holeLift)
     settings.holeTop = 2 * Math.sqrt(settings.holeLift * settings.holeTurn)
+    // A lone spinning hole's well, Kerr and de Sitter's (E38): the growth's push, the turnaround radius on its axis and
+    // the axis's Delta_r / (r^2 + a^2) there (spunGrowth in units.ts; Kerr's, none, where no place on the axis is at rest)
+    const spun = spin > 0 && aloneGrowth > 0 ? spunGrowth(spin, aloneGrowth) : null
+    settings.spinReach = spun ? spun[2] : 0
+    settings.spinTop = spun && spun[2] > 0 ? spun[3] : 1
+    settings.spinGrowth = settings.spinReach > 0 ? aloneGrowth * aloneGrowth : 0
     // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
     const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
     settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
@@ -2082,7 +2091,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const axisZ = -(k === 0 ? settings.spinToward : settings.companionSpinToward)
         const spin = turns ? Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ) : 0
         const up = spin > 0 && dist > 0 ? (fromX * axisX + fromY * axisY + fromZ * axisZ) / (spin * dist) : 0
-        cameraClimb += climbSeen(restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0), settings.redshift)
+        const well = k === 0 && spin > 0 && settings.spinGrowth > 0 ?
+          grownRest(dist / rs, up, spin, settings.spinGrowth, settings.spinReach, settings.spinTop) : restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0)
+        cameraClimb += climbSeen(well, settings.redshift)
       }
     }
     settings.cameraClimb = cameraClimb

@@ -139,6 +139,58 @@ export default function kerrMatter ({ law }, m) {
     t.within('levels at 1.05 of a horizon that does not spin, where a body went out before', levels(keptStill(1.05)), 16.015, 1e-3)
   })
 
+  // Round a lone spinning hole in a growing space (E38) the well is Kerr and de Sitter's (Carter 1968): on the axis
+  // Delta_r / (r^2 + a^2), Delta_r = (r^2 + a^2)(1 - (H r / c)^2) - r_s r, over its greatest, at the turnaround radius
+  // there, as a still hole's Kottler's well is counted (laws/birth.mjs, "In a growing space a still hole takes a body")
+  law('In a growing space a spinning hole takes a body where its climb out of Kerr and de Sitter\'s well has left its light under half a level of the screen: round Spin 0.9 at Expansion 10 the sphere the step is handed stands where Delta_r / (r^2 + a^2) on the axis, over its greatest, leaves LEAST_CLIMB, farther out than Kerr\'s, and by the step\'s own text a body lit white shows there at under half a level at every latitude and at a tenth more climb on the axis at over half; at Expansion 0 the sphere is Kerr\'s', t => {
+    const { SCREEN_GAMMA } = m.shift_light
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const spin = 0.9
+    const a2 = 0.25 * spin * spin
+    const step = frameOf(m, { blackHoleSpin: spin, expansion: 10 }).step
+    const push = step.spinGrowth
+    t.above('Expansion 10: the growth\'s push the step is handed, (H r_s / c)^2', push, 0)
+    const axis = r => 1 - push * r * r - r / (r * r + a2)
+    // The turnaround radius on the axis, where the axis's value is greatest, by golden sections from the horizon to
+    // the still hole's turnaround radius, where it already falls
+    const g = (Math.sqrt(5) - 1) / 2
+    let low = horizonRadius(spin)
+    let high = Math.cbrt(0.5 / push)
+    for (let i = 0; i < 200; i++) {
+      const left = high - g * (high - low)
+      const right = low + g * (high - low)
+      if (axis(left) < axis(right)) low = left
+      else high = right
+    }
+    const reach = 0.5 * (low + high)
+    const top = axis(reach)
+    t.near('the turnaround radius on the axis the step is handed, r_s', step.spinReach, reach, 1e-6)
+    t.within('the top the step is handed, Delta_r / (r^2 + a^2) there', step.spinTop / top, 1, 1e-9)
+    const taken = step.captureRadius / step.holeRadius * SHADOW_RADII
+    t.within('the climb on the axis where the step takes, over its top, over LEAST_CLIMB', axis(taken) / top / LEAST_CLIMB, 1, 1e-9)
+    t.above('where the step takes, over the sphere Kerr\'s horizon takes at, less 1', taken / leastCapture(spin) - 1, 0.001)
+    const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+    numbers[STEP_SLOTS.redshift] = step.redshift
+    numbers[STEP_SLOTS.beam] = step.beam
+    numbers[STEP_SLOTS.spinGrowth] = step.spinGrowth
+    numbers[STEP_SLOTS.spinReach] = step.spinReach
+    numbers[STEP_SLOTS.spinTop] = step.spinTop
+    const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const spun = readGlsl(`${cutFunction(text, 'kerrLapse').text}\n${cutFunction(text, 'climbedBy').text}`)
+    const kept = (r, cosTheta) => spun({ r, cosTheta, spin }, 'float shifted = 0.0; float kept = climbedBy(kerrLapse(r, cosTheta, spin), shifted);', ['kept'], { u_step: numbers })[0]
+    const levels = light => 255 * light ** (1 / SCREEN_GAMMA)
+    for (const cosTheta of [1, 0.7, 0.3, 0]) {
+      t.below(`levels a body lit white shows at where the step takes, the cosine of its angle from the axis ${cosTheta}`, levels(kept(taken, cosTheta)), 0.5)
+    }
+    // A tenth more climb on the axis: the radius where the well leaves 1.1 LEAST_CLIMB, the well's slope there its own
+    const slope = (axis(taken * 1.000001) - axis(taken)) / (taken * 1e-6) / top
+    t.above('levels at a tenth more climb on the axis', levels(kept(taken + 0.1 * LEAST_CLIMB / slope, 1)), 0.5)
+    t.is('the light at Kerr\'s own sphere, inside the grown horizon', kept(leastCapture(spin), 1), 0)
+    const still = frameOf(m, { blackHoleSpin: spin }).step
+    t.near('Expansion 0: the sphere the step is handed against Kerr\'s, r_s', still.captureRadius / still.holeRadius * SHADOW_RADII, noReturn(1, spin), 1e-12)
+    t.is('Expansion 0: the growth\'s push', still.spinGrowth, 0)
+  })
+
   // Kerr's terms of the step hold r at leastCapture (kerrHeld, kerrPull, kerrTurn, kerrClock): a surface nearer
   // the hole takes matter those terms no longer move by their own place. The sheet's bottom stood so once: at
   // the circle light runs round a spin of 0.998, 0.537 r_s, inside the sphere the terms were held at, a plunge

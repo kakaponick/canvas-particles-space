@@ -152,6 +152,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
   // and a still hole's well in a growing space, by how far its turnaround radius stands past the photon sphere
   // (stepSpace's lifts, E32)
+  // and a lone spinning hole's, Kerr and de Sitter's, which its clocks take (kerrClock's grown; E38)
+  const spunGrown = [step.spinGrowth ?? 0, step.spinReach ?? 0, step.spinTop ?? 1]
   const holes = [{ at: [...hole], shadow: heavy, reach, capture, lift: step.holeLift }]
   if (hasHole && step.companionRadius > 0 && second.every(Number.isFinite)) {
     holes.push({
@@ -688,7 +690,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const tAway = Math.max(Math.hypot(tx, ty, tz), 1)
         clockX = 1
         if (step.farClock > 0) {
-          kerrO.kerrClock(tx / holeRs, ty / holeRs, tz / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oClock)
+          kerrO.kerrClock(tx / holeRs, ty / holeRs, tz / holeRs, spinAxis[0], spinAxis[1], spinAxis[2], spinSize, oHeld, oClock, spunGrown)
           clockX = 1 + (oClock[0] - 1) * step.farClock
         }
         clockY = sPaceAt(tx, ty, tz, tAway)
@@ -1048,7 +1050,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const { axis, size, rs } = spunOf[ownHole]
           kerrO.kerrHeld(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, frameHeld)
           kerrMotion(ownAt, [kx, ky, kz], frameHeld[0], axis, size, rs, light, ownMotion)
-          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock)
+          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock, spunGrown)
           own = 1 / oClock[0]
         } else own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
         labSpeedOf(ownMotion, own, ownBoost, light, ownWork)
@@ -1488,7 +1490,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           }
           pace = 1
           if (step.farClock > 0) {
-            kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock)
+            kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock, spunGrown)
             kerrMotion([ox, oy, oz], moving, held[0], axis, size, rs, light, ownMotion)
             pace = 1 + (ownPace(oClock[0], ownMotion, ownBoost, light) - 1) * step.farClock
             const other = 1 - ownHole
@@ -1517,7 +1519,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
             if (opened[k]) {
               const { axis, size, rs, held } = spunOf[k]
               if (step.farClock > 0) {
-                kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock)
+                kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock, spunGrown)
                 pace *= 1 + (oClock[0] - 1) * step.farClock
               }
               sOver *= sPaceK(k, ox, oy, oz, tAway)
@@ -1686,7 +1688,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           const { axis, size, rs } = spunOf[ownHole]
           kerrO.kerrHeld(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, frameHeld)
           kerrMotion(ownAt, [kx, ky, kz], frameHeld[0], axis, size, rs, light, ownMotion)
-          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock)
+          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock, spunGrown)
           own = 1 / oClock[0]
         } else own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
         labSpeedOf(ownMotion, own, ownBoost, light, u)
@@ -1938,7 +1940,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const ty = y + uy * 0.5 * span
         let pace = 1
         if (step.farClock > 0) {
-          kerr.kerrClock(tx / sheetRs, ty / sheetRs, 0, 0, 0, axisZ, sheetSpinSize, kHeld, kClock)
+          kerr.kerrClock(tx / sheetRs, ty / sheetRs, 0, 0, 0, axisZ, sheetSpinSize, kHeld, kClock, spunGrown)
           pace = 1 + (kClock[0] - 1) * step.farClock
         }
         if (j === 0) {

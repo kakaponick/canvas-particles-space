@@ -108,7 +108,7 @@ export function leastRoom (spin: number) {
 // Far Redshift's (stretched of step_light.ts). The well's horizon stands where g_tt is 0, outside r_s by (H r_s /
 // c)^2 of it while that is small: 1.001 r_s at Expansion 1.2 a second round the default hole, 1.084 at 10.
 // At H r_s / c = 2 / (3 sqrt(3)) (Nariai's) the horizon meets the growth's own at the photon sphere and past it no
-// place is at rest. A spinning hole's (Kerr and de Sitter's) waits (E38 of docs/physics_plan.md).
+// place is at rest. A spinning hole's is Kerr and de Sitter's (spunGrowth below, E38).
 
 // The most growth a hole's well is worked out at, H r_s / c: past it a hole keeps the well it has here. Kottler's
 // metric holds a still hole up to Nariai's 2 / (3 sqrt(3)), 0.38490; precision holds the number short of it. Toward
@@ -215,6 +215,75 @@ export const grownHorizon = (growth: number) => growth > 0 ? wellAt(growth, 0) :
  */
 export const grownCapture = (growth: number) => growth > 0 ? wellAt(growth, LEAST_CLIMB) : leastCapture(0)
 
+// ---- A hole that spins in a space that grows (E38) ----
+// Kerr and de Sitter's metric (Carter 1968), in Schwarzschild radii with G M = 1 / 2, a = chi / 2 and the growth
+// g = H r_s / c (growthOf): Delta_r = (r^2 + a^2)(1 - (g r)^2) - r, Delta_theta = 1 + (a g)^2 cos^2 theta and Xi = 1 +
+// (a g)^2. On the spin's axis a clock at rest runs at the root of Delta_r / (Xi^2 (r^2 + a^2)) against the time t of
+// the metric; that rate is greatest at the hole's turnaround radius there, where its pull and the growth's push
+// balance, and the camera's clock is taken as a clock at rest there, as round a still hole (Kottler's, above): the
+// well is the square of a clock's rate against it, 1 at that radius on the axis and held there past it, and Xi falls
+// out of it. The horizon is the largest root of Delta_r inside that radius, farther out than Kerr's, and the sphere a
+// horizon takes a body at is where the climb on the axis leaves LEAST_CLIMB (leastCapture says why).
+
+// What spunGrowth gives, for the spin and the growth it was last asked: the turnaround radius on the axis, the axis's
+// Delta_r / (r^2 + a^2) there, the horizon and the sphere it takes at, in Schwarzschild radii
+const spunKept = new Float64Array([Number.NaN, Number.NaN, 0, 1, 0, 0])
+
+/**
+ * Round a hole spinning at `spin` (chi) in a space of growth `growth` (H r_s / c, above 0, held to GROWN_MOST), into
+ * a list it keeps and hands back: [2] the turnaround radius on the spin's axis, where Delta_r / (r^2 + a^2) is
+ * greatest, [3] that greatest value, the top the step's well is counted against (s_spinTop), [4] the horizon, the
+ * largest root of Delta_r inside it, and [5] the sphere a horizon takes a body at, where the axis's climb over the
+ * top leaves LEAST_CLIMB; Kerr's (0, 1, horizonRadius, leastCapture) where no place on the axis is at rest. Worked
+ * out in doubles by halving each span to a double's last digit, from the still hole's turnaround radius, where the
+ * axis's value is already falling, down in steps of 2% until it rises; once for a spin and a growth, then kept.
+ */
+export function spunGrowth (spin: number, growth: number) {
+  if (spunKept[0] === spin && spunKept[1] === growth) return spunKept
+  spunKept[0] = spin
+  spunKept[1] = growth
+  const chi = Math.min(Math.abs(spin), 1)
+  const a2 = 0.25 * chi * chi
+  const push = growth * growth
+  const axis = (r: number) => 1 - push * r * r - r / (r * r + a2)
+  const slope = (r: number) => (r * r - a2) / ((r * r + a2) * (r * r + a2)) - 2 * push * r
+  const floor = horizonRadius(chi)
+  let far = turnaroundRadius(growth)
+  let near = far
+  while (near > floor && slope(near) <= 0) near *= 0.98
+  if (!(growth > 0) || near <= floor || axis(near) <= 0) {
+    spunKept[2] = 0
+    spunKept[3] = 1
+    spunKept[4] = horizonRadius(chi)
+    spunKept[5] = leastCapture(chi)
+    return spunKept
+  }
+  for (let i = 0; i < 64; i++) {
+    const r = 0.5 * (near + far)
+    if (slope(r) > 0) near = r
+    else far = r
+  }
+  const reach = 0.5 * (near + far)
+  const top = axis(reach)
+  // Below it, down to where the axis's value is under the target, then halved
+  const rootOf = (target: number) => {
+    let high = reach
+    let low = reach
+    while (low > floor && axis(low) >= target) low *= 0.98
+    for (let i = 0; i < 64; i++) {
+      const r = 0.5 * (low + high)
+      if (axis(r) < target) low = r
+      else high = r
+    }
+    return 0.5 * (low + high)
+  }
+  spunKept[2] = reach
+  spunKept[3] = top
+  spunKept[4] = rootOf(0)
+  spunKept[5] = rootOf(LEAST_CLIMB * top)
+  return spunKept
+}
+
 /**
  * Where a shrinking space's horizon stands round a lone still hole whose growing space's well is `lift`
  * (turnaroundLift), in Schwarzschild radii: past the turnaround radius R_t where Kottler's g_tt is 0, the largest root
@@ -233,13 +302,22 @@ export function spaceHorizon (lift: number) {
  * lost at (leastCapture) while Event Horizon is above 0; or the surface of a body standing in the hole's
  * stead, `surface` Schwarzschild radii from its middle, where that lies farther out. 0 with neither. A hole that
  * does not spin in a growing space (`growth`, growthOf) takes at its grown horizon and the sphere its light is
- * lost at there (grownHorizon, grownCapture). The field, the orbiting stars and the flows all take what reaches
- * it, and no module works the surface out again.
+ * lost at there (grownHorizon, grownCapture), and one that spins at Kerr and de Sitter's (spunGrowth, E38). The
+ * field, the orbiting stars and the flows all take what reaches it, and no module works the surface out again.
  */
 export function noReturn (eventHorizon: number, spin: number, surface = 0, growth = 0) {
-  const grown = growth > 0 && spin === 0
-  const sphere = eventHorizon > 0 ? Math.max(eventHorizon * (grown ? grownHorizon(growth) : horizonRadius(spin)), grown ? grownCapture(growth) : leastCapture(spin)) : 0
-  return Math.max(sphere, surface)
+  if (eventHorizon <= 0) return Math.max(surface, 0)
+  let horizon = horizonRadius(spin)
+  let least = leastCapture(spin)
+  if (growth > 0 && spin === 0) {
+    horizon = grownHorizon(growth)
+    least = grownCapture(growth)
+  } else if (growth > 0) {
+    const spun = spunGrowth(spin, growth)
+    horizon = spun[4]
+    least = spun[5]
+  }
+  return Math.max(eventHorizon * horizon, least, surface)
 }
 
 // The speed of light on the screen, in short sides of the frame a second: the scene's choice, which says

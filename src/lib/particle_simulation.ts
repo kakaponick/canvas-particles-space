@@ -242,7 +242,7 @@ export interface StepSettings {
   farRedshift: number
   // A still hole's well in that space, which its clocks and light take (holeWell of units.ts): how far its
   // turnaround radius stands past the photon sphere (turnaroundLift), in its Schwarzschild radii: the main hole's
-  // while it is alone, 0 with no growth, round a spin and beside a second hole (E38)
+  // while it is alone, 0 with no growth, round a spin (spinGrowth's) and beside a second hole (E38 of docs/physics_plan.md)
   holeLift: number
   // Its static frame's (E40): the turnaround radius in its Schwarzschild radii (0 with no growth), and how much
   // longer Kottler's static space is along the radius within it, over the root squared: the radius over the lift
@@ -261,6 +261,12 @@ export interface StepSettings {
   // its growth H r_s / c (0: the static camera), by which the field's images are seen (comovingTan in behind_glsl.ts)
   lensMass: number
   lensGrowth: number
+  // A lone spinning hole's well in a growing space, Kerr and de Sitter's (E38; spunGrowth of units.ts): the growth's
+  // push (H r_s / c)^2, 0 with no growth, beside a second hole and round a hole that does not spin (holeLift's); the
+  // turnaround radius on its axis in its Schwarzschild radii; and Delta_r / (r^2 + a^2) there, which its well is over
+  spinGrowth: number
+  spinReach: number
+  spinTop: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
@@ -1272,6 +1278,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeWay: 0,
     lensMass: 1,
     lensGrowth: 0,
+    spinGrowth: 0,
+    spinReach: 0,
+    spinTop: 1,
     farRedshift: 0,
     jet: createJetStep(),
     jetField: null,

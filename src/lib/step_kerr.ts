@@ -43,9 +43,40 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     return vec2(space, a * (r * held.x - a * held.y) / (r * r * delta) - space);
   }
 
+  // Round a lone spinning hole in a growing space (s_spinGrowth above 0, E38), the square of the rate of a clock that
+  // does not turn against space "r" from it and "cosTheta" from its axis, against the camera's: Kerr and de Sitter's
+  // (Carter 1968), alpha^2 = Delta_r Delta_theta Sigma / (Xi^2 A), A = Delta_theta (r^2 + a^2)^2 - Delta_r a^2 sin^2
+  // theta, over its value at the turnaround radius on the axis (s_spinReach), Delta_r / (Xi^2 (r^2 + a^2)) there,
+  // whose Xi^2 falls out (s_spinTop: spunGrowth of units.ts says why). Read no farther out than that radius, past which
+  // the hole holds nothing, so it is 1 there on the axis and goes on from what it is at it off the axis; 0 at the
+  // horizon, where Delta_r is 0, and inside it; held under 1. Kerr's kerrLapse at no growth, which never reads this
+  float grownLapse (float r, float cosTheta, float spin) {
+    float a2 = 0.25 * spin * spin;
+    float x = min(r, s_spinReach);
+    float x2 = x * x;
+    float cosSq = cosTheta * cosTheta;
+    float sum = x2 + a2;
+    float deltaR = sum * (1.0 - s_spinGrowth * x2) - x;
+    float deltaT = 1.0 + s_spinGrowth * a2 * cosSq;
+    float big = deltaT * sum * sum - deltaR * a2 * (1.0 - cosSq);
+    return clamp((x2 + a2 * cosSq) * deltaT * deltaR / (big * s_spinTop), 0.0, 1.0);
+  }
+
   // The pace of the clocks a body "at" from the hole with the constants "held" is moved by: x its own
   // against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), (1 - r_s / r) / E at no spin
-  // (ownClock), and y its own against s, dtau / ds = Sigma / r^2
+  // (ownClock), and y its own against s, dtau / ds = Sigma / r^2.
+  // In a growing space (s_spinGrowth above 0) x is alpha / gamma, Kerr's alpha^2 = Sigma Delta / A taken out and Kerr
+  // and de Sitter's put in (grownLapse), gamma the body's Lorentz factor against the clock that does not turn against
+  // space, (E - omega L) / alpha by Kerr's constants.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 13.12.2026, E38 of docs/physics_plan.md. What it leaves out: the body's motion by Kerr and
+  // de Sitter's geodesic, its constants, pull and turn (kerrHeld, kerrPull, kerrTurn) staying Kerr's in the space the
+  // growth carries (step_space_carry.ts), so the gamma its clock is slowed by is Kerr's of its speed, not Kerr and de
+  // Sitter's, whose terms are of (H r / c)^2 and (a H / c)^2. Where it stops holding: exact at Expansion 0 and for a
+  // body at rest on the axis; it parts as (H r_s / c)^2 grows, 0.066 at Expansion 10 round the default hole, and for a
+  // body the faster it moves. What nature's law would cost: the hole's static frame within its turnaround radius with
+  // E61's hand-over for a spinning hole, and Carter's R and Theta with Delta_r, Delta_theta and Xi in kerrHeld, kerrPull
+  // and kerrTurn, a few dozen operations more in every piece of the step round a spinning hole, its cost unmeasured
   vec2 kerrClock (vec3 at, vec3 axis, float spin, vec4 held) {
     float a = 0.5 * spin;
     float a2 = a * a;
@@ -57,13 +88,17 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float sigma = r2 + a2 * cosSq;
     float delta = r2 - r + a2;
     float big = (r2 + a2) * (r2 + a2) - a2 * delta * (1.0 - cosSq);
-    return vec2(sigma * delta / (big * held.x - a * r * held.y), sigma / r2);
+    float own = sigma * delta / (big * held.x - a * r * held.y);
+    if (s_spinGrowth > 0.0) own *= sqrt(grownLapse(r, up, spin) * big / max(sigma * delta, 0.000001));
+    return vec2(own, sigma / r2);
   }
 
   // The square of the rate of a clock that does not turn against space "r" from a hole of this spin and
   // "cosTheta" from its axis, against a far camera's: alpha^2 = Sigma Delta / A, 1 - r_s / r at no spin. Its
-  // light climbs out of the well by alpha. 0 at the horizon and inside it
+  // light climbs out of the well by alpha. 0 at the horizon and inside it. In a growing space, Kerr and de
+  // Sitter's (grownLapse)
   float kerrLapse (float r, float cosTheta, float spin) {
+    if (s_spinGrowth > 0.0) return grownLapse(r, cosTheta, spin);
     float a = 0.5 * spin;
     float a2 = a * a;
     float r2 = r * r;

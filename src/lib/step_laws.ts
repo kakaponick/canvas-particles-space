@@ -99,7 +99,8 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
 
   // That well "dist" from a hole whose shadow is "shadow" across: the square of the rate a clock at rest there
   // runs at against a far camera's, 1 - r_s / r at no growth ("lift" 0, s_holeLift for the main hole
-  // alone, 0 while it spins and for a hole of a pair, whose growth waits for E38 of docs/physics_plan.md)
+  // alone, 0 while it spins, whose well is Kerr and de Sitter's (kerrLapse), and for a hole of a pair, whose growth
+  // waits for E38 of docs/physics_plan.md)
   float wellOf (float dist, float shadow, float lift) {
     float well = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
     if (lift <= 0.0) return well;
@@ -216,11 +217,13 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // space times its angular momentum about the axis, omega L (Bardeen, Press and Teukolsky 1972). What is not
   // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, as matter in orbit
   // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is.
-  // In a growing space (its well's "lift", wellOf) nothing past the turnaround radius is bound
+  // In a growing space (its well's "lift", wellOf) nothing past the turnaround radius is bound, nor past a lone
+  // spinning hole's on its axis (s_spinReach, Kerr and de Sitter's: E38)
   bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin, float lift) {
     if (s_gravityStrength <= 0.0 || light <= 0.0) return true;
     float size = length(spin);
-    if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < 1.0;
+    if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < 1.0 &&
+      (s_spinGrowth <= 0.0 || SHADOW_RADII * length(from) < s_spinReach * shadow);
     return energySq(from, length(from), shadow, velocity, light, lift) < 1.0;
   }
 `
