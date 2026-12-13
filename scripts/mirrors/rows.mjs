@@ -153,7 +153,7 @@ export function mirrorRows (m) {
   const { lastOrbit } = m.kerr_orbit
   const { SHADOW_RADII } = m.units
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
-  const { comovingCamera, comovingSeen, comovingShadow, comovingSweep, growthHorizon, shadowAngle, traceSweep } = m.lens_trace
+  const { comovingCamera, comovingPast, comovingSeen, comovingShadow, comovingSweep, growthHorizon, shadowAngle, traceSweep } = m.lens_trace
   // The camera that moves with the growth round the default hole (F41): r_s worked out from Size's shadow seen 28.87
   // r_s off, at Expansion 1.2 (within the growth's horizon), 3 and 10 (past it), the growth 0.0257 a unit of Expansion
   const comovingCameras = () => [1.2, 3, 10].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion))
@@ -598,7 +598,7 @@ export function mirrorRows (m) {
   // The light time's table as the renderer will send it, and the images of points round the hole whose times
   // the row imageTime reads: each image's b the ray's own through the point, solved with the leg summed
   // finely, and its sweep with the camera's leg
-  const { LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime } = m.light_time
+  const { LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime, comovingLightTime, leavingCosine } = m.light_time
   let timeTableMade = null
   const timeTable = () => (timeTableMade ??= table(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }))
   // Those a frame can show: no more than 55 degrees off the camera's axis
@@ -619,6 +619,29 @@ export function mirrorRows (m) {
       const b = 0.5 * (low + high)
       return { far, swept: sweep + legOf(b, camera), b, camera }
     }))))
+  // The images whose light time by McVittie's clock the row mcVittieTime reads (F41): round the default hole's
+  // comoving cameras (comovingCameras), places on a frame, each image's b the ray's own through the place (solved as
+  // timedPoints solves it), those whose light the comoving camera receives: g b under 0.95, and light leaving a place
+  // past the growth's horizon only outward
+  const comovingTimedPoints = () => comovingCameras().flatMap(({ u, g }) => {
+    const camera = 1 / u
+    return [3, 6, 20, 0.6 * camera].flatMap(far => [10, 45, 90, 135, 170].filter(degrees => {
+      const psi = degrees * Math.PI / 180
+      return camera - far * Math.cos(psi) > far * Math.sin(psi) / Math.tan(55 * Math.PI / 180)
+    }).flatMap(degrees => [false, true].map(other => {
+      const psi = degrees * Math.PI / 180
+      const sweep = other ? 2 * Math.PI - psi : psi
+      let low = 1e-9
+      let high = camera / Math.sqrt(1 - 1 / camera) * (1 - 1e-12)
+      for (let i = 0; i < 60; i++) {
+        const b = 0.5 * (low + high)
+        if (rayImpact(1 / far, sweep + legOf(b, camera)) > b) low = b
+        else high = b
+      }
+      const b = 0.5 * (low + high)
+      return { far, swept: sweep + legOf(b, camera), b, camera, g }
+    })))
+  }).filter(({ far, swept, b, g }) => g * b < 0.95 && (leavingCosine(1 / far, swept, b) >= 0 || (1 - 1 / far) / (far * far) > g * g))
   const imagedPoints = () => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
     .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
       const psi = degrees * Math.PI / 180
@@ -1410,6 +1433,40 @@ export function mirrorRows (m) {
         }),
       // The tan's share, and its slope's
       tolerance: 0.0001
+    },
+    {
+      name: 'comovingPast',
+      law: 'where a place carried with the growth round a still hole stood a time before, by McVittie\'s clock (F41)',
+      sides: [
+        glsl('step', 'comovingPast', { run: 'imageGrowth = g; float past = comovingPast(now, back);', gives: ['past'] }),
+        ts('lens_trace.ts', 'comovingPast', ({ now, back, g }) => [comovingPast(now, back, g)])
+      ],
+      // The same cameras' growths, places from 1.5 r_s to 3 000 r_s, taken back from none to past where their line
+      // leaves the hole's horizon, and on a little
+      inputs: comovingCameras().flatMap(({ g }) => [1.5, 6, 40, 300, 3000].flatMap(R => [-5, 0, 10, 60, 0.9 * 2 * Math.atanh(Math.sqrt(1 - 1 / R)) / g, 3 / g]
+        .map(back => ({ now: 1 / R, back, g })))),
+      // 1 / R's share: the card's closed form in e^-2a, the twin's in tanh
+      tolerance: 0.0001
+    },
+    {
+      name: 'mcVittieTime',
+      law: 'how long the light of an image takes by McVittie\'s clock to the camera that moves with the growth round a still hole (F41)',
+      // The card's: Schwarzschild's time off the light time's table (imageTime) and the growth's legs at eight points
+      // each. Its twin: Schwarzschild's time summed finely (outTime) and each leg in twelve stretches of eight
+      sides: [
+        glsl('light time', 'mcVittieTime', {
+          run: 'imageGrowth = g; float time = mcVittieTime(imageTime(far, swept, b, camera), far, swept, b, camera, false);',
+          gives: ['time'],
+          uniforms: () => ({ u_lightTime: timeTable() })
+        }),
+        ts('light_time.ts', 'comovingLightTime', ({ far, swept, b, camera, g }) => [comovingLightTime(1 / far, b, camera, g, leavingCosine(1 / far, swept, b) < 0)])
+      ],
+      // Both images of places within the frame from 3 r_s to six tenths of the way to the camera, round the default
+      // hole's comoving camera at Expansion 1.2, 3 and 10, whose light that camera receives
+      inputs: later(comovingTimedPoints),
+      // As a share of the time: the table's reach (imageTime's 0.001) over e, and the time's share left after the
+      // growth's legs take theirs off Schwarzschild's (some 2.5 times at Expansion 10)
+      tolerance: 0.003
     },
     {
       name: 'dent',

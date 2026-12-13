@@ -10,7 +10,8 @@ const DEGREE = Math.PI / 180
 
 export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, growthHorizon } = m.lens_trace
+  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon } = m.lens_trace
+  const { comovingLightTime } = m.light_time
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
@@ -1854,6 +1855,89 @@ export default function rays ({ law, waiting }, m) {
     t.is('images found, both of each place', images, 12)
     t.above('of them light that left from past the growth\'s horizon', beyond, 0)
     t.below(`the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the image off the arrival of the light followed finely, px`, worst, 0.5)
+  })
+
+  // The image of a place carried with the growth as the step solves it (F41's remainder: mcVittieTime and pastPlace
+  // of the card, comovingLightTime its law): the path Schwarzschild's through the place, found by halving b' on the
+  // ray from the camera (rayAt; a ray that falls in stands nearer), and whether its light passed the ray's nearest
+  // point on the way, where the ray turns back out by the sweep's end
+  const staticPath = (u, at, psi) => {
+    let inside = 1e-3
+    let outside = 1 / (at * Math.sqrt(1 - at))
+    const slope = b => Math.sqrt(Math.max(1 / (b * b) - u * u + u * u * u, 0))
+    for (let i = 0; i < 60; i++) {
+      const b = 0.5 * (inside + outside)
+      if (rayAt(u, slope(b), psi) > at) inside = b
+      else outside = b
+    }
+    const b = 0.5 * (inside + outside)
+    return { b, turned: b > CRITICAL_IMPACT && rayAt(u, slope(b), psi) < rayAt(u, slope(b), psi - 1e-4) }
+  }
+
+  law('The light of an image takes by McVittie\'s clock to the camera that moves with the growth what its ray followed back from that camera takes, within 0.05 r_s / c: comovingLightTime, Schwarzschild\'s time along the path of b\' with the growth\'s legs in closed form, against comovingBack\'s time stepped along the ray, rays from just outside the shadow to 1.4 radians from the hole, swept back 0.5, 1.5 and 3 radians, at Expansion 1.2, 3 and 10 round the default hole', t => {
+    const u0 = cameraOf(8)
+    for (const expansion of [1.2, 3, 10]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const edge = Math.atan(comovingShadow(u, g))
+      let worst = 0
+      let rays = 0
+      for (const share of [1.05, 1.3, 2]) {
+        const theta = Math.min(share * edge, 1.4)
+        // Kottler's E / L of the ray, and b' = L / sqrt(E^2 + (g L)^2) (comovingRay)
+        const e = (Math.sqrt(1 - u) + g * Math.cos(theta) / u) * u / Math.sin(theta)
+        const b = 1 / Math.sqrt(e * e + g * g)
+        for (const sweep of [0.5, 1.5, 3]) {
+          const ray = comovingBack(theta, u, g, sweep)
+          if (!ray || ray.fell) continue
+          const time = comovingLightTime(ray.at, b, 1 / u, g, ray.turned)
+          t.is(`Expansion ${expansion}, ${theta.toFixed(3)} radians from the hole, swept ${sweep}: a light time`, time < Infinity, true)
+          rays++
+          worst = Math.max(worst, Math.abs(time - ray.back))
+        }
+      }
+      t.above(`Expansion ${expansion}: rays read`, rays, 3)
+      t.below(`Expansion ${expansion}, the camera ${(1 / u).toFixed(1)} r_s off: McVittie's time off the ray's, r_s / c`, worst, 0.05)
+    }
+  })
+
+  law('The step draws a place carried with the growth where comovingImage sees it, within half a pixel: its light time by McVittie\'s clock (comovingLightTime) and the place taken back along its comoving line (comovingPast) solved for where its light left, that place\'s path seen by the comoving camera (comovingSeen), at Expansion 3 round the default hole, the camera past the growth\'s horizon, places past that horizon and between it and the camera, 30, 90 and 150 degrees round, their primary images', t => {
+    const u0 = cameraOf(8)
+    const { u, g } = comovingCamera(u0, 3 * crossingOf(8))
+    const D = 1 / u
+    const horizon = 1 / growthHorizon(g)
+    let worst = 0
+    let images = 0
+    for (const now of [1.2 * horizon, 0.5 * (horizon + D)]) {
+      for (const psi of [30 * DEGREE, 90 * DEGREE, 150 * DEGREE]) {
+        const seen = comovingImage(u, g, 1 / now, psi, false)
+        if (!seen) continue
+        // s = T(place(s)), halved from now back to where the place's line leaves the hole's horizon
+        const timeAt = back => {
+          const at = comovingPast(1 / now, back, g)
+          const { b, turned } = staticPath(u, at, psi)
+          return comovingLightTime(at, b, D, g, turned)
+        }
+        const rapidity = Math.atanh(Math.sqrt(1 - 1 / now))
+        let low = 0
+        let high = 2 * rapidity / g
+        for (let k = 0; k < 60; k++) {
+          const middle = 0.5 * (low + high)
+          const time = timeAt(middle)
+          if (!(time < Infinity) || time > middle) low = middle
+          else high = middle
+        }
+        const back = 0.5 * (low + high)
+        const { b } = staticPath(u, comovingPast(1 / now, back, g), psi)
+        const sine = b * u * Math.sqrt(1 - u)
+        const drawn = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
+        t.is(`R ${now.toFixed(1)} r_s, ${Math.round(psi / DEGREE)} degrees: the step's image on the camera's sky`, drawn !== null, true)
+        if (!drawn) continue
+        images++
+        worst = Math.max(worst, FRAME_FOCAL * Math.abs(drawn.sine / drawn.cosine - Math.tan(seen.theta)))
+      }
+    }
+    t.above('images read', images, 3)
+    t.below(`the camera ${D.toFixed(1)} r_s off, the horizon ${horizon.toFixed(1)}: the step's image off comovingImage's, px`, worst, 0.5)
   })
 
   law('The camera that moves with the growth keeps the growth under Nariai\'s for any shadow under the frame: at Expansion 128 and -215 round a hole of Size 102, and round the default hole, r_s worked out from the shadow leaves H r_s / c under GROWN_MOST', t => {

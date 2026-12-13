@@ -126,14 +126,21 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     float begin = traded ? straight : start;
     float b = imageImpact(point, sweep, seen, seed > 0.5 * begin && seed < 2.0 * begin ? seed : 0.0, begin);
     seed = b;
-    return imageTime(point, sweep + cameraLeg(b, seen), b, seen) * unit / light;
+    float swept = sweep + cameraLeg(b, seen);
+    float time = imageTime(point, swept, b, seen);
+    // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
+    if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
+    return time * unit / light;
   }
 
   // The most the delay can change along the line at "s" frames before the frame's end, by a frame: the body's
   // speed there over the speed of light where it stands, which in Schwarzschild's time is c (1 - r_s / r) along
   // the radius and more across it, so no image's light time changes faster than v / (c (1 - r_s / r)); under
   // light's own however near the horizon, where the line itself no longer holds
+  // While the camera moves with the growth (F41) a place carried with it recedes at any speed, so light's own bound
+  // alone holds the slope from above, and none from below (pastPlace)
   float delaySlope (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
+    if (imageGrowth > 0.0 && hole.z > 0.0) return 0.999;
     float moving = length(speed + s * (-pull + s * 0.5 * rate)) / light;
     if (hole.z <= 0.0) return min(moving, 0.999);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
@@ -149,6 +156,62 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     float spare = max(light - length(speed), 0.0);
     float b = length(pull);
     return 2.0 * spare / max(b + sqrt(b * b + 2.0 * length(rate) * spare), 1.0e-12);
+  }
+
+  // A place carried with the growth round the still hole (F41): McVittie's comoving line, dR / dt = g R s by
+  // McVittie's clock t, along which artanh(s) moves by g t / 2 (comovingPast of lens_trace.ts): the 1 / R it stood
+  // at "back" r_s / c before it stood at 1 / "now", the horizon (1) where its line goes back no farther. artanh(s) is
+  // ln((1 + s)^2 / now) / 2 and 1 - tanh^2(a) 4 e^-2a / (1 + e^-2a)^2, no difference of near numbers far off
+  float comovingPast (float now, float back) {
+    float s = sqrt(max(1.0 - now, 0.0));
+    float rapidity = 0.5 * log((1.0 + s) * (1.0 + s) / max(now, 1.0e-30)) - 0.5 * imageGrowth * back;
+    if (rapidity <= 0.0) return 1.0;
+    float grown = exp(-2.0 * rapidity);
+    return 4.0 * grown / ((1.0 + grown) * (1.0 + grown));
+  }
+
+  // How many frames back the comoving line of a place "at" (the camera's measure) round the hole "hole" leaves the
+  // hole's horizon, by McVittie's clock: 2 artanh(s) / g r_s / c (comovingPast). No delay solved reaches past it
+  float growthReach (vec3 at, vec4 hole, vec3 eye, float light) {
+    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    float now = min(unit / max(length(at - centre), 0.000001), 1.0);
+    float s = sqrt(1.0 - now);
+    return log((1.0 + s) * (1.0 + s) / max(now, 1.0e-30)) / imageGrowth * unit / light;
+  }
+
+  // Where the world line put the body "s" frames before the frame's end (linePlace), while the camera moves with the
+  // growth (F41, imageGrowth above 0) "s" of McVittie's clock, which the image's light time is counted by
+  // (mcVittieTime): the body's own move beside the growth's carry, to the line's order by the step's far clock, then
+  // the place carried back along McVittie's comoving line by "s" (comovingPast), as comovingImage of lens_trace.ts
+  // takes a place carried with the growth. The carry is McVittie's flow, H R by the clock of one carried with it,
+  // which the far clock reads "pace" of (comoving of step_expansion.ts): H pace R a frame of the far clock, and s
+  // frames of McVittie's are s sqrt(1 - r_s / R) / pace of the far clock's along the line. The move beside the carry
+  // is taken in the lengths of the frame's end and carried back with the place; within the line's reach (lineReach)
+  // of its own speed.
+  // A simplification, taken by F41's remainder on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working
+  // here": a decision is taken as recommended), 13.12.2026. What it leaves out: the body's own move beside the carry
+  // to third order, as RETARDED_GLSL's yes has it, and not stretched by the growth over the delay but carried back
+  // whole; the frame's places taken where the step's far clock puts them, not on McVittie's slice of the camera's
+  // moment (the two slices part by what the far clock's pace / s gains along the radius); the camera's own clock,
+  // s of McVittie's, in the stroke's span. Where it stops holding: a body whose own speed beside the carry is a
+  // share of light's over a delay of the growth's time, 1 / H (the default hole at Expansion 3, H r_s / c 0.0235 of
+  // the comoving camera's r_s, 43 r_s / c), a fall within some 4 r_s (RETARDED_GLSL's), and the slices past the turnaround radius, where the pace
+  // leaves s (not measured: no tests, 13.12.2026). What nature's law would cost: the body's geodesic in McVittie's
+  // comoving frame stepped back over the delay, F43's Target, and the far clock's slice laid against McVittie's by
+  // an integral of (1 - s / pace) / (g R s) along the radius a place
+  vec3 pastPlace (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
+    if (imageGrowth <= 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
+    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    vec3 from = at - centre;
+    float far = max(length(from) / unit, 1.000001);
+    float pace = max(comoving(from * (s_holeDepth / s_focal)).x, 0.000001);
+    vec3 own = speed - from * (pace * imageGrowth * light / unit);
+    float reach = lineReach(own, pull, rate, light);
+    vec3 moved = linePlace(at, own, pull, rate, clamp(s * sqrt(1.0 - 1.0 / far) / pace, -reach, reach)) - centre;
+    float size = max(length(moved), 0.000001 * unit);
+    return centre + moved * (unit / (comovingPast(unit / size, s * light / unit) * size));
   }
 
   // How long before the frame's end the body on the world line (the camera's measure, through this frame's
@@ -169,8 +232,12 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
   // from the camera 550 px off on its first frame (scripts/laws/rays.mjs).
   // Each slope is held within what the body's speed allows (delaySlope), every time within the line's reach
   // (lineReach: past it a delay drew strokes thousands of frames long), and the stroke within light's bound
+  // While the camera moves with the growth (F41) each place is taken back along McVittie's flow (pastPlace) and
+  // its light's time by McVittie's clock (mcVittieTime): the reach is where the place's comoving line leaves the
+  // hole's horizon (growthReach), and a slope may lie far below -1, the light time growing as the place recedes
   vec2 retardedDelay (vec3 at, vec3 speed, vec3 pull, vec3 rate, vec4 hole, vec3 eye, float light, float shared, float span, bool other, inout vec2 kept) {
-    float reach = lineReach(speed, pull, rate, light);
+    bool grown = imageGrowth > 0.0 && hole.z > 0.0;
+    float reach = grown ? growthReach(at, hole, eye, light) : lineReach(speed, pull, rate, light);
     bool seeded = kept.y > 0.0;
     float seed = kept.y;
     float s0 = kept.x + span;
@@ -182,19 +249,20 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     for (int i = 0; i < rounds; i++) {
       if (i > 0) {
         float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
-        float slope = i > 1 && abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -most, most) : 0.0;
+        float slope = i > 1 && abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), grown ? -1000.0 : -most, most) : 0.0;
         float s = clamp((d1 - slope * s1) / (1.0 - slope), -reach, reach);
         if (i == 1) seed = 0.0;
         s0 = s1;
         d0 = d1;
         s1 = s;
       }
-      d1 = lightDelay(linePlace(at, speed, pull, rate, s1), hole, eye, light, other, seed) - shared;
+      d1 = lightDelay(pastPlace(at, speed, pull, rate, s1, hole, eye, light), hole, eye, light, other, seed) - shared;
     }
     float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
-    float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -most, most) : 0.0;
+    float least = grown ? 1000.0 : most;
+    float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
     float end = clamp((d1 - slope * s1) / (1.0 - slope), -reach, reach);
-    float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + most), span / (1.0 - most));
+    float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
     kept = vec2(end, seed);
     return vec2(end, min(start, reach + span));
   }
@@ -221,9 +289,9 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
     // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure
     vec2 delay = retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept);
-    to = linePlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x);
+    to = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x, hole, eye, s_light);
     float unit = s_holeDepth / s_focal;
-    vec3 start = linePlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.y) * unit -
+    vec3 start = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.y, hole, eye, s_light) * unit -
       vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     vec3 scene = u_pose[0].xyz * start.x + u_pose[1].xyz * start.y + u_pose[2].xyz * start.z;
     from = (vec3(dot(u_poseFrom[0].xyz, scene), dot(u_poseFrom[1].xyz, scene), dot(u_poseFrom[2].xyz, scene)) +

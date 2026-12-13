@@ -19,9 +19,27 @@ what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star 
   orbit's equation, (u2 - h)(h - u1)(u3 - h) = (E / L)^2; below the photon sphere's b' four Gauss-Legendre points.
 - **The field's images** (`imageShift` of `behind_glsl.ts`): the static ray of the image's b, solved in the lighter
   hole's r_s (`imageMass`), seen where the comoving camera sees that path (`comovingTan`, `comovingSeen`'s closed form
-  and its slope by b). Its light's time is still Schwarzschild's along the ray and the place's past the step's
-  third order (`step_retarded.ts`), and a ray past the comoving camera's cone, once it stands past the growth's
-  horizon, is put off the picture: F41's section keeps both.
+  and its slope by b). A path past the comoving camera's cone, g b' at or past 1 (past asin(s / (g D)) of the hole once
+  the camera stands past the growth's horizon), carries none of its light. The lines' images (the orbiting stars'
+  traces, the flows) take the same camera, the step's lensMass and lensGrowth sent as `u_sideLens` (`sideCamera` of
+  `line_shaders.ts`).
+- **The traced disc, the Horizon Grid and a ringing hole's bend** follow each pixel's path as the static camera's of
+  the direction the path leaves the camera at, `comovingStill` (`composite_lens.ts`): s sin(theta), g D + s cos(theta);
+  the grid seen from the comoving camera (`u_horizonGrowth`). Their light takes the static camera's climb, F41's
+  remainder.
+- **Each image's place** is where the place stood when its light left, by McVittie's clock (`step_retarded.ts`):
+  - its light's time, `mcVittieTime` of `LIGHT_TIME_GLSL` (`comovingLightTime` of `light_time.ts` its law): along the
+    light's way dt / dR = 1 / (s S (e s +- g R S)), + out and - in, e = sqrt(1 - (g b')^2); (e s u - g S)(e s u + g S)
+    = u^2 f, so e times it is Schwarzschild's less g / (u^2 s^2 (e s u +- g S)), with no 1 / S where the ray
+    turns: t = (T - K+ of the legs out + K- of the legs in) / e, T Schwarzschild's off the light time's table, each K
+    at eight Gauss-Legendre points in ln(u / (1 - u)), a leg that ends at the ray's nearest point in the square root
+    of its distance from it. Light moves in only within the growth's horizon; a path no light of the camera's runs
+    gives 10 000 r_s / c (`MCVITTIE_LOST`), and the solve moves back along the place's line;
+  - the place's past, `pastPlace`: its own move beside the growth's carry (H pace R a frame of the step's far clock,
+    `comoving` of `step_expansion.ts`) to the line's third order, over s sqrt(1 - r_s / R) / pace frames of that
+    clock, then carried back along McVittie's comoving line by the delay (`comovingPast`), its reach where that line
+    leaves the hole's horizon (`growthReach`). A simplification with its three facts over `pastPlace`: the own move
+    to third order, and the frame's places taken on the step's slice, not McVittie's.
 
 ## It sees a place carried with the growth where the place stood when its light left
 
@@ -52,3 +70,8 @@ what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star 
   (Hamilton's equations of the null geodesic, nothing of `lens_trace.ts`). At Expansion 3 round the default hole
   the camera stands 94.4 r_s off and the growth's horizon 42.0: places 50.4 and 141.7 r_s off at 30, 90 and 150
   degrees, by both images, within 7.3e-8 px (the bar half a pixel).
+- Written, not run (the operator's word of 13.12.2026, no tests): "The light of an image takes by McVittie's clock
+  ...", `comovingLightTime` against `comovingBack`'s time stepped along the ray at Expansion 1.2, 3 and 10, within
+  0.05 r_s / c; "The step draws a place carried with the growth where comovingImage sees it", the step's chain in
+  doubles (that light time, `comovingPast`, the static path's b' seen by `comovingSeen`) against `comovingImage` at
+  Expansion 3, within half a pixel; the mirror rows `comovingPast` and `mcVittieTime`.

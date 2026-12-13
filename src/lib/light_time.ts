@@ -182,11 +182,64 @@ export function imageLightTime (u: number, swept: number, camera: number) {
   return farLightTime(u, b, leavingCosine(u, swept, b)) - outTime(1 / camera, b)
 }
 
+// The camera that moves with the growth (F41 of docs/physics_plan.md; comovingBack of lens_trace.ts): round a
+// still hole growing at g = H r_s / c the light of an image runs Schwarzschild's path of b' (Islam 1983), and its
+// time by McVittie's clock t, the clock a place carried with the growth carries, is along the light's way
+// dt / dR = 1 / (s S (e s +- g R S)), + where it moves out and - where it moves in, s = sqrt(1 - 1 / R), S =
+// sqrt(1 - b'^2 u^2 (1 - u)) and e = E / sqrt(E^2 + (g L)^2) = sqrt(1 - (g b')^2) for the light of Kottler's
+// energy E above 0, the rays that pass the hole (comovingSeen). Since (e s u - g S)(e s u + g S) = u^2 f, f = s^2 -
+// (g / u)^2, the integrand is (e / (u^2 f S) -+ g / (u^3 s f)), Kottler's time less McVittie's shift along the
+// radius; and e times it is Schwarzschild's, 1 / (u^2 s^2 S), -+ g / (u^2 s^2 (e s u +- g S)), whose second term
+// has no 1 / S where the ray turns and stays finite through the growth's horizon. So the image's time is
+//   t = (T - sum over its legs out of K+ + sum over its legs in of K-) / e,  K+- = integral of g du / (u^2 s^2 (e s u +- g S)),
+// T Schwarzschild's time along the path (imageTime, the table's), and K in z = ln(u / (1 - u)), where it is g dz
+// / (u (e s u +- g S)), smooth from far off to the horizon. Light moves in only within the growth's horizon (f > 0),
+// where e s u - g S stays above 0; a path of g b' at or past 1 carries no light of the camera's, and none of its rays
+// from a place past that horizon moves in. These sum each leg finely (`summed`), LIGHT_TIME_GLSL at eight points
+
+// K of one leg, from 1 / `low` to 1 / `high` (low below high), `way` 1 out and -1 in; a leg that ends at its
+// ray's nearest point (`turning`), where S goes to 0 as a square root, in z = z_high - span w^2
+function mcVittieLeg (low: number, high: number, b: number, e: number, g: number, way: number, turning: boolean) {
+  const term = (z: number) => {
+    const u = 1 / (1 + Math.exp(-z))
+    const rise = Math.sqrt(Math.max(1 - b * b * u * u * (1 - u), 0))
+    return g / (u * (e * Math.sqrt(1 - u) * u + way * g * rise))
+  }
+  const zl = Math.log(low / (1 - low))
+  const zh = Math.log(high / (1 - high))
+  const span = zh - zl
+  if (turning) return summed(w => 2 * span * w * term(zh - span * w * w), 0, 1)
+  return summed(term, zl, zh)
+}
+
+/**
+ * The time by McVittie's clock the light of an image takes from a point at 1 / `u` to the camera that moves with
+ * the growth `camera` r_s from the hole, round a still hole growing at `g`, along Schwarzschild's path of the impact
+ * parameter `b` (b'), the light leaving the point `inward` (it passes the ray's nearest point on its way) or out;
+ * NaN where no light of that camera runs so: g b at or past 1, or light moving in from past the growth's horizon.
+ * In r_s / c. Schwarzschild's time at no growth
+ */
+export function comovingLightTime (u: number, b: number, camera: number, g: number, inward: boolean) {
+  const at = 1 / camera
+  const schwarzschild = (inward && b > CRITICAL_IMPACT ? farLightTime(u, b, -1) : outTime(u, b)) - outTime(at, b)
+  if (!(g > 0)) return schwarzschild
+  if (!(g * b < 1)) return NaN
+  const e = Math.sqrt(1 - g * g * b * b)
+  if (!inward || b <= CRITICAL_IMPACT) return (schwarzschild - mcVittieLeg(at, u, b, e, g, 1, false)) / e
+  if (!(u * u * (1 - u) > g * g)) return NaN
+  const near = lightRoots(b, roots)[1]
+  return (schwarzschild + mcVittieLeg(u, near, b, e, g, -1, true) - mcVittieLeg(at, near, b, e, g, 1, true)) / e
+}
+
 // Where the table's edges are worked out, a hair inside them: 10^8 r_s for the row infinitely far, 1 + 10^-6
 // r_s for the horizon's, and a ten-thousandth of a radian for the radial ray's column
 const TABLE_FAR = 1e-8
 const TABLE_DEEP = 1 - 1e-6
 const TABLE_FRONT = 1e-4
+
+// What mcVittieTime gives, in r_s / c, for a path no light of the comoving camera's runs: a time far past any a
+// frame's place sends, so the past solved through it moves back along the place's line
+export const MCVITTIE_LOST = 1e4
 
 let made: Float32Array | null = null
 
@@ -263,9 +316,60 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     float wound = max(swept - LIGHT_SWEEP, 0.0) * SHADOW_EDGE;
     return form + held.x + wound - legTime(b, camera);
   }
+
+  // The growth's share of an image's light time by McVittie's clock along one leg of its ray (comovingLightTime of
+  // light_time.ts says why), from 1 / "low" to 1 / "high" (low below high), "way" 1 for light moving out and -1 in:
+  // the integral of g / (u (e s u + way g S)) over z = ln(u / (1 - u)) at Gauss-Legendre's eight points; a leg that
+  // ends at its ray's nearest point ("turning"), where S goes to 0 as a square root, in z = z_high - span w^2
+  vec4 mcVittieTerm (vec4 z, float b, float e, float way) {
+    vec4 u = 1.0 / (1.0 + exp(-z));
+    vec4 rise = sqrt(max(1.0 - b * b * u * u * (1.0 - u), vec4(0.0)));
+    return imageGrowth / (u * max(e * sqrt(1.0 - u) * u + way * imageGrowth * rise, vec4(0.000001)));
+  }
+
+  float mcVittieLeg (float low, float high, float b, float e, float way, bool turning) {
+    float zl = log(low / (1.0 - low));
+    float zh = log(high / (1.0 - high));
+    float span = zh - zl;
+    vec4 x = 0.5 + 0.5 * vec4(0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565);
+    vec4 y = 1.0 - x;
+    vec4 w = vec4(0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363);
+    if (turning) return span * (dot(w, x * mcVittieTerm(zh - span * x * x, b, e, way)) + dot(w, y * mcVittieTerm(zh - span * y * y, b, e, way)));
+    return 0.5 * span * (dot(w, mcVittieTerm(zl + span * x, b, e, way)) + dot(w, mcVittieTerm(zl + span * y, b, e, way)));
+  }
+
+  // The light time of an image by McVittie's clock, the clock a place carried with the growth carries, to the camera
+  // that moves with the growth (imageGrowth above 0; F41), from Schwarzschild's along the same path ("time",
+  // imageTime's): (T - K+ of its legs out + K- of its legs in) / e, e = sqrt(1 - (g b)^2) (comovingLightTime of
+  // light_time.ts). The place "far" from the hole, the camera "camera" from it, "swept" the far camera's sweep the
+  // table reads the way the light leaves the place by (out, or in past the ray's nearest point), "traded" a primary
+  // image of a place behind the camera, whose light reaches it on its way in. MCVITTIE_LOST r_s / c where no light of
+  // the camera's runs so: g b at or past 1, or light moving in from past the growth's horizon, where all light moves
+  // out; the past solved through it (retardedDelay) then moves back along the place's line to where its light leaves
+  float mcVittieTime (float time, float far, float swept, float b, float camera, bool traded) {
+    float g = imageGrowth;
+    float gb = g * b;
+    if (gb >= 1.0) return MCVITTIE_LOST;
+    float e = sqrt(1.0 - gb * gb);
+    float place = 1.0 / max(far, 1.000001);
+    float at = 1.0 / camera;
+    // Within the growth's horizon, f = s^2 - (g / u)^2 above 0
+    bool inside = place * place * (1.0 - place) > g * g;
+    if (traded) return inside ? (time + mcVittieLeg(place, at, b, e, -1.0, false)) / e : MCVITTIE_LOST;
+    vec2 cell = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(place) * LIGHT_LAST_ROW + 0.5) / LIGHT_ROWS);
+    if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return (time - mcVittieLeg(at, place, b, e, 1.0, false)) / e;
+    if (!inside) return MCVITTIE_LOST;
+    // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (raySweep's), its angle by angleOf, since a
+    // card's asin is 0.00007 off near 0, a share of the angle as small as 1 / b
+    float edge = min(SHADOW_EDGE / b, 1.0);
+    float angle = 2.0 * angleOf(edge, sqrt(1.0 - edge * edge));
+    float near = 4.0 / 3.0 * sin(1.0471976 + angle / 6.0) * sin(angle / 6.0);
+    return (time + mcVittieLeg(place, near, b, e, -1.0, true) - mcVittieLeg(at, near, b, e, 1.0, true)) / e;
+  }
 `.replace(/LIGHT_SWEEP/g, LIGHT_TIME_SWEEP.toFixed(8))
   .replace(/LIGHT_LAST_COLUMN/g, `${LIGHT_TIME_COLUMNS - 1}.0`)
   .replace(/LIGHT_COLUMNS/g, `${LIGHT_TIME_COLUMNS}.0`)
   .replace(/LIGHT_LAST_ROW/g, `${LIGHT_TIME_ROWS - 1}.0`)
   .replace(/LIGHT_ROWS/g, `${LIGHT_TIME_ROWS}.0`)
   .replace(/SHADOW_EDGE/g, CRITICAL_IMPACT.toFixed(8))
+  .replace(/MCVITTIE_LOST/g, MCVITTIE_LOST.toFixed(1))

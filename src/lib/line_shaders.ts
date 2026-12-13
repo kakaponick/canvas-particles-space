@@ -146,7 +146,11 @@ export const SIDE_ROWS = {
   // zoom; Ray Image (0: matter is drawn at its straight projection)
   sideEye: ['vanish.x', 'vanish.y', 'focal', 'rayImage'],
   // Front Curve; 1 while the main hole spins, its axis's turn on the picture
-  sideShape: ['curve', 'spins', 'spinTurn']
+  sideShape: ['curve', 'spins', 'spinTurn'],
+  // The camera the lines' images are seen by (BEHIND_GLSL's imageMass and imageGrowth): round a lone still hole in a
+  // growing space the one that moves with the growth (F41), the hole's mass over the one Size gives and its growth H
+  // r_s / c, the step's lensMass and lensGrowth; 1 and 0, the static camera, otherwise
+  sideLens: ['mass', 'growth']
 } as const satisfies UniformRows
 
 // The line shaders take the side of each end of a piece: the composite pass lays the front layer over the
@@ -179,6 +183,13 @@ const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
 ${SLICES_GLSL}
 ${BEHIND_GLSL}
+  // The camera the images are seen by, BEHIND_GLSL's: the field's (u_sideLens), the static one where a program is
+  // sent none
+  void sideCamera () {
+    imageMass = u_sideLens_mass > 0.0 ? u_sideLens_mass : 1.0;
+    imageGrowth = max(u_sideLens_growth, 0.0);
+  }
+
   // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
   // front of the holes
   float frontShare (float away, vec2 at) {
@@ -639,6 +650,7 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
   }
 
   void main () {
+    sideCamera();
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;
@@ -769,6 +781,7 @@ ${ORBIT_GLSL}
   varying vec4 v_asks;
 
   void main () {
+    sideCamera();
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     float primary[${FLOW_SEGMENTS}];
@@ -1189,6 +1202,7 @@ ${DISC_SHIFT_GLSL}
   }
 
   void main () {
+    sideCamera();
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;

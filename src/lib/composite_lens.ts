@@ -100,6 +100,17 @@ export const LENS_GLSL = `  // The scene's camera, which the lens sees through (
     return companionPoint(fromCompanion + companionBend(fromCompanion)) - seen;
   }
 
+  // The direction (sine and cosine from the hole's) at which a static camera 1 / u r_s from a still hole growing at g
+  // would see the path the camera that moves with the growth there sees at psi: comovingRay of lens_trace.ts, s sin,
+  // g / u + s cos, s = sqrt(1 - u); psi itself at no growth (F41). The traced disc, the Horizon Grid and a ringing
+  // hole's bend follow that path as the static camera's
+  vec2 comovingStill (vec2 psi, float u, float g) {
+    if (g <= 0.0) return psi;
+    float s = sqrt(1.0 - u);
+    vec2 still = vec2(s * psi.x, g / u + s * psi.y);
+    return still / max(length(still), 0.000001);
+  }
+
 ${RING_BEND_GLSL}
 
   // The way a ray escapes, look in the camera's frame, turned by weight of the bend a ringing hole's
@@ -113,7 +124,7 @@ ${RING_BEND_GLSL}
     vec3 Ir = vec3(dot(Ix, u_holeRight), dot(Iy, u_holeRight), dot(Iz, u_holeRight));
     vec3 Id = vec3(dot(Ix, u_holeDown), dot(Iy, u_holeDown), dot(Iz, u_holeDown));
     vec3 Ia = vec3(dot(Ix, u_holeAhead), dot(Iy, u_holeAhead), dot(Iz, u_holeAhead));
-    vec2 turn = weight * ringBend(psi, u_trace_camera, side, vec3(dot(Ir, u_holeRight), dot(Id, u_holeDown), dot(Ia, u_holeAhead)),
+    vec2 turn = weight * ringBend(comovingStill(psi, u_trace_camera, u_traceGrowth_growth), u_trace_camera, side, vec3(dot(Ir, u_holeRight), dot(Id, u_holeDown), dot(Ia, u_holeAhead)),
       vec3(dot(Ir, u_holeDown), dot(Ir, u_holeAhead), dot(Id, u_holeAhead)));
     vec3 outward = side.x * u_holeRight + side.y * u_holeDown;
     vec3 across = side.x * u_holeDown - side.y * u_holeRight;

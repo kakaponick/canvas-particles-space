@@ -219,6 +219,8 @@ export interface CompositeSettings {
   // the width of its lines in CSS pixels and the most light lines too dense to draw give
   horizonGrid: number
   horizonGridU: number
+  // The main hole's growth H r_s / c while the camera moves with the growth (F41), 0 for the static camera
+  horizonGrowth: number
   horizonGridScale: number
   horizonTilt: number
   horizonAxis: number
@@ -2177,6 +2179,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'focal', step.focal * scale,
       'rayImage', step.rayImage * image)
     put3(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn)
+    // The field's camera, which the lines' images are seen by: the one that moves with the growth (F41) or the static
+    put2(gl, u.sideLens, 'mass', step.lensMass, 'growth', step.lensGrowth)
     // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in
     // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA, the light the composite makes of them g^Beaming
     setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.beam / SCREEN_GAMMA))
@@ -3049,6 +3053,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'camera', settings.horizonGridU,
       'scale', settings.horizonGridScale * ratio,
       'line', 0.5 * settings.horizonLine * ratio)
+    put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, '', 0)
     if (settings.horizonGrid > 0) {
       const cellsPerRadian = settings.horizonCells / Math.PI
       put4(gl, u.horizonAxis,

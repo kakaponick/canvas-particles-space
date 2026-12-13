@@ -260,7 +260,9 @@ export function comovingPast (now: number, back: number, g: number) {
 // so dt / dsigma = 1 / (u^2 b'^2 s (e s + g u' / u)), e = E / L: finite through the growth's horizon on a ray that
 // crosses it outward, and without end where the ray's past meets that horizon from the other side, its sky
 // (comovingSweep). RK4 in sigma, no step over 0.002 radians, a fiftieth of the distance's change and a twentieth of
-// what is left to the sky. Null for a ray whose sky comes first (within 1e-12 of a radian), { fell: true } for one that falls in
+// what is left to the sky. Null for a ray whose sky comes first (within 1e-12 of a radian), { fell: true } for one that
+// falls in; "turned" where the light passed its ray's nearest point between the place and the camera, so it left the
+// place moving in (comovingLightTime of light_time.ts takes its time so, in closed legs)
 export function comovingBack (theta: number, u: number, g: number, sweep: number) {
   const sky = comovingSweep(theta, u, g)
   if (!(sweep < sky)) return null
@@ -277,7 +279,7 @@ export function comovingBack (theta: number, u: number, g: number, sweep: number
   let time = 0
   let swept = 0
   while (swept < sweep) {
-    if (at >= 1) return { fell: true, at: 1, back: Infinity }
+    if (at >= 1) return { fell: true, at: 1, back: Infinity, turned: false }
     // At its sky to a float's last digits: a sweep that close to it is the sky's
     if (!(sky - swept > 1e-12)) return null
     const h = Math.min(0.002, 0.02 * at / Math.max(Math.abs(v), 1e-12), 0.05 * (sky - swept), sweep - swept)
@@ -299,9 +301,9 @@ export function comovingBack (theta: number, u: number, g: number, sweep: number
     v += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
     time += h / 6 * (r1 + 2 * r2 + 2 * r3 + r4)
     swept += h
-    if (!(at < 1 && time < Infinity)) return { fell: true, at: 1, back: Infinity }
+    if (!(at < 1 && time < Infinity)) return { fell: true, at: 1, back: Infinity, turned: false }
   }
-  return { fell: false, at, back: time }
+  return { fell: false, at, back: time, turned: v < 0 }
 }
 
 // Where the camera that moves with the growth (at 1 / u, the growth g above 0) sees a place carried with the growth:

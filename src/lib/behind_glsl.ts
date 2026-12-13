@@ -47,8 +47,8 @@ export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact pa
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
   uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and under it its second image's b, as a multiple of sqrt(b2w^2 + b_c^2), each with its two slopes (ray_image.ts): two blocks of rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
   // The camera that moves with the growth round a lone still hole (F41 of docs/physics_plan.md), which the field's
-  // step sets from its numbers (s_lensMass, s_lensGrowth) before it solves an image, and the line shaders leave as
-  // they stand, a static camera: the hole's mass over the one its shadow on the picture gives (its r_s, worked out
+  // step sets from its numbers (s_lensMass, s_lensGrowth) before it solves an image, and the line shaders from theirs
+  // (u_sideLens, pieceImage of line_shaders.ts): the hole's mass over the one its shadow on the picture gives (its r_s, worked out
   // from the shadow, comovingCamera of lens_trace.ts) and its growth H r_s / c, 0 for the static camera
   float imageMass = 1.0;
   float imageGrowth = 0.0;
@@ -256,18 +256,10 @@ ${CAMERA_LEG_GLSL}
   // b (Islam 1983), and its direction is carried as the comoving observer's motion, H D / c out from the hole,
   // carries it: stretch = g D cos + sqrt(s^2 - (g D sin)^2), sin' = stretch sin / s, cos' = (stretch cos - g D) / s.
   // A ray no ray of that camera has (past asin(s / (g D)) of the hole, once the camera stands past the growth's
-  // horizon) and one it sees a quarter turn or more from the hole are put off the picture, 10 000 focal lengths out.
-  // A simplification, taken by F41 on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
-  // is taken as recommended), 13.12.2026. What it leaves out: the image's place is the static ray's of the place's past
-  // as the step solves it, its light's time Schwarzschild's along that ray (light_time.ts) and the past the third order
-  // of its line by the step's own carry, where nature's is McVittie's clock along the ray, dt / dsigma = 1 / (u^2 b'^2
-  // s (e s + g u' / u)), from the place's comoving line on McVittie's slice of the camera's moment (comovingImage of
-  // lens_trace.ts); and a place past that cone, which nature shows where it stood when its light left, is drawn
-  // nowhere. Where it stops holding: from the growth's horizon on, the camera past it from Expansion 1.35 round the
-  // default hole, where comovingImage moves a place 20 r_s off by up to 600 px from where it stands at rest (F41's size);
-  // within it the two clocks part by the growth's share of the light's time, not measured (no tests, 13.12.2026). What
-  // nature's law would cost: a light's time an image by McVittie's clock, a table of its own beside light_time.ts's
-  // read once an image, and the step's past on McVittie's slice; F41's section keeps it
+  // horizon) carries none of its light, g b at or past 1: put off the picture, 10 000 focal lengths out, as is one it
+  // sees a quarter turn or more from the hole. The field's step takes each image's place where the place stood when
+  // its light left by McVittie's clock (mcVittieTime of light_time.ts, pastPlace of step_retarded.ts), and a place
+  // past that cone back along its comoving line to where its light leaves within it (F41, 13.12.2026)
   vec2 comovingTan (float b, float camera) {
     float s = sqrt(1.0 - 1.0 / camera);
     float scale = s / camera;

@@ -709,6 +709,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       shadowShape,
       horizonGrid: 0,
       horizonGridU: FAR_CAMERA,
+      horizonGrowth: 0,
       horizonGridScale: 1,
       horizonTilt: 0,
       horizonAxis: 0,
@@ -2865,8 +2866,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const horizonRate = spin / (2 * (1 + Math.sqrt(1 - spin * spin)))
     const horizonPace = reducedMotion ? 0 : state.gridHorizonPace
     own.horizonTurned = (own.horizonTurned + horizonRate * holeTime(world, horizon) * horizonPace * dt) % (2 * Math.PI)
+    // While the camera moves with the growth (F41) the grid is seen from it, as the lens is, each pixel's path the
+    // static camera's of the direction comovingStill gives
+    composite.horizonGrowth = composite.horizonGrid > 0 ? settings.lensGrowth : 0
     if (composite.horizonGrid > 0) {
-      composite.horizonGridU = cameraU
+      composite.horizonGridU = settings.lensGrowth > 0 ? seenU : cameraU
       composite.horizonGridScale = settings.focal
       composite.horizonTilt = Math.atan2(Math.sqrt(axisRight * axisRight + axisUp * axisUp), axisToward)
       composite.horizonAxis = horizonAxis

@@ -35,6 +35,9 @@ export const BODIES_ROWS = {
   // The grid on the horizon: its brightness (0 turns it off), 1 / the camera's distance in Schwarzschild
   // radii, pixels of tan(angle) from the hole, half the width of a line in pixels of the screen
   horizonGrid: ['light', 'camera', 'scale', 'line'],
+  // The main hole's growth H r_s / c while the camera moves with the growth (F41; 0 for the static camera), whose
+  // pixels' paths the grid follows as the static camera's (comovingStill)
+  horizonGrowth: ['growth', ''],
   // The axis the Horizon Grid is drawn about: cosine and sine of its angle to the line to the camera, its turn on screen
   // from up toward the left; and the most light lines too dense to draw give
   horizonAxis: ['cos', 'sin', 'turn', 'haze'],
@@ -286,9 +289,14 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // approaching and receding colours by u_discLook_tint for each doubling of g. The camera's own climb out of
   // the holes' wells shifts it as it does all light (discSeen)
   vec4 discLight (vec2 offset, float dist) {
-    // The pixel's angle from the hole is atan(dist / F) through the scene's camera; the crossings take its
-    // half angle's tangent
+    // The pixel's angle from the hole is atan(dist / F) through the scene's camera, the path a static camera there
+    // sees at the angle comovingStill gives while it moves with the growth (F41); the crossings take its half
+    // angle's tangent
     float seen = dist / u_trace_scale;
+    if (u_traceGrowth_growth > 0.0) {
+      vec2 still = comovingStill(vec2(seen, 1.0) / sqrt(1.0 + seen * seen), u_trace_camera, u_traceGrowth_growth);
+      seen = still.x / max(still.y, 0.000001);
+    }
     float slope = seen / (1.0 + sqrt(1.0 + seen * seen));
     // A ray never comes nearer the hole than its impact parameter less one Schwarzschild radius, and half a
     // radius more round a spinning hole, whose drag moves a ray that much at most; so one that passes the
@@ -409,10 +417,11 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // delay. hole = (spin, cosine and sine of the axis's angle to the line to the camera, 1 / the camera's
   // distance in Schwarzschild radii); look = (pixels of tan(angle) from the hole, the axis's turn on
   // screen, the camera's meridian less the horizon's turn, Omega_H)
-  vec2 horizonCells (vec2 offset, float dist, vec4 hole, vec4 look) {
+  vec2 horizonCells (vec2 offset, float dist, vec4 hole, vec4 look, float growth) {
     vec2 psi;
     vec2 chi;
     horizonAim(offset, dist, look.x, look.y, psi, chi);
+    psi = comovingStill(psi, hole.w, growth);
     vec4 left = kerrHorizonFrom(psi, chi, hole);
     float latitude = atan(length(left.xy), left.z);
     float longitude = atan(left.y, left.x) + look.z + look.w * left.w;
@@ -425,12 +434,12 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // shadow's edge where the rays wind round the hole ever more times and toward the poles, the lines give
   // way to the light they would share, up to a ceiling, as a cell shrinks from u_horizonLook_hazeFrom pixels of the
   // screen to u_horizonLook_hazeTo
-  float horizonLines (vec2 offset, float dist, float oval, float px, vec4 hole, vec4 look) {
+  float horizonLines (vec2 offset, float dist, float oval, float px, vec4 hole, vec4 look, float growth) {
     vec2 toRight = offset + vec2(px, 0.0);
     vec2 toBelow = offset + vec2(0.0, px);
-    vec2 here = horizonCells(offset, dist, hole, look);
-    vec2 alongX = horizonCells(toRight, length(toRight) * oval, hole, look) - here;
-    vec2 alongY = horizonCells(toBelow, length(toBelow) * oval, hole, look) - here;
+    vec2 here = horizonCells(offset, dist, hole, look, growth);
+    vec2 alongX = horizonCells(toRight, length(toRight) * oval, hole, look, growth) - here;
+    vec2 alongY = horizonCells(toBelow, length(toBelow) * oval, hole, look, growth) - here;
     alongX.y -= u_horizonTurn_around * floor(alongX.y / u_horizonTurn_around + 0.5);
     alongY.y -= u_horizonTurn_around * floor(alongY.y / u_horizonTurn_around + 0.5);
     vec2 perPixel = max(vec2(length(vec2(alongX.x, alongY.x)), length(vec2(alongX.y, alongY.y))), 0.000001);
@@ -478,7 +487,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       if (u_horizonGrid_light > 0.0 && (dist < shadowEdge + px || fallen > 0.0)) {
         float oval = dist / max(length(offset), 0.0001);
         float lines = horizonLines(offset, dist, oval, px, vec4(u_spin_a, u_horizonAxis_cos, u_horizonAxis_sin, u_horizonGrid_camera),
-          vec4(u_horizonGrid_scale, u_horizonAxis_turn, u_horizonTurn_meridian, u_horizonTurn_rate));
+          vec4(u_horizonGrid_scale, u_horizonAxis_turn, u_horizonTurn_meridian, u_horizonTurn_rate), u_horizonGrowth_growth);
         vec3 gridLight = u_gridColor;
         // The doublings of g, as far as Horizon Shift says, and the camera's own climb, which all it sees takes:
         // the colour, which has no heat, turns toward the ring's two colours a whole turn a doubling, and its
@@ -494,7 +503,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
       if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
-        float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid);
+        float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid, 0.0);
         // Shifted by the camera's own climb as the main grid is: a whole turn of its colour a doubling
         vec3 gridLight = shiftTint(u_gridColor, u_cameraClimb, u_ringApproaching, u_ringReceding);
         color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) * climbed;
