@@ -274,6 +274,8 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   - The geodesic stepped back over the delay within some 4 r_s and past `lineReach` (where the third order stops
     being a body's path), at its cost: the Target below.
   - The law at Base Speed 0.3 waits (24 px).
+  - The carry in a shrinking space: `comovingImage` takes only a growth above 0 (as `comovingCamera` does), so a
+    place carried while space shrinks has no image of the comoving camera yet.
 - **Law.** x(t_e) where the body's own geodesic put it, as F43 said.
 - **Target.** The geodesic stepped back in pieces over the delay wherever the third order leaves half a pixel
   (within some 4 r_s, and the near field at Base Speed 0.3 and up), in the step's own law with the knobs it is
