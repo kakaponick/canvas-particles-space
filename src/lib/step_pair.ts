@@ -19,10 +19,12 @@
 import { PAIR_BOOST_GLSL } from './step_pair_boost'
 import { PAIR_KERR_GLSL } from './step_pair_kerr'
 import { PAIR_WHIRL_GLSL } from './step_pair_whirl'
+import { PAIR_HOLDS_GLSL } from './step_space_pair'
 // A hole's "size" here is its Schwarzschild radius as its pull gives it, 2 G M / c^2, and its "floor" the
 // nearest a distance from it is taken: its capture radius, and never nearer than PAIR_FLOOR of its size (units.ts,
 // which says why), nearer than which its field is held as it stands there (at Event Horizon 0 the capture radius is
 // 0, and a body that came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
+// Round a still pair a body inside a floor leaves the metric for that hole's own law (pairHolds, step_space_pair.ts).
 
 // The pair's field as functions of plain values, each a text of its own: the step joins them below where they
 // stood, and the light of a blast round a pair that moves or spins takes a hole's place and the pull's parts for
@@ -233,6 +235,7 @@ ${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins or moves, which asks the
       dot(pair.secondSpeed, pair.secondSpeed) > 0.0;
   }
 
+${PAIR_HOLDS_GLSL}
   // pairWhirled of the pair as the loop carries it
   vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, bool fresh, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light, int two,
     int rounds, out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {

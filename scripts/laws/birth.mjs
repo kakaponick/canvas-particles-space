@@ -2889,7 +2889,7 @@ export default function birth ({ law, waiting }, m) {
           const y = stateOf(records, o)
           for (let k = 0; k < 2; k++) if (spins[k] > 0) nearest[i] = Math.min(nearest[i], away(y, k) / horizons[k])
           // Inside the sphere the metric is held at (PAIR_FLOOR of a horizon, where a horizon took it before E14)
-          // its field is no metric's and keeps no energy: E31 of docs/physics_plan.md
+          // its field is no metric's and keeps no energy: E66 of docs/physics_plan.md
           if (Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) < m.units.PAIR_FLOOR) alive[i] = 0
           if (!alive[i]) continue
           moved[i] = Math.max(moved[i], Math.abs(m.pair_metric.pairEnergySq(row, y) - first[i]))
@@ -3029,12 +3029,12 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // E31: inside PAIR_FLOOR of a horizon the metric of two holes is held as it stands there, so a body crosses the
-  // last twentieth of the radius with the clock it had at the floor, where the hole's own geodesic slows it to
-  // nothing by the far camera's clock: dt / dr = E / ((1 - r_s / r) sqrt(E^2 - 1 + r_s / r)) with E^2 = 1 - 1 / 4
-  // for a fall from rest 4 r_s out, summed here over even steps of ln(r - r_s). The other hole, 10 r_s away,
-  // slows that clock a twentieth more, which the frame allowed holds
-  waiting('E31', 'A fall into a hole of a still pair takes the far camera\'s time of the hole\'s own geodesic from PAIR_FLOOR of its horizon to where it is taken, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, a body let go at rest 4 r_s from either on the side away from the other, counted in eighths of a frame', t => {
+  // Inside PAIR_FLOOR of a horizon of a still pair a body moves by that hole's own law (E31, pairHolds), whose
+  // geodesic slows it to nothing by the far camera's clock: dt / dr = E / ((1 - r_s / r) sqrt(E^2 - 1 + r_s / r))
+  // with E^2 = 1 - 1 / 4 for a fall from rest 4 r_s out, summed here over even steps of ln(r - r_s). The other
+  // hole, 10 r_s away, slows that clock a twentieth more, which the frame allowed holds. The metric held as it
+  // stands at the floor crossed it in 1.25 frames, where the geodesic takes 6.15
+  law('A fall into a hole of a still pair takes the far camera\'s time of the hole\'s own geodesic from PAIR_FLOOR of its horizon to where it is taken, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, a body let go at rest 4 r_s from either on the side away from the other, counted in eighths of a frame', t => {
     const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[2], numParticles: 100 })
     scene.advance(0, input, false)
     const { frame } = scene

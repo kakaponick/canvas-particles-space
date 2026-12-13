@@ -73,14 +73,13 @@ export function leastCapture (spin: number) {
 // large. Read as near as a horizon takes (leastCapture), the step's model threw a body through a hole with no
 // horizon at 1e7 to 1e10 c (Event Horizon 0; held here, 2.1 to 4.3 c: scripts/laws/birth.mjs), and near a
 // spinning horizon its pieces must be as short as its room (fieldRoom in step_laws.ts), some 1 800 a frame
-// there. So what falls into a hole of a pair crosses the last twentieth of the horizon's radius by the field
-// held, in 1.25 frames round the default hole where its own geodesic takes 6.15. That leaves out the far
-// camera's clock slowing it there, round every pair on its metric (its light still fades by its own distance),
-// and nature's law is a hand-over to the hole's own law at this sphere, a few dozen operations once a body
-// (E31 of docs/physics_plan.md). A hole of the pair that spins takes a body at this sphere itself (stepSpace's
-// captures, the stars' surfaces): held nearer, Kerr's field keeps a body circling where it has no circle that
-// holds, 5 of 1 500 round a second hole spinning at 0.998. Taken by E14 on the operator's standing word (CLAUDE.md, "Working here": a
-// decision is taken as recommended), 11.12.2026
+// there. So round a still pair a body inside this sphere moves by that hole's own law, which knows no horizon
+// (pairHolds of step_space_pair.ts, E31); round a moving pair it crosses the last twentieth of the horizon's
+// radius by the field held, with the clock it had here (E67 of docs/physics_plan.md). A hole of the pair that
+// spins takes a body at this sphere itself (stepSpace's captures, the stars' surfaces): held nearer, Kerr's field
+// keeps a body circling where it has no circle that holds, 5 of 1 500 round a second hole spinning at 0.998 (E66
+// of docs/physics_plan.md). Taken by E14 on the operator's standing word (CLAUDE.md, "Working here": a decision
+// is taken as recommended), 11.12.2026
 export const PAIR_FLOOR = 1.05
 
 /**

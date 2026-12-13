@@ -1766,7 +1766,7 @@ export function stepOrbiters (
   // The surfaces a move meets: each body's, and where each hole's tides tear a star, the second's by its own mass,
   // outside its own surface. A hole of the pair's metric that spins takes a star at its floor, as the field's
   // step does (stepSpace's captures): nearer, a field held as it stands there would keep a star circling where
-  // Kerr has no circle that holds (E31 of docs/physics_plan.md)
+  // Kerr has no circle that holds (E66 of docs/physics_plan.md)
   surfaces[0] = onPair && spun ? pairField[PAIR_FLOORS] : taken
   surfaces[1] = paired ? (onPair && secondSpun ? pairField[PAIR_FLOORS + 1] : bodyTaken[1]) : 0
   const tidalSecond = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0

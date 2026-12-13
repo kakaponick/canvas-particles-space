@@ -323,8 +323,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
   // The pace of its clock at x, y, z moving at vx, vy, vz (Far Clock's share of it): each hole's that pulls the
   // piece (`by`, a flag to a hole), taken no nearer than the sphere that takes what reaches it, and the speed's
-  // alone beyond every hole's reach
-  function paceAt (x, y, z, vx, vy, vz, by, there = pair) {
+  // alone beyond every hole's reach; on the pair's metric (`paired`) its clock
+  function paceAt (x, y, z, vx, vy, vz, by, there, paired) {
     if (step.farClock <= 0) return 1
     if (comoved) {
       const ox = x - holes[0].at[0]
@@ -334,7 +334,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const frame = comovingOf(away, holes[0].shadow, holes[0].lift)
       return 1 + (comovingClock(frame, (vx * ox + vy * oy + vz * oz) / away, vx, vy, vz) - 1) * step.farClock
     }
-    if (exactPair && by[0] && by[1]) {
+    if (paired) {
       pairMotion(there.row, [x, y, z, vx, vy, vz], pairOut)
       return 1 + (pairOut[3] - 1) * step.farClock
     }
@@ -953,7 +953,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let roomZ = 0
       byHole[0] = false
       byHole[1] = false
-      const paired = exactPair && !orbiting && holes.every(h => (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2 < h.reach * h.reach)
+      // (and round a still pair outside both floors, inside which a body moves by that hole's own law beside the
+      // other's pull, E31: stepSpace's pairHolds)
+      const paired = exactPair && !orbiting && holes.every((h, k) => {
+        const distSq = (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2
+        return distSq < h.reach * h.reach && (spunPair || pairStirs || distSq >= pair.floors[k] * pair.floors[k])
+      })
       const whirled = paired && (spunPair || pairStirs)
       rode.fill(0)
       for (let k = 0; hasHole && k < holes.length; k++) {
@@ -1328,7 +1333,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
             }
           }
           if (step.farClock > 0 && byHole[0] && byHole[1] && light > 0) pace /= 1 + (1 / Math.sqrt(1 + (mx * mx + my * my + mz * mz) / (light * light)) - 1) * step.farClock
-        } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair)
+        } else pace = paceAt(tx, ty, tz, mx, my, mz, byHole, pairMoves ? midPair : pair, paired)
         paceHere = pace / sOver
         sOverHere = sOver
         if (round === 0) {

@@ -4,13 +4,15 @@
 // fill (step_record.ts). The light the particle leaves in a ring and the light of its stroke are two blocks of
 // its text that step_space_light.ts holds, the time a piece takes one that step_space_clock.ts holds, and the piece
 // of a body both holes of a spinning pair pull one that step_space_whirl.ts holds, Expansion before the loop and
-// after it two that step_space_carry.ts holds, joined where they stand, and the end of a frame in the step of the
-// newborn's past one that step_space_past.ts holds
+// after it two that step_space_carry.ts holds, joined where they stand, the end of a frame in the step of the
+// newborn's past one that step_space_past.ts holds, and the pair's metric before the loop and where it holds
+// one that step_space_pair.ts holds
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 import { SPACE_PAST_GLSL } from './step_space_past'
 import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
+import { SPACE_PAIR_GLSL } from './step_space_pair'
 
 // The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
 // step_space_past.ts and goes on to the next step
@@ -123,17 +125,7 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // hole's turn of space and the push it gives what moves through it, Drag Falloff steepens both by its powers of
     // the distance (0 nature's), and Relativity takes its share of the rest the spin adds and of Schwarzschild's.
     // "lived" is the time its own clock counted
-    float capture = s_captureRadius * worldPerPixel;
-    float secondCapture = s_companionCapture * worldPerPixel;
-    // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
-    // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
-    // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and one that spins takes a body there (captures)
-    bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
-      (spins[0] + spins[1] == 0.0 || (s_frameDrag == 1.0 && s_dragFalloff == 0.0));
-    vec2 pairRs = vec2(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel)) / max(light * light, 0.000001);
-    vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), PAIR_FLOOR * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
-    float captures[2] = float[2](exactPair && spins[0] > 0.0 ? pairSizes.z : capture, exactPair && spins[1] > 0.0 ? pairSizes.w : secondCapture);
-    float lived = 0.0;
+${SPACE_PAIR_GLSL}    float lived = 0.0;
     bool nearMain = false;
     bool nearSecond = false;
     int taken = 0;
@@ -238,7 +230,8 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
       float sPace = 1.0;
       float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18; vec3 toward = vec3(0.0);
       bool by[2] = bool[2](false, false);
-      bool paired = exactPair && dot(at - centres[0], at - centres[0]) < reach * reach && dot(at - centres[1], at - centres[1]) < secondReach * secondReach;
+      // On the pair's metric within both reaches, round a still pair outside both floors (pairHolds: step_space_pair.ts)
+      bool paired = exactPair && pairHolds(at, pair, pairSizes, vec2(reach * reach, secondReach * secondReach));
       for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
         vec3 from = at - centres[k];

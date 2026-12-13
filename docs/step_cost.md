@@ -32,6 +32,7 @@ twice these.
 | Spin 0.998 at Far Clock 0, 24 000, where E35's path is off | 469.6 (438.7), 1.07 of it; `lab.mjs hlsl`: the step 10 677 slots (10 620), its gates kept as branches, four more and none flattened | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn |
 | Particles on Sheet 0.5 round Spin 0.9 at Well Shape 1 | 68.1 to 69.9 (58.9 to 60.3) | F12's room near the horizon and 96 pieces a frame, 10.12.2026 |
 | Companion Size 1 | 45 to 82 | 10.12.2026 |
+| Companion Size 1, its holes moving at Orbit Speed 1; the same at Orbit Speed 0, a still pair, whose bodies inside a floor move by the hole's own law | 178.4 (173.5), 1.028 of it; 153.0 (152.4), 1.004; the defaults 115.3 (114.1), 1.010 | E31's crossing at a still pair's floors (`pairHolds`), 13.12.2026, against `46328aec`'s code, 2 runs each in turn (runs of one build spread 1.7%, 1.0% and 0.7%): the law's own cost on its path, within the card's scatter, taken; `lab.mjs hlsl`: the step 164 temporaries (163), 12 135 slots (12 136), its branches kept |
 | A moving close pair (Companion Size 1, Distance 2.2) | 157.0 and 161.9 (170.4 and 185.6) | E36, each moving hole's own field boosted, 12.12.2026, against `ebf34ac1`, alternated |
 | A spinning close pair (Spin 0.9 and Own Spin 0.9) | 165.5 and 174.2 (144.0 and 144.4), 1.15 to 1.21 of it | the same: the boosted field, each hole worked out in its own frame and boosted, its terms along n in closed form |
 | The moving close pair at 200 000 | 804.5 and 729.0 (639.1 and 662.6), 1.10 to 1.26 of it | the same |

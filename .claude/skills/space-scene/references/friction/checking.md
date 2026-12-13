@@ -12,7 +12,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   geodesic and prints, a frame at a time, its place in pixels and its 8-bit level over Redshift, Beaming, Exposure
   and Ray Image, round a still or a spinning hole of a pair.
 - Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
-  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E31's Size in `docs/physics_plan/e_matter.md`.
+  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's and E67's Size in `docs/physics_plan/e_matter.md`.
 
 ### A change to a module the scene imports runs every law again (2026-12-13)
 - Wanted / got: a law whose inputs did not move left alone; a kept law is keyed by its subject, and 21 of 27

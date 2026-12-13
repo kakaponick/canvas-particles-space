@@ -72,10 +72,11 @@ Packages that edit one file take turns; the rest run side by side.
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's | | `newborn_swirl.ts`, `field_feedback.ts` |
-| E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_laws.ts`, `step_space.ts`, `scripts/laws/step_model.mjs` |
+| E66 | A spinning hole of a pair takes a body where one alone does | | `step_space_pair.ts`, `scripts/laws/step_model.mjs`, `orbiters.ts` |
+| E67 | Inside the floor of a moving hole of a pair a body moves by that hole's boosted law | | `step_space_pair.ts`, `step_pair_boost.ts`, `scripts/laws/step_model.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |
