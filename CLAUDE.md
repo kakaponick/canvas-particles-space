@@ -55,6 +55,12 @@ them.
 
 ## Checking a change
 
+**The operator's word (13.12.2026): no tests.** An agent writes the code by reading it and lands it: it runs no
+law, no `lab.mjs` command, no bench, no still, no film to check, no `step_pair` or `step_hash`, and measures no
+package's size before building it. `land.mjs` runs only `pnpm build`, `pnpm lint` and `lab.mjs shaders` (the code
+builds, the page's programs compile). Where this file or `docs/` asks for a check, a measure, a bench or a still,
+this word overrides it until the operator lifts it; the table below says what the checks were.
+
 Each check owed is run once on the finished change, and what it prints goes into the commit message.
 `docs/checks.md` says how each works and how to read it.
 

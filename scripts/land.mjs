@@ -325,10 +325,14 @@ async function owed (from, to) {
   if (changed.length === 0) return { changed, run, named }
   owe('pnpm build', 'every change')
   owe('pnpm lint', 'every change')
-  owe('audit', 'every landing: seconds, and it reads all of src/, films/, the skill and the guides, more than a rule of the diff could name')
+  // The operator's word of 13.12.2026 (CLAUDE.md, "Checking a change"): no tests. A landing runs what makes the
+  // code build and the page's programs compile, nothing that judges what it does; SPACE_LAND_TESTS=1 asks for the rest
+  const tests = process.env.SPACE_LAND_TESTS === '1'
+  if (tests) owe('audit', 'every landing: seconds, and it reads all of src/, films/, the skill and the guides, more than a rule of the diff could name')
   const docsAlone = changed.every(isDoc)
   if (docsAlone) return { changed, run, named }
-  owe('lab.mjs shaders', 'every change but one of films/ and docs alone')
+  owe('lab.mjs shaders', 'every change but one of films/ and docs alone: the page\'s programs compile')
+  if (!tests) return { changed, run, named }
 
   const lab = changed.filter(file => file === 'scripts/lab.mjs' || file.startsWith('scripts/lab/'))
   const names = lawModules()
