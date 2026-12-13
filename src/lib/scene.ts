@@ -47,7 +47,7 @@ import { starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -1685,7 +1685,26 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // a pair's wait for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
     // slowed by a grown well beside it outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle
     const crossing = world.light > 0 ? world.rs / world.light : 0
-    const mainGrowth = spin > 0 || companionRadius > 0 ? 0 : growthOf(state.expansion, stepMass(massShare) * crossing)
+    const massCrossing = stepMass(massShare) * crossing
+    const mainGrowth = spin > 0 || companionRadius > 0 ? 0 : growthOf(state.expansion, massCrossing)
+    // Past GROWN_MOST the hole keeps its last well, and the space it stands in grows at the H that well is held at,
+    // GROWN_MOST c / r_s (E59): Kottler's metric, McVittie's at a steady H, has one H, and the hole's comoving frame,
+    // which reaches the whole field (E61), is built of the held one, so the carry, the hand-over into the hole's
+    // static frame, Hubble's drag, the growth's push and a newborn's carry take it too. Taken at the real H, a body at
+    // rest in the carry was handed into the hole's frame at 1.0016 of McVittie's flow at Expansion 15 round the
+    // default hole, 8.55 at Expansion 128 and 109 at 128 round a hole of Size 102, and its clock stepped as much
+    // across the turnaround radius; with the real H past that radius alone the carry would step 0.19% across it at
+    // Expansion 15, where E60's law holds 0.1%.
+    // What it leaves out: past Expansion times Black Hole Size 119.8 round a lone still hole, the field's growth past
+    // the held H, Expansion 15 at the default Size whatever Expansion asks up to its ends (128, 8.55 times as fast,
+    // and -215, 14.4), from 1.17 at Size 102; with no hole, a spinning one or a pair space grows at Expansion. Where
+    // it stops holding: Expansion times Size past 119.8. Nature's law: past Nariai's no hole stands still in the
+    // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so); E39, Black
+    // Hole Size the shadow a far camera sees in Kottler's metric, keeps the growth under Nariai's at any Expansion and
+    // lifts this hold round all but the largest holes. Taken by E59 on the operator's standing word (CLAUDE.md,
+    // "Working here": a decision is taken as recommended), 13.12.2026
+    const spaceRate = mainGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
+      Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
     const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
     settings.holeLift = turnaroundLift(mainGrowth)
@@ -1750,8 +1769,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
     // spin raised to Follow Curve
     const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
-    // Expansion: the share of every distance space grows by a second, here per 60 Hz frame
-    settings.expansion = state.expansion / REFERENCE_FPS
+    // Expansion: the share of every distance space grows by a second, here per 60 Hz frame, round a lone still hole
+    // past GROWN_MOST the H its well is held at (spaceRate)
+    settings.expansion = spaceRate / REFERENCE_FPS
     settings.farRedshift = state.expansionRedshift
     const swirlShare = spinLength > 0 ? state.orbitalSpinFollow * Math.pow(Math.min(spinLength, 1), state.orbitalSpinFollowCurve) : 0
     const toSpin = spinLength > 0 ? swirlShare / spinLength : 0

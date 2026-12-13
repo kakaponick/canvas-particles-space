@@ -1030,12 +1030,12 @@ export default function birth ({ law, waiting }, m) {
     return { speed: record[6] / light / across, r, h }
   }
 
-  law('Space\'s carry hands a body into a still hole\'s static frame and out of it at McVittie\'s flow: on the step\'s model a body of the flight at rest in the carry 0.999 of the default hole\'s turnaround radius from it, at Expansion 5, 10 and 15 (held to GROWN_MOST), at Far Clock 0 and 1, is handed into the hole\'s frame with the speed of McVittie\'s comoving observer against one at rest there, gamma v = H R / sqrt(g_tt), within 1%, and at Far Clock 1, relativity whole, one at rest in the hole\'s frame 1.001 of that radius out is handed into the carry at that speed the other way: 0.554, 1.036 and 17.9 at the growths 0.128, 0.2568 and the most, under light\'s', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }], (t, settings) => {
+  law('Space\'s carry hands a body into a still hole\'s static frame and out of it at McVittie\'s flow: on the step\'s model a body of the flight at rest in the carry 0.999 of the default hole\'s turnaround radius from it, at Expansion 5, 10, 15 and 128 and at 128 round a hole of Size 102 (past GROWN_MOST space grows at the H the well is held at, E59), at Far Clock 0 and 1, is handed into the hole\'s frame with the speed of McVittie\'s comoving observer against one at rest there, gamma v = H R / sqrt(g_tt), within 0.01%, and at Far Clock 1, relativity whole, one at rest in the hole\'s frame 1.001 of that radius out is handed into the carry at that speed the other way: 0.554, 1.036 and 17.9 at the growths 0.128, 0.2568 and the most, under light\'s', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }, { expansion: 128 }, { expansion: 128, blackHoleSize: 102 }], (t, settings) => {
     for (const gravityFarClock of [0, 1]) {
       for (const [share, still] of gravityFarClock === 1 ? [[0.999, false], [1.001, true]] : [[0.999, false]]) {
         const { speed, r, h } = handedAcross({ ...settings, gravityFarClock }, share, still)
         const flow = h * r / Math.sqrt(kottler(Math.min(r, Math.cbrt(0.5 / (h * h))), h))
-        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), at rest in ${still ? 'the hole\'s frame' : 'the carry'} ${r.toFixed(4)} r_s from the hole: gamma v along the radius ${still ? 'against the carry' : 'against one at rest in the hole\'s frame'}, over McVittie's flow's, ${flow.toPrecision(4)}`, speed / (still ? -flow : flow), 1, 0.01)
+        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), at rest in ${still ? 'the hole\'s frame' : 'the carry'} ${r.toFixed(4)} r_s from the hole: gamma v along the radius ${still ? 'against the carry' : 'against one at rest in the hole\'s frame'}, over McVittie's flow's, ${flow.toPrecision(4)}`, speed / (still ? -flow : flow), 1, 0.0001)
       }
     }
   })
@@ -1063,7 +1063,7 @@ export default function birth ({ law, waiting }, m) {
     return { pace: (record[2] - hole.at[2] - out * rs) / scale / light, r: out }
   }
 
-  law('Within a still hole\'s turnaround radius space carries a place at McVittie\'s flow by the far clock: on the step\'s model a body of the flight that keeps no speed (Inertia 0), at a tenth, a half and 0.999 of the default hole\'s turnaround radius past its horizon, at Expansion 5, 10 and 15 (held to GROWN_MOST), moves from the hole at the speed of McVittie\'s comoving observer, at Far Clock 0 by its own clock, H R, and at Far Clock 1 by Kottler\'s time counted at that radius, H R g_tt / sqrt((1 - r_s / R) g_0), g_0 the top of g_tt, under light\'s there, g_tt / sqrt(g_0), within 1%', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }], (t, settings) => {
+  law('Within a still hole\'s turnaround radius space carries a place at McVittie\'s flow by the far clock: on the step\'s model a body of the flight that keeps no speed (Inertia 0), at a tenth, a half and 0.999 of the default hole\'s turnaround radius past its horizon, at Expansion 5, 10, 15 and 128 and at 128 round a hole of Size 102 (past GROWN_MOST space grows at the H the well is held at, E59), moves from the hole at the speed of McVittie\'s comoving observer, at Far Clock 0 by its own clock, H R, and at Far Clock 1 by Kottler\'s time counted at that radius, H R g_tt / sqrt((1 - r_s / R) g_0), g_0 the top of g_tt, under light\'s there, g_tt / sqrt(g_0), within 0.01%', [{ expansion: 5 }, { expansion: 10 }, { expansion: 15 }, { expansion: 128 }, { expansion: 128, blackHoleSize: 102 }], (t, settings) => {
     const { GROWN_MOST, PHOTON_SPHERE, grownHorizon, turnaroundLift } = m.units
     const h = Math.min(growthIn(frameOf(m, settings).step), GROWN_MOST)
     for (const gravityFarClock of [0, 1]) {
@@ -1073,7 +1073,7 @@ export default function birth ({ law, waiting }, m) {
         const { pace, r } = carriedWithin({ ...settings, gravityFarClock }, (horizon + share * (turn - horizon)) / turn)
         const top = kottler(turn, h)
         const flow = gravityFarClock === 0 ? h * r : h * r * kottler(r, h) / Math.sqrt((1 - 1 / r) * top)
-        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), ${r.toFixed(4)} r_s from the hole: the carry by the scene's clock over McVittie's flow's, ${flow.toPrecision(4)} c, light's there ${(kottler(r, h) / Math.sqrt(top)).toPrecision(4)}`, pace / flow, 1, 0.01)
+        t.within(`${JSON.stringify({ ...settings, gravityFarClock })} (H r_s / c ${h.toFixed(4)}), ${r.toFixed(4)} r_s from the hole: the carry by the scene's clock over McVittie's flow's, ${flow.toPrecision(4)} c, light's there ${(kottler(r, h) / Math.sqrt(top)).toPrecision(4)}`, pace / flow, 1, 0.0001)
       }
     }
   })
@@ -1094,7 +1094,7 @@ export default function birth ({ law, waiting }, m) {
     return h * r / tick
   }
 
-  law('Through and past a still hole\'s turnaround radius R_t space carries a place at McVittie\'s flow by the far clock: on the step\'s model a body of the flight that keeps no speed (Inertia 0) round the default hole at Expansion 1.2, 10 and 15 (held to GROWN_MOST), at Far Clock 0 and 1, is carried from the hole as fast 1e-5 of R_t within it as 1e-5 of R_t past it, within 0.1% (flat space\'s carry past it jumped 3.6%, 30% and 94% at Far Clock 1), and 1.001, 1.5 and 3 R_t out moves at McVittie\'s flow, at Far Clock 0 H R, and at Far Clock 1 by the clock of the free fall that leaves R_t at rest, Kottler\'s time there and de Sitter\'s cosmic time far out, within 1%', [{ expansion: 1.2 }, { expansion: 10 }, { expansion: 15 }], (t, settings) => {
+  law('Through and past a still hole\'s turnaround radius R_t space carries a place at McVittie\'s flow by the far clock: on the step\'s model a body of the flight that keeps no speed (Inertia 0) round the default hole at Expansion 1.2, 10, 15 and 128 and at 128 round a hole of Size 102 (past GROWN_MOST space grows at the H the well is held at, E59), at Far Clock 0 and 1, is carried from the hole as fast 1e-5 of R_t within it as 1e-5 of R_t past it, within 0.1% (flat space\'s carry past it jumped 3.6%, 30% and 94% at Far Clock 1), and 1.001, 1.5 and 3 R_t out moves at McVittie\'s flow, at Far Clock 0 H R, and at Far Clock 1 by the clock of the free fall that leaves R_t at rest, Kottler\'s time there and de Sitter\'s cosmic time far out, within 1%', [{ expansion: 1.2 }, { expansion: 10 }, { expansion: 15 }, { expansion: 128 }, { expansion: 128, blackHoleSize: 102 }], (t, settings) => {
     const { GROWN_MOST } = m.units
     const h = Math.min(growthIn(frameOf(m, settings).step), GROWN_MOST)
     for (const gravityFarClock of [0, 1]) {
@@ -1159,11 +1159,7 @@ export default function birth ({ law, waiting }, m) {
     }
   }
 
-  law('A body of the flight keeps its clock through a still hole\'s turnaround radius R_t and past it runs by McVittie\'s comoving frame: on the step\'s model at Far Clock 1 round the default hole at Expansion 1.2 and 10, one at rest in the carry and one moving out and in at gamma v 0.5 beside it, 1e-5 of R_t within R_t (handed into the hole\'s static frame) and past it, keeps its clock within 0.1%, and 1.5 and 3 R_t out its clock against the far one, the free fall that leaves R_t at rest, is Kottler\'s for a body moving so against the comoving observer, within 1% (flat space\'s past R_t jumped 3.6% and 30% at rest)', [{ expansion: 1.2 }, { expansion: 10 }], clockThrough)
-
-  // Past GROWN_MOST handOver boosts by the carry at the real H while the well and the comoving frame are held: at rest in
-  // the carry the clock steps 0.185% across R_t at Expansion 15, where gamma against the far clock's observer is 18
-  waiting('E59', 'Past GROWN_MOST a body of the flight keeps its clock through a still hole\'s turnaround radius R_t and past it runs by McVittie\'s comoving frame: the law of Expansion 1.2 and 10 at Expansion 15, the hole held to GROWN_MOST (flat space\'s past R_t jumped 94% at rest)', [{ expansion: 15 }], clockThrough)
+  law('A body of the flight keeps its clock through a still hole\'s turnaround radius R_t and past it runs by McVittie\'s comoving frame: on the step\'s model at Far Clock 1 round the default hole at Expansion 1.2, 10, 15 and 128 and at 128 round a hole of Size 102 (past GROWN_MOST space grows at the H the well is held at, E59), one at rest in the carry and one moving out and in at gamma v 0.5 beside it, 1e-5 of R_t within R_t (handed into the hole\'s static frame) and past it, keeps its clock within 0.1%, and 1.5 and 3 R_t out its clock against the far one, the free fall that leaves R_t at rest, is Kottler\'s for a body moving so against the comoving observer, within 1% (flat space\'s past R_t jumped 3.6%, 30% and 94% at rest; past GROWN_MOST the real H handed over against the held well stepped it 0.185% at Expansion 15 and 8.5 times at 128)', [{ expansion: 1.2 }, { expansion: 10 }, { expansion: 15 }, { expansion: 128 }, { expansion: 128, blackHoleSize: 102 }], clockThrough)
 
   // E56: a body of the flight with no flight of its own (Base Speed 0) `share` of the Hubble radius c / |H| from the
   // field's middle at `settings`, beyond it on the camera's line, moving from the middle at `out` (gamma v, in c), on

@@ -242,25 +242,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E59. Past `GROWN_MOST` space's carry takes the growth the hole's well is held at
-
-Sources: E56 (12.12.2026): `expanded`, `shellPace` and `handOver` in `step_expansion.ts`, the carry handed to
-`handOver` in `step_space.ts`, their twins in `base_speed.ts` and `scripts/laws/step_model.mjs`.
-
-- **Now.** Past `GROWN_MOST`, 0.3843 (Expansion times Size 119.8), a still hole keeps its last well, its turnaround
-  radius and its lift (`units.ts`, the operator's standing word, 11.12.2026 and 12.12.2026), while space's carry and
-  the carry `handOver` boosts by take the real H: at Expansion 15 round the default hole a body at rest in the carry
-  is handed into the hole's frame at 1.0016 of McVittie's flow at the held growth, and the gap grows as the real
-  growth over 0.3843 `[inferred]`, out to Expansion 128 and Black Hole Size's end.
-- **Law.** McVittie's comoving observer moves at H R by its own clock, H the hole's growth; a hole held at one growth
-  has one H within its reach.
-- **Target.** Within a still hole's turnaround radius, and as a body crosses it, the carry takes the growth the
-  well is held at; past the radius the field's own H.
-- **Done when.** E56's two laws ("Space's carry hands a body into a still hole's static frame…", "Within a still
-  hole's turnaround radius space carries a place at McVittie's flow…") hold within 0.01% at Expansion 15 and 128,
-  E32's and E35's laws hold, and the waiting law of `scripts/laws/birth.mjs` under E59 ("Past GROWN_MOST a body of the
-  flight keeps its clock through a still hole's turnaround radius…", 0.185% of 0.1% at Expansion 15) holds.
-
 ### E62. A field law of six seeds reads its bar at a chance it names
 
 Sources: E55 (12.12.2026): `fieldPassed`, `readingsApart` and `stationaryField` of `scripts/laws/birth.mjs`, the waiting

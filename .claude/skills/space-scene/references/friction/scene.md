@@ -2,12 +2,22 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A package's Target written before later packages moved its ground (2026-12-13)
+- Wanted / got: E59, the carry within a still hole's turnaround radius R_t at the held growth and past it the
+  field's own H, as its Target asked; E60 and E61, landed after it was written, made the comoving frame past R_t
+  the held hole's, so the field's H there would have stepped the carry 0.19% across R_t at Expansion 15, where
+  E60's law holds 0.1%, and left Kottler's geodesic past it by the real H over the held (8.55 at Expansion 128).
+  The Target was rewritten: the space round a held hole grows at the held H.
+- Missing: a landing that moves what an open package's Target stands on rereads that Target.
+- Where: `docs/physics_plan.md`, "Taking a package", step 3 (the habit).
+
 ### A package's Done when over a range another package still owes (2026-12-12)
 - Wanted / got: E61, a body's clock through a still hole's turnaround radius within 0.1% at Expansion 1.2, 10 and 15, as
   its Done when asked; at 15, past `GROWN_MOST`, `handOver` boosts by the real H against the held well, which E59 owes,
   and the clock stepped 0.185% across the radius: the law was split, its Expansion 15 waiting for E59.
 - Missing: a new package's Done when that names a range another open package owes as waiting for it.
-- Where: `docs/physics_plan.md`, "A new package" (the habit); the waiting law under E59 in `scripts/laws/birth.mjs`.
+- Where: `docs/physics_plan.md`, "A new package" (the habit); the clock's law through R_t in `scripts/laws/birth.mjs`,
+  its Expansion 15 entered by E59.
 
 ### A package's clock that ended inside its own check, and a law's reference with the hole left out (2026-12-12)
 - Wanted / got: E60, McVittie's flow past a still hole's turnaround radius by the far clock its Target named,

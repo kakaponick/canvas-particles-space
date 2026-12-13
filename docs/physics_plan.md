@@ -16,7 +16,10 @@ names and this plan does not has landed or been left: `git log --grep '<id>'` fi
    `field_step.ts` or `webgl_shaders.ts` means their parts: `field_step.ts`'s header maps each function of
    the step to its `src/lib/step_*.ts`, `webgl_shaders.ts` says where each shader went. A package entered
    before 13.12.2026 carries no size: its taker reads it here, and brings one no frame can show to the agent
-   that sent it before anything changes.
+   that sent it before anything changes. Its Target is read against the laws landed since it was written
+   (`git log` of its files from the commit that entered it): a Target the ground has moved under is rewritten
+   by the law it names, the reason in the commit (E59's field's own H past R_t, written before E60 and E61
+   built the comoving frame past R_t of the held hole's H, would have stepped the carry across R_t 0.19%).
 4. Do it. Done when is the bar, beside the checks CLAUDE.md gives the change's kind. Its numbers come from
    `pnpm test`, `window.space.measure()` (`node scripts/measure.mjs` from a shell), a tracer still (the
    `space-scene` skill) or `node scripts/lab.mjs step`. "A law" is a law of `pnpm test` (`scripts/laws/`,
@@ -73,7 +76,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
-| E59 | Past `GROWN_MOST` space's carry takes the growth the hole's well is held at | | `step_expansion.ts`, `step_space.ts`, `base_speed.ts` |
 | E62 | A field law of six seeds reads its bar at a chance it names | | `scripts/laws/birth.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
