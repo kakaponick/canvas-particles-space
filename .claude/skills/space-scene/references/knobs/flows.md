@@ -40,6 +40,11 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
 - A spiral galaxy is three flows: an old disc without arms and a long Life; young stars on 2 arms of pitch
   about 13, width 0.15, From equal to To, Falloff 1 (a flat rotation curve), a Life a small share of an
   orbit, so they light the arms and drift off them; a bulge turning as a wheel (Falloff 0).
+- Seen from low over its plane a bulge of Flare 1 stands a box (a thick disc's heights grow with the radius
+  and are added to each circle, not tipped with it), and a Flare below 0 throws a spike up its axis: Flare 0
+  at Thickness 0.5 draws a flattened round body. A few hundred bulge stars let its light climb to its middle
+  where a thousand or more lay one flat plate (600 at Trail 1.4, `films/too_fast`). A stroke's length reads as
+  its star's speed only at one Trail for every flow the eye compares.
 - A flow is drawn in lines that keep the brighter of two, so many particles in a narrow band merge into one
   flat band: for streaks, fewer and thinner. `flowDimmest` low gives a grain of bright and faint.
 - `threeD` with `cameraPitch` 60 sees a disc from above its rim. A flow wider than the camera's distance

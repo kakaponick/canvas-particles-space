@@ -1,0 +1,21 @@
+{
+  "title": "Слишком быстро",
+  "about": "Одна галактика в двух дублях: по закону Кеплера её край ползёт, по измерениям летит так же быстро, как середина; над ней встаёт кривая вращения, потом её звёзды гаснут, а зазор между кривыми остаётся.",
+  "kind": "film",
+  "film": "too_fast.js",
+  "created": "2026-12-13T02:55:20+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-13",
+      "did": "wrote the film blind, from the sources alone: no frame of it drawn, no check run"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "drew it for the first time and fixed the blind guesses: one Trail for all three flows, the camera's own approach instead of the zoom, a sky with no twinkle under the glow, a bulge of 600 stars at Flare 0; added the rotation curve to the climax after one film-review round; rendered the mp4"
+    }
+  ]
+}

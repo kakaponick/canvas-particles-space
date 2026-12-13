@@ -13,3 +13,7 @@ fill their cells, `starsPlacement`, `starsPerCell`, `starsNeighbors`; the sky's 
   screen.
 - `starsTwinkleSpeed` along a track shifts every swing at once, a flicker: change it at a cut, or with
   `starsTwinkle` at 0.
+- Twinkle is air's, and space has none. Under a strong glow (`bloom` 4 at `bloomThreshold` 0.5, with
+  `starsBrightness` 2) its swing carries a star back and forth over the threshold, so stars blink on and off
+  as blobs from frame to frame: `starsTwinkle` 0, and the stars kept under the threshold
+  (`films/too_fast`).

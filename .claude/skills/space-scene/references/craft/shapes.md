@@ -56,6 +56,10 @@
   it.
 - A plot wants few points where the curve is flat and many where it bends; a script writes them in a loop.
   A live number goes in a caption beside it.
+- A plot dashes all its series or none and fills nothing: a curve dashed beside a solid one, or the gap
+  between two filled, is a `line` laid on the plot's box at `[left + x * width, top + (1 - y) * height]` of
+  the frame (ranges 0 to 1), the fill drawn before the plot so the curves lie over its edges, and a label at a
+  curve's end a caption there (`onChart` in `films/too_fast/too_fast.js`).
 - Pictures the films already have, cut out on a clear ground: `films/fourth_dimension/earth.png`, the Earth
   from Apollo 17 (NASA), its disc 0.78 of the half side; `films/pictures/sun.png`, the Sun in white light
   from SDO (NASA, 28.11.2026), its disc the whole picture; `films/infographic_style/observatory.png`, a

@@ -44,6 +44,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   sets (craft/shapes.md gives the roll and the nearer camera meanwhile).
 - Where: `drawBody` and `LIGHT` in `src/lib/film_body.ts`, `gradeExposure`; `films/falling_cube`.
 
+### A rotation curve: one curve dashed beside a solid one, the gap between them filled (2026-12-13)
+- Wanted / got: `too_fast`'s chart, Kepler's curve dashed beside the measured one solid and the gap between
+  them filled; a plot's `dash` dashes every series, and it fills nothing, so the dashed curve, the gap and the
+  labels at the curves' ends are lines and captions laid on the plot's box by hand (`onChart` in the film).
+- Missing: a series' own `dash`, and a fill between two series (or down to the axis) in a plot.
+- Where: `plot` in `src/lib/film_graphics.ts`, FILM_GUIDE's "graphics"; craft/shapes.md;
+  `films/too_fast/too_fast.js`, the shot `whole`.
+
 ### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
 - Wanted / got: every value beside a key held to its slider (C5); the table of field looks gave `baseSpeed`
   in the unit before D1, each value still on the slider, and jets of a field the GRMHD tables replaced.

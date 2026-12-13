@@ -10,6 +10,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: one preview of every
   second to read, and a single job for a frame wanted at full size).
 
+### A film whose subject is a stroke's length, reviewed on shrunk sheets (2026-12-13)
+- Wanted / got: the reviewer of `too_fast` to judge strokes 20 and 60 px long and the sky's points; its sheets'
+  tiles are 3.75 times smaller than the frame, so it worked the lengths out from the script, took the outer
+  disc of take one for grey noise, and the blobs of a row of stars it could not tell from the shrinking.
+- Missing: a sheet that holds a crop of a frame at its own size beside the tiles (the place a film's subject
+  is), or `review.mjs --crop`.
+- Where: `review.mjs`, the film-review agent; meanwhile a still at the film's size (`space.mjs preview` with
+  one second) is read beside the sheet.
+
 ### The film's guide waited in the machine's turn (2026-12-11)
 - Wanted / got: the shape of a one-still film for F7's stills; `space.mjs guide` printed nothing for two
   minutes, behind another agent's check, though the guide is a text; the shape was read off the skill's

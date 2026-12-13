@@ -22,6 +22,24 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a landing that moves what an open package's Target stands on rereads that Target.
 - Where: `docs/physics_plan.md`, "Taking a package", step 3 (the habit).
 
+### A galaxy of flows: a light that thins outward, a round bulge, one light at two speeds (2026-12-13)
+- Wanted / got: `too_fast`'s galaxy, a disc whose light thins to its edge round a bulge whose light climbs to
+  its middle, drawn twice at two speeds with one light. The disc ends in a sharp rim at 40 radii; seen from ten
+  degrees over its plane the bulge stands a box at Flare 1 and 0.4, a spike at -0.4 and -0.8, a flat puck at
+  Flare 0 and Thickness 0.5, never a ball; 2 500 bulge stars lay one flat plate; the measured take's rim, its
+  strokes 3.2 times as long, is 2.7 times as bright on the frame (luma 36 against 13 in two boxes at the rim of
+  previews at one second of each take, the core 175 against 169).
+- Cause: a band's radii are drawn evenly (`band` in the flow vertex shader, `line_shaders.ts`); a thick
+  disc's height is added to its star's circle (`placeAt`), so its orbits are sheared, not tipped, and stand
+  up to `sqrt(1 + Thickness^2)` of their radius out; a flow's stroke holds its head's light all along and
+  strokes keep the brighter of two, where the field's particles spread their light along their path
+  (docs/scene/light.md, "A particle's light adds").
+- Missing: a band's light along its radius (an exponential disc, a Sérsic or Hernquist bulge); orbits
+  tipped by Thickness; a flow's stroke as an exposure, its light spread over its path and added; births
+  clumped along an arm (its knots) and a dust lane on its inner edge, where the arms are even ribbons.
+- Where: `placeAt` and `band` in `src/lib/line_shaders.ts`, `docs/scene/flows.md`; knobs/flows.md, "A spiral
+  galaxy is three flows" (the habits); `films/too_fast` 59 to 64 s and both takes' rims.
+
 ### A package's Done when over a range another package still owes (2026-12-12)
 - Wanted / got: E61, a body's clock through a still hole's turnaround radius within 0.1% at Expansion 1.2, 10 and 15, as
   its Done when asked; at 15, past `GROWN_MOST`, `handOver` boosts by the real H against the held well, which E59 owes,
