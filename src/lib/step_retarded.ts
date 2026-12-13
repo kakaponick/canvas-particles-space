@@ -2,7 +2,8 @@
 // left it (field_step.ts joins it before step_stroke.ts). The light that reaches the camera now left a body at the
 // crossing of its world line with the camera's past light cone, t_e = t - T(x(t_e)), T the light's time along
 // that image's own ray (imageTime of LIGHT_TIME_GLSL, Schwarzschild's coordinate time along the null geodesic,
-// light_time.ts), x(t_e) where the body's own path put it then. A delay every body shares only moves the scene's
+// light_time.ts; round the main hole while it spins Kerr's, kerrImageTime, F45), x(t_e) where the body's own path
+// put it then. A delay every body shares only moves the scene's
 // clock, so it is counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's
 // measure: what stands nearer the camera is drawn where it will stand, what stands farther where it stood.
 //
@@ -28,7 +29,11 @@
 import { CLOSEST_CAMERA } from './lens_trace'
 import { SHADOW_RADII } from './units'
 
-export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
+export const RETARDED_GLSL = `  // The main hole's spin while the field's images are solved round it (F45): its unit axis in the camera's frame and
+  // chi, which retardedEnds sets; 0 round the second hole, which does not spin in Ray Image, and at Spin 0
+  vec4 imageKerr = vec4(0.0);
+
+  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
   // camera's time, light's speed "light": the geodesic d^2x / dt^2 = c^2 / r_s (n (-f / (2 r^2) + 3 (v_r / c)^2 /
   // (2 r^2 f) - (v_side / c)^2 / r^2) + (v_side / c)(v_r / c) / (r^2 f)), r in r_s, f = 1 - 1 / r, v_r along the
   // radius n and v_side square to it (a circle's rate is sqrt(r_s c^2 / (2 r^3)), Kepler's in the far time),
@@ -128,6 +133,17 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     seed = b;
     float swept = sweep + cameraLeg(b, seen);
     float time = imageTime(point, swept, b, seen);
+    // Round a spinning hole Kerr's (F45): chi cos i of the ray's plane, the light's angular momentum about the hole
+    // toward the spin's pole above 0. It runs from the place round to the camera the short way for a primary image,
+    // along cross(centre, from), and the long way for the second; the table's ray from the camera out to a place
+    // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it
+    if (imageKerr.w > 0.0) {
+      vec3 turn = cross(centre, from);
+      float turning = length(turn);
+      float spin = turning > 0.000001 * apart * size ? imageKerr.w * dot(turn, imageKerr.xyz) / turning : 0.0;
+      if (other || traded) spin = -spin;
+      if (spin != 0.0) time = kerrImageTime(point, sweep, swept, seen, spin);
+    }
     // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
     if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
     return time * unit / light;
@@ -287,6 +303,11 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
   // "kept" is that image's delay and b as the frame before left them (lightLeft), and comes back this frame's
   void retardedEnds (Stepped did, vec4 hole, bool other, inout vec2 kept, out vec3 to, out vec3 from) {
     vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
+    // Round the main hole while it spins and Gravity holds (F45), its spin in the camera's frame as the stroke turns it
+    // for kerrLeaving; the camera that moves with a growth stands round a still hole alone
+    vec3 spinning = vec3(s_spinRight, -s_spinUp, -s_spinToward);
+    float chi = s_gravityStrength > 0.0 && imageGrowth <= 0.0 && hole == vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront) ? length(spinning) : 0.0;
+    imageKerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
     // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure
     vec2 delay = retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept);
     to = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x, hole, eye, s_light);

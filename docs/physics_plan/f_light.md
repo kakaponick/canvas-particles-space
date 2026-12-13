@@ -263,25 +263,3 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   (within some 4 r_s, and the near field at Base Speed 0.3 and up), in the step's own law with the knobs it is
   stepped by. Its cost at the defaults.
 - **Done when.** The waiting law at Base Speed 0.3 holds; the law's falls and circles from 2 r_s; the step's cost.
-
-### F45. Round a spinning hole each image's light takes its time along Kerr's ray
-
-Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image's ray); `shadowToward`
-(`behind_glsl.ts`: a spinning hole takes Ray Image's table in the measure of its own outline); F40 (13.12.2026:
-`kerrLeaving` of `behind_glsl.ts`, each image's way from Kerr's ray of its pixel); `kerrReach`
-(`scripts/laws/direct.mjs`).
-
-- **Size** (13.12.2026: Spin 0.9, the camera 28.9 r_s off in the equator, rays in the equator followed directly in
-  Mino time, Kerr's and Schwarzschild's, to the same place). Kerr's time less Schwarzschild's, counted from a place
-  20 r_s off beside the hole, spans -0.15 to +0.26 r_s / c from 3 to 20 r_s, later where the light leaves against
-  the spin: at the paces F44's law reads for a falling particle's image there (9 to 12 px a r_s / c) up to some
-  3 px once F43 draws each image at its retarded place. Nothing at Spin 0, and nothing on the frame before F43.
-- **Now.** F44's table holds Schwarzschild's time; round a spin F43 reads it as Ray Image reads its own table, in
-  the measure of the hole's outline, with neither Kerr's dragging of the ray nor its shape.
-- **Law.** Along Kerr's null geodesic of the image, in Mino time with E = 1, dt / dgamma = (r^2 + a^2)(r^2 + a^2 -
-  a lambda) / Delta + a (lambda - a sin^2 theta), from the place to the camera at rest.
-- **Target.** The time of each image's Kerr ray (F40's, `kerrLeaving`'s lambda and eta) over a closed form, tabulated by the spin as the light
-  of a spin's disc is, read beside F44's.
-- **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
-  what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
-  and off it; the mirror rows of what is written twice.

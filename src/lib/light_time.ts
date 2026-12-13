@@ -48,7 +48,7 @@
 //
 // Lengths here are in Schwarzschild radii, times in r_s / c.
 import { raySweep, rayImpact } from './ray_image'
-import { CRITICAL_IMPACT } from './units'
+import { CRITICAL_IMPACT, THORNE_SPIN } from './units'
 
 // The table's rows, of sqrt(r_s / r) from 0 to 1: the bend's time changes slowly down them, and 32 read as
 // 128 do, to 0.0006 r_s / c
@@ -56,8 +56,16 @@ export const LIGHT_TIME_ROWS = 32
 // Its columns, of the far camera's sweep from 0 to LIGHT_TIME_SWEEP: 64 read the time 0.019 r_s / c off at
 // 1000 r_s, 128 0.005
 export const LIGHT_TIME_COLUMNS = 128
-// Numbers a point: the time over the closed form and the cosine c
-export const LIGHT_TIME_CHANNELS = 2
+// Numbers a point: the time over the closed form and the cosine c, and in the spin's blocks below the ray's lambda
+// (one number left empty, a texel holding four)
+export const LIGHT_TIME_CHANNELS = 4
+// The spins round which the table holds Kerr's time (F45), a block of LIGHT_TIME_ROWS rows each below the still
+// hole's: chi cos i of the ray's plane from -THORNE_SPIN to THORNE_SPIN, at THORNE_SPIN sin(pi x / 2) for x evenly
+// from -1 to 1, closer toward the ends, where the photon's orbit moves fastest with the spin; the middle one is 0
+export const KERR_TIME_SPINS = 9
+export const kerrTimeSpin = (block: number) => THORNE_SPIN * Math.sin(0.5 * Math.PI * (2 * block / (KERR_TIME_SPINS - 1) - 1))
+// The texture's rows: the still hole's, then a block a spin
+export const LIGHT_TIME_HEIGHT = LIGHT_TIME_ROWS * (1 + KERR_TIME_SPINS)
 // The farthest sweep the table holds, two and a half half turns: the second image of a point in front of the
 // hole from a camera 3 r_s off. Past it a ray winds on the photon sphere, b_c a radian
 export const LIGHT_TIME_SWEEP = 2.5 * Math.PI
@@ -231,6 +239,251 @@ export function comovingLightTime (u: number, b: number, camera: number, g: numb
   return (schwarzschild + mcVittieLeg(u, near, b, e, g, -1, true) - mcVittieLeg(at, near, b, e, g, 1, true)) / e
 }
 
+// Round a spinning hole (F45 of docs/physics_plan.md) the light of an image runs Kerr's null geodesic, in Mino time
+// with E = 1 dt / dgamma = (r^2 + a^2)(r^2 + a^2 - a lambda) / Delta + a (lambda - a sin^2 theta), dr / dgamma =
+// +-sqrt(R), R = (r^2 + a^2 - a lambda)^2 - Delta (eta + (lambda - a)^2), Delta = r^2 - r + a^2, in r_s (a = chi / 2).
+// The table holds it for the ray in its own plane taken as the equator of the spin chi cos i, i that plane's tilt from
+// the hole's equator, the ray's angular momentum toward the spin's pole when chi cos i is above 0: there eta = 0,
+// sin theta = 1, and in u = 1 / r, R = r^4 U with
+//   U = 1 - (lambda^2 - a^2) u^2 + (lambda - a)^2 u^3,
+// a cubic of Schwarzschild's shape: in w = u / beta, beta = (lambda + a) / (lambda - a), it is (lambda - a)^2 beta^3
+// (w^3 - w^2 + 1 / b'^2), b'^2 = beta^3 (lambda - a)^2, whose roots lightRoots writes. Then dt / dr = N / sqrt(U),
+// N - 1 - u = u^2 (1 - a lambda u) / (1 - u + a^2 u^2), so the time out to infinity, less r + ln r at the far end as
+// outTime's, sums
+//   ((1 - a lambda u) / (1 - u + a^2 u^2) + (1 + u)((lambda^2 - a^2) - (lambda - a)^2 u) / (1 + sqrt(U))) / sqrt(U) du
+// with no difference of near numbers, and the sweep round the hole dphi / du = (lambda (1 - u) + a u) / ((1 - u + a^2
+// u^2) sqrt(U)); at a = 0 both are Schwarzschild's. Each is summed in outTime's substitutions about the cubic's roots.
+// The ray of a table's point is Kerr's own through the place: of the far camera's sweep the column says, found by
+// halving along the ray's family at that radius (kerrThrough); the image's camera leg is Kerr's of that ray too
+// (kerrImageTime).
+// A simplification, taken by F45 on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+// decision is taken as recommended), 13.12.2026. What it leaves out: a ray off the hole's equator as Kerr has it,
+// its Carter's eta, the a^2 cos^2 theta of dt / dgamma along its swing in theta and its plane's own turn about the
+// spin's axis, the ray taken in its plane as in the equator of the spin chi cos i (which keeps a lambda, the
+// dragging's first order, whole, and of a^2 only chi^2 cos^2 i); and the ray of F40's pixel (kerrLeaving's lambda and
+// eta), which the delay's solve does not have, the image's pixel being drawn after it: Kerr's own ray through the
+// place stands in, nature's own image of it in that equator; the spin read between nine blocks; the far camera's sweep
+// taken by one turn from the still hole's. Where it stops holding: as the spin grows on a ray whose plane tilts far
+// from the equator near the hole, chi^2 sin^2 i of the time, most for a second image winding by the photon's orbit; a
+// place within the table's last rows (1 to 1.07 r_s), where the spin's well departs from the form's; a camera nearer
+// than some 3 r_s, where one turn leaves the leg's sweep off [inferred: from the terms left out, not measured, no
+// tests, 13.12.2026]. What nature's law would cost: Kerr's time in lambda and eta, a table of four dimensions with the
+// camera's theta, or the ray's Carlson integrals and Jacobi's functions an image a round (kerrRayFrom's, some
+// hundreds of operations) against two reads of two blocks and two legs of four points here.
+
+// Gauss's panels of a Kerr ray's sums, at least, and the most of a substitution's variable a panel spans: the
+// integrands vary over some 1 in it, and a ray near the photon's orbit spans tens
+const KERR_PANELS = 4
+const KERR_PANEL_SPAN = 2
+// How far toward the photon's orbit a family runs, in e-folds of lambda's distance from it: past 2.5 pi of sweep
+const KERR_WINDING = 30
+// The substitutions: about the ray's nearest point, about the complex roots of a ray that falls in, plain u where
+// U holds above 1, and ln(1 / (1 - u)) past DEEP
+const NEAR = 0
+const FALLS = 1
+const PLAIN = 2
+const WELL = 3
+
+// The ray the sums run along: its lambda, the spin a, (lambda - a)^2 and lambda^2 - a^2, and the cubic's roots, as
+// lightRoots writes them (u1, u2, u3, 1 for a ray that turns; u1, p, q, 0 for one that falls in) times beta
+let rayLambda = 0
+let raySpin = 0
+let rayCube = 0
+let raySquare = 0
+const kerrRooted = new Float64Array(4)
+// The sums: the far time and the sweep
+const kerrSum = new Float64Array(2)
+
+// The substitution a ray's sums take from u = 0: NEAR, FALLS or PLAIN (a ray of |lambda| below |a|, or of lambda a,
+// whose U is 1 and up)
+function kerrRoots (lambda: number, a: number) {
+  rayLambda = lambda
+  raySpin = a
+  rayCube = (lambda - a) * (lambda - a)
+  raySquare = lambda * lambda - a * a
+  const beta = (lambda + a) / (lambda - a)
+  if (!(rayCube > 1e-18) || !(beta > 0)) return PLAIN
+  lightRoots(Math.sqrt(beta * beta * beta * rayCube), kerrRooted)
+  for (let i = 0; i < 3; i++) kerrRooted[i] *= beta
+  return kerrRooted[3] === 1 ? NEAR : FALLS
+}
+
+// Adds `times` the far time's and the sweep's integrals from `from` to `to` of the substitution's variable into
+// kerrSum: NEAR u = u2 - (u3 - u2) sinh^2 y, FALLS u = p + q sinh y, PLAIN u itself, WELL u = 1 - e^-z
+function kerrStretch (way: number, from: number, to: number, times: number) {
+  if (!(to > from)) return
+  const panels = Math.max(KERR_PANELS, Math.ceil((to - from) / KERR_PANEL_SPAN))
+  const width = (to - from) / panels
+  const reach = Math.sqrt(rayCube)
+  const aa = raySpin * raySpin
+  let time = 0
+  let sweep = 0
+  for (let i = 0; i < panels; i++) {
+    const middle = from + (i + 0.5) * width
+    for (let k = 0; k < 8; k++) {
+      const y = middle + 0.5 * width * GAUSS_AT[k]
+      let u: number
+      let measure: number
+      if (way === NEAR) {
+        const sinh = Math.sinh(y)
+        u = kerrRooted[1] - (kerrRooted[2] - kerrRooted[1]) * sinh * sinh
+        measure = 2 / (reach * Math.sqrt(u - kerrRooted[0]))
+      } else if (way === FALLS) {
+        u = kerrRooted[1] + kerrRooted[2] * Math.sinh(y)
+        measure = 1 / (reach * Math.sqrt(u - kerrRooted[0]))
+      } else {
+        u = way === PLAIN ? y : 1 - Math.exp(-y)
+        measure = (way === PLAIN ? 1 : 1 - u) / Math.sqrt(Math.max(1 - u * u * (raySquare - rayCube * u), 1e-24))
+      }
+      const rise = Math.sqrt(Math.max(1 - u * u * (raySquare - rayCube * u), 0))
+      const well = 1 - u + aa * u * u
+      time += GAUSS_WEIGHT[k] * measure * ((1 - raySpin * rayLambda * u) / well + (1 + u) * (raySquare - rayCube * u) / (1 + rise))
+      sweep += GAUSS_WEIGHT[k] * measure * (rayLambda * (1 - u) + raySpin * u) / well
+    }
+  }
+  kerrSum[0] += times * 0.5 * width * time
+  kerrSum[1] += times * 0.5 * width * sweep
+}
+
+/**
+ * The far time and the sweep of Kerr's ray of the angular momentum `lambda` round the spin `a` (r_s; chi / 2), in
+ * the equator, from the point at 1 / `u` out to infinity, the light leaving it `inward` (past the ray's nearest
+ * point on its way) or out; a point nearer than the ray's nearest point is taken at it. Into kerrSum: the time in
+ * r_s / c less r + ln r of the far end (outTime's), and the radians swept. The second's twin at a = 0 is raySweep
+ */
+export function kerrRay (u: number, lambda: number, a: number, inward: boolean) {
+  const way = kerrRoots(lambda, a)
+  kerrSum[0] = 0
+  kerrSum[1] = 0
+  let at = u
+  if (way === NEAR) {
+    const near = kerrRooted[1]
+    const gap = Math.max(kerrRooted[2] - near, 1e-15)
+    const yOf = (v: number) => Math.asinh(Math.sqrt(Math.max(near - v, 0) / gap))
+    at = Math.min(u, near)
+    const top = yOf(0)
+    if (inward) {
+      kerrStretch(NEAR, 0, top, 2)
+      kerrSum[0] += 2 * (-1 / near + Math.log(near))
+      kerrStretch(NEAR, yOf(at), top, -1)
+      kerrSum[0] -= -1 / at + Math.log(at)
+      return kerrSum
+    }
+    kerrStretch(NEAR, yOf(at), top, 1)
+  } else {
+    const shallow = Math.min(u, DEEP)
+    if (way === FALLS) {
+      const yOf = (v: number) => Math.asinh((v - kerrRooted[1]) / kerrRooted[2])
+      kerrStretch(FALLS, yOf(0), yOf(shallow), 1)
+    } else kerrStretch(PLAIN, 0, shallow, 1)
+    if (u > DEEP) kerrStretch(WELL, -Math.log(1 - DEEP), -Math.log(1 - u), 1)
+  }
+  kerrSum[0] += -1 / at + Math.log(at)
+  return kerrSum
+}
+
+// The angular momentum of the equator's circular photon orbit round the spin chi (r_s; above 0 a ray that turns
+// with the hole), (-chi + 6 cos(acos(-chi) / 3)) / 2, Bardeen's; and 1 / r of that orbit, 1 / (1 + cos(2 acos(-chi) / 3))
+const photonLambda = (chi: number) => 0.5 * (-chi + 6 * Math.cos(Math.acos(-chi) / 3))
+const photonU = (chi: number) => 1 / (1 + Math.cos(2 * Math.acos(-chi) / 3))
+
+// Halving, sped by false position (Illinois): the t in [lo, hi] where the rising or falling `g` crosses 0, the end
+// nearer it where it does not
+function crossing (g: (t: number) => number, lo: number, hi: number) {
+  let gl = g(lo)
+  let gh = g(hi)
+  if (gl * gh > 0) return Math.abs(gl) < Math.abs(gh) ? lo : hi
+  for (let i = 0; i < 80 && gh !== 0; i++) {
+    const t = (lo * gh - hi * gl) / (gh - gl)
+    const gt = g(t)
+    if (Math.abs(gt) < 1e-12 || !(Math.abs(t - hi) > 1e-15)) return t
+    if (gt * gh < 0) {
+      lo = hi
+      gl = gh
+    } else gl *= 0.5
+    hi = t
+    gh = gt
+  }
+  return hi
+}
+
+// What kerrThrough finds: lambda, whether the light leaves the point inward, and the far time
+export const kerrFound = { lambda: 0, inward: false, time: 0 }
+
+/**
+ * Kerr's ray in the equator of the spin `a` (r_s; chi / 2, above 0 turning the ray's way) through the point at 1 /
+ * `u` that a far camera sees having swept `sweep` round the hole: kerrFound. The rays through the point, by their
+ * lambda: from one that sweeps the other way (half the critical lambda of a ray against the spin, which falls in)
+ * up to the one whose nearest point it is, lambda_max, and back down toward the photon's orbit, past it (inward),
+ * which they wind round without end; a point within the photon's orbit is reached only on the way out, up to it
+ */
+export function kerrThrough (u: number, sweep: number, a: number) {
+  const chi = 2 * a
+  const critical = photonLambda(chi)
+  const least = -0.5 * photonLambda(-chi)
+  const sweepOf = (lambda: number, inward: boolean) => kerrRay(u, lambda, a, inward)[1] - sweep
+  let lambda = 0
+  let inward = false
+  if (u < photonU(chi)) {
+    // U(u) = 0: u^2 (1 - u) lambda^2 + 2 a u^3 lambda - (1 + a^2 u^2 (1 + u)) = 0, its root above the critical
+    const square = u * u * (1 - u)
+    const half = a * u * u * u
+    const rest = 1 + a * a * u * u * (1 + u)
+    const root = Math.sqrt(half * half + square * rest)
+    const most = half >= 0 ? rest / (half + root) : (root - half) / square
+    if (sweepOf(most, false) >= 0) {
+      lambda = most - (most - least) * crossing(t => sweepOf(most - (most - least) * t * t, false), 0, 1) ** 2
+    } else {
+      inward = true
+      lambda = critical + (most - critical) * Math.exp(-crossing(t => sweepOf(critical + (most - critical) * Math.exp(-t), true), 0, KERR_WINDING))
+    }
+  } else lambda = critical - (critical - least) * Math.exp(-crossing(t => sweepOf(critical - (critical - least) * Math.exp(-t), false), 0, KERR_WINDING))
+  kerrFound.lambda = lambda
+  kerrFound.inward = inward
+  kerrFound.time = kerrRay(u, lambda, a, inward)[0]
+  return kerrFound
+}
+
+/**
+ * The cosine from its radius at which Kerr's ray of `lambda` round the spin `a` leaves the point at 1 / `u`, of the
+ * sign `sign` (below 0 inward): sqrt(U), the static observer's in the ray's own equator; 0 where U is below 0
+ */
+export function kerrCosine (u: number, lambda: number, a: number, sign: number) {
+  const across = u * u * ((lambda * lambda - a * a) - (lambda - a) * (lambda - a) * u)
+  return (sign < 0 ? -1 : 1) * Math.sqrt(Math.max(1 - across, 0))
+}
+
+/**
+ * The closed form the spin's blocks hold Kerr's far time over: lightTimeForm's, its climb out of the well Kerr's,
+ * -ln(Delta / r^2) = -ln(1 - u + a^2 u^2), finite down to r_s; 1 - c^2 = 1 - U written with no difference
+ */
+export function kerrTimeForm (u: number, lambda: number, a: number, cosine: number) {
+  const r = 1 / u
+  const across = u * u * ((lambda * lambda - a * a) - (lambda - a) * (lambda - a) * u)
+  const lifted = cosine > -0.5 ? 1 + cosine : across / (1 - cosine)
+  return -r * cosine + Math.LN2 - Math.log(r * lifted) - Math.log(1 - u + a * a * u * u)
+}
+
+/**
+ * How long the light of an image takes from a point at 1 / `u` to a camera `camera` r_s from a hole of the spin
+ * `spin` (chi cos i of its ray's plane), in r_s / c, the image's sweep from the camera to the point `sweep` round the
+ * hole: Kerr's ray in that plane's equator through the point and the camera, the far camera's sweep to the point
+ * the image's and the camera's own leg of the same ray, found by turns; the law the spin's blocks are made of, which
+ * LIGHT_TIME_GLSL's kerrImageTime reads
+ */
+export function kerrImageTime (u: number, sweep: number, spin: number, camera: number) {
+  const a = 0.5 * spin
+  let swept = sweep
+  for (let i = 0; i < 12; i++) {
+    const along = kerrThrough(u, swept, a).lambda
+    const next = sweep + kerrRay(1 / camera, along, a, false)[1]
+    if (Math.abs(next - swept) < 1e-12) break
+    swept = next
+  }
+  const { lambda, time } = kerrThrough(u, swept, a)
+  return time - kerrRay(1 / camera, lambda, a, false)[0]
+}
+
 // Where the table's edges are worked out, a hair inside them: 10^8 r_s for the row infinitely far, 1 + 10^-6
 // r_s for the horizon's, and a ten-thousandth of a radian for the radial ray's column
 const TABLE_FAR = 1e-8
@@ -244,14 +497,18 @@ export const MCVITTIE_LOST = 1e4
 let made: Float32Array | null = null
 
 /**
- * The table the card reads: LIGHT_TIME_ROWS rows of sqrt(r_s / r) from 0 to 1, each LIGHT_TIME_COLUMNS points
- * of a far camera's sweep from 0 to LIGHT_TIME_SWEEP, two numbers a point (LIGHT_TIME_CHANNELS): the far
- * camera's time from the point less the closed form (lightTimeForm), in r_s / c, and the cosine the light
- * leaves the point at (leavingCosine). Worked out once, the first time it is asked for: 83 ms in Node.
+ * The table the card reads, LIGHT_TIME_COLUMNS points a row of a far camera's sweep from 0 to LIGHT_TIME_SWEEP,
+ * LIGHT_TIME_CHANNELS numbers a point. First LIGHT_TIME_ROWS rows of sqrt(r_s / r) from 0 to 1 round a hole that
+ * does not spin: the far camera's time from the point less the closed form (lightTimeForm), in r_s / c, and the
+ * cosine the light leaves the point at (leavingCosine); 83 ms in Node. Then a block of as many rows for each spin
+ * of kerrTimeSpin (F45): Kerr's far time from the point along its own ray in the equator of that spin (kerrThrough)
+ * less kerrTimeForm, the cosine its light leaves the point at (kerrCosine), and its lambda in r_s; the middle block,
+ * spin 0, the still hole's own with its b. Worked out once, the first time it is asked for
  */
 export function lightTimeTable () {
   if (made) return made
-  const table = new Float32Array(LIGHT_TIME_ROWS * LIGHT_TIME_COLUMNS * LIGHT_TIME_CHANNELS)
+  const table = new Float32Array(LIGHT_TIME_HEIGHT * LIGHT_TIME_COLUMNS * LIGHT_TIME_CHANNELS)
+  const still = (KERR_TIME_SPINS - 1) / 2
   for (let row = 0; row < LIGHT_TIME_ROWS; row++) {
     const root = row / (LIGHT_TIME_ROWS - 1)
     const u = Math.min(Math.max(root * root, TABLE_FAR), TABLE_DEEP)
@@ -262,6 +519,20 @@ export function lightTimeTable () {
       const at = (row * LIGHT_TIME_COLUMNS + column) * LIGHT_TIME_CHANNELS
       table[at] = farLightTime(u, b, cosine) - lightTimeForm(u, b, cosine)
       table[at + 1] = cosine
+      const spun = ((1 + still) * LIGHT_TIME_ROWS * LIGHT_TIME_COLUMNS) * LIGHT_TIME_CHANNELS + at
+      table[spun] = table[at]
+      table[spun + 1] = cosine
+      table[spun + 2] = b
+      for (let block = 0; block < KERR_TIME_SPINS; block++) {
+        if (block === still) continue
+        const a = 0.5 * kerrTimeSpin(block)
+        const { lambda, inward, time } = kerrThrough(u, sweep, a)
+        const kerrCos = kerrCosine(u, lambda, a, inward ? -1 : 1)
+        const into = ((1 + block) * LIGHT_TIME_ROWS * LIGHT_TIME_COLUMNS) * LIGHT_TIME_CHANNELS + at
+        table[into] = time - kerrTimeForm(u, lambda, a, kerrCos)
+        table[into + 1] = kerrCos
+        table[into + 2] = lambda
+      }
     }
   }
   made = table
@@ -278,7 +549,7 @@ export function lightTimeTable () {
 // (BEHIND_GLSL, which the text joins after), since a card's asin is 0.00007 off near 0, a share of the sum
 // as small as b. Then the image's time is the table's numbers between its points with the closed form, less
 // the leg
-export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians
+export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians, round a still hole and below them a block for each spin of Kerr's ray (F45), with its lambda
 
   // The time from a camera "camera" from the hole out to infinity along the ray of the impact parameter b,
   // less R + ln R at the far end R (outTime of light_time.ts)
@@ -306,7 +577,7 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
   float imageTime (float far, float swept, float b, float camera) {
     float r = max(far, 1.000001);
     float u = 1.0 / r;
-    vec2 at = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(u) * LIGHT_LAST_ROW + 0.5) / LIGHT_ROWS);
+    vec2 at = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(u) * LIGHT_LAST_ROW + 0.5) / LIGHT_HEIGHT);
     vec2 held = texture(u_lightTime, at).rg;
     float across = b * b * u * u * (1.0 - u);
     float own = (held.y < 0.0 ? -1.0 : 1.0) * sqrt(max(1.0 - across, 0.0));
@@ -315,6 +586,86 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     float form = -r * cosine + 0.69314718 - log(r * lifted) - log(1.0 - u);
     float wound = max(swept - LIGHT_SWEEP, 0.0) * SHADOW_EDGE;
     return form + held.x + wound - legTime(b, camera);
+  }
+
+  // Round a spinning hole (F45; kerrImageTime of light_time.ts says how): the spin's blocks of the table below the
+  // still hole's rows, at "spin", chi cos i of the ray's plane, between the two blocks it falls between (THORNE_SPIN
+  // sin(pi x / 2), x evenly from -1 to 1): Kerr's far time of the point "far" from the hole over its closed form, the
+  // cosine its light leaves the point at, and its ray's lambda in r_s, at the far camera's sweep "swept"
+  vec3 kerrHeld (float far, float swept, float spin) {
+    float u = 1.0 / max(far, 1.000001);
+    float x = (asin(clamp(spin / KERR_TOP, -1.0, 1.0)) / 1.57079633 + 1.0) * KERR_MIDDLE;
+    float block = clamp(floor(x), 0.0, 2.0 * KERR_MIDDLE - 1.0);
+    float column = (min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS;
+    float row = sqrt(u) * LIGHT_LAST_ROW + 0.5 + LIGHT_ROWS * (1.0 + block);
+    vec3 lower = texture(u_lightTime, vec2(column, row / LIGHT_HEIGHT)).rgb;
+    vec3 upper = texture(u_lightTime, vec2(column, (row + LIGHT_ROWS) / LIGHT_HEIGHT)).rgb;
+    return mix(lower, upper, x - block);
+  }
+
+  // The camera's own leg of Kerr's ray of "lambda" round the spin "a" (r_s, half of chi cos i) in its plane's
+  // equator, from a camera "camera" from the hole out to infinity: the radians it sweeps (x) and its time less R +
+  // ln R at the far end (y), kerrRay of light_time.ts at the camera's u. As legTime sums it: in u = sin(s) / beta,
+  // beta^2 = lambda^2 - a^2 - (lambda - a)^2 / camera, where U = cos^2 s g^2, g = sqrt(1 - (lambda - a)^2 u^2 (1 /
+  // camera - u) / cos^2 s), smooth to the camera even where it stands at the ray's nearest point; a ray of beta^2 at
+  // or below 0, whose U stays above 1 short of the camera, in u itself. At Gauss-Legendre's four points
+  vec2 kerrLeg (float lambda, float a, float camera) {
+    float at = 1.0 / camera;
+    float square = lambda * lambda - a * a;
+    float cube = (lambda - a) * (lambda - a);
+    float rest = square - cube * at;
+    vec4 nodes = vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116);
+    float middle;
+    vec4 u;
+    vec4 measure;
+    if (rest > 0.000001) {
+      float beta = sqrt(rest);
+      float sine = min(beta * at, 1.0);
+      middle = 0.5 * angleOf(sine, sqrt(1.0 - sine * sine));
+      vec4 s = middle * (1.0 + nodes);
+      u = sin(s) / beta;
+      vec4 c = cos(s);
+      measure = inversesqrt(max(1.0 - cube * u * u * (at - u) / max(c * c, vec4(0.000001)), vec4(0.000001))) / beta;
+    } else {
+      middle = 0.5 * at;
+      u = middle * (1.0 + nodes);
+      measure = inversesqrt(max(1.0 - u * u * (square - cube * u), vec4(0.000001)));
+    }
+    vec4 rise = sqrt(max(1.0 - u * u * (square - cube * u), vec4(0.0)));
+    vec4 well = 1.0 - u + a * a * u * u;
+    vec4 time = ((1.0 - a * lambda * u) / well + (1.0 + u) * (square - cube * u) / (1.0 + rise)) * measure;
+    vec4 sweep = (lambda * (1.0 - u) + a * u) / well * measure;
+    vec4 weights = vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451);
+    return vec2(middle * dot(sweep, weights), middle * dot(time, weights) - camera - log(camera));
+  }
+
+  // Kerr's far time of the point "far" from the hole along the ray of the numbers "held" (kerrHeld) round the spin
+  // "a", "swept" the far camera's sweep to it: the closed form (kerrTimeForm of light_time.ts) with the held cosine,
+  // which goes over to lambda's own, of its sign, by 0.6 as imageTime's does, and what the table holds over it; past
+  // the table's last sweep the ray winds on the photon's orbit, whose dt / dphi is its lambda
+  float kerrFar (float far, float swept, vec3 held, float a) {
+    float r = max(far, 1.000001);
+    float u = 1.0 / r;
+    float lambda = held.z;
+    float across = u * u * ((lambda * lambda - a * a) - (lambda - a) * (lambda - a) * u);
+    float own = (held.y < 0.0 ? -1.0 : 1.0) * sqrt(max(1.0 - across, 0.0));
+    float cosine = mix(held.y, own, smoothstep(0.3, 0.6, abs(held.y)));
+    float lifted = cosine > -0.5 ? 1.0 + cosine : across / (1.0 - cosine);
+    float form = -r * cosine + 0.69314718 - log(r * lifted) - log(1.0 - u + a * a * u * u);
+    return form + held.x + max(swept - LIGHT_SWEEP, 0.0) * lambda;
+  }
+
+  // How long the light of an image takes to the camera round a spinning hole (F45), in r_s / c: along Kerr's ray in
+  // its plane's equator of the spin "spin" (chi cos i, above 0 the ray turning with the hole) through the point "far"
+  // from the hole and the camera "camera" from it, "sweep" the image's sweep from the camera to the point. The far
+  // camera's sweep to the point is the image's and Kerr's camera leg of that ray, taken from the still hole's
+  // ("swept", imageTime's) by one turn, where kerrImageTime of light_time.ts turns until it holds; less that leg's time
+  float kerrImageTime (float far, float sweep, float swept, float camera, float spin) {
+    float a = 0.5 * spin;
+    vec3 held = kerrHeld(far, swept, spin);
+    float turned = sweep + kerrLeg(held.z, a, camera).x;
+    held = kerrHeld(far, turned, spin);
+    return kerrFar(far, turned, held, a) - kerrLeg(held.z, a, camera).y;
   }
 
   // The growth's share of an image's light time by McVittie's clock along one leg of its ray (comovingLightTime of
@@ -356,7 +707,7 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     // Within the growth's horizon, f = s^2 - (g / u)^2 above 0
     bool inside = place * place * (1.0 - place) > g * g;
     if (traded) return inside ? (time + mcVittieLeg(place, at, b, e, -1.0, false)) / e : MCVITTIE_LOST;
-    vec2 cell = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(place) * LIGHT_LAST_ROW + 0.5) / LIGHT_ROWS);
+    vec2 cell = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(place) * LIGHT_LAST_ROW + 0.5) / LIGHT_HEIGHT);
     if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return (time - mcVittieLeg(at, place, b, e, 1.0, false)) / e;
     if (!inside) return MCVITTIE_LOST;
     // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (raySweep's), its angle by angleOf, since a
@@ -371,5 +722,8 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
   .replace(/LIGHT_COLUMNS/g, `${LIGHT_TIME_COLUMNS}.0`)
   .replace(/LIGHT_LAST_ROW/g, `${LIGHT_TIME_ROWS - 1}.0`)
   .replace(/LIGHT_ROWS/g, `${LIGHT_TIME_ROWS}.0`)
+  .replace(/LIGHT_HEIGHT/g, `${LIGHT_TIME_HEIGHT}.0`)
+  .replace(/KERR_MIDDLE/g, `${(KERR_TIME_SPINS - 1) / 2}.0`)
+  .replace(/KERR_TOP/g, THORNE_SPIN.toFixed(8))
   .replace(/SHADOW_EDGE/g, CRITICAL_IMPACT.toFixed(8))
   .replace(/MCVITTIE_LOST/g, MCVITTIE_LOST.toFixed(1))

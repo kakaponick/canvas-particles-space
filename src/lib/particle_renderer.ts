@@ -63,7 +63,7 @@ import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
-import { LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable } from './light_time'
+import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
 import {
@@ -1684,9 +1684,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let raySent = false
   rayImageTable()
   // How long each image's light takes along its own ray (light_time.ts), read by the step for where each image
-  // stands (step_retarded.ts): 32-bit floats, two a point, read between the table's points. Its sums, some 85 ms
-  // once a page, are done before the first frame as Ray Image's are, and it is sent the first time the step
-  // reads it, while a hole stands in front of the camera
+  // stands (step_retarded.ts): 32-bit floats, four a point, read between the table's points, with a block of rows for
+  // each spin of Kerr's ray below the still hole's (F45). Its sums, some 85 ms once a page for the still hole's and
+  // the spin's blocks' own (not measured: no tests, 13.12.2026), are done before the first frame as Ray Image's
+  // are, and it is sent the first time the step reads it, while a hole stands in front of the camera
   createLinearTexture(TEXTURE_UNITS.lightTime)
   let lightTimeSent = false
   lightTimeTable()
@@ -2740,7 +2741,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (lightTimeSent || !wanted) return
     lightTimeSent = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lightTime)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, 0, gl.RG, gl.FLOAT, lightTimeTable())
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, 0, gl.RGBA, gl.FLOAT, lightTimeTable())
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 

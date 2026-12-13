@@ -1,7 +1,7 @@
 // Light past a hole without spin: the Ray Traced lens (src/lib/lens_trace.ts), the traced disc
 // (src/lib/disc_trace.ts) and the image of matter near a hole (src/lib/ray_image.ts), each against the same
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
-import { impactThrough, kerrReach, lightTimeTo, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
+import { impactThrough, kerrReach, kerrTimeReach, lightTimeTo, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
@@ -784,8 +784,8 @@ export default function rays ({ law, waiting }, m) {
   // How long each image's light takes to the camera along its own ray (light_time.ts), as the step reads it
   // (imageTime of LIGHT_TIME_GLSL, joined after BEHIND_GLSL, whose angleOf it takes): its b solved off Ray
   // Image's table as imageShift solves it (imageImpact), as a card rounds it
-  const { LIGHT_TIME_GLSL, LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime } = m.light_time
-  const timeTables = { ...imageTable, u_lightTime: glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }) }
+  const { LIGHT_TIME_GLSL, LIGHT_TIME_HEIGHT, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime } = m.light_time
+  const timeTables = { ...imageTable, u_lightTime: glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }) }
   const timeRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL, 'imageTime', ['imageImpact']).text, { ...CARD, uniforms: timeTables })
   // The default camera, Size 8% of a 1080 px frame's height at the focal length of 960 px, in r_s from the hole
   const DEFAULT_CAMERA = 1 / cameraAt(0.08 * 1080 / CRITICAL_IMPACT, 960)
@@ -872,6 +872,67 @@ export default function rays ({ law, waiting }, m) {
         t.near('and the law the table is made of, its time less the ray\'s, r_s / c', imageLightTime(1 / r, sweep + legOf(followed.b), D), followed.time, 1e-6)
       }
     }
+  })
+
+  // F45: round a spinning hole each image's light takes Kerr's time (kerrImageTime of LIGHT_TIME_GLSL, which
+  // lightDelay reads round the main hole while it spins, imageKerr set). From the default camera, in the spin's
+  // equator and 30 degrees off it, Kerr's null geodesics of pixels round the shadow are followed back to where they
+  // cross a radius (kerrTimeReach, M = 1), on their way in and out again past their nearest point, with the far
+  // clock's time; the place each reaches is handed to the card's lightDelay with the hole's spin, as a card rounds
+  // it. A miss is counted in pixels at the faster of two paces of the image of a body there, falling from rest and
+  // at Base Speed 0.044 c, a still hole's (imagesFrom); half a pixel the bar. Written on 13.12.2026 and not run
+  // (the operator's word of that day, no tests)
+  const kerrDelay = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL + m.step_retarded.RETARDED_GLSL, 'lightDelay', []).text, { ...CARD, uniforms: timeTables })
+  law('Round a spinning hole each image\'s light takes its time along Kerr\'s ray: from the default camera (Size 8%, 28.9 r_s off) in the spin\'s equator and 30 degrees off it, at spins 0.5, 0.9 and 0.998, the time the card reads off the spin\'s blocks of the light time\'s table for a place a pixel\'s Kerr ray reaches 2 to 12 r_s from the hole, by its primary image or its second, stands so near the time of that ray followed directly that the image is drawn under half a pixel from where that time puts it, at the paces of a body there falling from rest and at Base Speed 0.044 c', t => {
+    const D = DEFAULT_CAMERA
+    const focal = 960
+    const { placeOf } = imagesFrom(D, focal)
+    const flight = 0.044 / Math.hypot(1, 0.044)
+    const step = 0.05
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+    // The camera's frame: x right, y down, the depth; from the hole back to the camera, and the picture's up
+    const back = [0, 0, -1]
+    const up = [0, -1, 0]
+    let reached = 0
+    for (const spin of [0.5, 0.9, 0.998]) {
+      for (const degrees of [90, 60]) {
+        const incl = degrees * DEGREE
+        // The hole's frame in the camera's: the spin's axis, the camera's meridian square to it, and phi's way
+        const ez = [0, 1, 2].map(k => Math.cos(incl) * back[k] + Math.sin(incl) * up[k])
+        const ex = [0, 1, 2].map(k => Math.sin(incl) * back[k] - Math.cos(incl) * up[k])
+        const ey = cross(ez, ex)
+        for (const chi of [0, 0.5 * Math.PI, Math.PI, 1.5 * Math.PI]) {
+          for (const shadows of [1.1, 1.5, 2.5, 4]) {
+            const psi = Math.asin(Math.min(shadows * 3 * Math.sqrt(3) / (2 * D), 1))
+            for (const r of [2, 3, 6, 12]) {
+              for (const crossing of [0, 1]) {
+                const ray = kerrTimeReach(psi, chi, spin, incl, 1 / (2 * D), 1 / (2 * r), crossing)
+                if (!ray || ray.turned >= 2 * Math.PI) continue
+                reached++
+                const sine = Math.sin(ray.theta)
+                const outward = [0, 1, 2].map(k => sine * (Math.cos(ray.phi) * ex[k] + Math.sin(ray.phi) * ey[k]) + Math.cos(ray.theta) * ez[k])
+                const place = [r * outward[0], r * outward[1], D + r * outward[2]]
+                const other = ray.turned > Math.PI
+                const [time] = kerrDelay({ x: place[0], y: place[1], z: place[2], D, hz: focal * CRITICAL_IMPACT / D, focal, ax: ez[0], ay: ez[1], az: ez[2], spin, other: other ? 1 : 0 },
+                  'imageKerr = vec4(ax, ay, az, spin); float seed = 0.0; float time = lightDelay(vec3(x, y, z), vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, other > 0.5, seed);', ['time'])
+                // The image's pace on the picture: a body falling from rest, dr / dt = -(1 - r_s / r) sqrt(r_s / r),
+                // and one moving toward the camera at 0.044 c, a twentieth of r_s / c either side
+                const aside = Math.hypot(place[0], place[1])
+                const depth = D - place[2]
+                const sweepOf = (x, w) => (other ? 2 * Math.PI - Math.atan2(x, w) : Math.atan2(x, w))
+                const at = (x, w) => placeOf(Math.hypot(x, w), sweepOf(x, w))
+                const paceOf = (vx, vw) => Math.abs(at(aside + vx * step, depth + vw * step) - at(aside - vx * step, depth - vw * step)) / (2 * step)
+                const fall = (1 - 1 / r) * Math.sqrt(1 / r)
+                const pace = Math.max(paceOf(-fall * aside / r, -fall * depth / r), paceOf(0, flight))
+                const where = `spin ${spin}, the camera ${90 - degrees} degrees off the equator: the ray of the pixel ${shadows} shadows out, ${(chi / DEGREE).toFixed(0)} degrees round, at ${r} r_s${crossing ? ' past its nearest point' : ''} (${other ? 'a second image' : 'a primary image'}, ${pace.toFixed(2)} px a r_s / c)`
+                t.below(`${where}: the image moved by the card's time less the ray's, px`, Math.abs(time - 0.5 * ray.time) * pace, 0.5)
+              }
+            }
+          }
+        }
+      }
+    }
+    t.above('rays reached their radius', reached, 0)
   })
 
   // Where each image of a field particle is drawn (step_retarded.ts): the place on its world line where the light

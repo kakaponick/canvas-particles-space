@@ -329,6 +329,93 @@ export function kerrReach (psi, chi, spin, incl, u, reach, crossing = 0) {
   return null
 }
 
+// kerrRates with the far clock's time as a sixth number: dt / dgamma = (r^2 + a^2)(r^2 + a^2 - a lambda) / Delta +
+// a (lambda - a sin^2 theta), the photon's energy 1 (M = 1)
+function kerrTimeRates (y, a, lambda, c2, c3, c4, out) {
+  kerrRates(y, a, lambda, c2, c3, c4, out)
+  const r = 1 / y[0]
+  const sin = Math.sin(y[2])
+  const spread = r * r + a * a
+  out[5] = spread * (spread - a * lambda) / (r * r - 2 * r + a * a) + a * (lambda - a * sin * sin)
+}
+
+const t1 = new Float64Array(6)
+const t2 = new Float64Array(6)
+const t3 = new Float64Array(6)
+const t4 = new Float64Array(6)
+const timeTrial = new Float64Array(6)
+function stepKerrTime (y, h, a, lambda, c2, c3, c4) {
+  kerrTimeRates(y, a, lambda, c2, c3, c4, t1)
+  for (let j = 0; j < 6; j++) timeTrial[j] = y[j] + 0.5 * h * t1[j]
+  kerrTimeRates(timeTrial, a, lambda, c2, c3, c4, t2)
+  for (let j = 0; j < 6; j++) timeTrial[j] = y[j] + 0.5 * h * t2[j]
+  kerrTimeRates(timeTrial, a, lambda, c2, c3, c4, t3)
+  for (let j = 0; j < 6; j++) timeTrial[j] = y[j] + h * t3[j]
+  kerrTimeRates(timeTrial, a, lambda, c2, c3, c4, t4)
+  for (let j = 0; j < 6; j++) y[j] += h * (t1[j] + 2 * t2[j] + 2 * t3[j] + t4[j]) / 6
+}
+
+/**
+ * kerrReach's ray with its time: the pixel `psi`, `chi` of a camera at rest 1 / `u` M from a hole of the spin
+ * `spin`, `incl` from its axis, followed back to where it crosses 1 / `reach` (on its way in, `crossing` 0, or out
+ * again past its nearest point, 1). { theta, phi, time, turned }: where it crosses (phi round the axis from the
+ * camera's meridian), the far clock's time the light takes from there to the camera, in M / c, and the angle its
+ * place turned round the hole on the way, seen from the hole (a primary image's under pi). null where it never gets
+ * there. The time a spinning hole's image takes (F45: kerrImageTime of light_time.ts)
+ */
+export function kerrTimeReach (psi, chi, spin, incl, u, reach, crossing = 0) {
+  const a = spin
+  const r = 1 / u
+  const si = Math.sin(incl)
+  const ci = Math.cos(incl)
+  const sigma = r * r + a * a * ci * ci
+  const delta = r * r - 2 * r + a * a
+  const gtt = -(1 - 2 * r / sigma)
+  const gtp = -2 * a * r * si * si / sigma
+  const gpp = ((r * r + a * a) ** 2 - a * a * delta * si * si) * si * si / sigma
+  const grr = sigma / delta
+  if (gtt >= 0) return null
+  const across = Math.sqrt(gpp - gtp * gtp / gtt)
+  const pAlong = -Math.sin(psi) * Math.cos(chi)
+  const kt = 1 / Math.sqrt(-gtt) - pAlong * gtp / (gtt * across)
+  const kr = Math.cos(psi) / Math.sqrt(grr)
+  const kth = Math.sin(psi) * Math.sin(chi) / Math.sqrt(sigma)
+  const kphi = pAlong / across
+  const energy = -(gtt * kt + gtp * kphi)
+  const lambda = (gtp * kt + gpp * kphi) / energy
+  const polar = sigma * kth / energy
+  const radial = grr * kr / energy
+  const eta = polar * polar + ci * ci * (lambda * lambda / (si * si) - a * a)
+  const c2 = a * a - lambda * lambda - eta
+  const c3 = 2 * (eta + (lambda - a) * (lambda - a))
+  const c4 = -a * a * eta
+  const y = new Float64Array([u, -delta * radial / (r * r), incl, polar, 0, 0])
+  const rates = new Float64Array(6)
+  const horizon = 1 / (1 + Math.sqrt(1 - a * a))
+  const way = th => [Math.sin(th[0]) * Math.cos(th[1]), Math.sin(th[0]) * Math.sin(th[1]), Math.cos(th[0])]
+  let before = way([incl, 0])
+  let turned = 0
+  let met = 0
+  for (let i = 0; i < 2e6; i++) {
+    kerrTimeRates(y, a, lambda, c2, c3, c4, rates)
+    const h = -2e-4 / (1 + Math.abs(rates[0]) / u + Math.abs(rates[2]) + Math.abs(rates[4]))
+    const was = y[0]
+    stepKerrTime(y, h, a, lambda, c2, c3, c4)
+    if (y[0] >= horizon || y[0] <= 0) return null
+    const now = way([y[2], y[4]])
+    const cross = [before[1] * now[2] - before[2] * now[1], before[2] * now[0] - before[0] * now[2], before[0] * now[1] - before[1] * now[0]]
+    turned += Math.atan2(Math.hypot(...cross), before[0] * now[0] + before[1] * now[1] + before[2] * now[2])
+    before = now
+    if ((was - reach) * (y[0] - reach) <= 0) {
+      if (met++ < crossing) continue
+      // Onto the radius by Newton's steps along u' (the crossing is no turning point)
+      for (let k = 0; k < 3; k++) stepKerrTime(y, (reach - y[0]) / y[1], a, lambda, c2, c3, c4)
+      return { theta: y[2], phi: y[4], time: -y[5], turned }
+    }
+  }
+  return null
+}
+
 /**
  * Light through a medium whose index depends on the distance from one point alone: a ray of impact parameter
  * `impact` keeps rho n sin(angle to the radius) = impact, turns at `turn`, where rho n is the impact

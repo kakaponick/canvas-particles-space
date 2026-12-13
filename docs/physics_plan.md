@@ -81,7 +81,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_stroke.ts` |
-| F45 | Round a spinning hole each image's light takes its time along Kerr's ray | | `light_time.ts`, `kerr_trace.ts` |
 | **`f_sheet.md`** | | | |
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts`, `scripts/lab/sheet.mjs` |
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |

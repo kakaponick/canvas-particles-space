@@ -599,9 +599,9 @@ export function mirrorRows (m) {
   // The light time's table as the renderer will send it, and the images of points round the hole whose times
   // the row imageTime reads: each image's b the ray's own through the point, solved with the leg summed
   // finely, and its sweep with the camera's leg
-  const { LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime, comovingLightTime, leavingCosine } = m.light_time
+  const { LIGHT_TIME_HEIGHT, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime, comovingLightTime, leavingCosine, kerrImageTime, kerrRay } = m.light_time
   let timeTableMade = null
-  const timeTable = () => (timeTableMade ??= table(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }))
+  const timeTable = () => (timeTableMade ??= table(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }))
   // Those a frame can show: no more than 55 degrees off the camera's axis
   const timedPoints = () => [[3, [1.6, 2.5]], [12, [1.6, 3, 6, 11]], [28.9, [1.6, 3, 6, 12, 25, 100, 1000]]].flatMap(([camera, distances]) =>
     distances.flatMap(far => [10, 45, 90, 135, 170].filter(degrees => {
@@ -2144,6 +2144,51 @@ export function mirrorRows (m) {
       // the next, or the cosine's sign the other way, shows as hundredths
       said: 0.001,
       tolerance: 0.001
+    },
+    {
+      name: 'kerrLeg',
+      law: 'how far round a spinning hole and how long light runs from a camera near it out to infinity along Kerr\'s ray in its plane\'s equator',
+      // The camera's own leg of an image's light round a spinning hole (F45), at Gauss-Legendre's four points of
+      // legTime's angle, the sweep and the time less R + ln R at the far end. Its twin is the same ray summed finely
+      // about its cubic's roots (kerrRay)
+      sides: [
+        glsl('light time', 'kerrLeg', { run: 'vec2 leg = kerrLeg(lambda, a, camera);', gives: ['leg.x', 'leg.y'] }),
+        ts('light_time.ts', 'kerrRay', ({ lambda, a, camera }) => {
+          const sums = kerrRay(1 / camera, lambda, a, false)
+          return [sums[1], sums[0]]
+        })
+      ],
+      // Rays from the hole's way to 0.9 of the most a still hole's ray through the camera has, turning with spins
+      // 0.5 and 0.9 and against 0.9 (a in r_s, half of chi), from cameras 12, 29 and 770 r_s off
+      inputs: [12, 28.9, 770].flatMap(camera => [0.25, 0.45, -0.45].flatMap(a => [0.0001, 0.01, 0.1, 0.4, 0.7, 0.9].map(share => ({ lambda: share * camera / Math.sqrt(1 - 1 / camera), a, camera })))),
+      // legTime's bar, its four points the same, written on 13.12.2026 and not run (the operator's word of that
+      // day, no tests): a weight or a point written wrong shows as thousandths
+      said: 2e-5,
+      tolerance: 2e-5
+    },
+    {
+      name: 'kerrImageTime',
+      law: 'how long the light of each image of a point near a spinning hole takes to the camera, along Kerr\'s ray in its plane\'s equator',
+      // The step reads it (F45) off the spin's blocks of the light time's table, between the two spins chi cos i falls
+      // between and the table's points, Kerr's camera leg summed at four points, the far camera's sweep taken from
+      // the still hole's by one turn. Its twin is the law the blocks are made of, summed finely, turned until the
+      // sweep holds (kerrImageTime of light_time.ts); the still hole's sweep and b as timedPoints solves them
+      sides: [
+        glsl('light time', 'kerrImageTime', {
+          run: 'float time = kerrImageTime(far, sweep, swept, camera, spin);',
+          gives: ['time'],
+          uniforms: () => ({ u_lightTime: timeTable() })
+        }),
+        ts('light_time.ts', 'kerrImageTime', ({ far, sweep, spin, camera }) => [kerrImageTime(1 / far, sweep, spin, camera)])
+      ],
+      // Both images of points from 3 r_s to 1000 seen from cameras 12 and 29 r_s off, their rays turning with spins
+      // 0.5, 0.9 and 0.998 and against 0.5 and 0.9; spin 0.5 on a block's own rows, the others between
+      inputs: later(() => timedPoints().filter(({ far, camera }) => camera > 10 && far >= 3).flatMap(({ far, swept, b, camera }) =>
+        [0.5, 0.9, 0.998, -0.5, -0.9].map(spin => ({ far, sweep: swept - legOf(b, camera), swept, camera, spin })))),
+      // Half a pixel at the paces F44's law reads near the hole (9 to 12 px a r_s / c), 0.05 r_s / c, of a light time
+      // of some 30 r_s / c; written on 13.12.2026 and not run (the operator's word of that day, no tests)
+      said: 0.002,
+      tolerance: 0.002
     },
     {
       name: 'blackBodyLight',

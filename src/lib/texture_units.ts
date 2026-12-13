@@ -46,8 +46,9 @@ export const TEXTURE_UNITS = {
   marks: 14,
   // The places of the field's shapes (shape_table.ts), which the step reads for what a shape holds
   shapePlaces: 15,
-  // How long each image's light takes from a place to the camera along its own ray (light_time.ts), which the
-  // step reads; and while they are made, a copy the scene keeps of itself to seek to (save in scene.ts) and the
+  // How long each image's light takes from a place to the camera along its own ray (light_time.ts), round a still
+  // hole and, in a block of rows for each spin below it, round a spinning one (F45), which the step reads; and
+  // while they are made, a copy the scene keeps of itself to seek to (save in scene.ts) and the
   // small target the trails' brightest light is found in (brightest in particle_renderer.ts), which no shader
   // reads: copyTarget (field_feedback.ts) binds the table here again after. Every other unit holds a texture
   // a program reads
