@@ -38,7 +38,7 @@ is the next free on master: several agents write packages at once, so name it af
 list`), where a package not yet landed may hold the next number, and look again after the rebase. An operator's decision on a package
 is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md). A stand-in its Target
 takes (one state standing for another, a closed form for a solve) is marked `[inferred]` until a number says
-what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t), and a law's reference keeps every body of the scene the law runs in. A range its Done when asks that another open package owes (E59's held growth past `GROWN_MOST`, in E61's) is named as waiting for that package. What nature's law
+what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t; F41's static places reach a camera past that horizon only within asin(s / (g D)) of the hole, none farther from it than the camera), and a law's reference keeps every body of the scene the law runs in. A range its Done when asks that another open package owes (E59's held growth past `GROWN_MOST`, in E61's) is named as waiting for that package. What nature's law
 would cost is read off what the law needs, not off its data's file: of NRSur7dq4's 17.5 MB the last 100 M of its
 dynamics are 0.27 (E27).
 
@@ -83,7 +83,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F40 | Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `orbiters.ts`, `shift_light.ts`, `line_shaders.ts`, `behind_glsl.ts`, `step_stroke.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F38 | A texel of the sheet table that no light reaches stops, and one the search misses is lit | | `blast_echo_moving.ts` |
-| F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
+| F41 | In a growing space the camera sees the scene as one moving with the growth does | where the field's places are seen as their light left (no package yet) | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

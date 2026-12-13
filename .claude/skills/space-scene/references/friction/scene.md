@@ -2,6 +2,19 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A package's Target that drew places through a camera that sees none of them (2026-12-13)
+- Wanted / got: F41, the frame seen by a camera moving with the growth, every place drawn where its ray reaches
+  that camera; past the growth's horizon, where that camera stands from Expansion 1.33 round the default hole
+  (every Expansion of its Done when but 1.2), a static place reaches it only within asin(s / (g D)) of the hole
+  (7.74 degrees at Expansion 10) and none farther from the hole than the camera. The frame was left as it was and
+  the camera's laws landed alone; the images wait for where a place is seen as its light left.
+- Cause: the Target was written from the shadow's numbers alone (E39), a static place taken to stand on some ray
+  of any camera.
+- Missing: a lab command that maps a frame's places through a camera's sky (which have a ray, which have two,
+  which none), so a Target that moves the camera is read over its places before it is entered.
+- Where: `docs/physics_plan.md`, "A new package" (the habit, beside E60's); `comovingSeen` in
+  `src/lib/lens_trace.ts`.
+
 ### A ring's lost angular momentum read off a disc the horizon feeds (2026-12-13)
 - Wanted / got: E4's size, the angular momentum a ring in orbit loses to Viscosity 0.01 over a film; `measure()`'s
   `momentum` held within 0.32% over 3 600 steps under that drag, since what the horizon takes is born again in its

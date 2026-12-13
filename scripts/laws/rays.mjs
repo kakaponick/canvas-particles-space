@@ -10,7 +10,7 @@ const DEGREE = Math.PI / 180
 
 export default function rays ({ law }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep, ringRatio, shadowSeen, cameraAt } = m.lens_trace
+  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, growthHorizon } = m.lens_trace
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
   const { createRandom, nextRandom } = m.random
@@ -993,6 +993,178 @@ export default function rays ({ law }, m) {
         for (const [r, phi] of points) worst = Math.max(worst, Math.abs(swept(near, r) / phi - 1))
         t.below(`${name}, growth ${g.toFixed(4)}, nearest ${near} r_s: the lens's sweep off the geodesic's, out to ${points[points.length - 1][0].toFixed(3)} r_s`, worst, 1e-6)
       }
+    }
+  })
+
+  // The camera that moves with the growth (F41): Kottler's null geodesic launched from McVittie's comoving
+  // observer D r_s from a still hole growing at g = H r_s / c, and followed back in its affine parameter, with
+  // nothing of lens_trace.ts in it. The observer's four-velocity (s / f, g D) in (t, R), s = sqrt(1 - 1 / D), and
+  // its radial leg (g D / f, s): a ray it sees theta from the hole's direction has E = s + g D cos(theta), L = D
+  // sin(theta) and dR / dlambda = g D + s cos(theta) toward the camera. Back from the camera R'' = -f' L^2 / (2
+  // R^2) + f L^2 / R^3, the null geodesic's own with every term of the growth in it, and phi' = L / R^2.
+  // "hole" weighs the hole's term (0: de Sitter's space alone). Stops where `stop(R, R', phi)` says, the last
+  // step cut by Newton's steps to land on it; hands back [R, phi], or null once the ray falls in
+  const comovingFollowed = (theta, D, g, stop, hole = 1) => {
+    const f = r => 1 - hole / r - g * g * r * r
+    const slope = r => hole / (r * r) - 2 * g * g * r
+    const s = Math.sqrt(1 - hole / D)
+    const L = D * Math.sin(theta)
+    const pull = r => -0.5 * slope(r) * L * L / (r * r) + f(r) * L * L / (r * r * r)
+    const rk4 = (state, h) => {
+      const [r, dr, phi] = state
+      const a1 = pull(r)
+      const a2 = pull(r + 0.5 * h * dr)
+      const a3 = pull(r + 0.5 * h * dr + 0.25 * h * h * a1)
+      const a4 = pull(r + h * dr + 0.5 * h * h * a2)
+      const r2 = r + 0.5 * h * dr
+      const r3 = r + 0.5 * h * dr + 0.25 * h * h * a1
+      const r4 = r + h * dr + 0.5 * h * h * a2
+      return [r + h * dr + h * h * (a1 + a2 + a3) / 6, dr + h * (a1 + 2 * a2 + 2 * a3 + a4) / 6,
+        phi + h / 6 * L * (1 / (r * r) + 2 / (r2 * r2) + 2 / (r3 * r3) + 1 / (r4 * r4))]
+    }
+    let state = [D, -(g * D + s * Math.cos(theta)), 0]
+    for (let i = 0; i < 4e6; i++) {
+      const [r, dr] = state
+      if (hole > 0 && r < 1 + 1e-6) return null
+      // Gone off for good short of where it was to stop
+      if (r > 1e9) return [Infinity, dr, state[2]]
+      const h = 2e-4 * r / (Math.abs(dr) + Math.abs(L) / r)
+      const next = rk4(state, h)
+      const miss = stop(next, state)
+      if (miss !== null) {
+        // Newton's steps on the step's length to where stop's miss is 0
+        let cut = h * miss.share
+        for (let k = 0; k < 6; k++) {
+          const tried = rk4(state, cut)
+          const left = stop(tried, state, true)
+          cut -= left.miss / left.rate
+        }
+        return rk4(state, cut)
+      }
+      state = next
+    }
+    return null
+  }
+  // Where it reaches the growth's horizon R_c, the sky: a ray of E above 0 on its way out, past the hole; one
+  // below it on its way in, from outside. phi there, or null for a ray that falls in
+  const skyOf = (theta, D, g, hole = 1) => {
+    const horizonR = hole > 0 ? 1 / growthHorizon(g) : 1 / g
+    const energy = Math.sqrt(1 - hole / D) + g * D * Math.cos(theta)
+    const outward = energy > 0
+    const stop = (next, before, measure) => {
+      if (measure) return { miss: next[0] - horizonR, rate: next[1] }
+      const crossed = outward ? next[1] > 0 && before[0] < horizonR && next[0] >= horizonR : next[0] <= horizonR
+      return crossed ? { share: (horizonR - before[0]) / (next[0] - before[0]) } : null
+    }
+    const end = comovingFollowed(theta, D, g, stop, hole)
+    return end && end[2]
+  }
+
+  // The default hole, Size 8% of a 1920 x 1080 frame, focal length 960 px: r_s / c is 0.08 / (CRITICAL_IMPACT
+  // 1.2) s, and the camera with no growth stands 28.9 r_s off
+  const FRAME_FOCAL = 960
+  const crossingOf = size => size / 100 / (CRITICAL_IMPACT * 1.2)
+  const cameraOf = size => cameraAt(size / 100 * 1080 / CRITICAL_IMPACT, FRAME_FOCAL)
+
+  law('A camera that moves with the growth reads each ray\'s sky where it leaves for the space carried with the growth: from the comoving observer Kottler\'s null geodesic followed directly reaches the growth\'s horizon as far round as comovingSweep says, to 1e-6 of a radian, at Expansion 1.2 and 10 round the default hole (the camera inside the growth\'s horizon and past it, rays that pass the hole and rays that never reach it), and with no hole each ray\'s sky is the camera\'s own direction, to 1e-9: a comoving camera sees the growing space unbent', t => {
+    const u0 = cameraOf(8)
+    for (const [name, g, u] of [['Expansion 1.2, the camera of Size 8%', 1.2 * crossingOf(8), u0], ['Expansion 10, the camera of Size 8%', 10 * crossingOf(8), u0],
+      ['Expansion 10, the comoving camera that sees Size 8%\'s shadow', ...(c => [c.g, c.u])(comovingCamera(u0, 10 * crossingOf(8)))]]) {
+      const D = 1 / u
+      const thetaEdge = Math.atan(comovingShadow(u, g))
+      let worst = 0
+      let passing = 0
+      let outside = 0
+      for (const theta of [1.02 * thetaEdge, 1.2 * thetaEdge, 0.3, 0.7, 1.2, 1.6, 2.0, 2.6, 3.0]) {
+        const phi = skyOf(theta, D, g)
+        if (phi === null) continue
+        if (Math.sqrt(1 - u) + g * D * Math.cos(theta) > 0) passing++
+        else outside++
+        worst = Math.max(worst, Math.abs(comovingSweep(theta, u, g) - phi))
+      }
+      t.above(`${name}: rays that reach the sky past the hole`, passing, 3)
+      if (g * D > Math.sqrt(1 - u)) t.above(`${name}: rays that reach it from outside, never passing the hole`, outside, 1)
+      t.below(`${name}, g D ${(g * D).toFixed(3)}: comovingSweep off the geodesic's sweep to the growth's horizon, radians`, worst, 1e-6)
+    }
+    for (const gD of [0.5, 0.89, 7.4, 100]) {
+      let worst = 0
+      for (const theta of [0.05, 0.4, 1.0, 1.5, 1.7, 2.2, 2.9, 3.1]) worst = Math.max(worst, Math.abs(Math.PI - skyOf(theta, 1, gD, 0) - theta))
+      t.below(`de Sitter's space alone, H D / c ${gD}: the sky's direction off the camera's own, radians`, worst, 1e-9)
+    }
+  })
+
+  law('A camera that moves with the growth sees a still hole\'s shadow where its rays followed directly fall in, within a pixel, at Expansion 1.2, 10 and 128 round the default hole: as large as Black Hole Size draws it with r_s worked out from it with the growth, and, with the r_s Size gives with no growth, 163 px at Expansion 1.2, 286 at 3 and 1 025 at 10 against 85.2', t => {
+    const u0 = cameraOf(8)
+    const drawn = FRAME_FOCAL * shadowSeen(u0)
+    t.near('the shadow Size 8% draws with no growth, px', drawn, 85.2, 0.05)
+    // Does the ray "px" from the hole's centre on the picture fall in
+    const falls = (px, u, g) => skyOf(Math.atan(px / FRAME_FOCAL), 1 / u, g) === null
+    for (const [expansion, size] of [[1.2, 163], [3, 286], [10, 1025]]) {
+      const g = expansion * crossingOf(8)
+      const seen = FRAME_FOCAL * comovingShadow(u0, g)
+      t.near(`Expansion ${expansion}, the r_s Size gives with no growth: the shadow, px`, seen, size, 1)
+      t.is(`Expansion ${expansion}, that r_s: a ray a pixel inside it falls in`, falls(seen - 1, u0, g), true)
+      t.is(`Expansion ${expansion}, that r_s: a ray a pixel outside it does not`, falls(seen + 1, u0, g), false)
+    }
+    for (const expansion of [1.2, 10, 128]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const seen = FRAME_FOCAL * comovingShadow(u, g)
+      t.near(`Expansion ${expansion}: r_s worked out from the shadow (${(u / u0).toFixed(4)} of Size's with no growth, the camera ${(1 / u).toFixed(1)} r_s off, growth ${g.toFixed(4)}): the shadow, px`, seen, drawn, 1e-6)
+      t.is(`Expansion ${expansion}: a ray a pixel inside it falls in`, falls(seen - 1, u, g), true)
+      t.is(`Expansion ${expansion}: a ray a pixel outside it does not`, falls(seen + 1, u, g), false)
+    }
+  })
+
+  law('A camera that moves with the growth sees a body at rest 6 r_s from a still hole where its ray from the body arrives, within half a pixel: the static camera\'s image of the body carried to its sky (comovingSeen) against the comoving camera\'s ray followed directly through the body, 30, 90 and 150 degrees round the hole from the camera, at Expansion 1.2, 10 and 128 round the default hole', t => {
+    const u0 = cameraOf(8)
+    const R = 6
+    for (const expansion of [1.2, 10, 128]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const D = 1 / u
+      let worst = 0
+      for (const psi of [30 * DEGREE, 90 * DEGREE, 150 * DEGREE]) {
+        // The static camera's ray through the body, Schwarzschild's path of b' (the scene's Ray Image, held by its
+        // own law): b' found by halving, the ray from the camera inward with du / dphi = sqrt(1 / b'^2 - u^2 + u^3)
+        let inside = CRITICAL_IMPACT * 1.0000001
+        let outside = R / Math.sqrt(1 - 1 / R)
+        for (let i = 0; i < 60; i++) {
+          const b = 0.5 * (inside + outside)
+          const at = rayAt(u, Math.sqrt(1 / (b * b) - u * u + u * u * u), psi)
+          if (at > 1 / R) inside = b
+          else outside = b
+        }
+        const b = 0.5 * (inside + outside)
+        const sine = b * u * Math.sqrt(1 - u)
+        const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
+        // The comoving camera's ray followed directly through the body: where it stands at phi = psi, halved on
+        // its angle from the shadow's edge out
+        const radiusAt = theta => {
+          const stop = (next, before, measure) => measure ? { miss: next[2] - psi, rate: L(theta) / (next[0] * next[0]) } : next[2] >= psi ? { share: (psi - before[2]) / (next[2] - before[2]) } : null
+          const end = comovingFollowed(theta, D, g, stop)
+          return end ? end[0] : 0
+        }
+        const L = theta => D * Math.sin(theta)
+        let low = Math.atan(comovingShadow(u, g))
+        let high = 0.5 * Math.PI
+        for (let i = 0; i < 50; i++) {
+          const mid = 0.5 * (low + high)
+          if (radiusAt(mid) > R) high = mid
+          else low = mid
+        }
+        const direct = 0.5 * (low + high)
+        worst = Math.max(worst, FRAME_FOCAL * Math.abs(seen.sine / seen.cosine - Math.tan(direct)))
+      }
+      t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, g D ${(g * D).toFixed(3)}: the image off the ray's arrival, px`, worst, 0.5)
+    }
+  })
+
+  law('The camera that moves with the growth keeps the growth under Nariai\'s for any shadow under the frame: at Expansion 128 and -215 round a hole of Size 102, and round the default hole, r_s worked out from the shadow leaves H r_s / c under GROWN_MOST', t => {
+    for (const [size, expansion] of [[102, 128], [102, -215], [8, 128], [8, -215]]) {
+      const u0 = cameraOf(size)
+      const g0 = Math.abs(expansion) * crossingOf(size)
+      const { u, g } = comovingCamera(u0, g0)
+      t.below(`Size ${size}, Expansion ${expansion} (${g0.toFixed(2)} with Size's r_s at no growth): the growth`, g, m.units.GROWN_MOST)
+      t.near(`Size ${size}, Expansion ${expansion}: the shadow seen, px`, FRAME_FOCAL * comovingShadow(u, g), FRAME_FOCAL * shadowSeen(u0), 1e-6)
     }
   })
 
