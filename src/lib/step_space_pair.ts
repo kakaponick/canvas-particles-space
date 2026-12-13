@@ -262,42 +262,37 @@ ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = stre
     }
 `
 
-// Where the frame ends: the place in a hole's frame is the place in the coordinates again (ownAt keeps the frame's,
-// and ownSpeed the hole's, for the light of a body inside a spinning hole's floor: E66), and what it kept beside
-// space's own is its own speed u again. Where no hole spins its light reads its motion in the moving holes' own
-// frames (F47, pairSeen in SPACE_LIGHT_GLSL of step_space_light.ts), from its 4-velocity (c T, u) in the
-// coordinates ("lit", litSpeed u and litTime T): inside a floor from its speed u' there and the hole's own clock
-// dt' / dtau (labSpeedOf, and T = gamma (dt' / dtau + beta . u' / c)), and outside one on the pair's metric from the
-// pair's own T there (pairOwnTime), which u keeps along a moving hole's motion as gamma beta c (dt' / dtau - 1), no
-// motion of the body
-export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66) is its place in the coordinates again where the frame ends, the hole's
-    // speed read for its light, and where no hole spins its 4-velocity (c T, u) there (F47)
-    vec3 ownAt = at;
-    vec3 ownSpeed = vec3(0.0);
+// Where the frame ends: the place in a hole's frame is the coordinates' again, and what it kept beside space's own
+// its own u. Its light reads (c T, u) in the holes' own frames (F47, pairSeen; "lit", litSpeed and litTime): inside a
+// floor from u' and dt' / dtau there, round a spinning hole those of its Kerr's w (kerrMotion, kerrClock: E66), as a
+// body leaving the floor takes them (SPACE_PAIR_GLSL); outside one from the pair's own T (pairOwnTime)
+export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66) is its place in the coordinates again where the frame ends, and its
+    // 4-velocity (c T, u) there is read for its light (F47)
     bool lit = false;
     float litTime = 0.0;
     vec3 litSpeed = kept;
     if (ownHole >= 0) {
       Pair ended = pairAt(turn, left);
-      if (spins[0] + spins[1] == 0.0) {
-        vec4 boost = ownBoostOf(ended, ownHole, light);
-        float own = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
-        litSpeed = labSpeedOf(kept, own, boost, light);
-        litTime = boost.w * (own + dot(boost.xyz, kept) / light);
-        lit = true;
-      }
+      vec3 own = kept;
+      float ownTime = 1.0;
+      if (spins[ownHole] > 0.0) {
+        float schwarzschild = shadows[ownHole] / SHADOW_RADII;
+        vec4 constants = kerrHeld(at / schwarzschild, kept / light, axes[ownHole], spins[ownHole]);
+        own = kerrMotion(at, kept, constants.x, axes[ownHole], spins[ownHole], schwarzschild, light);
+        ownTime = 1.0 / kerrClock(at / schwarzschild, axes[ownHole], spins[ownHole], constants).x;
+      } else ownTime = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
+      vec4 boost = ownBoostOf(ended, ownHole, light);
+      litSpeed = labSpeedOf(own, ownTime, boost, light);
+      litTime = boost.w * (ownTime + dot(boost.xyz, own) / light);
+      lit = true;
       at = pairLab(at, ended, ownHole, light);
-      ownSpeed = ownHole == 0 ? ended.firstSpeed : ended.secondSpeed;
     }
     // What it kept beside space's own is its own speed again where the frame ends
     if (beside) {
-      float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
-      kept -= carry * time;
-      if (spins[0] + spins[1] == 0.0) {
-        lit = true;
-        litTime = time;
-        litSpeed = kept;
-      }
+      litTime = pairOwnTime(kept, hx, hy, hz, lapse, light);
+      kept -= carry * litTime;
+      litSpeed = kept;
+      lit = true;
     }
 `
 
@@ -337,6 +332,11 @@ export const PAIR_HOLDS_GLSL = `  // A hole's boost at the velocity "v": beta = 
 
   vec3 labSpeedOf (vec3 u, float own, vec4 boost, float light) {
     return u + boost.xyz * (boost.w * boost.w / (boost.w + 1.0) * dot(boost.xyz, u) + boost.w * light * own);
+  }
+
+  // and its dt' / dtau there, gamma (T - beta . u / c), the time part of the boost whose space part ownSpeedOf gives (F47)
+  float ownTimeOf (vec3 u, float time, vec4 boost, float light) {
+    return boost.w * (time - dot(boost.xyz, u) / light);
   }
 
   // The pace of the far camera's clock at which a body's own runs in a moving hole's frame: its clock "clock" there

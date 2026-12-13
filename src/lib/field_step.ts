@@ -55,7 +55,7 @@
 //   step_chance.ts   chance, the random numbers of a step, and a particle's own numbers (ownShare, ownOrbit,
 //                    ownBirth)
 // Light
-//   step_light.ts    heldStill and motionShift, climbed, comovingSeen, pairSeen (a moving pair's, in the holes'
+//   step_light.ts    heldStill and motionShift, climbed, comovingSeen, pairSeen (a pair's that moves or spins, in the holes'
 //                    own frames), discHeat and heated, stretched
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand

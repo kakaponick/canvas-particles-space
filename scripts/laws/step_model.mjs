@@ -761,9 +761,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // The speed of the record last stepped against space's own observer, gamma v / c = sqrt((N T)^2 - 1), where it
   // ended the frame counted beside space's own (whirl); -1 where it did not
   let spaceSpeed = -1
-  // The motion the light of the record last stepped reads round a pair whose holes move and spin neither (F47,
-  // stepSpace's lit and pairSeen of step_light.ts), in light's speed in the camera's frame, and whether it read it
+  // The motion the light of the record last stepped reads round a pair that moves or spins (F47, stepSpace's lit and
+  // pairSeen of step_light.ts), in light's speed in the camera's frame, the turn of the observers beside a spinning
+  // hole (`frame`, framed's), and whether it read them
   const seenMotion = [0, 0, 0]
+  const seenFrame = [0, 0, 0]
   let seenLit = false
   // (its 4-velocity's T in the pair's coordinates where it ended the frame counted beside space's own: whirl)
   let seenTime = -1
@@ -1667,24 +1669,36 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if ((far >= horizon * horizon || dim) && far >= (records[o] - centre[0]) ** 2 + (records[o + 1] - centre[1]) ** 2 + (records[o + 2] - centre[2]) ** 2) outside = true
     }
     if (outside) return 1
-    // Its light round a pair whose holes move and spin neither reads its 4-velocity (c T, u) in the pair's
-    // coordinates in the holes' own frames (F47, SPACE_OWN_END_GLSL of step_space_pair.ts and SPACE_LIGHT_GLSL of
-    // step_space_light.ts): inside a floor from its speed in the frame and the hole's own clock, outside one from
-    // the pair's T where the frame ends
-    if (pairStirs && !spinning && (owned || (whirl && seenTime >= 0))) {
+    // Its light round a pair that moves or spins reads its 4-velocity (c T, u) in the pair's coordinates in the holes'
+    // own frames (F47, SPACE_OWN_END_GLSL of step_space_pair.ts and SPACE_LIGHT_GLSL of step_space_light.ts): inside a
+    // floor from its speed in the frame and the hole's own clock, round a spinning hole those of the Kerr's w it kept
+    // there (E66), outside one from the pair's T where the frame ends
+    if (holes.length === 2 && (owned || (whirl && seenTime >= 0))) {
       let time = seenTime
       const u = [kx, ky, kz]
       const lab = [x, y, z]
       if (owned) {
-        const own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
-        labSpeedOf([kx, ky, kz], own, ownBoost, light, u)
-        time = ownBoost[3] * (own + (ownBoost[0] * kx + ownBoost[1] * ky + ownBoost[2] * kz) / light)
+        let own
+        ownMotion[0] = kx
+        ownMotion[1] = ky
+        ownMotion[2] = kz
+        if (holes[ownHole].spin > 0) {
+          const { axis, size, rs } = spunOf[ownHole]
+          kerrO.kerrHeld(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, frameHeld)
+          kerrMotion(ownAt, [kx, ky, kz], frameHeld[0], axis, size, rs, light, ownMotion)
+          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock)
+          own = 1 / oClock[0]
+        } else own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
+        labSpeedOf(ownMotion, own, ownBoost, light, u)
+        time = ownBoost[3] * (own + (ownBoost[0] * ownMotion[0] + ownBoost[1] * ownMotion[1] + ownBoost[2] * ownMotion[2]) / light)
         labPlace(ownAt, ownBoost, lab)
         for (let c = 0; c < 3; c++) lab[c] += holes[ownHole].at[c]
       }
       const boosts = [0, 1].map(k => pairBoostBy(pair.speeds[k], light, [0, 0, 0, 1]))
       const froms = [0, 1].map(k => ownPlace([lab[0] - holes[k].at[0], lab[1] - holes[k].at[1], lab[2] - holes[k].at[2]], boosts[k], [0, 0, 0]))
-      m.pair_metric.pairSeen(u, time, froms, boosts, [holes[0].shadow, holes[1].shadow], [holes[0].lift, holes[1].lift], light, u.map(c => c / light), seenMotion)
+      seenFrame.fill(0)
+      m.pair_metric.pairSeen(u, time, froms, boosts, [holes[0].shadow, holes[1].shadow], [holes[0].lift, holes[1].lift], holes.map(h => h.spin),
+        spunOf.map(s => s.axis), light, u.map(c => c / light), seenMotion, seenFrame)
       seenLit = true
     }
     records[o] = x
@@ -2077,8 +2091,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
     // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2);
     // `lived` of the own time each one of the flight that its step kept counted, over the step's far time; `seen` of
-    // the motion its light reads where it ends a step round a pair whose holes move and spin neither (F47: pairSeen of
-    // pair_metric.ts, in light's speed in the camera's frame, an array the model writes again), where it reads it. With
+    // the motion its light reads where it ends a step round a pair that moves or spins (F47: pairSeen of
+    // pair_metric.ts, in light's speed in the camera's frame) and the turn of the observers beside a spinning hole
+    // (framed's `frame`), two arrays the model writes again, where it reads them. With
     // `from`, the records from that one to `count` alone: a body is stepped by its own record, number, step and seed,
     // so its steps are the same bits whichever others are run beside it
     run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0, seen = null } = {}) {
@@ -2140,7 +2155,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           if (rushed && rushes) rushes(i)
           if (took) took(i, ran)
           if (space && how === 0 && spaceSpeed >= 0) space(i, spaceSpeed)
-          if (seen && how === 0 && seenLit) seen(i, seenMotion)
+          if (seen && how === 0 && seenLit) seen(i, seenMotion, seenFrame)
           if (lived && how === 0 && !sheetPlace) lived(i, livedLast / scale)
         }
       }

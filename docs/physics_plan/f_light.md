@@ -292,26 +292,23 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
 
-### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u: where a hole spins, and the stars
+### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u: the stars
 
-Sources: E67 (13.12.2026, found while it was built); F47's first part (13.12.2026): where no hole of a moving pair
-spins the step's light reads a body's 4-velocity (c T, u) in the holes' own frames (`pairSeen` of `step_light.ts`,
-its twin in `pair_metric.ts`, the step's model's `seen`; docs/scene/light.md, "Round a pair whose holes move and
-spin neither"), and the law written in `scripts/laws/birth.mjs` ("Outside the floor of a hole of a moving pair a
-falling body is seen shifted as its speed in the hole's own frame says"), not run under the operator's word of
-13.12.2026.
+Sources: E67 (13.12.2026, found while it was built); F47's first part and its remainder (13.12.2026): round a pair
+that moves or spins the step's light reads a body's 4-velocity (c T, u) in the holes' own frames, round a spinning
+hole by the observer who turns with space there (`pairSeen` of `step_light.ts`, its twin in `pair_metric.ts`, the
+step's model's `seen`; docs/scene/light.md, "Round a pair that moves or spins"), and the laws written in
+`scripts/laws/birth.mjs` ("Outside the floor of a hole of a moving pair a falling body is seen shifted as its speed in
+the hole's own frame says", and "... one of whose holes spins ..."), not run under the operator's word of 13.12.2026.
 
-- **Now.** Round a moving pair one of whose holes spins the step's light still takes the coordinates' speed, w
-  handed back to u, less each hole's velocity as `kerrSeen` and `heldStill` count it (Galileo's sum), as round a
-  still hole; that u holds gamma beta c (dt'/dtau - 1) along a moving hole's motion, as the field's did. Inside
-  a spinning hole's floor (E66) it takes Kerr's w kept in the hole's frame with the hole's velocity added (Galileo's
-  sum, `ownSpeed` in `SPACE_OWN_END_GLSL`). The
-  orbiting stars round a moving pair add the main hole's motion to theirs the same way (`orbiters.ts`, the light
-  it leaves with) `[inferred: from their text, the size not read]`.
+- **Now.** The orbiting stars round a moving pair add the main hole's motion to theirs by Galileo's sum (`orbiters.ts`,
+  the light it leaves with), and hand the coordinates' u, less the main hole's velocity times T, to `kerrSeen` and
+  `heldStill` as round a still hole `[inferred: from their text, the size not read]`.
 - **Size.** Not read.
 - **Law.** A body's light is shifted by its motion against the observer beside it in the field it moves in: round
   a moving hole that observer is at rest in, or turns with space in, the hole's own frame (E36's boosted metric).
-- **Target.** Round a spinning moving hole the motion its light reads taken in the hole's frame, `kerrSeen` there
-  and the hole's boost after it, as `pairSeen` takes a hole that does not spin; the stars' the same in their twin.
-- **Done when.** The law of F47's first part held round the default pair with Own Spin 0.9, and a star of a moving
-  pair seen as its speed in the nearer hole's frame says, within a step of an 8-bit channel at Beaming 0 and 4.
+- **Target.** The stars' light takes the step's `pairSeen`: a star's 4-velocity in the pair's coordinates where its
+  frame ends (T from `pairMotion` on the pair's metric, from the hole's own clock inside a floor: E66's stars),
+  read in each hole's frame, time reversed where the stars' runs backwards.
+- **Done when.** A star of a moving pair seen as its speed in the nearer hole's frame says, within a step of an 8-bit
+  channel at Beaming 0 and 4.

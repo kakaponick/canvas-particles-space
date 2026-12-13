@@ -141,49 +141,79 @@ ${MOTION_LIGHT_GLSL}
     return motion + outward * (inversesqrt(max(1.0 - frame.y * frame.y, 0.000001)) * (along - frame.y * gamma) - along);
   }
 
-  // The motion of a body of a pair whose holes move and spin neither (F47), in light's speed in the camera's frame,
-  // as the observers at rest beside the holes count it, from its 4-velocity (c T, u) in the pair's coordinates
-  // ("u", "time" T) and its place from each hole in that hole's own frame ("fromFirst", "fromSecond"; ownPlace),
-  // the holes' boosts ("boostFirst", "boostSecond"; ownBoostOf), shadows and lifts. Near a moving hole alone the
-  // metric is its own boosted (E36), so the observer at rest beside it is at rest in its frame, where the body
-  // moves at u' (ownSpeedOf): that observer counts u' so (heldStill), and its own motion with the hole carries that
-  // into the camera's frame, a boost (labSpeedOf), so a body at rest in the frame is seen moving as the hole does.
-  // The other hole's observer counts what that carries along its own radius beside its motion (heldStill), as
-  // round a still pair. The coordinates' u, less the hole's velocity as heldStill counts it, kept gamma beta c
-  // (dt' / dtau - 1) along the hole's motion: a body falling from rest 4 r_s from a hole of the default pair
-  // (0.110 c) was seen 2.0 c faster at its floor and 0.08 c at 2 r_s. "otherwise" where no well counts in a float.
+  // The motion of a body of a pair that moves or spins (F47), in light's speed in the camera's frame, as the
+  // observers beside the holes count it, from its 4-velocity (c T, u) in the pair's coordinates ("u", "time" T)
+  // and its place from each hole in that hole's own frame ("fromFirst", "fromSecond"; ownPlace), the holes' boosts
+  // ("boostFirst", "boostSecond"; ownBoostOf), shadows, lifts, spins ("spun", chi) and unit axes. Near a moving
+  // hole alone the metric is its own boosted (E36), so the observer beside it is that of its own metric in its
+  // frame, where the body moves at u' and dt' / dtau (ownSpeedOf, ownTimeOf): round a hole that does not spin the
+  // observer at rest there, who counts u' so (heldStill); round one that spins, the observer who turns with space
+  // there (F28), who counts Kerr's w of u' and dt' / dtau so (kerrBeside, kerrSeen), its own turn round the axis
+  // against the hole's far frame added to "frame" (framed shifts the light by it). That observer's own motion with
+  // the hole carries what it counts into the camera's frame, a boost (labSpeedOf), so a body at rest in the frame
+  // is seen moving as the hole does. The other hole's observer counts what that carries along its own radius
+  // beside its motion (heldStill), round a spinning other hole and round its axis too (kerrSeen), as round a
+  // still pair. The coordinates' u, less the hole's velocity as heldStill counts it, kept gamma beta c (dt' / dtau
+  // - 1) along the hole's motion: a body falling from rest 4 r_s from a hole of the default pair (0.110 c) was
+  // seen 2.0 c faster at its floor and 0.08 c at 2 r_s; and round a spinning hole the coordinates' u was handed to
+  // kerrSeen as w, which it is not, and its velocity added by Galileo's sum inside its floor (E66). "otherwise"
+  // where no well counts in a float; "frame" is set where one does.
   // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
   // taken as recommended), 13.12.2026, F47 of docs/physics_plan.md. What it leaves out: the shift a moving pair's
-  // field gives light on its way out, its metric changing under the ray as the holes move, which no observer at
-  // rest beside a body holds where neither hole's well is the whole of it; the step takes each hole's frame by the
-  // fourth power of its well's depth there, 1 / (1 - r_s / r) - 1, against the other's: the nearer hole's frame
-  // alone near it, the two frames' mean where both wells are as deep, a body's motion going smoothly from one to
-  // the other. Where it stops holding: between the holes, where the farther well is a share of the nearer's;
-  // there the two frames part by some 2 beta (T - 1), 0.06 c in the middle of the default pair for a body at rest
-  // in the coordinates, and the mean is off by up to half of it; near a hole by the other's well times beta, 0.01 c
-  // round the default pair [inferred: from the frames' boosts alone, not measured]. What nature's law would cost:
-  // the light's frequency followed along its ray through the pair's metric as the holes move, a ray solved for
-  // every particle a frame, Ray Image's solve (imageShift) with the metric's time in it, where a pair with Ray
-  // Image off is to take no more time than before
-  vec3 pairSeen (vec3 u, float time, vec3 fromFirst, vec3 fromSecond, vec4 boostFirst, vec4 boostSecond, vec2 shadows, vec2 lifts, float light,
-    vec3 otherwise) {
+  // field gives light on its way out, its metric changing under the ray as the holes move, which no observer
+  // beside a body holds where neither hole's well is the whole of it; the step takes each hole's frame by the
+  // fourth power of its well's depth there, 1 / alpha^2 - 1 (1 / (1 - r_s / r) - 1 round a hole that does not
+  // spin), against the other's: the nearer hole's frame alone near it, the two frames' mean where both wells are as
+  // deep, a body's motion and the observer's turn going smoothly from one to the other. And round a spinning moving
+  // hole the turn of its observer is read along the way the light leaves in the camera's frame, not in the hole's,
+  // where the light leaves along a way aberrated by the hole's beta. Where it stops holding: between the holes,
+  // where the farther well is a share of the nearer's; there the two frames part by some 2 beta (T - 1), 0.06 c in
+  // the middle of the default pair for a body at rest in the coordinates, and the mean is off by up to half of it;
+  // near a hole by the other's well times beta, 0.01 c round the default pair; and the turn's 1 + frame . n off by
+  // up to beta |frame|, 0.017 at 2 r_s in the equator of a hole spinning at 0.9 of the default pair, more toward its
+  // floor, where the climb leaves the light some 3e-4 of itself [inferred: from the frames' boosts and Kerr's
+  // metric alone, not measured]. What nature's law would cost: the light's frequency followed along its ray
+  // through the pair's metric as the holes move, a ray solved for every particle a frame, Ray Image's solve
+  // (imageShift) with the metric's time in it, where a pair with Ray Image off is to take no more time than before;
+  // the turn alone, the holes' boosts carried into the stroke and the way of each image's light aberrated into the
+  // nearer hole's frame there (rayShift)
+  vec3 pairSeen (vec3 u, float time, vec3 fromFirst, vec3 fromSecond, vec4 boostFirst, vec4 boostSecond, vec2 shadows, vec2 lifts,
+    vec2 spun, vec3 axisFirst, vec3 axisSecond, float light, vec3 otherwise, inout vec3 frame) {
     vec3 froms[2] = vec3[2](fromFirst, fromSecond);
     vec4 boosts[2] = vec4[2](boostFirst, boostSecond);
+    vec3 axisOf[2] = vec3[2](axisFirst, axisSecond);
     vec3 seen = vec3(0.0);
+    vec3 turned = vec3(0.0);
     float weights = 0.0;
     for (int k = 0; k < 2; k++) {
       int o = 1 - k;
-      float well = max(wellOf(length(froms[k]), shadows[k], lifts[k]), LEAST_CLIMB);
-      vec3 near = heldStill(ownSpeedOf(u, time, boosts[k], light) / light, froms[k], well, vec3(0.0));
+      float dist = length(froms[k]);
+      float schwarzschild = shadows[k] / SHADOW_RADII;
+      vec3 own = ownSpeedOf(u, time, boosts[k], light);
+      vec3 turn = vec3(0.0);
+      vec3 near;
+      float well;
+      if (spun[k] > 0.0) {
+        well = max(kerrLapse(dist / schwarzschild, dot(froms[k], axisOf[k]) / max(dist, 0.000001), spun[k]), LEAST_CLIMB);
+        vec3 w = kerrBeside(froms[k], own, ownTimeOf(u, time, boosts[k], light), axisOf[k], spun[k], schwarzschild, light);
+        near = kerrSeen(w / light, froms[k], schwarzschild, axisOf[k], spun[k], vec3(0.0), turn);
+      } else {
+        well = max(wellOf(dist, shadows[k], lifts[k]), LEAST_CLIMB);
+        near = heldStill(own / light, froms[k], well, vec3(0.0));
+      }
       near = labSpeedOf(near, sqrt(1.0 + dot(near, near)), boosts[k], 1.0);
-      near = heldStill(near, froms[o], wellOf(length(froms[o]), shadows[o], lifts[o]), boosts[o].xyz);
+      if (spun[o] > 0.0) near = kerrSeen(near, froms[o], shadows[o] / SHADOW_RADII, axisOf[o], spun[o], boosts[o].xyz, turn);
+      else near = heldStill(near, froms[o], wellOf(length(froms[o]), shadows[o], lifts[o]), boosts[o].xyz);
       float deep = 1.0 / well - 1.0;
       deep *= deep;
       deep *= deep;
       seen += near * deep;
+      turned += turn * deep;
       weights += deep;
     }
-    return weights > 0.0 ? seen / weights : otherwise;
+    if (!(weights > 0.0)) return otherwise;
+    frame = turned / weights;
+    return seen / weights;
   }
 
   // What the camera's own climb out of the holes' wells does to all it sees: it stands at rest where its clock
