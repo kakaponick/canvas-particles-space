@@ -83,7 +83,8 @@ Packages that edit one file take turns; the rest run side by side.
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | | `blast_echo_moving.ts` |
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts` |
-| F41 | In a growing space the camera sees the scene as one moving with the growth does | where the field's places are seen as their light left (no package yet) | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
+| F41 | In a growing space the camera sees the scene as one moving with the growth does | F43 | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
+| F43 | Every image of a field particle is drawn where the particle stood when its light left | the scope, brought 13.12.2026 | `step_stroke.ts`, `ray_image.ts`, `behind_glsl.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |
@@ -116,7 +117,6 @@ These leave nature or spend frame time and are no package: whoever wants one wri
   holds; the yes over the test in `jetHolds` (`step_jet.ts`) stands.
 - **The gas has no height, no heat of its own and no map round the second hole.** Each is one more census
   pass and one more law.
-- **The field's light arrives at once.** A delay needs the records of earlier frames (F4 takes what is free).
 - **Matter on the sheet takes a change of the flight's push in its plane alone.** The sheet is a diagram of
   the equator, with no third coordinate for an orbit the push tilts out of it (the standing word, 09.12.2026;
   `docs/scene/flight.md`).

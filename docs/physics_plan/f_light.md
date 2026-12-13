@@ -13,8 +13,8 @@ Sources: light 2.9.
   light that takes its time (`docs/scene/flight.md`, "A change of the flight pushes everything at once", its
   three facts).
 - **Target.** The flows have no state: `placeAt` gives a particle's place at any time. The traced disc draws
-  its map of the equator at the time each crossing's light left, one map a crossing. For the field a delay
-  needs the records of earlier frames, which is memory and a pass: not taken here.
+  its map of the equator at the time each crossing's light left, one map a crossing. The field's is F43's,
+  worked out from each particle's motion.
 - **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
   GM / c³ within 10%, in the scene's own light (`world.light`).
 
@@ -241,8 +241,8 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   camera inward.
 - **What it asks.** A place of the field farther from the hole than the camera, or past that cone, is on no
   ray of the camera: the scene's places past the growth's horizon are no static places, and where one is seen asks
-  where it stood when its light left, which neither the static camera nor this package knows (F4 leaves the
-  field's light at once). Taking those places on the comoving camera's straight sight (space carried with the
+  where it stood when its light left, which neither the static camera nor this package knows (F43 brings
+  it). Taking those places on the comoving camera's straight sight (space carried with the
   growth seen unbent) and the rest on Kottler's rays tears the picture where the two meet: at the turnaround
   radius square to the sight, 453.9 px against 216.5 at Expansion 1.2 (12.4 r_s), 350.8 against 98.3 at 3.
 - **Law.** A camera moving with the growth D from the hole (McVittie's comoving observer, dR / dtau = H R) sees
@@ -257,10 +257,56 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   lens takes each pixel's ray by `comovingRay` and its sky by `comovingSweep`, their card's text held by mirror
   rows; every image of a place drawn where its ray from where it stood reaches the camera. Expansion 0 costs
   nothing.
-- **Waits for.** A law of where the field's places are seen as their light left (no package yet: the decision
-  brought by F41's first part, 13.12.2026).
+- **Waits for.** F43: where the field's places are seen as their light left.
 - **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
   camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
   camera's ray from it arrives, within half a pixel, and a place carried with the growth past the growth's
   horizon where its light, sent from where it stood, arrives; at Expansion 128 and Size 102 the growth under
   Nariai's, with `GROWN_MOST` holding only precision, written so over it.
+
+### F43. Every image of a field particle is drawn where the particle stood when its light left
+
+Sources: F41's "What it asks" (13.12.2026); the decision of 13.12.2026 by the agent the operator talks to, on the
+standing word of 09.12.2026 (F41's option (a)): each image at the crossing of the particle's world line with the
+camera's past light cone, worked out from its motion, with no records of earlier frames; F4 (`placeAt`); the web
+seen as it stood when its light left (69cc482f, `fillWebStars`); `seenStroke` and `stroke` (`step_stroke.ts`),
+`imageShift` (`behind_glsl.ts`) and `rayImageTable` (`ray_image.ts`); `comovingRay`, `comovingSeen` (`lens_trace.ts`).
+
+- **Size** (13.12.2026, the default frame: 1920 x 1080, F 960 px, Size 8%, the camera 28.9 r_s off, a 60 Hz frame
+  0.65 r_s / c). A delay every body shares only moves the scene's clock, so it is counted from the light that
+  leaves the hole's depth now; the numbers are pixels between the image drawn now and the one at the place where
+  the light that arrives now left. The flight at Base Speed 0.044 c (its past straight, exact): at the frame's
+  side 26 px at half the hole's depth, 127 px at a quarter, 18 px at its depth, 38 px at twice it, 4 px at the far
+  end; at Base Speed 0.3, 126 to 252 px; from Base Speed 1 up, hundreds to thousands. A fall from rest far away,
+  at 3, 6 and 12 r_s, 45, 90 and 135 degrees round from the camera (its path and its light's time along its ray
+  followed finely): 4.5 to 62 px. A circle in the plane of the sight: up to 90, 83, 100 and 321 px at 3, 6, 10 and
+  20 r_s. In a growing space the frame's static camera receives flat light from a place carried with the growth
+  only inside the growth's own horizon: 40 to 205 px at the hole's depth at Expansion 1.2, 14 to 80 at 3, 36 to 158
+  at 10; past that horizon none reaches it (F41). For the comoving camera de Sitter's space alone moves no image
+  (a comoving camera sees a carried place along the line it stands on, only nearer); the hole's share there is
+  unmeasured.
+- **What the past and the light's time each leave** (the same cases). Shapiro's delay along the straight line
+  stands in for the light's time along its ray: on the circle it leaves the image 38, 19, 19 and 7.6 px off at 3,
+  6, 10 and 20 r_s (the ray of a place behind the hole goes round it); 0.5 to 11 px on the fall. A past straight
+  from the speed now: 38, 5.1, 1.8 and 1.4 px on the circle beside the true light; held to second order (the pull
+  now) no better at 3 r_s; to third order (the pull's rate along the motion too) 4.4, 0.14, 0.02 and 0.02 px.
+- **Now.** Every image of a field particle is drawn where the particle stands this frame (`seenStroke`), its light
+  arriving at once; only the Horizon Grid and the light on the sheet count a delay (F4).
+- **Law.** The light the camera sees now left a body at the crossing of its world line with the camera's past
+  light cone: t_e = t - T(x(t_e)), T the light's time along each image's own ray, Schwarzschild's coordinate time
+  along the null geodesic (Kottler's to the comoving camera in a growing space), and x(t_e) where the body's own
+  geodesic put it then.
+- **Target.** In the stroke each end of each image at its own retarded place, solved by a few rounds of t_e: the
+  light's time along each image's ray from a table beside Ray Image's (the ray's time over the weak field's, for a
+  far camera, read by the point's b and its angle, the camera's own leg in closed form), so Ray Image 0 reads it
+  too; the past to third order from the step's state where the frame ends (its speed, the pull and the pull's
+  rate along its motion), and within some 4 r_s of a hole, where the third order leaves 4.4 px, the geodesic
+  stepped back in pieces; a place carried with the growth along McVittie's flow, exactly, for the comoving
+  camera, which F41's remainder takes into the frame. Its cost measured at the defaults, where it is on.
+- **Waits for.** The scope, brought on 13.12.2026: the stand-in the brief let the package weigh (a straight or
+  held past, Shapiro's straight line) leaves 7.6 to 38 px near the hole, and nature's law above is more than the
+  brief's three hours. Nothing is built yet.
+- **Done when.** Laws in `scripts/laws/`: a particle moving at Base Speed and one falling toward the hole drawn
+  where its retarded place's light arrives, within half a pixel; a place carried with the growth past the
+  growth's horizon at Expansion 3 likewise, against light followed finely; a law written in two places with its
+  mirror row; the step's cost at the defaults (`lab.mjs hlsl`, one bench, `docs/step_cost.md`).
