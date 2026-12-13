@@ -125,7 +125,7 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Law.** A body's state is its place and momentum; its velocity by its own clock leaves its dt / dtau unsaid where
   -g_00 is below 0, and a path carries its root on.
 - **Target.** What the record keeps of a body where both holes pull names its root: w in place of u where a frame
-  ends whirled, or the root's word beside u. The record is full at 30 floats, and every reader of its speed (the
+  ends whirled, or the root's word beside u. The record holds 34 floats (F43's four of 13.12.2026, when each image's light left), and every reader of its speed (the
   stroke, the light, `measure()`) takes u: a float more, or a sign that carries the word, is weighed by the step's
   bandwidth at 200 000 (`docs/step_cost.md`). The stars carry their dt / dtau (`pairMotionTimed`).
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the

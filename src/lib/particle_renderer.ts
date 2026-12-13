@@ -62,6 +62,7 @@ import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
+import { LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable } from './light_time'
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
 import {
@@ -1636,6 +1637,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const rayTexture = createLinearTexture(TEXTURE_UNITS.rayImage)
   let raySent = false
   rayImageTable()
+  // How long each image's light takes along its own ray (light_time.ts), read by the step for where each image
+  // stands (step_retarded.ts): 32-bit floats, two a point, read between the table's points. Its sums, some 85 ms
+  // once a page, are done before the first frame as Ray Image's are, and it is sent the first time the step
+  // reads it, while a hole stands in front of the camera
+  createLinearTexture(TEXTURE_UNITS.lightTime)
+  let lightTimeSent = false
+  lightTimeTable()
   // How far a neutron star's field leans from the normal at its surface (star_surface.ts): a texel a cell of
   // the cosine from its magnetic pole, the lean at its start and the step to its end, read at its middle with
   // no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float. Sent when the
@@ -2540,6 +2548,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
+  // The light time's table, sent the first time a step reads it: a hole stands in front of the camera
+  function sendLightTime (wanted: boolean) {
+    if (lightTimeSent || !wanted) return
+    lightTimeSent = true
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lightTime)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, 0, gl.RG, gl.FLOAT, lightTimeTable())
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
   // A neutron star's table of its field's lean at its surface, sent when it changed: its twist or its depth
   // moved, or its magnetosphere's table came
   function sendNeutronLean (lean: StarLean) {
@@ -3369,6 +3386,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sendShadows(frame.composite)
     sendMergerTable(frame.composite)
     sendRayImage(frame.step.rayImage > 0)
+    sendLightTime(frame.step.frontAway > 0)
     field.settle(frame)
   }
 
@@ -3397,6 +3415,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       sendShadows(frame.composite)
       sendMergerTable(frame.composite)
       sendRayImage(frame.step.rayImage > 0)
+      sendLightTime(frame.step.frontAway > 0)
       field.step(frame)
       field.lightRing(frame)
       ringLit = field.ringKept && frame.step.ringEnergy !== null

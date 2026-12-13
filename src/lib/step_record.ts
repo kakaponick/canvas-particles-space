@@ -11,16 +11,17 @@
 // the doublings of its frequency times Doppler Tint), the light it leaves in the ring (where round the
 // hole, how much), how much of the frame its pieces ran out before (rushed), its second image's stroke,
 // its ends, its light, which lies in front of the holes (docs/scene/front.md, "The image"), and its colour
-// (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint), and the heat
-// a disc's gas is seen at, kelvin (0: none). The speed share of a particle born in orbit is 0 (it does not
+// (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint), the heat
+// a disc's gas is seen at, kelvin (0: none), and when the light of each image the camera saw at the step's end
+// left it (lightLeft, step_retarded.ts). The speed share of a particle born in orbit is 0 (it does not
 // fly), and of one torn from a star below 0; while a past run in passes carries the flight's matter its share
 // rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT in step_birth.ts), which the past's last
 // step takes away
-export const FIELD_FLOATS = 30
+export const FIELD_FLOATS = 34
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
 // Where in the record the colour's four bytes, the stroke, its style, the ring's light, the second image's
-// stroke, its light and colour, and the heat seen lie, in bytes
+// stroke, its light and colour, the heat seen and when each image's light left lie, in bytes
 export const FIELD_COLOR_OFFSET = 40
 export const FIELD_SEGMENT_OFFSET = 44
 export const FIELD_STYLE_OFFSET = 60
@@ -28,8 +29,9 @@ export const FIELD_DEPOSIT_OFFSET = 76
 export const FIELD_SECOND_OFFSET = 92
 export const FIELD_SECOND_LIGHT_OFFSET = 108
 export const FIELD_HEAT_OFFSET = 116
+export const FIELD_LIGHT_LEFT_OFFSET = 120
 // What the feedback writes, in the record's order
-export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight', 'v_heat']
+export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight', 'v_heat', 'v_lightLeft']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card
 // passes on bit for bit
 export const COLOR_KEPT = 0x40000000
@@ -96,6 +98,7 @@ export const KINDS_GLSL = `  // The speed share that marks a particle living on 
 export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the particle's own share of the flight speed
   in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha (-1 - alpha: that speed in a hole's own frame, a still hole's static one in a growing space or round a pair a moving hole's (E67), alphaOf)
   in vec3 a_look;    // pulse phase, the shape's claim on it (CLAIMED plus its rank, 0 the field's), its colour's bytes
+  in vec4 a_lightLeft;   // when the light of each image the camera saw at the last step's end left it, as that step solved it (lightLeft)
   out vec4 v_place;
   out vec4 v_drift;
   out vec3 v_look;
@@ -106,6 +109,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec4 v_secondStroke;    // its second image's stroke, the ray the other way round a hole (Ray Image): where it starts and ends, CSS pixels
   out vec2 v_secondLight;   // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing), and its colour: shifted along its own ray, the heat it is seen at for a disc's gas (kelvin), else its shift times Doppler Tint, as v_style's
   out float v_heat;     // the heat its light is seen at, kelvin, when it is a disc's gas (both strokes' colour); 0 when it has none
+  out vec4 v_lightLeft;   // when the light of each image the camera sees at this step's end left it (lightLeft)
 
 ${KINDS_GLSL}
   // The particle as the step works on it: main reads its record in, its loop moves it, stroke writes what it
@@ -120,6 +124,11 @@ ${KINDS_GLSL}
   vec4 secondStroke;
   vec2 secondLight;
   float heat;
+  // When the light of each image the camera sees at the step's end left the particle, as retardedDelay solves it
+  // (step_retarded.ts): the primary image's delay, 60 Hz frames before the step's end, and its ray's b, then the
+  // second image's; read in as the last step left them, the seed of this one's solve, and written out as this
+  // one leaves them. A b of 0 seeds nothing: a newborn's, one made anew, one no image of which was solved
+  vec4 lightLeft;
 
   // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
   // draws its stroke (stroke)
@@ -165,10 +174,21 @@ ${KINDS_GLSL}
     // A disc's gas has a heat (hot, heated): its heat, in doublings of Disc Temperature, before the shift
     bool hot;
     float heat;
+    // The world line it came along (lineOf, step_retarded.ts), whose places each image is drawn at where its
+    // light left: whether it has one, its place where the frame ends (the camera's measure, which seenStroke
+    // writes), its speed there, the pull there and the pull's rate along its motion, in the scene's frame as the
+    // loop writes them and the camera's measure once seenStroke has seen it, and the frame's length in 60 Hz
+    // frames
+    bool retarded;
+    vec3 lineAt;
+    vec3 lineSpeed;
+    vec3 linePull;
+    vec3 lineRate;
+    float lineSpan;
   };
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
   }
 `

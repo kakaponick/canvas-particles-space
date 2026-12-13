@@ -20,7 +20,7 @@ import { SWIRL_NODES, layStream, laySwirl, placeSwirl, prepareStream, prepareSwi
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
   FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
   fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
   ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
@@ -43,10 +43,12 @@ export function copyTarget (gl: WebGL2RenderingContext, held: CopyTarget | null,
   if (held && held.width === width && held.height === height && held.format === format) return held
   dropTarget(gl, held)
   const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.copy)
+  // made on the light time's unit, whose table is bound there again after (TEXTURE_UNITS)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lightTime)
+  const kept = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null
   gl.bindTexture(gl.TEXTURE_2D, texture)
   gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height)
-  gl.bindTexture(gl.TEXTURE_2D, null)
+  gl.bindTexture(gl.TEXTURE_2D, kept)
   gl.activeTexture(gl.TEXTURE0)
   const framebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
@@ -261,7 +263,8 @@ const COVER_VERTEX = `#version 300 es
 const STEP_ATTRIBUTES = {
   a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
   a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
-  a_look: ATTRIBUTE_LOCATIONS.fieldLook
+  a_look: ATTRIBUTE_LOCATIONS.fieldLook,
+  a_lightLeft: ATTRIBUTE_LOCATIONS.fieldLightLeft
 }
 
 // The field's programs, handed to the driver (startProgram) so they compile beside the renderer's own. The
@@ -322,6 +325,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.useProgram(program)
     gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
+    gl.uniform1i(uniform('u_lightTime'), TEXTURE_UNITS.lightTime)
     gl.uniform1i(uniform('u_shapePoints'), TEXTURE_UNITS.shapePlaces)
     gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
     gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
@@ -673,6 +677,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldPlace, 4, 0)
       readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldDrift, 4, 16)
       readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldLook, 3, 32)
+      readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldLightLeft, 4, FIELD_LIGHT_LEFT_OFFSET)
       depositArrays[side] = gl.createVertexArray()
       gl.bindVertexArray(depositArrays[side])
       readFrom(grown[side], ATTRIBUTE_LOCATIONS.fieldDeposit, 3, FIELD_DEPOSIT_OFFSET)

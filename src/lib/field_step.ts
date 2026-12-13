@@ -56,6 +56,8 @@
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture
+//   step_retarded.ts lineOf, the world line a body came along, and retardedEnds: each image's ends where the
+//                    body stood when their light left it (the light's time of light_time.ts, joined after BEHIND_GLSL)
 //   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light
 // The show
@@ -86,8 +88,10 @@ import { GAS_STEP_GLSL } from './step_gas'
 import { JET_GLSL } from './step_jet'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
+import { LIGHT_TIME_GLSL } from './light_time'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
+import { RETARDED_GLSL } from './step_retarded'
 import { SHAPE_GLSL } from './step_shape'
 import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
@@ -104,8 +108,8 @@ export {
 export { JET_FLOATS, fillJet } from './step_jet'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET, FIELD_SEGMENT_OFFSET,
-  FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
+  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS
 } from './step_record'
 export { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
 export { SHAPE_FLOATS, fillShape } from './step_shape'
@@ -142,7 +146,8 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
 `
 
 // "ride" is RIDE_GLSL of sheet_glsl.ts, the sheet for what the card places, and "behind" BEHIND_GLSL of
-// behind_glsl.ts, the share of a stroke behind the holes that is seen through the lens. The parts follow in the order of
+// behind_glsl.ts, the share of a stroke behind the holes that is seen through the lens, after which the light time's
+// text (light_time.ts) reads its angleOf. The parts follow in the order of
 // what each reads of those before it: the record and the numbers first, the field's loop last. With `steps` it
 // is the step of the newborn's past (PAST_STEPS_GLSL), the frame's own text round a loop
 export const fieldStepVertexShaderSource = (ride: string, behind: string, steps = false) => `#version 300 es
@@ -153,13 +158,14 @@ ${RECORD_GLSL}
 ${STEP_NUMBERS_GLSL}
   uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
-${ride}${behind}
+${ride}${behind}${LIGHT_TIME_GLSL}
   const float TWO_PI = 6.2831853;
 
 ${LAWS_GLSL}
 ${DRAWN_GLSL}
 ${CHANCE_GLSL}
 ${LIGHT_GLSL}
+${RETARDED_GLSL}
 ${STROKE_GLSL}
 ${GAS_STEP_GLSL}
 ${SHAPE_SPOT_GLSL}
@@ -173,6 +179,7 @@ ${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
     place = a_place;
     drift = a_drift;
     look = a_look;
+    lightLeft = a_lightLeft;
 ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);
@@ -217,6 +224,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
+      lightLeft = vec4(0.0);
     } else {
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
@@ -258,7 +266,11 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
-      if (did.reborn > 0) rebirth(onSheet, did);
+      // What is made anew leaves no time its light left it to seed the next step's
+      if (did.reborn > 0) {
+        lightLeft = vec4(0.0);
+        rebirth(onSheet, did);
+      }
       else if (did.drawn) stroke(did);
     }
 ${steps ? '    }\n' : ''}
@@ -272,6 +284,7 @@ ${steps ? '    }\n' : ''}
     v_secondStroke = secondStroke;
     v_secondLight = secondLight;
     v_heat = heat;
+    v_lightLeft = lightLeft;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
 `

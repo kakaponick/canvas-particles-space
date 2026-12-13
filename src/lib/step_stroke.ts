@@ -70,6 +70,23 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
     vec3 atPivot = vec3(at.xy, at.z - pivot);
     seenTo = vec3(dot(u_pose[0].xyz, atPivot), dot(u_pose[1].xyz, atPivot), dot(u_pose[2].xyz, atPivot)) + offset;
+    // With a world line (lineOf) its primary image's ends stand where it stood when their light left
+    // (step_retarded.ts): the end where the light this camera sees left it, the start where the light the camera
+    // of the frame before saw did, solved from when the last step found it left (lightLeft). Without one no
+    // image's time is kept
+    if (did.retarded) {
+      seeLine(seenTo, did);
+      vec3 to;
+      vec3 back;
+      vec2 kept = lightLeft.xy;
+      retardedEnds(did, imagingHole(did.lineAt, vec3(s_vanishX, s_vanishY, s_focal)), false, kept, to, back);
+      lightLeft.xy = kept;
+      // What stood behind the camera when the light this camera sees left it is out of its view, as a body
+      // that has flown past it: the near plane below cuts the stroke there and its share of the light
+      seenTo = to * (pivot / s_focal);
+      seenFrom = back * (pivot / s_focal);
+    }
+    else lightLeft = vec4(0.0);
     // The move nearer than the near plane is cut away, and with it its share of the particle's light
     float kept = 1.0;
     if (seenFrom.z < NEAR || seenTo.z < NEAR) {
@@ -238,7 +255,24 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // The hole whose second image the particle has
       int which = imagedBy(end, away.y, mainHole, secondHole, eye);
       vec4 hole = which == 0 ? mainHole : secondHole;
-      vec2 across = end - hole.xy;
+      // The second image's ends stand where the particle stood when the light of that image left it, which went
+      // the other way round the hole (retardedEnds); behind the near plane it is not drawn
+      vec2 secondStart = start;
+      vec2 secondEnd = end;
+      vec2 secondAway = away;
+      if (did.retarded && near.y > 0.0) {
+        vec3 to;
+        vec3 back;
+        vec2 kept = lightLeft.zw;
+        retardedEnds(did, hole, true, kept, to, back);
+        lightLeft.zw = kept;
+        if (!(min(to.z, back.z) * (s_holeDepth / s_focal) >= NEAR)) near.y = 0.0;
+        secondStart = back.xy * (s_focal / back.z) + eye.xy;
+        secondEnd = to.xy * (s_focal / to.z) + eye.xy;
+        secondAway = vec2(back.z, to.z);
+      }
+      else lightLeft.zw = vec2(0.0);
+      vec2 across = secondEnd - hole.xy;
       // Every move of an end the images take, in one loop, so the card's compiler writes imageShift out once
       // (docs/step_cost.md, "Kerr's law written out once"): the primary image of each end by each hole, then,
       // while the end is the image's, that hole's second image of the end and of the start. The start is
@@ -265,11 +299,14 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         bool primary = k < pairs;
         int by = primary ? k / 2 : which;
         bool fromStart = primary ? k != 2 * by : k != pairs;
-        // The end's own b seeds the start's
-        if (!fromStart) seed = 0.0;
+        // The end's own b seeds the start's; the end's is seeded by the b its light's time was solved by
+        // (lightLeft), the same image of the same place, while the near plane cut nothing of the stroke
+        if (!fromStart) seed = by == which && did.kept >= 1.0 ? (primary ? lightLeft.y : lightLeft.w) : 0.0;
         float stretch;
         vec3 leaving;
-        vec2 move = imageShift(fromStart ? start : end, fromStart ? away.x : away.y, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch, leaving);
+        vec2 at = primary ? (fromStart ? start : end) : (fromStart ? secondStart : secondEnd);
+        float depth = primary ? (fromStart ? away.x : away.y) : (fromStart ? secondAway.x : secondAway.y);
+        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch, leaving);
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;
@@ -302,16 +339,16 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       float least = 0.25 * max(lineWidth, 1.0);
       float gain = 1.0;
       if (near.y > 0.0) {
-        vec2 seenFrom = start + secondFrom - hole.xy;
-        vec2 seenTo = end + secondTo - hole.xy;
+        vec2 seenFrom = secondStart + secondFrom - hole.xy;
+        vec2 seenTo = secondEnd + secondTo - hole.xy;
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
-          secondStroke = vec4(start + secondFrom, end + secondTo);
+          secondStroke = vec4(secondStart + secondFrom, secondEnd + secondTo);
           float secondTone = seenShift + secondShift;
           secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_beam),
             did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_shiftTint);
         }
-        gain = mix(1.0, imageGain(across, primaryTo, primaryStretch, least), near.y);
+        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
       if (imaged && rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;

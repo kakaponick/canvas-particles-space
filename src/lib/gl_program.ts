@@ -2,7 +2,9 @@
 // driver, asked about and thrown away. No shader's text stands here, so a law's module may build its
 // program from it (photon_program.ts, marks_program.ts).
 
-// Attribute locations shared by every program; location 0 is always the full-screen quad
+// Attribute locations shared by every program; location 0 is always the full-screen quad. All 16 a context is
+// sure of hold one, so the step's when each image's light left a particle (fieldLightLeft) shares the ring
+// deposit's: no program reads both, and each reads the field's records through a vertex array of its own
 export const ATTRIBUTE_LOCATIONS = {
   position: 0,
   segment: 1,
@@ -16,6 +18,7 @@ export const ATTRIBUTE_LOCATIONS = {
   fieldDrift: 9,
   fieldLook: 10,
   fieldDeposit: 11,
+  fieldLightLeft: 11,
   secondLight: 12,
   heat: 13,
   orbitFrame: 15

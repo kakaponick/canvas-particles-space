@@ -18,9 +18,13 @@
 //   store does not hold is carried and changes nothing, so read `scene.frame.step` back once for a knob a
 //   probe turns.
 
-// `calls`, when given, gets each call the scene makes as [its name, its arguments]
-function standIn (width, height, calls = null) {
+// `calls`, when given, gets each call the scene makes as [its name, its arguments]. `units`, when given, is
+// kept as the card keeps its texture units: `bound` the 2D texture each unit holds (a Map by the unit's number),
+// which a question for TEXTURE_BINDING_2D answers for the active one, and `made` the unit active at each
+// texStorage2D and texImage2D, in order
+function standIn (width, height, calls = null, units = null) {
   const constants = new Map()
+  let active = 0
   const gl = new Proxy({}, {
     get (_, key) {
       if (typeof key !== 'string') return undefined
@@ -33,7 +37,15 @@ function standIn (width, height, calls = null) {
         return constants.get(key)
       }
       // The questions the renderer asks before it draws: a limit, an error, a status, a log
-      if (key === 'getParameter') return () => 16384
+      if (key === 'getParameter') return what => units && what === gl.TEXTURE_BINDING_2D ? units.bound.get(active) ?? null : 16384
+      if (units && (key === 'activeTexture' || key === 'bindTexture' || key === 'texStorage2D' || key === 'texImage2D')) {
+        return (...args) => {
+          if (key === 'activeTexture') active = args[0] - gl.TEXTURE0
+          else if (key === 'bindTexture') { if (args[0] === gl.TEXTURE_2D) units.bound.set(active, args[1]) }
+          else units.made.push(active)
+          if (calls) calls.push([key, args])
+        }
+      }
       if (key === 'getError') return () => 0
       if (key === 'isContextLost') return () => false
       if (key === 'checkFramebufferStatus') return () => gl.FRAMEBUFFER_COMPLETE
@@ -57,10 +69,11 @@ function standIn (width, height, calls = null) {
  * `m` is the laws' bundle, which holds the scene and the page's store; `calls`, when given, gets every
  * call it makes on the context from then on that is not a question or a making. It is handed the merger's
  * phases, as a film's render hands them to a film with a second hole (merger_load.ts), unless `phases` is false.
+ * `units` ({ bound: new Map(), made: [] }), when given, keeps the context's texture units from its making on (standIn).
  */
-export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null, phases = true } = {}) {
+export function sceneOf (m, settings, { width = 1920, height = 1080, calls = null, phases = true, units = null } = {}) {
   const input = { settings: { ...m.particle_store.useParticleStore.getState(), ...settings }, reducedMotion: false, tilt: { x: 0, y: 0 } }
-  const scene = m.scene.createScene(standIn(width, height, calls), 1, input)
+  const scene = m.scene.createScene(standIn(width, height, calls, units), 1, input)
   scene.resize(width, height, 1, true)
   scene.ready(true)
   if (phases) scene.setMergerPhases(m.merger_attach)

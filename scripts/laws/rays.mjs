@@ -8,7 +8,7 @@ import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 
 const DEGREE = Math.PI / 180
 
-export default function rays ({ law }, m) {
+export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
   const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, growthHorizon } = m.lens_trace
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
@@ -670,11 +670,12 @@ export default function rays ({ law }, m) {
   const { LIGHT_TIME_GLSL, LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime } = m.light_time
   const timeTables = { ...imageTable, u_lightTime: glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }) }
   const timeRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL, 'imageTime', ['imageImpact']).text, { ...CARD, uniforms: timeTables })
-  law('Each image\'s light takes its time along its own bent ray: from where a field particle stands to the default camera (Size 8%, 28.9 r_s off) the time the card reads off the light time\'s table, by its b off Ray Image\'s, stands so near the time of the ray followed directly that the image is drawn under half a pixel from where that time puts it, at both images, for a particle at Base Speed 0.044 c anywhere on the frame, one falling from rest far away and one on a circle, from 2 r_s to the field\'s far end', t => {
-    const D = 1 / cameraAt(0.08 * 1080 / CRITICAL_IMPACT, 960)
-    const focal = 960
-    // The sweep past the camera summed finely (cameraLeg), and a ray's b through a point, halved to where b =
-    // rayImpact(r, sweep + leg(b)): the image's place on the picture, focal tan of the camera's angle to it
+  // The default camera, Size 8% of a 1080 px frame's height at the focal length of 960 px, in r_s from the hole
+  const DEFAULT_CAMERA = 1 / cameraAt(0.08 * 1080 / CRITICAL_IMPACT, 960)
+  // What a camera D from the hole sees by the rays followed finely: the sweep past the camera summed finely
+  // (cameraLeg), and a ray's b through a point, halved to where b = rayImpact(r, sweep + leg(b)): the image's
+  // place on the picture, focal tan of the camera's angle to it, px from the hole's centre
+  const imagesFrom = (D, focal) => {
     const GAUSS = [[0.0694318442, 0.1739274226], [0.3300094782, 0.3260725774], [0.6699905218, 0.3260725774], [0.9305681558, 0.1739274226]]
     const legOf = b => {
       // u = sin(t) / (b sqrt(1 - 1 / D)), which reaches every ray through the camera (cameraLeg)
@@ -702,6 +703,12 @@ export default function rays ({ law }, m) {
       const sine = 0.5 * (low + high) * scale
       return focal * sine / Math.sqrt(1 - sine * sine)
     }
+    return { legOf, placeOf }
+  }
+  law('Each image\'s light takes its time along its own bent ray: from where a field particle stands to the default camera (Size 8%, 28.9 r_s off) the time the card reads off the light time\'s table, by its b off Ray Image\'s, stands so near the time of the ray followed directly that the image is drawn under half a pixel from where that time puts it, at both images, for a particle at Base Speed 0.044 c anywhere on the frame, one falling from rest far away and one on a circle, from 2 r_s to the field\'s far end', t => {
+    const D = DEFAULT_CAMERA
+    const focal = 960
+    const { legOf, placeOf } = imagesFrom(D, focal)
     // A particle at (x, w): x off the sight through the hole's centre, w along it toward the camera from the
     // hole's plane, moving at (vx, vw) r_s a r_s / c
     const flight = 0.044 / Math.hypot(1, 0.044)
@@ -749,6 +756,264 @@ export default function rays ({ law }, m) {
       }
     }
   })
+
+  // Where each image of a field particle is drawn (step_retarded.ts): the place on its world line where the light
+  // of that image the camera sees now left it, solved by rounds of t_e = t - T(x(t_e)) on the line the step
+  // writes from the frame's two places (worldLine: the chord, Schwarzschild's pull and its rate, the past to third
+  // order), T the light time's table along the image's own ray (lightDelay), as a card rounds it; against the body's
+  // path followed exactly and the light followed directly (lightTimeTo), the image of each place where the rays
+  // followed finely show it. The delay all share is the camera's distance, here and on the card alike
+  const retardedText = cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL + m.step_retarded.RETARDED_GLSL, 'retardedDelay', ['worldLine', 'linePlace', 'lineReach', 'delaySlope']).text
+  const retardedRun = readGlsl(retardedText, { ...CARD, uniforms: timeTables })
+  // A frame's step of one image as the card takes it, from the default camera: the world line through the frame's
+  // two places, (x, z) where it ends and (wx, wz) a span before, the camera at the origin looking down z at the
+  // hole D off; "kept" the delay and b the frame before left ([0, 0]: none, a newborn's). Comes back with the
+  // delay of the end and the stroke's frames along the line, the two ends' x and z, and what it keeps
+  const retardedFrame = ({ x, z, wx, wz }, span, D, focal, other, kept) => {
+    const [s, slope, ex, ez, sx, sz, kx, kb] = retardedRun({ x, z, wx, wz, span, D, hz: focal * CRITICAL_IMPACT / D, focal, other: other ? 1 : 0, kx: kept[0], kb: kept[1] },
+      'vec3 speed; vec3 pull; vec3 rate; vec3 at = vec3(x, 0.0, z); worldLine(vec3(wx, 0.0, wz), at, span, vec3(0.0), vec3(0.0, 0.0, D), vec3(0.0), vec2(1.0, 0.0), vec2(1.0e9), 1.0, speed, pull, rate); ' +
+      'vec2 kept = vec2(kx, kb); vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept); ' +
+      'vec3 end = linePlace(at, speed, pull, rate, delay.x); vec3 start = linePlace(at, speed, pull, rate, delay.y);',
+      ['delay.x', '(delay.y - delay.x) / span', 'end.x', 'end.z', 'start.x', 'start.z', 'kept.x', 'kept.y'])
+    return { s, slope, ex, ez, sx, sz, kept: [kx, kb] }
+  }
+  const retardedHolds = (t, speeds, bodies) => {
+    const D = DEFAULT_CAMERA
+    const focal = 960
+    const { placeOf } = imagesFrom(D, focal)
+    // A 60 Hz frame, r_s / c: the scene's light crosses the default hole's shadow, 0.08 of the height, in 1.2 s
+    // (the scene's light speed, s_light)
+    const span = (1 / 60) * (CRITICAL_IMPACT * 1.2) / 0.08 / 1
+    t.within('a frame, r_s / c, as F43\'s size takes it', span, 0.65, 0.01)
+    // Each case: its place (x, w) t frames-of-r_s / c after now (t below 0: before), x off the sight through the
+    // hole's centre, w along it toward the camera from the hole's plane
+    // The geodesic through (x, w) at the speed (vx, vw) of the far time, in its plane through the hole: from
+    // its energy and angular momentum per mass, stepped in its own time (r'' = -1 / (2 r^2) + L^2 / r^3 - 3 L^2
+    // / (2 r^4), phi' = L / r^2, t' = E / (1 - 1 / r)) to the far time asked, between two steps' ends
+    const geodesic = (x, w, vx, vw) => {
+      const r0 = Math.hypot(x, w)
+      const radial = (x * vx + w * vw) / r0
+      const turn = (w * vx - x * vw) / (r0 * r0)
+      const f0 = 1 - 1 / r0
+      const gamma = 1 / Math.sqrt(f0 - radial * radial / f0 - r0 * r0 * turn * turn)
+      const energy = f0 * gamma
+      const momentum = r0 * r0 * turn * gamma
+      const rate = ([r, pr]) => [pr, -0.5 / (r * r) + momentum * momentum / r ** 3 - 1.5 * momentum * momentum / r ** 4, momentum / (r * r), energy / (1 - 1 / r)]
+      return s => {
+        let state = [r0, radial * gamma, Math.atan2(x, w), 0]
+        const back = s < 0 ? -1 : 1
+        for (let i = 0; i < 1e6 && back * state[3] < back * s; i++) {
+          const h = back * 0.02 * Math.min(1, state[0] / 10) * Math.sqrt(state[0])
+          const k1 = rate(state)
+          const k2 = rate(state.map((v, j) => v + 0.5 * h * k1[j]))
+          const k3 = rate(state.map((v, j) => v + 0.5 * h * k2[j]))
+          const k4 = rate(state.map((v, j) => v + h * k3[j]))
+          const next = state.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]))
+          if (back * next[3] >= back * s) {
+            const share = (s - state[3]) / (next[3] - state[3])
+            state = state.map((v, j) => v + share * (next[j] - v))
+            break
+          }
+          state = next
+        }
+        return [state[0] * Math.sin(state[2]), state[0] * Math.cos(state[2])]
+      }
+    }
+    const cases = []
+    for (const speed of speeds) {
+      const v = speed / Math.hypot(1, speed)
+      for (const depth of [0.25, 0.5, 1, 2, 5000 / 1500]) {
+        for (const tan of [0.1, 0.5, 1]) {
+          const away = depth * D
+          // Within 4 r_s of the hole the past to third order stops holding (F43's remainder)
+          if (Math.hypot(away * tan, D - away) < 4) continue
+          cases.push({ what: `a particle at Base Speed ${speed} c, ${depth.toFixed(2)} of the hole's depth from the camera, ${tan} of its depth off the sight`, at: geodesic(away * tan, D - away, 0, v) })
+        }
+      }
+    }
+    // A fall from rest far away, dr / dt = -(1 - 1 / r) sqrt(1 / r), stepped finely
+    const fallAt = (r0, s) => {
+      const rate = r => -(1 - 1 / r) * Math.sqrt(1 / r)
+      const n = Math.max(1, Math.ceil(Math.abs(s) / 1e-3))
+      const h = s / n
+      let r = r0
+      for (let i = 0; i < n; i++) {
+        const k1 = rate(r)
+        const k2 = rate(r + 0.5 * h * k1)
+        const k3 = rate(r + 0.5 * h * k2)
+        const k4 = rate(r + h * k3)
+        r += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+      }
+      return r
+    }
+    for (const r of bodies ? [5, 6, 12] : []) {
+      for (const degrees of [45, 90, 135]) {
+        const psi = degrees * DEGREE
+        cases.push({ what: `a particle falling from rest far away, ${r} r_s from the hole, ${degrees} degrees round it`, at: s => { const now = fallAt(r, s); return [now * Math.sin(psi), now * Math.cos(psi)] } })
+      }
+    }
+    for (const r of bodies ? [6, 10, 20] : []) {
+      for (const degrees of [45, 90, 135]) {
+        const psi = degrees * DEGREE
+        const turn = Math.sqrt(0.5 / r ** 3)
+        cases.push({ what: `a particle on a circle of ${r} r_s in the plane of the sight, ${degrees} degrees round it`, at: s => [r * Math.sin(psi + turn * s), r * Math.cos(psi + turn * s)] })
+      }
+    }
+    // Where an image of a place is seen, px along the picture's x from the hole's centre: the primary on the
+    // place's side, the second on the other
+    const seen = ([x, w], other) => {
+      const r = Math.hypot(x, w)
+      const psi = Math.abs(Math.atan2(x, w))
+      const side = x < 0 ? -1 : 1
+      return other ? -side * placeOf(r, 2 * Math.PI - psi) : side * placeOf(r, psi)
+    }
+    // The light time from a place to the camera along an image's ray, less the camera's distance
+    const delayOf = ([x, w], other) => {
+      const psi = Math.abs(Math.atan2(x, w))
+      return lightTimeTo(1 / D, 1 / Math.hypot(x, w), other ? 2 * Math.PI - psi : psi).time - D
+    }
+    // How long before now the light that arrives "late" after now left the body, by a secant
+    const leftAt = (at, other, late) => {
+      let s0 = 0
+      let g0 = delayOf(at(0), other) - late
+      let s1 = g0
+      let g1 = delayOf(at(-s1), other) - late - s1
+      for (let i = 0; i < 30 && Math.abs(g1) > 1e-9; i++) {
+        const next = s1 - g1 * (s1 - s0) / (g1 - (g0 - s0))
+        s0 = s1
+        g0 = g1 + s1
+        s1 = next
+        g1 = delayOf(at(-s1), other) - late - s1
+      }
+      return s1
+    }
+    let widest = 0
+    // The frame's two places k frames before now, in the card's frame (z from the camera)
+    const placesOf = (at, k) => {
+      const [x, w] = at(-k * span)
+      const [wx, ww] = at(-(k + 1) * span)
+      return { x, z: D - w, wx, wz: D - ww }
+    }
+    for (const { what, at } of cases) {
+      for (const other of [false, true]) {
+        const image = other ? 'its second image' : 'its primary image'
+        const endAt = at(-leftAt(at, other, 0))
+        const startAt = at(-leftAt(at, other, -span))
+        // A newborn's frame, its solve unseeded; and the third frame of one, each seeded by the frame before's
+        // delay and b (lightLeft)
+        const newborn = retardedFrame(placesOf(at, 0), span, D, focal, other, [0, 0])
+        let kept = [0, 0]
+        for (const k of [2, 1]) kept = retardedFrame(placesOf(at, k), span, D, focal, other, kept).kept
+        const third = retardedFrame(placesOf(at, 0), span, D, focal, other, kept)
+        for (const [frame, { s, slope, ex, ez, sx, sz }] of [['a newborn\'s frame', newborn], ['its third frame', third]]) {
+          // One that stood behind the camera when the light that arrives now left it is drawn by no frame
+          if (D - endAt[1] < 1 || D - startAt[1] < 1) {
+            t.below(`${what}, ${image}, ${frame}: behind the camera where its light left it, the card's end too (r_s before the camera)`, Number.isNaN(ez) ? -1 : ez, 1)
+            continue
+          }
+          const endOff = Math.abs(seen([ex, D - ez], other) - seen(endAt, other))
+          const startOff = Math.abs(seen([sx, D - sz], other) - seen(startAt, other))
+          widest = Math.max(widest, endOff, startOff)
+          t.below(`${what}, ${image}, ${frame} (its light ${s.toFixed(2)} r_s / c later than the camera's distance's): the end drawn from where its light left, px`, endOff, 0.5)
+          t.below('and the start, a frame before, px', startOff, 0.5)
+          t.within('the start\'s light a frame before the end\'s, in frames of the line: 1 over 1 less the delay\'s slope along it, which light\'s own bounds', slope, 1.25, 0.8)
+        }
+      }
+    }
+    t.above('the widest, px', widest, 0)
+  }
+  law('Every image of a field particle is drawn where the particle stood when its light left: from the default camera (Size 8%, 28.9 r_s off) the card\'s place on the line the step writes from the frame\'s two places, by the light time\'s table, is seen under half a pixel from where the light that arrives now left the body on its own path, at both images and both ends of a frame\'s stroke, for a particle at Base Speed 0.044 c from a quarter of the hole\'s depth to the field\'s far end, one falling from rest far away and one on a circle in the plane of the sight, all of them 4 r_s from the hole or farther', t => retardedHolds(t, [0.044], true))
+  // The past to third order holds over a short past: at Base Speed 0.3 a particle a quarter of the hole's depth
+  // from the camera is drawn where it will stand some 21 r_s / c on, and the line's fourth order leaves it 24 px
+  // off at the frame's side (13.12.2026)
+  // What the solve leaves everywhere a body can stand (step_retarded.ts), as a card rounds it: a number, within
+  // the line's reach, a stroke no longer than light's bound allows, and behind the camera the light's time that
+  // reaches it. On 13.12.2026 the step's first text left the light's time of a primary image behind the camera
+  // 1.06 r_s / c short (and no number 7 r_s behind it), a b solved far along the line on another root, and a
+  // start a hundred to a thousand frames from its end; the stills drew radial dashes round the shadow, dark dots
+  // and a dark arc by it, and bright bands near the camera
+  law('Every image\'s delay along the step\'s world line is a time the body\'s own light can take: from the default camera (Size 8%, 28.9 r_s off), for a particle at Base Speed 0.044 and 0.3 c in any direction from beside the camera to the field\'s far end and across its side, one falling from rest and one on a circle from 1.5 r_s out, at both images, the card\'s two delays are numbers within the line\'s reach, a frame\'s stroke spans no more frames than light\'s bound by the body\'s speed lets it, and the light\'s time from behind the camera is the time of its ray', t => {
+    const D = DEFAULT_CAMERA
+    const focal = 960
+    const span = (1 / 60) * (CRITICAL_IMPACT * 1.2) / 0.08
+    const delayText = cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL + m.step_retarded.RETARDED_GLSL, 'lightDelay', []).text
+    const delayRun = readGlsl(delayText, { ...CARD, uniforms: timeTables })
+    for (const [z, x] of [[-0.5, 0.1], [-0.5, 1], [-2, 0.3], [-2, 3], [-7, 1], [-7, 6], [-15, 3], [-0.01, 3], [0.01, 3]]) {
+      const [d] = delayRun({ x, z, D, hz: focal * CRITICAL_IMPACT / D, focal }, 'float seed = 0.0; float d = lightDelay(vec3(x, 0.0, z), vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, false, seed);', ['d'])
+      const r = Math.hypot(x, z - D)
+      const exact = lightTimeTo(1 / D, 1 / r, Math.abs(Math.atan2(x, D - z))).time
+      t.within(`a place ${-z} r_s behind the camera's side, ${x} r_s across: its primary light's time, r_s / c`, d, exact, 0.005)
+    }
+    // A frame at (x, z) moving at (vx, vz), seeded by "kept" (lightLeft; [0, 0] a newborn's)
+    const run = (x, z, vx, vz, other, kept) => retardedRun({ x, z, wx: x - vx * span, wz: z - vz * span, span, D, hz: focal * CRITICAL_IMPACT / D, focal, other: other ? 1 : 0, kx: kept[0], kb: kept[1] },
+      'vec3 speed; vec3 pull; vec3 rate; vec3 at = vec3(x, 0.0, z); worldLine(vec3(wx, 0.0, wz), at, span, vec3(0.0), vec3(0.0, 0.0, D), vec3(0.0), vec2(1.0, 0.0), vec2(1.0e9), 1.0, speed, pull, rate); ' +
+      'vec2 kept = vec2(kx, kb); vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept); ' +
+      'float reach = lineReach(speed, pull, rate, 1.0); float most = 0.0; for (int i = 0; i <= 8; i++) { float s = mix(min(0.0, delay.x), max(delay.x, delay.y), float(i) / 8.0); most = max(most, delaySlope(at, speed, pull, rate, s, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0)); }',
+      ['delay.x', 'delay.y', 'reach', 'most', 'kept.x', 'kept.y'])
+    let cases = 0
+    let worst = { what: 'none', over: 0 }
+    const check = (what, x, z, vx, vz) => {
+      for (const other of [false, true]) {
+        // A newborn's frame, and the frame after one a span before on the straight line, seeded by it
+        const newborn = run(x, z, vx, vz, other, [0, 0])
+        const before = run(x - vx * span, z - vz * span, vx, vz, other, [0, 0])
+        const seeded = run(x, z, vx, vz, other, before.slice(4, 6))
+        for (const [frame, [end, start, reach, most]] of [['a newborn\'s frame', newborn], ['seeded by the frame before', seeded]]) {
+          cases++
+          const image = `${what}, ${other ? 'its second image' : 'its primary image'}, ${frame}`
+          if (!Number.isFinite(end) || !Number.isFinite(start) || Math.abs(end) > reach + 1e-3 || start - end > span / (1 - most) * 1.01 || start - end < span / (1 + most) * 0.99) {
+            t.below(`${image}: its delays ${end} and ${start} r_s / c, the line's reach ${reach.toFixed(2)}, a frame's stroke over light's bound`, 1, 0)
+          }
+          worst = Math.max(worst.over, (start - end) / span) > worst.over ? { what: image, over: (start - end) / span } : worst
+        }
+      }
+    }
+    for (const speed of [0.044, 0.3]) {
+      const v = speed / Math.hypot(1, speed)
+      for (const depth of [-0.3, -0.05, 0.003, 0.01, 0.03, 0.06, 0.1, 0.25, 0.5, 0.8, 0.95, 1.05, 1.5, 2, 3.3]) {
+        for (const tan of [0.002, 0.05, 0.2, 0.5, 1, 2.5, 8]) {
+          for (const [dx, dz] of [[0, -1], [0, 1], [1, 0], [-1, 0], [-0.6, -0.8], [0.6, 0.8]]) {
+            const z = depth * D
+            const x = Math.abs(z) * tan + (depth < 0 ? 0.5 : 0)
+            if (Math.hypot(x, z - D) < 1.5) continue
+            check(`a particle at Base Speed ${speed} c going (${dx}, ${dz}), ${depth} of the hole's depth from the camera, ${tan} of it across`, x, z, dx * v, dz * v)
+          }
+        }
+      }
+    }
+    for (const r of [1.5, 2, 3, 4, 6, 10]) {
+      for (let degrees = 10; degrees < 360; degrees += 20) {
+        const psi = degrees * DEGREE
+        const x = r * Math.sin(psi)
+        const z = D - r * Math.cos(psi)
+        const turn = Math.sqrt(0.5 / r ** 3)
+        const fall = (1 - 1 / r) / Math.sqrt(r)
+        check(`a particle on a circle of ${r} r_s, ${degrees} degrees round`, x, z, r * turn * Math.cos(psi), r * turn * Math.sin(psi))
+        check(`a particle falling from rest far away, ${r} r_s out, ${degrees} degrees round`, x, z, -Math.sin(psi) * fall, Math.cos(psi) * fall)
+      }
+    }
+    t.above('places held', cases, 4000)
+    t.above(`the longest stroke, in frames of the line (${worst.what})`, worst.over, 0)
+  })
+  // The light time's table shares its unit (TEXTURE_UNITS.lightTime) with the targets copyTarget makes, a copy the
+  // scene keeps of itself to seek to and the small one the trails' brightest light is found in: all 32 units a
+  // context is sure of hold a texture a program reads (F43, 13.12.2026)
+  law('The light time\'s table stays on its unit for the step: the targets copyTarget makes there, the scene\'s copy of itself and the trails\' brightest light\'s, leave the table bound to it again, so every step after them reads the light time', t => {
+    const units = { bound: new Map(), made: [] }
+    const { scene, input } = sceneOf(m, {}, { units })
+    const unit = m.texture_units.TEXTURE_UNITS.lightTime
+    const table = units.bound.get(unit)
+    t.is('a texture bound on the light time\'s unit once the renderer is made', table !== undefined && table !== null, true)
+    scene.advance(1 / 60, input)
+    const madeBefore = units.made.filter(at => at === unit).length
+    scene.save()
+    scene.brightest()
+    scene.advance(1 / 60, input)
+    scene.save()
+    t.above('the textures made on that unit by the copy, its ring\'s and its layers\', and the brightest light\'s target', units.made.filter(at => at === unit).length - madeBefore, 2)
+    t.is('the texture that unit holds after them, the light time\'s table', units.bound.get(unit) === table, true)
+  })
+  waiting('F43', 'Every image of a field particle is drawn where the particle stood when its light left, at Base Speed 0.3 c too: from the default camera the card\'s place on the step\'s world line is seen under half a pixel from where the light that arrives now left the body on its own path, at both images and both ends of a frame\'s stroke, from a quarter of the hole\'s depth to the field\'s far end, 4 r_s from the hole or farther', t => retardedHolds(t, [0.3], false))
 
   // A piece of a line as the line programs draw it at an image (pieceImage of line_shaders.ts, as a card
   // runs it), for the same hole and camera: between two places of the picture, each `away` from the camera,

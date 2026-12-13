@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A still's defect traced to its particles by variant builds (2026-12-13)
+- Wanted / got: which particles drew F43's dark dots, dark arc and bright bands, which its law (cases from a
+  quarter of the hole's depth, 4 r_s out) never met; nine builds each cutting one kind of stroke, a still of each
+  (some 4 minutes a variant), told them apart: a delay solved past where the third-order line is a body's.
+- Missing: `lab.mjs step --records` on the page's own camera and tables (it binds a stand-in for the light time's
+  table and stands the camera at rest), so a still's region can be read back as records: delays, ends, NaN.
+- Where: `scripts/lab/step.js`; the habit meanwhile: sweep the GLSL's function over every place a body can
+  stand, beside the camera and behind it included, against the same line solved exactly, before the first still.
+
 ### A fall's size near a pair's horizon read by a script of one's own (2026-12-13)
 - Wanted / got: E31's size, what a body crossing the last twentieth of a horizon's radius draws by the held field
   against the hole's own geodesic; no lab reads a body's place and light near a horizon over frames, so a script

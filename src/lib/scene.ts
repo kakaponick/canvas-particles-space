@@ -12,6 +12,7 @@ import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newbor
 import { ORBIT_CARRIED, ORBIT_NONE, ORBIT_PENDING, ORBIT_PLACED, ORBIT_WHOLE, orbitKind, orbitSpan, orbitSpent, sheetKind, sheetSpan } from './orbit_age'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { rayImageTable, surfaceDepth, surfaceEdge } from './ray_image'
+import { lightTimeTable } from './light_time'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
@@ -1159,15 +1160,21 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return true
   }
 
+  // Whether a wait for the driver made Ray Image's table, so the next makes the light time's
+  let rayImageMade = false
+
   // Makes the renderer from the started programs once the driver is done with them, or at once with `wait`
   function build (wait: boolean) {
     if (renderer) return true
     // A lost context reports every program done and none linked: the restored context builds its own
     if (!programs || gl.isContextLost()) return false
     if (!wait && !rendererProgramsDone(gl, programs)) {
-      // While the driver compiles, nothing is drawn: Ray Image's table, some 28 ms of sums, is worked out in
-      // that wait (once a page), not in the task that makes the renderer and draws the first frame
-      rayImageTable()
+      // While the driver compiles, nothing is drawn: Ray Image's table, some 28 ms of sums, and the light time's,
+      // some 85, are worked out in that wait (once a page, one a wait), not in the task that makes the renderer and
+      // draws the first frame
+      if (!rayImageMade) rayImageTable()
+      else lightTimeTable()
+      rayImageMade = true
       return false
     }
     renderer = createParticleRenderer(gl, programs)

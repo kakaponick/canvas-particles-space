@@ -384,6 +384,10 @@ ${SPACE_RING_GLSL}
     // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no still hole's frame is
     if (s_holeLift <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
 
+    // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
+    lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *
+      (s_gravityStrength / SHADOW_RADII), vec2(reaches[0], reaches[1]), light, did);
+
     // Its stroke, from where it stood through the camera of the frame before to where it stands through this
     // one, and its own move on the screen
     vec3 seenTo;

@@ -95,7 +95,10 @@ texture, program or per-particle value joins it.
   (`spawnParticle`, sent once, `fieldBorn`, carried through its past by `settle`); after that the step moves
   it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step:
   - a per-particle value: a float of the record (`FIELD_FLOATS`, `FIELD_VARYINGS` and the offsets in
-    `step_record.ts`; `send` in `field_feedback.ts`);
+    `step_record.ts`; `send` in `field_feedback.ts`); one the next step reads back is an attribute of the step's
+    vertex array too (`a_lightLeft`, F43), whose location is one no program that reads the same array takes (all
+    16 locations a context is sure of hold one since F43, so it shares the ring deposit's), and `lab/step.js`
+    binds it as the page does;
   - a numeric step setting: a name in `STEP_KEYS` (`step_numbers.ts`), read as `s_<name>`, its resting value
     in `createStepSettings`;
   - an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
@@ -151,7 +154,9 @@ texture, program or per-particle value joins it.
   how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it. A new uniform
   of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's in
   `composite_shader.ts` and named in `COMPOSITE_UNIFORMS`. A new texture takes its unit as a row of
-  `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written; a texture the field's step
+  `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written; all 32 a context is sure of
+  hold one since F43 (13.12.2026), so a new one shares a unit a texture holds only while it is made, which binds
+  the unit's own texture again after (`copyTarget` and the light time's table, unit 16); a texture the field's step
   or a line program reads is sent before the step, not in the composite pass alone, which a frame that is not
   shown skips.
 - **Every GL resource is created inside `createParticleRenderer`** (its programs by `startRendererPrograms`

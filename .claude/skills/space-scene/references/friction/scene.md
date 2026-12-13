@@ -24,6 +24,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `src/lib/particle_renderer.ts`, where holeOval's rows are put; a package that adds a uniform of a pass
   names the renderer among the files it edits (`docs/physics_plan.md`, Order).
 
+### A package's Target whose third-order past was sized at one speed alone (2026-12-13)
+- Wanted / got: F43, each image at its retarded place with the past to third order outside 4 r_s, sized at Base
+  Speed 0.044 against a delay counted from the hole's depth. At 0.3 a particle near the camera is drawn some 21 r_s
+  / c ahead of now and the line's fourth order leaves it 24 px off; the law at 0.3 waits for the stepped-back
+  geodesic. Also: the brief's "a new texture on its own unit" met 32 units all taken.
+- Missing: a size that reads a stand-in at both ends of the knobs it rides (Base Speed here) and over the field's
+  whole depth, not at the defaults alone; a free texture unit, or a table packed beside another.
+- Where: `docs/physics_plan.md`, "A new package" ("at the end of a knob's range where it is largest"); the habit
+  for units in `docs/render.md` ("Uniforms go through the dirty-checked setters").
+
 ### A ring's lost angular momentum read off a disc the horizon feeds (2026-12-13)
 - Wanted / got: E4's size, the angular momentum a ring in orbit loses to Viscosity 0.01 over a film; `measure()`'s
   `momentum` held within 0.32% over 3 600 steps under that drag, since what the horizon takes is born again in its

@@ -23,7 +23,7 @@ import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
 
 const COVER = `#version 300 es
   void main () { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }`
-const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2 }
+const ATTRIBUTES = { a_place: 0, a_drift: 1, a_look: 2, a_lightLeft: 3 }
 // A record's parts as the step writes them (FIELD_VARYINGS), by how many floats each takes
 const PARTS = [['place', 4], ['drift', 4], ['look', 3], ['segment', 4], ['style', 4], ['deposit', 3], ['rushed', 1]]
 
@@ -323,7 +323,7 @@ export function stepField (gl, opts = {}) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[side])
     gl.bufferData(gl.ARRAY_BUFFER, records, gl.DYNAMIC_COPY)
     gl.bindVertexArray(arrays[side])
-    for (const [at, size, offset] of [[0, 4, 0], [1, 4, 16], [2, 3, 32]]) {
+    for (const [at, size, offset] of [[0, 4, 0], [1, 4, 16], [2, 3, 32], [3, 4, step.FIELD_LIGHT_LEFT_OFFSET]]) {
       gl.enableVertexAttribArray(at)
       gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE, offset)
     }
@@ -350,7 +350,7 @@ export function stepField (gl, opts = {}) {
   // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0
   // beside one of another kind there (the jets' tables are 3D textures) makes WebGL refuse every draw with
   // INVALID_OPERATION, which the step's last check reads as error 1282
-  for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage]) target(unit, 1, 1)
+  for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage, units.lightTime]) target(unit, 1, 1)
   for (const unit of [units.jetField, units.jetEnergy]) {
     gl.activeTexture(gl.TEXTURE0 + unit)
     gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
@@ -379,6 +379,7 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_shapePoints'), units.shapePlaces)
   gl.uniform1i(at('u_shapeTally'), units.shapeTally)
   gl.uniform1i(at('u_rayImage'), units.rayImage)
+  gl.uniform1i(at('u_lightTime'), units.lightTime)
   gl.uniform1i(at('u_gasMeans'), units.gasMeans)
   gl.uniform1i(at('u_jetField'), units.jetField)
   gl.uniform1i(at('u_jetEnergy'), units.jetEnergy)
