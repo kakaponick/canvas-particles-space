@@ -10,6 +10,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: one preview of every
   second to read, and a single job for a frame wanted at full size).
 
+### One key's gates waited for the machine's turn still by still (2026-12-13)
+- Wanted / got: `gates.mjs --keys cosmicWebAge`, a new gate held to the picture while eight films landed; each of
+  its 39 stills took the turn on its own: 28 waits, 37 minutes, where a first run with a 50-minute limit drew
+  no still before the limit took it.
+- Missing: `gates.mjs` drawing its stills in one turn (one browser, the stills one after another).
+- Where: `scripts/gates.mjs` (the habit in its header: start it first, in the background, with no limit under
+  an hour and a half on a busy machine).
+
 ### A film whose subject is a stroke's length, reviewed on shrunk sheets (2026-12-13)
 - Wanted / got: the reviewer of `too_fast` to judge strokes 20 and 60 px long and the sky's points; its sheets'
   tiles are 3.75 times smaller than the frame, so it worked the lengths out from the script, took the outer

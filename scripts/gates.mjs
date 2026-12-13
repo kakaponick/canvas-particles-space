@@ -12,7 +12,9 @@
 //   node scripts/gates.mjs --json <file>         every frame's hash and verdict, whole
 //
 // A frame is a still of a film of 3 s at 640x360, drawn at 2 s through the space server (mcp/space_mcp.mjs,
-// which takes its turn on the machine as every preview does) from this checkout's dist/; one seed draws the
+// which takes its turn on the machine as every preview does, each still its own: one key's 39 stills waited 28
+// turns, 37 minutes, while films landed, so start it first, in the background, with no limit under an hour and
+// a half) from this checkout's dist/; one seed draws the
 // same bytes every time, so two frames are compared by the hash of the JPEG the server returns. A JPEG at 0.9
 // can round a difference of a level or two in a smooth region away: a shut gate is held to "no difference
 // the eye could find", which is what an agent told `inert` needs.

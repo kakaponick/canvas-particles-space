@@ -1,0 +1,21 @@
+{
+  "title": "Туман рассеялся",
+  "about": "Первые 380 000 лет Вселенная непрозрачна; потом туман плазмы рассеивается и отступает стеной до края видимого, а в прояснившейся темноте загорается паутина галактик.",
+  "kind": "film",
+  "film": "fog_lifts.js",
+  "created": "2026-12-13T02:52:55+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-13",
+      "did": "wrote the film blind: from the film format, the specs and the plasma's and the web's laws as source text, never drawn"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "ran it on a scene that keeps the web inside the plasma's wall and sees it at the universe's age (Seen At, the film's clock driving it), took the opening glare from 2.6 to 1.35 (two seconds of flat white), and applied one film-review round: the wall and the fog past it at 3000 K, the wall's light walked down a black body into the dark on the last note, today named at the climax, rays from every side, plates, the mottles' stand-in said; 68 to 73 s"
+    }
+  ]
+}

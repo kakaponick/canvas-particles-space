@@ -11,6 +11,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   names the inert ones.
 - Where: `space.mjs check`, `plan.mjs`; SKILL.md, "The tracer"; `films/dolly_zoom`.
 
+### A film that runs the universe's clock backward keeps today's web (2026-12-13)
+- Wanted / got: `films/fog_lifts` runs the clock forward with Seen At (`cosmicWebAge`) beside the wall's
+  radius; `films/scale/clips/02_back.js` runs it backward with the wall alone and dims the whole web by hand,
+  so inside its closing wall the web stands as it is seen today.
+- Missing: 02_back.js driving `cosmicWebAge` with its `plasmaRadius`, from 13.79 down to 0 as the wall closes,
+  and `cosmicWeb` left still.
+- Where: `films/scale/clips/02_back.js`; knobs/web.md.
+
 ### The spin's axis drawn above a ball ran into the bottom words (2026-12-13)
 - Wanted / got: the axis with its turn arrow standing over a ball of orbits, the words under it; at Zoom 4.4 its
   foot ran 40 px through the two-line caption, as far below the centre as the arrow stood above.
