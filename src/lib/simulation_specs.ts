@@ -359,6 +359,10 @@ const FLOW_SHARED_SPECS: Record<Exclude<FlowSharedKey, 'flowRingFeed' | 'flowRin
   // Ends: 0 and 4 294 967 295, its own range: every seed a 32-bit number holds
   flowSeed: spoken(spec('Seed', 0, 4294967295, 1, plain(0), 'Which set of particles; 0 = the usual one', { default: FLOW_STATE['flowSeed'], gate: [anyFlow] }), 'Flow Seed'),
   flowGravity: spoken(spec('Gravity Pace', 0, 1, 0.01, share(0), 'Share of the pace gravity sets; 0 = Swirl', { default: FLOW_STATE['flowGravity'], real: 1, gate: [anyFlow] }), 'Flow Gravity Pace'),
+  // Ends: 0.001 and 1, nature's: the discs' alpha from the quiescent dwarf novae's 0.01 and below to the turbulence's
+  // speed of sound, past which no subsonic eddy carries the turn (Shakura and Sunyaev 1973; King, Pringle and Livio
+  // 2007). Nature gives no one value, so no `real`: the default is the outbursts' 0.1
+  flowViscosity: curved(spoken(spec('Viscosity', 0.001, 1, 0.001, plain(3), 'Disc\'s alpha: how fast matter drifts in', { default: FLOW_STATE['flowViscosity'], gate: [anyFlow, 'flowGravity'] }), 'Flow Viscosity'), 3),
   flowArmTurn: spoken(spec('Arm Turn', -180, 180, 1, deg(0), 'Where the first spiral arm starts', { default: FLOW_STATE['flowArmTurn'], gate: [anyFlow] }), 'Flow Arm Turn')
 }
 

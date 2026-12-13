@@ -24,7 +24,9 @@ texture, program or per-particle value joins it.
    that reads nothing of it included (the stars' spares): an attribute whose array is off reads its generic
    value, a float, and WebGL2 refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as
    what is missing (F39's spares, 13.12.2026); a star's spare reads its stretch from the ring of traces the table's texture holds
-   below its bands, laid a row at a time as `keepRow` lays it in the ring's buffer, `putRecords`), and while something can
+   below its bands and the flows' paths, laid a row at a time as `keepRow` lays it in the ring's buffer, `putRecords`; a
+   flow under Gravity Pace reads its path from two rows of its own between the bands and the ring, `RECORDS_FROM` in
+   `flows.ts`, laid by `putPath` when `layPath` lays it anew, never each frame), and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
    the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of

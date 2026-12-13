@@ -9,7 +9,8 @@
 // while it is on and nothing while it is off.
 // The path is the textbook's by default: matter falling from rest far away keeps r^1.5 falling evenly with
 // time, and matter in orbit turns at a rate that falls as r^-1.5, Kepler's law; Fall Power and Turn Falloff
-// set the two powers of each flow.
+// set the two powers of each flow. Under Gravity Pace the path is the field's own instead (layPath): a table of
+// it laid on the main thread when its knobs change, which the shader reads in place of the two powers.
 // The particles' own numbers are a static buffer, made the first time a flow is shown; the pieces of a
 // trail are a second one, shared by every particle. They are drawn into the layer the orbits' traces live
 // in, which the composite pass reads through the lens, so a flow behind the hole is bent by it and the
@@ -103,6 +104,16 @@ export const FLOW_LOOKUP_TEXELS = 3
 export const FLOW_LOOKUP_WIDTH = 1024
 export const FLOW_LOOKUP_ROWS = Math.ceil(LOOKUP_TRAILS / FLOW_LOOKUP_WIDTH)
 export const FLOW_LOOKUP_HEIGHT = FLOW_LOOKUP_ROWS * FLOW_LOOKUP_TEXELS
+// Below the bands, Gravity Pace's paths (layPath), two rows a flow, FLOW_LOOKUP_WIDTH texels a row: the first by
+// the radius, the second by the time; the stretches stand below them, from RECORDS_FROM. They share the lines'
+// table because every unit is taken (G18 of docs/physics_plan.md): the flows read it already, so the paths cost
+// no unit and no binding
+export const PATH_TEXELS = FLOW_LOOKUP_WIDTH
+export const PATH_FLOATS = 2 * PATH_TEXELS * 4
+export const PATHS_FROM = FLOW_LOOKUP_HEIGHT
+export const RECORDS_FROM = PATHS_FROM + 2 * FLOW_SLOTS.length
+// The numbers a flow's path is laid from (layPath)
+const PATH_KEY = 14
 export const STRETCH_TEXELS = STRETCH_FLOATS / 4
 export const RECORDS_ACROSS = FLOW_LOOKUP_WIDTH / STRETCH_TEXELS
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
@@ -137,7 +148,7 @@ export type FlowColorKey = `flow${FlowSlot}Color`
 // from, what it leaves in the photon ring, and how far its pace is the pull's (Gravity Pace)
 export const FLOW_SHARED_KEYS = [
   'flowPairPlane', 'flowLiftPower', 'flowPhaseSpread', 'flowLiftRenew', 'flowFadeIn', 'flowFadeOut', 'flowDimmest',
-  'flowTrailFade', 'flowNearFade', 'flowNearGone', 'flowSeed', 'flowRingFeed', 'flowRingFlicker', 'flowGravity', 'flowArmTurn'
+  'flowTrailFade', 'flowNearFade', 'flowNearGone', 'flowSeed', 'flowRingFeed', 'flowRingFlicker', 'flowGravity', 'flowViscosity', 'flowArmTurn'
 ] as const
 export type FlowSharedKey = typeof FLOW_SHARED_KEYS[number]
 export type FlowState = Record<FlowSliderKey, number> & Record<FlowColorKey, string> & Record<FlowSharedKey, number>
@@ -153,10 +164,11 @@ const FLOW_DEFAULTS: Record<FlowPart, number> = {
 // whole, a phase all the way round, both anew each life; 6% of a life to appear and to leave; 40% to 100% of
 // the flow's brightness; a trail dimming as the square of what is left of it; fading in 3D from half the
 // hole's distance, gone at a fifth; the one set of numbers; a particle a life to the ring, each direction a
-// half to one and a half times its even share; each flow's pace its own Swirl and Life
+// half to one and a half times its even share; each flow's pace its own Swirl and Life; under Gravity Pace a disc's
+// viscosity of alpha 0.1, the fully ionised disc's of the dwarf novae's outbursts (King, Pringle and Livio 2007)
 const FLOW_SHARED_DEFAULTS: Record<FlowSharedKey, number> = {
   flowPairPlane: 0, flowLiftPower: 1, flowPhaseSpread: 1, flowLiftRenew: 1, flowFadeIn: 0.06, flowFadeOut: 0.06, flowDimmest: 0.4,
-  flowTrailFade: 2, flowNearFade: 0.5, flowNearGone: 0.2, flowSeed: 0, flowRingFeed: 1, flowRingFlicker: 0.5, flowGravity: 0, flowArmTurn: 0
+  flowTrailFade: 2, flowNearFade: 0.5, flowNearGone: 0.2, flowSeed: 0, flowRingFeed: 1, flowRingFlicker: 0.5, flowGravity: 0, flowViscosity: 0.1, flowArmTurn: 0
 }
 export const FLOW_DEFAULT_COLORS: Record<FlowSlot, string> = { A: '#ffd9a8', B: '#a8d4ff', C: '#ff8fb8' }
 
@@ -297,93 +309,257 @@ export interface FlowSettings {
   // Radians an arm turns by over an e-fold of radius, the way the flow turns (0 = a straight spoke): a
   // logarithmic spiral that trails the turn, as a galaxy's arms do
   armWind: number
+  // Gravity Pace's path (layPath): its share of the place (0: the powers alone, no table read), the seconds a life
+  // spans along it, which way it runs (1 in, -1 out, 0 a ring that turns on its circles); then its table's reach, the
+  // logs of its farthest and nearest radii in the flow's radii, the seconds from the one to the other, and the
+  // seconds the time row's evenly spaced logarithms rest on
+  pace: Float32Array
+  track: Float32Array
+  // The table, PATH_FLOATS numbers (its two rows), and a count of the times it was laid, which tells the renderer to
+  // send it again; what it was laid from (layPath's key)
+  path: Float32Array
+  // The table's numbers as the words the texture takes (the same bytes)
+  pathWords: Uint32Array
+  pathMade: number
+  pathKey: Float64Array
 }
 
 export function createFlowSettings (): FlowSettings {
+  const path = new Float32Array(PATH_FLOATS)
   return {
     brightness: 0, count: 0, from: 1, to: 1, spread: 0, wound: 0, law: new Float32Array([2 / 3, 1.5, 0, 1]), phase: 0, lives: 0, piece: 0, size: 1,
     shape: new Float32Array([0, 1, 0, 1]), draw: new Float32Array([1, 1, 0.06, 0.06]), style: new Float32Array([0.4, 2, 0.5, 0.2]),
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
-    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0
+    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0,
+    pace: new Float32Array(4), track: new Float32Array(4), path, pathWords: new Uint32Array(path.buffer), pathMade: 0, pathKey: new Float64Array(PATH_KEY).fill(Number.NaN)
   }
 }
 
-// The places of Gravity Pace's numbers (gravityPace): the turns a second at one radius, the power the turn falls
-// by, the power whose r^power falls evenly, and the seconds the fall takes
-export const PACE_SWIRL = 0
-export const PACE_FALLOFF = 1
-export const PACE_FALL = 2
-export const PACE_LIFE = 3
-const paceBody = new Float64Array([0, 0, 0, 0, 0, 1])
-const paceHeld = new Float64Array(4)
-const pacePull = new Float64Array(3)
+// The fine steps Gravity Pace's path is summed over (layPath), evenly in the log of the radius: four between two
+// texels of its radius row. What frame time holds: the sum runs on the main thread when a knob of the path changes
+const PATH_FINE = 4 * (PATH_TEXELS - 1)
+// The fine steps at the path's end the time row's logarithms rest on (layPath's rest), and the least share of the
+// whole time that is: a float's precision in the shader, whose time runs to the whole
+const PATH_REST_STEPS = 16
+const PATH_REST_LEAST = 1e-5
+const pathBody = new Float64Array([0, 0, 0, 0, 0, 1])
+const pathHeld = new Float64Array(4)
+const pathPull = new Float64Array(3)
+// The path on the fine steps from its farthest radius: the far camera's time, r_s / c, and the radians turned
+const fineTime = new Float64Array(PATH_FINE + 1)
+const fineTurn = new Float64Array(PATH_FINE + 1)
+// What a path is asked for this frame (layPath's key)
+const pathAsked = new Float64Array(PATH_KEY)
 
 // The field's pull at `r` from a body of `mass` that does not spin, on what stands still there (bodyPull, the
 // stars' law and the step's: Gravity and Pull Falloff; Relativity's term asks a speed across the radius)
-function paceNewton (r: number, mass: number, tuning: OrbitTuning) {
-  paceBody[0] = mass
-  paceBody[1] = mass
-  bodyPull(r, 0, 0, 0, 0, 0, paceBody, paceHeld, tuning, pacePull)
-  return -pacePull[0]
+function pathNewton (r: number, mass: number, tuning: OrbitTuning) {
+  pathBody[0] = mass
+  pathBody[1] = mass
+  bodyPull(r, 0, 0, 0, 0, 0, pathBody, pathHeld, tuning, pathPull)
+  return -pathPull[0]
 }
 
 // The turn, radians in r_s / c of the far camera's time, of the field's matter on its circle at `r`: its own
 // speed there (circularSpeed, with Relativity's term), at Far Clock's share of the pace of its own clock
 function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
-  const speed = circularSpeed(r, paceNewton(r, mass, tuning), 1, tuning.relativity)
+  const speed = circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.relativity)
   return speed / r * (1 + farClock * (ownPace(1 - mass / r, 0, speed * speed) - 1))
 }
 
-// The far camera's speed along the radius of the field's matter falling from rest at infinity, at `r`: by its own
-// clock Newton's pull's potential, g r / (n - 1) at Pull Falloff n (Relativity's term asks a speed across the
-// radius, and it has none), at Far Clock's share of the pace of its own clock
-function fallSpeed (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
-  const speedSq = 2 * paceNewton(r, mass, tuning) * r / (tuning.falloff - 1)
-  return Math.sqrt(speedSq) * (1 + farClock * (ownPace(1 - mass / r, speedSq, 0) - 1))
+// A disc's half height over its radius at `r`: `thick` at the first radius `first`, growing as the radius to the
+// power `flare` less one (placeAt's height), held at its radius
+const heightAt = (r: number, first: number, thick: number, flare: number) => Math.min(Math.max(thick, 0) * Math.pow(r / first, flare - 1), 1)
+
+// The time and the turn of the fine path at radius `r` (r_s), between its steps: its log's place among them
+function fineAt (values: Float64Array, r: number, logFar: number, logStep: number) {
+  const at = Math.min(Math.max((Math.log(r) - logFar) / logStep, 0), PATH_FINE)
+  const below = Math.min(Math.floor(at), PATH_FINE - 1)
+  return values[below] + (at - below) * (values[below + 1] - values[below])
 }
 
 /**
- * Gravity Pace's flow round a body that does not spin, into `out` (PACE_SWIRL on): the field's matter going round
- * on its circles and falling from rest at infinity, by the field's law (bodyPull, circularSpeed and ownPace, the
- * stars' and the step's: Gravity, Pull Falloff, Relativity) seen by Far Clock's share of a far camera's clock.
- * `from` and `to` are the flow's radii and `unit` one of them in the main hole's Schwarzschild radii, `mass` the
- * body's in the main hole's (its Schwarzschild radius in the same unit), `second` the seconds light takes to cross
- * the main hole's Schwarzschild radius. A flow's path takes one power for its turn and one for its fall, so each
- * is the power through the law's values at the flow's two radii, the law's own wherever it is a power: everywhere
- * at Pull Falloff 2 with Relativity and Far Clock both 0 (Newton's, Kepler's r^-1.5 and the r^1.5 fall) or both 1
- * for the turn (Kepler's r^-1.5 by a far camera's clock, Schwarzschild's), and at Relativity and Far Clock 0 for
- * any Pull Falloff. Elsewhere a power between the two radii stands in for the law (the standing word,
- * 09.12.2026, taken as recommended by B6, 11.12.2026): it leaves out how the law bends from a power between them,
- * which grows as the inner radius nears the photon sphere: from 12 to 1 radii, up to 16% in the turn at
- * Relativity 1 and Far Clock 0, 9% at Far Clock 1 alone, and 14% in the fall's speed and 7% in its time at Far
- * Clock 1. Nature's law there, a turn and a fall solved for every radius, asks the flow vertex shader for a table
- * of its path in place of its two powers (E10), a uniform's read per corner. Round a spinning hole it is the same
- * Schwarzschild's law: Kerr's circle in the equator turns 8% slower going with a spin of 0.998 at one radius (2.6
- * r_s) and 0.2% at twelve, a share E10's table takes too. A ring (`from` and
- * `to` one radius) takes the power over the radius twice as far. The radii are held at the photon sphere, inside
- * which no circle stands and outside which a far camera's fall ends. Under a pull that falls no faster than 1 / r
- * (Pull Falloff 1 or less) nothing falls from rest at infinity: there PACE_FALL and PACE_LIFE are NaN, and the flow
- * keeps its own.
+ * Gravity Pace's path of a flow round a body that does not spin, laid into the flow's table (`path`, `track`,
+ * `pace`) when what it is laid from changed; whether a path stands. The field's matter moves by the field's law
+ * (bodyPull, circularSpeed and ownPace, the stars' and the step's: Gravity, Pull Falloff, Relativity), seen by Far
+ * Clock's share of a far camera's clock, and its fall and its turn come from one angular momentum L:
+ * - A flow that turns (Swirl not 0) is a thin disc: its matter on the field's circles, L the circle's, drifting in
+ *   as its viscosity hands L outward, v_r = -3/2 alpha (H / R)^2 v_K / (1 - sqrt(r_in / r)) for a steady disc with
+ *   no torque at its inner edge r_in (Shakura and Sunyaev 1973; Frank, King and Raine, 5.3), alpha `viscosity`,
+ *   H / R the flow's Thickness at its first radius growing as its Flare has it (placeAt's height), v_K the circle's
+ *   speed; at its inner edge it is held at the gas's speed of sound, H / R v_K, where the flow turns transonic. The
+ *   inner edge is the field's last stable circle, where L of the circles is least (3 r_s at Relativity 1 and Pull
+ *   Falloff 2, none under Newton's, whose edge is the photon sphere's floor); inside it the matter keeps that L and
+ *   falls by the field's law with it, (dr / dtau)^2 / 2 = E - V(r), from the speed of sound there. An outflow is
+ *   the drift outward (a disc fed from within, as a Be star's), its matter on the same circles.
+ * - A flow that does not turn (Swirl 0) has L 0: it falls from rest at infinity, by its own clock at the speed
+ *   Newton's pull's potential gives, 2 g r / (n - 1) its square at Pull Falloff n (Relativity's term asks a speed
+ *   across the radius, and it has none); an outflow is that fall run backward. Under a pull that falls no faster
+ *   than 1 / r nothing falls from there, and no path stands: the flow keeps its own powers.
+ * - A ring (`from` and `to` one radius), or a disc with no viscosity or no thickness, which does not drift, turns
+ *   each particle on the field's circle at its own radius; its life is its own.
+ * `from` and `to` are the flow's radii and `unit` one of them in the main hole's Schwarzschild radii, `spread` the
+ * band's width in its radii, `mass` the body's in the main hole's (its Schwarzschild radius in the same unit),
+ * `second` the seconds light takes to cross the main hole's Schwarzschild radius. The table's radius row holds, at
+ * radii evenly in their log from the farthest a particle of the band reaches to the photon sphere (inside which no
+ * circle stands and outside which a far camera's fall ends), the seconds and radians from the farthest, or a ring's
+ * turn a second; its time row the radius in the flow's radii and the radians at times whose rest to the end, plus
+ * the rest at the end's last steps, are evenly spaced in their log, so the slow drift far out and the fast fall at
+ * the end are both read finely. Every particle runs one path from its birth's radius: one born where the band
+ * starts farther in reaches the photon sphere before its life ends and is gone there, as matter the hole takes is.
+ * Round a spinning hole it is Schwarzschild's law still, the yes of B6 (11.12.2026, on the operator's standing word
+ * of 09.12.2026): it leaves out Kerr's circle, which turns 8% slower going with a spin of 0.998 at one radius (2.6
+ * r_s) and 0.2% at twelve, and Kerr's last stable orbit, 0.62 r_s (1.24 M) at that spin in place of 3; it stops holding as the spin
+ * and the nearness to the hole grow; nature's law is the same table laid from Kerr's circles of the flow's tilt
+ * round the spin (kerr_orbit.ts), a lay on the main thread when the spin changes and no cost a frame.
  */
-export function gravityPace (out: Float64Array, from: number, to: number, unit: number, mass: number, second: number, tuning: OrbitTuning, farClock: number) {
+export function layPath (
+  flow: FlowSettings, from: number, to: number, spread: number, unit: number, mass: number, second: number, tuning: OrbitTuning,
+  farClock: number, swirl: number, viscosity: number, thick: number, flare: number
+): boolean {
+  const asked = pathAsked
+  asked[0] = from
+  asked[1] = to
+  asked[2] = spread
+  asked[3] = unit
+  asked[4] = mass
+  asked[5] = second
+  asked[6] = tuning.gravity
+  asked[7] = tuning.falloff
+  asked[8] = tuning.relativity
+  asked[9] = farClock
+  asked[10] = Math.sign(swirl)
+  asked[11] = viscosity
+  asked[12] = thick
+  asked[13] = flare
+  const key = flow.pathKey
+  let same = true
+  for (let i = 0; i < PATH_KEY; i++) {
+    if (key[i] !== asked[i]) same = false
+    key[i] = asked[i]
+  }
+  const pace = flow.pace
+  if (same) return pace[3] > 0
+  const track = flow.track
+  const path = flow.path
+  pace[1] = 0
+  pace[2] = 0
+  pace[3] = 0
   const least = PHOTON_SPHERE * mass
-  const first = Math.max(Math.max(from, FLOW_NEAREST) * unit, least)
-  const last = Math.max(Math.max(to, FLOW_NEAREST) * unit, least)
-  const apart = Math.abs(Math.log(last / first)) > 1e-6
-  const other = apart ? last : 2 * first
-  const span = Math.log(other / first)
-  const turnFirst = circleTurn(first, mass, tuning, farClock)
-  const turnPower = Math.log(turnFirst / circleTurn(other, mass, tuning, farClock)) / span
-  out[PACE_SWIRL] = turnFirst * Math.pow(unit / first, -turnPower) / (2 * Math.PI * second)
-  out[PACE_FALLOFF] = turnPower
-  out[PACE_FALL] = NaN
-  out[PACE_LIFE] = NaN
-  if (!(tuning.falloff > 1)) return
-  // r^power falls evenly: its speed goes as r^(1 - power)
-  const fallFirst = fallSpeed(first, mass, tuning, farClock)
-  const power = 1 - Math.log(fallSpeed(other, mass, tuning, farClock) / fallFirst) / span
-  out[PACE_FALL] = power
-  if (apart) out[PACE_LIFE] = Math.abs(Math.pow(first, power) - Math.pow(last, power)) / (power * Math.pow(first, power - 1) * fallFirst) * second
+  const firstRadius = Math.max(from, FLOW_NEAREST)
+  const first = firstRadius * unit
+  const last = Math.max(to, FLOW_NEAREST) * unit
+  // Half the band's width, a share of its middle (the shader's band)
+  const reach = Math.max(spread, 0) / firstRadius * 0.5
+  const still = swirl === 0
+  const ring = Math.abs(Math.log(last / first)) <= 1e-6 || (!still && !(viscosity > 0 && thick > 0))
+  if (still && (ring || !(tuning.falloff > 1))) return false
+  // The table's reach: a ring's band, or from past the farthest a particle of the band is born at, a tenth more, to
+  // the photon sphere
+  const far = ring ? first * (1 + reach) : Math.max(first, last) * (1 + reach) * 1.1
+  const near = ring ? Math.max(first * Math.max(1 - reach, 0.05), least) : least
+  if (!(far > near * 1.000001) || !(second > 0)) return false
+  const logFar = Math.log(far)
+  const logNear = Math.log(near)
+  const logUnit = Math.log(unit)
+  track[0] = logFar - logUnit
+  track[1] = logNear - logUnit
+  path.fill(0)
+  flow.pathMade++
+  const texelStep = (logNear - logFar) / (PATH_TEXELS - 1)
+  if (ring) {
+    for (let i = 0; i < PATH_TEXELS; i++) path[i * 4 + 2] = circleTurn(Math.exp(logFar + i * texelStep), mass, tuning, farClock) / second
+    track[2] = 0
+    track[3] = 0
+    pace[3] = 1
+    return true
+  }
+  const logStep = (logNear - logFar) / PATH_FINE
+  const relativity = tuning.relativity
+  const falloff = tuning.falloff
+  // The inner edge, where the circles' L is least, and that L and the speed of sound there, by the matter's own clock
+  let inner = near
+  let held = 0
+  let sound = 0
+  if (!still) {
+    let leastMomentum = Infinity
+    for (let k = 0; k <= PATH_FINE; k++) {
+      const r = Math.exp(logFar + k * logStep)
+      const momentum = r * circularSpeed(r, pathNewton(r, mass, tuning), 1, relativity)
+      if (momentum < leastMomentum) {
+        leastMomentum = momentum
+        inner = r
+      }
+    }
+    held = leastMomentum
+    sound = heightAt(inner, first, thick, flare) * held / inner
+  }
+  // The path summed inward, a fine step at a time at its middle radius
+  fineTime[0] = 0
+  fineTurn[0] = 0
+  let work = 0
+  for (let k = 0; k < PATH_FINE; k++) {
+    const outer = Math.exp(logFar + k * logStep)
+    const inside = Math.exp(logFar + (k + 1) * logStep)
+    const r = Math.sqrt(outer * inside)
+    const step = outer - inside
+    let speed: number
+    let turn = 0
+    if (still) {
+      const speedSq = 2 * pathNewton(r, mass, tuning) * r / (falloff - 1)
+      speed = Math.sqrt(speedSq) * (1 + farClock * (ownPace(1 - mass / r, speedSq, 0) - 1))
+    } else if (r > inner) {
+      turn = circleTurn(r, mass, tuning, farClock)
+      const height = heightAt(r, first, thick, flare)
+      const circling = r * turn
+      speed = Math.min(1.5 * viscosity * height * height * circling / Math.max(1 - Math.sqrt(inner / r), 1e-9), height * circling)
+    } else {
+      // Inside the edge: E - V(r), the work of the pull and the turn from the edge in, with the edge's L
+      const momentumSq = held * held
+      const pull = pathNewton(r, mass, tuning) * (1 + 3 * relativity * momentumSq / (r * r)) - momentumSq / (r * r * r)
+      const middle = work + pull * (outer - r)
+      work += pull * step
+      const alongSq = sound * sound + 2 * Math.max(middle, 0)
+      const across = held / r
+      const clock = 1 + farClock * (ownPace(1 - mass / r, alongSq, across * across) - 1)
+      speed = Math.sqrt(alongSq) * clock
+      turn = across / r * clock
+    }
+    const time = step / Math.max(speed, 1e-30)
+    fineTime[k + 1] = fineTime[k] + time
+    fineTurn[k + 1] = fineTurn[k] + turn * time
+  }
+  const whole = fineTime[PATH_FINE]
+  const rest = Math.max(whole - fineTime[PATH_FINE - PATH_REST_STEPS], whole * PATH_REST_LEAST)
+  if (!(whole > 0) || !Number.isFinite(whole)) {
+    pace[3] = 0
+    return false
+  }
+  // The radius row: the seconds and the radians from the farthest radius
+  for (let i = 0; i < PATH_TEXELS; i++) {
+    path[i * 4] = fineTime[i * 4] * second
+    path[i * 4 + 1] = fineTurn[i * 4]
+  }
+  // The time row: the radius in the flow's radii and the radians, at the times whose rest to the end, plus `rest`,
+  // runs evenly in its log from the whole to `rest`
+  const timeRow = PATH_TEXELS * 4
+  let below = 0
+  for (let j = 0; j < PATH_TEXELS; j++) {
+    const left = (whole + rest) * Math.pow(rest / (whole + rest), j / (PATH_TEXELS - 1)) - rest
+    const time = Math.min(Math.max(whole - left, 0), whole)
+    while (below < PATH_FINE - 1 && fineTime[below + 1] < time) below++
+    const gap = fineTime[below + 1] - fineTime[below]
+    const share = gap > 0 ? Math.min(Math.max((time - fineTime[below]) / gap, 0), 1) : 0
+    path[timeRow + j * 4] = Math.exp(logFar + (below + share) * logStep - logUnit)
+    path[timeRow + j * 4 + 1] = fineTurn[below] + share * (fineTurn[below + 1] - fineTurn[below])
+  }
+  track[2] = whole * second
+  track[3] = rest * second
+  // A life is the path from the first radius to the last at the band's middle; in where the last is the nearer
+  pace[1] = Math.abs(fineAt(fineTime, Math.max(last, near), logFar, logStep) - fineAt(fineTime, first, logFar, logStep)) * second
+  pace[2] = last < first ? 1 : -1
+  pace[3] = pace[1] > 0 ? 1 : 0
+  return pace[3] > 0
 }
 
 /**

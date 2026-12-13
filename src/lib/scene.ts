@@ -42,7 +42,7 @@ import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import type { Remnant } from './remnant_fit'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
-import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SWIRL, createFlowSettings, gravityPace, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
+import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, layPath, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { STAR_TABLE, starTable } from './tidal_debris'
@@ -519,8 +519,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const orbitTuning = createOrbitTuning()
   // Star Index's table of mass, a star's before any pass has taken part of it (starTable in tidal_debris.ts)
   const starIndexTable = new Float64Array(STAR_TABLE)
-  // Gravity Pace's numbers for a flow (gravityPace)
-  const flowPace = new Float64Array(4)
   const starSecond = createStarSecond()
   const pair = createPair()
   const shadowShape = createShadowShape()
@@ -2536,14 +2534,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
       const keys = FLOW_KEYS[slot]
       const flow = frame.flows[slot]
-      // Gravity Pace: the flow turns and falls as the field's matter does round the body it turns round
-      // (gravityPace in flows.ts), by the law of gravity the stars and the step move by and the far camera's
-      // clock at Far Clock's share, in the main hole's Schwarzschild radii (its shadow over SHADOW_RADII) and
-      // the time light takes to cross one at the scene's speed of light (CSS pixels a 60 Hz frame)
-      let swirl = state[keys.swirl]
+      // Gravity Pace: the flow turns and falls as the field's matter does round the body it turns round, on the
+      // path layPath (flows.ts) lays by the law of gravity the stars and the step move by and the far camera's
+      // clock at Far Clock's share, in the main hole's Schwarzschild radii (its shadow over SHADOW_RADII) and the
+      // time light takes to cross one at the scene's speed of light (CSS pixels a 60 Hz frame); the shader takes
+      // Gravity Pace's share of its place from that path and the rest from the flow's own powers, and a life
+      // runs the same share of the path's seconds
       let life = state[keys.life]
-      let fall = state[keys.fall]
-      let falloff = state[keys.falloff]
       const inMetres = state[keys.metres] > FLOW_METRES_OFF
       const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
       const pace = state.flowGravity
@@ -2551,24 +2548,26 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const paceUnit = paceAround > 0 ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
       // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
       // them follows Frame Size, so a Kepler pace would change with the zoom
-      if (pace > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
+      if (pace > 0 && state[keys.brightness] > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
         // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
         // mass its size
         const paceMass = paceAround > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(paceAround, 1) : massShare
         const schwarzschild = horizon / SHADOW_RADII
-        gravityPace(
-          flowPace, state[keys.from], state[keys.to], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
-          orbitTuning, state.gravityFarClock
+        const laid = layPath(
+          flow, state[keys.from], state[keys.to], state[keys.spread], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
+          orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare]
         )
-        swirl += (Math.sign(swirl) * flowPace[PACE_SWIRL] - swirl) * pace
-        falloff += (flowPace[PACE_FALLOFF] - falloff) * pace
-        if (Number.isFinite(flowPace[PACE_FALL])) fall += (flowPace[PACE_FALL] - fall) * pace
-        if (Number.isFinite(flowPace[PACE_LIFE])) life += (flowPace[PACE_LIFE] - life) * pace
+        flow.pace[0] = laid ? pace : 0
+        // A ring turns its own life on its circles; a fall's life is the path's at Gravity Pace's share
+        if (laid && flow.pace[2] === 0) flow.pace[1] = Math.max(life, 0.01)
+        else if (laid) life += (flow.pace[1] - life) * pace
+      } else {
+        flow.pace[0] = 0
       }
       stepFlow(
         flow, frame.updateScene ? dt : 0, ownUnit > 0 ? state[keys.brightness] : 0, state[keys.count], state[keys.from], state[keys.to],
-        state[keys.spread], swirl, life, state[keys.trail], state[keys.size], state[keys.thick],
-        fall, falloff, state[keys.flare], state[keys.bell], state[keys.arms], state[keys.armWidth], state.flowArmTurn, state[keys.armPitch]
+        state[keys.spread], state[keys.swirl], life, state[keys.trail], state[keys.size], state[keys.thick],
+        state[keys.fall], state[keys.falloff], state[keys.flare], state[keys.bell], state[keys.arms], state[keys.armWidth], state.flowArmTurn, state[keys.armPitch]
       )
       shareFlow(
         flow, state.flowLiftPower, state.flowPhaseSpread, state.flowLiftRenew, state.flowFadeIn, state.flowFadeOut,

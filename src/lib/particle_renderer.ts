@@ -74,7 +74,8 @@ import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createG
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import {
   FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_AHEAD, FLOW_INDEX_COUNT, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_TEXELS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_AHEAD,
-  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LOOKUP_TRAILS, ORBIT_SPARES, RECORDS_ACROSS, STRETCH_TEXELS,
+  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LOOKUP_TRAILS, ORBIT_SPARES, PATH_TEXELS, PATHS_FROM, RECORDS_ACROSS,
+  RECORDS_FROM, STRETCH_TEXELS,
   createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
@@ -1595,7 +1596,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // (flowLookupVertexShaderSource) into a texture of its own, read on the title's unit by the draws of the lines.
   // Made the first time the lines are cut, each program's attributes in an array of its own. Below the table's
   // bands the texture holds the ring of traces (recordsHeld), each stretch as the ring buffer keeps it, from the
-  // first time the traces are cut
+  // first time the traces are cut, and between the two Gravity Pace's paths (layPath in flows.ts), two rows a flow
   const flowCutBuffer = gl.createBuffer()
   const flowSumBuffers = [gl.createBuffer(), gl.createBuffer()]
   const flowCutFeedback = gl.createTransformFeedback()
@@ -1617,6 +1618,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // keepRow lays each new row there, and a ring made anew (growTraces, a copy put back) is laid whole at the next cut
   let recordRows = 0
   let recordsHeld = false
+  // Which lay of each flow's path its rows hold (FlowSettings.pathMade; -1: none since the texture was made)
+  const pathsLaid = [-1, -1, -1]
   // The words of the row of stretches keepRow is handed, the same bytes as its numbers
   let rowWords: Uint32Array | null = null
   // A stretch of an orbit's trace is drawn by indices of its own, four corners to each of its slices
@@ -2061,7 +2064,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const rows = across === 0 ? Math.max(Math.floor(left / RECORDS_ACROSS), 1) : 1
       const taken = rows > 1 ? rows * RECORDS_ACROSS : Math.min(left, RECORDS_ACROSS - across)
       const width = (rows > 1 ? RECORDS_ACROSS : taken) * STRETCH_TEXELS
-      const y = FLOW_LOOKUP_HEIGHT + row
+      const y = RECORDS_FROM + row
       if (words) {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, across * STRETCH_TEXELS, y, width, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, words, (at - start) * STRETCH_FLOATS)
       } else {
@@ -2381,22 +2384,41 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       gl.bindVertexArray(null)
     }
-    if (tableRows !== FLOW_LOOKUP_HEIGHT + recordRows) {
-      tableRows = FLOW_LOOKUP_HEIGHT + recordRows
-      // The table's texels are 32-bit words read whole; made on the title's unit, which takes the title back after
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-      gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, FLOW_LOOKUP_WIDTH, tableRows, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.bindTexture(gl.TEXTURE_2D, titleLent)
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
-    }
+    sizeTable(target)
+  }
+
+  // The table's texture made again whenever the ring of traces it holds below its bands and paths needs more rows
+  // (recordRows), which drops the paths and the stretches it held. Leaves `target` bound
+  function sizeTable (target: WebGLFramebuffer | null) {
+    if (tableRows === RECORDS_FROM + recordRows) return
+    tableRows = RECORDS_FROM + recordRows
+    pathsLaid.fill(-1)
+    // The table's texels are 32-bit words read whole; made on the title's unit, which takes the title back after
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, FLOW_LOOKUP_WIDTH, tableRows, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.bindTexture(gl.TEXTURE_2D, titleLent)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+  }
+
+  // A flow's path under Gravity Pace (layPath) laid into its two rows of the table when it was laid anew, the table's
+  // texture sized first; the texture bound on the title's unit meanwhile, and what was there again after
+  function putPath (flow: FlowSettings, slot: number, target: WebGLFramebuffer | null) {
+    sizeTable(target)
+    if (pathsLaid[slot] === flow.pathMade) return
+    pathsLaid[slot] = flow.pathMade
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, PATHS_FROM + 2 * slot, PATH_TEXELS, 2, gl.RGBA_INTEGER, gl.UNSIGNED_INT, flow.pathWords)
+    gl.bindTexture(gl.TEXTURE_2D, titleLent)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
   // The trails of a line program cut where the rays sweep its image (drawFlows, drawOrbits): a pass of the program
@@ -2528,6 +2550,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // its pieces, in one draw an image of those the trails ask
     const cut = !onMap && cutsDrawn(step, front)
     if (cut) makeCuts(target)
+    for (let slot = 0; slot < frame.flows.length; slot++) {
+      const flow = frame.flows[slot]
+      if (flow.pace[0] > 0 && flow.brightness > 0 && flow.count > 0) putPath(flow, slot, target)
+    }
     lendTitle(flowLookupTexture)
     setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
@@ -2597,6 +2623,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.path, 'from', flow.from, 'to', flow.to, 'spread', flow.spread, 'wound', flow.wound)
       put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
       put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
+      const pace = flow.pace
+      put4(gl, u.pace, 'share', pace[0], 'row', PATHS_FROM + 2 * slot, 'span', pace[1], 'way', pace[2])
+      if (pace[0] > 0) {
+        const track = flow.track
+        put4(gl, u.track, 'far', track[0], 'near', track[1], 'end', track[2], 'rest', track[3])
+      }
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
       if (cut) cutFlow(flow.count, slot, target)
       // Each image's pieces, then the spares its trails ask, FLOW_SEGMENTS an instance, each reading its

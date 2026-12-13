@@ -17,7 +17,7 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
 | Flow B, the same | `flowB`, `flowBCount`, `flowBFrom`, `flowBTo`, `flowBSpread`, `flowBSwirl`, `flowBLife`, `flowBTrail`, `flowBSize`, `flowBPair`, `flowBTilt`, `flowBNode`, `flowBThick`, `flowBFall`, `flowBFalloff`, `flowBFace`, `flowBFlare`, `flowBBell`, `flowBArms`, `flowBArmWidth`, `flowBArmPitch`, `flowBMetres`, `flowBColor` |
 | Flow C | `flowC`, `flowCCount`, `flowCFrom`, `flowCTo`, `flowCSpread`, `flowCSwirl`, `flowCLife`, `flowCTrail`, `flowCSize`, `flowCPair`, `flowCTilt`, `flowCNode`, `flowCThick`, `flowCFall`, `flowCFalloff`, `flowCFace`, `flowCFlare`, `flowCBell`, `flowCArms`, `flowCArmWidth`, `flowCArmPitch`, `flowCMetres`, `flowCColor` |
 | Shared: the pair's plane, the heights' draw, fades, the near camera, the seed | `flowPairPlane`, `flowLiftPower`, `flowPhaseSpread`, `flowLiftRenew`, `flowFadeIn`, `flowFadeOut`, `flowDimmest`, `flowTrailFade`, `flowNearFade`, `flowNearGone`, `flowSeed` |
-| Shared: the ring it feeds, Kepler's pace, the first arm | `flowRingFeed`, `flowRingFlicker`, `flowGravity`, `flowArmTurn` |
+| Shared: the ring it feeds, gravity's path and the disc's viscosity, the first arm | `flowRingFeed`, `flowRingFlicker`, `flowGravity`, `flowViscosity`, `flowArmTurn` |
 | Shared: the traced disc | `flowTrace`, `flowTraceHide`, `flowTraceDoppler`, `flowTraceTint`, `flowTraceHeat`; its heat `discKelvin`, its brightness by the shift `particleBeam` |
 
 - The two radii are the shape: `flowATo` equal to `flowAFrom` is a ring placed where it is asked, no
@@ -35,6 +35,10 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
   in metres zooms with `frameMetres` and keeps every particle where it is.
 - An outflow with `flowAFall` below 1 races through its outer part, its pace growing with distance:
   receding galaxies, Hubble's law. The field's flight reads as a ship at warp speed instead.
+- `flowGravity` 1 is the field's own path: a flow that turns drifts in as a thin disc for hundreds of turns
+  (fewer at a higher `flowViscosity` or a thicker `flowAThick`), its life that whole drift, so it reads as a
+  steady disc whose matter creeps in and plunges inside the last stable circle; with `flowASwirl` 0 it is a
+  straight fall from rest at infinity, timed by the pull.
 - `flowALife` long on a ring is a steady ring, short a twinkle; `flowACount` adds and takes particles at once.
   Every number of a flow moves along a track.
 - A spiral galaxy is three flows: an old disc without arms and a long Life; young stars on 2 arms of pitch

@@ -16,25 +16,21 @@ Sources: step 2.14.
 
 ### E10. A flow's fall and turn keep what gravity keeps
 
-Sources: bodies 2.12. The blast's push landed on 13.12.2026 (its commit, `git log --grep E10`); the flows are what is left.
+Sources: bodies 2.12. The blast's push landed on 13.12.2026, and the flows' path on 13.12.2026 (their commits, `git log
+--grep E10`); what is left is the spin's share and the mirror.
 
-- **Now.** A flow falls with no angular momentum while it turns at an orbit's rate. Gravity Pace, 0 by default and
-  skipping a flow measured in metres, takes both from the field's law (`gravityPace` in `flows.ts`: Pull Falloff,
-  Relativity, Far Clock), exact at the flow's two radii and a power between them, and round a spin it takes
-  Schwarzschild's circle, Kerr's turning 8% slower at one radius going with a spin of 0.998 (B6's commit).
-- **Size** (measured 13.12.2026 on `gravityPace` against the field's circle, a flow from 12 radii to 1, the scene's
-  default hole): at Relativity and Far Clock both 0 or both 1 the power is the law, 0.00%. At Relativity 1 and Far
-  Clock 0 the turn is off by up to 16.2% (at 2.3 radii; 12.9% at 1.5, 15.5% at 3, 9.1% at 6), at Relativity 0 and
-  Far Clock 1 by up to 9.3%; along one fall of the default path that leaves a particle up to 0.29 and 0.19 radii
-  from its place round the hole, some 25 and 16 px round the default hole (a shadow of 86 px at 1080p). The fall's speed at Far Clock 1
-  is 14% off and its time 7% (B6's numbers). With the thin disc's drift of the Target a particle turns for many
-  orbits on its way in, so the turn's share grows into its whole place round the hole.
-- **Target.** A flow's path stays a closed form with no state, and its fall and its turn come from one L: a thin
-  disc's drift, v_r = -alpha (H / R)² v_K, alpha a knob; under Gravity Pace the field's law at every radius, a table
-  of the path the flow vertex shader reads in place of its two powers.
-- **Done when.** A flow at Gravity Pace 1 turns at the field's circle's rate within 1% at three radii (sqrt(GM / r³)
-  at Relativity and Far Clock both 0 or both 1), at Relativity 1 and Far Clock 0 too, as a law of
-  `scripts/laws/flows.mjs`, with the shader's table held to `gravityPace` by a mirror.
+- **Now.** Under Gravity Pace a flow's path is the field's at every radius (`layPath` in `flows.ts`, a table of two
+  rows a flow in the lines' table, read by `pathAt` in the flow vertex shader): a flow that turns is a thin disc on the
+  field's circles drifting in at 3/2 alpha (H / R)^2 v_K over 1 - sqrt(r_in / r), alpha the new knob Viscosity, held
+  at the speed of sound at its inner edge, and keeps that edge's L inside it; Swirl 0 falls from rest at infinity.
+  Round a spinning hole the path is Schwarzschild's still, under B6's yes (11.12.2026), now written over `layPath`:
+  Kerr's circle turns 8% slower going with a spin of 0.998 at one radius (2.6 r_s), and its last stable orbit there is
+  0.62 r_s (1.24 M), not 3.
+- **Target.** Round a spin the table laid from Kerr's equatorial circles and last stable orbit of the flow's tilt
+  round the spin (`kerr_orbit.ts`, as `lastOrbit` takes it for the flow's light), the same lay when the spin changes.
+- **Done when.** The laws of `scripts/laws/flows.mjs` hold (written 13.12.2026 under the operator's word of no tests,
+  not run), and the shader's read of the table (`pathAt`) is held to `layPath` by a mirror row: the mirrors' reader
+  (`glsl_run.mjs`) reads no `texelFetch` of a `usampler2D` and no `ivec2` yet, which that row needs first.
 
 ### E13. A bound field's newborn stand where their fall puts them
 

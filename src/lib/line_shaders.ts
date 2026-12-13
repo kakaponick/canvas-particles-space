@@ -4,8 +4,8 @@
 
 import { LATTICE_SEGMENTS } from './space_lattice'
 import {
-  FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, LOOKUP_HALVINGS, MOST_SLICES, PIECE_SLICES,
-  RECORDS_ACROSS, STRETCH_TEXELS
+  FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, LOOKUP_HALVINGS, MOST_SLICES, PATH_TEXELS, PIECE_SLICES,
+  RECORDS_ACROSS, RECORDS_FROM, STRETCH_TEXELS
 } from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
@@ -93,6 +93,13 @@ export const FLOW_ROWS = {
   // Spiral arms: how many a particle is born on (0 = anywhere), the share of the gap between two the births
   // spread over, radians the first stands at, radians an arm turns by over an e-fold of radius
   arms: ['count', 'width', 'turn', 'wind'],
+  // Gravity Pace's path (layPath in flows.ts): the share of a particle's place it gives (0: none, no table read), the
+  // row of the table its radius row stands in (its time row the next), the seconds a life spans along it, which way
+  // it runs (1 in, -1 out, 0 a ring on its circles)
+  pace: ['share', 'row', 'span', 'way'],
+  // Its reach: the logs of its farthest and nearest radii in the flow's radii, the seconds from the one to the
+  // other, and the seconds the time row's evenly spaced logarithms rest on
+  track: ['far', 'near', 'end', 'rest'],
   // The flow's clock in lives: the share of the life now running, the whole lives before; the share of a life
   // one piece of trail spans
   age: ['phase', 'lives', 'piece'],
@@ -434,7 +441,7 @@ ${BEHIND_GLSL}
 
 // The table the spares of a line program's trails find their trails in (flowLookupVertexShaderSource): a flow's,
 // a particle's trail a trail, or the stars' traces', FLOW_SEGMENTS stretches a trail in the order they are drawn,
-// with the stretches themselves below its bands (STRETCH_TEXELS a stretch, RECORDS_ACROSS a row). Its texels are
+// with the stretches themselves below its bands and the flows' paths (STRETCH_TEXELS a stretch, RECORDS_ACROSS a row). Its texels are
 // 32-bit words, each number's bits. Bound on the title's unit while the lines are drawn in slices (u_cuts 1 or 3)
 const TABLE_GLSL = `
   uniform highp usampler2D u_flowLookup; // the table, while u_cuts is 1 or 3
@@ -445,7 +452,7 @@ const TABLE_GLSL = `
   const int LOOKUP_STEP = ${2 ** (LOOKUP_HALVINGS - 1)};
   const int STRETCH_TEXELS = ${STRETCH_TEXELS};
   const int RECORDS_ACROSS = ${RECORDS_ACROSS};
-  const int RECORDS_FROM = ${FLOW_LOOKUP_HEIGHT};
+  const int RECORDS_FROM = ${RECORDS_FROM};
 
   // Texel "k" of trail "trail" in the table
   vec4 lookupOf (int trail, int k) {
@@ -959,6 +966,49 @@ ${DISC_SHIFT_GLSL}
     return vec3(u_place_hole + at, depth / u_turnY_depth);
   }
 
+  const float PATH_LAST = ${PATH_TEXELS - 1}.0;
+
+  // Texel "at" of row "row" of the table, from 0 to PATH_LAST, between two texels the mix of them: Gravity Pace's
+  // path (layPath in flows.ts), its numbers' bits
+  vec4 pathRead (float row, float at) {
+    float held = clamp(at, 0.0, PATH_LAST);
+    float below = min(floor(held), PATH_LAST - 1.0);
+    ivec2 texel = ivec2(int(below), int(row));
+    vec4 lower = uintBitsToFloat(texelFetch(u_flowLookup, texel, 0));
+    vec4 upper = uintBitsToFloat(texelFetch(u_flowLookup, texel + ivec2(1, 0), 0));
+    return mix(lower, upper, held - below);
+  }
+
+  // A particle born at "band" on Gravity Pace's path, read off its radius row at its birth's radius: the seconds
+  // along the path it stands at at "age" of its life (x), the radians the path had turned at its birth (y), and a
+  // ring's turn a second on its circle (z)
+  vec3 pathBirth (float age, float band) {
+    float at = (log(band / u_law_first) - u_track_far) / (u_track_near - u_track_far) * PATH_LAST;
+    vec4 birth = pathRead(u_pace_row, at);
+    return vec3(birth.x + u_pace_way * age * u_pace_span, birth.y, birth.z);
+  }
+
+  // 1 while a particle stands on Gravity Pace's path at "age", 0 once it has run past either end: in at the photon
+  // sphere, where the hole takes it, or out past the farthest the band reaches
+  float onPath (float age, float band) {
+    if (u_pace_share <= 0.0 || u_pace_way == 0.0) return 1.0;
+    float time = pathBirth(age, band).x;
+    return time > 0.0 && time < u_track_end ? 1.0 : 0.0;
+  }
+
+  // Where Gravity Pace's path has a particle born at "band" at "age" of its life: its radius in the flow's radii
+  // and the radians it has turned since its birth. A ring turns on its circle; a fall reads the time row at the
+  // log of the rest of the path's time, which the row is laid evenly in
+  vec2 pathAt (float age, float band) {
+    vec3 birth = pathBirth(age, band);
+    if (u_pace_way == 0.0) return vec2(band / u_law_first, birth.z * age * u_pace_span);
+    float time = clamp(birth.x, 0.0, u_track_end);
+    float whole = u_track_end + u_track_rest;
+    float at = log((u_track_end - time + u_track_rest) / whole) / log(u_track_rest / whole) * PATH_LAST;
+    vec4 now = pathRead(u_pace_row + 1.0, at);
+    return vec2(now.x, u_pace_way * (now.y - birth.y));
+  }
+
   // Where a particle stands at an age of 0 to 1 of its life, in device pixels from the black hole: in its
   // flow's plane, then above it. "band" is its place across the band, as a multiple of the band's middle,
   // "turn" the angle it appeared at, "lift" its own share of the disc's height and the phase of its orbit's tip.
@@ -968,7 +1018,8 @@ ${DISC_SHIFT_GLSL}
   // orbits each tipped a little, so the height swings with the turn; it is the thickness's share of the radius
   // at the first radius and grows past there as the radius to the flare's power. "along" comes back the way
   // its orbit runs there, the place's rate with its angle: round the hole the way it turns, with the height's
-  // swing of its tipped orbit
+  // swing of its tipped orbit. Under Gravity Pace the field's own path takes its share of the radius and the angle
+  // (pathAt)
   vec3 placeAt (float age, float band, float turn, vec2 lift, out vec3 along) {
     float fallen = mix(u_path_from, u_path_to, age);
     float x = (u_path_to - u_path_from) * age / u_path_from;
@@ -978,6 +1029,12 @@ ${DISC_SHIFT_GLSL}
       : (pow(1.0 + x, k) - 1.0) / (k * x);
     float angle = turn + u_path_wound * age * mean * pow(band, -u_law_turn);
     float share = band * pow(fallen, u_law_fall);
+    // Under Gravity Pace its share of the place is the field's own path's, the way Swirl turns (0: a straight fall)
+    if (u_pace_share > 0.0) {
+      vec2 path = pathAt(age, band);
+      share = mix(share, path.x, u_pace_share);
+      angle = mix(angle, turn + sign(u_path_wound) * path.y, u_pace_share);
+    }
     float radius = share * u_place_unit;
     float height = u_shape_height * lift.x * radius;
     if (u_shape_grow != 1.0) height *= pow(share * u_law_first, u_shape_grow - 1.0);
@@ -1085,9 +1142,10 @@ ${DISC_SHIFT_GLSL}
     return shiftLight(doppler, u_heat_beam) * climbedAt(well, u_shift_doppler, u_heat_beam, shifted);
   }
 
-  // A particle appears over the first share of its life and leaves over the last
-  float present (float age) {
-    return smoothstep(0.0, u_draw_appear, age) * (1.0 - smoothstep(1.0 - u_draw_leave, 1.0, age));
+  // A particle appears over the first share of its life and leaves over the last, and is gone once it leaves
+  // Gravity Pace's path (onPath)
+  float present (float age, float band) {
+    return smoothstep(0.0, u_draw_appear, age) * (1.0 - smoothstep(1.0 - u_draw_leave, 1.0, age)) * onPath(age, band);
   }
 
   // Point "k" of a particle's trail (0 the particle, PIECES the end of its tail) as a corner places it before the
@@ -1113,7 +1171,7 @@ ${DISC_SHIFT_GLSL}
     vec4 newer = trailPoint(age, 0.0, band, turn, lift);
     for (int p = 0; p < PIECE_COUNT; p++) {
       vec4 older = trailPoint(age, float(p + 1), band, turn, lift);
-      bool drawn = u_turnY_depth >= 0.0 && present(max(age - float(p) * u_age_piece, 0.0)) > 0.0 && min(older.z, newer.z) > u_style_fadeTo;
+      bool drawn = u_turnY_depth >= 0.0 && present(max(age - float(p) * u_age_piece, 0.0), band) > 0.0 && min(older.z, newer.z) > u_style_fadeTo;
       float imaged = drawn && older.w + newer.w <= 0.0 ? 1.0 : 0.0;
       vec2 away = vec2(older.z, newer.z);
       primary[p] = turnSide(false, imaged, older.xy, newer.xy, away);
@@ -1200,8 +1258,8 @@ ${DISC_SHIFT_GLSL}
     // particle itself stands out
     float leftNewer = 1.0 - piece / PIECES;
     float leftOlder = 1.0 - (piece + 1.0) / PIECES;
-    float lightNewer = present(newer) * pow(max(leftNewer, 0.000001), u_style_trail);
-    float lightOlder = present(older) * pow(max(leftOlder, 0.000001), u_style_trail);
+    float lightNewer = present(newer, band) * pow(max(leftNewer, 0.000001), u_style_trail);
+    float lightOlder = present(older, band) * pow(max(leftOlder, 0.000001), u_style_trail);
     if (lightNewer <= 0.0 || u_turnY_depth < 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;

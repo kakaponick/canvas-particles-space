@@ -1508,7 +1508,7 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
  * The pace of a body's own clock against a far camera's round a body that does not spin, d tau / dt = (1 - r_s /
  * r) / E (ownClock in step_laws.ts): `climb` is 1 - r_s / r, above 0, and `alongSq` and `acrossSq` the squares of
  * the body's own speed along the radius and across it, in light's. The stars' (paceAt) and a flow's Gravity Pace
- * (gravityPace in flows.ts).
+ * (layPath in flows.ts).
  */
 export const ownPace = (climb: number, alongSq: number, acrossSq: number) => climb / Math.sqrt(climb * (1 + acrossSq) + alongSq)
 

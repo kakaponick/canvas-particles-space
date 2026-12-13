@@ -585,6 +585,7 @@ function SettingsBody () {
           <SettingsGroup label="All Flows">
             <SettingSlider field="flowTrace" />
             <SettingSlider field="flowGravity" />
+            <SettingSlider field="flowViscosity" />
             <SettingSlider field="flowArmTurn" />
           </SettingsGroup>
           <SettingsFine>
