@@ -2,16 +2,6 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
-### A field law's chance read by a law written for the run and taken out (2026-12-13)
-- Wanted / got: E62, how often a field that is the stream's reads past a field law's bar. A waiting law put into
-  `birth.mjs` for one run laid 9 600 of the model's own stationary bodies a scene before and after the carry (11
-  minutes of 14 processes), and a script outside the repository drew them again as each law reads; drawn so, the pool's
-  own noise read as a drift of the carry, 4.4% past 3.5 where each body's two states swapped at even odds read 0.8%.
-- Missing: a door that reads a field law's chance at its scenes, its bodies and its bar, the pool kept with the
-  law's kept run (`node scripts/laws.mjs --chance <words>`), so a new law of a stationary field names its chance
-  without a scratch law.
-- Where: `FIELD_BAR` in `scripts/laws/birth.mjs` (the habit, in its comment: the swap), `docs/scene/birth.md`.
-
 ### A fall's size near a pair's horizon read by a script of one's own (2026-12-13)
 - Wanted / got: E31's size, what a body crossing the last twentieth of a horizon's radius draws by the held field
   against the hole's own geodesic; no lab reads a body's place and light near a horizon over frames, so a script
@@ -32,6 +22,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   closure a piece; the reader of GLSL compiled once a text (mirror echoMovingGrain, 153 to 282 s in one law);
   `laws.mjs --case <k> <words>`, one case in this process for a profiler.
 - Where: `scripts/laws_kept.mjs`, `scripts/laws/step_model.mjs`, `scripts/mirrors/glsl_run.mjs`.
+
+### Eleven field laws measured through words that name one law (2026-12-13)
+- Wanted / got: E65, each field law's chance before and after; `laws.mjs` takes one phrase, so the eleven laws of
+  `birth.mjs` took six runs side by side, and a phrase they share ("standard deviations") took E62's four too. The
+  chance of a law over parts is read in its join, in one process: the passes' law on the pair's metric took 15 578 s
+  of the clock where it takes 680.
+- Missing: several phrases a run (`laws.mjs <words> --or <words>`); a law's chance read in its cases' processes.
+- Where: `scripts/laws.mjs`'s words, `SPACE_LAW_CHANCE` in `scripts/laws/chance.mjs`.
 
 ### A bound read over a law's cases that stopped at its first number out (2026-12-13)
 - Wanted / got: F24, how far the image of a path stands off the slices drawn, over ten pieces and both images, to

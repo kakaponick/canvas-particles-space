@@ -63,7 +63,7 @@ Reads:
 
 Checked (`pnpm test`):
 
-- `scripts/laws/birth.mjs`, on the step's model at its own pieces: placed matter in orbit and on the sheet against the model's long past with its births spread over it, by distance, height and how many go out and in; carried for `ORBIT_SPANS` against four times that span. Its laws name the scenes (the defaults, the ring of tilted circles, the last stable orbit, Pull Falloff 4 where none stays, Spin 0.9 with and against, the sheet's ellipses) and the bound, 3.5 standard deviations.
+- `scripts/laws/birth.mjs`, on the step's model at its own pieces: placed matter in orbit and on the sheet against the model's long past with its births spread over it, by distance, height and how many go out and in; carried for `ORBIT_SPANS` against four times that span. Its laws name the scenes (the defaults, the ring of tilted circles, the last stable orbit, Pull Falloff 4 where none stays, Spin 0.9 with and against, the sheet's ellipses) and the bound, `FIELD_BAR`'s 4.75 standard deviations at 1 850 bodies, which two fields that are one read past by chance under once in 1 000 (E65; docs/scene/birth.md).
 - The circle's speed is one law in the step and on the main thread (`circularSpeed`), and so is the speed round a spin (`orbitSpeed` against `kerrOrbitSpeed`): rows of `scripts/mirrors/rows.mjs`.
 
 ## The jets' field is a GRMHD simulation's
