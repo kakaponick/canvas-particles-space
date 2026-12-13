@@ -89,6 +89,29 @@ ${MOTION_LIGHT_GLSL}
     return climbedBy(wellOf(dist, shadow, lift), shifted);
   }
 
+  // The climb out of a pair's field (F34): light climbs out of the pair's metric, g = sqrt(-g_00 at the source /
+  // -g_00 at the camera), and -g_00 of two holes is the product of each hole's own well with the terms the two share
+  // (pairPull's lapseSq, step_pair.ts): Einstein, Infeld and Hoffmann's interaction, r_s1 r_s2 / (2 d) (1 / r1 + 1 /
+  // r2), and the gauge's term, -r_s1 r_s2 / 2 ((n1 . n2)(1 / r1^2 + 1 / r2^2) + e . n1 / r1^2 - e . n2 / r2^2), e the
+  // line from the main hole to the second ("line", a unit, "gap" long), "from1" and "from2" the place from each hole,
+  // "sizes" their r_s, all in one unit. "own" is the product of the holes' own wells as a body's observer takes them
+  // (wellOf, kerrLapse; round a pair that moves or spins in each hole's own frame, F47, whose boosts count the holes'
+  // velocities, so the metric's terms of them are not taken twice), "carried" what the holes' accelerations add,
+  // -(r_s / 2)(n . w) / c^2 of each (E36), which no boost counts. Inside a horizon (own 0) nothing climbs out; at one
+  // the pair's first post-Newtonian lapse stands some r_s2 / (2 d) above 0, held at LEAST_CLIMB by climbedBy past it.
+  // The camera's climb is the same metric's (pairMetric of pair_metric.ts, cameraClimb in scene.ts), so a body at rest
+  // beside the camera is seen unshifted
+  float pairLapse (float own, float carried, vec3 from1, vec3 from2, vec3 line, float gap, vec2 sizes) {
+    if (own <= 0.0) return 0.0;
+    float r1 = max(length(from1), 0.000001);
+    float r2 = max(length(from2), 0.000001);
+    float across = 0.5 * sizes.x * sizes.y;
+    float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
+    float shared = across / max(gap, 0.000001) * (1.0 / r1 + 1.0 / r2) -
+      across * (dot(from1, from2) / (r1 * r2) * inverseSq + dot(line, from1) / (r1 * r1 * r1) - dot(line, from2) / (r2 * r2 * r2));
+    return max(own + shared + carried, 0.0);
+  }
+
   // heldStill's twin round a hole that spins (F28): a particle's motion as the observer who turns with space
   // beside it counts it, the one by whose clock the climb out of that hole's well is taken (kerrLapse, alpha^2
   // = Sigma Delta / A). "motion" is the speed the step keeps, Kerr's w in light's speed: along the radius dr /

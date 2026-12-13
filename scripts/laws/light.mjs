@@ -15,7 +15,8 @@
 // What the composite draws adds in light (docs/scene/light.md): its whole main, cut out of the pass's text and
 // run for one pixel, gives the screen's numbers of a ring over the particles' light, of each alone, and of both;
 // and what it draws with no shift of its own comes in g^Beaming brighter by the camera's own climb, read with
-// the number advance hands it from cameras 29, 12 and 3 r_s off, as the sheet's light it sends.
+// the number advance hands it from cameras 29, 12 and 3 r_s off, as the sheet's light it sends. Round two holes a
+// body's climb (the step's pairLapse) and the camera's together are the pair's metric's (F34).
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table } from '../mirrors/glsl_run.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
@@ -351,6 +352,70 @@ export default function light ({ law }, m) {
       t.above('the sheet\'s colour, sent', sent.length, 0)
       const share = sent[sent.length - 1] / (composite.gridColor.r * grid.brightness)
       t.within(`from ${D} r_s, the sheet's light in the screen's numbers made light, against g^Beaming`, share ** m.shift_light.SCREEN_GAMMA, want, 1e-5)
+    }
+  })
+
+  // F34: round two holes light climbs out of the pair's metric, g = sqrt(-g_00 at the source / -g_00 at the camera).
+  // Two equal still holes 10 r_s apart (Distance 10 r_s in hole radii, Orbit Speed 0), the camera moved in to 29 r_s
+  // from the main one along its line of sight; the camera's climb is the number advance hands the composite
+  // (cameraClimb), the source's the step's own text (pairLapse and climbedBy of step_light.ts, cut out and run in
+  // doubles and as a card rounds it) for a body at rest 10 r_s from each hole, handed the product of the holes' wells
+  // as the step lays it. The two together against the pair's metric (pairMetric of pair_metric.ts) at both places;
+  // F29's product of the wells stood 0.11% off it at the camera alone
+  law('Round two holes a body at rest is seen shifted as the pair\'s metric says, by the step and the camera together: two equal still holes 10 r_s apart, a body 10 r_s from each, a camera 29 r_s off, g = sqrt(-g_00 at the body / -g_00 at the camera) within 0.1%, and the camera\'s climb the metric\'s own within 1e-9', t => {
+    const { SHADOW_RADII } = m.units
+    const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
+    const { pairRow, pairMetric } = m.pair_metric
+    const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const climbText = cutFunction(stepText, 'pairLapse', ['climbedBy']).text
+    const readers = [['', readGlsl(climbText)], [' as a card rounds it', readGlsl(climbText, CARD)]]
+    const D = 29
+    const settings = { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, particleBeam: 4, companionSize: 1, companionDistance: 10 / SHADOW_RADII, companionSpeed: 0 }
+    const start = 1 / frameOf(m, settings).composite.traceU
+    const { scene: made, input } = sceneOf(m, { ...settings, cameraMoveIn: (start - D) / SHADOW_RADII })
+    for (let frame = 0; frame < 2; frame++) made.advance(1 / 60, input)
+    const { composite, step } = made.frame
+    t.near(`the camera moved in to ${D} r_s: its distance as the lens's camera has it, r_s`, 1 / composite.traceU, D, 0.01 * D)
+    // The holes in the scene's units: r_s of each the shadow's over SHADOW_RADII, as the step's climb takes it
+    const unit = step.holeDepth / step.focal
+    const rs = step.holeRadius * step.holeMass * unit / SHADOW_RADII
+    const first = [step.holeWorldX, step.holeWorldY, step.holeWorldZ]
+    const second = [step.companionWorldX, step.companionWorldY, step.companionWorldZ]
+    t.within('the second hole\'s r_s over the main one\'s', step.companionRadius * unit / SHADOW_RADII, rs, 1e-9)
+    const line = [0, 1, 2].map(c => second[c] - first[c])
+    const gap = Math.hypot(...line)
+    t.near('the gap between the holes, r_s', gap / rs, 10, 0.01)
+    t.is('the holes stand still', Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ, step.companionVelX, step.companionVelY, step.companionVelZ), 0)
+    const e = line.map(c => c / gap)
+    // The camera on the main hole's line of sight, the scene's z running away from it; the body 10 r_s from each
+    // hole, off the middle of the line square to it, toward the camera's side
+    const camera = [first[0], first[1], first[2] - D * rs]
+    const middle = [0, 1, 2].map(c => 0.5 * (first[c] + second[c]))
+    const toCamera = [0, 0, -1]
+    const along = toCamera[0] * e[0] + toCamera[1] * e[1] + toCamera[2] * e[2]
+    let square = toCamera.map((c, i) => c - along * e[i])
+    if (Math.hypot(...square) < 1e-6) square = [e[1], -e[0], 0]
+    const squareLength = Math.hypot(...square)
+    const reach = Math.sqrt(100 - 0.25 * (gap / rs) * (gap / rs)) * rs
+    const body = [0, 1, 2].map(c => middle[c] + reach * square[c] / squareLength)
+    const row = pairRow({ first, second, sizes: [rs, rs], floors: [m.units.PAIR_FLOOR * rs, m.units.PAIR_FLOOR * rs] }, m.particle_simulation.fieldLight(step) * unit)
+    const metric = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    pairMetric(row, camera, metric)
+    const atCamera = -metric[0]
+    pairMetric(row, body, metric)
+    const atBody = -metric[0]
+    t.within('the camera\'s climb against the metric\'s, -log2(-g_00) / 2 at Redshift 1', composite.cameraClimb, -0.5 * Math.log2(atCamera), 1e-9)
+    const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+    numbers[STEP_SLOTS.redshift] = step.redshift
+    numbers[STEP_SLOTS.beam] = step.beam
+    const from1 = [0, 1, 2].map(c => (body[c] - first[c]) / rs)
+    const from2 = [0, 1, 2].map(c => (body[c] - second[c]) / rs)
+    const own = (1 - 1 / Math.hypot(...from1)) * (1 - 1 / Math.hypot(...from2))
+    const want = Math.sqrt(atBody / atCamera)
+    for (const [how, run] of readers) {
+      const [shifted] = run({ own, from1, from2, e, gap: gap / rs, sizes: [1, 1] }, 'float shifted = 0.0; float kept = climbedBy(pairLapse(own, 0.0, from1, from2, e, gap, sizes), shifted);', ['shifted'],
+        { u_step: numbers })
+      t.within(`the body's light seen from the camera, g, against the pair's metric's${how}`, 2 ** (shifted + composite.cameraClimb), want, 0.001)
     }
   })
 }

@@ -138,21 +138,6 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
-### F34. Round a pair a particle's climb and the camera's are the pair's lapse
-
-Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metric.ts` (`pairMetric`).
-
-- **Now.** Round two holes the step adds the doublings of each hole's well to a particle's climb
-  (`climbedBy` in `step_space_light.ts` and `step_sheet.ts`), the product of the two lapses, and F29 the
-  camera's the same way. The pair's own -g_00 (`pairMetric`) holds the interaction and the holes' motion
-  besides: from 12 r_s off, two equal still holes 4 r_s apart give the camera a g 0.8% off it, 10 r_s apart
-  0.11%; a quarter as heavy 30 r_s off, 0.002%.
-- **Law.** Light climbs out of the pair's metric: g = sqrt(-g_00 at the source / -g_00 at the camera).
-- **Target.** The step's climb through the lapse of the pair's field it already lays (`pairAt`), and the
-  camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
-- **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
-  r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.
-
 ### F41. In a growing space the camera sees the scene as one moving with the growth does
 
 Sources: E39 (11.12.2026; deleted 13.12.2026 as untrue, its commit); F41's first part (13.12.2026: `comovingRay`,

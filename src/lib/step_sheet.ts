@@ -359,15 +359,15 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     did.end = hole + to;
     did.rideFrom = vec3(from, 0.0);
     did.rideTo = vec3(to, 0.0);
-    // Light from near the hole climbs out of its well, by the particle's own distance: round a hole that spins
-    // as a clock that does not turn against space keeps time in its equator (kerrLapse)
+    // Light from near the hole climbs out of its well, by the particle's own distance: round a hole that spins as a clock
+    // that does not turn against space keeps time in its equator (kerrLapse); round two out of the pair's metric (pairLapse)
     float light = 1.0;
     if (hasHole && s_redshift > 0.0) {
-      light = spin != 0.0 ? climbedBy(kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)), did.shift) : climbed(r, s_holeMass, s_holeLift, did.shift);
-      if (secondRadius > 0.0) {
-        float apart = length(at - second);
-        light *= secondSpin != 0.0 ? climbedBy(kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)), did.shift) : climbed(apart, secondRadius, 0.0, did.shift);
-      }
+      float climb = spin != 0.0 ? kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)) : wellOf(r, s_holeMass, s_holeLift);
+      float apart = length(at - second);
+      if (secondRadius > 0.0) climb = pairLapse(climb * (secondSpin != 0.0 ? kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)) : wellOf(apart, secondRadius, 0.0)), 0.0,
+          vec3(at, 0.0), vec3(at - second, 0.0), vec3(second / max(length(second), 0.000001), 0.0), length(second), vec2(s_holeMass, secondRadius) / SHADOW_RADII);
+      light = climbedBy(climb, did.shift);
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole, whose
     // inner edge is its last stable orbit there

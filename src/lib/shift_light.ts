@@ -52,7 +52,8 @@ export function restWell (r: number, cosTheta: number, spin: number, lift: numbe
  * The doublings of its frequency all light comes in shifted by to a camera at rest in a hole's well `well`
  * (restWell), to the power of Redshift (`redshift`), as a particle's climb is: -redshift log2(well) / 2, bluer
  * the deeper it stands, held where a horizon leaves LEAST_CLIMB as the step holds a particle's (climbedBy in
- * step_light.ts). A camera in the wells of two holes takes the two added, as the step's particles do.
+ * step_light.ts). A camera round two holes takes the pair's -g_00 where it stands (pairMetric; cameraClimb in
+ * scene.ts, F34), as the step's particles take the pair's lapse (pairLapse).
  */
 export const climbSeen = (well: number, redshift: number) => -0.5 * redshift * Math.log2(Math.max(well, LEAST_CLIMB))
 

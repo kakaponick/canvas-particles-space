@@ -54,19 +54,41 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     }
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance (round a pair that
     // moves or spins its distance in that hole's own frame: E67, E66, F47), and round a spinning hole by its angle
-    // from the axis too, as a clock that does not turn against space keeps time there
+    // from the axis too, as a clock that does not turn against space keeps time there; round a pair out of the pair's
+    // metric, the wells' product with the terms the two share (pairLapse, F34)
     if (hasHole && s_redshift > 0.0) {
+      float climb = 1.0;
       for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
         if (lit) from = litFrom[k];
         float dist = length(from);
         if (spins[k] > 0.0) {
           float schwarzschild = shadows[k] / SHADOW_RADII;
-          shown *= climbedBy(kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]), did.shift);
+          climb *= kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]);
         } else {
-          shown *= climbed(dist, shadows[k], lifts[k], did.shift);
+          climb *= wellOf(dist, shadows[k], lifts[k]);
         }
       }
+      // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+      // taken as recommended), 13.12.2026, F34 of docs/physics_plan.md: round a pair one of whose holes spins the wells'
+      // product is each hole's own, alpha^2 of the observer who turns with space beside it (kerrLapse), as kerrSeen counts
+      // the body's motion by that observer. What it leaves out: the cross terms of the two holes' turns of space in the
+      // pair's own N^2 = L + b . B / c^2 (pairField's), some 2 (a1 r_s1 / r1^2)(a2 r_s2 / r2^2) of the lapse squared (a
+      // each hole's Kerr a), and the spins' terms in what the two share. Where it stops holding: only where both holes
+      // spin; worked out, not measured, some 5e-5 of the lapse squared 10 r_s from each of two holes at 0.998, growing
+      // as the square of the nearness to both. What nature's law would cost: the pair's whirled field (pairWhirled's b,
+      // B and N^2) laid once more where the frame ends for every lit particle round a spinning pair, its text in the
+      // step's cold compile
+      if (holes == 2) {
+        vec3 line = centres[1] - centres[0];
+        float gap = length(line);
+        vec3 from1 = lit ? litFrom[0] : at - centres[0];
+        vec3 from2 = lit ? litFrom[1] : at - centres[1];
+        float carried = -0.5 * (shadows[0] * dot(from1, pair.firstFall) / max(length(from1), 0.000001) +
+          shadows[1] * dot(from2, pair.secondFall) / max(length(from2), 0.000001)) / (SHADOW_RADII * max(light * light, 0.000001));
+        climb = pairLapse(climb, carried, from1, from2, line / max(gap, 0.000001), gap, vec2(shadows[0], shadows[1]) / SHADOW_RADII);
+      }
+      shown *= climbedBy(climb, did.shift);
     }
     // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
     // distance from that hole; what the jets' field holds, and what flies off for good (a jet's matter the
