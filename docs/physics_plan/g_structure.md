@@ -129,14 +129,18 @@ Sources: G10's `node scripts/lab.mjs seek` (13.12.2026), its scene of the Merger
   frame 300 or after frame 1499, draws its last frame 20 to 31 bytes apart from the play's, 1 level at most,
   scattered over x 31 to 1244 and y 161 to 632; every number of `measure()` and of `scene.frame` (33 613 of
   them: the step's settings, the composite's, the merger's table) is the play's, on master and after G10 alike.
-  What differs is the card's or the renderer's: something a frame reads that `save` in `particle_renderer.ts`
-  leaves out (its `numbers`, 17 slots written by hand, the layers it keeps, a table it sends by a version), or a
-  pass that does not draw the same bytes twice. The count moved between five runs of one scene (31, 20, 21, 23, 25),
-  which the second asks first. A 6 s film of a closing pair over the sheet, Light Path and the photons on, renders
-  the same bytes by master's build and G10's.
+  The count moved between five runs of one scene (31, 20, 21, 23, 25), which the second asks first. A 6 s film
+  of a closing pair over the sheet, Light Path and the photons on, renders the same bytes by master's build and
+  G10's. Its first part landed 13.12.2026: what the renderer carries from one frame to the next is its `own`,
+  which its copy takes whole in place of the 17 slots (`docs/render.md`, "The renderer's state is in one place
+  too"); a load traces the echo's tables, solves the flash's field and sends the ring's energy again from the
+  keys put back, and forgets every table sent by a version, the merger's and the flows' paths now too. Read, not
+  run (no tests, 13.12.2026): of what this adds to the copy the Merger preset reaches only the merger's version,
+  whose table a seek sent again before unless its version had not moved, so the bytes are left to a pass that
+  does not draw the same bytes twice, as the moving count says, and the scene keeps its `waits`.
 - **Size.** 20 to 31 of 3 686 400 bytes, 1 level of 255, in the frame a seek lands on.
-- **Target.** A seek's frame is the play's to the byte; what the renderer carries from one frame to the next is
-  one object its copy takes whole, as the scene's `own` is, in place of the 17 slots.
+- **Target.** A seek's frame is the play's to the byte: the pass that draws other bytes from one play to the
+  next found (two plays of the scene, the frame's bytes compared pass by pass) and made to draw the same.
 - **Done when.** `lab.mjs seek` holds the Merger scene (its `waits` taken away), and two plays of it give the
   same bytes.
 

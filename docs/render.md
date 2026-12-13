@@ -73,6 +73,14 @@ texture, program or per-particle value joins it.
   (the well's rim to `laySheet`), and scratch a call fills is made with the scene (`createMarksWork`,
   `createBeamTrace`, `createRingRatio`), so the two scenes of a film's render share none. `node scripts/lab.mjs
   seek` holds a seek to its play.
+- **The renderer's state is in one place too.** A number a frame reads from the one before is a field of `own`
+  in `createParticleRenderer` (`particle_renderer.ts`), which its copy takes whole (`save`, `state_copy.ts`): the
+  trails' ring, the zoom the layers were drawn at, each layer's `lit` (a `Layer`'s `own`), the fade owed, and the
+  keys of the tables it traces or solves (the echo's two tables, the flash's delay field, the ring's energy). The
+  card's layers and traces go into the copy beside it; a table drawn from a key is traced, solved or sent again
+  from the key put back as the copy goes back (`load`); what the scene hands over by a version is `sent`'s,
+  forgotten by a load and sent again from the scene's copy. A new number a later frame reads joins `own`, never a
+  `let` of the closure, or a seek shows the last frame's.
 - **The per-frame path allocates nothing.** `frame`, `settings` and `composite` are made once with the scene,
   the page's `input` once in the effect, all mutated in place; new per-frame data is a field of them or a
   preallocated typed array, and no closure is made a frame. A number allocates too: V8 boxes one written to a
