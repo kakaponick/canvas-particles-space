@@ -49,6 +49,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `measure` in `src/lib/scene_api.ts`; knobs/neutron-star.md (the habit: the grazing ray followed
   from the camera's distance); `SEEN` in `films/far_side/far_side.js`.
 
+### A star's two pictures in slow motion, never without a tail (2026-12-13)
+- Wanted / got: `no_hiding`'s star straight behind the hole 25 times slower, its two pictures alone, each some
+  20° of the ring; at Trail 0 each drags a 1.25 s tail, about 30° of the ring more, so the arcs read 50° long.
+- Cause: the shortest trace is 0.05 s of the scene's time (`SHORTEST_TRACE` in `src/lib/orbiters.ts`), which
+  slow motion stretches; a blind script had also taken the long trace's ring for the star's own picture.
+- Missing: a shortest trace counted in the film's frames, or Trail 0 drawing the star alone.
+- Where: `SHORTEST_TRACE`, `orbitTrail`; the habit in knobs/orbiting-stars.md.
+
 ### A star squeezed into a hole stops at the photon sphere (2026-12-13)
 - Wanted / got: a neutron star squeezed until its light goes out, reddening by the climb; Star Surface's climb
   ends at the photon sphere, at 0.58 of the heat, so the film puts the light out by a hand on Neutron Star,

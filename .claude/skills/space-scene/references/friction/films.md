@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### Where an orbiting star stands, read off stills (2026-12-13)
+- Wanted / got: whether `no_hiding`'s star stands straight behind the hole on its reckoned second, 24.28 s;
+  no tool says where a star is, so its place was read off three previews at Trail 0, as the angles of its two
+  arcs round the shadow's middle in the JPEG, each preview 5 to 10 minutes in the machine's turn.
+- Missing: `measure()`'s stars giving each star's place and its angle round the hole from the camera's line,
+  and a film's check printing them at the seconds it is asked for.
+- Where: `measureStars` in `src/lib/scene_measure.ts`; the habit in knobs/orbiting-stars.md.
+
 ### Several previews on one line, each behind the machine's turn (2026-12-13)
 - Wanted / got: four single frames of `films/falling_cube` in one `space.mjs preview` line, the browser
   started once; each job asked for the turn anew, waited 80 to 190 s behind other agents' films and benches,

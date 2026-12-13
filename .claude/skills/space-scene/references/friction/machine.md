@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A landing's shader check given up behind another landing's (2026-12-13)
+- Wanted / got: `no_hiding` landed; at its turn lint, the audit and the build passed, then `lab.mjs shaders`
+  waited 2 773 s behind another landing's `lab.mjs shaders` (process 31396, gone when looked for), printed
+  only its wait line and exited 1, and the landing was refused and queued again behind six others.
+- Cause: not traced; the other landing had just been refused on its lint, so its checks were being stopped.
+- Missing: `land.mjs` telling a check that lost the card's turn from one that failed, and asking it again.
+- Where: `scripts/land.mjs`, the wait for the turn in `scripts/lab.mjs` and `scripts/turn.mjs` (the habit
+  meanwhile: a check whose output is its wait line alone did not run; land again).
+
 ### A landing refused on a doc's line after its wait in the queue (2026-12-13)
 - Wanted / got: the echo gate's fix landed; after its turn in the queue `pnpm lint` refused it, a line of
   docs/scene/lens.md at 1 254 characters (`doc_sizes.mjs`, 1 000 at most), and the second landing waited its

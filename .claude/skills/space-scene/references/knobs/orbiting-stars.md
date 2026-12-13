@@ -1,6 +1,9 @@
 # Orbiting stars
 
-A trace needs `orbitTrail` above 0; the spin's swing needs `blackHoleSpin` and `frameDrag` above 0. They move by the
+A trace longer than the star's own tail needs `orbitTrail` above 0: at 0 a star still drags 0.05 s of the
+scene's time behind it, which slow motion stretches (25 times slower, a 1.25 s tail, and near the line through
+the hole, where the pictures sweep round the ring, some 30° of the ring past the picture's own 20°). The
+spin's swing needs `blackHoleSpin` and `frameDrag` above 0. They move by the
 field's gravity, its knobs and all (`gravityStrength`, `gravityFalloff`, `gravityRelativity`, `frameDrag`,
 `frameDragFalloff`): at the defaults exact Schwarzschild geodesics round the main hole, and round a second hole
 by the same law about it (companion.md). A `frameDrag` that swings their planes visibly swirls the field as hard.
@@ -18,6 +21,13 @@ by the same law about it (companion.md). A `frameDrag` that swings their planes 
   it is clamped to 1; below it the stars move in slow motion. For more turns in a film's seconds bring the orbits
   in (`orbitSize`: a turn takes its size to the 1.5) or make the hole smaller (`blackHoleSize` 2 runs every clock
   round it four times as fast as `blackHoleSize` 8, the default, the field's too, with the stars' finest step held down to 1.8).
+- No tool says where a star is along its orbit; a film that times a star's place (behind the hole, at an end
+  of its orbit) reckons it from the seed's draws and Kepler's period by the far camera's clock, as
+  `films/no_hiding` does, and reads it back on stills drawn at `orbitTrail` 0: a star straight behind the hole
+  stands as two arcs whose middles sit at the shadow's top and bottom (their angles round the shadow's middle,
+  read off the JPEG; the tail lies behind each arc's bright part). Seen 3° above the plane of a circle 4 radii
+  out, a degree of the orbit moves the arcs some 20° round the ring there, so a still tells the place to a
+  quarter of a degree.
 - After its birth a star is moved by its motion alone: an equator that turns later leaves the orbits where
   they are. 3D off sees them straight on, where a tipped orbit is only a narrower ellipse; `orbitInclination`
   0 is seen edge-on from the side (`cameraYaw` 90 with a still hole).
