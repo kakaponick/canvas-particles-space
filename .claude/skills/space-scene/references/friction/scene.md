@@ -2,6 +2,17 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A shift's size round a spinning hole read by a tracer of one's own (2026-12-13)
+- Wanted / got: F28's size, how far the step's shift leaves Kerr's on the frame; no lab reads a shift against
+  Kerr's rays, so two scripts were written for it: rays followed back to the equator from a camera 29 r_s off
+  (an hour of the agent's), and a still hole's ray through the same place found by halving the pixel (8.5
+  minutes a run).
+- Missing: `lab.mjs` reading the step's shift as a card rounds it over a frame of matter in the equator, against
+  Kerr's rays (`kerrReach`), at a spin and a tilt, so a package's size round a spin is one command.
+- Where: `kerrReach` in `scripts/laws/direct.mjs` (the habit: a size is read off its crossings, each a place on
+  an orbit and the photon's p there), the law "Round a spinning hole a particle's light is shifted" in
+  `scripts/laws/rays.mjs`.
+
 ### A package's Target written before later packages moved its ground (2026-12-13)
 - Wanted / got: E59, the carry within a still hole's turnaround radius R_t at the held growth and past it the
   field's own H, as its Target asked; E60 and E61, landed after it was written, made the comoving frame past R_t

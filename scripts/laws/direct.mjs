@@ -220,6 +220,62 @@ export function kerrSky (psi, chi, spin, incl, u) {
 }
 
 /**
+ * The ray of kerrSky's pixel followed back from the camera to where it crosses 1 / `reach` (M = 1), on its way in
+ * (`crossing` 0) or out again past its nearest point (1): its angular momentum `lambda` and Carter's `eta` per unit
+ * of energy far away, and there its polar angle `theta`, its angle `phi` swept round the axis from the camera's
+ * meridian, and the photon's covariant p_r and p_theta on its way to the camera. null where it never gets there.
+ * A shift's size round a spin is read off its crossings: each is a place on an orbit of that radius and the photon's
+ * p there, so 1 / (-p . u) for any body there (F28's size, and the friction log's "A shift's size round a spinning
+ * hole").
+ */
+export function kerrReach (psi, chi, spin, incl, u, reach, crossing = 0) {
+  const a = spin
+  const r = 1 / u
+  const si = Math.sin(incl)
+  const ci = Math.cos(incl)
+  const sigma = r * r + a * a * ci * ci
+  const delta = r * r - 2 * r + a * a
+  const gtt = -(1 - 2 * r / sigma)
+  const gtp = -2 * a * r * si * si / sigma
+  const gpp = ((r * r + a * a) ** 2 - a * a * delta * si * si) * si * si / sigma
+  const grr = sigma / delta
+  if (gtt >= 0) return null
+  const across = Math.sqrt(gpp - gtp * gtp / gtt)
+  const pAlong = -Math.sin(psi) * Math.cos(chi)
+  const kt = 1 / Math.sqrt(-gtt) - pAlong * gtp / (gtt * across)
+  const kr = Math.cos(psi) / Math.sqrt(grr)
+  const kth = Math.sin(psi) * Math.sin(chi) / Math.sqrt(sigma)
+  const kphi = pAlong / across
+  const energy = -(gtt * kt + gtp * kphi)
+  const lambda = (gtp * kt + gpp * kphi) / energy
+  const polar = sigma * kth / energy
+  const radial = grr * kr / energy
+  const eta = polar * polar + ci * ci * (lambda * lambda / (si * si) - a * a)
+  const c2 = a * a - lambda * lambda - eta
+  const c3 = 2 * (eta + (lambda - a) * (lambda - a))
+  const c4 = -a * a * eta
+  const y = new Float64Array([u, -delta * radial / (r * r), incl, polar, 0])
+  const rates = new Float64Array(5)
+  const horizon = 1 / (1 + Math.sqrt(1 - a * a))
+  let met = 0
+  for (let i = 0; i < 1e6; i++) {
+    kerrRates(y, a, lambda, c2, c3, c4, rates)
+    const h = -2e-4 / (1 + Math.abs(rates[0]) / u + Math.abs(rates[2]) + Math.abs(rates[4]))
+    const before = y[0]
+    stepKerr(y, h, a, lambda, c2, c3, c4)
+    if (y[0] >= horizon || y[0] <= 0) return null
+    if ((before - reach) * (y[0] - reach) <= 0) {
+      if (met++ < crossing) continue
+      // Onto the radius by Newton's steps along u' (the crossing is no turning point)
+      for (let k = 0; k < 3; k++) stepKerr(y, (reach - y[0]) / y[1], a, lambda, c2, c3, c4)
+      const rr = 1 / y[0]
+      return { lambda, eta, theta: y[2], phi: y[4], pr: -y[1] * rr * rr / (rr * rr - 2 * rr + a * a), ptheta: y[3] }
+    }
+  }
+  return null
+}
+
+/**
  * Light through a medium whose index depends on the distance from one point alone: a ray of impact parameter
  * `impact` keeps rho n sin(angle to the radius) = impact, turns at `turn`, where rho n is the impact
  * parameter, and from there out to the radius `out` sweeps d(angle) = b d(rho) / (rho sqrt(m^2 - b^2)) and

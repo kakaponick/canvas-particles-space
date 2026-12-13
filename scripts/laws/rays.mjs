@@ -1,7 +1,7 @@
 // Light past a hole without spin: the Ray Traced lens (src/lib/lens_trace.ts), the traced disc
 // (src/lib/disc_trace.ts) and the image of matter near a hole (src/lib/ray_image.ts), each against the same
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
-import { impactThrough, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
+import { impactThrough, kerrReach, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
@@ -311,6 +311,76 @@ export default function rays ({ law }, m) {
       t.within(`a fall from rest, ${fall.toPrecision(6)} r_s from the hole, from 29 r_s: g of its primary image, against (1 - r_s / r) / (1 + sqrt(r_s / r))`, 2 ** one, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
       t.within('and along the straight line, with no image', 2 ** straight, (1 - 1 / fall) / (1 + Math.sqrt(1 / fall)), 0.01)
       t.within('g of its second image, against the ray followed directly', 2 ** two, directShift(29, fall, psi, true, 1, speed, 0), 0.01)
+    }
+  })
+
+  // F28: round a spinning hole the step counts a particle's motion as the observer who turns with space does
+  // (kerrSeen), its climb by that observer's clock (kerrLapse) and the shift of that observer's own turn along the
+  // way its light leaves (framed). Edge on, at 29 r_s in the equator, the rays of pixels along the equator's line
+  // are followed back to a circular orbit's radius (kerrReach, M = 1), on their way in and out again past their
+  // nearest point: there the photon's p_r and lambda, against a body of Kerr's E and L (Bardeen, Press and
+  // Teukolsky 1972) going with the spin and against it, give 1 / (-p . u). The step is handed the body's speed as
+  // it keeps it (w: L / r round the axis, dr / ds along the radius) and the way the ray leaves as the observer who
+  // turns with space sees it, (p_r sqrt(Delta / Sigma), lambda / sqrt(g_phi_phi)) over that observer's energy (1 -
+  // omega lambda) / alpha; a fall from rest far away (E = 1, L = 0) too, which kept as the step keeps it lit 5 to
+  // 17 times too bright before (F28's size)
+  const kerrRun = readGlsl(cutFunction(stepText, 'framed', ['kerrSeen', 'motionShift', 'climbedBy', 'kerrLapse']).text, CARD)
+  law('Round a spinning hole a particle\'s light is shifted by its motion as the observer who turns with space counts it, and by that observer\'s own turn along the way the light leaves: matter on Kerr\'s circular orbits in the equator going with the spin and against it, at spins 0.5 and 0.9, and a fall from rest far away, seen edge on from 29 r_s, as the null geodesics followed directly shift them, each g to 1%, as a card rounds it', t => {
+    const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+    numbers[m.field_step.STEP_SLOTS.redshift] = 1
+    numbers[m.field_step.STEP_SLOTS.beam] = 4
+    const camera = 1 / (2 * 29)
+    for (const spin of [0.5, 0.9]) {
+      const a = spin
+      // The last stable orbit going with the spin and against it, M = 1
+      const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
+      const z2 = Math.sqrt(3 * a * a + z1 * z1)
+      const last = sense => 3 + z2 - sense * Math.sqrt((3 - z1) * (3 + 2 * z1 - z1 * z1))
+      const bodies = []
+      for (const sense of [1, -1]) {
+        for (const r of [1.1 * last(sense), 6, 12]) {
+          const root = Math.sqrt(r)
+          const below = r ** 0.75 * Math.sqrt(r * root - 3 * root + 2 * sense * a)
+          bodies.push({ what: `the circle ${(r / 2).toFixed(2)} r_s out going ${sense > 0 ? 'with' : 'against'} the spin`, r, E: (r * root - 2 * root + sense * a) / below, L: sense * (r * r - 2 * sense * a * root + a * a) / below, inward: false })
+        }
+      }
+      for (const r of [20, 6, 3]) bodies.push({ what: `a fall from rest, ${r / 2} r_s from the hole`, r, E: 1, L: 0, inward: true })
+      for (const { what, r, E, L, inward } of bodies) {
+        const delta = r * r - 2 * r + a * a
+        const big = (r * r + a * a) ** 2 - a * a * delta
+        const P = E * (r * r + a * a) - a * L
+        const ut = ((r * r + a * a) * P / delta - a * (a * E - L)) / (r * r)
+        const uphi = ((L - a * E) + a * P / delta) / (r * r)
+        const ur = (inward ? -1 : 1) * Math.sqrt(Math.max(P * P - delta * (r * r + (L - a * E) ** 2), 0)) / (r * r)
+        const alpha = Math.sqrt(r * r * delta / big)
+        const omega = 2 * a * r / big
+        const across = Math.sqrt(big) / r
+        let seen = 0
+        for (const chi of [0, Math.PI]) {
+          for (const shadows of [1.1, 1.5, 2.5, 4]) {
+            for (const crossing of [0, 1]) {
+              const psi = Math.asin(Math.min(shadows * 3 * Math.sqrt(3) * camera, 1))
+              const ray = kerrReach(psi, chi, spin, Math.PI / 2, camera, 1 / r, crossing)
+              if (!ray) continue
+              seen++
+              const direct = 1 / (ut - ray.pr * ur - ray.lambda * uphi)
+              const energy = (1 - omega * ray.lambda) / alpha
+              const n = [ray.pr * Math.sqrt(delta) / r / energy, ray.lambda / across / energy]
+              // In the step's directions: the spin along y, the body on x, round the axis (the turn's way) -z
+              const inputs = { r: r / 2, nx: n[0], nz: -n[1], wx: ur, wz: -L / r, spin }
+              const run = [
+                'vec3 from = vec3(r, 0.0, 0.0); vec3 frame = vec3(0.0);',
+                'vec3 motion = kerrSeen(vec3(wx, 0.0, wz), from, 1.0, vec3(0.0, 1.0, 0.0), spin, vec3(0.0), frame);',
+                'float shifted = 0.0; float kept = climbedBy(kerrLapse(r, 0.0, spin), shifted);',
+                'vec3 toEye = vec3(nx, 0.0, nz);'
+              ].join(' ')
+              const [shift] = kerrRun(inputs, run, ['shifted + motionShift(motion, toEye) + framed(frame, toEye)'], { u_step: numbers })
+              t.within(`spin ${spin}: ${what}, by the ray of the pixel ${shadows} shadows out on the ${chi ? 'left' : 'right'}${crossing ? ' past its nearest point' : ''}: g`, 2 ** shift, direct, 0.01)
+            }
+          }
+        }
+        t.above(`spin ${spin}: rays reached ${what}`, seen, 0)
+      }
     }
   })
 

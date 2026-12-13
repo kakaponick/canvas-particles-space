@@ -78,6 +78,55 @@ ${MOTION_LIGHT_GLSL}
     return climbedBy(wellOf(dist, shadow, lift), shifted);
   }
 
+  // heldStill's twin round a hole that spins (F28): a particle's motion as the observer who turns with space
+  // beside it counts it, the one by whose clock the climb out of that hole's well is taken (kerrLapse, alpha^2
+  // = Sigma Delta / A). "motion" is the speed the step keeps, Kerr's w in light's speed: along the radius dr /
+  // ds, ds = (r^2 / Sigma) dtau, round the axis L / (r sin(theta)) and along theta p_theta / r (kerrHeld reads
+  // the body's constants off it so). That observer counts u along the radius sqrt(Sigma / Delta) dr / dtau,
+  // along theta p_theta / sqrt(Sigma) and round the axis L / sqrt(g_phi_phi), so each part of the motion
+  // against the hole ("holeMotion", as heldStill counts it) is r^2 / sqrt(Sigma Delta), r / sqrt(Sigma) and r
+  // sqrt(Sigma / A) times as large; the turn of space that carried the body is that observer's own, and no part
+  // of it. 1 / sqrt(1 - r_s / r) along the radius and the rest as kept at no spin, heldStill's. "from" is the
+  // hole to the particle, "schwarzschild" the hole's r_s in its unit, "axis" the spin's unit axis, held no
+  // nearer than the nearest a horizon takes (leastCapture), as Kerr's terms are. The observer itself moves
+  // round the axis against the far camera's frame at omega sqrt(g_phi_phi) / alpha = a r sin(theta) / (Sigma
+  // sqrt(Delta)) of light's speed, which is added to "frame" (in the step's directions, as "motion"): a photon
+  // of energy 1 far away it sends along n comes to it 1 / (alpha + omega sqrt(g_phi_phi) n_phi) as energetic,
+  // so its light leaves (1 + frame . n) times bluer than alpha alone has it (framed)
+  vec3 kerrSeen (vec3 motion, vec3 from, float schwarzschild, vec3 axis, float spin, vec3 holeMotion, inout vec3 frame) {
+    float dist = length(from);
+    if (dist <= 0.0) return motion;
+    float a = 0.5 * spin;
+    float a2 = a * a;
+    vec3 outward = from / dist;
+    float r = max(dist / schwarzschild, leastCapture(spin));
+    float r2 = r * r;
+    float cosTheta = dot(outward, axis);
+    float sinSq = max(1.0 - cosTheta * cosTheta, 0.0);
+    float sigma = r2 + a2 * cosTheta * cosTheta;
+    float delta = r2 - r + a2;
+    float big = (r2 + a2) * (r2 + a2) - a2 * delta * sinSq;
+    // round: the way the hole turns, its length sin(theta)
+    vec3 round = cross(axis, outward);
+    vec3 own = motion - holeMotion;
+    float alongR = dot(own, outward);
+    float alongRound = sinSq > 0.000001 ? dot(own, round) / sinSq : 0.0;
+    vec3 polar = own - outward * alongR - round * alongRound;
+    float rootSigma = sqrt(sigma);
+    frame += round * (a * r / (sigma * sqrt(delta)));
+    return motion + outward * (alongR * (r2 * inversesqrt(sigma * delta) - 1.0)) + round * (alongRound * (r * rootSigma * inversesqrt(big) - 1.0)) +
+      polar * (r / rootSigma - 1.0);
+  }
+
+  // The doublings the turn of the observer who counts a body's motion round a spinning hole adds to its light
+  // leaving along "toEye" (kerrSeen's "frame"): log2(1 + frame . n), 0 with no spin. Light that turns so far
+  // against space that it has no energy far away never reaches the eye; a way handed in that has it so (the
+  // straight line, or a still hole's ray, near a horizon) is held at LEAST_CLIMB, the least a horizon leaves.
+  // The way each image's light leaves round a spin is still a still hole's ray (F40 of docs/physics_plan.md)
+  float framed (vec3 frame, vec3 toEye) {
+    return frame == vec3(0.0) ? 0.0 : log2(max(1.0 + dot(frame, toEye), LEAST_CLIMB));
+  }
+
   // The motion "motion" (u, in light's speed) a body of the flight keeps in McVittie's comoving frame "frame" round a
   // lone still hole (comoving, E61), "from" the hole, as the far clock's own observer there counts it, the one the
   // climb above is taken by: at rest within the turnaround radius, where it climbs the well, and past it the free fall

@@ -136,8 +136,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // camera, whose clock Far Clock slows the step by, never sees it outrun light. The well's bottom "bottom"
   // and the second hole's throat take what a move carries within them, as a horizon takes it in space
   // (horizonMet), and put it where the move met the circle. Which took it: 0 none, 1 the main hole's well, 2
-  // the second hole's throat. "carried" is how far the turn of space took it, and "lived" the time its own
-  // clock counted.
+  // the second hole's throat.
   // Round a hole that spins, "spin" and "secondSpin" of the two (sheetSpin), the law is Kerr's geodesic in
   // the hole's equator, from the functions the space loop moves matter by (step_kerr.ts, kerr_orbit.ts): the
   // body's constants (kerrHeld) held through each piece, the pull along the radius (spunPull, which in the
@@ -159,7 +158,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // third coordinate and speed in the sheet's record and places off the sheet's surface, which the sheet, a
   // diagram of the equator alone, has none for: tilted matter would leave the sheet for the space loop, as for
   // the flight's push across it
-  int sheetFall (inout vec2 at, inout vec2 speed, float bottom, vec2 second, float secondRadius, float spin, float secondSpin, out vec2 carried, out float lived) {
+  int sheetFall (inout vec2 at, inout vec2 speed, float bottom, vec2 second, float secondRadius, float spin, float secondSpin) {
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     float light = lightIn(toRadii);
     float left = s_frameScale;
@@ -167,8 +166,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     int pieces = int(ceil(float(SHEET_STEPS) * max(s_frameScale, 1.0)));
     // The holes, the main one first, which each loop below runs over to "holes", a number the compiler is not
     // told, so it writes their laws out once (stepSpace says why); a hole's shadow, its mass, is "mass" radii
-    carried = vec2(0.0);
-    lived = 0.0;
     int holes = secondRadius > 0.0 ? 2 : 1;
     // Where the last move started, and the own time of the half kick that closes it and of the piece; and per
     // spinning hole while a piece is open, the body's constants the piece opened with and the half of its turn
@@ -203,7 +200,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         vec2 turn = kerrTurn(from / schwarzschild, axis, abs(spun), k == 0 ? heldMain : heldSecond);
         float angle = (k == 0 ? turningMain : turningSecond) + (dragAt(length(from), mass) * turn.x + s_relativity * turn.y) * (light / schwarzschild) * 0.5 * span;
         vec3 swept = turnAbout(from, axis, angle);
-        carried += swept.xy - from.xy;
         at = centre + swept.xy;
         speed = turnAbout(vec3(speed, 0.0), axis, angle).xy;
       }
@@ -295,7 +291,6 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       turningMain = rateMain * 0.5 * span;
       turningSecond = rateSecond * 0.5 * span;
       opened = true;
-      lived += span;
       left -= piece;
     }
     return taken;
@@ -320,9 +315,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     float secondSpin = secondRadius > 0.0 ? sheetSpin(vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward)) : 0.0;
     // Which took it: 1 the main hole's well, 2 the second hole's throat
     int taken = 0;
-    vec2 carried = vec2(0.0);
-    float lived = 0.0;
-    if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius, spin, secondSpin, carried, lived);
+    if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius, spin, secondSpin);
     else at += speed * s_frameScale;
     float r = length(at);
     vec2 hole = vec2(s_holeX, s_holeY);
@@ -384,13 +377,19 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       did.hot = true;
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the
-    // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps and the turn of space
-    // that carries it, as the observer at rest beside it counts it by each hole that does not spin (heldStill)
+    // camera bluer and brighter, the side going away redder and dimmer; the speed it keeps, as the observer at
+    // rest beside it counts it by each hole that does not spin (heldStill) and the one who turns with space by
+    // each that does (kerrSeen), whose own turn shifts the light by the way it leaves (framed): the turn of
+    // space that carried it is that observer's, and no motion of its own (F28)
     if (s_doppler > 0.0 && hasHole) {
-      vec3 motion = vec3((lived > 0.0 ? speed + carried / lived : speed) / lightIn(toRadii), 0.0);
+      vec3 motion = vec3(speed / lightIn(toRadii), 0.0);
+      vec3 frame = vec3(0.0);
       if (spin == 0.0) motion = heldStill(motion, vec3(at, 0.0), wellOf(r, s_holeMass, s_holeLift), vec3(0.0));
+      else motion = kerrSeen(motion, vec3(at, 0.0), s_holeMass / SHADOW_RADII, vec3(0.0, 0.0, sign(spin)), abs(spin), vec3(0.0), frame);
       if (secondRadius > 0.0 && secondSpin == 0.0) motion = heldStill(motion, vec3(at - second, 0.0), wellOf(length(at - second), secondRadius, 0.0), vec3(0.0));
-      float shift = s_doppler * motionShift(u_sheetU_to * motion.x + u_sheetV_to * motion.y, -normalize(u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at));
+      else if (secondRadius > 0.0) motion = kerrSeen(motion, vec3(at - second, 0.0), secondRadius / SHADOW_RADII, vec3(0.0, 0.0, sign(secondSpin)), abs(secondSpin), vec3(0.0), frame);
+      vec3 toEye = -normalize(u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at);
+      float shift = s_doppler * (motionShift(u_sheetU_to * motion.x + u_sheetV_to * motion.y, toEye) + framed(u_sheetU_to * frame.x + u_sheetV_to * frame.y, toEye));
       light *= shiftLight(shift, s_beam);
       did.shift += shift;
     }

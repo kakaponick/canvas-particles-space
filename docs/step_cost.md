@@ -22,6 +22,7 @@ twice these.
 | Orbital Force 40 with no flight | 98.7 and 107.6 (118.6 and 92.9); at 200 000 in flight, 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it | E23, 11.12.2026, against `c9b2bc77`, alternated |
 | Spin 0.9 | 106.2 (105.2), 1.01 of it | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn; E14's row before it: 108.7 and 110.0 (111.2 and 110.7) |
 | Spin 0.9 at 200 000 | 484.3 (513.8), 0.94 of it | the same |
+| Spin 0.9, `step_pair.mjs same` by the page's clock | 3.7 ms a step (3.9), 0.949 of it; the defaults 3.5 (3.65), 0.959 | F28's observer who turns with space, 13.12.2026, against `ee5c19e7`'s text on the same records, in turn; `lab.mjs hlsl`: the step 12 136 slots (11 962), five branches more, the Kerr path's, none flattened |
 | Spin 0.9 at 200 000, stepped at 60 Hz frames (`--rate 60`), which hold all of a body's pieces | 900.3 and 909.9 (2 950.8 and 2 987.4), 0.30 of it | the same |
 | Spin 0.998 at 24 000, stepped at 60 Hz frames | 136.0 and 136.9 (759.6 and 761.2), 0.18 of it | the same |
 | Spin 0.998 at Far Clock 0, 24 000, where E35's path is off | 469.6 (438.7), 1.07 of it; `lab.mjs hlsl`: the step 10 677 slots (10 620), its gates kept as branches, four more and none flattened | E35's far time in the tortoise radius, 12.12.2026, against `4f8b1246`, one run each in turn |

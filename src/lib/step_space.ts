@@ -122,7 +122,7 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // alone (wellPull), which needs no constants, so one pull serves a round's two kicks. Frame Drag multiplies the
     // hole's turn of space and the push it gives what moves through it, Drag Falloff steepens both by its powers of
     // the distance (0 nature's), and Relativity takes its share of the rest the spin adds and of Schwarzschild's.
-    // "carried" is how far the turn of space took the particle, for its light, and "lived" the time its own clock counted
+    // "lived" is the time its own clock counted
     float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
@@ -133,7 +133,6 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     vec2 pairRs = vec2(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel)) / max(light * light, 0.000001);
     vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), PAIR_FLOOR * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
     float captures[2] = float[2](exactPair && spins[0] > 0.0 ? pairSizes.z : capture, exactPair && spins[1] > 0.0 ? pairSizes.w : secondCapture);
-    vec3 carried = vec3(0.0);
     float lived = 0.0;
     bool nearMain = false;
     bool nearSecond = false;
@@ -185,7 +184,6 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
         vec3 swept = turnAbout(from, axes[k], turning[k]);
-        carried += swept - from;
         at = centres[k] + swept;
         if (inertial) kept = turnAbout(kept, axes[k], turning[k]);
       }

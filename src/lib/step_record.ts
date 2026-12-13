@@ -154,10 +154,13 @@ ${KINDS_GLSL}
     bool sheetLaid;
     // The doublings of the frequency the particle's light is seen shifted by this step (log2 g)
     float shift;
-    // Its motion as the observer at rest beside it counts it (heldStill), u in light's speed in the camera's
-    // frame, and the doublings that motion added to "shift" along the straight line to the camera (Doppler's
-    // power with them), which the stroke turns onto the ray of each image (0: none)
+    // Its motion as the observer at rest beside it counts it (heldStill; round a spinning hole the one who
+    // turns with space, kerrSeen), u in light's speed in the camera's frame, that observer's own speed against
+    // the far camera's frame (kerrSeen's "frame"; 0 with no spin), and the doublings both added to "shift"
+    // along the straight line to the camera (Doppler's power with them), which the stroke turns onto the ray
+    // of each image (0: none)
     vec3 motion;
+    vec3 frame;
     float doppler;
     // A disc's gas has a heat (hot, heated): its heat, in doublings of Disc Temperature, before the shift
     bool hot;
@@ -166,6 +169,6 @@ ${KINDS_GLSL}
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), 0.0, false, 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0);
   }
 `

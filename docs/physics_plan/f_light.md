@@ -88,30 +88,38 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
-### F28. Round a spinning hole a particle's shift takes the speed the observer who turns with space measures
+### F40. Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray
 
-Sources: F21 (11.12.2026), `heldStill` in `step_light.ts`, `docs/scene/light.md`, "One shift of light".
+Sources: F28 (13.12.2026: `kerrSeen` and `framed` in `step_light.ts`, the law "Round a spinning hole a particle's
+light is shifted by its motion as the observer who turns with space counts it" in `scripts/laws/rays.mjs`);
+`starLight` and `heldStill` of `shift_light.ts`, `orbiters.ts`; `flowLight` in `line_shaders.ts`; `imageShift`
+in `behind_glsl.ts`.
 
-- **Now.** Round a hole that does not spin a particle's Doppler takes its motion as the observer at rest
-  beside it counts it (`heldStill`), the one the climb is taken by. Round a hole that spins the climb is the
-  clock that does not turn against space (`kerrLapse`, the observer who turns with space), but `heldStill`
-  leaves the motion as the step keeps it: Kerr's w, dr / ds along the radius with ds = (r^2 / Sigma) dtau, and
-  the turn of space that carries it (`carried / lived`), which near the horizon understates a fall's speed
-  as the bare dr / dtau did round a still hole, where it lit a fall from rest 26 times too blue at
-  `LEAST_CLIMB` [inferred: not measured round a spin]. The way the light leaves is Ray Image's table, a still
-  hole's, in the measure of the spinning hole's outline. The orbiting stars take the same (F20, `starLight`: a star's motion as it is kept, its climb by
-  `kerrLapse`), and a flow drawn as strokes round a spinning hole moves and climbs as round a still one (`flowLight`),
-  where the traced disc takes Kerr's circular orbit (`discShift`).
-- **Law.** g = 1 / (-p . u) for a photon of energy 1 at the camera, which with the observer who turns with
-  space is alpha / (gamma (1 - v . n)): v the body's speed that observer measures (along the radius
-  sqrt(Sigma / Delta) dr / dtau, along theta sqrt(Sigma) dtheta / dtau, round the axis its turn less the
-  frame's, omega, times A sin(theta) / sqrt(Sigma)), n the way Kerr's ray to the camera leaves it there.
-- **Target.** `heldStill`'s twin for a spinning hole from the constants a piece holds (`kerrHeld`), and the
-  way the light leaves from Kerr's ray to the camera (the lens's `kerrAim`), for each image.
-- **Done when.** A law: the shift of matter on Kerr's prograde and retrograde circular orbits in the equator
-  at spins 0.5 and 0.9, seen edge on, against Kerr's null geodesics followed directly (`kerrSky` in
-  `scripts/laws/direct.mjs`), within 1%, and a flow drawn as strokes round spin 0.9 against `discShift`; the step's
-  microseconds before and after in `docs/step_cost.md`.
+- **Size.** At the defaults 0: Spin 0. Edge on from 29 r_s, near the last stable orbit going with the spin
+  (measured against Kerr's rays followed back to the orbit, `kerrReach` of `scripts/laws/direct.mjs`, 13.12.2026):
+  a flow drawn as strokes is lit off Kerr's by -15% of its brightness (g^4) at Spin 0.5 (2.85 r_s), +75% at 0.9
+  (1.97 r_s) and +591% at 0.998 (1.29 r_s); a field particle's shift, F28's law, handed a still hole's ray through
+  its place in place of Kerr's (what Ray Image hands each image round a spin) is off by 3.8%, 18% and 80% there,
+  in front of the shadow. The orbiting stars keep their motion as the step kept a particle's before F28: a fall
+  from rest lit 5 to 17 times too bright from Spin 0.002 up, a circle near the last stable orbit 8, 30 and 67%
+  too dim at Spin 0.5, 0.9 and 0.998 (F28's size, 29 r_s off at Spin Tilt 80).
+- **Now.** The field's particles take their motion as the observer who turns with space counts it and that
+  observer's own turn along the way their light leaves (F28), but the way each image's light leaves is Ray
+  Image's, a still hole's ray in the measure of the spinning hole's outline. A star's motion is the main
+  thread's, kept as the step keeps it, its climb by `kerrLapse` (`starLight`), and a flow drawn as strokes
+  moves and climbs as round a still hole (`flowLight`), where the traced disc takes Kerr's circular orbit and
+  ray (`discShift`, `kerrAim`).
+- **Law.** g = 1 / (-p . u) for a photon of energy 1 far away: with the observer who turns with space, (alpha +
+  omega sqrt(g_phi_phi) n_phi) / (gamma (1 - v . n)), v the body's speed that observer counts and n the way
+  Kerr's ray to the camera leaves the body, as that observer sees it.
+- **Target.** The stars' twin of `kerrSeen` on the main thread and that observer's turn handed to their lines
+  beside their motion; a flow on Kerr's circle in the equator and its plunge from the last stable orbit, as the
+  traced disc's gas; each image's way from Kerr's ray through the body (the lens's `kerrAim` read at the
+  image's place, or Kerr's own image solve), for the field's stroke, the stars' and the flows' lines.
+- **Done when.** A law: edge on from 29 r_s at spins 0.5 and 0.9, a flow drawn as strokes against `discShift`
+  and matter on Kerr's circles by both images against `kerrReach`, each g to 1%; a star's light against the
+  step's for the same motion (the mirror row `heldStill`'s twin); the step's and the lines' microseconds at Spin
+  0.9 before and after in `docs/step_cost.md`.
 
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 

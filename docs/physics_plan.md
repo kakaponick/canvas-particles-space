@@ -83,7 +83,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F39 | A piece of a line is cut in slices only where its image sweeps | | `line_shaders.ts`, `flows.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
-| F28 | Round a spinning hole a particle's shift takes the speed the observer who turns with space measures | | `step_light.ts`, `step_space_light.ts`, `step_sheet.ts` |
+| F40 | Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `orbiters.ts`, `shift_light.ts`, `line_shaders.ts`, `behind_glsl.ts`, `step_stroke.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F38 | A texel of the sheet table that no light reaches stops, and one the search misses is lit | | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |

@@ -51,7 +51,6 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         kept = own;
         pair = pairAt(turn, s_frameScale);
         centres = vec3[2](hasSecond ? pair.first : hole, pair.second);
-        carried = vec3(0.0);
         lived = 0.0;
         nearMain = false;
         nearSecond = false;

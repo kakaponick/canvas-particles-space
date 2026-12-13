@@ -73,10 +73,12 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         did.hot = true;
       }
     }
-    // and shifted by its own motion, the speed it keeps (the flight's with it) and the turn of space that
-    // carries it, as the observer at rest beside it counts it (heldStill), the one the climb above is taken
-    // by: by each hole that does not spin, along that hole's radius (in McVittie's comoving frame round a lone still
-    // hole, the far clock's own observer, comovingSeen). The side of an orbit coming toward the
+    // and shifted by its own motion, the speed it keeps (the flight's with it), as the observer at rest beside
+    // it counts it (heldStill), the one the climb above is taken by: by each hole that does not spin, along that
+    // hole's radius (in McVittie's comoving frame round a lone still hole, the far clock's own observer,
+    // comovingSeen), and by each that spins, the observer who turns with space (kerrSeen), whose own turn
+    // shifts the light by the way it leaves (framed): the turn of space that carried the body is that
+    // observer's, and no motion of the body's (F28). The side of an orbit coming toward the
     // camera bluer and brighter, the side going away redder and dimmer, all of it dimmed by the transverse
     // shift, and a fall into a horizon seen from outside reddened to (1 - r_s / r) / (2 E) with the climb,
     // whatever way it falls. Along the straight line to the camera here; the stroke turns it onto the ray of
@@ -92,16 +94,19 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // What nature's law would cost: the primary image's solve for every particle a frame at Ray Image 0, one
     // of the four Ray Image takes (imageShift), where a frame with Ray Image off is to take no more time
     // than before
-    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || carried != vec3(0.0))) {
-      vec3 motion = (kept + carried / lived) / light;
+    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
+      vec3 motion = kept / light;
+      vec3 frame = vec3(0.0);
       for (int k = 0; k < holes; k++) {
-        if (spins[k] > 0.0) continue;
         vec3 from = at - centres[k];
         vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
-        motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+        if (spins[k] > 0.0) motion = kerrSeen(motion, from, shadows[k] / SHADOW_RADII, axes[k], spins[k], holeMoves, frame);
+        else motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
       }
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
-      did.doppler = s_doppler * motionShift(did.motion, -normalize(seenTo));
+      did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));
+      vec3 toEye = -normalize(seenTo);
+      did.doppler = s_doppler * (motionShift(did.motion, toEye) + framed(did.frame, toEye));
       shown *= shiftLight(did.doppler, s_beam);
       did.shift += did.doppler;
     }

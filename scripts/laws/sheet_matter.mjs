@@ -28,7 +28,7 @@ export default function sheetMatter ({ law }, m) {
   const falls = { exact: readGlsl(text), card: readGlsl(text, CARD) }
   // The main hole alone, spinning at `spin` along the sheet's normal; "rushed" is the step's, which main clears
   // before each step
-  const FALL = 'rushed = 0.0; vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); vec2 carried = vec2(0.0); float lived = 0.0; int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0, spin, 0.0, carried, lived);'
+  const FALL = 'rushed = 0.0; vec2 at = vec2(x, y); vec2 speed = vec2(vx, vy); int taken = sheetFall(at, speed, bottom, vec2(0.0), 0.0, spin, 0.0);'
   const GIVES = ['at.x', 'at.y', 'speed.x', 'speed.y', 'float(taken)', 'rushed']
   // Lengths on the sheet are in the hole's radii, a Schwarzschild radius 1 / SHADOW_RADII of one; its well's
   // bottom at Well Width 1 is the photon sphere

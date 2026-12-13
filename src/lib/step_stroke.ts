@@ -258,7 +258,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // whose image it is hands back (imageShift's "leaving"), not along the straight line its loop shifted it
       // by: the motion's shift is taken anew along each ray, the primary's by Ray Image's share of the way, as
       // its place is moved, the second's whole, as it has no straight line (0 for no motion: motionShift of
-      // none is 0, as is the loop's doppler then)
+      // none is 0, as is the loop's doppler then); round a spinning hole with the turn of the observer who
+      // counts the motion (framed, of the frame did hands on)
       float secondShift = 0.0;
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
@@ -275,14 +276,14 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
           if (!fromStart && by == which) {
             primaryTo = move;
             primaryStretch = stretch;
-            rayShift = near.x * (s_doppler * motionShift(did.motion, leaving) - did.doppler);
+            rayShift = near.x * (s_doppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler);
           }
         }
         else if (fromStart) secondFrom = move;
         else {
           secondTo = move;
           secondStretch = stretch;
-          secondShift = s_doppler * motionShift(did.motion, leaving) - did.doppler;
+          secondShift = s_doppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler;
         }
       }
       shifted *= near.xxyy;
