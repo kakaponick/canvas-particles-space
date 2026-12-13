@@ -179,6 +179,15 @@ export const MOVING_HIT = { state: 0, place: 1, heading: 4, time: 7, clock: 8, l
 // (`node scripts/lab.mjs sheet`), which sets them to 0 before a texel and reads them after: the search's cost by
 // texel, since the table's time follows its slowest texels (F31, F38)
 export const MOVING_TALLY = { shots: 0, stages: 0 }
+// The launch, a unit direction in the pair's frame from the blast, of the light movingLeg last took for a place (lab
+// tools: the sheet's survey finds it again in the fine steps)
+export const MOVING_FOUND = new Float64Array(3)
+
+// The aim's launch `start` turned into the pair's frame, into MOVING_FOUND
+function foundAt (x: number, y: number, z: number) {
+  const l = Math.sqrt(x * x + y * y + z * z)
+  for (let c = 0; c < 3; c++) MOVING_FOUND[c] = (x * basis[c] + y * basis[3 + c] + z * basis[6 + c]) / l
+}
 
 // The card's steps for the blast's light (the camera's ray takes the same count at the still pair's share of the
 // stride): the still pair's share, and twice its steps at most, which light slowed five times and more spends by
@@ -884,6 +893,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
       goodOut = aim[AIM.out]
       goodLate = landed()
       for (let c = 0; c < 3; c++) aim[AIM.found + c] = launch[c]
+      foundAt(launch[0], launch[1], launch[2])
       if (Math.abs(goodOff) < miss && Math.abs(goodOut) < miss) break
       continue
     }
@@ -998,7 +1008,11 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
     }
     if (found) {
       done = true
-      if (earliest < 0 || bestLate < earliest) earliest = bestLate
+      if (earliest < 0 || bestLate < earliest) {
+        earliest = bestLate
+        startAt(bestA, turn)
+        foundAt(aim[AIM.start], aim[AIM.start + 1], aim[AIM.start + 2])
+      }
       if (search === 0) {
         nearLate = bestLate
         nearTurn = turn

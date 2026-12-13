@@ -12,8 +12,23 @@
 // it alike, is that row's landing triangle, unless its landings stand wider than `rough` (straddling a photon sphere,
 // its flat landings stood over texels its launches do not reach): each texel of the row inside it (its direction a sum
 // of the three landings' with weights of one sign, `slack` of the sum below 0 to close the seams halved and unhalved
-// neighbours leave) is lit at the weighted time, and the least of all its crossings is its first light. A light is
-// then found again by Newton's steps from that launch, on the same crossing, in the fine steps (`polish`), so a
+// neighbours leave) is lit at the weighted time, and the least of all its crossings is its first light. On a row past
+// the holes' a crossing whose three times stand farther apart than the slowest light on the sphere crosses their
+// landings is two wavefronts' (rays past either side of a hole) and lights nothing: weighted together they lit
+// texels 0.00 r_s / c late where light takes 6.9.
+//
+// Where a row's halvings are spent and its rays still part, the crossings they make together up to there (in the
+// order of time, the same rows' spheres, one wavefront's) light the row as an alike triangle's do: a ray that crosses
+// the place's sphere and then meets a hole parts from its neighbours only after the crossing that lights the place,
+// and dropping the triangle left 12 of row 20's 13 texels round the close spinning pair face on that the search
+// lights first. Past the last crossing made together (the anchor) a texel's light gets no sooner than the least time
+// there (less the three's spread) and the distance on, less the landings' spread, at the fastest light by the holes
+// (`fastest`); a triangle that could bring no texel light earlier than the one known (the front's own, or the
+// search's handed in as a hint) by the echo's `bar` is closed, one that could is halved on, by the holes, up to
+// `beyond` halvings more, and where they are spent each texel it could light so is left open with the least it could
+// be late by. A texel inside a hole the whole time light could get there asks no light (`forGood`). A light is then
+// found again by Newton's steps, in the front's steps from its weighted launch and from its triangle's corners (where
+// the map folds inside the triangle the weighted launch lands off the image), then in the fine steps (`polish`), so a
 // texel's light is the light's own, not the table's.
 //
 // The ray is the march's equation stepped by Runge and Kutta's four stages in its affine parameter, the light-time a
@@ -31,6 +46,9 @@ const ICOSA = (() => {
     [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
   return { points: raw.map(p => p.map(c => c / Math.hypot(...p))), faces }
 })()
+
+// A texel's seed: the weighted launch, the three corners of its triangle, and the crossing its light came by
+export const SEED = 13
 
 const unit = v => {
   const l = Math.hypot(v[0], v[1], v[2])
@@ -66,7 +84,7 @@ const baseSky = base => {
  * `shape` (ECHO_SHEET), the modules `m` the survey bundles: the spheres of the rows `rows`, a ray's march to every
  * crossing of them, the front over them, and Newton's steps that find a texel's image again.
  */
-export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null, late = 64, base = 3, deep = 4, far = 5, spread = 0.03, stretch = 1.25, widest = 0.25, rough = 0.5, slack = 0.02, most = 40000, hover = 16 } = {}) {
+export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null, late = 64, base = 3, deep = 4, far = 5, beyond = 0, bar = 0.02, spread = 0.03, stretch = 1.25, widest = 0.25, rough = 0.5, slack = 0.02, most = 40000, hover = 16 } = {}) {
   const E = m.blast_echo_moving
   const B = m.blast_echo
   const M = m.pair_metric
@@ -261,6 +279,9 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     const fill = start.slice(0, chosen.length)
     const sorted = new Float32Array(5 * n)
     const times = new Float64Array(n)
+    // The crossings in the order of time: each one's place in the list by row, and its row
+    const order = new Uint32Array(n)
+    const rowAt = new Uint16Array(n)
     for (let i = 0; i < n; i++) {
       const j = crossings[6 * i]
       const k = fill[j]++
@@ -269,8 +290,86 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       sorted[5 * k + 2] = crossings[6 * i + 3]
       sorted[5 * k + 3] = crossings[6 * i + 5]
       times[k] = crossings[6 * i + 4]
+      order[i] = k
+      rowAt[i] = j
     }
-    return { d, count, start, sorted, times, end, cap }
+    return { d, count, start, sorted, times, order, rowAt, end, cap }
+  }
+
+  // The fastest light anywhere by the holes, as a coordinate speed |v| / clock (some 0.89 to 1.06 over the survey's
+  // pairs, the most by the closing pair's holes as they run), read over places from each floor out to 10 r_s, the
+  // light's times the march runs and every heading, and 5% over it: a texel's light from a place D off gets there no
+  // sooner than D over it
+  const fastest = (() => {
+    let most = 1
+    const v = [0, 0, 0]
+    const x = [0, 0, 0]
+    let s = 12345
+    const random = () => (s = (s * 16807) % 2147483647) / 2147483647
+    for (let k = 0; k < 20000; k++) {
+      const time = random() * (outer + late)
+      E.layLightPair(pair, slow * time, rowBuf)
+      const a = k % 2
+      const size = rowBuf[M.PAIR_FLOORS + a]
+      if (!(rowBuf[M.PAIR_SIZES + a] > 0)) continue
+      const u = unit([random() - 0.5, random() - 0.5, random() - 0.5])
+      const r = size * (1.0001 + random() * random() * 10)
+      for (let c = 0; c < 3; c++) {
+        x[c] = rowBuf[M.PAIR_PLACES + 3 * a + c] + r * u[c]
+        v[c] = random() - 0.5
+      }
+      const clock = E.lightPull(pair, x, v, slow * time, 1, pull)
+      if (clock > 0) most = Math.max(most, Math.hypot(v[0], v[1], v[2]) / clock)
+    }
+    return 1.05 * most
+  })()
+
+  // The slowest light on each row's sphere (|v| / clock over 400 places of it, the march's times and every heading),
+  // and 5% under it: one wavefront's time along the sphere changes no faster than over the chord at that speed
+  const slowest = new Float64Array(chosen.length)
+  {
+    const v = [0, 0, 0]
+    const x = [0, 0, 0]
+    let s = 54321
+    const random = () => (s = (s * 16807) % 2147483647) / 2147483647
+    for (let j = 0; j < chosen.length; j++) {
+      let least = Infinity
+      for (let k = 0; k < 400; k++) {
+        const u = unit([random() - 0.5, random() - 0.5, random() - 0.5])
+        for (let c = 0; c < 3; c++) {
+          x[c] = radius[j] * u[c]
+          v[c] = random() - 0.5
+        }
+        const time = radius[j] / fastest + random() * late
+        const clock = E.lightPull(pair, x, v, slow * time, 1, pull)
+        if (clock > 0) least = Math.min(least, Math.hypot(v[0], v[1], v[2]) / clock)
+      }
+      slowest[j] = least < Infinity ? 0.95 * least : 0
+    }
+  }
+
+  // The texels inside a hole the whole time a light of the march could get there, from their distance at the fastest
+  // light to `late` past it (read each quarter of r_s / c): dark in nature, no light asked of them
+  const forGood = new Uint8Array(chosen.length * ANGLES)
+  {
+    const x = [0, 0, 0]
+    const inside = time => {
+      E.layLightPair(pair, slow * time, rowBuf)
+      for (let a = 0; a < 2; a++) {
+        if (!(rowBuf[M.PAIR_SIZES + a] > 0)) continue
+        if (Math.hypot(x[0] - rowBuf[M.PAIR_PLACES + 3 * a], x[1] - rowBuf[M.PAIR_PLACES + 3 * a + 1], x[2] - rowBuf[M.PAIR_PLACES + 3 * a + 2]) <= rowBuf[M.PAIR_FLOORS + a]) return true
+      }
+      return false
+    }
+    for (let j = 0; j < chosen.length; j++) {
+      for (let column = 0; column < ANGLES; column++) {
+        const t = 3 * (j * ANGLES + column)
+        for (let c = 0; c < 3; c++) x[c] = radius[j] * texel[t + c]
+        let held = true
+        for (let time = radius[j] / fastest; held && time <= radius[j] + late; time += 0.25) held = inside(time)
+        forGood[j * ANGLES + column] = held ? 1 : 0
+      }
+    }
   }
 
   /**
@@ -278,10 +377,12 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
    * light, how much later than its distance at c (-1 none), the launch and the crossing it came by; and the rays
    * marched.
    */
-  const front = (faces = null) => {
+  const front = (faces = null, hint = null) => {
     const sky = baseSky(base)
     const firstLight = new Float64Array(chosen.length * ANGLES).fill(-1)
-    const seed = new Float64Array(chosen.length * ANGLES * 4)
+    const openLate = new Float64Array(chosen.length * ANGLES).fill(Infinity)
+    let closed = 0
+    const seed = new Float64Array(chosen.length * ANGLES * SEED)
     let rays = 0
     let levelNow = 0
     const byLevel = []
@@ -322,29 +423,98 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       into[2] = ray.sorted[5 * k + 2]
       return into
     }
-    // Whether the triangle's rays cross row j's sphere alike, outward or inward each time, their landings no farther
-    // apart than `spread` radians, or than `stretch` times their launches where no wider than `widest`
+    // Whether three crossings, the ka-th, kb-th and kc-th of rays a, b and c by row, of row j's sphere, are one
+    // wavefront's: the same way, their landings no farther apart than `spread` radians, or than `stretch` times their
+    // launches where no wider than `widest`, and on a row past the holes' (`nearby`) their times no farther apart than
+    // the slowest light on the sphere crosses the landings' chord, and 0.05 r_s / c (by the holes, row 20 round the
+    // close spinning pair face on, the test dropped 20 lights of 256 the fine steps find, and the slowest light there
+    // is the floor's, which says nothing) (a front's time along the sphere changes no faster than light runs; two
+    // rays past either side of a hole land side by side at times apart, and a time weighted between them stood
+    // before light at c could get there)
+    const same = (a, b, c, ka, kb, kc, j, launched) => {
+      if (a.sorted[5 * ka + 3] !== b.sorted[5 * kb + 3] || a.sorted[5 * ka + 3] !== c.sorted[5 * kc + 3]) return false
+      const landed = angleOf(landing(a, ka, L[0]), landing(b, kb, L[1]), landing(c, kc, L[2]))
+      if (landed > spread && (landed > stretch * launched || landed > widest)) return false
+      return oneTime(a, b, c, ka, kb, kc, j, landed)
+    }
+    const oneTime = (a, b, c, ka, kb, kc, j, landed) => {
+      const apart = Math.max(a.times[ka], b.times[kb], c.times[kc]) - Math.min(a.times[ka], b.times[kb], c.times[kc])
+      return radius[j] <= nearby || !(slowest[j] > 0) || apart <= 2 * radius[j] * Math.sin(0.5 * landed) / slowest[j] + 0.05
+    }
+    // Whether the triangle's rays cross row j's sphere alike, each crossing one wavefront's
     const alike = (a, b, c, j, launched) => {
       const n = a.count[j]
       if (b.count[j] !== n || c.count[j] !== n) return false
-      for (let i = 0; i < n; i++) {
-        const ka = a.start[j] + i
-        const kb = b.start[j] + i
-        const kc = c.start[j] + i
-        if (a.sorted[5 * ka + 3] !== b.sorted[5 * kb + 3] || a.sorted[5 * ka + 3] !== c.sorted[5 * kc + 3]) return false
-        const landed = angleOf(landing(a, ka, L[0]), landing(b, kb, L[1]), landing(c, kc, L[2]))
-        if (landed > spread && (landed > stretch * launched || landed > widest)) return false
-      }
+      for (let i = 0; i < n; i++) if (!same(a, b, c, a.start[j] + i, b.start[j] + i, c.start[j] + i, j, launched)) return false
       return true
+    }
+    // How far the triangle's rays go together: the crossings, in the order of time, its three rays make alike (the
+    // same row's sphere, one wavefront's), and of each row how many of them; past the last, `anchor`, the rays part.
+    // From there a texel's light gets no sooner than the least time there (less the three's spread in time) and the
+    // distance on from the landings (less their spread) at the fastest light
+    const together = new Uint16Array(RADII)
+    const anchor = { n: 0, place: [0, 0, 0], reach: 0, time: 0 }
+    const goTogether = (a, b, c, launched) => {
+      together.fill(0, 0, chosen.length)
+      const most = Math.min(a.order.length, b.order.length, c.order.length)
+      let n = 0
+      for (; n < most; n++) {
+        const j = a.rowAt[n]
+        if (b.rowAt[n] !== j || c.rowAt[n] !== j) break
+        if (!same(a, b, c, a.order[n], b.order[n], c.order[n], j, launched)) break
+        together[j]++
+      }
+      anchor.n = n
+      if (n === 0) {
+        anchor.place[0] = anchor.place[1] = anchor.place[2] = 0
+        anchor.reach = 0
+        anchor.time = 0
+        return
+      }
+      const j = a.rowAt[n - 1]
+      const ka = a.order[n - 1]
+      const kb = b.order[n - 1]
+      const kc = c.order[n - 1]
+      const p = landing(a, ka, L[0])
+      for (let k = 0; k < 3; k++) anchor.place[k] = radius[j] * p[k]
+      anchor.reach = radius[j] * angleOf(p, landing(b, kb, L[1]), landing(c, kc, L[2]))
+      const lo = Math.min(a.times[ka], b.times[kb], c.times[kc])
+      anchor.time = lo - (Math.max(a.times[ka], b.times[kb], c.times[kc]) - lo)
+    }
+    // The least a texel of row j can be late by light of the triangle that crosses its sphere past the anchor
+    const leastLate = (j, column) => {
+      const t = 3 * (j * ANGLES + column)
+      const R = radius[j]
+      const gap = Math.hypot(R * texel[t] - anchor.place[0], R * texel[t + 1] - anchor.place[1], R * texel[t + 2] - anchor.place[2])
+      return anchor.time + Math.max(gap - anchor.reach, 0) / fastest - R
+    }
+    // Whether the triangle may still bring some texel of row j light earlier than the one known (the front's own, or
+    // the hint's) by more than the echo's bar; a texel inside a hole for the whole run asks none. Where `open`, each
+    // texel it may light so is marked with the least it can be late by
+    const mayLight = (j, open) => {
+      let may = false
+      for (let column = 0; column < ANGLES; column++) {
+        const o = j * ANGLES + column
+        if (forGood[o]) continue
+        let known = firstLight[o]
+        if (hint && hint[o] >= 0 && (known < 0 || hint[o] < known)) known = hint[o]
+        const least = leastLate(j, column)
+        if (known >= 0 && least >= known - bar * (radius[j] + known)) continue
+        may = true
+        if (!open) return true
+        if (least < openLate[o]) openLate[o] = least
+      }
+      return may
     }
     const inverse = new Float64Array(9)
     const step = 2 * Math.PI / ANGLES
     // The texels inside the triangle's landings on each sphere its rays cross alike, lit at the weighted time
-    const invert = (a, b, c, j) => {
+    // (only the first `upto`: those the rays make together)
+    const invert = (a, b, c, j, upto = Infinity) => {
       {
         const n = a.count[j]
-        if (b.count[j] !== n || c.count[j] !== n) return
-        for (let i = 0; i < n; i++) {
+        if ((b.count[j] !== n || c.count[j] !== n) && upto > n) return
+        for (let i = 0; i < Math.min(n, upto); i++) {
           const ka = a.start[j] + i
           const kb = b.start[j] + i
           const kc = c.start[j] + i
@@ -353,8 +523,10 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
           const q = landing(b, kb, L[1])
           const r = landing(c, kc, L[2])
           // A triangle its last halving leaves spread wider than `rough` is no landing triangle: straddling a hole's
-          // photon sphere, its flat landings stood over texels its launches do not reach, at times they do not take
-          if (angleOf(p, q, r) > rough) continue
+          // photon sphere, its flat landings stood over texels its launches do not reach, at times they do not take;
+          // nor are the times of two wavefronts (rays past either side of a hole) weighted together
+          const spreadNow = angleOf(p, q, r)
+          if (spreadNow > rough || !oneTime(a, b, c, ka, kb, kc, j, spreadNow)) continue
           // The inverse of the matrix whose columns are the three landings
           const c0 = q[1] * r[2] - q[2] * r[1]
           const c1 = q[2] * r[0] - q[0] * r[2]
@@ -392,22 +564,41 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
             if (firstLight[o] < 0 || lateBy < firstLight[o]) {
               firstLight[o] = lateBy
               const launch = unit([wa * a.d[0] + wb * b.d[0] + wc * c.d[0], wa * a.d[1] + wb * b.d[1] + wc * c.d[1], wa * a.d[2] + wb * b.d[2] + wc * c.d[2]])
-              seed.set([...launch, i], 4 * o)
+              seed.set([...launch, ...a.d, ...b.d, ...c.d, i], SEED * o)
             }
           }
         }
       }
     }
-    // A triangle's rows still to be refined, as far as each row's depth; the rest inverted
+    // A triangle's rows still to be refined, as far as each row's depth; the rest inverted. Past its depth a row the
+    // rays do not cross alike is inverted as far as they go together, and halved on while some texel's light could
+    // still come from it earlier than the one known, up to `beyond` halvings more: where they are spent, the texels
+    // it could still light so are left open, marked with the least they could be late by
     const refine = (a, b, c, level, pending) => {
       deepest = Math.max(deepest, level)
       const launched = angleOf(a.d, b.d, c.d)
       const rest = []
+      let parted = false
       for (const j of pending) {
-        if (level >= (radius[j] <= nearby ? deep : far) || alike(a, b, c, j, launched)) {
+        const depth = radius[j] <= nearby ? deep : far
+        if (alike(a, b, c, j, launched)) {
           leaves++
           invert(a, b, c, j)
-        } else rest.push(j)
+        } else if (level < depth) rest.push(j)
+        else {
+          if (!parted) {
+            goTogether(a, b, c, launched)
+            parted = true
+          }
+          if (together[j] > 0) invert(a, b, c, j, together[j])
+          if (level < depth + (radius[j] <= nearby ? beyond : 0)) {
+            if (mayLight(j, false)) rest.push(j)
+            else closed++
+          } else if (mayLight(j, true)) {
+            leaves++
+            invert(a, b, c, j)
+          } else closed++
+        }
       }
       if (!rest.length) return
       const cap = radius[rest[rest.length - 1]]
@@ -429,19 +620,20 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
       })
       refine(a, b, c, 0, every)
     }
-    return { firstLight, seed, rays, leaves, deepest, byLevel }
+    return { firstLight, seed, rays, leaves, deepest, byLevel, openLate, closed }
   }
 
   // Newton's steps from the launch `d` on the `k`-th crossing (from 0) of the sphere of followed row j, to the texel
-  // at `column`, in the fine steps: how late its light (-1 where it lands no nearer than `landed` of the radius)
-  const polish = (j, column, d, k, landed = 1e-9) => {
+  // at `column`, at the share `part` of the stride: the launch and how late its light, or null where it lands no
+  // nearer than `landed` of the radius in `rounds`
+  const newton = (j, column, d, k, part, landed, rounds) => {
     const t = 3 * (j * ANGLES + column)
     const to = [texel[t], texel[t + 1], texel[t + 2]]
     const wide = Math.abs(to[0]) < 0.9
     const e1 = unit(wide ? [0, to[2], -to[1]] : [-to[2], 0, to[0]])
     const e2 = [to[1] * e1[2] - to[2] * e1[1], to[2] * e1[0] - to[0] * e1[2], to[0] * e1[1] - to[1] * e1[0]]
     const shot = launch => {
-      const { crossings } = march(launch, fineShare, (row, count) => row === j && count > k)
+      const { crossings } = march(launch, part, (row, count) => row === j && count > k)
       for (let i = 0, seen = 0; i < crossings.length / 6; i++) {
         if (crossings[6 * i] !== j) continue
         if (seen++ < k) continue
@@ -452,23 +644,23 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
     }
     let launch = unit(d)
     const NUDGE = 1e-7
-    for (let round = 0; round < 25; round++) {
+    for (let round = 0; round < rounds; round++) {
       const here = shot(launch)
-      if (!here || here.ahead < 0) return -1
+      if (!here || here.ahead < 0) return null
       const miss = Math.hypot(here.off, here.out)
-      if (miss < landed) return Math.max(here.time - radius[j], 0)
+      if (miss < landed) return { launch, late: Math.max(here.time - radius[j], 0) }
       const w = Math.abs(launch[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]
       const u = unit([launch[1] * w[2] - launch[2] * w[1], launch[2] * w[0] - launch[0] * w[2], launch[0] * w[1] - launch[1] * w[0]])
       const v = [launch[1] * u[2] - launch[2] * u[1], launch[2] * u[0] - launch[0] * u[2], launch[0] * u[1] - launch[1] * u[0]]
       const byU = shot(unit(launch.map((c, i) => c + NUDGE * u[i])))
       const byV = shot(unit(launch.map((c, i) => c + NUDGE * v[i])))
-      if (!byU || !byV) return -1
+      if (!byU || !byV) return null
       const offA = (byU.off - here.off) / NUDGE
       const outA = (byU.out - here.out) / NUDGE
       const offB = (byV.off - here.off) / NUDGE
       const outB = (byV.out - here.out) / NUDGE
       const whole = offA * outB - offB * outA
-      if (!(Math.abs(whole) > 1e-14)) return -1
+      if (!(Math.abs(whole) > 1e-14)) return null
       let da = -(outB * here.off - offB * here.out) / whole
       let db = -(offA * here.out - outA * here.off) / whole
       const reach = Math.hypot(da, db)
@@ -486,11 +678,38 @@ export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null
           break
         }
       }
-      if (!next) return -1
+      if (!next) return null
       launch = next
     }
-    return -1
+    return null
   }
 
-  return { rows: chosen, radius, march, front, polish, faces: baseSky(base).faces.length }
+  /**
+   * A texel's light found again in the fine steps, on the `k`-th crossing of row j's sphere, from the launches
+   * `seeds` (the front's weighted launch, then its triangle's corners: where the map folds inside the triangle the
+   * weighted launch lands off the image and a corner stands on its side of the fold): Newton's steps from each in the
+   * front's own steps first, to `coarse` of the radius, each launch they land on then in the fine steps to `landed`;
+   * the least light found, -1 none (and the weighted launch in the fine steps alone, where no seed landed in the
+   * front's steps: light the coarse steps bend off).
+   */
+  const polish = (j, column, seeds, k, landed = 1e-9, coarse = 1e-7) => {
+    const found = []
+    let best = -1
+    for (const d of seeds) {
+      const near = newton(j, column, d, k, share, coarse, 25)
+      if (!near) continue
+      const l = near.launch
+      if (found.some(f => f[0] * l[0] + f[1] * l[1] + f[2] * l[2] > 1 - 1e-10)) continue
+      found.push(l)
+      const got = newton(j, column, l, k, fineShare, landed, 12)
+      if (got && (best < 0 || got.late < best)) best = got.late
+    }
+    if (best < 0) {
+      const got = newton(j, column, seeds[0], k, fineShare, landed, 25)
+      if (got) best = got.late
+    }
+    return best
+  }
+
+  return { rows: chosen, radius, march, front, polish, forGood, fastest, faces: baseSky(base).faces.length }
 }

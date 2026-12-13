@@ -24,12 +24,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   double their rays each halving: four rows by the close pair took 82 000 rays at seven halvings and did not end;
   the survey at four took 33 minutes, five some 80, and four still leaves 1 199 texels where the search's light comes
   first.
-- Missing: a bound on the times a triangle's rays can take at a texel (the light-time by the hole they skim and the
-  distance on), so a triangle is halved only while some texel's first light could come from it; and Newton's steps
-  from a triangle's corners where the weighted launch lands off the image (3 687 of the survey's lights not found
-  again).
-- Where: `scripts/lab/sheet_front.mjs` (the habit, in its march: light 16 r_s / c within 1.5 horizons, or past a
-  million a step, is the hole's), `node scripts/lab.mjs sheet --deep`, F42 of docs/physics_plan/f_light.md.
+- Missing: a bound that closes. Since F42's third part (13.12.2026) a triangle past its depth is halved on while
+  the light-time where its rays part and the distance on could still beat a texel's known light (`--beyond`), but
+  that bound rises by some 1 r_s / c a halving along a photon sphere while the rays double, and a texel no light is
+  known for keeps every triangle by it open: rows 20 and 22 round the close spinning pair face on took 148 s at no
+  halving more and had not ended at two after 11 minutes. What would close it is a bound by the winding (light that
+  has gone round a hole by an angle is that much later), or the search's light vouched and handed in for every texel.
+- Where: `scripts/lab/sheet_front.mjs` (the habits, in its march: light 16 r_s / c within 1.5 horizons, or past a
+  million a step, is the hole's; and a triangle's crossings made together light the row even where its rays part
+  later), `node scripts/lab.mjs sheet --deep --beyond`, F42 of docs/physics_plan/f_sheet.md.
 
 ### The defaults' bytes moved by a path they never run (2026-12-13)
 - Wanted / got: E67's moving floor, a path no frame without a second hole takes, writing the defaults' same bytes

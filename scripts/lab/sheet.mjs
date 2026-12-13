@@ -7,17 +7,21 @@
 // doubles), its light, shots and march stages kept (MOVING_TALLY), in worker threads. Against it the blast's light
 // front over the sheet (sheet_front.mjs: F26's law, a place lit at the least of its images' times wherever light
 // reaches it; launches over the whole sky followed past every row's sphere, every crossing kept, halved where they
-// part), its sky shared out among the threads in base triangles; and every texel the two read apart (the front's
-// light earlier past the echo's bar of 0.02 of the light-time from the blast, or where the search leaves it dark)
-// found again by Newton's steps from the front's launch in the fine steps. It tells, a table a line: the texels lit
-// and dark, the shots, the slowest lit and dark texels by stages; against the front the texels it reaches, those the
-// search leaves dark, lights later or earlier, those dark to both, and the front's lights the fine steps did not find
-// again (no light it vouches for: the search's stands).
+// part, the search's lights handed in as the hint its bound halves on to beat), its sky shared out among the threads
+// in base triangles; and every texel the two read apart past the echo's bar of 0.02 of the light-time from the blast
+// found again in the fine steps: the front's light by Newton's steps from its launch and its triangle's corners where
+// it comes first or the search leaves the texel dark, the search's from its own launch (MOVING_FOUND) where it comes
+// first or the front has none. It tells, a table a line: the texels lit and dark, the shots, the slowest lit and dark
+// texels by stages; against the front the texels it reaches, those the search leaves dark or lights later, those it
+// lights by light the fine steps do not find, and the front's gaps: texels the search lights earlier or where the
+// front has none, the front's lights the fine steps did not find again (no light it vouches for: the search's stands),
+// and texels a triangle the front's halvings left could still light earlier than its light (`open`).
 //
-// The front finds light that goes round a hole only as finely as its triangles are halved there (`--deep`): the
-// deeper, the more (round the close spinning pair face on, row 22, three halvings leave 31 texels of 256 dark, four
-// none), so a texel it leaves dark is dark in nature only as far as that depth tells, and its counts are read at the
-// depth they were taken at.
+// The front finds light that goes round a hole only as finely as its triangles are halved there (`--deep`, and
+// `--beyond` past it while its bound asks): the deeper, the more, so a texel it leaves dark or open is dark in nature
+// only as far as that depth tells, and its counts are read at the depth they were taken at. Its run time, all 22
+// tables at --deep 4 --far 5 --beyond 0: the search 264 s, the front 62 minutes and the fine steps 37 on 14 threads of
+// a machine the other agents held at 100% (13.12.2026; the front 33 minutes on one less loaded the run before).
 //
 // The tables, 22 round ten pairs (F31's survey, 13.12.2026): the five of the mirror rows' moving pairs, two held
 // still with spins, three wider, each with the blast 75 r_s off and 25 r_s / c old, edge on with the sheet 13 r_s
@@ -30,7 +34,7 @@ import process from 'node:process'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { frontOf } from './sheet_front.mjs'
+import { SEED, frontOf } from './sheet_front.mjs'
 import { sceneOf } from '../laws/stand_in.mjs'
 
 const ANGLES = 256
@@ -158,7 +162,7 @@ export function layTable (m, table) {
 }
 
 if (!isMainThread) {
-  const { folder, jobs, front } = workerData
+  const { folder, jobs, front, hints } = workerData
   const m = await import(pathToFileURL(path.join(folder, 'modules.mjs')).href)
   const E = m.blast_echo_moving
   const laid = new Map()
@@ -167,17 +171,26 @@ if (!isMainThread) {
   for (const [t, column, row, kind, more] of jobs) {
     if (!laid.has(t)) laid.set(t, await layTable(m, SHEET_TABLES[t]))
     const { shape, pair } = laid.get(t)
-    if (kind === 'front' || kind === 'polish') {
+    if (kind === 'front' || kind === 'polish' || kind === 'confirm') {
       if (!fronts.has(t)) fronts.set(t, frontOf(m, pair, shape, front))
       const F = fronts.get(t)
       if (kind === 'front') {
-        // A share of the sky's base triangles: the first light each texel takes of their launches
-        const { firstLight, seed, rays } = F.front(more)
-        parentPort.postMessage([t, F.rows, firstLight, seed, rays])
-      } else {
-        // A texel's light found again in the fine steps from the front's launch, on the same crossing
+        // A share of the sky's base triangles: the first light each texel takes of their launches, the search's light
+        // the hint a triangle is halved past its depth to beat
+        const whole = hints?.[t]
+        const hint = whole ? new Float64Array(F.rows.length * ANGLES) : null
+        if (hint) F.rows.forEach((row, j) => hint.set(whole.subarray(row * ANGLES, (row + 1) * ANGLES), j * ANGLES))
+        const { firstLight, seed, rays, openLate } = F.front(more, hint)
+        parentPort.postMessage([t, F.rows, firstLight, seed, rays, openLate])
+      } else if (kind === 'polish') {
+        // A texel's light found again in the fine steps from the front's launch and its triangle's corners, on the
+        // same crossing
         const j = F.rows.indexOf(row)
-        parentPort.postMessage([t, column, row, F.polish(j, column, more.slice(0, 3), more[3])])
+        parentPort.postMessage([t, column, row, F.polish(j, column, [0, 3, 6, 9].map(k => more.slice(k, k + 3)), more[12]), kind])
+      } else {
+        // The search's light found again in the fine steps from its own launch, on the first crossing (its march's)
+        const j = F.rows.indexOf(row)
+        parentPort.postMessage([t, column, row, F.polish(j, column, [more], 0), kind])
       }
       continue
     }
@@ -189,7 +202,7 @@ if (!isMainThread) {
         E.MOVING_TALLY.shots = 0
         E.MOVING_TALLY.stages = 0
         const late = E.movingLeg(pair, at[0], at[1], at[2])
-        texels.push([c, r, late, E.MOVING_TALLY.shots, E.MOVING_TALLY.stages, Math.hypot(at[0], at[1], at[2])])
+        texels.push([c, r, late, E.MOVING_TALLY.shots, E.MOVING_TALLY.stages, Math.hypot(at[0], at[1], at[2]), Array.from(E.MOVING_FOUND)])
       }
     }
     parentPort.postMessage([t, column, row, texels])
@@ -235,61 +248,78 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
   const folder = await bundle()
   try {
     // The search
-    const runs = new Map(chosen.map(t => [t, { late: new Map(), shots: new Map(), stages: new Map(), dist: new Map() }]))
+    const runs = new Map(chosen.map(t => [t, { late: new Map(), shots: new Map(), stages: new Map(), dist: new Map(), launch: new Map() }]))
     const searchJobs = []
     for (const t of chosen) {
       for (let row = 0; row < RADII; row += WARP[1] * every) for (let column = 0; column < ANGLES; column += WARP[0] * every) searchJobs.push([t, column, row, 'search'])
     }
     await share(folder, searchJobs, {}, ([t, , , texels]) => {
       const run = runs.get(t)
-      for (const [column, row, late, shots, stages, dist] of texels) {
+      for (const [column, row, late, shots, stages, dist, launch] of texels) {
         if (column % every || row % every) continue
         const key = row * ANGLES + column
         run.late.set(key, late)
         run.shots.set(key, shots)
         run.stages.set(key, stages)
         run.dist.set(key, dist)
+        if (late >= 0) run.launch.set(key, launch)
       }
     }, 'the search, warps')
     const searched = Date.now()
     // The front, each table's sky shared out in `chunk` base triangles a job: each texel's first light and its launch
     const options = { ...front, rows: Array.from({ length: Math.ceil(RADII / every) }, (_, k) => k * every) }
     const faces = 20 * 4 ** (options.base ?? 3)
-    const fronts = new Map(chosen.map(t => [t, { light: new Map(), seed: new Map(), rays: 0 }]))
+    const fronts = new Map(chosen.map(t => [t, { light: new Map(), seed: new Map(), open: new Map(), rays: 0 }]))
+    // The search's lights, the hint the front's triangles are halved past their depth to beat (-1 none)
+    const hints = {}
+    for (const t of chosen) {
+      const hint = new Float64Array(RADII * ANGLES).fill(-1)
+      for (const [key, late] of runs.get(t).late) hint[key] = late
+      hints[t] = hint
+    }
     const frontJobs = []
     for (const t of chosen) {
       for (let f = 0; f < faces; f += chunk) frontJobs.push([t, 0, 0, 'front', Array.from({ length: Math.min(chunk, faces - f) }, (_, k) => f + k)])
     }
-    await share(folder, frontJobs, { front: options }, ([t, rows, firstLight, seed, rays]) => {
+    await share(folder, frontJobs, { front: options, hints }, ([t, rows, firstLight, seed, rays, openLate]) => {
       const got = fronts.get(t)
       got.rays += rays
       rows.forEach((row, j) => {
         for (let column = 0; column < ANGLES; column += every) {
-          const late = firstLight[j * ANGLES + column]
           const key = row * ANGLES + column
+          const open = openLate[j * ANGLES + column]
+          if (open < (got.open.get(key) ?? Infinity)) got.open.set(key, open)
+          const late = firstLight[j * ANGLES + column]
           if (late < 0 || (got.light.has(key) && got.light.get(key) <= late)) continue
           got.light.set(key, late)
-          got.seed.set(key, Array.from(seed.subarray(4 * (j * ANGLES + column), 4 * (j * ANGLES + column) + 4)))
+          got.seed.set(key, Array.from(seed.subarray(SEED * (j * ANGLES + column), SEED * (j * ANGLES + column) + SEED)))
         }
       })
     }, 'the front, shares of the sky')
     const fronted = Date.now()
-    // Each texel the front lights that the search leaves dark or lights later, found again in the fine steps
+    // Each texel the front lights that the search leaves dark or lights later, found again in the fine steps; and
+    // each the search lights earlier than the front or where it has none, the search's light found again there from
+    // its launch (where it is not, the light is the card's steps' and no gap of the front's)
     const polished = new Map(chosen.map(t => [t, new Map()]))
+    const confirmed = new Map(chosen.map(t => [t, new Map()]))
     const polishJobs = []
     for (const t of chosen) {
       const run = runs.get(t)
-      for (const [key, late] of fronts.get(t).light) {
-        const got = run.late.get(key)
-        if (got === undefined) continue
-        if (got < 0 || (got - late) / Math.max(1, run.dist.get(key) + late) > BAR) polishJobs.push([t, key % ANGLES, Math.floor(key / ANGLES), 'polish', fronts.get(t).seed.get(key)])
+      const ref = fronts.get(t)
+      for (const [key, got] of run.late) {
+        const late = ref.light.has(key) ? ref.light.get(key) : -1
+        const dist = run.dist.get(key)
+        const [column, row] = [key % ANGLES, Math.floor(key / ANGLES)]
+        if (late >= 0 && (got < 0 || (got - late) / Math.max(1, dist + late) > BAR)) polishJobs.push([t, column, row, 'polish', ref.seed.get(key)])
+        if (got >= 0 && dist > 0 && (late < 0 || (late - got) / Math.max(1, dist + got) > BAR)) polishJobs.push([t, column, row, 'confirm', run.launch.get(key)])
       }
     }
-    await share(folder, polishJobs, { front: options }, ([t, column, row, late]) => polished.get(t).set(row * ANGLES + column, late), 'the fine steps, texels')
+    await share(folder, polishJobs, { front: options }, ([t, column, row, late, kind]) => (kind === 'polish' ? polished : confirmed).get(t).set(row * ANGLES + column, late), 'the fine steps, texels')
     const ended = Date.now()
     console.log(`the search over ${searchJobs.length} warps of ${WARP[0]} x ${WARP[1]} texels in ${((searched - started) / 1000).toFixed(0)} s; the front (${JSON.stringify(front)}) over ${chosen.length} tables in ${((fronted - searched) / 1000).toFixed(0)} s; the fine steps at ${polishJobs.length} texels in ${((ended - fronted) / 1000).toFixed(0)} s`)
     let wrong = 0
     let reachedAll = 0
+    let short = 0
     const kept = {}
     for (const t of chosen) {
       const table = SHEET_TABLES[t]
@@ -317,15 +347,35 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
       let reached = 0
       let darkLit = 0
       let later = 0
-      let earlier = 0
       let unfound = 0
       let bothDark = 0
+      let open = 0
+      let early = 0
+      let unreal = 0
       const named = []
-      for (const [key, got] of run.late) {
+      for (const [key, raw] of run.late) {
         const column = key % ANGLES
         const row = Math.floor(key / ANGLES)
         const dist = run.dist.get(key)
         let first = ref.light.has(key) ? ref.light.get(key) : -1
+        // The search's light where it was found again in the fine steps; one that was not is no light, the search's
+        // fault and no gap of the front's
+        let got = raw
+        if (confirmed.get(t).has(key)) {
+          const again = confirmed.get(t).get(key)
+          if (again < 0) {
+            unreal++
+            named.push(`(${column}, ${row}) ${raw.toFixed(2)} late in the search, no such light in the fine steps`)
+            continue
+          }
+          got = again
+        }
+        // A triangle its halvings left that could still light the texel earlier than the front's light, or at all
+        const least = ref.open.get(key) ?? Infinity
+        if (dist > 0 && least < Infinity) {
+          const vouched = fine.has(key) && fine.get(key) >= 0 ? fine.get(key) : first
+          if (vouched < 0 || least < vouched - BAR * (dist + vouched)) open++
+        }
         if (fine.has(key)) {
           // The front's light where the fine steps found it again; where they did not, no light it can vouch for, and
           // the search's stands
@@ -339,7 +389,7 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
         if (first < 0) {
           if (got < 0) bothDark++
           else if (dist > 0) {
-            earlier++
+            early++
             named.push(`(${column}, ${row}) ${got.toFixed(2)} late, the front dark`)
           }
           continue
@@ -355,20 +405,22 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
           later++
           named.push(`(${column}, ${row}) ${(got - first).toFixed(2)} late`)
         } else if (off < -BAR) {
-          earlier++
+          early++
           named.push(`(${column}, ${row}) ${(first - got).toFixed(2)} early`)
         }
       }
-      wrong += darkLit + later + earlier
+      wrong += darkLit + later + unreal
+      short += early + unfound + open
       reachedAll += reached
       console.log(`${table.name.padEnd(10)} ${pad(run.late.size, 5)} texels: ${pad(dark, 4)} dark, shots ${(shots / run.late.size).toFixed(2)} on the mean, ${most} at most; the slowest lit ${where(slowLit)}, dark ${where(slowDark)}`)
-      console.log(`${''.padEnd(10)} the front (${ref.rays} rays) reaches ${reached}: the search ${darkLit} dark there, ${later} later, ${earlier} earlier; ${bothDark} dark to both; ${unfound} of the front's lights not found again in the fine steps` +
+      console.log(`${''.padEnd(10)} the front (${ref.rays} rays) reaches ${reached}: the search ${darkLit} dark there, ${later} later, ${early} earlier, ${unreal} lit by light the fine steps do not find; ${bothDark} dark to both; ${unfound} of the front's lights not found again in the fine steps; ${open} left open by its bound` +
         (named.length ? `\n${''.padEnd(10)} ${named.slice(0, 6).join('; ')}${named.length > 6 ? `; ${named.length - 6} more` : ''}` : ''))
       if (keep) kept[table.name] = { said: table.said, late: Object.fromEntries(run.late), shots: Object.fromEntries(run.shots), stages: Object.fromEntries(run.stages), front: Object.fromEntries(ref.light), fine: Object.fromEntries(fine) }
     }
     if (keep) fs.writeFileSync(keep, JSON.stringify(kept))
-    console.log(`${wrong ? 'NOT HELD' : 'HELD'}: ${wrong} texels of the ${reachedAll} the front reaches, and those the search lights where it reaches none, stand dark, later or earlier`)
-    return wrong === 0
+    console.log(`the front ${short ? 'NOT COMPLETE' : 'COMPLETE'}: ${short} texels the search lights earlier than it or where it has none, its lights not found again, or a triangle could still light earlier than it`)
+    console.log(`${wrong ? 'NOT HELD' : 'HELD'}: ${wrong} texels of the ${reachedAll} the front reaches stand dark or later in the search`)
+    return { complete: short === 0, held: wrong === 0 && short === 0 }
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }

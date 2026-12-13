@@ -13,7 +13,7 @@ import { sceneOf } from './stand_in.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { layTable, SHEET_TABLES } from '../lab/sheet.mjs'
-import { frontOf } from '../lab/sheet_front.mjs'
+import { SEED, frontOf } from '../lab/sheet_front.mjs'
 
 export default function echo ({ law, waiting }, m) {
   const E = m.blast_echo_moving
@@ -841,12 +841,12 @@ export default function echo ({ law, waiting }, m) {
     const at = [0, 0, 0]
     E.sheetPlace(at, shape, FRONT_COLUMN, FRONT_ROW)
     const fromHole = Math.hypot(at[0] - pair[P.first], at[1] - pair[P.first + 1], at[2] - pair[P.first + 2])
-    const s = seed.subarray(4 * FRONT_COLUMN, 4 * FRONT_COLUMN + 4)
-    const fine = firstLight[FRONT_COLUMN] >= 0 ? front.polish(0, FRONT_COLUMN, [s[0], s[1], s[2]], s[3]) : -1
+    const s = seed.subarray(SEED * FRONT_COLUMN, SEED * FRONT_COLUMN + SEED)
+    const fine = firstLight[FRONT_COLUMN] >= 0 ? front.polish(0, FRONT_COLUMN, [0, 3, 6, 9].map(k => s.subarray(k, k + 3)), s[12]) : -1
     let lit = 0
     for (let column = 0; column < E.ECHO_SHEET_ANGLES; column++) if (firstLight[column] >= 0) lit++
     t.below('the place\'s distance from the main hole as the star exploded, r_s (a still hole\'s photon sphere 1.5 r_s)', fromHole, 1.5)
-    t.is('the crossing of the place\'s sphere its light comes by, from the first', s[3], 2)
+    t.is('the crossing of the place\'s sphere its light comes by, from the first', s[12], 2)
     t.within('its light found again in the fine steps, r_s / c after its distance at c', fine, FRONT_LIGHT, 0.01)
     t.above('the row\'s texels the front lights, of 256', lit, 220)
   })

@@ -166,13 +166,18 @@
 // how): the 22 tables of F31's survey, each texel searched by the card's twin with its light, shots and march
 // stages, against the blast's light front over the sheet (lab/sheet_front.mjs: launches over the whole sky followed
 // past every row's sphere, every crossing kept, the triangles between them halved where they part, each texel lit at
-// the least of its crossings' times), and each texel the two read apart found again in the fine steps. A line a
-// table: its dark texels, its shots, its slowest lit and dark texels by stages (the table's time follows them, F38);
-// the texels the front lights that the search leaves dark, lights later or earlier, and those dark to both. It exits
-// 1 where any such texel stands. --tables takes the tables' names split at commas (p0-edge to p9-face, bench-turn,
-// bench-spin), --every searches every n-th texel each way and follows the front over every n-th row, --deep the
-// halvings of the sky by the holes (rows within twice the holes' reach and 12 r_s of the blast) and --far those of the
-// rest, --keep a file the run's texels are written to as JSON.
+// the least of its crossings' times), and each texel the two read apart found again in the fine steps, the front's
+// light from its launch and its triangle's corners, the search's from its own launch. A line a table: its dark
+// texels, its shots, its slowest lit and dark texels by stages (the table's time follows them, F38); the texels the
+// front lights that the search leaves dark or lights later, those it lights by light the fine steps do not find (the
+// search's to mend), and the front's own gaps: texels the search lights earlier than it or where it has none, its
+// lights not found again, and those a triangle its halvings left could still light earlier (its bound). The verdict
+// says whether the front is complete and whether the search holds to it; it exits 1 where any such texel stands.
+// --tables takes the tables' names split at commas (p0-edge to p9-face, bench-turn, bench-spin), --every searches
+// every n-th texel each way and follows the front over every n-th row, --deep the halvings of the sky by the holes
+// (rows within twice the holes' reach and 12 r_s of the blast) and --far those of the rest, --beyond the halvings more
+// by the holes while the bound says a triangle could still light some texel earlier, --keep a file the run's texels
+// are written to as JSON.
 //
 // The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
 // tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
@@ -208,7 +213,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)\n' +
-  'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--keep <file>]'
+  'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'radius', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
@@ -466,7 +471,7 @@ function sheetOptions (args) {
     const flag = args[i]
     if (flag === '--tables') opts.tables = (args[++i] ?? '').split(',').map(word => word.trim()).filter(Boolean)
     else if (flag === '--every') opts.every = whole(flag, args[++i], 1)
-    else if (flag === '--deep' || flag === '--far') opts.front = { ...opts.front, [flag.slice(2)]: whole(flag, args[++i], 0) }
+    else if (flag === '--deep' || flag === '--far' || flag === '--beyond') opts.front = { ...opts.front, [flag.slice(2)]: whole(flag, args[++i], 0) }
     else if (flag === '--keep') opts.keep = path.resolve(args[++i] ?? '')
     else throw new Error(`sheet has no option ${flag}`)
   }
@@ -688,9 +693,9 @@ try {
   }
   if (command === 'sheet') {
     const { sheetSurvey } = await import('./lab/sheet.mjs')
-    ok = await sheetSurvey(sheetOptions(rest))
-    console.log(`VERDICT lab.mjs sheet ${ok ? 'held' : 'did not hold'}`)
-    process.exit(ok ? 0 : 1)
+    const { complete, held } = await sheetSurvey(sheetOptions(rest))
+    console.log(`VERDICT lab.mjs sheet ${held ? 'held' : `did not hold${complete ? ' (the front complete)' : ''}`}`)
+    process.exit(held ? 0 : 1)
   }
   if (command === 'shaders' && rest.length > 0) throw new Error('shaders takes no options')
   // mirrors: the rows named, how many of each row's widest gaps are told, whether its programs are printed
