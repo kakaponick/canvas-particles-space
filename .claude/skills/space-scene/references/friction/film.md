@@ -76,6 +76,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `plot` in `src/lib/film_graphics.ts`, FILM_GUIDE's "graphics"; craft/shapes.md;
   `films/too_fast/too_fast.js`, the shot `whole`.
 
+### A hole set behind one letter of a title (2026-12-13)
+- Wanted / got: the hole behind the stem of one letter in `bent_line`; written blind, the letter's place came
+  from the widths the engine assumes for the face, and was then measured on a still of the line alone, its lit
+  columns summed through ffmpeg.
+- Missing: measure() giving each letter's box on the frame, and a film reading it as it reads `einsteinRadius`.
+- Where: knobs/title.md (the habit); `measure` in `src/lib/scene_api.ts`; `films/bent_line`.
+
 ### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
 - Wanted / got: every value beside a key held to its slider (C5); the table of field looks gave `baseSpeed`
   in the unit before D1, each value still on the slider, and jets of a field the GRMHD tables replaced.

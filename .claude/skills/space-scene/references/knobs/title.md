@@ -26,6 +26,13 @@ three ways need no blast.
   hold key where the words change; the film is told when a track on one would move nothing. `titleMargin`
   is read every frame.
 - `titleSize` is the longest line's share of the frame's width, so short words stand tall.
+- Behind the hole the title is a picture the lens magnifies, its halo and fringe with it: `titleHalo` is drawn
+  out along the arc into a grey band from letter to letter and `titleFringe` into wide red and blue edges, so a
+  lensed title takes both at 0 and its glow from `bloom` (bloom.md), laid over the finished frame.
+- Where a letter stands on the frame no tool says (friction/film.md): draw a still of the line alone, the hole
+  off it (`blackHoleX` 0.95) and `bloom` 0, and sum its lit columns (space.mjs's header: ffmpeg's crop to the
+  line's band, made gray, its raw bytes summed by column). The widths a face is assumed to have put the О of «ПО» 4 px
+  off at `titleSize` 0.6, where a stem is 13 px wide.
 - Trap: the fall needs Gravity on, and every particle no shape holds obeys that pull too, the whole field
   within Gravity Reach at Pull Falloff 0 -> lit streaks rising into the hole under the words. Where the field
   draws nothing, turn it off (`fieldEnabled` false); otherwise hold it in a shape while the hole pulls.

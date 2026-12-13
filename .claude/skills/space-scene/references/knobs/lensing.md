@@ -17,6 +17,10 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
   smaller ring, a wider warp); `cameraZoom` is a longer lens and leaves the ring alone. measure() reports it
   (lens.einstein, lens.camera, and lens.secondEinstein, lens.secondCamera for a second hole); a film reads the
   main ring as `einsteinRadius`.
+- A shape behind the hole is drawn twice, pushed out past the Einstein ring and mirrored inside it, and a
+  point exactly behind the hole's middle as the whole ring. A letter makes one joined ring only where a stroke
+  lies behind that middle (a stem, a bar): a round letter centred on it, an О, draws two thin rings with black
+  between, one outside the Einstein ring and one inside, and reads as the letter's own shape (`films/bent_line`).
 - A ring wider than the frame puts the whole frame inside it, the sky shrunk and mirrored. From some 3 000
   Schwarzschild radii (`blackHoleSize` about 0.08%) the card's precision breaks the sky's far lines into dots.
 - The shadow is the one a camera there sees: a little inside the size set (1.4% at 8%, 1.7% at 30%), and an
