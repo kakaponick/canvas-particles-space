@@ -562,12 +562,10 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Below Inertia 1, where one hole pulls a flight toward the camera, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces, 1 500 particles of each scene: over Inertia\'s range, a fast and a slow flight, Pull Falloff 1 and 12, the corner, a short Gravity Reach, Far Clock and Relativity 0', t => {
-    for (const settings of DRAGGED) {
-      const { last, left, span } = firstGone({ ...settings, fieldOrbit: 0 }, {}, 1500, 1)
-      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
-      t.below('the share of the span at which the last was made anew', last / span, 1)
-    }
+  law('Below Inertia 1, where one hole pulls a flight toward the camera, every first particle is made anew within the newborn\'s past, on the step\'s model at its own pieces, 1 500 particles of each scene: over Inertia\'s range, a fast and a slow flight, Pull Falloff 1 and 12, the corner, a short Gravity Reach, Far Clock and Relativity 0', DRAGGED, (t, settings) => {
+    const { last, left, span } = firstGone({ ...settings, fieldOrbit: 0 }, {}, 1500, 1)
+    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+    t.below('the share of the span at which the last was made anew', last / span, 1)
   })
 
   law('Below Inertia 1, where every newborn falls from rest toward one hole, each goes up where its fall dragged by Inertia puts it as the past ends, against the fall worked out anew by its own clock (Runge and Kutta\'s fourth order, at Inertia 0 a quadrature of dr / F): born at the end of a step of the past, within 1e-5 of the whole fall\'s time, at its fall\'s speed there within 1e-4 and toward the hole', t => {
@@ -753,12 +751,10 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past but what is bound to a still hole within its turnaround radius (Kottler\'s energy under the barrier its well and angular momentum raise on its way out, which nothing carries off), on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', t => {
-    for (const settings of EXPANDING) {
-      const { last, left, bound, span } = firstGone(settings, {}, 1500, 1)
-      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps but those bound within the turnaround radius, ${bound}`, left - bound, 0)
-      t.below('the share of the span at which the last was made anew', last / span, 1)
-    }
+  law('Where space grows or shrinks, every first particle is made anew within the newborn\'s past but what is bound to a still hole within its turnaround radius (Kottler\'s energy under the barrier its well and angular momentum raise on its way out, which nothing carries off), on the step\'s model at its own pieces with Hubble\'s drag, 1 500 particles of each scene: growing and shrinking, with no flight, Pull Falloff 4 and 12, a push, a second hole, and growing with no pull', EXPANDING, (t, settings) => {
+    const { last, left, bound, span } = firstGone(settings, {}, 1500, 1)
+    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps but those bound within the turnaround radius, ${bound}`, left - bound, 0)
+    t.below('the share of the span at which the last was made anew', last / span, 1)
   })
 
   // The field the newborn's past leaves at `settings`, on the step's model, against the same field carried three
@@ -766,6 +762,12 @@ export default function birth ({ law, waiting }, m) {
   // in the field's light (a third of a decade a bin) and by the way it goes, in standard deviations of the two
   // counts' noise; the readings themselves beside it (fieldReading), and the model's draws by `seed`
   function againstOlder (settings, particles, { seed = 1 } = {}) {
+    const { steps, own, long } = olderPart(settings, particles, 0, particles, { seed })
+    return { steps, most: readingsApart(own, long), own, long }
+  }
+  // againstOlder's readings of the bodies `from` to `to` of the `particles`: each is stepped by its own record,
+  // number, step and seed, so the readings of parts added bin by bin are the whole's
+  function olderPart (settings, particles, from, to, { seed = 1 } = {}) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
     scene.advance(0, input, false)
     const { frame } = scene
@@ -778,17 +780,33 @@ export default function birth ({ law, waiting }, m) {
     }
     const steps = frame.fieldSettle
     const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance }, { seed, past: true })
-    model.run(records, particles, steps, SETTLE_SCALE, 0)
-    const own = fieldReading(step, records)
-    model.run(records, particles, 3 * steps, SETTLE_SCALE, steps)
-    const long = fieldReading(step, records)
-    return { steps, most: readingsApart(own, long), own, long }
+    const part = records.subarray(from * RECORD, to * RECORD)
+    model.run(records, to, steps, SETTLE_SCALE, 0, { from })
+    const own = fieldReading(step, part)
+    model.run(records, to, 3 * steps, SETTLE_SCALE, steps, { from })
+    return { steps, own, long: fieldReading(step, part) }
+  }
+  // Readings added bin by bin into `into`
+  const addReading = (into, reading) => {
+    for (const key of Object.keys(reading)) into[key] = reading[key].map((count, k) => count + (into[key]?.[k] ?? 0))
   }
 
-  law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it', [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }], (t, settings) => {
-    const { steps, most } = againstOlder(settings, 3000)
-    t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
-  })
+  // Each scene's 3 000 bodies in OLDER_PARTS parts of their own, run in any process of the run and added
+  const OLDER = [{ expansion: -1 }, { expansion: 0.3 }, { expansion: -1, gravityInertia: 0.5 }, { expansion: -1, companionSize: 0.5 }, { expansion: -0.3, gravityStrength: 0 }]
+  const OLDER_PARTS = 6
+  law('Where space grows or shrinks, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model with Hubble\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations of the two counts\' noise, where the drag and the pull hold bodies at the places they balance, and shrinking with no pull, where bodies at rest beside the flight stay where the shrinking balances it',
+    OLDER.flatMap(settings => Array.from({ length: OLDER_PARTS }, (_, k) => [settings, k])),
+    ([settings, k]) => olderPart(settings, 3000, k * 3000 / OLDER_PARTS, (k + 1) * 3000 / OLDER_PARTS),
+    (t, parts) => OLDER.forEach((settings, at) => {
+      const own = {}
+      const long = {}
+      const { steps } = parts[at * OLDER_PARTS]
+      for (const part of parts.slice(at * OLDER_PARTS, (at + 1) * OLDER_PARTS)) {
+        addReading(own, part.own)
+        addReading(long, part.long)
+      }
+      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, readingsApart(own, long), 3.5)
+    }))
 
   // A body let go at rest `out` Schwarzschild radii from the hole `k` of the scene at `settings`, on the side of it
   // away from the field's middle (`side` 1) or toward it (-1), along the camera's line where the hole stands at
@@ -1280,11 +1298,9 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('Under Orbital Force, where the flight carries every birth away, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model under the stream\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations', t => {
-    for (const settings of [{ orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }, { orbitalStrength: -1000, baseSpeed: 0.3 }, { orbitalStrength: 5, baseSpeed: 3 }]) {
-      const { steps, most } = againstOlder(settings, 1500)
-      t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
-    }
+  law('Under Orbital Force, where the flight carries every birth away, the field the newborn\'s past leaves reads as one four times as old, on the step\'s model under the stream\'s drag: by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations', [{ orbitalStrength: 40, baseSpeed: 1 }, { orbitalStrength: 200, baseSpeed: 1 }, { orbitalStrength: -1000, baseSpeed: 0.3 }, { orbitalStrength: 5, baseSpeed: 3 }], (t, settings) => {
+    const { steps, most } = againstOlder(settings, 1500)
+    t.below(`${JSON.stringify(settings)}: ${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
   })
 
   law('Under Orbital Force below Inertia 1, where the flight carries every birth away, the past without Orbital Force leaves a field that reads as one four times as old, on the step\'s model under the stream\'s drag: 1 000 particles at Orbital Force 40 and Inertia 0.5, every count within 3.5 standard deviations', t => {
@@ -1413,37 +1429,35 @@ export default function birth ({ law, waiting }, m) {
     return { ...scene, records }
   }
 
-  law('Under Orbital Force with no flight the newborn go up in the stream\'s stationary state: 6 000 placed read as 6 000 of the step\'s model\'s own far-end births, each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Orbital Force 10, 40 and -200, Swirl Speed 0.5 and the hole aside', t => {
-    for (const settings of [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: -200 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, blackHoleX: 0.3 },
-      { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 }]) {
-      // 6 000 of each: of 1 500, a band of two dozen bodies read 3.8 standard deviations off by the model's own
-      // draw (5 against 26, and 14 by another seed), where four times the bodies read 2.0 at the widest
-      const particles = 6000
-      const { step, frame, records, model } = placedField({ ...settings, baseSpeed: 0 }, particles)
-      const longest = m.newborn_swirl.swirlLongest()
-      const own = new Float64Array(particles * RECORD)
-      const stepped = model(1)
-      const record = new Float64Array(RECORD)
-      let word = 12345
-      const draw = () => {
-        word = (Math.imul(word, 1103515245) + 12345) >>> 0
-        return word / 4294967296
-      }
-      for (let i = 0; i < particles; i++) {
-        for (;;) {
-          const angle = draw() * 2 * Math.PI
-          const r = frame.spawnRadius * Math.sqrt(draw())
-          const age = Math.floor(draw() * longest)
-          record.set([Math.cos(angle) * r, Math.sin(angle) * r, step.farZ, 1, 0, 0, 0, 1])
-          let ended = false
-          for (let s = 0; s < age && !ended; s++) stepped.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
-          if (ended) continue
-          own.set(record, i * RECORD)
-          break
-        }
-      }
-      t.below(`${JSON.stringify(settings)}: standard deviations at the widest`, readingsApart(fieldReading(step, records), fieldReading(step, own)), 3.5)
+  law('Under Orbital Force with no flight the newborn go up in the stream\'s stationary state: 6 000 placed read as 6 000 of the step\'s model\'s own far-end births, each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Orbital Force 10, 40 and -200, Swirl Speed 0.5 and the hole aside', [{ orbitalStrength: 10 }, { orbitalStrength: 40 }, { orbitalStrength: -200 }, { orbitalStrength: 5, orbitalSwirlSpeed: 0.5 }, { orbitalStrength: 40, blackHoleX: 0.3 },
+    { orbitalStrength: -40, orbitalSwirlSpeed: 1.3 }, { orbitalStrength: 40, blackHoleSpin: 0.9, spinTilt: 0 }], (t, settings) => {
+    // 6 000 of each: of 1 500, a band of two dozen bodies read 3.8 standard deviations off by the model's own
+    // draw (5 against 26, and 14 by another seed), where four times the bodies read 2.0 at the widest
+    const particles = 6000
+    const { step, frame, records, model } = placedField({ ...settings, baseSpeed: 0 }, particles)
+    const longest = m.newborn_swirl.swirlLongest()
+    const own = new Float64Array(particles * RECORD)
+    const stepped = model(1)
+    const record = new Float64Array(RECORD)
+    let word = 12345
+    const draw = () => {
+      word = (Math.imul(word, 1103515245) + 12345) >>> 0
+      return word / 4294967296
     }
+    for (let i = 0; i < particles; i++) {
+      for (;;) {
+        const angle = draw() * 2 * Math.PI
+        const r = frame.spawnRadius * Math.sqrt(draw())
+        const age = Math.floor(draw() * longest)
+        record.set([Math.cos(angle) * r, Math.sin(angle) * r, step.farZ, 1, 0, 0, 0, 1])
+        let ended = false
+        for (let s = 0; s < age && !ended; s++) stepped.run(record, 1, 1, SETTLE_SCALE, s, { born: () => { ended = true } })
+        if (ended) continue
+        own.set(record, i * RECORD)
+        break
+      }
+    }
+    t.below(`${JSON.stringify(settings)}: standard deviations at the widest`, readingsApart(fieldReading(step, records), fieldReading(step, own)), 3.5)
   })
 
   law('Under Orbital Force with no flight, where circles hold matter for good (Relativity 0, Swirl Speed 1, Inertia 1), the field placed in the stream\'s state reads as itself carried on 300 steps by the step\'s model at its own pieces: 1 000 at the defaults\' hole, where the first births\' own falls set some on circles, and 500 round a hole of Size 5, where the far end\'s births settle too; every count within 3.5 standard deviations', t => {
@@ -1597,35 +1611,42 @@ export default function birth ({ law, waiting }, m) {
   // states, a count's spread 1.36 times the bar (Sum k^2 / Sum k 1.86). Seeded as the card seeds them (stepOnce of
   // field_feedback.ts) the same six read 2.18, 1.92 and 2.17; 24 seeds a pass apart, 7 200 bodies, read the band 788
   // where the model's own field holds 769, 2.07 at the widest (E55, 12.12.2026)
-  const fieldPassed = (t, settings) => {
+  // A law of the passes' field over `scenes`, each seed of each scene a case of its own, run in any process of the
+  // run: its cases (passedSeeds), what a seed works out (passedSeed), and the seeds added (fieldPassed)
+  const PASSED_SEEDS = [1, 2, 3, 4, 5, 6]
+  const passedSeeds = scenes => scenes.flatMap(settings => PASSED_SEEDS.map(seed => [settings, seed]))
+  const passedSeed = ([settings, seed]) => {
+    const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, 300, seed)
+    const own = fieldReading(step, records)
+    const made = fieldReading(step, stationaryField(step, frame, model(1, seed), span, 300, 12345 + seed))
+    stepped.run(records, 300, 3 * falls, SETTLE_SCALE, span * passes)
+    return { marked, span, passes, falls, own, made, long: fieldReading(step, records) }
+  }
+  const fieldPassed = scenes => (t, seeds) => scenes.forEach((settings, at) => {
     const own = {}
     const long = {}
     const made = {}
-    const add = (into, reading) => {
-      for (const key of Object.keys(reading)) into[key] = reading[key].map((count, k) => count + (into[key]?.[k] ?? 0))
-    }
     const what = JSON.stringify(settings)
     let told = ''
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, 300, seed)
+    PASSED_SEEDS.forEach((seed, k) => {
+      const { marked, span, passes, falls, ...readings } = seeds[at * PASSED_SEEDS.length + k]
       t.is(`${what}, seed ${seed}: the newborn left marked after ${passes} passes of ${span} steps`, marked, 0)
-      add(own, fieldReading(step, records))
-      add(made, fieldReading(step, stationaryField(step, frame, model(1, seed), span, 300, 12345 + seed)))
-      stepped.run(records, 300, 3 * falls, SETTLE_SCALE, span * passes)
-      add(long, fieldReading(step, records))
+      addReading(own, readings.own)
+      addReading(made, readings.made)
+      addReading(long, readings.long)
       told = `${passes} passes of ${span} steps, carried on ${3 * falls}`
-    }
+    })
     t.below(`${what}: ${told}, six seeds added, against themselves carried on, standard deviations at the widest`, readingsApart(own, long), 3.5)
     t.below(`${what}: six seeds added, against the model's own stationary field, standard deviations at the widest`, readingsApart(own, made), 3.5)
-  }
-  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', PAIRED, fieldPassed)
+  })
+  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', passedSeeds(PAIRED), passedSeed, fieldPassed(PAIRED))
   // Round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0 the six seeds, drawn as the card seeds them,
   // read 3.64 off themselves carried on (bodies at the far end in their first steps, 66 where carried on held 115) and
   // 1.50 against the model's own field; 24 seeds, 7 200 bodies, read 2.67 at most and 2.32, where a field
   // short by what read 3.64 would read some 7. The model's own field against itself, six seeds a side, read past 3.5
   // in none of 40 pairs, 3.27 at the widest: the bar's chance is not known (E62, 12.12.2026)
-  waiting('E62', 'Under Orbital Force with no flight round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations', SPUN_PAIRED, fieldPassed)
-  law('Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their passes drawn as the card seeds them, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', SPUN_METRIC, fieldPassed)
+  waiting('E62', 'Under Orbital Force with no flight round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations', passedSeeds(SPUN_PAIRED), passedSeed, fieldPassed(SPUN_PAIRED))
+  law('Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their passes drawn as the card seeds them, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', passedSeeds(SPUN_METRIC), passedSeed, fieldPassed(SPUN_METRIC))
 
   // A far-end birth round a second hole carried in three dimensions (carrySpace, pairPiece in newborn_swirl.ts)
   // against the step's model, as round a tilted spin. Where the streams nearly hold circles (Orbital Force 1 000 at
@@ -2558,12 +2579,10 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene, a spinning pair\'s among them', t => {
-    for (const settings of [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS, ...SPUN_PAIRS]) {
-      const { last, left, span } = firstGone(settings, {}, 1500, 1)
-      t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
-      t.below('the share of the span at which the last was made anew', last / span, 1)
-    }
+  law('With a second hole where the step keeps the energy, every first particle is made anew within the crossings\' span, on the step\'s model at its own pieces, 1 500 particles of each scene, a spinning pair\'s among them', [...PAIRS.filter(pair => pair.blackHoleSize !== CORNER.blackHoleSize), ...METRIC_PAIRS, ...SPUN_PAIRS], (t, settings) => {
+    const { last, left, span } = firstGone(settings, {}, 1500, 1)
+    t.is(`${JSON.stringify(settings)}: the first particles left after the span of ${span} steps`, left, 0)
+    t.below('the share of the span at which the last was made anew', last / span, 1)
   })
 
   law('Near either hole alone the two holes\' static metric is the step\'s own law there, Schwarzschild\'s geodesic by the body\'s own clock: -G M / r^2 (1 + 3 L^2 / (c^2 r^2)) along the radius, within a millionth', t => {
@@ -2591,11 +2610,9 @@ export default function birth ({ law, waiting }, m) {
     t.above(`the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
   })
 
-  law('Round two still holes where one spins, at Pull Falloff 2, Relativity 1, Frame Drag 1 and Drag Falloff 0, the step keeps a body\'s energy on their stationary metric, each hole\'s own field Kerr\'s: on the step\'s model, over 40 steps of a close pair\'s first particles, E^2 moves as the square of the pieces, 8 times less and more at pieces 4 times finer, the main hole spinning, both, and the second alone', t => {
-    for (const settings of SPUN_PAIRS) {
-      const medians = stillEnergy(settings)
-      t.above(`${JSON.stringify(settings)}: the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
-    }
+  law('Round two still holes where one spins, at Pull Falloff 2, Relativity 1, Frame Drag 1 and Drag Falloff 0, the step keeps a body\'s energy on their stationary metric, each hole\'s own field Kerr\'s: on the step\'s model, over 40 steps of a close pair\'s first particles, E^2 moves as the square of the pieces, 8 times less and more at pieces 4 times finer, the main hole spinning, both, and the second alone', SPUN_PAIRS, (t, settings) => {
+    const medians = stillEnergy(settings)
+    t.above(`${JSON.stringify(settings)}: the median of the most each body's E^2 moved at the step's own pieces, ${medians[0].toExponential(2)}, over its median at pieces 4 times finer`, medians[0] / medians[1], 8)
   })
 
   // The median over a close still pair's first particles at `settings` of the most each one's E^2 moved over 40 steps
@@ -2653,15 +2670,13 @@ export default function birth ({ law, waiting }, m) {
   // and rides space's velocity where a piece opens as a rigid motion (pairWhirled; E33): 16, 22 and 18 rounds, up
   // to 109, 103 and 304, E^2 moving 0.018, 0.016 and 0.019, and a step ends within 0.045, 0.009 and 0.035 of its
   // room of the geodesic (0.046, 0.031 and 0.19 before)
-  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less). The whirl, space\'s own velocity, is ridden whole and asks no pieces of its own: that E^2 moves by under 0.03 at the step\'s own pieces, and a step that ends within 3 horizon radii of a hole takes under 25 rounds of the loop on average', t => {
-    for (const settings of SPUN_PAIRS) {
-      const { placeOff, most, rushed, rounds } = nearSpin(settings)
-      t.is(`${JSON.stringify(settings)}: the steps whose last piece ran past its bound`, rushed, 0)
-      t.below('the farthest a step ended from the geodesic, as a share of its room', placeOff, 0.25)
-      t.above(`the most a body near a spin's horizon moved its E^2 at the step's own pieces, ${most[0].toExponential(2)}, over the most at pieces 4 times finer`, most[0] / most[1], 8)
-      t.below('the most a body near a spin\'s horizon moved its E^2 at the step\'s own pieces', most[0], 0.03)
-      t.below('the rounds a step that ends within 3 horizon radii of a hole took on average', rounds, 25)
-    }
+  law('Near a spinning hole of a pair the step\'s pieces carry a body no farther than FIELD_PIECE of its room, its distance from the horizon (fieldRoom), and a frame takes them all: on the step\'s model over 40 steps of a close pair\'s first particles, the main hole spinning at 0.9, both with the second\'s axis tilted, and the second alone at 0.998, no step takes its last piece past its bound, every step that ends within 3 horizon radii of a hole ends within a quarter of its room of where the metric\'s geodesic, followed by RK4 from where the step started, puts it; and over the bodies that came within 1.5 horizon radii of a spinning hole, the most any one\'s E^2 moved falls 8 times or more at pieces 4 times finer (16 for a scheme of the second order; a piece rushed past its bound moves no less). The whirl, space\'s own velocity, is ridden whole and asks no pieces of its own: that E^2 moves by under 0.03 at the step\'s own pieces, and a step that ends within 3 horizon radii of a hole takes under 25 rounds of the loop on average', SPUN_PAIRS, (t, settings) => {
+    const { placeOff, most, rushed, rounds } = nearSpin(settings)
+    t.is(`${JSON.stringify(settings)}: the steps whose last piece ran past its bound`, rushed, 0)
+    t.below('the farthest a step ended from the geodesic, as a share of its room', placeOff, 0.25)
+    t.above(`the most a body near a spin's horizon moved its E^2 at the step's own pieces, ${most[0].toExponential(2)}, over the most at pieces 4 times finer`, most[0] / most[1], 8)
+    t.below('the most a body near a spin\'s horizon moved its E^2 at the step\'s own pieces', most[0], 0.03)
+    t.below('the rounds a step that ends within 3 horizon radii of a hole took on average', rounds, 25)
   })
 
   // The same bound round a pair whose holes move: the step's model over 60 frames of 1 500 particles against the

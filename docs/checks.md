@@ -5,15 +5,27 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
 
 - **`pnpm test` holds the laws of the main thread** (`scripts/laws.mjs`, whose header says how a law is
   written): the scene's modules without the DOM, run against the numbers physics gives, with no browser or
-  card. The run shares the laws among three processes below normal priority and runs every one, a broken one
-  too; each law's line carries its seconds, and the run ends with its time, the ten laws that took longest
-  and every broken law by name. The whole run takes four and a half minutes beside other agents' checks
-  (270 s, 769 s of the processor, 11.12.2026; 1 239 s in one process before), a law by its words under a
-  second (`node scripts/laws.mjs "<words>"`). A number `advance` hands the renderer (a frame's `composite`,
-  its `step`) is read on a stand-in for the graphics context, `scripts/laws/stand_in.mjs`; a law entered as
-  `waiting` prints at every run. A law's points reach as far as its knob's slider does: the law of Ray
-  Image's images sampled 15.6 r_s, Image Reach's default, while the slider reached 52 r_s, where a point was
-  drawn 6.7% off.
+  card. The run shares the laws and their cases among processes below normal priority, the machine's threads
+  but two shared evenly among the laws' runs at the time (14 of 16 alone, 7 each for two; `--jobs <n>` a
+  number of its own, which a landing gives as the threads but two), and runs every one, a broken one too; each
+  law's line carries its seconds, and the run ends with its time, the ten laws that took longest, the longest
+  case (below which no run ends) and every broken law by name. A law whose inputs are what they were at a run
+  where it held is printed from that run, `kept` beside its seconds, and not run (`scripts/laws_kept.mjs`: its
+  subject's scripts, the bundle's modules they name with all those import, the files its subject read, the
+  runner's code, Node's version); `--fresh` runs every one. The whole run, 511 laws on 13.12.2026 beside other
+  agents' work, in three, six and twelve processes: master's laws 2 016, 857 and 617 s by the clock (4 676,
+  4 349 and 4 659 s of the processor), its longest law 712 to 968 s, five scenes of the step's model, one of
+  them 348 to 500 s alone; with the long laws split into cases 1 188, 610 and 456 s (3 181, 3 528 and 4 178 s:
+  two threads of a core share the processor), the longest case 104 to 183 s; two runs side by side 1 060 and
+  1 068 s in three each, 730 and 732 s in six, 845 and 851 s in twelve. A run whose inputs did not move takes
+  15 s, a law by its words a few seconds. A law is kept by its subject's inputs: over
+  the last twenty landings of master a kept run would have spared 27% of a run's laws and 19% of its seconds,
+  a change to any of the 109 of the bundle's 116 files that scene.ts imports running the 21 subjects that build
+  a scene again, one to a subject's laws that subject alone (83% of the laws kept), one to docs or tools none.
+  A number `advance` hands the renderer (a frame's `composite`, its `step`) is read on a stand-in for the
+  graphics context, `scripts/laws/stand_in.mjs`; a law entered as `waiting` prints at every run. A law's
+  points reach as far as its knob's slider does: the law of Ray Image's images sampled 15.6 r_s, Image Reach's
+  default, while the slider reached 52 r_s, where a point was drawn 6.7% off.
 - **`pnpm test` holds the mirrors too**: a law written in GLSL and again in TypeScript, or in two shaders, is
   a row of `scripts/mirrors/rows.mjs` (its header gives a row's shape, its tolerance and `waits`), the GLSL
   function named, never a line, and worked out in Node by `scripts/mirrors/glsl_run.mjs`, a model of the card.

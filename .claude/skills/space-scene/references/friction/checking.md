@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A change to a module the scene imports runs every law again (2026-12-13)
+- Wanted / got: a law whose inputs did not move left alone; a kept law is keyed by its subject, and 21 of 27
+  subjects build a scene, whose module imports 109 of the bundle's 116 files: over twenty landings a kept run
+  spared 27% of a run's laws and 19% of its seconds, 0 to 2% wherever a module of the scene moved.
+- Missing: a law's own reach (what its text calls, the modules those read) as its key; `stepFlight` making no
+  closure a piece; the reader of GLSL compiled once a text (mirror echoMovingGrain, 153 to 282 s in one law);
+  `laws.mjs --case <k> <words>`, one case in this process for a profiler.
+- Where: `scripts/laws_kept.mjs`, `scripts/laws/step_model.mjs`, `scripts/mirrors/glsl_run.mjs`.
+
 ### A bound read over a law's cases that stopped at its first number out (2026-12-13)
 - Wanted / got: F24, how far the image of a path stands off the slices drawn, over ten pieces and both images, to
   set the law's bar; the law ended at the first case out (the second image, 0.78% past the arc), and the nine
@@ -283,18 +292,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `rowUniforms` as `getUniforms`' type now holds its own prefix.
 - Where: `src/lib/gl_uniforms.ts` (the habit: `getUniforms` refuses a name with its `u_`),
   `scripts/laws/stand_in.mjs`, `scripts/laws/echo.mjs` (the sheet pass's own law).
-
-### The laws' run still takes four and a half minutes (2026-12-11)
-- Wanted / got: `pnpm test` in a minute or two; from 1 239 s in one process it came to 270 s in three, 769 s of
-  the processor: 281 s of them one law's five scenes on the step's model (its scene round a pair 125 s alone),
-  88 s Orbital Force's law of `flight.mjs`.
-- Cause: the step's model takes 1 to 2.4 microseconds a particle's step round one hole and 12 round a moving
-  pair. Its flight (`stepFlight`) makes closures a call and a piece, and a pair's row is a new Float64Array a
-  moment; three other changes were open in that function that day, so it was left as it stood.
-- Missing: `stepFlight` making no closure and no array a piece; `pairRow` laying into a row it is handed; the
-  reader of GLSL compiled once a text (it walks the tree a call: the sheet's laws, 22 s).
-- Where: `scripts/laws/step_model.mjs`, `pairRow` in `src/lib/pair_metric.ts`, `scripts/mirrors/glsl_run.mjs`;
-  the run's last lines name its slowest laws.
 
 ### A ring's two sides compared on a still (2026-12-11)
 - Wanted / got: F5's bar, the traced disc's ring brighter on its approaching side; at the Traced Disc preset the

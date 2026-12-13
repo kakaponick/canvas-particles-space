@@ -335,7 +335,10 @@ async function owed (from, to) {
   } catch {
     // A module that does not build: the build says so; the laws are owed by any file of src/
   }
-  const lawFiles = changed.filter(file => file === 'scripts/laws.mjs' || file.startsWith('scripts/laws/') || file.startsWith('scripts/mirrors/') ||
+  // The runner, the subjects and the scripts and tables they import or read (laws_kept.mjs's header says what keys
+  // a law), and the bundle's files
+  const lawFiles = changed.filter(file => ['scripts/laws.mjs', 'scripts/laws_kept.mjs', 'scripts/lab/mirrors.js'].includes(file) ||
+    ['scripts/laws/', 'scripts/mirrors/', 'scripts/ringdown/', 'scripts/magnetosphere/', 'scripts/remnant/', 'public/jets/'].some(folder => file.startsWith(folder)) ||
     (lawInputs ? lawInputs.includes(file) : file.startsWith('src/')))
   if (lawFiles.length > 0) owe('pnpm test', `${lawFiles.slice(0, 4).join(', ')}${lawFiles.length > 4 ? ` and ${lawFiles.length - 4} more` : ''}: ${lawFiles.length === 1 ? 'a law\'s or a module the laws bundle' : 'laws\' or modules the laws bundle'}`)
 

@@ -404,7 +404,11 @@ export default function echo ({ law, waiting }, m) {
     t.within('r0 sent, a quarter of the holes\' distances from the blast', (sent.get('u_sheetAxis') ?? [0, 0, 0, 0])[3], 0.25 * (Math.hypot(first[0], first[1], first[2]) + Math.hypot(second[0], second[1], second[2])), 1e-6)
   })
 
-  law('The sheet\'s table is traced for a shape rounded to a ten-thousandth and read at a grain of the frame\'s own sheet: the rounding moves the blast\'s light-time read at the grain, and the blast\'s own to the camera, by under a tenth of the table\'s bar of 0.02 r_s', t => {
+  // Each pair and line of sight a case of its own, run in any process of the run: the grains lit added, the widest
+  // gaps the widest of the cases'
+  const ROUNDED = [{ size: 1, gap: 5.7, far: 28.9, depth: 0 }, { size: 0.7, gap: 20.8, far: 31, depth: 13 }]
+    .flatMap(shape => [[0.0123, -0.0071], [-0.0317, 0.0229], [0.0541, 0.0387]].map(lean => [shape, lean]))
+  law('The sheet\'s table is traced for a shape rounded to a ten-thousandth and read at a grain of the frame\'s own sheet: the rounding moves the blast\'s light-time read at the grain, and the blast\'s own to the camera, by under a tenth of the table\'s bar of 0.02 r_s', ROUNDED, ([{ size, gap, far, depth }, [leanX, leanY]]) => {
     const { ECHO_PAIR_FRAME: F, echoPairFrame } = m.blast_echo
     const S = E.ECHO_SHEET
     const exact = new Float64Array(S.length)
@@ -420,39 +424,37 @@ export default function echo ({ law, waiting }, m) {
     // The closest equal pair seen from the default hole's camera with the sheet at the blast, and the default
     // pair's gap with the sheet 13 r_s in front, each 25 r_s / c after its blast, seen along three lines of sight
     // leaned off the frame's own so the rounding falls where it falls; grains from 3 to 70 r_s round the blast
-    for (const { size, gap, far, depth } of [{ size: 1, gap: 5.7, far: 28.9, depth: 0 }, { size: 0.7, gap: 20.8, far: 31, depth: 13 }]) {
-      for (const [leanX, leanY] of [[0.0123, -0.0071], [-0.0317, 0.0229], [0.0541, 0.0387]]) {
-        const seen = ([x, y, z]) => {
-          const length = Math.hypot(x + leanX * z, y + leanY * z, z)
-          return [(x + leanX * z) / length, (y + leanY * z) / length, z / length, length]
-        }
-        const first = seen([-gap * size / (1 + size), 0, far])
-        const second = seen([gap / (1 + size), 0, far])
-        const frame = new Float64Array(F.length)
-        echoPairFrame(frame, first[0], first[1], first[2], first[3], 1, second[0], second[1], second[2], second[3], size, depth)
-        E.echoMovingFrame(frame, 0, 0, Math.sqrt((1 + size) / 2) / gap ** 1.5, 1, 0, 0, 0, 0, 0, 0, 0)
-        E.echoSheetShape(exact, frame, depth, 25, true)
-        E.echoSheetShape(held, frame, depth, 25)
-        E.sheetPair(pairExact, exact)
-        E.sheetPair(pairHeld, held)
-        widestHere = Math.max(widestHere, Math.abs(E.sheetHere(held) - E.sheetHere(exact)))
-        for (const column of [10.3, 77.7, 150.2, 230.9]) {
-          for (const row of [28, 45, 62, 80, 95]) {
-            E.sheetPlace(grain, exact, column, row)
-            const own = E.movingLegFine(pairExact, grain[0], grain[1], grain[2])
-            E.sheetCell(cell, held, grain[0], grain[1], grain[2])
-            E.sheetPlace(read, held, cell[0], cell[1])
-            const got = E.movingLegFine(pairHeld, read[0], read[1], read[2])
-            if (own < 0 || got < 0) continue
-            lit++
-            widest = Math.max(widest, Math.abs(got - own))
-          }
-        }
+    const seen = ([x, y, z]) => {
+      const length = Math.hypot(x + leanX * z, y + leanY * z, z)
+      return [(x + leanX * z) / length, (y + leanY * z) / length, z / length, length]
+    }
+    const first = seen([-gap * size / (1 + size), 0, far])
+    const second = seen([gap / (1 + size), 0, far])
+    const frame = new Float64Array(F.length)
+    echoPairFrame(frame, first[0], first[1], first[2], first[3], 1, second[0], second[1], second[2], second[3], size, depth)
+    E.echoMovingFrame(frame, 0, 0, Math.sqrt((1 + size) / 2) / gap ** 1.5, 1, 0, 0, 0, 0, 0, 0, 0)
+    E.echoSheetShape(exact, frame, depth, 25, true)
+    E.echoSheetShape(held, frame, depth, 25)
+    E.sheetPair(pairExact, exact)
+    E.sheetPair(pairHeld, held)
+    widestHere = Math.max(widestHere, Math.abs(E.sheetHere(held) - E.sheetHere(exact)))
+    for (const column of [10.3, 77.7, 150.2, 230.9]) {
+      for (const row of [28, 45, 62, 80, 95]) {
+        E.sheetPlace(grain, exact, column, row)
+        const own = E.movingLegFine(pairExact, grain[0], grain[1], grain[2])
+        E.sheetCell(cell, held, grain[0], grain[1], grain[2])
+        E.sheetPlace(read, held, cell[0], cell[1])
+        const got = E.movingLegFine(pairHeld, read[0], read[1], read[2])
+        if (own < 0 || got < 0) continue
+        lit++
+        widest = Math.max(widest, Math.abs(got - own))
       }
     }
-    t.above('grains lit both ways, of 120', lit, 100)
-    t.below('the blast\'s light-time read for a grain, off the grain\'s own, r_s / c', widest, 0.002)
-    t.below('the blast\'s own light-time to the camera, off its own, r_s / c', widestHere, 0.002)
+    return { lit, widest, widestHere }
+  }, (t, cases) => {
+    t.above('grains lit both ways, of 120', cases.reduce((sum, one) => sum + one.lit, 0), 100)
+    t.below('the blast\'s light-time read for a grain, off the grain\'s own, r_s / c', Math.max(0, ...cases.map(one => one.widest)), 0.002)
+    t.below('the blast\'s own light-time to the camera, off its own, r_s / c', Math.max(0, ...cases.map(one => one.widestHere)), 0.002)
   })
 
   // The sheet table's passes in 60 frames of a pair with a blast out, the Blast Clock held, or run with the scene

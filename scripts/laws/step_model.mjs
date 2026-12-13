@@ -196,11 +196,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const PLACED_MOST = 512
   const placedAt = new Map()
   let placedScale = NaN
-  function placePair (into, scale, before) {
+  // A still pair (a past's, or one the frame hands no speed) stands where it stands at every moment of the frame,
+  // bit for bit: with no drift and no turn pairAt hands back the same places whatever the moment. So it is laid
+  // once: laid for each moment a particle's pieces asked, it missed the kept moments at nearly every asking and
+  // took 55% of a past round a pair (329 s of 3 000 bodies' 4 120 steps round a pair of Size 0.5, 13.12.2026)
+  function placePair (into, scale, asked) {
     if (scale !== placedScale) {
       placedAt.clear()
       placedScale = scale
     }
+    const before = pairStirs ? asked : 0
     const kept = placedAt.get(before)
     const placed = kept ?? m.pair_metric.pairAt(hole, second, holeSpeeds[0], holeSpeeds[1], [holes[0].shadow, holes[1].shadow], scale, before)
     for (let c = 0; c < 3; c++) {
@@ -1833,13 +1838,15 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // on are newborn at the first step, made where the pair stood still (the frame's step after a past: the step's
     // s_newbornFrom, 0 for a field made anew). `space`, when given, is told each one's speed against space's own
     // observer, gamma v / c, where it ends a step counted beside space's own round a pair (w h w = (gamma v)^2);
-    // `lived` of the own time each one of the flight that its step kept counted, over the step's far time
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity } = {}) {
+    // `lived` of the own time each one of the flight that its step kept counted, over the step's far time. With
+    // `from`, the records from that one to `count` alone: a body is stepped by its own record, number, step and seed,
+    // so its steps are the same bits whichever others are run beside it
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0 } = {}) {
       // Steps of another length than the frame's round a pair that moves are a past the card never steps: its past
       // stands the pair still (`past`), and a frame moves it by the frame's own length (E58)
       if (pairStirs && scale !== step.frameScale) throw new Error(`the step's model ran ${scale} frames a step round a moving pair, whose frame is ${step.frameScale}: a past round a pair is run with \`past\``)
       for (let s = 0; s < steps; s++) {
-        for (let i = 0, o = 0; i < count; i++, o += RECORD) {
+        for (let i = from, o = from * RECORD; i < count; i++, o += RECORD) {
           newborn = s === 0 && i >= newbornFrom
           if (spread > 0 && records[o + 3] > 0 && (onSheet(i) || inOrbit(i)) && tick + s - spreadFrom + 1 < ownBirth(i) * spread) continue
           if (redrawSpan > 0 && records[o + 3] > 0 && !onSheet(i) && !inOrbit(i)) {
