@@ -118,15 +118,27 @@ E17 (`pair_metric.ts`; `docs/scene/companion.md`, "The field of two holes").
 
 ### F26. A blast's light where a hole outruns it
 
-Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`).
+Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`); F26's first part (13.12.2026,
+its commit: `outrunSky`, `echoOutrunSky`, `echoSheetOutrun`, `echoSheetOutrunShaderSource`, the law waiting for F26
+in `scripts/laws/echo.mjs`).
 
 - **Now.** Light Crossing slows the blast's light against the world's and Orbit Speed speeds the pair's time.
   Where Light Crossing times Orbit Speed times a hole's Kepler speed passes 1 (0.21 c round the closest pair: a
-  product of 4.8) a hole outruns the blast's light. The march holds a step to the hole's run within 8 radii of
-  its circle and has 96 steps; a shot's search takes the light a hole bends to lie round the one direction the
-  light meets the hole in. At a product of 10 round the closest pair the search finds no light for some 360 of
-  930 places that shots over the whole sky reach, and the sheet shows them unlit; light slowed twenty times runs
-  out of steps.
+  product of 4.8) a hole outruns the blast's light. Before F26's first part the march had 96 steps and a shot's
+  search took the light a hole bends to lie round the one direction the light meets the hole in: at a product of 10
+  round the closest pair it found no light for some 360 of 930 places that shots over the whole sky reach, and light
+  slowed twenty times ran out of steps.
+- **Built, unchecked** (F26's first part, 13.12.2026, under the operator's word of that day: no law, bench or still
+  run). Past an outrun of 1 (`echoSheetOutrun`: slow times the fastest hole's speed where the blast's light meets
+  the second hole) the sheet table is traced by a program of its own, the search's below it unchanged to the byte.
+  Before the planes, the launches over the sky as their landings, inverted: rings of 8 round the place's direction
+  (90 shots, each ring closed by its first launch again), and wherever two neighbours' landings pass the place within
+  half their spread, a bracket along the ring (Illinois, 6 shots) and Newton's steps from its nearest landing (6
+  rounds of three shots, nudges of 1e-3 rad, steps of 0.3 rad at most, halved four times at most), 192 shots in all;
+  the planes start with its light in hand. Every march takes 96 steps times the outrun, 20 times at most, so light
+  slowed twenty times round the closest pair (an outrun of 4.2) has 403 steps, the law's products 960 and 1 920. The
+  table is drawn a row a draw, each flushed. Its twin is `outrunSky` in `movingLeg`; `sheetHere`'s shot to the camera
+  takes it too, on the main thread.
 - **Law.** The light's path is the null geodesic of the pair's metric with the holes at the light's time, at
   whatever pace the knobs give the light; a place is lit at the least of its images' times, however often a hole
   has passed the light.
@@ -134,6 +146,13 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   over the whole sky kept as a table of landings and inverted, or the front followed over the sheet in time;
   and steps enough for light slowed twenty times. Its cost is the sheet table's pass, traced when its pair
   changes.
+- **Left.** Whether the part lights the places: the law waiting for F26 (products 10 and 20, 32 places, the sky in
+  rings of 8 in steps half the share and twice the search's, past two turns) is written and not run, and so are the
+  survey at an outrun and the mirror row of `echoOutrunSky` against `outrunSky`. Light that lies in a sliver of
+  launches between two of a ring's, whose landings both miss the place's corridor, is not sought: the front's
+  halvings would find it. The time of an outrun's table, its program's compile (two marches inlined, started by
+  `prepare` on every page) and `sheetHere`'s on the main thread are not measured; nor whether the march's bound of
+  20 times holds light slowed past it.
 - **Done when.** A law at products of 10 and 20 round the closest pair: every place that shots over the whole
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.

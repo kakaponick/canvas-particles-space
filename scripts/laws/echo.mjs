@@ -187,10 +187,11 @@ export default function echo ({ law, waiting }, m) {
     t.below('the widest gap between the two, a hole\'s place, speed, acceleration and its rate', widest, 1e-12)
   })
 
-  // The first of every image of the blast at the place `to`, in the card's steps, which shares no line with the
-  // search: Newton's method from launches all round the sky, `side` rings of them, the slopes by differences; how
-  // much later than its distance at c it gets there, or Infinity where none does
-  function skyFirst (pair, to, side = 10) {
+  // The first of every image of the blast at the place `to`, in the card's steps or `steps`, which shares no line
+  // with the search: Newton's method from launches all round the sky, `side` rings of them, the slopes by
+  // differences, light left once its heading has turned past `turns`; how much later than its distance at c it gets
+  // there, or Infinity where none does
+  function skyFirst (pair, to, side = 10, steps = E.MOVING_LEG_CARD, turns = Math.PI) {
     const hit = new Float64Array(H.length)
     const dist = Math.hypot(...to)
     const unit = to.map(c => c / dist)
@@ -200,7 +201,7 @@ export default function echo ({ law, waiting }, m) {
     for (let c = 0; c < 3; c++) e1[c] /= n1
     const e2 = cross(unit, e1)
     const shoot = d => {
-      if (E.movingMarch(pair, [0, 0, 0], d, 0, 1, [0, 0, 0], dist, E.MOVING_LEG_CARD, hit) <= 0) return null
+      if (E.movingMarch(pair, [0, 0, 0], d, 0, 1, [0, 0, 0], dist, steps, hit, turns) <= 0) return null
       const q = [hit[H.place] / dist, hit[H.place + 1] / dist, hit[H.place + 2] / dist]
       if (dot(q, unit) < 0) return null
       const h = [hit[H.heading], hit[H.heading + 1], hit[H.heading + 2]]
@@ -857,6 +858,38 @@ export default function echo ({ law, waiting }, m) {
     const got = E.movingLeg(pair, at[0], at[1], at[2])
     t.above('the search\'s light, r_s / c after its distance at c (-10000: dark)', got, 0)
     t.below('off the front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
+  })
+
+  // Where a hole outruns the blast's light (F26): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c
+  // each, its light slowed so Light Crossing times Orbit Speed times a hole's speed is 10 and 20. A hole passes the
+  // light more than once, and a place's first light may come by any crossing of its sphere: the reference's launches
+  // over the whole sky in rings of 8, Newton's from each, in steps half the card's share and twice as many as the
+  // search's at that outrun, their light followed past half a turn (two whole turns: light that goes round a hole as
+  // it passes). Places in the orbit's plane 4 and 12 r_s from the blast every eighth of a turn, and 3 r_s off it
+  const OUTRUN_PLACES = [4, 12].flatMap(far => [0, 3].flatMap(lift => Array.from({ length: 8 }, (_, k) => [
+    far * Math.cos(Math.PI * (k + 0.5) / 4), far * Math.sin(Math.PI * (k + 0.5) / 4), lift
+  ])))
+  waiting('F26', 'Where a hole outruns the blast\'s light every place the blast\'s light reaches is lit at its first light: round the closest pair, Light Crossing times Orbit Speed times a hole\'s speed 10 and 20, the search against the first of every image from launches over the whole sky followed past half a turn, within the echo\'s bar of 0.02 of the light-time from the blast', [10, 20], (t, outrun) => {
+    const swift = 0.5 * 5.7 / 5.7 ** 1.5
+    const pair = pairOf({ slow: outrun / swift })
+    const fine = { step: E.MOVING_LEG_CARD.step / 2, steps: 4 * E.MOVING_LEG_CARD.steps * outrun }
+    let reached = 0
+    let dark = 0
+    let widest = 0
+    for (const to of OUTRUN_PLACES) {
+      const own = skyFirst(pair, to, 8, fine, 4 * Math.PI)
+      if (own === Infinity) continue
+      reached++
+      const got = E.movingLeg(pair, to[0], to[1], to[2])
+      if (got < 0) {
+        dark++
+        continue
+      }
+      widest = Math.max(widest, Math.abs(got - own) / Math.max(1, Math.hypot(...to) + own))
+    }
+    t.above(`an outrun of ${outrun}: places the blast's light reaches, of ${OUTRUN_PLACES.length}`, reached, OUTRUN_PLACES.length / 2)
+    t.is(`an outrun of ${outrun}: of them dark`, dark, 0)
+    t.below(`an outrun of ${outrun}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, widest, 0.02)
   })
 
   function dot (a, b) {

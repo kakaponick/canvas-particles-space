@@ -80,7 +80,8 @@ import {
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
-  ECHO_SHEET, ECHO_SHEET_ANGLES, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetShape, frameClockTable, lightFloor, sheetClockTable,
+  ECHO_SHEET, ECHO_SHEET_ANGLES, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetOutrun, echoSheetOutrunShaderSource,
+  echoSheetShape, frameClockTable, lightFloor, sheetClockTable,
   sheetHere
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
@@ -1394,9 +1395,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoSheetTexture, 0)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  let echoSheetBuild: ProgramBuild | null = null
-  let echoSheetProgram: WebGLProgram | null | undefined
-  let echoSheetUniforms: Record<typeof ECHO_SHEET_UNIFORMS[number], CachedUniform> | null = null
+  // The sheet table's two passes: 0 the search's, 1 where a hole outruns the blast's light, which seeks the light
+  // over the whole sky too (F26); each its build, its program (undefined: not built yet) and its uniforms, and the
+  // pass the wanted shape asks (echoSheetOutrun past 1)
+  const ECHO_SHEET_SOURCES = [echoSheetFragmentShaderSource, echoSheetOutrunShaderSource] as const
+  const echoSheetBuilds: Array<ProgramBuild | null> = [null, null]
+  const echoSheetPrograms: Array<WebGLProgram | null | undefined> = [undefined, undefined]
+  const echoSheetUniformSets: Array<Record<typeof ECHO_SHEET_UNIFORMS[number], CachedUniform> | null> = [null, null]
+  let echoSheetPass = 0
   // The shape the sheet's table wants (ECHO_SHEET's places) and the one it holds (NaN: none); how much later
   // than its distance at c the blast's own light reaches the camera through the pair that shape holds
   // (sheetHere), worked out when the shape changes; and 1 while the frame's echo is the moving pair's
@@ -1503,7 +1509,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     for (const variant of MORE_PARTS) startVariant(variant)
     startOrbitFramed()
-    if (!echoSheetBuild && echoSheetProgram === undefined) echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
+    for (let pass = 0; pass < 2; pass++) {
+      if (!echoSheetBuilds[pass] && echoSheetPrograms[pass] === undefined) {
+        echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
+      }
+    }
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
     field.preparePast()
     return true
@@ -2833,27 +2843,31 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (i < ECHO_SHEET.camera || i >= ECHO_SHEET.camera + 3) traced = false
     }
     if (!shot) {
-      if (echoSheetProgram === undefined) {
-        if (!echoSheetBuild) {
-          echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
-          if (echoSheetBuild && !whole) {
+      // Where a hole outruns the blast's light, the pass that seeks it over the whole sky too
+      const pass = echoSheetOutrun(sheetWanted) > 1 ? 1 : 0
+      if (echoSheetPrograms[pass] === undefined) {
+        if (!echoSheetBuilds[pass]) {
+          echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
+          if (echoSheetBuilds[pass] && !whole) {
             leftOut++
             return
           }
         }
-        if (!whole && !programDone(gl, echoSheetBuild, parallelCompile)) {
+        if (!whole && !programDone(gl, echoSheetBuilds[pass], parallelCompile)) {
           leftOut++
           return
         }
-        echoSheetProgram = finishProgram(gl, echoSheetBuild)
-        echoSheetBuild = null
-        if (echoSheetProgram) {
-          echoSheetUniforms = getUniforms(gl, echoSheetProgram, ECHO_SHEET_UNIFORMS)
-          gl.useProgram(echoSheetProgram)
-          gl.uniform1i(gl.getUniformLocation(echoSheetProgram, 'u_clockTable'), TEXTURE_UNITS.clockTable)
+        const built = finishProgram(gl, echoSheetBuilds[pass])
+        echoSheetPrograms[pass] = built
+        echoSheetBuilds[pass] = null
+        if (built) {
+          echoSheetUniformSets[pass] = getUniforms(gl, built, ECHO_SHEET_UNIFORMS)
+          gl.useProgram(built)
+          gl.uniform1i(gl.getUniformLocation(built, 'u_clockTable'), TEXTURE_UNITS.clockTable)
         }
       }
-      if (!echoSheetProgram || !echoSheetUniforms) return
+      if (!echoSheetPrograms[pass] || !echoSheetUniformSets[pass]) return
+      echoSheetPass = pass
       const here = sheetHere(sheetWanted)
       if (here < 0) return
       echoHere = here
@@ -2864,8 +2878,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     echoBent = 1
     echoMovingOn = 1
   }
-  // The sheet table's pass, for the shape wanted. Leaves the screen bound
+  // The sheet table's pass, for the shape wanted, by the pass it asks (echoSheetPass). Leaves the screen bound
   function traceSheet () {
+    const echoSheetProgram = echoSheetPrograms[echoSheetPass]
+    const echoSheetUniforms = echoSheetUniformSets[echoSheetPass]
     if (!echoSheetProgram || !echoSheetUniforms) return
     const S = ECHO_SHEET
     const turn = Math.hypot(sheetWanted[S.turn], sheetWanted[S.turn + 1], sheetWanted[S.turn + 2])
@@ -2889,7 +2905,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (let k = 0; k < SHEET_CLOCK_UNIFORMS.length; k++) {
       setUniform4f(gl, echoSheetUniforms[SHEET_CLOCK_UNIFORMS[k]], clockSent[4 * k], clockSent[4 * k + 1], clockSent[4 * k + 2], clockSent[4 * k + 3])
     }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    if (echoSheetPass > 0) {
+      // Where a hole outruns the light a texel's search may take some twenty times its shots' steps and twice its
+      // shots: a row a draw, each sent on its own, so no one draw holds the card for the whole table
+      gl.enable(gl.SCISSOR_TEST)
+      for (let row = 0; row < ECHO_TABLE_RADII; row++) {
+        gl.scissor(0, row, ECHO_SHEET_ANGLES, 1)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+        gl.flush()
+      }
+      gl.disable(gl.SCISSOR_TEST)
+    } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     gl.enable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, width, height)
@@ -4210,8 +4236,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropProgram(gl, orbitFramedBuild)
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
-    if (echoSheetProgram) gl.deleteProgram(echoSheetProgram)
-    dropProgram(gl, echoSheetBuild)
+    for (let pass = 0; pass < 2; pass++) {
+      const program = echoSheetPrograms[pass]
+      if (program) gl.deleteProgram(program)
+      dropProgram(gl, echoSheetBuilds[pass])
+    }
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)
     dropProgram(gl, brightestBuild)

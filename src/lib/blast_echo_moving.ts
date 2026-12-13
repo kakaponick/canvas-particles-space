@@ -105,6 +105,35 @@ const ECHO_MOVING_UNLIT = 1e30
 const ECHO_MOVING_LIT = 1e20
 // How many radii of its circle from a hole a step is held to the hole's own speed (movingMarch)
 const ECHO_MOVING_SWEEP = 8
+// Where a hole outruns the blast's light (F26: Light Crossing times Orbit Speed times the hole's speed, the
+// `outrun`, past 1) a hole passes the light more than once, and a place's first light may come by any of the
+// crossings (outrunSky). The march's steps then grow with the outrun: within ECHO_MOVING_SWEEP radii of its circle a
+// step is held to the hole's run, a share 1 / outrun of the stride, and everywhere to a radian of the holes' turn, a
+// light-time 1 / (Omega slow) a step, so both bounds ask steps in proportion to the outrun; the card's
+// (ECHO_MOVING_STEPS) times the outrun, up to ECHO_OUTRUN_MOST times (light slowed twenty times round the closest
+// pair: an outrun of 4.2; the products of F26's law, 10 and 20, ask 10 and 20 times). Past it the steps are spent
+// before the light gets there, and the light is lost as below it. Frame time holds the bound: the sheet table's pass
+// is traced when its shape changes, and an outrun's table is drawn a row a draw (particle_renderer.ts).
+// A simplification, the operator's yes under the standing word of 09.12.2026, taken 13.12.2026 (F26): it leaves out
+// light whose march wants more than ECHO_OUTRUN_MOST times the card's steps; it stops holding past an outrun of 20
+// (Light Crossing times Orbit Speed past 95 round the closest pair, past some 170 round Size 0.7 at Distance 8), where
+// light to the farther texels runs out of steps and they stand dark; nature's law, steps without bound, costs the
+// table's pass and sheetHere's shot in proportion to the outrun past it (unmeasured: no bench, the operator's word of
+// 13.12.2026)
+export const ECHO_OUTRUN_MOST = 20
+// The sky's launches where a hole outruns the light (outrunSky): rings of ECHO_OUTRUN_RINGS polar angles round the
+// place's direction from the blast, each of twice as many launches round as its sine gives and its first again at
+// its end, so the ring's landings close; the search's shots at most, the scan's 90 among them; a candidate's bracket
+// along its ring at most, and its Newton's rounds of three shots at most, each nudge ECHO_OUTRUN_NUDGE radians across
+// the launch; how near the place a ring's landings pass between two neighbours for the light between them to be
+// sought, as a share of the two's spread; and the Newton steps halved at most before a candidate is left
+const ECHO_OUTRUN_RINGS = 8
+const ECHO_OUTRUN_SHOTS = 192
+const ECHO_OUTRUN_BRACKET = 6
+const ECHO_OUTRUN_ROUNDS = 6
+const ECHO_OUTRUN_NUDGE = 1e-3
+const ECHO_OUTRUN_CORRIDOR = 0.5
+const ECHO_OUTRUN_HALVINGS = 4
 // A hole is met a ten-thousandth outside its horizon, as the still pair's is
 const HORIZON_MET = 1.0001
 // The share of the time to the merger the search's aim takes the pair at, at most (movingLeg): the two as they last
@@ -191,8 +220,8 @@ function foundAt (x: number, y: number, z: number) {
 
 // The card's steps for the blast's light (the camera's ray takes the same count at the still pair's share of the
 // stride): the still pair's share, and twice its steps at most, which light slowed five times and more spends by
-// the holes that outrun it (frame time holds the count: light slowed twenty times by the closest pair wants
-// more, and is lost where they run out: F26 of docs/physics_plan.md)
+// the holes that outrun it; where a hole outruns the light the sheet table's marches take these times the outrun
+// (ECHO_OUTRUN_MOST)
 const ECHO_MOVING_STEPS = 2 * ECHO_PAIR_STEPS
 export const MOVING_LEG_CARD: PairSteps = { step: ECHO_LEG_STEP, steps: ECHO_MOVING_STEPS }
 // The camera's ray in the composite (echoMovingRay): the still pair's share of a stride and the moving loop's steps
@@ -541,6 +570,10 @@ const legHit = new Float64Array(MOVING_HIT.length)
 const launch = new Float64Array(3)
 const turned = new Float64Array(3)
 const ORIGIN = new Float64Array(3)
+// The launch of the light outrunSky found, while the search runs on (MOVING_FOUND's)
+const skyFound = new Float64Array(3)
+// The steps a march takes where a hole outruns the light, laid by movingLeg, which a frame allocates none of
+const outrunSteps: PairSteps = { step: 0, steps: 0 }
 const ROUND = new Float64Array(3)
 const AIM = { px: 0, py: 1, dist: 2, start: 3, across: 6, lifted: 9, off: 12, out: 13, miss: 14, found: 15, length: 18 } as const
 const aim = new Float64Array(AIM.length)
@@ -715,6 +748,270 @@ function takenCone (size: number, far: number) {
 }
 
 /**
+ * How far the fastest hole outruns the blast's light (F26): Light Crossing times Orbit Speed, the pair's `slow`,
+ * times the hole's speed where the blast's light meets the second hole, as meetAt last laid the pair into the row
+ * (a hole that is none, the second once the two are one, left out). Past 1 a hole passes the light more than once.
+ */
+function outrunOf (pair: ArrayLike<number>) {
+  let swiftest = 0
+  for (let a = 0; a < 2; a++) {
+    if (a === 1 && !(row[PAIR_SIZES + 1] > 0)) continue
+    const vx = row[PAIR_SPEEDS + 3 * a]
+    const vy = row[PAIR_SPEEDS + 3 * a + 1]
+    const vz = row[PAIR_SPEEDS + 3 * a + 2]
+    swiftest = Math.max(swiftest, Math.sqrt(vx * vx + vy * vy + vz * vz))
+  }
+  return pair[LIGHT_PAIR.slow] * swiftest
+}
+
+const outrunPair = new Float64Array(LIGHT_PAIR.length)
+
+/**
+ * How far the fastest hole of a sheet's shape outruns the blast's light (outrunOf): past 1 its table is traced by
+ * the pass that seeks the light over the whole sky (echoSheetOutrunShaderSource), below by the search alone.
+ */
+export function echoSheetOutrun (shape: ArrayLike<number>) {
+  sheetPair(outrunPair, shape)
+  meetAt(outrunPair)
+  return outrunOf(outrunPair)
+}
+
+// One shot of outrunSky along the launch (x, y, z) of the aim's frame: the march's state, and in aim its miss
+// (AIM.off and AIM.out, AIM.miss 2 past a right angle from the place)
+function skyLaunch (x: number, y: number, z: number, steps: PairSteps) {
+  aim[AIM.start] = x
+  aim[AIM.start + 1] = y
+  aim[AIM.start + 2] = z
+  for (let c = 0; c < 3; c++) {
+    aim[AIM.across + c] = 0
+    aim[AIM.lifted + c] = 0
+  }
+  return shoot(0, 0, steps)
+}
+
+/**
+ * The first light found over the whole sky where a hole outruns the blast's light (F26), at the place aimAt laid:
+ * how much later than its distance at c it gets there, or ECHO_NONE where none was found. The launches over the
+ * sky kept as their landings and inverted: rings of launches round the place's direction from the blast
+ * (ECHO_OUTRUN_RINGS), and wherever the landings of two neighbours on a ring pass the place within
+ * ECHO_OUTRUN_CORRIDOR of their spread, a light between them is sought: first along the ring, a bracket on the
+ * landing's run along the line the two landed on (Illinois' false position), then from the bracket's nearest
+ * landing by Newton's steps on both of the launch's angles, the slopes by nudges, a step of at most
+ * ECHO_MOVING_REACH, halved where it lands nowhere or misses by half as much again. Light a hole has passed, or
+ * that crossed the place's sphere and came back, lands where the hole has carried it: the ring's landings jump there,
+ * and the place between two jumps is sought as one beside them. Every shot that lands within the miss `miss` of
+ * the place gives its light, and the least is taken. One loop, a shot a round, as the card's (echoOutrunSky) is,
+ * where the march is written out once: phase 0 the scan, 1 the bracket, 2 Newton's launch, 3 and 4 its nudges.
+ */
+function outrunSky (steps: PairSteps, miss: number) {
+  const dist = aim[AIM.dist]
+  const tx = aim[AIM.px] / dist
+  const ty = aim[AIM.py] / dist
+  let late = ECHO_NONE
+  let phase = 0
+  let ring = 0
+  let k = 0
+  let prevOff = ECHO_MOVING_UNLIT
+  let prevLift = 0
+  let prevAngle = 0
+  let lo = 0
+  let hi = 0
+  let fLo = 0
+  let fHi = 0
+  let side = 0
+  let taken = 0
+  let acrossX = 0
+  let acrossY = 0
+  let bestAngle = -1
+  let bestMiss = ECHO_MOVING_UNLIT
+  let backX = 0
+  let backY = 0
+  let backZ = 0
+  let stepX = 0
+  let stepY = 0
+  let stepZ = 0
+  let prevMiss = ECHO_MOVING_UNLIT
+  let halvings = 0
+  let rounds = 0
+  let baseOff = 0
+  let baseLift = 0
+  let offU = 0
+  let liftU = 0
+  for (let s = 0; s < ECHO_OUTRUN_SHOTS; s++) {
+    let polar = Math.PI * (ring + 0.5) / ECHO_OUTRUN_RINGS
+    let count = Math.max(1, Math.floor(2 * ECHO_OUTRUN_RINGS * Math.sin(polar) + 0.5))
+    if (phase === 0 && k > count) {
+      // The ring closed: the next, its landings afresh
+      ring++
+      k = 0
+      prevOff = ECHO_MOVING_UNLIT
+      if (ring >= ECHO_OUTRUN_RINGS) break
+      polar = Math.PI * (ring + 0.5) / ECHO_OUTRUN_RINGS
+      count = Math.max(1, Math.floor(2 * ECHO_OUTRUN_RINGS * Math.sin(polar) + 0.5))
+    }
+    // The launch: on the ring, at its k-th angle or the bracket's; Newton's, or one of its nudges across it
+    const angle = phase === 0 ? 2 * Math.PI * (k + 0.5) / count : phase === 1 ? lo + (hi - lo) * -fLo / (fHi - fLo) : 0
+    const wide = Math.abs(backX) < 0.9
+    let ux = wide ? 0 : backZ
+    let uy = wide ? backZ : 0
+    let uz = wide ? -backY : -backX
+    const nu = Math.sqrt(ux * ux + uy * uy + uz * uz)
+    ux /= nu > 0 ? nu : 1
+    uy /= nu > 0 ? nu : 1
+    uz /= nu > 0 ? nu : 1
+    const wx = backY * uz - backZ * uy
+    const wy = backZ * ux - backX * uz
+    const wz = backX * uy - backY * ux
+    let lx: number
+    let ly: number
+    let lz: number
+    if (phase < 2) {
+      const sine = Math.sin(polar)
+      lx = Math.cos(polar) * tx - sine * Math.cos(angle) * ty
+      ly = Math.cos(polar) * ty + sine * Math.cos(angle) * tx
+      lz = sine * Math.sin(angle)
+    } else {
+      const nudge = phase === 2 ? 0 : ECHO_OUTRUN_NUDGE
+      lx = backX + (phase === 2 ? stepX : nudge * (phase === 3 ? ux : wx))
+      ly = backY + (phase === 2 ? stepY : nudge * (phase === 3 ? uy : wy))
+      lz = backZ + (phase === 2 ? stepZ : nudge * (phase === 3 ? uz : wz))
+      const length = Math.sqrt(lx * lx + ly * ly + lz * lz)
+      lx /= length
+      ly /= length
+      lz /= length
+    }
+    const state = skyLaunch(lx, ly, lz, steps)
+    const lands = state > 0 && aim[AIM.miss] < 2
+    const off = lands ? aim[AIM.off] : 0
+    const lift = lands ? aim[AIM.out] : 0
+    const hit = lands && Math.abs(off) < miss && Math.abs(lift) < miss
+    if (hit) {
+      const now = landed()
+      if (late < 0 || now < late) {
+        late = now
+        foundAt(lx, ly, lz)
+      }
+    }
+    if (phase === 0) {
+      // The scan: the landings of this launch and the last on the ring, and the place between them
+      if (lands && !hit && k > 0 && prevOff < ECHO_MOVING_LIT) {
+        const dOff = off - prevOff
+        const dLift = lift - prevLift
+        const spread = dOff * dOff + dLift * dLift
+        const share = spread > 0 ? -(prevOff * dOff + prevLift * dLift) / spread : -1
+        const nearOff = prevOff + share * dOff
+        const nearLift = prevLift + share * dLift
+        if (share > 0 && share < 1 && nearOff * nearOff + nearLift * nearLift <= ECHO_OUTRUN_CORRIDOR * ECHO_OUTRUN_CORRIDOR * spread) {
+          const unit = Math.sqrt(spread)
+          acrossX = dOff / unit
+          acrossY = dLift / unit
+          lo = prevAngle
+          hi = angle
+          fLo = prevOff * acrossX + prevLift * acrossY
+          fHi = off * acrossX + lift * acrossY
+          side = 0
+          taken = 0
+          bestAngle = -1
+          bestMiss = ECHO_MOVING_UNLIT
+          phase = 1
+        }
+      }
+      prevOff = lands ? off : ECHO_MOVING_UNLIT
+      prevLift = lift
+      prevAngle = angle
+      k++
+    } else if (phase === 1) {
+      // The bracket along the ring: its ends where the landing runs short of the place and past it
+      taken++
+      if (lands) {
+        const missed = Math.sqrt(off * off + lift * lift)
+        if (bestAngle < 0 || missed < bestMiss) {
+          bestAngle = angle
+          bestMiss = missed
+        }
+        const f = off * acrossX + lift * acrossY
+        if (f < 0) {
+          lo = angle
+          fLo = f
+          if (side < 0) fHi *= 0.5
+          side = -1
+        } else {
+          hi = angle
+          fHi = f
+          if (side > 0) fLo *= 0.5
+          side = 1
+        }
+      }
+      if (hit) phase = 0
+      else if (!lands || taken >= ECHO_OUTRUN_BRACKET) {
+        if (bestAngle >= 0) {
+          // Newton's from the bracket's nearest landing
+          const sine = Math.sin(polar)
+          backX = Math.cos(polar) * tx - sine * Math.cos(bestAngle) * ty
+          backY = Math.cos(polar) * ty + sine * Math.cos(bestAngle) * tx
+          backZ = sine * Math.sin(bestAngle)
+          stepX = 0
+          stepY = 0
+          stepZ = 0
+          prevMiss = ECHO_MOVING_UNLIT
+          halvings = 0
+          rounds = 0
+          phase = 2
+        } else phase = 0
+      }
+    } else if (phase === 2) {
+      // Newton's launch: kept where it lands nearer, else its step halved back
+      const missed = Math.sqrt(off * off + lift * lift)
+      if (hit) phase = 0
+      else if (!lands || missed > 1.5 * prevMiss) {
+        halvings++
+        stepX *= 0.5
+        stepY *= 0.5
+        stepZ *= 0.5
+        if (halvings > ECHO_OUTRUN_HALVINGS || prevMiss >= ECHO_MOVING_LIT) phase = 0
+      } else {
+        halvings = 0
+        prevMiss = missed
+        backX = lx
+        backY = ly
+        backZ = lz
+        baseOff = off
+        baseLift = lift
+        rounds++
+        phase = rounds > ECHO_OUTRUN_ROUNDS ? 0 : 3
+      }
+    } else if (phase === 3) {
+      if (!lands) phase = 0
+      else {
+        offU = (off - baseOff) / ECHO_OUTRUN_NUDGE
+        liftU = (lift - baseLift) / ECHO_OUTRUN_NUDGE
+        phase = 4
+      }
+    } else {
+      // The slopes whole: the step on both angles, at most ECHO_MOVING_REACH
+      const offW = (off - baseOff) / ECHO_OUTRUN_NUDGE
+      const liftW = (lift - baseLift) / ECHO_OUTRUN_NUDGE
+      const whole = offU * liftW - offW * liftU
+      if (!lands || Math.abs(whole) < 1e-12) phase = 0
+      else {
+        let moreA = -(liftW * baseOff - offW * baseLift) / whole
+        let moreB = -(offU * baseLift - liftU * baseOff) / whole
+        const reach = Math.sqrt(moreA * moreA + moreB * moreB)
+        if (reach > ECHO_MOVING_REACH) {
+          moreA *= ECHO_MOVING_REACH / reach
+          moreB *= ECHO_MOVING_REACH / reach
+        }
+        stepX = moreA * ux + moreB * wx
+        stepY = moreA * uy + moreB * wy
+        stepZ = moreA * uz + moreB * wz
+        phase = 2
+      }
+    }
+  }
+  return late
+}
+
+/**
  * echoMovingLeg's twin: the blast's light from the pair's centre to the place (toX, toY, toZ), through the pair
  * `pair` (LIGHT_PAIR) as it turns on from the moment it holds, which is the blast's: how much later it gets
  * there than its distance at c, or ECHO_NONE where none gets there.
@@ -743,13 +1040,22 @@ function takenCone (size: number, far: number) {
  * search's planes spent, within ECHO_MOVING_LOOSE misses out of it: its time is carried to the place along the
  * ray, and what the miss leaves is its square. It is one loop, a shot a round, as the card's text is, where the
  * march is written out once.
+ *
+ * Where a hole outruns the light (outrunOf past 1, F26) the light the hole has passed, or that crossed the place's
+ * sphere and came back, lands where no plane round the hole's direction finds it: the place is sought first over
+ * the whole sky (outrunSky), and the search's planes are left once they get no sooner than its light. Every march
+ * then takes the card's steps times the outrun, ECHO_OUTRUN_MOST times at most.
  */
-export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, steps: PairSteps = MOVING_LEG_CARD,
+export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, card: PairSteps = MOVING_LEG_CARD,
   shots = ECHO_MOVING_SHOTS, miss = ECHO_LEG_AIM) {
   const P = LIGHT_PAIR
   const H = MOVING_HIT
   meetAt(pair)
   fromCentre(pair)
+  const outrun = outrunOf(pair)
+  outrunSteps.step = card.step
+  outrunSteps.steps = card.steps * Math.min(outrun, ECHO_OUTRUN_MOST)
+  const steps = outrun > 1 ? outrunSteps : card
   const relX = toX - pair[P.centre]
   const relY = toY - pair[P.centre + 1]
   const relZ = toZ - pair[P.centre + 2]
@@ -764,6 +1070,9 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   const from2 = Math.acos(Math.max(-1, Math.min(1, (relX * poles[3] + relY * poles[4] + relZ * poles[5]) / dist)))
   let behind = dist > away[1] && from2 < cone2 + ECHO_MOVING_CLEAR ? 2 : dist > away[0] && from1 < cone1 + ECHO_MOVING_CLEAR ? 1 : 0
   aimAt(pair, toX, toY, toZ, behind)
+  // The light over the whole sky where a hole outruns it, and its launch
+  const sky = outrun > 1 ? outrunSky(steps, miss) : ECHO_NONE
+  for (let c = 0; c < 3; c++) skyFound[c] = MOVING_FOUND[c]
   // How far off the frame's axis the place stands
   let place = Math.atan2(aim[AIM.py], aim[AIM.px])
   // Straight at a place no hole stands before: both of the launch's angles together, the last shot that landed
@@ -823,7 +1132,7 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
   let otherLate = ECHO_NONE
   let otherA = 0
   let squareA = -1
-  let earliest = ECHO_NONE
+  let earliest = sky
   for (let i = 0; i < shots; i++) {
     if (straight) {
       let a = 0
@@ -1051,7 +1360,12 @@ export function movingLeg (pair: ArrayLike<number>, toX: number, toY: number, to
       fromA = squareA
     } else break
   }
-  return straight ? (started && goodOff * goodOff + goodOut * goodOut < ECHO_MOVING_LOOSE * ECHO_MOVING_LOOSE * miss * miss ? goodLate : ECHO_NONE) : earliest
+  const found = straight ? (started && goodOff * goodOff + goodOut * goodOut < ECHO_MOVING_LOOSE * ECHO_MOVING_LOOSE * miss * miss ? goodLate : ECHO_NONE) : earliest
+  if (sky >= 0 && (found < 0 || sky < found)) {
+    for (let c = 0; c < 3; c++) MOVING_FOUND[c] = skyFound[c]
+    return sky
+  }
+  return found
 }
 
 // The reference's launches over the sky (movingLegFine): rings of SKY_RINGS polar angles, each of twice as many
@@ -1892,7 +2206,9 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
       pull);
   }`
 
-export const ECHO_MOVING_GLSL = `${PAIR_LIGHT_GLSL}
+// The moving pair's light, its march's loop `most` times the card's steps at most: past 1 the march is handed its
+// steps (the sheet table's pass where a hole outruns the light, F26), at 1 it takes the card's
+const echoMovingGlsl = (most: number) => `${PAIR_LIGHT_GLSL}
 
 ${LIGHT_PULL_GLSL}
 
@@ -1975,7 +2291,7 @@ ${PAIR_CLOCK_GLSL}
   // where the hole stands as the step starts; a hole that is none, the second once the two are one, holds none.
   // A step's pair-time is held to its share of a radian's turn of each hole (ECHO_MOVING_TURN) and stops short of the
   // merger, clockY.w, until it stands at it, as movingMarch's
-  float echoMovingMarch (vec3 x0, vec3 v0, float t0, float sense, vec3 way, float level, float share, vec3 first, vec3 second, vec3 centre,
+  float echoMovingMarch (vec3 x0, vec3 v0, float t0, float sense, vec3 way, float level, float share, ${most > 1 ? 'float steps, ' : ''}vec3 first, vec3 second, vec3 centre,
     vec4 sizes, vec4 turned, float slow, vec3 firstSpin, vec3 secondSpin, ${clockParams()}, out vec3 place, out vec3 heading, out float time,
     out float clock) {
     place = x0;
@@ -2004,8 +2320,8 @@ ${PAIR_CLOCK_GLSL}
     vec2 near = vec2(0.0);
     float turning = 1.0e30;
     int stage = 0;
-    for (int i = 0; i < ${4 * ECHO_MOVING_STEPS}; i++) {
-      vec3 pull;
+    for (int i = 0; i < ${4 * ECHO_MOVING_STEPS * most}; i++) {
+${most > 1 ? '      if (float(i) >= 4.0 * steps) break;\n' : ''}      vec3 pull;
       float ticking = echoMovingPull(stageAt, stageGoing, stageTime, sense, first, second, centre, sizes, turned, firstSpin, secondSpin, ${clockArgs()}, pull,
         near, held, run, turning);
       close1 = min(close1, near.x / held.x);
@@ -2107,7 +2423,11 @@ ${PAIR_CLOCK_GLSL}
     return near.x < 1.5 * held.x || near.y < 1.5 * held.y ? (close1 < close2 ? -1.0 : -2.0) : 0.0;
   }`
 
-const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone takes of light sent from "far" from it, its r_s "size": its
+export const ECHO_MOVING_GLSL = echoMovingGlsl(1)
+
+// The sheet table's search, and where a hole outruns the light (`outrun`, F26) the sky's before it, every march
+// taking the card's steps times the outrun, ECHO_OUTRUN_MOST times at most
+const echoMovingLegGlsl = (outrun: boolean) => `  // The half angle of the cone a still hole alone takes of light sent from "far" from it, its r_s "size": its
   // photon sphere's rays as the sender sees them, a right angle from within the photon sphere
   float echoMovingCone (float size, float far) {
     float u = size / far;
@@ -2139,7 +2459,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     return atan(py, px);
   }
 
-  // The blast's light from the pair's centre to the place "to", through the pair as it turns on from the moment
+${outrun ? OUTRUN_SKY_GLSL : ''}  // The blast's light from the pair's centre to the place "to", through the pair as it turns on from the moment
   // it is handed at, the blast's: how much later it gets there than its distance at c, or ECHO_NONE where none
   // gets there (movingLeg of blast_echo_moving.ts says how it is aimed: straight where no hole stands before the
   // place, both of the launch's angles found together; round a hole that does, in planes through the direction
@@ -2182,7 +2502,11 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
       if (k == 0) pole1 = (at1 - centre) / max(length(at1 - centre), 0.000000001);
       else pole2 = (at2 - centre) / max(length(at2 - centre), 0.000000001);
     }
-    float cone1 = echoMovingCone(sizes.x, far1);
+${outrun ? `    // How far the fastest hole outruns the light (outrunOf), as the pair stands where the light meets the second hole,
+    // and the steps a march may take
+    float outrun = slow * max(length(speed1), held.y > 0.0 ? length(speed2) : 0.0);
+    float steps = ${ECHO_MOVING_STEPS.toFixed(1)} * clamp(outrun, 1.0, ${ECHO_OUTRUN_MOST.toFixed(1)});
+` : ''}    float cone1 = echoMovingCone(sizes.x, far1);
     float cone2 = echoMovingCone(sizes.y, far2);
     // The hole the place stands behind, farther from the blast than the hole and within its cone: 2 the second,
     // 1 the main one, 0 neither, where the place is aimed at straight
@@ -2193,7 +2517,10 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     vec3 ey;
     // How far off the frame's axis the place stands
     float stands = echoMovingAim(to, behind == 1.0 ? pole1 : pole2, centre, ex, ey);
-    // Straight at a place no hole stands before: both of the launch's angles together, the last shot that
+${outrun ? `    // The light over the whole sky where a hole outruns it
+    float sky = outrun > 1.0 ? echoOutrunSky(ex, ey, stands, dist, steps, first, second, centre, sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}) :
+      ${ECHO_NONE.toFixed(1)};
+` : ''}    // Straight at a place no hole stands before: both of the launch's angles together, the last shot that
     // landed (its two angles and its miss; none while "shrink", the share of a step taken, is 0), and the slopes
     // of the miss by the angles. Round a hole, in a plane through the hole's direction turned "turn" round it from
     // the place's: the launch's angle "polar" from that direction, bracketed between "lo" and "hi" (their misses,
@@ -2237,7 +2564,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
     float nearLate = ${ECHO_NONE.toFixed(1)};
     float nearTurn = 0.0;
     float otherLate = ${ECHO_NONE.toFixed(1)};
-    float earliest = ${ECHO_NONE.toFixed(1)};
+    float earliest = ${outrun ? 'sky' : ECHO_NONE.toFixed(1)};
     for (int i = 0; i < ${ECHO_MOVING_SHOTS}; i++) {
       float a = 0.0;
       float b = 0.0;
@@ -2290,7 +2617,7 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
       float time;
       float ticking;
       // Marched in the pair's frame from the blast, and landed turned back into the aim's
-      float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)},
+      float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)},${outrun ? ' steps,' : ''}
         first - centre, second - centre, vec3(0.0), sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}, landed, heading, time, ticking);
       ez = cross(ex, ey);
       landed = vec3(dot(landed, ex), dot(landed, ey), dot(landed, ez));
@@ -2473,8 +2800,189 @@ const ECHO_MOVING_LEG_GLSL = `  // The half angle of the cone a still hole alone
         break;
       }
     }
-    return behind == 0.0 ? (shrink > 0.0 && landedOff * landedOff + bestOff * bestOff < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? bestLate : ${ECHO_NONE.toFixed(1)}) : earliest;
-  }`
+    ${outrun ? 'float found =' : 'return'} behind == 0.0 ? (shrink > 0.0 && landedOff * landedOff + bestOff * bestOff < ${(ECHO_MOVING_LOOSE * ECHO_LEG_AIM) ** 2} ? bestLate : ${ECHO_NONE.toFixed(1)}) : earliest;
+${outrun ? '    return sky >= 0.0 && (found < 0.0 || sky < found) ? sky : found;\n' : ''}  }`
+
+// The sky's search where a hole outruns the light (outrunSky's text), joined to the leg only there
+const OUTRUN_SKY_GLSL = `  // The first light found over the whole sky where a hole outruns the blast's light (F26; outrunSky of
+  // blast_echo_moving.ts says how): at the place "stands" from the axis ex in the plane of ex and ey, "dist" from the
+  // blast, each march of "steps" steps at most; how much later than its distance at c it gets there, or ECHO_NONE
+  // where none was found. Rings of launches round the place's direction, and wherever two neighbours' landings pass
+  // the place within ECHO_OUTRUN_CORRIDOR of their spread, a bracket along the ring and Newton's steps on both of
+  // the launch's angles from its nearest landing. One loop, a shot a round, so the march is written out once: phase 0
+  // the scan, 1 the bracket, 2 Newton's launch, 3 and 4 its nudges
+  float echoOutrunSky (vec3 ex, vec3 ey, float stands, float dist, float steps, vec3 first, vec3 second, vec3 centre, vec4 sizes, vec4 turned,
+    float slow, vec3 firstSpin, vec3 secondSpin, ${clockParams()}) {
+    vec3 ez = cross(ex, ey);
+    vec2 t = vec2(cos(stands), sin(stands));
+    float late = ${ECHO_NONE.toFixed(1)};
+    float phase = 0.0;
+    // The scan: its ring and the next launch on it, and the last launch's landing (ECHO_MOVING_UNLIT where it
+    // landed nowhere) and angle round the ring
+    float ring = 0.0;
+    float k = 0.0;
+    float prevOff = ${ECHO_MOVING_UNLIT.toExponential(1)};
+    float prevLift = 0.0;
+    float prevAngle = 0.0;
+    // The bracket: its ends' angles round the ring and their landings' run along the line its two neighbours
+    // landed on ("across"), the end kept last, its shots, and its nearest landing (below 0: none)
+    float lo = 0.0;
+    float hi = 0.0;
+    float fLo = 0.0;
+    float fHi = 0.0;
+    float side = 0.0;
+    float taken = 0.0;
+    vec2 across = vec2(0.0);
+    float bestAngle = -1.0;
+    float bestMiss = ${ECHO_MOVING_UNLIT.toExponential(1)};
+    // Newton's: the launch kept and the step from it, the kept launch's miss, the halvings and the rounds taken,
+    // the kept landing and its slope along the first nudge
+    vec3 back = vec3(0.0);
+    vec3 move = vec3(0.0);
+    float prevMiss = ${ECHO_MOVING_UNLIT.toExponential(1)};
+    float halvings = 0.0;
+    float rounds = 0.0;
+    vec2 base = vec2(0.0);
+    vec2 byU = vec2(0.0);
+    for (int s = 0; s < ${ECHO_OUTRUN_SHOTS}; s++) {
+      float polar = ${Math.PI} * (ring + 0.5) / ${ECHO_OUTRUN_RINGS.toFixed(1)};
+      float count = max(1.0, floor(${(2 * ECHO_OUTRUN_RINGS).toFixed(1)} * sin(polar) + 0.5));
+      if (phase == 0.0 && k > count) {
+        // The ring closed: the next, its landings afresh
+        ring += 1.0;
+        k = 0.0;
+        prevOff = ${ECHO_MOVING_UNLIT.toExponential(1)};
+        if (ring >= ${ECHO_OUTRUN_RINGS.toFixed(1)}) break;
+        polar = ${Math.PI} * (ring + 0.5) / ${ECHO_OUTRUN_RINGS.toFixed(1)};
+        count = max(1.0, floor(${(2 * ECHO_OUTRUN_RINGS).toFixed(1)} * sin(polar) + 0.5));
+      }
+      // The launch: on the ring, at its k-th angle or the bracket's; Newton's, or one of its nudges across it
+      float angle = phase == 0.0 ? ${2 * Math.PI} * (k + 0.5) / count : phase == 1.0 ? lo + (hi - lo) * -fLo / (fHi - fLo) : 0.0;
+      bool wide = abs(back.x) < 0.9;
+      vec3 u = wide ? vec3(0.0, back.z, -back.y) : vec3(back.z, 0.0, -back.x);
+      float nu = length(u);
+      u /= nu > 0.0 ? nu : 1.0;
+      vec3 w = cross(back, u);
+      vec3 launch = phase < 1.5 ? vec3(cos(polar) * t + sin(polar) * cos(angle) * vec2(-t.y, t.x), sin(polar) * sin(angle)) :
+        normalize(back + (phase == 2.0 ? move : ${ECHO_OUTRUN_NUDGE} * (phase == 3.0 ? u : w)));
+      vec3 landed;
+      vec3 heading;
+      float time;
+      float ticking;
+      float state = echoMovingMarch(vec3(0.0), launch.x * ex + launch.y * ey + launch.z * ez, 0.0, 1.0, vec3(0.0), dist, ${ECHO_LEG_STEP.toFixed(2)}, steps,
+        first - centre, second - centre, vec3(0.0), sizes, turned, slow, firstSpin, secondSpin, ${clockArgs()}, landed, heading, time, ticking);
+      landed = vec3(dot(landed, ex), dot(landed, ey), dot(landed, ez));
+      heading = vec3(dot(heading, ex), dot(heading, ey), dot(heading, ez));
+      // Its miss across the place's direction, along the place's polar angle and out of its plane, where it
+      // landed within a right angle of the place; its light where it lands within the still pair's miss
+      vec3 q = landed / dist;
+      float miss = dot(q.xy, t) > 0.0 ? length(vec3(q.xy - t, q.z)) : 2.0;
+      bool lands = state > 0.0 && miss < 2.0;
+      vec2 at = lands ? vec2(q.y * t.x - q.x * t.y, q.z) : vec2(0.0);
+      bool hit = lands && abs(at.x) < ${ECHO_LEG_AIM} && abs(at.y) < ${ECHO_LEG_AIM};
+      if (hit) {
+        vec2 aimed = dist * t;
+        float along = (dot(heading.xy, aimed - landed.xy) - heading.z * landed.z) / dot(heading, heading);
+        float now = max(time + ticking * along - dist, 0.0);
+        if (late < 0.0 || now < late) late = now;
+      }
+      if (phase == 0.0) {
+        // The scan: the landings of this launch and the last on the ring, and the place between them
+        if (lands && !hit && k > 0.0 && prevOff < ${ECHO_MOVING_LIT.toExponential(1)}) {
+          vec2 last = vec2(prevOff, prevLift);
+          vec2 spread = at - last;
+          float apart = dot(spread, spread);
+          float share = apart > 0.0 ? -dot(last, spread) / apart : -1.0;
+          vec2 nearest = last + share * spread;
+          if (share > 0.0 && share < 1.0 && dot(nearest, nearest) <= ${(ECHO_OUTRUN_CORRIDOR * ECHO_OUTRUN_CORRIDOR).toFixed(4)} * apart) {
+            across = spread / sqrt(apart);
+            lo = prevAngle;
+            hi = angle;
+            fLo = dot(last, across);
+            fHi = dot(at, across);
+            side = 0.0;
+            taken = 0.0;
+            bestAngle = -1.0;
+            bestMiss = ${ECHO_MOVING_UNLIT.toExponential(1)};
+            phase = 1.0;
+          }
+        }
+        prevOff = lands ? at.x : ${ECHO_MOVING_UNLIT.toExponential(1)};
+        prevLift = at.y;
+        prevAngle = angle;
+        k += 1.0;
+      } else if (phase == 1.0) {
+        // The bracket along the ring: its ends where the landing runs short of the place and past it
+        taken += 1.0;
+        if (lands) {
+          float missed = length(at);
+          if (bestAngle < 0.0 || missed < bestMiss) {
+            bestAngle = angle;
+            bestMiss = missed;
+          }
+          float f = dot(at, across);
+          if (f < 0.0) {
+            lo = angle;
+            fLo = f;
+            if (side < 0.0) fHi *= 0.5;
+            side = -1.0;
+          } else {
+            hi = angle;
+            fHi = f;
+            if (side > 0.0) fLo *= 0.5;
+            side = 1.0;
+          }
+        }
+        if (hit) {
+          phase = 0.0;
+        } else if (!lands || taken >= ${ECHO_OUTRUN_BRACKET.toFixed(1)}) {
+          // Newton's from the bracket's nearest landing
+          back = vec3(cos(polar) * t + sin(polar) * cos(bestAngle) * vec2(-t.y, t.x), sin(polar) * sin(bestAngle));
+          move = vec3(0.0);
+          prevMiss = ${ECHO_MOVING_UNLIT.toExponential(1)};
+          halvings = 0.0;
+          rounds = 0.0;
+          phase = bestAngle >= 0.0 ? 2.0 : 0.0;
+        }
+      } else if (phase == 2.0) {
+        // Newton's launch: kept where it lands nearer, else its step halved back
+        float missed = length(at);
+        if (hit) {
+          phase = 0.0;
+        } else if (!lands || missed > 1.5 * prevMiss) {
+          halvings += 1.0;
+          move *= 0.5;
+          if (halvings > ${ECHO_OUTRUN_HALVINGS.toFixed(1)} || prevMiss >= ${ECHO_MOVING_LIT.toExponential(1)}) phase = 0.0;
+        } else {
+          halvings = 0.0;
+          prevMiss = missed;
+          back = launch;
+          base = at;
+          rounds += 1.0;
+          phase = rounds > ${ECHO_OUTRUN_ROUNDS.toFixed(1)} ? 0.0 : 3.0;
+        }
+      } else if (phase == 3.0) {
+        byU = (at - base) / ${ECHO_OUTRUN_NUDGE};
+        phase = lands ? 4.0 : 0.0;
+      } else {
+        // The slopes whole: the step on both angles, at most ECHO_MOVING_REACH
+        vec2 byW = (at - base) / ${ECHO_OUTRUN_NUDGE};
+        float whole = byU.x * byW.y - byW.x * byU.y;
+        if (!lands || abs(whole) < 1.0e-12) {
+          phase = 0.0;
+        } else {
+          vec2 more = -vec2(byW.y * base.x - byW.x * base.y, byU.x * base.y - byU.y * base.x) / whole;
+          float reach = length(more);
+          if (reach > ${ECHO_MOVING_REACH}) more *= ${ECHO_MOVING_REACH} / reach;
+          move = more.x * u + more.y * w;
+          phase = 2.0;
+        }
+      }
+    }
+    return late;
+  }
+
+`
 
 // The pair's clock as the sheet table's pass is sent it, the five rows of four of its table (clockTableRows of
 // pair_clock.ts)
@@ -2501,8 +3009,9 @@ export function sheetClockTable (shape: ArrayLike<number>, data: Float32Array, s
   return clockTable(shape, S.clock, 0, 2 * shape[S.slow] * far, CLOCK_TABLE.rows, data, span)
 }
 
-// The sheet table's pass: a texel an angle and a distance round the foot of the blast on the dust's sheet
-export const echoSheetFragmentShaderSource = `
+// The sheet table's pass: a texel an angle and a distance round the foot of the blast on the dust's sheet; where a
+// hole outruns the blast's light (echoSheetOutrun past 1), its own, which seeks the light over the whole sky too
+const echoSheetSource = (outrun: boolean) => `
   precision highp float;
 
   // The pair as it stood at the blast, from the blast (blast_echo_moving.ts, ECHO_SHEET): each hole's place; the
@@ -2522,9 +3031,9 @@ ${SHEET_CLOCK_UNIFORMS.map(name => `  uniform vec4 u_${name};`).join('\n')}
 
 ${ECHO_PAIR_GLSL}
 
-${ECHO_MOVING_GLSL}
+${outrun ? echoMovingGlsl(ECHO_OUTRUN_MOST) : ECHO_MOVING_GLSL}
 
-${ECHO_MOVING_LEG_GLSL}
+${echoMovingLegGlsl(outrun)}
 
   void main () {
     vec2 cell = gl_FragCoord.xy - 0.5;
@@ -2535,6 +3044,8 @@ ${ECHO_MOVING_LEG_GLSL}
       u_sheetSecondSpin.xyz, ${clockArgs('u_sheetClock')}), 0.0, 0.0, 1.0);
   }
 `
+export const echoSheetFragmentShaderSource = echoSheetSource(false)
+export const echoSheetOutrunShaderSource = echoSheetSource(true)
 
 // The composite's reading (in the variant with the echo round a moving pair): the sheet's table and the grain
 export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at its centre, its angles running round
