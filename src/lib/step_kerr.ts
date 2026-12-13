@@ -3,11 +3,36 @@
 // the loops call, with Relativity's and Frame Drag's shares), its turn of the body's place (kerrTurn), its
 // clocks (kerrClock, kerrLapse), its circle in the equator (kerrCircle), Frame Drag's share of the turn of
 // space (dragAt), the speed matter born in orbit starts at (orbitSpeed, which solves it by orbitMiss), how long a
-// piece of the step may be near a horizon (pieceSpan), and the time s a piece of the far camera's time takes
-// there (ownSpan, farSpan).
+// piece of the step may be near a horizon (pieceSpan) and under Inertia's drag (dragSpan), and the time s a piece
+// of the far camera's time takes there (ownSpan, farSpan).
 // HOLE_GLSL in step_laws.ts holds the rest of a hole's own measure, which the gas's census reads too: its
 // horizon, its turn of space and a body's constants (kerrHorizon, spaceTurn, kerrHeld). LAWS_GLSL joins this
 // text where it reads what comes before it (the laws of a hole that does not spin) and before what reads it
+
+// Under Inertia below 1 a piece's kicks solve the drag for a pull held over each (kickOver), while the pull changes
+// along the piece: by its own clock dv / dtau = -g v + b F(tau), and of a change F' of the pull a piece S long the
+// leapfrog takes S^2 (1 - e^(-g S / 2)) / (g S) where the equation takes S^2 (1 / (g S) - (1 - e^(-g S)) / (g S)^2),
+// b g S^3 F' / 24 more a piece to the first order in g S, which bounds it from above at any g S (E64). At Inertia 1
+// (g 0) the term is none. The speed keeps e^(-g) of itself a unit of its time, so the term adds up over 1 / g, or
+// over F / F', the time the pull changes by itself in, where that is shorter: pieces S long leave the speed
+// b S^2 min(g F, F') / 24 off. So in the past's steps of six frames a fall dragged at Inertia 0.9 met the horizon at
+// 0.7046 c where the fall worked out gives 0.7038 and pieces four times finer 0.7037, and stood at that speed down
+// to 1.001 of the horizon by the far camera's clock (scripts/laws/birth.mjs). A piece under the drag is held to
+// leave it off by no more than this share of light's speed (dragSpan)
+export const DRAG_BIAS = 0.0001
+
+/**
+ * The most of its own time (its time s round a spinning hole) a piece of the field's step may take under a drag of
+ * `drag` a unit of that time, `share` the push's share b, a body moving `fast`, `along` of it along the unit
+ * `toward` from the nearest hole, `nearest` away, pulled by `pull`, `power` the powers of the distance the pull
+ * falls by, `light` the speed of light (dragSpan of the step's text, which says why)
+ */
+export function dragSpan (along: number, fast: number, pull: number, nearest: number, power: number, drag: number, share: number, light: number) {
+  if (drag <= 0 || light <= 0) return 1e18
+  const change = pull * Math.sqrt(Math.max(fast * fast - along * along, 0) + power * power * along * along) / Math.max(nearest, 1e-6)
+  const bias = share * Math.min(drag * pull, change)
+  return bias > 0 ? Math.sqrt(24 * DRAG_BIAS * light / bias) : 1e18
+}
 
 export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, its turn of space and a body's constants, kerrHeld).
   // Kerr's pull on a body "at" from the hole with the constants "held", as shares of Newton's G M / r^2:
@@ -118,6 +143,38 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float quick = max(length(kept), sqrt(pull * nearest));
     return FIELD_PIECE * min(min(room / max(abs(dot(kept, toward)) * pace, 0.000001), wide / max(quick * pace, 0.000001)),
       nearest / max(turnSpeed * pace, 0.000001));
+  }
+
+  // Inertia's drag on what is not in orbit ("whole") over a kick, by the medium at "rate": x its rate g a unit of
+  // the kick's time, y the push's share b (kickOver's), and 0 at Inertia 1 and 0, where no kick takes the drag a
+  // pull changes under
+  vec2 dragOf (bool whole, float rate) {
+    if (whole || s_inertia >= 1.0 || s_inertia <= 0.0) return vec2(0.0, 1.0);
+    float a = -log(s_inertia);
+    float b = a / (1.0 - s_inertia);
+    return vec2(a + b * rate, b);
+  }
+
+  // The most of its own time (its time s round a spinning hole) a piece may take under a drag of "drag" a unit of it,
+  // "share" the push's share: a piece S long leaves the speed share S^2 min(drag pull, the pull's change) / 24 off,
+  // held to DRAG_BIAS of light's speed "light" (step_kerr.ts says why; dragSpan there is its twin). The body moves at
+  // "kept", "toward" the unit vector from the nearest hole, "nearest" away, pulled by "pull".
+  // The pull's change along the piece is read as the nearest hole's: falling by "power" powers of the distance along
+  // the radius, at the body's speed along it, and turned at its speed across it over the distance. A stand-in, taken
+  // on 13.12.2026 by the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as
+  // recommended), E64 of docs/physics_plan.md. What it leaves out: the change of a second hole's pull, of Kerr's terms
+  // past Newton's and of the pair's metric, and of the stream's push along the piece. Where it stops holding: where
+  // the second hole pulls as hard as the nearest (between a pair's holes), and within a few Schwarzschild radii of a
+  // fast spin, where Kerr's terms are of Newton's size; the room (pieceSpan) still bounds the piece there. What
+  // nature's would cost: the change read from the whole pull the round works out where a piece closes against where
+  // it opened, a vector and a float kept across rounds, and for the first piece of a frame, with none before it, the
+  // pull of the frame before in the record, three floats more of its 34 (docs/step_cost.md, its bandwidth at 200 000)
+  float dragSpan (vec3 kept, float pull, vec3 toward, float nearest, float power, float drag, float share, float light) {
+    if (drag <= 0.0 || light <= 0.0) return 1.0e18;
+    float along = dot(kept, toward);
+    float change = pull * sqrt(max(dot(kept, kept) - along * along, 0.0) + power * power * along * along) / max(nearest, 0.000001);
+    float bias = share * min(drag * pull, change);
+    return bias > 0.0 ? sqrt(24.0 * ${DRAG_BIAS} * light / bias) : 1.0e18;
   }
 
   // The time s a piece of "piece" of the far camera's time takes, the pace of s against that time "start" where

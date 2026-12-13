@@ -15,6 +15,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md`, "A new package" (the habit, beside E60's); `comovingSeen` in
   `src/lib/lens_trace.ts`.
 
+### A bound of the step's piece with no room beside pieceSpan's twin (2026-12-13)
+- Wanted / got: E64's `dragSpan`, a piece's bound under Inertia's drag, written in TypeScript beside `pieceSpan`
+  in `step_laws.ts` for the step's model and a mirror row; that part stands at 399 of the 400 lines
+  `scripts/step_parts.mjs` lets a step part hold, so the twin and `DRAG_BIAS` went to `step_kerr.ts`, whose text
+  holds the GLSL `pieceSpan`, and `step_kerr` joined the laws' bundle (`MODULES` of `scripts/laws.mjs`).
+- Missing: `step_laws.ts` cut by what its functions do (its TypeScript twins of the piece's span, `pieceSpan`,
+  `ownSpan`, `farSpan`, `fieldRoom`, apart from the GLSL it joins), so the next law of a piece finds its home.
+- Where: `src/lib/step_laws.ts`, `src/lib/step_kerr.ts`; `scripts/step_parts.mjs`.
+
 ### A law's uniform for the composite sent only by the renderer, a file another package held (2026-12-13)
 - Wanted / got: F9's near part, a struck hole's quadrupole read by the composite; its three rows could join the
   pass only through `particle_renderer.ts` (the settings' type and a `put4` a row), which the brief had left to

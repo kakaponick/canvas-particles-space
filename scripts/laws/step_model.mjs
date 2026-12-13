@@ -116,6 +116,7 @@ function sheetNumber (m, name) {
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true, past = false } = {}) {
   const { SHADOW_RADII } = m.units
   const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan } = m.step_laws
+  const { dragSpan } = m.step_kerr
   const { handOver } = m.base_speed
   // Where Far Clock slows a body's clock, a piece's far time is taken in s by its pace's slope (ownSpan)
   const tortoise = step.farClock > 0
@@ -833,6 +834,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // The drag and the push's share of a kick under the medium at `rate` (kickOver), for the stream's turn
     const drawOf = rate => (orbiting || inertia >= 1 ? 0 : -Math.log(inertia)) + (orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)) * rate
     const shareOf = () => orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)
+    // The most of its own time a piece may take under Inertia's drag as the pull changes along it, the pull falling by
+    // Pull Falloff's powers and Relativity's two more (dragSpan of step_kerr.ts, E64), none at Inertia 1
+    const dragBound = (along, fast, pull, nearest, rate) => orbiting || inertia >= 1 || inertia <= 0 ? 1e18
+      : dragSpan(along, fast, pull, nearest, step.gravityFalloff + (step.relativity > 0 ? 2 : 0), drawOf(rate), shareOf(), light)
     // The turn of the piece open (wx, wy, wz), its closing kick's, and whether one is
     let wx = 0
     let wy = 0
@@ -1381,8 +1386,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         let time = ownTime
         pace = 1 + (1 / time - 1) * step.farClock
         if (inertial) {
-          const bound = pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest,
-            Math.hypot(rides[0], rides[1], rides[2]) * time, pace) / fine
+          const bound = Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest,
+            Math.hypot(rides[0], rides[1], rides[2]) * time, pace),
+          dragBound(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate) / pace) / fine
           if (i < pieces - 1) span = Math.min(left, bound)
           else if (left > bound) rushed = true
         }
@@ -1540,7 +1546,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         if (round === 0) {
           paceStart = Math.max(paceHere, 1e-20)
           if (inertial && nearest < 1e17) {
-            ownBound = pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1) / fine
+            ownBound = Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1),
+              dragBound(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate)) / fine
             const bound = ownBound / paceStart
             if (i < pieces - 1) span = Math.min(left, bound)
             else if (left > bound) rushed = true

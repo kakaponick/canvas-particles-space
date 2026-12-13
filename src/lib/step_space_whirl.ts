@@ -44,6 +44,11 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
         float pace = mix(1.0, 1.0 / time, s_farClock);
         if (inertial) {
           float bound = pieceSpan(kept, length(opens - swirlAim), toward, room, wide, nearest, length(rides) * time, pace);
+          // and under Inertia below 1 the drag's error as the pull changes along it (dragSpan, E64)
+          if (s_inertia < 1.0) {
+            vec2 dragged = dragOf(orbiting, swirlRate);
+            bound = min(bound, dragSpan(kept, length(opens - swirlAim), toward, nearest, s_gravityFalloff + (s_relativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light) / pace);
+          }
           if (i < pieces - 1) piece = min(left, bound);
           else rushed = max(left - bound, 0.0);
         }

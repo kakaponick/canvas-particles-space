@@ -21,7 +21,7 @@ import { NONE, chanceFaster, chancePast, countsOf, joinBins } from './chance.mjs
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { RECORD, stepModel } from './step_model.mjs'
 
-export default function birth ({ law, waiting }, m) {
+export default function birth ({ law }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
@@ -328,23 +328,18 @@ export default function birth ({ law, waiting }, m) {
   // none at Inertia 0, E65). 14 at 15 000 bodies reads a share of the fastest under 7 at 6 000
   const FASTER_LEAST = 14
 
-  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: 15 000 particles within 2 r_s, by the bands of distance out to 100 r_s and at the far end, every count within 4.75 standard deviations of the two counts\' noise, and fewer than 14 of one faster than the other\'s fastest, which a field that is the whole past\'s reads past by chance under once in 1 000; at Pull Falloff 2 and 4, and dragged at Inertia 0.9 (the placed against the whole past\'s fastest; the other way waits for E64) and 0 (at Gravity 4, a quarter of the fall)', [{ gravityFalloff: 2 }, { gravityFalloff: 4 }, DRAGGED_FALL, { gravityInertia: 0, gravityStrength: 4 }], (t, extra) => {
+  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: 15 000 particles within 2 r_s, by the bands of distance out to 100 r_s and at the far end, every count within 4.75 standard deviations of the two counts\' noise, and fewer than 14 of one faster than the other\'s fastest, which a field that is the whole past\'s reads past by chance under once in 1 000; at Pull Falloff 2 and 4, and dragged at Inertia 0.9 (E64: the past\'s pieces under the drag as fine as the pull\'s change asks, dragSpan) and 0 (at Gravity 4, a quarter of the fall)', [{ gravityFalloff: 2 }, { gravityFalloff: 4 }, DRAGGED_FALL, { gravityInertia: 0, gravityStrength: 4 }], (t, extra) => {
     const gravityFalloff = JSON.stringify(extra)
     const { steps, one, other } = fallField(extra)
     t.above(`at ${gravityFalloff}, the steps of the past their fall carries them through`, steps, 0)
     fieldBar(t, `at ${gravityFalloff}, the placed particles against the whole past's by the bands of distance out to ${BANDS[BANDS.length - 1]} r_s and at the far end, made anew in the last step, standard deviations at the widest`, one.bins, other.bins, { paired: true, kind: FALL })
     // Two draws of one stream: the particles of one faster than the other's fastest are fewer than FASTER_LEAST
-    if (CHANCE_DRAWS > 0) t.below(`at ${gravityFalloff}, the share of ${CHANCE_DRAWS} draws of one field, each body's two speeds swapped, with ${FASTER_LEAST} or more of one faster than the other's fastest (read, not held)`, chanceFaster(one.speeds, other.speeds, FASTER_LEAST, { draws: CHANCE_DRAWS, both: extra !== DRAGGED_FALL }), 1.1)
+    if (CHANCE_DRAWS > 0) t.below(`at ${gravityFalloff}, the share of ${CHANCE_DRAWS} draws of one field, each body's two speeds swapped, with ${FASTER_LEAST} or more of one faster than the other's fastest (read, not held)`, chanceFaster(one.speeds, other.speeds, FASTER_LEAST, { draws: CHANCE_DRAWS }), 1.1)
     t.below(`the placed particles faster than the whole past's fastest, ${other.fastest.toFixed(3)} c`, fasterThan(one.speeds, other.fastest), FASTER_LEAST)
-    if (extra !== DRAGGED_FALL) t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(3)} c`, fasterThan(other.speeds, one.fastest), FASTER_LEAST)
-  })
-
-  // E64: a dragged fall meets a horizon 0.1% too fast in the past's steps of six frames at Inertia 0.9 (0.7046 c
-  // against the placed field's 0.7038; 0.7037 at pieces four times finer), the pieces' and not the move's: the
-  // move by the drag's own integral (E30, deleted 13.12.2026) left it at 0.7046. Since a body stands by the far
-  // camera's clock down to the nearest a horizon takes (E14), enough of them stand at that speed to tell
-  waiting('E64', 'Dragged at Inertia 0.9, where every newborn falls from rest toward one hole, the step\'s whole past leaves no more bodies faster than the placed field\'s fastest than two draws of one stream give, fewer than 14 of 15 000 but once in 8 000, on a model of the step at the step\'s own pieces', t => {
-    const { one, other } = fallField(DRAGGED_FALL)
+    // Dragged, the past's pieces left the fall 0.1% too fast at the horizon (0.7046 c against the placed field's
+    // 0.7038; 0.7037 at pieces four times finer) until a piece under the drag took the pull's change along it
+    // (E64), and a body stands by the far camera's clock down to the nearest a horizon takes (E14), enough of them
+    // at that speed to tell
     t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(4)} c, the whole past's own ${other.fastest.toFixed(4)} c`, fasterThan(other.speeds, one.fastest), FASTER_LEAST)
   })
 

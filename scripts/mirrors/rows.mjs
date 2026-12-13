@@ -1888,6 +1888,21 @@ export function mirrorRows (m) {
       tolerance: 0.00001
     },
     {
+      name: 'dragSpan',
+      law: 'the most of its own time a piece of the field\'s step may take under Inertia\'s drag: the speed left off by the push\'s share times the square of the piece times the lesser of the drag times the pull and the pull\'s change along it, over 24, no more than DRAG_BIAS of light\'s speed',
+      sides: [
+        glsl('step', 'dragSpan', { gives: ['dragSpan(vec3(kx, ky, kz), pull, vec3(tx, ty, tz), nearest, power, drag, share, light)'] }),
+        ts('step_kerr.ts', 'dragSpan', ({ kx, ky, kz, pull, tx, ty, tz, nearest, power, drag, share, light }) =>
+          [m.step_kerr.dragSpan(kx * tx + ky * ty + kz * tz, Math.hypot(kx, ky, kz), pull, nearest, power, drag, share, light)])
+      ],
+      // A body falling along the radius, across it and at rest, near a hole and far from it, in a weak pull and a
+      // strong one, by Newton's falloff and with Relativity's two powers more, under no drag, Inertia 0.9's and
+      // Inertia 0.1's with the stream's, with no light and the world's
+      inputs: each({ kx: [0, 0.3, 12], ky: [0, 5], kz: [0], pull: [0, 0.002, 40], tx: [0.6], ty: [0], tz: [0.8], nearest: [30, 400], power: [2, 4], drag: [0, 0.105, 2.5], share: [1.05, 2.56], light: [0, 9] }),
+      // Frames, from a hundredth of one to a billion where nothing bounds it: a float's last digits of a share of it
+      tolerance: 0.00001
+    },
+    {
       name: 'ownSpan',
       law: 'the time s a piece of the far camera\'s time takes where the pace of s falls or quickens along s, an exponential of the far time: the share of the pace where it opens times the piece, the tortoise radius\'s law',
       sides: [

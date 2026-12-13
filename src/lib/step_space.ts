@@ -110,6 +110,7 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // far camera's time with no room to bound it: far time bounded as its own cut a frame short. A frame takes FIELD_STEPS pieces at
     // most for each 60 Hz frame it is long (pieces), so a longer frame, of which the card draws fewer a second, is stepped as finely,
     // and the last piece takes what is left of it (rushed tells how much past its bound); what keeps no speed takes the frame whole.
+    // Under Inertia below 1 the pull's change along a piece bounds it too, as the drag's kicks take it (dragSpan, E64).
     // Away from every hole's reach its clock is slowed by its speed alone, which Gravity Reach does not cut (special relativity): the
     // far camera's time passes sqrt(1 + u^2) times its own, so a speed u by its own clock carries it u / sqrt(1 + u^2) of light's way
     // a frame, never as far; ownClock says the same within a reach. So at Far Clock 1 no particle outruns light.

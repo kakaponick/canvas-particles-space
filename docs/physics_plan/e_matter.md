@@ -89,29 +89,23 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 ### E64. Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks
 
 Sources: E30, deleted as untrue on 13.12.2026 (the drag's own integral in the move left the field farther from the
-drag's equation, its commit says by how much); the law waiting for this in `scripts/laws/birth.mjs`; `pieceSpan` in
+drag's equation, its commit says by how much); the law that waited for this in `scripts/laws/birth.mjs`; `pieceSpan` in
 `step_laws.ts` and its bound in `stepSpace`.
 
-- **Now.** On the step's model a fall dragged at Inertia 0.9 meets the horizon at 0.7046 c in the past's steps of six
-  frames, where the fall worked out exactly gives 0.7038 and pieces four times finer 0.7037; the move by the drag's
-  own integral leaves it at 0.7046, so the speed is the pieces', not the move's. The law of the placed field tells
-  since E14: a body stands by the far camera's clock down to 1.001 of the horizon, enough of them at that speed (8 of
-  the whole past's faster than the placed field's fastest, where two draws of one stream give 7 once in 128). A
-  piece is bounded by the body's own motion and its room (`pieceSpan`), and a dragged body is slower than a free one
-  where the pull grows as steeply `[inferred: the cause]`.
-- **Size.** Measured on the step's model (13.12.2026): 600 bodies of the waiting law's field (Base Speed 0, a column
-  2 000 deep, the hole at its middle, a birth disc of 300, Inertia 0.9) over 3 600 frames, its pieces against
-  pieces four times finer, projected on a 1920 x 1080 frame. In the past's steps of six frames a frame's offsets are
-  0.020 px at the 95th percentile and 0.12 at the 99th, a body's farthest over its life 0.54 px for 90% and 0.66 for
-  99%, 92 of 600 past half a pixel at some step; in 60 Hz frames 0.016 px for 99%. The main thread places this field
-  by its exact fall and hands the card no past: a past the card runs under drag (round a spin, a second hole,
-  Gravity below 0) shows its last step on the first frame, not measured there, nor the light of the bodies at the
-  horizon, whose lapse is some 0.03 at 1.001 of it. Measured there under half a pixel and a step of an 8-bit
-  channel, this goes under "Left as it is" with its law.
+- **Now.** Built 13.12.2026 and run by nothing (the operator's word of 13.12.2026, no tests): under Inertia below 1
+  a piece is bounded beside its room by the drag's error as the pull changes along it (`dragSpan` and `DRAG_BIAS` in
+  `step_kerr.ts`, in `step_space_clock.ts`, `step_space_whirl.ts` and the step's model): the leapfrog's kicks take
+  b g S^3 F' / 24 more of a change F' of the pull than the equation, which adds up to b S^2 min(g F, F') / 24 of
+  the speed, held to a ten-thousandth of light's (`docs/scene/step.md`). The cause it answers was read from the
+  kicks' algebra, not on the model: in the past's steps of six frames a fall dragged at Inertia 0.9 met the
+  horizon at 0.7046 c, the fall worked out 0.7038 and pieces four times finer 0.7037. The law that waited is
+  entered in "the field its fall places" (`scripts/laws/birth.mjs`), both ways at Inertia 0.9.
+- **Size.** Measured on the step's model before the bound (13.12.2026): 600 bodies of that field (Base Speed 0, a
+  column 2 000 deep, the hole at its middle, a birth disc of 300, Inertia 0.9) over 3 600 frames against pieces four
+  times finer, on a 1920 x 1080 frame: in the past's steps a frame's offsets 0.020 px at the 95th percentile and
+  0.12 at the 99th, a body's farthest 0.54 px for 90% and 0.66 for 99%; in 60 Hz frames 0.016 px for 99%.
 - **Law.** dv/dτ = a (flow − v) + b F: the step's pieces at their own fineness meet the horizon at the fall's speed,
   as pieces finer do.
-- **Target.** The cause read on the model first: the pieces near the horizon under Inertia 0.9 against Inertia 1's
-  at one place; then, if it is the bound, a bound that reads the pull's change along the piece beside the body's
-  motion. Its rounds in the past (`took`) against master's.
-- **Done when.** The law waiting for this holds and is entered as a law; the size measured where the card runs a
-  past under drag; the past's rounds against master's in the commit.
+- **Left.** `pnpm test` on the entered law and `lab.mjs mirrors` on the row `dragSpan`; the past's rounds (`took`)
+  against master's under Inertia 0.9 and 0.5, which the bound raises near a hole; the size where the card runs a
+  past under drag (round a spin, a second hole, Gravity below 0).
