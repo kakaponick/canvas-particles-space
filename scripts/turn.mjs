@@ -19,6 +19,16 @@
 // ready keeps its place for the turn it takes next (lab.mjs, measure.mjs). A script of an older checkout holds
 // no ticket and still takes a free turn when it looks first, until it is rebased.
 //
+// A file of the turn (the turn's own, a ticket, a job getting ready) names its process, and a process killed
+// leaves its files behind, its 'exit' never run. Windows hands that process's number to another within
+// seconds, so a number alive is no proof: on 13.12.2026 a landing's `lab.mjs shaders` waited 46 minutes for
+// "lab.mjs shaders (process 31396)", another landing's check killed 18 s before, whose number had gone to a
+// process of the waiter's own Chrome, started between the two; it ended when that tree was killed by hand. So
+// each file beats: its process touches it every BEAT_MS from a thread of its own, which a synchronous build
+// or install on the main thread does not stop, and a waiter that has watched a beating file stand untouched
+// for STALE_MS of its own waking time takes it away as left behind, saying so. A file written by a script
+// from before the beat (no BEATS at its end) is judged by its number alone, as before.
+//
 // Each turn given writes a line to turns.jsonl of the logs' folder (LOGS), outside the repository, as it is
 // given back: what it was for, its kind (alone, turn, or ready for a job that got ready), its process and
 // checkout, and when it was asked, taken and given back. A turn whose process was killed writes none. The waits
@@ -30,6 +40,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { Worker } from 'node:worker_threads'
 
 // The folder the turn is kept in: the temporary folder, another only for a test of this file (SPACE_TURN_DIR)
 const DIR = process.env.SPACE_TURN_DIR ?? os.tmpdir()
@@ -86,6 +97,69 @@ const ALONE = 'alone: '
 const EPERM_TRIES = 40
 // The tickets a waiter of each kind waits for, when they were asked for before its own
 const WAITS_FOR = { alone: ['alone', 'turn', 'ready'], turn: ['alone', 'turn'], ready: ['alone'] }
+// The beat (the header): how often a file is touched, how long a waiter watches one stand untouched before it
+// counts as left behind (twelve beats missed), and the most of one gap between a waiter's looks counted to it,
+// so a machine asleep or a waiter held up judges nothing by the time it was away
+const BEAT_MS = 5000
+const STALE_MS = 60 * 1000
+const GAP_MS = 5000
+// What ends a beating file's text
+const BEATS = '\nbeats'
+
+// The thread that touches this process's files, made at its first file; it holds the process open for nothing
+let beat = null
+const beating = new Set()
+function beatFor (file, on) {
+  if (on) beating.add(file)
+  else beating.delete(file)
+  if (!beat && beating.size === 0) return
+  if (!beat) {
+    beat = new Worker(`const { parentPort } = require('node:worker_threads')
+const fs = require('node:fs')
+let files = []
+parentPort.on('message', list => { files = list })
+setInterval(() => {
+  const now = new Date()
+  for (const file of files) {
+    try { fs.utimesSync(file, now, now) } catch {}
+  }
+}, ${BEAT_MS})`, { eval: true })
+    beat.unref()
+  }
+  beat.postMessage([...beating])
+}
+
+// A file's text and whether it beats
+function readBeating (file) {
+  const text = fs.readFileSync(file, 'utf8')
+  return text.endsWith(BEATS) ? { text: text.slice(0, -BEATS.length), beats: true } : { text, beats: false }
+}
+
+// Whether a beating file has stood untouched for STALE_MS of this waiter's looks: each file's last touch as seen,
+// and how long it has been watched standing
+const watched = new Map()
+function leftBehind (file) {
+  let touched
+  try {
+    touched = fs.statSync(file).mtimeMs
+  } catch {
+    return false
+  }
+  const now = Date.now()
+  const seen = watched.get(file)
+  if (!seen || seen.touched !== touched) {
+    watched.set(file, { touched, standing: 0, last: now })
+    return false
+  }
+  seen.standing += Math.min(now - seen.last, GAP_MS)
+  seen.last = now
+  return seen.standing > STALE_MS
+}
+// Whether a line `say` was told means its job is in the machine's queue: a wait begun (told once, at its start)
+// or a file left behind taken away while it still waits. land.mjs holds a check's clock while it waits so
+const QUEUED = [/^waiting for .*: (one check or film at a time on this machine|nothing starts beside a measurement)$/, /: taken away$/]
+export const inQueue = line => QUEUED.some(said => said.test(line))
+const LEFT = `untouched for ${STALE_MS / 1000} s while its number runs: a process killed without giving it back, its number since handed by the system to another`
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -100,22 +174,28 @@ function alive (pid) {
 }
 
 // Who holds the turn: its process, what it does and whether it wants the machine alone, or null when the
-// file was left by a process that is gone. bench.mjs of a checkout from before `alone` is known by its name
+// file was left by a process that is gone; `left` says why a file whose number runs is left behind all the
+// same (the header, the beat). bench.mjs of a checkout from before `alone` is known by its name
 function holder () {
   try {
-    const [pid, ...words] = fs.readFileSync(HELD, 'utf8').split(' ')
+    const { text, beats } = readBeating(HELD)
+    const [pid, ...words] = text.split(' ')
     const named = words.join(' ')
     const alone = named.startsWith(ALONE)
     const what = alone ? named.slice(ALONE.length) : named
-    if (Number(pid) > 0) return alive(Number(pid)) ? { pid: Number(pid), what, alone: alone || what.startsWith('bench.mjs') } : null
+    if (Number(pid) > 0) {
+      if (!alive(Number(pid))) return null
+      return { pid: Number(pid), what, alone: alone || what.startsWith('bench.mjs'), left: beats && leftBehind(HELD) ? LEFT : null }
+    }
     return Date.now() - fs.statSync(HELD).mtimeMs < NAMELESS_MS ? { pid: 0, what: 'a job that is starting', alone: false } : null
   } catch {
     return null
   }
 }
 
-// The processes that are getting ready now, this one left out; a file left by one that is gone is taken away
-function gettingReady () {
+// The processes that are getting ready now, this one left out; a file left by one that is gone, or left behind
+// (the beat), is taken away, the latter told to `say`
+function gettingReady (say) {
   let names
   try {
     names = fs.readdirSync(READY)
@@ -126,8 +206,19 @@ function gettingReady () {
   for (const name of names) {
     const pid = Number(name)
     if (pid === process.pid) continue
-    if (alive(pid)) others.push(pid)
-    else fs.rmSync(path.join(READY, name), { force: true })
+    const file = path.join(READY, name)
+    let beats = false
+    try {
+      beats = readBeating(file).beats
+    } catch {
+      continue
+    }
+    if (alive(pid) && !(beats && leftBehind(file))) {
+      others.push(pid)
+      continue
+    }
+    if (alive(pid)) say(`the file of a job getting ready, process ${pid}, ${LEFT}: taken away`)
+    fs.rmSync(file, { force: true })
   }
   return others
 }
@@ -141,18 +232,20 @@ function ticket (kind, what, at = Date.now()) {
   fs.mkdirSync(QUEUE, { recursive: true })
   const name = `${String(at).padStart(15, '0')}-${String(process.pid).padStart(8, '0')}-${kind}`
   const file = path.join(QUEUE, name)
-  fs.writeFileSync(file, what)
+  fs.writeFileSync(file, `${what}${BEATS}`)
+  beatFor(file, true)
   const drop = () => {
     process.off('exit', drop)
+    beatFor(file, false)
     fs.rmSync(file, { force: true })
   }
   process.on('exit', drop)
   return { name, kind, at, drop }
 }
 
-// The first ticket asked for before `mine` that it waits for, or null; tickets of processes that are gone are
-// taken away
-function ahead (mine) {
+// The first ticket asked for before `mine` that it waits for, or null; tickets of processes that are gone, or
+// left behind (the beat), are taken away, the latter told to `say`
+function ahead (mine, say) {
   let names
   try {
     names = fs.readdirSync(QUEUE).sort()
@@ -167,13 +260,19 @@ function ahead (mine) {
       continue
     }
     if (!WAITS_FOR[mine.kind].includes(kind)) continue
-    let what = 'a job'
+    const file = path.join(QUEUE, name)
+    let read
     try {
-      what = fs.readFileSync(path.join(QUEUE, name), 'utf8')
+      read = readBeating(file)
     } catch {
       continue
     }
-    return { pid: Number(pid), what, kind }
+    if (read.beats && leftBehind(file)) {
+      say(`the ticket of ${read.text} (process ${pid}), ${LEFT}: taken away`)
+      fs.rmSync(file, { force: true })
+      continue
+    }
+    return { pid: Number(pid), what: read.text, kind }
   }
   return null
 }
@@ -191,7 +290,7 @@ export async function takeTurn (what, say = text => console.error(text), { alone
   let refused = 0
   try {
     for (;;) {
-      const first = ahead(mine)
+      const first = ahead(mine, say)
       if (first) {
         if (!told) say(`waiting for ${first.what} (process ${first.pid}), which asked for the turn first: one check or film at a time on this machine`)
         told = true
@@ -199,7 +298,8 @@ export async function takeTurn (what, say = text => console.error(text), { alone
         continue
       }
       try {
-        fs.writeFileSync(HELD, `${process.pid} ${alone ? ALONE : ''}${what}`, { flag: 'wx' })
+        fs.writeFileSync(HELD, `${process.pid} ${alone ? ALONE : ''}${what}${BEATS}`, { flag: 'wx' })
+        beatFor(HELD, true)
         break
       } catch (error) {
         // Windows refuses to make the file while the job before is still taking it away (its name pending
@@ -213,8 +313,9 @@ export async function takeTurn (what, say = text => console.error(text), { alone
       }
       refused = 0
       const other = holder()
-      if (!other) {
+      if (!other || other.left) {
         // Left behind by a process that ended without giving it back
+        if (other) say(`the turn's file, of ${other.what} (process ${other.pid}), ${other.left}: taken away`)
         fs.rmSync(HELD, { force: true })
         continue
       }
@@ -231,13 +332,14 @@ export async function takeTurn (what, say = text => console.error(text), { alone
     if (!held) return
     held = false
     process.off('exit', release)
+    beatFor(HELD, false)
     fs.rmSync(HELD, { force: true })
     logTurn(what, alone ? 'alone' : 'turn', asked, taken)
   }
   process.on('exit', release)
   if (alone) {
     // The turn is held, so no job starts getting ready from here on; the ones that had started finish
-    for (let others = gettingReady(); others.length > 0; others = gettingReady()) {
+    for (let others = gettingReady(say); others.length > 0; others = gettingReady(say)) {
       if (!told) say(`waiting for ${others.length === 1 ? `a job that is starting its browser (process ${others[0]})` : `${others.length} jobs that are starting their browsers`}: nothing starts beside a measurement`)
       told = true
       await sleep(POLL_MS)
@@ -258,10 +360,13 @@ export async function getReady (work, say = text => console.error(text)) {
   const queued = ticket('ready', 'a job getting ready', asked)
   let told = false
   let taken = 0
-  const leave = () => fs.rmSync(mine, { force: true })
+  const leave = () => {
+    beatFor(mine, false)
+    fs.rmSync(mine, { force: true })
+  }
   try {
     for (;;) {
-      const first = ahead(queued)
+      const first = ahead(queued, say)
       if (first) {
         if (!told) say(`waiting for ${first.what} (process ${first.pid}), which asked first: nothing starts beside a measurement`)
         told = true
@@ -269,9 +374,10 @@ export async function getReady (work, say = text => console.error(text)) {
         continue
       }
       fs.mkdirSync(READY, { recursive: true })
-      fs.writeFileSync(mine, '')
+      fs.writeFileSync(mine, BEATS)
+      beatFor(mine, true)
       const other = holder()
-      if (!other?.alone) break
+      if (!other || other.left || !other.alone) break
       leave()
       if (!told) say(`waiting for ${other.what} (process ${other.pid}) to finish: nothing starts beside a measurement`)
       told = true

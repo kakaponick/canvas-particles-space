@@ -6,10 +6,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Wanted / got: `no_hiding` landed; at its turn lint, the audit and the build passed, then `lab.mjs shaders`
   waited 2 773 s behind another landing's `lab.mjs shaders` (process 31396, gone when looked for), printed
   only its wait line and exited 1, and the landing was refused and queued again behind six others.
-- Cause: not traced; the other landing had just been refused on its lint, so its checks were being stopped.
-- Missing: `land.mjs` telling a check that lost the card's turn from one that failed, and asking it again.
-- Where: `scripts/land.mjs`, the wait for the turn in `scripts/lab.mjs` and `scripts/turn.mjs` (the habit
-  meanwhile: a check whose output is its wait line alone did not run; land again).
+- Cause: 31396 was the other landing's `lab.mjs shaders`, killed 18 s before when that landing's lint
+  failed; its file of the turn stayed, and Windows gave its number to a process of the waiter's own Chrome,
+  so the number ran until that tree was killed by hand. A turn's files now beat and a check of a landing has
+  a limit (`turn.mjs`'s header, `land.mjs`'s "A check's limit").
+- Missing: `land.mjs` asking once more a check stopped as `waited past ... for the machine's turn` instead of
+  refusing the landing; and a limit on a turn held by a live job whose page hangs (`evaluate` in
+  `scripts/chrome.mjs` waits without one), which only the landing's 30-minute wait stops now.
+- Where: `scripts/land.mjs`, `scripts/turn.mjs`, `scripts/chrome.mjs` (the habit: docs/checks.md, "Landings
+  take turns across the machine too").
 
 ### A landing refused on a doc's line after its wait in the queue (2026-12-13)
 - Wanted / got: the echo gate's fix landed; after its turn in the queue `pnpm lint` refused it, a line of

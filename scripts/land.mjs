@@ -5,6 +5,7 @@
 //   node scripts/land.mjs owes            what the change owes against master, and why: run it any time
 //   node scripts/land.mjs who             who holds the landing, and who waits
 //   node scripts/land.mjs log [--hours 24]  the landings of the last hours, from the log
+//   node scripts/land.mjs limits          each check's limit as the log sets it now, and why
 //
 // A landing takes a ticket in the queue's folder and waits for every earlier one, as the card's turn does
 // (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
@@ -12,7 +13,9 @@
 // what the change owes from its diff against master by the table of "Checking a change", and runs each check
 // once: the processor's (lint and the audit, then the build, then `pnpm test` in the machine's threads but
 // two, LAW_JOBS) beside the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn
-// themselves). The first check that fails ends the landing: its output is printed and the ticket given back.
+// themselves). Each runs against a limit set by its own runs in the log ("A check's limit"): past it, its
+// process tree is stopped and it fails as hung. The first check that fails ends the landing: its output is
+// printed and the ticket given back.
 // Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
 // (an older such paragraph replaced), master is fast-forwarded in the main checkout, `pnpm build` runs
 // there, the build's strays are deleted, and with --drop the worktree is dropped (worktree.mjs).
@@ -33,7 +36,7 @@
 // its branch, when it was asked, taken and ended, landed or refused and why, and each check's seconds. A
 // landing whose process died is written by the waiter that skips it. SPACE_TURN_DIR gives a test its own
 // queue and logs; SPACE_LAND_CHECKS a JSON file of the checks a test runs instead ({ processor, card } as
-// stages of { name, argv }, and `main`, the main checkout's build).
+// stages of { name, argv, limit?, queueLimit? }, and `main` with `mainLimit?`, the main checkout's build).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -41,7 +44,7 @@ import process from 'node:process'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { LOGS, logLine, readLog } from './turn.mjs'
+import { LOGS, inQueue, logLine, readLog } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const QUEUE = path.join(process.env.SPACE_TURN_DIR ?? os.tmpdir(), 'space-landing-queue')
@@ -442,37 +445,111 @@ const LANES = {
   card: [['lab.mjs shaders'], ['lab.mjs mirrors'], ['lab.mjs disc']]
 }
 
+// --- A check's limit ---
+//
+// A check that hangs holds every landing behind it: on 13.12.2026 a landing's `lab.mjs shaders` waited 2 773 s
+// for a turn no live job held (turn.mjs, the beat) while six branches waited, until it was killed by hand. So
+// each check runs against a clock, which stands while the check says it waits in the machine's queue for the
+// card's turn (turn.mjs's inQueue, from its waiting line to its next line): a check behind a film or a bench is
+// queued, not hung, and the queue's wait has a limit of its own. Past either the check's process tree is
+// stopped, the check fails, saying `hung past <limit> s` or `waited past <limit> s for the machine's turn`,
+// with its output's end, and the landing is refused as on any failure, so the next ticket takes its turn.
+//
+// The limit is LIMIT_TIMES its longest successful run of its last LIMIT_RUNS in landings.jsonl, LIMIT_FLOOR at
+// least: their work alone (`work`, written from 13.12.2026 on) once the log holds LIMIT_HISTORY of them, their
+// whole seconds until then, a queue's wait and a run from before LAW_JOBS among them, which only widen it; and
+// LIMIT_UNKNOWN for a check with under LIMIT_HISTORY runs. The successful runs of 12-13.12.2026 (63 landings),
+// whole seconds: lab.mjs shaders 190 to 290 s
+// as a rule, 1 119 s at most, most of that a wait behind an 896 s bench (its turn held 414 s at most); pnpm
+// test 260 to 420 s, 1 946 s on a loaded machine (4 797 s once, before LAW_JOBS); mirrors 151 to 295 s; disc
+// 52 to 391 s; lint, the audit and the builds 6 to 81 s, under LIMIT_FLOOR. Three times the longest leaves a
+// run twice as slow as the slowest yet seen its room; `node scripts/land.mjs limits` prints them as they stand.
+// QUEUE_LIMIT is twice the longest turn turns.jsonl had seen held (896 s, `bench.mjs passes` alone): a film
+// or a bench ahead holds the turn some minutes, and a job holding it past half an hour is hung itself
+const LIMIT_TIMES = 3
+const LIMIT_RUNS = 20
+const LIMIT_FLOOR = 10 * 60
+const LIMIT_UNKNOWN = 30 * 60
+const LIMIT_HISTORY = 3
+const QUEUE_LIMIT = 30 * 60
+// How often a running check's clock is read
+const CLOCK_MS = 1000
+// The main checkout's build after the fast-forward, run against a limit as a check is, its runs kept as mainBuild
+const MAIN_BUILD = 'main build'
+
+// A check's limit in seconds and why, from the landings' records
+export function limitOf (name, records) {
+  const all = records.flatMap(record => {
+    const run = name === MAIN_BUILD ? record.mainBuild : record.checks?.[name]
+    return run?.ok && Number.isFinite(run.seconds) ? [run] : []
+  })
+  // Its work alone once the log holds enough of it; until then every run's whole seconds
+  const worked = all.filter(run => Number.isFinite(run.work))
+  const runs = (worked.length >= LIMIT_HISTORY ? worked.map(run => run.work) : all.map(run => run.seconds)).slice(-LIMIT_RUNS)
+  if (runs.length < LIMIT_HISTORY) return { seconds: LIMIT_UNKNOWN, why: `${runs.length} successful run${runs.length === 1 ? '' : 's'} in the log, under ${LIMIT_HISTORY}` }
+  const longest = Math.max(...runs)
+  const seconds = Math.max(LIMIT_FLOOR, Math.ceil(LIMIT_TIMES * longest))
+  const of = worked.length >= LIMIT_HISTORY ? 'work' : 'whole seconds'
+  return { seconds, why: `${seconds === LIMIT_FLOOR ? 'the floor; ' : ''}${LIMIT_TIMES} x ${longest} s, the longest ${of} of its last ${runs.length} successful runs` }
+}
+
 function testChecks () {
   const file = process.env.SPACE_LAND_CHECKS
   return file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
 }
 
-// Runs one check in the checkout; its output kept in `folder` and printed if it fails. `children` hears of the
-// process started, so the queue's ticket names it
-function runCheck ({ name, argv, says }, folder, children) {
+// Runs one check in `cwd` against its clock (A check's limit); its output kept in `folder` and printed if it
+// fails. `children` hears of the process started, so the queue's ticket names it
+function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder, children, cwd = root) {
   return new Promise(resolve => {
     const began = Date.now()
     const out = path.join(folder, `${name.replaceAll(/[^\w]+/g, '_')}.txt`)
     const sink = fs.createWriteStream(out)
     let output = ''
-    const child = spawn(argv[0], argv.slice(1), { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true })
+    const child = spawn(argv[0], argv.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', windowsHide: true })
     children.add(child.pid)
+    // The clock: the time the check said it waited in the machine's queue, and since when it waits now
+    let queued = 0
+    let waiting = null
+    let partial = ''
+    let hung = null
+    const heard = line => {
+      if (line === '') return
+      const now = Date.now()
+      if (waiting !== null) queued += now - waiting
+      waiting = inQueue(line) ? now : null
+    }
     const take = chunk => {
       output += chunk
       sink.write(chunk)
+      const lines = (partial + chunk).split(/\r?\n/)
+      partial = lines.pop()
+      for (const line of lines) heard(line.trim())
     }
     child.stdout.on('data', take)
     child.stderr.on('data', take)
+    const work = now => now - began - queued - (waiting === null ? 0 : now - waiting)
+    const clock = setInterval(() => {
+      const now = Date.now()
+      if (waiting !== null && now - waiting > queueLimit * 1000) hung = `waited past ${queueLimit} s for the machine's turn`
+      else if (work(now) > limit * 1000) hung = `hung past ${limit} s`
+      if (!hung) return
+      clearInterval(clock)
+      take(`\nland.mjs: ${name} ${hung}; its process tree stopped (taskkill /T /F /PID ${child.pid})\n`)
+      stopTree(child.pid)
+    }, CLOCK_MS)
     const stopped = () => stopTree(child.pid)
     STOPS.add(stopped)
     child.on('error', error => take(`\n${error.stack}`))
     child.on('close', code => {
+      clearInterval(clock)
       STOPS.delete(stopped)
       children.delete(child.pid)
       sink.end()
+      const now = Date.now()
       const text = output.replaceAll('\r\n', '\n')
-      const ok = code === 0
-      resolve({ name, ok, seconds: (Date.now() - began) / 1000, output: text, file: out, says: ok ? says(text) : `exit ${code}` })
+      const ok = code === 0 && !hung
+      resolve({ name, ok, hung, seconds: (now - began) / 1000, work: work(now) / 1000, file: out, output: text, says: ok ? says(text) : hung ?? `exit ${code}` })
     })
   })
 }
@@ -483,6 +560,13 @@ async function runChecks (owes, folder, ticket, halt) {
   const lanes = given
     ? { processor: given.processor ?? [], card: given.card ?? [] }
     : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
+  // Each check's limit, from the log as it stands when the checks start
+  const records = readLog(LANDINGS)
+  for (const check of [...lanes.processor.flat(), ...lanes.card.flat()]) {
+    const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records)
+    check.limit = limit.seconds
+    console.log(`  ${check.name}: ${limit.seconds} s of its own work at most (${limit.why}), ${check.queueLimit ?? QUEUE_LIMIT} s of one wait for the machine's turn`)
+  }
   const children = new Set()
   const results = []
   let failed = null
@@ -502,7 +586,7 @@ async function runChecks (owes, folder, ticket, halt) {
         const argv = typeof check.argv === 'function' ? await check.argv() : check.argv
         if (ended()) return null
         const says = check.says ?? (() => 'clean')
-        const running = runCheck({ name: check.name, argv, says }, folder, children)
+        const running = runCheck({ name: check.name, argv, says, limit: check.limit, queueLimit: check.queueLimit }, folder, children)
         ticket.update({ children: [...children] })
         const result = await running
         ticket.update({ children: [...children] })
@@ -599,12 +683,12 @@ async function land ({ drop }) {
       record.base = onto
       const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
       const { results, failed, halted } = await runChecks(owes.run, folder, ticket, halt)
-      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), ok: result.ok, round }
+      for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(result.hung ? { hung: result.hung } : {}) }
       record.checks = checks
       record.rounds = round
       if (failed) {
         console.log(`\n${failed.name} failed; its output (${failed.file}):\n${failure(failed)}`)
-        return refuse(record, `${failed.name} failed`)
+        return refuse(record, `${failed.name} ${failed.hung ?? 'failed'}`)
       }
       const moved = halted ?? halt()
       if (moved) {
@@ -647,11 +731,12 @@ async function land ({ drop }) {
     }
     const given = testChecks()
     const argv = given?.main ?? node(path.join(main, 'scripts', 'low.mjs'), 'pnpm', 'build')
-    const built = spawnSync(argv[0], argv.slice(1), { cwd: main, encoding: 'utf8', windowsHide: true })
+    const limit = given?.mainLimit ?? limitOf(MAIN_BUILD, readLog(LANDINGS)).seconds
+    const built = await runCheck({ name: MAIN_BUILD, argv, says: () => 'clean', limit }, folder, new Set(), main)
     deleteStrays(main)
-    record.mainBuild = { seconds: seconds(Date.now() - began), ok: built.status === 0 }
-    if (built.status !== 0) {
-      console.log(`\nthe main checkout's build FAILED after the landing:\n${built.stdout}${built.stderr}`)
+    record.mainBuild = { seconds: seconds(Date.now() - began), work: Math.round(built.work), ok: built.ok }
+    if (!built.ok) {
+      console.log(`\nthe main checkout's build FAILED after the landing (${built.says}; ${built.file}):\n${failure(built)}`)
       process.exitCode = 1
     } else console.log(`the main checkout built in ${record.mainBuild.seconds} s`)
     logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'landed' })
@@ -684,6 +769,15 @@ function who () {
   })
 }
 
+function limits () {
+  const records = readLog(LANDINGS)
+  console.log(`Each check's limit from ${records.length} landings of ${path.join(LOGS, LANDINGS)}; one wait for the machine's turn ${QUEUE_LIMIT} s at most`)
+  for (const name of [...Object.keys(CHECKS), MAIN_BUILD]) {
+    const { seconds: limit, why } = limitOf(name, records)
+    console.log(`  ${name.padEnd(16)} ${String(limit).padStart(5)} s  ${why}`)
+  }
+}
+
 function log (hours) {
   const records = readLog(LANDINGS, Date.now() - hours * 3600 * 1000)
   console.log(`${records.length} landings over the last ${hours} h (${path.join(LOGS, LANDINGS)})`)
@@ -703,9 +797,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       const from = git(['merge-base', 'master', 'HEAD'])
       printOwed(await owed(from, null), `master's merge base ${short(from)}, the uncommitted files with it`)
     } else if (word === 'who') who()
+    else if (word === 'limits') limits()
     else if (word === 'log' && (rest.length === 0 || (rest[0] === '--hours' && Number(rest[1]) > 0))) log(rest.length ? Number(rest[1]) : 24)
     else {
-      console.error('node scripts/land.mjs [--drop] | owes | who | log [--hours 24]')
+      console.error('node scripts/land.mjs [--drop] | owes | who | log [--hours 24] | limits')
       process.exitCode = 2
     }
   } catch (error) {

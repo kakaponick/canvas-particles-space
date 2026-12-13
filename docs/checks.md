@@ -138,7 +138,17 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   before it, and its checks are raced by no other landing; 12.12.2026's 37 landings cost 106 rebases, 114 runs
   of `pnpm test` and 180 builds. `land.mjs owes` prints what a change owes and why (a mirror by its GLSL cut
   as the card cuts it, the laws by the modules they bundle), `who` who lands and who waits, and `log` reads
-  `landings.jsonl` beside the turns' log: a landing's wait, its end and each check's seconds.
+  `landings.jsonl` beside the turns' log: a landing's wait, its end and each check's seconds. No check holds
+  the queue past its limit, three times its longest successful run of the last twenty in that log, ten
+  minutes at least (`land.mjs limits` prints each and why); its clock stands while it says it waits for the
+  card's turn, and one such wait stops at 30 minutes. Past either, its process tree is stopped and the
+  landing refused, `hung past <limit> s` or `waited past <limit> s for the machine's turn`, with its output's
+  end. The habit: read that end in its file before asking again; a check that hung once is run alone
+  (`node scripts/lab.mjs shaders`) to see whether it hangs again, and one that waited, after `turn.mjs
+  waits` names who held the turn. A landing's `lab.mjs shaders` waited 46 minutes on 13.12.2026 for a turn a
+  killed check had left behind, its process number since given to the waiter's own Chrome: a file of the turn
+  now beats every 5 s from a thread of its own, and a waiter takes away one that stood a minute untouched,
+  saying `taken away` (turn.mjs's header).
 - **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
   `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
   `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself.
