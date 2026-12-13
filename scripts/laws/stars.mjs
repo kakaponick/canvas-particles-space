@@ -1271,4 +1271,124 @@ export default function stars ({ law }, m) {
         (gone - entered) * frame, far, 0.1 * far + frame)
     }
   })
+
+  // Round a pair on its metric that moves or spins a star's light reads its motion in the holes' own frames, as a field's
+  // body's does (F47, pairSeen of pair_metric.ts; birth.mjs, "Outside the floor of a hole of a moving pair a falling body
+  // is seen shifted as its speed in the hole's own frame says"). The pair of the law above: a star let go at rest in a
+  // hole's own frame 4 r_s from it (the main hole's away from the other, a spinning second's along its axis) falls in
+  // that frame as Schwarzschild's or Kerr's axial geodesic says, at gamma v = sqrt(E^2 / alpha^2 - 1) by the observer
+  // beside the hole, alpha^2 = Delta / (r^2 + a^2) in r_s and E^2 that at 4 r_s; that is boosted with the hole into the
+  // camera's frame and counted by the other hole's observer along its radius (round its axis too where it spins, its turn
+  // added). Its time run backwards, the picture is the time reversed: the fall's history rising to rest, the holes'
+  // motion and the whole count turned round. Read each frame, outside the floor and inside it, from where it was let go
+  // to where the hole takes it, along five ways to the eye, lit at half of white at the brightest the law sees it, at a
+  // gamma of 2.2; at Beaming 0 the shift turns its colour alone, a channel a level for each 255th of a doubling. Its
+  // climb out of both wells is taken at its distances in their frames
+  law('Round a pair on its metric that moves or spins an orbiting star is seen shifted as its speed in the nearer hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it, the main hole\'s away from the other, read each frame to where the hole takes it; with its time run backwards; and with the second spinning at 0.9 about the pair\'s axis, the second\'s star let go along that axis', t => {
+    const { pairBoostBy, ownPlace, labSpeedOf } = m.pair_metric
+    const { SCREEN_GAMMA, heldStill, kerrSeen } = m.shift_light
+    const { LEAST_CLIMB } = m.units
+    const levels = kept => 255 * Math.min(kept, 1) ** (1 / SCREEN_GAMMA)
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    // motionShift and framed of step_light.ts, as the orbit program reads them: the doublings of a motion (u in
+    // light's speed) and of the turn of the observer who counts it toward the eye
+    const shiftOf = (motion, frame, toEye) => {
+      const uu = dot(motion, motion)
+      const gamma = Math.sqrt(1 + uu)
+      const along = dot(motion, toEye)
+      const turn = frame.every(c => c === 0) ? 0 : Math.log2(Math.max(1 + dot(frame, toEye), LEAST_CLIMB))
+      if (along <= 0) return turn - Math.log2(gamma - along)
+      return turn + Math.log2((gamma + along) / (1 + Math.max(uu - along * along, 0)))
+    }
+    const eyes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]]
+    const apart = 21
+    const beside = Math.sqrt(2 * GM / apart)
+    const rate = beside / apart
+    const frame = 0.05
+    const holeAt = (k, time) => k === 0 ? [0, 0, 0] : [apart * Math.cos(rate * time), apart * Math.sin(rate * time), 0]
+    const holeSpeed = (k, time) => [-Math.sin(rate * time), Math.cos(rate * time), 0].map(c => (k === 0 ? -0.5 : 0.5) * beside * c)
+    for (const { what, way, spin } of [
+      { what: 'no spin', way: 1, spin: 0 },
+      { what: 'its time run backwards', way: -1, spin: 0 },
+      { what: 'the second spinning at 0.9', way: 1, spin: 0.9 }
+    ]) {
+      const spins = [0, spin]
+      const axis = [0, 0, 1]
+      for (const k of [0, 1]) {
+        const o = 1 - k
+        const star = createStar({
+          capture: LEAST, farClock: 1, spin: [0, 0, 0],
+          second: { mass: 1, x: apart, radius: 1, capture: leastCapture(spin), spinZ: spin }
+        })
+        // At rest in the hole's frame 4 r_s out: u = gamma (V_k - V_main) dt' / dtau, dt' / dtau = 1 / alpha there
+        const a = 0.5 * spins[k]
+        const energySq = (16 - 4 + a * a) / (16 + a * a)
+        const own = pairBoostBy(holeSpeed(k, 0), 1, [0, 0, 0, 1])[3] / Math.sqrt(energySq)
+        const out = k === 1 && spin > 0 ? [0, 0, 4] : [4 * (k === 0 ? -1 : 1), 0, 0]
+        ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => {
+          star.orbiters[name][0] = c < 3 ? holeAt(k, 0)[c] + out[c] : own * (holeSpeed(k, 0)[c - 3] - holeSpeed(0, 0)[c - 3])
+        })
+        const read = []
+        let climbOff = 0
+        for (let f = 0; f < 20000; f++) {
+          // The time of the physics: the pair turns back where the stars' runs backwards
+          const time = way * (f + 1) * frame
+          const second = holeAt(1, time)
+          star.second.x = second[0]
+          star.second.y = second[1]
+          star.fly(way * frame)
+          if (star.age === 0) break
+          const place = [star.orbiters.x[0], star.orbiters.y[0], star.orbiters.z[0]]
+          const boosts = [0, 1].map(h => pairBoostBy(holeSpeed(h, time), 1, [0, 0, 0, 1]))
+          const froms = [0, 1].map(h => ownPlace(place.map((c, i) => c - holeAt(h, time)[i]), boosts[h], [0, 0, 0]))
+          const r = Math.hypot(...froms[k])
+          const well = (r * r - r + a * a) / (r * r + a * a)
+          if (!(well > LEAST_CLIMB)) break
+          // The fall's history: inward where its time runs forwards, outward where backwards, by the observer beside
+          // the hole, boosted with it, and counted by the other's observer; then the picture's, turned round
+          const gammaV = Math.sqrt(Math.max(energySq - well, 0) / well)
+          const toward = froms[k].map(c => -way * c / r)
+          const law = Float64Array.from(labSpeedOf(toward.map(c => c * gammaV), Math.sqrt(energySq / well), boosts[k], 1, [0, 0, 0]))
+          const lawFrame = new Float64Array(3)
+          const otherAway = Math.hypot(...froms[o])
+          if (spins[o] > 0) kerrSeen(law, froms[o][0], froms[o][1], froms[o][2], 1, ...axis, spins[o], boosts[o][0], boosts[o][1], boosts[o][2], lawFrame)
+          else heldStill(law, froms[o][0], froms[o][1], froms[o][2], 1 - 1 / otherAway, boosts[o][0], boosts[o][1], boosts[o][2])
+          const seen = [...star.orbiters.drawnLight.subarray(0, 3)]
+          const seenFrame = [...star.orbiters.drawnLight.subarray(4, 7)]
+          const lawSeen = [...law].map(c => way * c)
+          const lawTurn = [...lawFrame].map(c => way * c)
+          // Its climb: each well at its distance in that hole's frame, Kerr's on the axis round the spinning hole
+          const wellOf = h => {
+            const d = Math.hypot(...froms[h])
+            if (!(spins[h] > 0)) return 1 - 1 / d
+            const s = 0.5 * spins[h]
+            const up = dot(froms[h], axis) / d
+            return 1 - d / (d * d + s * s * up * up)
+          }
+          climbOff = Math.max(climbOff, Math.abs(star.orbiters.drawnLight[3] - 0.5 * Math.log2(wellOf(0) * wellOf(1))))
+          for (const toEye of eyes) read.push({ r, toEye, got: shiftOf(seen, seenFrame, toEye), law: shiftOf(lawSeen, lawTurn, toEye) })
+        }
+        const name = `${what}, the hole ${k === 0 ? 'main' : 'second'}`
+        t.above(`${name}: the frames read`, read.length / eyes.length, 8)
+        t.below(`${name}: its climb's doublings off the wells at its distances in the holes' frames`, climbOff, 1e-9)
+        let worstLevels = 0
+        let worstTurn = 0
+        let worst = read[0]
+        for (const toEye of eyes) {
+          const seenAlong = read.filter(one => one.toEye === toEye)
+          const lit = 0.5 / Math.max(...seenAlong.map(({ law }) => 2 ** (4 * law)))
+          for (const one of seenAlong) {
+            const off = Math.abs(levels(lit * 2 ** (4 * one.got)) - levels(lit * 2 ** (4 * one.law)))
+            if (off > worstLevels) {
+              worstLevels = off
+              worst = one
+            }
+            worstTurn = Math.max(worstTurn, 255 * Math.abs(one.got - one.law))
+          }
+        }
+        t.below(`${name}, at Beaming 4: the levels its light stands off at most, at ${worst.r.toFixed(3)} r_s`, worstLevels, 1)
+        t.below(`${name}, at Beaming 0: the levels its colour's turn stands off at most`, worstTurn, 1)
+      }
+    }
+  })
 }

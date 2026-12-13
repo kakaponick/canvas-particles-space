@@ -259,24 +259,3 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
 - **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
-
-### F47. Round a moving pair the light law reads a body's motion, not the coordinates' u: the stars
-
-Sources: E67 (13.12.2026, found while it was built); F47's first part and its remainder (13.12.2026): round a pair
-that moves or spins the step's light reads a body's 4-velocity (c T, u) in the holes' own frames, round a spinning
-hole by the observer who turns with space there (`pairSeen` of `step_light.ts`, its twin in `pair_metric.ts`, the
-step's model's `seen`; docs/scene/light.md, "Round a pair that moves or spins"), and the laws written in
-`scripts/laws/birth.mjs` ("Outside the floor of a hole of a moving pair a falling body is seen shifted as its speed in
-the hole's own frame says", and "... one of whose holes spins ..."), not run under the operator's word of 13.12.2026.
-
-- **Now.** The orbiting stars round a moving pair add the main hole's motion to theirs by Galileo's sum (`orbiters.ts`,
-  the light it leaves with), and hand the coordinates' u, less the main hole's velocity times T, to `kerrSeen` and
-  `heldStill` as round a still hole `[inferred: from their text, the size not read]`.
-- **Size.** Not read.
-- **Law.** A body's light is shifted by its motion against the observer beside it in the field it moves in: round
-  a moving hole that observer is at rest in, or turns with space in, the hole's own frame (E36's boosted metric).
-- **Target.** The stars' light takes the step's `pairSeen`: a star's 4-velocity in the pair's coordinates where its
-  frame ends (T from `pairMotion` on the pair's metric, from the hole's own clock inside a floor: E66's stars),
-  read in each hole's frame, time reversed where the stars' runs backwards.
-- **Done when.** A star of a moving pair seen as its speed in the nearer hole's frame says, within a step of an 8-bit
-  channel at Beaming 0 and 4.

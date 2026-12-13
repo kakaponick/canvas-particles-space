@@ -1448,34 +1448,60 @@ export function ownPace (clock: number, u: ArrayLike<number>, boost: ArrayLike<n
 // and Lindquist's r laid out flat: a body `at` from a hole spinning at `spin` about the unit `axis`, `rs` its
 // Schwarzschild radius, light's speed `light`. Its w from its u = dx / dtau and dt / dtau `time`, and its u from its w
 // and its energy `energy` (kerrHeld's x); step_space_pair.ts says the law, its functions of the same names are the
-// step's, and scripts/mirrors/rows.mjs holds the two together. Each writes into `out`, which may be its input
+// step's, and scripts/mirrors/rows.mjs holds the two together. Each writes into `out`, which may be its input.
+// kerrFrame lays r, a, r^2, Sigma, Delta and the way round the axis m into kerrFramed: the stars run these for every
+// star a frame round a spinning pair (pairSeen, ownStar), and the per-frame path allocates nothing
+const kerrFramed = new Float64Array(8)
+const KF_R = 0
+const KF_A = 1
+const KF_RR = 2
+const KF_SIGMA = 3
+const KF_DELTA = 4
+const KF_M = 5
 function kerrFrame (at: ArrayLike<number>, axis: ArrayLike<number>, spin: number, rs: number) {
   const placed = Math.max(Math.hypot(at[0], at[1], at[2]), 1e-6)
-  const n = [at[0] / placed, at[1] / placed, at[2] / placed]
+  const nx = at[0] / placed
+  const ny = at[1] / placed
+  const nz = at[2] / placed
   const r = placed / rs
   const a = 0.5 * spin
-  const up = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2]
+  const up = nx * axis[0] + ny * axis[1] + nz * axis[2]
   const rr = r * r
-  const m = [axis[1] * n[2] - axis[2] * n[1], axis[2] * n[0] - axis[0] * n[2], axis[0] * n[1] - axis[1] * n[0]]
-  return { r, a, rr, sigma: rr + a * a * up * up, delta: rr - r + a * a, m }
+  kerrFramed[KF_R] = r
+  kerrFramed[KF_A] = a
+  kerrFramed[KF_RR] = rr
+  kerrFramed[KF_SIGMA] = rr + a * a * up * up
+  kerrFramed[KF_DELTA] = rr - r + a * a
+  kerrFramed[KF_M] = axis[1] * nz - axis[2] * ny
+  kerrFramed[KF_M + 1] = axis[2] * nx - axis[0] * nz
+  kerrFramed[KF_M + 2] = axis[0] * ny - axis[1] * nx
 }
 export function kerrBeside (at: ArrayLike<number>, u: ArrayLike<number>, time: number, axis: ArrayLike<number>, spin: number, rs: number, light: number,
   out: number[] | Float64Array) {
-  const { r, a, rr, sigma, m } = kerrFrame(at, axis, spin, rs)
-  const along = a * a * (sigma + r) / (sigma * rr) * (m[0] * u[0] + m[1] * u[1] + m[2] * u[2]) - a * light * time / sigma
-  for (let c = 0; c < 3; c++) out[c] = u[c] * (sigma / rr) + m[c] * along
+  kerrFrame(at, axis, spin, rs)
+  const r = kerrFramed[KF_R]
+  const a = kerrFramed[KF_A]
+  const rr = kerrFramed[KF_RR]
+  const sigma = kerrFramed[KF_SIGMA]
+  const along = a * a * (sigma + r) / (sigma * rr) * (kerrFramed[KF_M] * u[0] + kerrFramed[KF_M + 1] * u[1] + kerrFramed[KF_M + 2] * u[2]) - a * light * time / sigma
+  for (let c = 0; c < 3; c++) out[c] = u[c] * (sigma / rr) + kerrFramed[KF_M + c] * along
   return out
 }
 export function kerrMotion (at: ArrayLike<number>, w: ArrayLike<number>, energy: number, axis: ArrayLike<number>, spin: number, rs: number, light: number,
   out: number[] | Float64Array) {
-  const { a, rr, sigma, delta, m } = kerrFrame(at, axis, spin, rs)
-  const along = a * (energy * light - a * (m[0] * w[0] + m[1] * w[1] + m[2] * w[2])) / delta
-  for (let c = 0; c < 3; c++) out[c] = (rr / sigma) * (w[c] + m[c] * along)
+  kerrFrame(at, axis, spin, rs)
+  const a = kerrFramed[KF_A]
+  const rr = kerrFramed[KF_RR]
+  const sigma = kerrFramed[KF_SIGMA]
+  const delta = kerrFramed[KF_DELTA]
+  const along = a * (energy * light - a * (kerrFramed[KF_M] * w[0] + kerrFramed[KF_M + 1] * w[1] + kerrFramed[KF_M + 2] * w[2])) / delta
+  for (let c = 0; c < 3; c++) out[c] = (rr / sigma) * (w[c] + kerrFramed[KF_M + c] * along)
   return out
 }
 
 // The motion a body of a pair that moves or spins is seen at (F47): pairSeen of step_light.ts, whose comment says the
-// law and the simplification it takes, the step's model's (scripts/laws/step_model.mjs), and the mirror row
+// law and the simplification it takes, the step's model's (scripts/laws/step_model.mjs) and an orbiting star's on the
+// pair's metric (stepOrbiters of orbiters.ts, its time reversed where the stars' runs backwards), and the mirror row
 // `pairSeen` holds the two together. Its 4-velocity (c T, u) in the pair's coordinates (`u`, `time`), its place from
 // each hole in that hole's own frame (`froms`, two rows of three; ownPlace), the holes' boosts (`boosts`, two rows of
 // four; pairBoostBy), shadows and lifts (the step's wellOf of each: holeWell at SHADOW_RADII times the distance over

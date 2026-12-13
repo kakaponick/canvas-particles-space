@@ -43,7 +43,7 @@ import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './ti
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
-  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
+  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairSeen, pairWhirled
 } from './pair_metric'
 
 // A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
@@ -51,6 +51,18 @@ const shownMotion = new Float64Array(3)
 // The speed against the far camera's frame of the observers who turn with space round the spinning holes
 // (kerrSeen's "frame"), 0 round holes that do not spin
 const shownFrame = new Float64Array(3)
+// Round a pair on its metric that moves or spins a star's light reads its 4-velocity (c T, U) in the pair's
+// coordinates in the holes' own frames (pairSeen of pair_metric.ts, F47): U and T where the frame ends, the u' it keeps
+// inside a floor, its place from each hole in that hole's frame, and the holes' boosts, shadows, lifts, spins and axes
+// as pairSeen reads them, the boosts and axes turned round where the stars' time runs backwards
+const seenU = new Float64Array(3)
+const seenKept = new Float64Array(3)
+const seenFroms = [new Float64Array(3), new Float64Array(3)]
+const seenBoosts = [new Float64Array(4), new Float64Array(4)]
+const seenShadows = new Float64Array(2)
+const seenLifts = new Float64Array(2)
+const seenSpins = new Float64Array(2)
+const seenAxes = [new Float64Array(3), new Float64Array(3)]
 
 // A number as a half float's bits, rounded to the nearest (IEEE 754 binary16: infinities kept, past its most
 // infinite, under its least subnormal 0), through a float's bits
@@ -2123,6 +2135,20 @@ export function stepOrbiters (
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
   // own time
   const paced = farClock > 0 || split
+  // Round a pair on its metric that moves or spins a star's light reads its 4-velocity in the holes' own frames, as the
+  // field's bodies' does (F47, pairSeen): the step's `lit`. Off the metric no frame of the hole's own is the law, and
+  // round a still pair that does not spin those frames are the coordinates
+  const seenLit = onPair && (spinning || pairTurn[TURN_RATE] !== 0)
+  if (seenLit) {
+    seenShadows[0] = SHADOW_RADII * mass
+    seenShadows[1] = SHADOW_RADII * secondRadius
+    seenLifts[0] = bodyLift[0]
+    seenLifts[1] = 0
+    for (let k = 0; k < BODIES; k++) {
+      seenSpins[k] = bodyLaw[k][2]
+      for (let c = 0; c < 3; c++) seenAxes[k][c] = way * bodyLaw[k][3 + c]
+    }
+  }
 
   for (let i = 0; i < count; i++) {
     // Each hole's tides reach the star where its r_t lies, R (M_hole / M_star)^(1/3) of what a pass has left of
@@ -2605,40 +2631,108 @@ export function stepOrbiters (
     // climb out of each hole's well, 1 - rs / r, in a growing space the hole's well (holeWell), and round a
     // spinning hole the square of the rate of a clock that does not turn against space there (kerrLapse), which
     // its angle from the axis changes too; and its motion as the picture shows it (backwards where the stars'
-    // time runs so), the main hole's own about the pair's centre added (Galileo's sum, as the step adds a hole's),
-    // as the observer at rest beside each hole that does not spin counts it (heldStill) and the one who turns
-    // with space beside each that does (kerrSeen, F40), whose own speed against the far camera's frame shifts its
-    // light by the way it leaves (framed in the orbit program), the step's order: the main hole, then the second.
-    // Where the stars' time runs backwards the picture is of the time reversed, round holes turning the other
-    // way, so that observer's speed turns round with the motion. The two wells go as their product, whose
-    // doublings are the sum the step adds wherever it is past LEAST_CLIMB
+    // time runs so), as the observer at rest beside each hole that does not spin counts it (heldStill) and the one
+    // who turns with space beside each that does (kerrSeen, F40), whose own speed against the far camera's frame
+    // shifts its light by the way it leaves (framed in the orbit program). Where the stars' time runs backwards the
+    // picture is of the time reversed, round holes moving and turning the other way, so that observer's speed turns
+    // round with the motion. The two wells go as their product, whose doublings are the sum the step adds wherever
+    // it is past LEAST_CLIMB.
+    // Round a pair on its metric that moves or spins (seenLit) its distance from each hole is the one in that hole's
+    // own frame, and its motion its 4-velocity (c T, U) in the pair's coordinates where the frame ends read in each
+    // hole's own frame (pairSeen of pair_metric.ts, F47, the field's bodies' law: SPACE_OWN_END_GLSL and pairSeen of
+    // step_light.ts): outside a floor U = u + F T, u its own speed in the stars' frame and F that frame's velocity, the
+    // main hole's, T the pair's metric's there (pairMotion); inside one from the u' and dt' / dtau it keeps in the
+    // hole's frame (ownStar's ownKept and ownTime), U = labSpeedOf and T = gamma (dt' / dtau + beta . u' / c). pairSeen
+    // takes the two frames by the fourth power of each well's depth and reads the observer's turn round a spinning
+    // moving hole along the way the light leaves in the camera's frame: the simplification over pairSeen of
+    // step_light.ts, its three facts dated there, the stars' as the field's. Elsewhere the main hole's motion about the
+    // pair's centre is added to the star's (Galileo's sum, as the step adds a hole's off the metric), counted beside
+    // each hole in the step's order: the main hole, then the second
+    let mainX = px
+    let mainY = py
+    let mainZ = pz
+    let fromSecondX = secondX
+    let fromSecondY = secondY
+    let fromSecondZ = secondZ
+    let time = 1
+    if (seenLit) {
+      flight[TO] = 1
+      placeBodies(bodies, TO)
+      layPair()
+      for (let k = 0; k < BODIES; k++) {
+        const boost = seenBoosts[k]
+        for (let c = 0; c < 3; c++) ownLab[c] = pairField[PAIR_SPEEDS + 3 * k + c]
+        pairBoostBy(ownLab, 1, boost)
+        ownLab[0] = px - bodyAt[3 * k]
+        ownLab[1] = py - bodyAt[3 * k + 1]
+        ownLab[2] = pz - bodyAt[3 * k + 2]
+        ownPlace(ownLab, boost, seenFroms[k])
+      }
+      const inFloor = orbiters.ownHole[i]
+      if (inFloor >= 0) {
+        const boost = seenBoosts[inFloor]
+        const own = orbiters.ownTime[i]
+        for (let c = 0; c < 3; c++) seenKept[c] = orbiters.ownKept[3 * i + c]
+        labSpeedOf(seenKept, own, boost, 1, seenU)
+        time = boost[3] * (own + boost[0] * seenKept[0] + boost[1] * seenKept[1] + boost[2] * seenKept[2])
+      } else {
+        pairBody[0] = px
+        pairBody[1] = py
+        pairBody[2] = pz
+        pairBody[3] = vx[i]
+        pairBody[4] = vy[i]
+        pairBody[5] = vz[i]
+        pairMotion(pairField, pairBody, pairOut)
+        time = 1 / Math.max(pairOut[3], 1e-9)
+        for (let c = 0; c < 3; c++) seenU[c] = pairBody[3 + c] + pairField[PAIR_FRAME_SPEED + c] * time
+      }
+      mainX = seenFroms[0][0]
+      mainY = seenFroms[0][1]
+      mainZ = seenFroms[0][2]
+      fromSecondX = seenFroms[1][0]
+      fromSecondY = seenFroms[1][1]
+      fromSecondZ = seenFroms[1][2]
+    }
+    const mainAway = Math.sqrt(mainX * mainX + mainY * mainY + mainZ * mainZ)
+    const secondAway = paired ? Math.sqrt(fromSecondX * fromSecondX + fromSecondY * fromSecondY + fromSecondZ * fromSecondZ) : 0
     const mainWell = spun
-      ? kerrLapse(climb / mass, (px * ax + py * ay + pz * az) / climb, spin)
-      : bodyLift[0] > 0 ? holeWell(climb / mass, bodyLift[0]) : Math.max(1 - mass / climb, 0)
+      ? kerrLapse(mainAway / mass, (mainX * ax + mainY * ay + mainZ * az) / mainAway, spin)
+      : bodyLift[0] > 0 ? holeWell(mainAway / mass, bodyLift[0]) : Math.max(1 - mass / mainAway, 0)
     const secondWell = !paired
       ? 1
       : secondSpun
-        ? kerrLapse(secondClimb / secondRadius, (secondX * bodyLaw[1][3] + secondY * bodyLaw[1][4] + secondZ * bodyLaw[1][5]) / secondClimb, secondSpin)
-        : Math.max(1 - secondRadius / secondClimb, 0)
-    // The second hole's motion beside the main one as the picture shows it, and the main hole's own, its share
-    const shownX = way * bodySpeed[3]
-    const shownY = way * bodySpeed[4]
-    const shownZ = way * bodySpeed[5]
-    const mainShare = pairTurn[SECOND_SHARE]
-    shownMotion[0] = way * vx[i] - mainShare * shownX
-    shownMotion[1] = way * vy[i] - mainShare * shownY
-    shownMotion[2] = way * vz[i] - mainShare * shownZ
+        ? kerrLapse(secondAway / secondRadius, (fromSecondX * bodyLaw[1][3] + fromSecondY * bodyLaw[1][4] + fromSecondZ * bodyLaw[1][5]) / secondAway, secondSpin)
+        : Math.max(1 - secondRadius / secondAway, 0)
     shownFrame[0] = 0
     shownFrame[1] = 0
     shownFrame[2] = 0
-    if (!spun) heldStill(shownMotion, px, py, pz, mainWell, -mainShare * shownX, -mainShare * shownY, -mainShare * shownZ)
-    else kerrSeen(shownMotion, px, py, pz, mass, way * ax, way * ay, way * az, spin, -mainShare * shownX, -mainShare * shownY, -mainShare * shownZ, shownFrame)
-    if (paired) {
-      const secondShare = 1 - mainShare
-      if (!secondSpun) heldStill(shownMotion, secondX, secondY, secondZ, secondWell, secondShare * shownX, secondShare * shownY, secondShare * shownZ)
-      else {
-        kerrSeen(shownMotion, secondX, secondY, secondZ, secondRadius, way * bodyLaw[1][3], way * bodyLaw[1][4], way * bodyLaw[1][5], secondSpin,
-          secondShare * shownX, secondShare * shownY, secondShare * shownZ, shownFrame)
+    if (seenLit) {
+      // The picture's: the time reversed where the stars' runs backwards, U and the holes' velocities turned round, T
+      // kept (the axes were turned as the frame started)
+      for (let c = 0; c < 3; c++) {
+        seenU[c] *= way
+        seenBoosts[0][c] *= way
+        seenBoosts[1][c] *= way
+      }
+      pairSeen(seenU, time, seenFroms, seenBoosts, seenShadows, seenLifts, seenSpins, seenAxes, 1, seenU, shownMotion, shownFrame)
+    } else {
+      // The second hole's motion beside the main one as the picture shows it, and the main hole's own, its share
+      const shownX = way * bodySpeed[3]
+      const shownY = way * bodySpeed[4]
+      const shownZ = way * bodySpeed[5]
+      const mainShare = pairTurn[SECOND_SHARE]
+      shownMotion[0] = way * vx[i] - mainShare * shownX
+      shownMotion[1] = way * vy[i] - mainShare * shownY
+      shownMotion[2] = way * vz[i] - mainShare * shownZ
+      if (!spun) heldStill(shownMotion, px, py, pz, mainWell, -mainShare * shownX, -mainShare * shownY, -mainShare * shownZ)
+      else kerrSeen(shownMotion, px, py, pz, mass, way * ax, way * ay, way * az, spin, -mainShare * shownX, -mainShare * shownY, -mainShare * shownZ, shownFrame)
+      if (paired) {
+        const secondShare = 1 - mainShare
+        if (!secondSpun) heldStill(shownMotion, secondX, secondY, secondZ, secondWell, secondShare * shownX, secondShare * shownY, secondShare * shownZ)
+        else {
+          kerrSeen(shownMotion, secondX, secondY, secondZ, secondRadius, way * bodyLaw[1][3], way * bodyLaw[1][4], way * bodyLaw[1][5], secondSpin,
+            secondShare * shownX, secondShare * shownY, secondShare * shownZ, shownFrame)
+        }
       }
     }
     if (spun || secondSpun) orbiters.framedTill = dimmed + 1
