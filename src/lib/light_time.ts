@@ -220,8 +220,8 @@ export function lightTimeTable () {
 // angle to the ray, asin(beta / D), below a quarter turn for every ray through the camera, of
 //   (1 + (1 - u^2)(1 - u) b^2 / (1 + g cos s)) / ((1 - u) g beta),  g = sqrt(1 - b^2 u^2 (1 / D - u) / cos^2 s),
 // S = g cos s, smooth to its end even where the camera stands at the ray's nearest point, where S and cos s
-// vanish together; at Gauss-Legendre's four points. (u = sin(s) / b, as cameraLeg writes the sweep, has no
-// end for a ray of b past D, which a camera nearer than 5 r_s sees.) Its end is taken by angleOf
+// vanish together; at Gauss-Legendre's four points, as cameraLeg writes the sweep since F40's landing (u = sin(s)
+// / b has no end for a ray of b past D, which a camera nearer than 5 r_s sees.) Its end is taken by angleOf
 // (BEHIND_GLSL, which the text joins after), since a card's asin is 0.00007 off near 0, a share of the sum
 // as small as b. Then the image's time is the table's numbers between its points with the closed form, less
 // the leg

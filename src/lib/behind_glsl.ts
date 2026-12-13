@@ -7,18 +7,25 @@ import { SHADOW_RADII } from './units'
 // (BEHIND_GLSL below), and a neutron star's face's (NEUTRON_GLSL of composite_bodies.ts), one text
 export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact parameter b sweeps from a camera "camera" from the hole, on its
   // way out, to where it leaves for ever: the integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / camera,
-  // written with u = sin(t) / b as the integral of dt / sqrt(1 + b^2 u^3 / cos^2 t) from 0 to asin(b /
-  // camera), which is smooth to its end even where the camera stands at the ray's nearest point, and taken
-  // at Gauss-Legendre's four points: within 0.0019 radians of the sum from 12 r_s out, which holds the
-  // laws of scripts/laws/rays.mjs (six, 0.00017, cost the step as much).
+  // written with u = sin(t) / beta, beta = b sqrt(1 - 1 / camera) (legTime of light_time.ts), as the integral
+  // of dt / (g sqrt(1 - 1 / camera)), g = sqrt(1 - b^2 u^2 (1 / camera - u) / cos^2 t), from 0 to asin(beta /
+  // camera): every ray through the camera has beta / camera at most 1, its nearest point there, and g is 1 at
+  // the end, so the sum is smooth to its end even there. Taken at Gauss-Legendre's four points: within 6e-6
+  // radians of the sum taken finely for every ray a 1920-wide frame shows from a camera 2 r_s off, 1.1e-5 from
+  // 28.9 r_s within 0.95 of the largest b, 4e-4 at 0.999 of it from 12 r_s (six points cost the step as much).
+  // F44 found u = sin(t) / b, whose end asin(b / camera) has no ray of b past the camera's distance, which a
+  // camera nearer than 2.31 r_s shows in a 1920 x 1080 frame's corners: from 2 r_s a point there was drawn up to
+  // 134 px from where its rays show it, the sweep cut short by up to 0.9 radians (13.12.2026, F40's landing).
   // asin(b / camera) alone, the line's, put a point beside a camera 12 r_s off 13% from where its rays show it
   float cameraLeg (float b, float camera) {
-    float middle = 0.5 * asin(min(b / camera, 1.0));
+    float rise = sqrt(max(1.0 - 1.0 / camera, 0.000001));
+    float beta = b * rise;
+    float middle = 0.5 * asin(min(beta / camera, 1.0));
     vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
-    vec4 u = sin(t) / b;
+    vec4 u = sin(t) / beta;
     vec4 c = cos(t);
-    vec4 f = inversesqrt(1.0 + b * b * u * u * u / max(c * c, vec4(0.000001)));
-    return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451));
+    vec4 f = inversesqrt(max(1.0 - b * b * u * u * (1.0 / camera - u) / max(c * c, vec4(0.000001)), vec4(0.000001)));
+    return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451)) / rise;
   }`
 
 // In 3D what lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
@@ -177,19 +184,22 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
 
 ${CAMERA_LEG_GLSL}
 
-  // cameraLeg (x) with its slope by b, the camera held (y): the integrand's own slope, f^3 b^2 u^3 / (2 b
-  // cos^2 t), summed at the same four points, and the sum's end moving out with b, 1 / sqrt(camera^2 - b^2
-  // (1 - 1 / camera)); within 0.0001% of the slope of the sum taken finely, at every image of the laws
+  // cameraLeg (x) with its slope by b, the camera held (y): at t held, b u is held, so the integrand's own slope
+  // is f^3 b u^3 / (2 sqrt(1 - 1 / camera) cos^2 t), f = 1 / g, summed at the same four points, and the sum's
+  // end moves out with b, where the integrand is 1 / sqrt(1 - 1 / camera): 1 / sqrt(camera^2 - b^2 (1 - 1 /
+  // camera)); within 0.0001% of the slope of the sum taken finely, at every image of the laws
   vec2 cameraLegSlope (float b, float camera) {
-    float middle = 0.5 * asin(min(b / camera, 1.0));
+    float rise = sqrt(max(1.0 - 1.0 / camera, 0.000001));
+    float beta = b * rise;
+    float middle = 0.5 * asin(min(beta / camera, 1.0));
     vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
-    vec4 u = sin(t) / b;
+    vec4 u = sin(t) / beta;
     vec4 c = cos(t);
-    vec4 bent = b * b * u * u * u / max(c * c, vec4(0.000001));
-    vec4 f = inversesqrt(1.0 + bent);
+    vec4 cc = max(c * c, vec4(0.000001));
+    vec4 f = inversesqrt(max(1.0 - b * b * u * u * (1.0 / camera - u) / cc, vec4(0.000001)));
     vec4 weights = vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451);
-    float sine = min(b * sqrt(1.0 - 1.0 / camera) / camera, 0.999);
-    return vec2(middle * dot(f, weights), 0.5 * middle * dot(f * f * f * bent, weights) / b + inversesqrt(1.0 - sine * sine) / camera);
+    float sine = min(beta / camera, 0.999);
+    return vec2(middle * dot(f, weights) / rise, 0.5 * middle * dot(f * f * f * b * u * u * u / cc, weights) / rise + inversesqrt(1.0 - sine * sine) / camera);
   }
 
   // The impact parameter of the image of a point "far" from a hole whose ray sweeps "sweep" round it from a

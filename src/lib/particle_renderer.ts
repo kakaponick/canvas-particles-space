@@ -2277,6 +2277,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         sendSides(u, front, step, share)
         setUniform2f(gl, u.flowFrom, (flow.x - frame.vanishX) * ratio, (flow.y - frame.vanishY) * ratio)
         put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
+        const orbit = flow.orbit
+        put3(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2])
       }
       if (riding) {
         // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;

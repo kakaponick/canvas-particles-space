@@ -503,19 +503,22 @@ export function mirrorRows (m) {
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }))
   const roundShadow = table(1, 1, [1])
   // The sweep of a ray of the impact parameter b past a camera `camera` from the hole (cameraLeg of
-  // BEHIND_GLSL), summed finely: Gauss-Legendre's four points on each of sixteen stretches of its angle
+  // BEHIND_GLSL), summed finely: Gauss-Legendre's four points on each of sixteen stretches of its angle, u =
+  // sin(t) / (b sqrt(1 - 1 / camera)), which reaches every ray through the camera (F44's find, 13.12.2026)
   const LEG_POINTS = [[0.0694318442, 0.1739274226], [0.3300094782, 0.3260725774], [0.6699905218, 0.3260725774], [0.9305681558, 0.1739274226]]
   const legOf = (b, camera) => {
-    const end = Math.asin(Math.min(b / camera, 1))
+    const rise = Math.sqrt(1 - 1 / camera)
+    const beta = b * rise
+    const end = Math.asin(Math.min(beta / camera, 1))
     let sum = 0
     for (let i = 0; i < 16; i++) {
       for (const [at, weight] of LEG_POINTS) {
         const turn = (i + at) * end / 16
-        const u = Math.sin(turn) / b
-        sum += weight / Math.sqrt(1 + b * b * u * u * u / Math.cos(turn) ** 2)
+        const u = Math.sin(turn) / beta
+        sum += weight / Math.sqrt(1 - b * b * u * u * (1 / camera - u) / Math.cos(turn) ** 2)
       }
     }
-    return sum * end / 16
+    return sum * end / (16 * rise)
   }
   // The two images of a point as a camera near the hole sees them, by the ray itself, the twin of the row
   // imageShift: a hole straight ahead, `hw` r_s off, on a picture of the focal length `ez` px, and a point

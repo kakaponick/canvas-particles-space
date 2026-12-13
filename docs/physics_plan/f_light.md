@@ -107,43 +107,37 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
-### F40. Round a spinning hole the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray
+### F40. Round a spinning hole each image's light leaves along Kerr's ray
 
 Sources: F28 (13.12.2026: `kerrSeen` and `framed` in `step_light.ts`, the law "Round a spinning hole a particle's
 light is shifted by its motion as the observer who turns with space counts it" in `scripts/laws/rays.mjs`);
-F40's first part (13.12.2026: the orbiting stars, `kerrSeen` of `shift_light.ts` and its mirror row, each end's
-frame in `STRETCH_FRAME` of `orbiters.ts`, `seenFramed` in `line_shaders.ts`, the law "Round a spinning hole an
-orbiting star's light is shifted" in `scripts/laws/rays.mjs`); `flowLight` in `line_shaders.ts`; `imageShift` in
-`behind_glsl.ts`; `discShift` of `disc_glsl.ts`, `discSpin` and `lastOrbit`.
+F40's first part (13.12.2026: the orbiting stars, `kerrSeen` of `shift_light.ts`, `seenFramed` in
+`line_shaders.ts`, the law "Round a spinning hole an orbiting star's light is shifted"); F40's second part
+(13.12.2026: the flows drawn as strokes, `flowKerrLight` in `line_shaders.ts`, the law "Round a spinning hole a
+flow drawn as strokes is shifted as the traced disc's gas"); `imageShift` in `behind_glsl.ts`; the lens's
+`kerrAim` (`kerr_glsl.ts`).
 
 - **Size.** At the defaults 0: Spin 0. Edge on from 29 r_s, near the last stable orbit going with the spin
   (measured against Kerr's rays followed back to the orbit, `kerrReach` of `scripts/laws/direct.mjs`, 13.12.2026):
-  a flow drawn as strokes is lit off Kerr's by -15% of its brightness (g^4) at Spin 0.5 (2.85 r_s), +75% at 0.9
-  (1.97 r_s) and +591% at 0.998 (1.29 r_s); a field particle's shift, F28's law, handed a still hole's ray through
-  its place in place of Kerr's (what Ray Image hands each image round a spin) is off by 3.8%, 18% and 80% there,
-  in front of the shadow, and an orbiting star's by as much, since F40's first part gave it the same law.
-- **Now.** The field's particles and the orbiting stars take their motion as the observer who turns with space
-  counts it and that observer's own turn along the way their light leaves (F28; the stars on the main thread,
-  each end of a stretch carrying that observer's frame, since F40's first part), but the way each image's light
-  leaves is Ray Image's, a still hole's ray in the measure of the spinning hole's outline. A flow drawn as
-  strokes moves and climbs as round a still hole (`flowLight`), where the traced disc takes Kerr's circular orbit
-  and ray (`discShift`, `kerrAim`).
+  a field particle's shift, F28's law, handed a still hole's ray through its place in place of Kerr's (what Ray
+  Image hands each image round a spin) is off by 3.8%, 18% and 80% at Spin 0.5, 0.9 and 0.998, in front of the
+  shadow, and an orbiting star's and a flow's by as much, since F40's first and second parts gave them the same
+  law of the body's motion.
+- **Now.** The field's particles, the orbiting stars and the flows drawn as strokes take their motion as the
+  observer who turns with space counts it (the flows as the traced disc's gas, Kerr's circle and plunge), but the
+  way each image's light leaves is Ray Image's, a still hole's ray in the measure of the spinning hole's outline.
 - **Law.** g = 1 / (-p . u) for a photon of energy 1 far away: with the observer who turns with space, (alpha +
   omega sqrt(g_phi_phi) n_phi) / (gamma (1 - v . n)), v the body's speed that observer counts and n the way
   Kerr's ray to the camera leaves the body, as that observer sees it.
-- **Target.** A flow on Kerr's circle in its plane and its plunge from the last stable orbit, as the traced
-  disc's gas: `flowLight` reads `discShift` itself (a text of its own out of `DISC_GLSL`, the composite's bytes
-  kept), handed the photon's angular momentum about the flow's axis and its p_r from the way its light leaves as
-  that observer sees it, ell = sqrt(g_phi_phi) n_phi / (alpha + omega sqrt(g_phi_phi) n_phi) and p_r = sqrt(Sigma
-  / Delta) n_r / (alpha + omega sqrt(g_phi_phi) n_phi), at the equator's spin of the flow's tilt round the hole it
-  turns about (`discSpin` of `lastOrbit` at the cosine between the spin and the flow's own axis, signed by its
-  Swirl, a row of `FLOW_ROWS` each flow, as the traced disc's `u_discOrbit`; three flows of three tilts beside the
-  disc's outrun `lastOrbit`'s two kept answers, so each flow keeps its own), gated on that spin so Spin 0 keeps
-  its bytes. Then each image's way from Kerr's ray through the body (the lens's `kerrAim` read at the image's
-  place, or Kerr's own image solve), for the field's stroke, the stars' and the flows' lines.
-- **Done when.** A law: edge on from 29 r_s at spins 0.5 and 0.9, a flow drawn as strokes against `discShift`
-  and matter on Kerr's circles by both images against `kerrReach`, each g to 1%; the step's and the lines'
-  microseconds at Spin 0.9 before and after in `docs/step_cost.md`.
+- **Target.** Each image's way from Kerr's ray through the body (the lens's `kerrAim` read at the image's place,
+  or Kerr's own image solve), for the field's stroke, the stars' and the flows' lines: the photon's lambda and
+  eta of the image's pixel, its p_r and p_theta at the body's r and theta (their signs by which side of its
+  nearest point and of the equator the body stands on the way), turned into n as that observer sees it, gated on
+  the spin so Spin 0 keeps its bytes. A pixel whose Kerr ray never reaches the body's r, where Ray Image's place
+  is a still hole's, is read first: how far the still hole's image stands from Kerr's at the Size's places.
+- **Done when.** A law: edge on from 29 r_s at spins 0.5 and 0.9, matter on Kerr's circles by both images, the
+  way each program hands its shift (the step's stroke, `starLight`, `flowLight`) against `kerrReach`, each g to
+  1%; the step's and the lines' microseconds at Spin 0.9 before and after in `docs/step_cost.md`.
 
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 

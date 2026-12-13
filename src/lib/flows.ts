@@ -27,7 +27,7 @@ import { circularSpeed } from './orbit_age'
 import { bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
 import { createSceneColor, type SceneColor } from './scene_color'
-import { PHOTON_SPHERE } from './units'
+import { LAST_ORBIT, PHOTON_SPHERE } from './units'
 
 export const FLOW_SLOTS = ['A', 'B', 'C'] as const
 export type FlowSlot = typeof FLOW_SLOTS[number]
@@ -239,6 +239,11 @@ export interface FlowSettings {
   depth: number
   // The shadow's radius of the hole it turns about, CSS pixels, which its light's shift is taken round (0: none)
   hole: number
+  // Its gas round that hole as the traced disc's (flowLight): the spin a / M of the equator's disc whose last
+  // stable orbit is that of the flow's tilt round the hole's spin, signed by the way the flow turns (discSpin of
+  // disc_heat.ts; 0 round a hole that does not spin), that orbit in Schwarzschild radii, and the log2 of its
+  // hottest ring's flux (discHeatPeak)
+  orbit: Float32Array
   // The share of it the traced disc draws (0 = none): its light goes to the disc's map at full brightness and
   // that share of it is read along the paths of light, the rest is drawn as strokes as before
   traced: number
@@ -258,7 +263,7 @@ export function createFlowSettings (): FlowSettings {
     brightness: 0, count: 0, from: 1, to: 1, spread: 0, wound: 0, law: new Float32Array([2 / 3, 1.5, 0, 1]), phase: 0, lives: 0, piece: 0, size: 1,
     shape: new Float32Array([0, 1, 0, 1]), draw: new Float32Array([1, 1, 0.06, 0.06]), style: new Float32Array([0.4, 2, 0.5, 0.2]),
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
-    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0
+    color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0
   }
 }
 

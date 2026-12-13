@@ -54,6 +54,28 @@ export const DISC_HEAT_GLSL = `  // Disc Heat: how hot the gas of a thin disc is
     return max(0.25 * (log2(max(flux, 1e-30)) - peak), ${DISC_COLD.toFixed(1)});
   }`
 
+// The shift of light from a disc's gas (discShift of disc_trace.ts), one text for the traced disc here and for
+// the flows drawn as strokes (flowLight of line_shaders.ts), which hand it the photon the way their light leaves
+export const DISC_SHIFT_GLSL = `  // The shift of light from a disc's gas "r" M from the hole, for a photon of angular momentum "ell" about the
+  // orbit's axis and radial momentum "pr", round the equator's spin "a" along that axis whose last stable orbit
+  // is at x0^2 M: a circular orbit outside it, the plunge inside (discShift)
+  float discShift (float r, float ell, float pr, float a, float x0) {
+    float x = sqrt(r);
+    if (x >= x0) return x * sqrt(x * (x * x * x - 3.0 * x + 2.0 * a)) / (x * x * x + a - ell);
+    float scale = x0 * sqrt(x0 * (x0 * x0 * x0 - 3.0 * x0 + 2.0 * a));
+    float energy = (x0 * x0 * x0 - 2.0 * x0 + a) / scale;
+    float turn = (x0 * x0 * x0 * x0 - 2.0 * a * x0 + a * a) / scale;
+    float outer = 1.0 + sqrt(1.0 - a * a);
+    float delta = (r - outer) * (r - a * a / outer);
+    if (delta <= 0.0) return 0.0;
+    float time = ((r * r + a * a + 2.0 * a * a / r) * energy - 2.0 * a * turn / r) / delta;
+    float around = ((1.0 - 2.0 / r) * turn + 2.0 * a * energy / r) / delta;
+    // R(r) of the plunge as r (1 - E^2)(r_ms - r)^3, 1 - E^2 = 2 / (3 r_ms): its triple root at the last orbit
+    float edge = x0 * x0;
+    float fall = -sqrt(max(r * 2.0 / (3.0 * edge) * (edge - r) * (edge - r) * (edge - r), 0.0)) / (r * r);
+    return max(1.0 / (time - pr * fall - ell * around), 0.0);
+  }`
+
 export const DISC_GLSL = `
   const int DISC_MEANS = ${DISC_MEANS};
   const int DISC_CROSSINGS = ${DISC_CROSSINGS};
@@ -174,25 +196,7 @@ export const DISC_GLSL = `
     return radii;
   }
 
-  // The shift of light from a disc's gas "r" M from the hole, for a photon of angular momentum "ell" about the
-  // orbit's axis and radial momentum "pr", round the equator's spin "a" along that axis whose last stable orbit
-  // is at x0^2 M: a circular orbit outside it, the plunge inside (discShift)
-  float discShift (float r, float ell, float pr, float a, float x0) {
-    float x = sqrt(r);
-    if (x >= x0) return x * sqrt(x * (x * x * x - 3.0 * x + 2.0 * a)) / (x * x * x + a - ell);
-    float scale = x0 * sqrt(x0 * (x0 * x0 * x0 - 3.0 * x0 + 2.0 * a));
-    float energy = (x0 * x0 * x0 - 2.0 * x0 + a) / scale;
-    float turn = (x0 * x0 * x0 * x0 - 2.0 * a * x0 + a * a) / scale;
-    float outer = 1.0 + sqrt(1.0 - a * a);
-    float delta = (r - outer) * (r - a * a / outer);
-    if (delta <= 0.0) return 0.0;
-    float time = ((r * r + a * a + 2.0 * a * a / r) * energy - 2.0 * a * turn / r) / delta;
-    float around = ((1.0 - 2.0 / r) * turn + 2.0 * a * energy / r) / delta;
-    // R(r) of the plunge as r (1 - E^2)(r_ms - r)^3, 1 - E^2 = 2 / (3 r_ms): its triple root at the last orbit
-    float edge = x0 * x0;
-    float fall = -sqrt(max(r * 2.0 / (3.0 * edge) * (edge - r) * (edge - r) * (edge - r), 0.0)) / (r * r);
-    return max(1.0 / (time - pr * fall - ell * around), 0.0);
-  }
+${DISC_SHIFT_GLSL}
 
   const int DISC_KERR_STEPS = ${DISC_KERR_STEPS};
   const float DISC_KERR_STRIDE = ${DISC_KERR_STRIDE};

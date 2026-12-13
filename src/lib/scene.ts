@@ -594,6 +594,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const turned = new Float64Array(3)
   // The traced disc's axis in its spin's frame (discAxisOfSpin)
   const discAxis = new Float64Array(3)
+  // Each flow's axis in its spin's frame (discAxisOfSpin), and each flow's last stable orbit kept with the spin and
+  // the cosine of its tilt it was found for (lastOrbit), three numbers a flow
+  const flowAxis = new Float64Array(3)
+  const flowOrbits = new Float64Array(3 * FLOW_KEYS.length).fill(NaN)
   // The pair's clock that the echo's light keeps (pair_clock.ts), in the scene's frame
   const sceneClock = new Float64Array(PAIR_CLOCK.length)
   // A point of the scene as the camera sees it: CSS pixels and its distance in front of the camera
@@ -2538,6 +2542,33 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
       // reached as Around reaches it)
       flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
+      // Round a spinning hole its gas is the traced disc's (flowLight): on Kerr's circle in the equator whose last
+      // stable orbit is that of its tilt round the spin of the hole it turns about (the second's once Around is past
+      // halfway to it, as its radius mostly is), the axis it turns about anticlockwise against the way its plane
+      // faces for a positive Swirl, as the traced disc's (discTurn), its heat Page and Thorne's from that edge. Each
+      // flow keeps its own answer, so the three flows' tilts and the disc's do not outrun lastOrbit's two
+      const toSecond = around > 0.5
+      const orbitSpin = flow.hole > 0 ? toSecond ? companionSpin : spin : 0
+      const orbit = flow.orbit
+      if (orbitSpin > 0) {
+        const sense = flow.wound < 0 ? -1 : 1
+        for (let i = 0; i < 3; i++) flowAxis[i] = -sense * flow.turn[6 + i]
+        discAxisOfSpin(flowAxis, toSecond ? companionSpinTilt : spinTilt, toSecond ? companionSpinAxis : spinAxis, flowAxis)
+        const kept = 3 * slot
+        if (flowOrbits[kept] !== orbitSpin || flowOrbits[kept + 1] !== flowAxis[2]) {
+          flowOrbits[kept] = orbitSpin
+          flowOrbits[kept + 1] = flowAxis[2]
+          flowOrbits[kept + 2] = lastOrbit(orbitSpin, flowAxis[2])
+        }
+        const last = flowOrbits[kept + 2]
+        orbit[0] = discSpin(last)
+        orbit[1] = last
+        orbit[2] = discHeatPeak(last)
+      } else {
+        orbit[0] = 0
+        orbit[1] = LAST_ORBIT
+        orbit[2] = 0
+      }
       // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
       // hole in the equator, CSS pixels at the hole's distance
       if (settings.ride > 0) {

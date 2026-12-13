@@ -227,6 +227,31 @@ export default function rays ({ law }, m) {
     }
   })
 
+  // F44's find (13.12.2026): from a camera nearer than 2.31 r_s a 1920 x 1080 frame's corners, 48.9 degrees off a
+  // hole in its middle, show rays whose b passes the camera's distance, whose sweep past the camera u = sin(t) / b
+  // cut short; from 2 r_s a point there was drawn up to 134 px off (cameraLeg, behind_glsl.ts). Points between the
+  // camera and the horizon, where those rays fall, seen 40 to 49 degrees off the hole by the rays followed directly
+  law('From a camera as near as the lens lets it, 2 and 2.2 r_s off, Ray Image draws a point seen toward a frame\'s corner, its ray\'s b past the camera\'s distance, where the rays followed directly show it, to 0.05% of the image\'s distance from the hole\'s centre, as a card rounds it', t => {
+    let past = 0
+    for (const D of [2, 2.2]) {
+      for (const r of [1.2, 1.5, 1.8]) {
+        for (let degrees = 20; degrees <= 120; degrees += 5) {
+          const psi = degrees * DEGREE
+          const x = r * Math.sin(psi)
+          const z = D - r * Math.cos(psi)
+          const seen = seenThrough(D, r, psi)
+          if (z <= 0 || seen < 40 * DEGREE || seen > 49 * DEGREE) continue
+          const b = Math.sin(seen) * D / Math.sqrt(1 - 1 / D)
+          if (b > D) past++
+          const [one] = shaderImages('card', D, x, z)
+          const [direct] = directImages(D, x, z)
+          t.within(`a point ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s, seen ${(seen / DEGREE).toFixed(1)} degrees off the hole, b ${b.toFixed(3)}: the primary image's distance from the centre, px`, one, direct, 5e-4)
+        }
+      }
+    }
+    t.above('points whose ray\'s b passes the camera\'s distance', past, 3)
+  })
+
   law('Each image of a point of the field carries the light its area holds, the rays\' stretch about the point itself as they are followed directly, to 1% of the point\'s own', t => {
     for (const { D, r, degrees, x, z, direct } of imaged()) {
       const [, , one, two] = shaderImages('card', D, x, z)
@@ -464,6 +489,105 @@ export default function rays ({ law }, m) {
     t.above('rays reached the stars', reached, 0)
   })
 
+  // F40: round a spinning hole a flow drawn as strokes is the traced disc's gas (flowKerrLight of line_shaders.ts):
+  // on Kerr's circle in the equator of the spin of its tilt, plunging inside that equator's last stable orbit,
+  // discShift handed the photon the way its light leaves as the observer who turns with space sees it. A flow in
+  // the hole's equator going with the spin and against it, handed the spin along its own turn and the edge advance
+  // works out (discSpin of lastOrbit), is read by its program's own text at a place on its x axis, its orbit running
+  // the way a positive Swirl turns (-y), handed the way Kerr's ray to a camera 29 r_s off, edge on, leaves it, as
+  // F28's law hands the step. Its g is held to 1 / (-p . u) of a body on Kerr's circle there, or plunging from the
+  // last stable orbit with that orbit's energy and angular momentum, its R(r) followed exactly
+  const flowRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowLight').text, CARD)
+  law('Round a spinning hole a flow drawn as strokes is shifted as the traced disc\'s gas: on Kerr\'s circles in the equator going with the spin and against it and plunging inside the last stable orbit, at spins 0.5 and 0.9, seen edge on from 29 r_s by both images, as the null geodesics followed directly shift them, each g to 1% and its light g^4, as a card rounds it; and at a spin of a millionth as Schwarzschild\'s text shifts it, a particle tipped off its plane too, to 1e-3 of g', t => {
+    const { lastOrbit } = m.kerr_orbit
+    const { discHeatPeak, discSpin } = m.disc_heat
+    const camera = 1 / (2 * 29)
+    const unit = 100
+    let reached = 0
+    for (const spin of [0.5, 0.9]) {
+      const a = spin
+      const horizon = 1 + Math.sqrt(1 - a * a)
+      for (const sense of [1, -1]) {
+        const going = sense > 0 ? 'with' : 'against'
+        const last = lastOrbit(spin, sense)
+        const along = discSpin(last)
+        t.within(`spin ${spin}, a flow going ${going} it: the spin along its turn advance hands it, over the hole's`, along * sense, a, 1e-6)
+        // In M: the last stable orbit, the energy and angular momentum (along the spin) it keeps
+        const edge = 2 * last
+        const edgeRoot = Math.sqrt(edge)
+        const edgeBelow = edge ** 0.75 * Math.sqrt(edge * edgeRoot - 3 * edgeRoot + 2 * sense * a)
+        const bodies = []
+        for (const r of [1.1 * edge, 1.5 * edge, 3 * edge]) {
+          const root = Math.sqrt(r)
+          const below = r ** 0.75 * Math.sqrt(r * root - 3 * root + 2 * sense * a)
+          bodies.push({ what: `the circle ${(r / 2).toFixed(2)} r_s out`, r, E: (r * root - 2 * root + sense * a) / below, L: sense * (r * r - 2 * sense * a * root + a * a) / below, inward: false })
+        }
+        for (const share of [0.85, 0.4]) {
+          const r = horizon + (edge - horizon) * share
+          bodies.push({
+            what: `the plunge ${(r / 2).toFixed(3)} r_s out`, r, E: (edge * edgeRoot - 2 * edgeRoot + sense * a) / edgeBelow,
+            L: sense * (edge * edge - 2 * sense * a * edgeRoot + a * a) / edgeBelow, inward: true
+          })
+        }
+        for (const { what, r, E, L, inward } of bodies) {
+          const delta = r * r - 2 * r + a * a
+          const big = (r * r + a * a) ** 2 - a * a * delta
+          const P = E * (r * r + a * a) - a * L
+          const ut = ((r * r + a * a) * P / delta - a * (a * E - L)) / (r * r)
+          const uphi = ((L - a * E) + a * P / delta) / (r * r)
+          const ur = (inward ? -1 : 1) * Math.sqrt(Math.max(P * P - delta * (r * r + (L - a * E) ** 2), 0)) / (r * r)
+          const alpha = Math.sqrt(r * r * delta / big)
+          const omega = 2 * a * r / big
+          const across = Math.sqrt(big) / r
+          let seen = 0
+          for (const chi of [0, Math.PI]) {
+            for (const shadows of [1.1, 1.5, 2.5, 4]) {
+              for (const crossing of [0, 1]) {
+                const psi = Math.asin(Math.min(shadows * 3 * Math.sqrt(3) * camera, 1))
+                const ray = kerrReach(psi, chi, spin, Math.PI / 2, camera, 1 / r, crossing)
+                if (!ray) continue
+                seen++
+                const direct = 1 / (ut - ray.pr * ur - ray.lambda * uphi)
+                const energy = (1 - omega * ray.lambda) / alpha
+                // The way it leaves as that observer sees it: out along x, round the flow's turn along -y
+                const nr = ray.pr * Math.sqrt(delta) / r / energy
+                const turn = sense * ray.lambda / across / energy
+                const nz = -Math.sqrt(Math.max(1 - nr * nr - turn * turn, 0))
+                const [kept, shifted] = flowRun({ x: r / 2 * unit, nx: nr, ny: -turn, nz },
+                  'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, 0.0), vec3(0.0, -1.0, 0.0), vec4(nx, ny, nz, 1.0), shifted);', ['kept', 'shifted'], {
+                    u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1, 1], u_flowFrom: [0, 0], u_path: [1, 1, 0, 1],
+                    u_shift: [unit, 1, 0, 0], u_heat: [0, 0, 0, 4], u_orbit: [along, last, discHeatPeak(last)]
+                  })
+                const where = `spin ${spin}, going ${going} it: ${what}, by the ray of the pixel ${shadows} shadows out on the ${chi ? 'left' : 'right'}${crossing ? ' past its nearest point' : ''}`
+                t.within(`${where}: g`, 2 ** shifted, direct, 0.01)
+                t.within('its light over g^4', kept / (2 ** shifted) ** 4, 1, 1e-4)
+              }
+            }
+          }
+          t.above(`spin ${spin}: rays reached ${what} going ${going} it`, seen, 0)
+          reached += seen
+        }
+      }
+    }
+    t.above('rays reached the flows', reached, 0)
+    // A spin of a millionth takes the Kerr text, none Schwarzschild's: the two agree, a particle off the flow's
+    // plane on its tipped orbit too (its height's swing along "along"), on its circle and its plunge, seen from a
+    // camera 1 000 device pixels off with the hole 300 below the vanishing point, its light along the straight line.
+    // Within 1e-3 of g, under a level of an 8-bit channel in its light (g^4): on the plunge Schwarzschild's text adds
+    // the fall to the drawn swing's part along the radius in one vector and discShift takes them apart, a second
+    // order of the swing times the fall (5.7e-4 at 1.6 r_s and a swing of 0.06, 3e-5 on the circle at 3 r_s)
+    const camera0 = { u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1, 1], u_flowFrom: [0, 300], u_path: [1, 1, 0, 1], u_shift: [unit, 1, 0, 0], u_heat: [0, 0, 0, 4] }
+    for (const rs of [1.6, 2.5, 6, 20]) {
+      for (const [lift, swing] of [[0, 0], [0.3, 0.06], [-0.2, -0.04]]) {
+        const inputs = { x: rs * unit * Math.cos(lift * 0.1), z: rs * unit * Math.sin(lift * 0.1), swing }
+        const run = 'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, z), vec3(0.0, -1.0, swing), vec4(0.0), shifted);'
+        const [, still] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [0, 3, 0] })
+        const [, spun] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [1e-6, 3, discHeatPeak(3)] })
+        t.within(`at ${rs} r_s, ${lift ? `tipped, its swing ${swing}` : 'in its plane'}: g at a spin of a millionth over g at none`, 2 ** spun / 2 ** still, 1, 1e-3)
+      }
+    }
+  })
+
   // F29: the camera stands at rest D r_s from the hole, where its clock runs sqrt(1 - r_s / D) as fast as a far
   // one's, so a photon of energy E far away reaches it E / sqrt(1 - r_s / D). Each program that shifts light is
   // read with the number advance hands it for the camera's own climb: the step's (seenClimbing, after the
@@ -506,26 +630,35 @@ export default function rays ({ law }, m) {
     }
   })
 
-  law('The sweep of a ray past the camera moves with its impact parameter as the sweep summed finely does: its slope at Gauss-Legendre\'s four points, as a card rounds it, to 0.002% of it, from cameras 12, 29 and 770 r_s off', t => {
-    // The integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / D (cameraLeg), at 4 000 middles of u =
-    // sin(t) / b, and its slope a ten-thousandth of b either side
+  law('The sweep of a ray past the camera moves with its impact parameter as the sweep summed finely does: its slope at Gauss-Legendre\'s four points, as a card rounds it, to 0.002% of it from cameras 12, 29 and 770 r_s off and 0.01% from 2 and 2.2 to a 1920 x 1080 frame\'s corners, rays whose b passes the camera\'s distance among them, and the sweep to 1e-4 radians', t => {
+    // The integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / D (cameraLeg), at 20 000 middles of w, u = (1 -
+    // w^2) / D, a form of neither the card's nor its sum's, smooth to its end where the camera stands at the ray's
+    // nearest point; and its slope a ten-thousandth of b either side
     const leg = (b, D) => {
-      const end = Math.asin(b / D)
       let sum = 0
-      for (let i = 0; i < 4000; i++) {
-        const turn = (i + 0.5) * end / 4000
-        const u = Math.sin(turn) / b
-        sum += 1 / Math.sqrt(1 + b * b * u * u * u / Math.cos(turn) ** 2)
+      for (let i = 0; i < 20000; i++) {
+        const w = (i + 0.5) / 20000
+        const u = (1 - w * w) / D
+        sum += 2 * w / D / Math.sqrt(1 / (b * b) - u * u + u * u * u)
       }
-      return sum * end / 4000
+      return sum / 20000
     }
     const run = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL, 'cameraLegSlope').text, CARD)
-    // Rays from beside the hole's centre to 0.9 of the camera's distance, 64 degrees from the hole's way
-    for (const D of [12, 29, 770]) {
-      for (const share of [0.01, 0.1, 0.4, 0.8, 0.9]) {
-        const b = share * D
+    // Rays from beside the hole's centre to 0.9 of the camera's distance, 64 degrees from the hole's way; and
+    // from cameras 2 and 2.2 r_s off (CLOSEST_CAMERA and F44's find, 13.12.2026), to the corners of a 1920 x 1080
+    // frame round a hole in its middle, 48.9 degrees at the focal length of 960 px, 0.754 of the most b a ray
+    // through the camera has, D / sqrt(1 - 1 / D): past the camera's distance from 0.71 of it at 2 r_s (u = sin(t)
+    // / b, which ended at asin(b / D), had none of them). There the four points read the slope 1.5e-5 of it off in
+    // doubles and 2.7e-5 as a card rounds it, at 2 r_s and 0.75: held to 1e-4, a hundredth of the 1% the image's
+    // light, which the slope stretches, is held to ("Each image of a point of the field carries the light")
+    const rays = []
+    for (const D of [12, 29, 770]) for (const share of [0.01, 0.1, 0.4, 0.8, 0.9]) rays.push([D, share * D, 2e-5])
+    for (const D of [2, 2.2]) for (const share of [0.1, 0.4, 0.75]) rays.push([D, share * D / Math.sqrt(1 - 1 / D), 1e-4])
+    t.above('rays past the camera\'s distance', rays.filter(([D, b]) => b > D).length, 1)
+    {
+      for (const [D, b, bar] of rays) {
         const [swept, slope] = run({ b, D }, 'vec2 leg = cameraLegSlope(b, D);', ['leg.x', 'leg.y'])
-        t.within(`a ray of b ${b} r_s from a camera ${D} r_s off: the slope of its sweep past the camera, radians a r_s`, slope, (leg(b * 1.0001, D) - leg(b * 0.9999, D)) / (0.0002 * b), 2e-5)
+        t.within(`a ray of b ${b} r_s from a camera ${D} r_s off: the slope of its sweep past the camera, radians a r_s`, slope, (leg(b * 1.0001, D) - leg(b * 0.9999, D)) / (0.0002 * b), bar)
         t.near('and the sweep itself, radians, which the image\'s solve takes', swept, leg(b, D), 1e-4)
       }
     }
@@ -544,16 +677,18 @@ export default function rays ({ law }, m) {
     // rayImpact(r, sweep + leg(b)): the image's place on the picture, focal tan of the camera's angle to it
     const GAUSS = [[0.0694318442, 0.1739274226], [0.3300094782, 0.3260725774], [0.6699905218, 0.3260725774], [0.9305681558, 0.1739274226]]
     const legOf = b => {
-      const end = Math.asin(Math.min(b / D, 1))
+      // u = sin(t) / (b sqrt(1 - 1 / D)), which reaches every ray through the camera (cameraLeg)
+      const rise = Math.sqrt(1 - 1 / D)
+      const end = Math.asin(Math.min(b * rise / D, 1))
       let sum = 0
       for (let i = 0; i < 64; i++) {
         for (const [at, weight] of GAUSS) {
           const turn = (i + at) * end / 64
-          const u = Math.sin(turn) / b
-          sum += weight / Math.sqrt(1 + b * b * u * u * u / Math.cos(turn) ** 2)
+          const u = Math.sin(turn) / (b * rise)
+          sum += weight / Math.sqrt(1 - b * b * u * u * (1 / D - u) / Math.cos(turn) ** 2)
         }
       }
-      return sum * end / 64
+      return sum * end / (64 * rise)
     }
     const scale = Math.sqrt(1 - 1 / D) / D
     const placeOf = (r, sweep) => {
@@ -1638,5 +1773,29 @@ export default function rays ({ law }, m) {
       t.near('on the sheet', frame.step.sheetHeatPeak, discHeatPeak(frame.step.sheetLastOrbit), 1e-12)
     }
     t.near('the inner edge at Spin 0.9 going with it, r_s', lastOrbit(0.9, 1), 1.16, 0.005)
+  })
+
+  // F40: a flow drawn as strokes takes the inner edge the traced disc would of its tilt round the hole it turns
+  // about, kept a flow (flowLight)
+  law('advance hands each flow drawn as strokes its gas\'s inner edge, the last stable orbit of its tilt round the spin as the traced disc\'s, its hottest flux and the equator\'s spin with that edge, Schwarzschild\'s with no spin, and a flow tilted out of the equator one between the edges going with the spin and against it', t => {
+    const { lastOrbit } = m.kerr_orbit
+    const { discHeatPeak, discSpin } = m.disc_heat
+    const FLOW = { fieldEnabled: false, cameraYaw: 0, cameraPitch: -80, flowA: 1, flowACount: 3000, flowAFrom: 4.5, flowATo: 1.2, flowASpread: 2, flowASwirl: 0.6, flowAThick: 0, flowTrace: 0 }
+    const none = frameOf(m, FLOW).flows[0].orbit
+    t.is('with no spin, the spin along its turn', none[0], 0)
+    t.is('and its edge, r_s', none[1], 3)
+    for (const [name, sets, sense] of [['going with it', {}, 1], ['going against it', { flowASwirl: -0.6 }, -1]]) {
+      const spun = { ...FLOW, blackHoleSpin: 0.9, spinTilt: 180, ...sets }
+      const orbit = frameOf(m, spun).flows[0].orbit
+      const disc = frameOf(m, { ...spun, flowTrace: 1 }).composite
+      t.near(`Spin 0.9, a flow in its equator ${name}: its edge over the traced disc's, r_s`, orbit[1], disc.discLast, 1e-6)
+      t.near('and over the last stable orbit there', orbit[1], lastOrbit(0.9, sense), 1e-6)
+      t.near('the equator\'s spin with that edge', orbit[0], discSpin(orbit[1]), 1e-6)
+      t.near('its hottest flux\'s log2', orbit[2], discHeatPeak(orbit[1]), 1e-5)
+    }
+    const tilted = frameOf(m, { ...FLOW, blackHoleSpin: 0.9, spinTilt: 180, flowATilt: 50 }).flows[0].orbit
+    t.above('a flow tilted 50 degrees: its edge past the one going with the spin, r_s', tilted[1], lastOrbit(0.9, 1) + 0.01)
+    t.above('and short of the one going against it', lastOrbit(0.9, -1) - 0.01, tilted[1])
+    t.near('the equator\'s spin with that edge', tilted[0], discSpin(tilted[1]), 1e-6)
   })
 }

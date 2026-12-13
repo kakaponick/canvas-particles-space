@@ -10,7 +10,7 @@ import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { SHIFT_GLSL } from './shift_light'
 import { MOTION_LIGHT_GLSL } from './step_light'
-import { DISC_HEAT_GLSL } from './disc_glsl'
+import { DISC_HEAT_GLSL, DISC_SHIFT_GLSL } from './disc_glsl'
 import { discHeatPeak } from './disc_heat'
 import { LAST_ORBIT, LEAST_CLIMB, SHADOW_RADII } from './units'
 
@@ -109,6 +109,11 @@ export const FLOW_ROWS = {
   shift: ['unit', 'doppler', 'tint', 'climb'],
   // Disc Heat, Disc Temperature, what a heat's colour is multiplied by (heatScale of shift_light.ts), Beaming
   heat: ['share', 'kelvin', 'scale', 'beam'],
+  // Round a spinning hole its gas as the traced disc's (flowLight): the spin a / M of the equator's disc whose
+  // last stable orbit is that of the flow's tilt round the hole it turns about, signed by the way the flow turns
+  // (discSpin of disc_heat.ts; 0 round a hole that does not spin, which keeps Schwarzschild's text), that orbit
+  // in Schwarzschild radii, and the log2 of its hottest ring's flux (discHeatPeak), as the traced disc's u_discOrbit
+  orbit: ['spin', 'last', 'peak'],
   // The colour its light turns toward as it comes bluer (the photon ring's Approaching Side)
   toward: ['colour.r', 'colour.g', 'colour.b'],
   // The colour it turns toward as it comes redder (Receding Side)
@@ -742,6 +747,7 @@ ${declareRows(FLOW_ROWS)}
 ${RIDE_GLSL}${SIDE_GLSL}${LINE_LIGHT_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
+${DISC_SHIFT_GLSL}
   varying vec2 v_ends;
   varying float v_across;
   varying float v_halfWidth;
@@ -794,27 +800,84 @@ ${DISC_HEAT_GLSL}
     return vec3(radius * cos(angle), -radius * sin(angle), height * sin(angle + lift.y));
   }
 
+  // The doublings of its frequency light leaving a flow's gas "m" M from a spinning hole along "n" (a unit way,
+  // in the camera's frame) comes in shifted by (flowKerrLight): "outward" its radius, "round" the way round the
+  // flow's axis and "moving" the way its tipped orbit runs there, in the same frame, and "metric" alpha, omega
+  // sqrt(g_phi_phi), sqrt(g_phi_phi) and sqrt(Sigma / Delta) there. The orbit tipped by the particle's height runs
+  // at the circle's speed the way its drawn path does, as Schwarzschild's text has it (normalize of "along"):
+  // discShift is handed the photon as the frame turned with it sees it, n_phi' = n . moving, and gives
+  // (alpha + omega sqrt(g_phi_phi) n_phi') / (gamma (1 - v . n)); the observer's own turn is along the true
+  // n_phi, so g is that times (alpha + omega sqrt(g_phi_phi) n_phi) / (alpha + omega sqrt(g_phi_phi) n_phi'), the
+  // same where the particle lies in the plane. Light that turns so far against space that it has no energy far
+  // away never reaches the eye; a way handed in that has it so is held where that energy is a millionth
+  float flowKerr (float m, vec3 outward, vec3 round, vec3 moving, vec3 n, vec4 metric) {
+    float turned = max(metric.x + metric.y * dot(n, moving), 0.000001);
+    float drag = max(metric.x + metric.y * dot(n, round), 0.000001);
+    float g = discShift(m, metric.z * dot(n, moving) / turned, metric.w * dot(n, outward) / turned, u_orbit_spin, sqrt(2.0 * u_orbit_last));
+    return log2(max(g * drag / turned, 1e-12));
+  }
+
+  // flowLight round a spinning hole (F40 of docs/physics_plan.md): the flow's gas is the traced disc's, on Kerr's
+  // circle in the equator of the spin u_orbit_spin about the flow's own axis and plunging inside its last stable
+  // orbit, u_orbit_last (discShift, as composite_bodies.ts hands it the disc's), its light shifted by 1 / (-p . u)
+  // for the photon of energy 1 far away that leaves along the way of this image's light as the observer who turns
+  // with space sees it, n: its angular momentum about the flow's axis sqrt(g_phi_phi) n_phi / (alpha + omega
+  // sqrt(g_phi_phi) n_phi) and its p_r sqrt(Sigma / Delta) n_r over the same, in that equator (Sigma = r^2, the
+  // place's distance its r: a particle off the flow's plane by its height is on an orbit tipped by as much,
+  // flowKerr). Along the straight
+  // line and the image's ray, by the share ray.w of the way, as seenMotion takes them; the way each image's light
+  // leaves is still a still hole's ray (F40). Its tilt out of the spin's equator is the traced disc's agreed
+  // simplification (disc_heat.ts, 11.12.2026: the equator's spin with the inner edge of its tilt); at Spin 0 it
+  // is flowLight's own law. Inside the horizon, nothing reaches the eye
+  float flowKerrLight (vec3 place, vec3 along, float dist, float r, vec4 ray, inout float shifted) {
+    float a = u_orbit_spin;
+    float m = 2.0 * r;
+    float delta = m * m - 2.0 * m + a * a;
+    float shift = -40.0;
+    if (delta > 0.0) {
+      float spread = m * m + a * a;
+      float rootBig = sqrt(spread * spread - a * a * delta);
+      vec4 metric = vec4(m * sqrt(delta) / rootBig, 2.0 * a / rootBig, rootBig / m, m * inversesqrt(delta));
+      vec3 turned = u_turnX_to * place.x + u_turnY_to * place.y + u_turnZ_to * place.z;
+      vec3 point = vec3(u_flowFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
+      // Round the flow's own axis the way Swirl turns it (placeAt); on the axis no way round
+      vec2 own = (u_path_wound < 0.0 ? -1.0 : 1.0) * vec2(place.y, -place.x);
+      vec3 round = u_turnX_to * own.x + u_turnY_to * own.y;
+      float roundLength = length(round);
+      round = roundLength > 0.0 ? round / roundLength : vec3(0.0);
+      vec3 outward = turned / dist;
+      // The way its drawn orbit runs, tipped by its height's swing (placeAt's "along")
+      vec3 moving = u_turnX_to * along.x + u_turnY_to * along.y + u_turnZ_to * along.z;
+      float movingLength = length(moving);
+      moving = movingLength > 0.0 ? moving / movingLength : round;
+      shift = flowKerr(m, outward, round, moving, -normalize(point), metric);
+      if (ray.w > 0.0) shift += ray.w * (flowKerr(m, outward, round, moving, ray.xyz, metric) - shift);
+    }
+    float doppler = u_shift_doppler * shift;
+    shifted += doppler;
+    return shiftLight(doppler, u_heat_beam);
+  }
+
   // The share of its light, in light, a flow's matter at "place" (device pixels from its hole, in the flow's
   // own axes; its orbit running "along") sends as it reaches the eye, the doublings of its frequency added
-  // to "shifted": shifted as the traced disc's gas is (discShift, composite_bodies.ts), by the step's own laws
-  // of a body's shift. It moves on the circular orbit there, inside the last stable one on the plunge from it
+  // to "shifted": shifted as the traced disc's gas is (discShift, composite_bodies.ts), at Disc Doppler, which
+  // multiplies the whole of the traced disc's shift. Round a hole that does not spin by the step's own laws of a
+  // body's shift: it moves on the circular orbit there, inside the last stable one on the plunge from it
   // (discShift's, Schwarzschild's: L = 2 sqrt(3) M, (dr / dtau)^2 = 2 r (r_ms - r)^3 / (3 r_ms r^4), r in M),
   // its speed as the observer at rest beside it counts it (heldStill), Doppler shifted along the way its light
-  // leaves for this image ("ray", seenMotion), and climbs out of the hole's well (climbedAt), each at Disc
-  // Doppler, which multiplies the whole of the traced disc's shift.
+  // leaves for this image ("ray", seenMotion), and climbs out of the hole's well (climbedAt). Round one that
+  // spins (u_orbit_spin, F40 of docs/physics_plan.md) it is the traced disc's gas itself (flowKerrLight).
   // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
-  // decision is taken as recommended), 12.12.2026, F20 of docs/physics_plan.md. What it leaves out: round a hole
-  // that spins, Kerr's circular orbit and plunge, the turn of space and its lapse (kerrLapse), which the traced
-  // disc takes (discShift at the equator's spin), and Expansion's well round a still hole. Where it stops
-  // holding: at Spin above 0, most near the inner edge (round 0.9 a prograde disc's last stable orbit stands at
-  // 1.16 r_s where this takes 3), and within some 10 r_s at Spin 0.5; at Spin 0 it is the traced disc's law.
-  // What nature's law would cost: some forty operations a corner and the flow's plane against the spin's
-  // equator, no pass; it waits for F40 of docs/physics_plan.md, which F28 brought to the field's particles
-  // and F40's first part to the orbiting stars
+  // decision is taken as recommended), 12.12.2026, F20 of docs/physics_plan.md. What it leaves out:
+  // Expansion's well round a still hole (wellOf), which the field's particles climb. Where it stops holding:
+  // under Expansion, the more as the growth's own horizon nears the flow; with no growth it is the traced
+  // disc's law. What nature's law would cost: Kottler's well and its circular orbits, a few operations a
+  // corner and the growth handed the program, no pass
   float flowLight (vec3 place, vec3 along, vec4 ray, inout float shifted) {
     float dist = length(place);
     float r = dist / u_shift_unit;
     if (r <= 0.0) return 1.0;
+    if (u_orbit_spin != 0.0) return flowKerrLight(place, along, dist, r, ray, shifted);
     float well = max(1.0 - 1.0 / r, 0.0);
     // In M: the radius, the last stable orbit; its speed circling the hole and its fall
     float m = 2.0 * r;
@@ -1131,7 +1194,10 @@ ${DISC_HEAT_GLSL}
       // At Disc Doppler 0 nothing is shifted, as the traced disc's light is not (discSeen)
       float kept = u_shift_doppler > 0.0 ? flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted) : 1.0;
       if (u_heat_share > 0.0) {
-        float heat = u_heat_share * discHeat(length(place) / u_shift_unit, SHADOW_RADII, ${LAST_ORBIT.toFixed(1)}, ${discHeatPeak(LAST_ORBIT)});
+        // Its inner edge is the last stable orbit of its tilt round a spin (u_orbit), as the traced disc's is
+        float heat = u_heat_share * (u_orbit_spin != 0.0
+          ? discHeat(length(place) / u_shift_unit, SHADOW_RADII, u_orbit_last, u_orbit_peak)
+          : discHeat(length(place) / u_shift_unit, SHADOW_RADII, ${LAST_ORBIT.toFixed(1)}, ${discHeatPeak(LAST_ORBIT)}));
         vec3 hot = heatColor(u_heat_kelvin * exp2(heat + shifted)) * (u_heat_scale * exp2(4.0 * heat) * kept * dot(pow(colour, vec3(SCREEN_GAMMA)), LUMA));
         colour = pow(hot, vec3(1.0 / SCREEN_GAMMA));
       } else {
