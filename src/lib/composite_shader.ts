@@ -19,6 +19,7 @@ import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_L
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
+import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
@@ -373,6 +374,8 @@ ${KNEE_GLSL}
 
 ${LENS_GLSL}
 
+${CAMERA_WAVE_GLSL}
+
 #ifdef BLAST_ECHO
   // Round a spinning hole the echo's ray is Kerr's (blast_echo.ts), after the lens's kerrAim it starts from
 ${ECHO_KERR_GLSL}
@@ -391,6 +394,12 @@ ${HORIZON_GLSL}
 #endif
     vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
     vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
+    // A camera that stands in a ringing hole's field sees each direction where one with no ring would see the
+    // light it gets there (camera_wave.ts, F46): the whole picture is read from there
+    if (u_cameraWave[${CAMERA_WAVE_VECTORS - 1}].w > 0.0) {
+      vec3 seen = cameraWaveSeen(normalize(cameraRay(frag)), u_holeAhead);
+      frag = (u_skyLens_centre + u_skyLens_focal * seen.xy / max(seen.z, 0.000001)) * u_pixelRatio;
+    }
     // Pixels of the scene under one pixel of the screen: edges and hairlines are measured in it, so the
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;

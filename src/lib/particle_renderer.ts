@@ -356,6 +356,9 @@ export interface CompositeSettings {
   // part of holeOval (the mean, h_2, h_4), which the composite bends far light by (ringBend in ring_modes.ts);
   // zeros while it does not ring
   ringBend: Float32Array
+  // The camera in a struck hole's field (cameraWave in camera_wave.ts): each tone at the camera, J and the
+  // camera's distance in M; its last float 1 while the camera stands in the field
+  cameraWave: Float32Array
   // The gravitational waves, which the sheet draws (waveSheet in space_grid.ts) and the composite does not: a
   // wave moves no picture across its path (docs/scene.md, "Every gravitational wave"). The terms of a struck
   // hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each, along the sheet's two directions (ringForms)
@@ -1135,7 +1138,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...getUniforms(gl, program, COMPOSITE_UNIFORMS),
     ...rowUniforms(gl, program, COMPOSITE_ROWS),
     // The unit the coarse grid is read from, which its own pass points elsewhere (drawEchoGrid)
-    echoGridTable: getUniform(gl, program, 'u_echoGridTable')
+    echoGridTable: getUniform(gl, program, 'u_echoGridTable'),
+    // The camera's wave, an array of vec4 sent whole while the camera stands in the field and once as it leaves
+    cameraWave: getUniform(gl, program, 'u_cameraWave')
   })
   const compositeUniforms = compositeUniformsOf(compositeProgram)
   const gridUniforms = {
@@ -2701,6 +2706,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (bends) {
       put4(gl, u.ringBendRest, 'xy', bent[3], 'xz', bent[4], 'yz', bent[5], 'mean', bent[6])
       put4(gl, u.ringOval, 'two.x', bent[7], 'two.y', bent[8], 'four.x', bent[9], 'four.y', bent[10])
+    }
+    const wave = settings.cameraWave
+    const inWave = wave[wave.length - 1] > 0
+    if (inWave || u.cameraWave.x !== 0) {
+      gl.uniform4fv(u.cameraWave.location, wave)
+      u.cameraWave.x = inWave ? 1 : 0
     }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
     setUniform1f(gl, u.absorption, settings.absorption)

@@ -90,7 +90,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | F43 | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left | | `step_stroke.ts`, `ray_image.ts`, `behind_glsl.ts`, `particle_renderer.ts` (F44's table's unit) |
 | F45 | Round a spinning hole each image's light takes its time along Kerr's ray | F40, F43 | `light_time.ts`, `kerr_trace.ts` |
-| F46 | A camera in a ringing hole's field sees by the field's turn of its light and its frame | | `composite_shader.ts`, `scene.ts`, a module of its own |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

@@ -6,6 +6,7 @@ import { frameOf } from './stand_in.mjs'
 import { COS, swsh, zerilliRatio } from '../ringdown/strain.mjs'
 import { C2, SHADOW, contract, farAgainstRay, harmonicTensor, toneQuadrupole } from '../ringdown/bend.mjs'
 import { leaningField, tracedBend, vacuumResidual } from '../ringdown/bend_curved.mjs'
+import { KAPPA, OMEGA, cameraState, farTurn, lightKick, pixelDirection, screenShift, seenTurn, strikeTensor, struckQuadrupole } from '../ringdown/camera_wave.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
@@ -517,6 +518,55 @@ export default function ringing ({ law }, m) {
         }
         t.below(`${where}, ${radii} shadow radii out: the composite's bend against the traced, the most apart of five fields`, worst, bar)
       }
+    }
+  })
+
+  // F46: the camera in a ringing hole's own field. The closed form the composite reads a pixel (cameraWaveSeen,
+  // camera_wave.ts: the quadrupole at the camera's retarded time and the tones at the time the ray passes the
+  // hole) against the light followed through the tone's whole linear field from the sky to a camera that the
+  // field moves as a free body and that keeps its gyroscopes' frame (scripts/ringdown/camera_wave.mjs), less F9's
+  // far law in both. A tone without spin struck smoothly over 12 M, so that the front's own step, which the scene's
+  // strike has and the closed form leaves out, passes no ray read; the default camera, 57.7 M out, Wobble Size
+  // 0.035, a 1920 x 1080 frame read in pixels, rays from 1.6 shadow radii of the hole to the frame's corner
+  law('A camera in a ringing hole\'s field sees the picture moved as the field moves it and the light it sees by', t => {
+    const { cameraWaveSeen } = m.camera_wave
+    const D = 57.735026918962575
+    const S = 0.035
+    const P = strikeTensor([Math.SQRT1_2, 0, Math.SQRT1_2], [0, 1, 0])
+    const quad = struckQuadrupole(S, P, { rise: 12 })
+    const six = [0, 1, 2, 4, 5, 8]
+    const out = [0, 0, 0]
+    for (const reached of [16, 22]) {
+      const data = new Float64Array(88)
+      const rate = [-OMEGA[1], OMEGA[0]]
+      const A = [-KAPPA[1] * S, KAPPA[0] * S]
+      const fade = Math.exp(-rate[0] * reached)
+      const c = fade * Math.cos(rate[1] * reached)
+      const s = -fade * Math.sin(rate[1] * reached)
+      const Z = [A[0] * c - A[1] * s, A[0] * s + A[1] * c]
+      data[0] = rate[0]
+      data[1] = rate[1]
+      six.forEach((at, k) => { data[4 + k] = Z[0] * P[at]; data[10 + k] = Z[1] * P[at] })
+      let J = 0
+      for (let u = 0.0005; u < reached; u += 0.001) J += quad(u)[0][0] / P[0] * 0.001
+      six.forEach((at, k) => { data[80 + k] = J * P[at] })
+      data[86] = D
+      data[87] = 1
+      const state = cameraState(quad, [0, 0, -D], D + reached, { step: 0.02 })
+      let worst = 0
+      let most = 0
+      for (const [px, py] of [[0, 160], [300, 300], [480, 540], [960, 0], [960, 540], [-700, 200]]) {
+        const n = pixelDirection(px, py, 960)
+        const k = n.map(x => -x)
+        const turn = seenTurn(state, lightKick(quad, [0, 0, -D], k, D + reached), k)
+        const far = farTurn(quad, [0, 0, -D], k, D + reached)
+        const traced = screenShift(n, [0, 1, 2].map(i => -turn.light[i] - turn.frame[i] + far[i]), 960)
+        cameraWaveSeen(data, n, [0, 0, 1], out)
+        const closed = screenShift(n, [0, 1, 2].map(i => n[i] - out[i]), 960)
+        worst = Math.max(worst, Math.hypot(traced[0] - closed[0], traced[1] - closed[1]))
+        most = Math.max(most, Math.hypot(...traced))
+      }
+      t.below(`${reached} M after the wave reached the camera: the closed form against the traced, px on a 1080p frame, of the most ${most.toFixed(3)} px`, worst, 0.05 * most)
     }
   })
 }

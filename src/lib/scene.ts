@@ -21,6 +21,7 @@ import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
+import { CAMERA_WAVE_FLOATS, cameraWave } from './camera_wave'
 import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringQuadrupole, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain, type MergerPhases } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
@@ -799,6 +800,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       remnantDim: 0.7,
       holeOval: new Float32Array(11),
       ringBend: new Float32Array(11),
+      cameraWave: new Float32Array(CAMERA_WAVE_FLOATS),
       ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       mergerTable: new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4),
       mergerVersion: 0,
@@ -3231,6 +3233,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       bent[8] = struckShape[4]
       bent[9] = struckShape[7]
       bent[10] = struckShape[8]
+    }
+    // The camera stands in the struck hole's own field once its wave gets there (camera_wave.ts): M in seconds of
+    // the world's light, as the tones are, and the camera's distance in M, where the lens sees the hole from
+    const massTime = Math.max(shadowRadius, 4) / (2 * SHADOW_RADII * world.light)
+    if (!(oval && struck.rings && sinceRing > 0 && own.lensCamera > 0 && world.light > 0 &&
+      cameraWave(struck, sinceRing, massTime, 2 * own.lensCamera, state.ringdownAmplitude, seenTurn, composite.cameraWave))) {
+      composite.cameraWave.fill(0)
     }
     // The gravitational wave is that wobble carried outward at the world's speed of light: every point shows
     // the wobble the horizon had when the wave left it. It is off once its last ripples are past the far

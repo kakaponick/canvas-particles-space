@@ -47,9 +47,9 @@ of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts` (
   while a struck hole rings, in place of the oval's stretch, from 1.5 shadow radii out.
 - **Law, the remainder.** The still law stands for the ringing one: the coupling of the ringing's time to the
   hole's curvature along the ray (a share of order M / b of the bend, the time at which the ray samples the
-  quadrupole moved by its own delay, and the wave's parts that no longer cancel), spin's part in the
-  curvature's factors, and the camera's own place in the field where it stands within a few b of the hole (up
-  to 35% of the bend at b 0.7 of a camera 30 M out) are measured nowhere. Within 1.5 shadow radii the edge is
+  quadrupole moved by its own delay, and the wave's parts that no longer cancel), and spin's part in the
+  curvature's factors are measured nowhere; the camera's own place in the field is `camera_wave.ts`'s (F46,
+  13.12.2026), in flat space. Within 1.5 shadow radii the edge is
   no instant's: an l = m = 2 pattern turns at omega_R / 2 = 0.187 / M and light on the photon sphere at
   0.192 / M, so a ray that lingers there, an e-fold every 5.2 M, rides one phase of a wobble 17 M long. arXiv
   2509.24479's dR / R_0 = (1/6) h^munu k_mu k_nu at r = 3M is an instant's, in Regge and Wheeler's gauge, which
@@ -407,28 +407,3 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
 - **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
-
-### F46. A camera in a ringing hole's field sees by the field's turn of its light and its frame
-
-Sources: F9's agent (13.12.2026: the default camera, 57.7 M from the hole, stands in the struck hole's own wave,
-some h / 2 of a turn, unmeasured); the agent that sent it decided on 13.12.2026, under the operator's standing word
-of 09.12.2026, that it is entered and repaired by nature's law; Damour and Esposito-Farese 1998 (gr-qc/9802019),
-whose ray's ends keep the field at the observer; `scripts/ringdown/camera_wave.mjs`.
-
-- **Size** (13.12.2026, `scripts/ringdown/camera_wave.mjs`: light followed through a tone's whole linear field,
-  near zone and wave, to a camera the field moves as a free body and that keeps its gyroscopes' frame, less F9's
-  far law). On a 1920 x 1080 frame the picture moves by up to 0.71 px at the default Wobble Size and 2.0 px at its
-  top from the default camera, 1.9 px from a camera 20 M out, the most at the frame's edge 5 M after the wave
-  reaches the camera; the gyroscopes' frame, the camera's drift and the light's own turn on its way are each of
-  that size and cancel in part. No whole turn of the picture: the field shears it.
-- **Now.** The camera stands in no field: every direction is seen as with no ring, but for F9's far law of the
-  light that passes the hole.
-- **Law.** The whole turn in flat space is the quadrupole and its two derivatives at the camera's retarded time
-  t - D, with its time integral in the camera's drift: the parts of the light's integral along the ray are whole
-  derivatives, which leave their value at the camera, and the rest is the third derivative across the ray of
-  int I(t_p - tau) dtau / tau from the camera's tau_c, where only tau_c moves.
-- **Target.** The composite reads each pixel from the direction a camera with no ring would see its light at,
-  gated while the camera stands in the field.
-- **Done when.** A law: the closed form against light followed through the field within 5% of the largest turn;
-  the mirror row of what is written in GLSL and TypeScript; stills of a struck hole at the default Wobble Size and
-  its top.

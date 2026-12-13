@@ -478,6 +478,20 @@ export function mirrorRows (m) {
   const { mediumRadius, sheetRadius } = m.light_front
   const { kerrSheetSeen } = m.sheet_kerr
   const { ringTone, ringBend } = m.ring_modes
+  // The camera's wave of a struck hole, the uniform's 88 floats (camera_wave.ts), M one second
+  const cameraRing = m.ring_modes.createRing()
+  const cameraWaveFloats = new Float32Array(m.camera_wave.CAMERA_WAVE_FLOATS)
+  const unitOf = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l] }
+  const cameraWaveData = ({ spin, distance, wobble, reached }) => {
+    const k = unitOf([0.3, -0.5, 0.8])
+    const f = unitOf([0.8, 0.48, 0])
+    const sx = k[1] * f[2] - k[2] * f[1]
+    const sy = k[2] * f[0] - k[0] * f[2]
+    const sz = k[0] * f[1] - k[1] * f[0]
+    m.ring_modes.strikeRing(cameraRing, spin, k[0], k[1], k[2], f[0], f[1], f[2], sx, sy, sz, 0.3736716844, 0.08896231569)
+    m.camera_wave.cameraWave(cameraRing, distance + reached, 1, distance, wobble, [1, 0, 0, 0, 1, 0, 0, 0, 1], cameraWaveFloats)
+    return Array.from(cameraWaveFloats)
+  }
   const { mergerSum } = m.merger_ring
   // Four samples of the merger's table, eleven harmonics each, by name: as the GLSL's texels hold them, three
   // to a sample with the last one's fourth float 0, and as mergerSum takes them, 44 in turn
@@ -1534,6 +1548,29 @@ export function mirrorRows (m) {
       // Terms of order 1 to 10 in single floats, and the lean's cosine and sine of 2M / b: a factor changed by a
       // thousandth moves the turn by as much
       tolerance: 0.001
+    },
+    {
+      name: 'cameraWave',
+      law: 'the direction a camera standing in a ringing hole\'s field would see with no ring for the one it sees: the field\'s turn of the light from the sky and of the camera\'s own frame, from the quadrupole at the camera\'s retarded time, less the far law at the time the ray passes the hole',
+      sides: [
+        glsl('composite', 'cameraWaveSeen', {
+          gives: [0, 1, 2].map(i => `1e4 * (cameraWaveSeen(normalize(vec3(nx, ny, 1.0)), normalize(vec3(ax, ay, 1.0))) - normalize(vec3(nx, ny, 1.0))).${'xyz'[i]}`),
+          uniforms: input => ({ u_cameraWave: cameraWaveData(input) })
+        }),
+        ts('camera_wave.ts', 'cameraWaveSeen', input => {
+          const n = unitOf([input.nx, input.ny, 1])
+          const seen = m.camera_wave.cameraWaveSeen(cameraWaveData(input), n, unitOf([input.ax, input.ay, 1]), [0, 0, 0])
+          return [0, 1, 2].map(i => 1e4 * (seen[i] - n[i]))
+        })
+      ],
+      // A hole struck about a leaning spin at 0, 0.6 and 0.9, Wobble Size 0.035 and 0.1, from the default camera
+      // and one 20 M out, a quarter and two tones' times after its wave reached the camera; directions from 1.6
+      // shadow radii of the hole to a 1080p frame's corner, the hole ahead or off the axis
+      inputs: [0, 0.6, 0.9].flatMap(spin => [[57.735026918962575, 0.035], [20, 0.1]].flatMap(([distance, wobble]) => [3, 17].flatMap(reached =>
+        [[0, 0], [0.15, -0.1]].flatMap(([ax, ay]) => [[0.2, 0.05], [0.5, 0.4], [-1, 0.5625], [0.05, -0.3]].map(([nx, ny]) =>
+          ({ spin, distance, wobble, reached, ax, ay, nx, ny })))))),
+      // The turn, 1e-5 to 1e-3 of a radian, a sum of terms some 30 times as large near the hole in single floats
+      tolerance: 0.002
     },
     {
       name: 'mergerSum',
