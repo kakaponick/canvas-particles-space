@@ -98,24 +98,6 @@ under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redra
   only some births settle, the rest made anew until one does.
 - **Done when.** E22's waiting law holds and is entered as a law; the page's wait where it changes is in
   `docs/past_cost.md`.
-### E48. The core a pass leaves settles to its own star before its next pass
-
-Sources: E25 (12.12.2026: `passTear` in `orbiters.ts`, the standing word's yes over it).
-
-- **Now.** A star that a pass leaves part of flies on as the core inside which the rest of its mass lay in the
-  star, at that radius: a star of index 3 that kept 47% of itself is 0.274 of its radius, its r_t 0.35 of the
-  star's, so its next pass at the same pericentre takes nothing.
-- **Law.** Stripped of the layers that pressed on it, the core expands on its dynamical time, spun up and shocked,
-  to the hydrostatic star its entropy makes: a core of index 1.5 that kept half the mass, standing at 0.52 of the
-  radius, settles toward R (M' / M)^(-1/3) = 1.26 R as its gas keeps its entropy, so a convective star's next
-  pass at the same pericentre goes deeper (Guillochon and Ramirez-Ruiz 2013 find the 5/3 remnants swell and the
-  4/3 ones shrink). [inferred: the remnant's radius and its structure from the papers' runs, not measured here]
-- **Target.** A remnant's radius, and its table of mass, from what the passes of the papers' runs leave (Ryu et
-  al. 2020 for main-sequence stars, the remnants of GRR13), or from the core's own entropy solved for its
-  hydrostatic star when a pass ends, a few milliseconds on the main thread once a pass.
-- **Done when.** A law: a star of index 1.5 that kept half its mass flies on at the radius the runs give within
-  10%, and its next pass at the same pericentre takes the share their passes of a remnant give.
-
 ### E30. Under Inertia below 1 a piece moves a body by the drag's own integral
 
 Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`); `kickOver` and

@@ -249,6 +249,9 @@ export const LIGHT_KM_S = 299792.458
 // (layWorld), and what reads it before a frame is laid (the blast's crossing, which the flight a field is made
 // at needs) reads it here
 export const lightAcross = (shortSide: number) => LIGHT_SPEED * shortSide
+// The adiabatic index of an ideal monatomic gas, c_p / c_v: a star's ionized gas, where its radiation's
+// pressure is small beside the gas's (the stars' remnants: remnantStar in tidal_debris.ts)
+export const IDEAL_GAS_GAMMA = 5 / 3
 // The frame rate the scene's motion is counted in: a speed or a force per frame is per 1 / 60 s, and a frame
 // of another length takes its share of that (frameScale)
 export const REFERENCE_FPS = 60

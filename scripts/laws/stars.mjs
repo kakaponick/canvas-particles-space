@@ -681,7 +681,7 @@ export default function stars ({ law }, m) {
     t.is('torn at Tidal Radius 0', tornWhere({ knobs: { ...star, tidal: 0 } }), null)
   })
 
-  const { STAR_TABLE, debrisOffset, debrisSpeed, massReach, starTable } = m.tidal_debris
+  const { STAR_TABLE, debrisOffset, debrisSpeed, massLost, massReach, remnantStar, starTable } = m.tidal_debris
   const { energyAt, debrisOf } = m.scene_measure
 
   law('A star\'s table of mass places a piece within 0.2% of its radius of where Lane and Emden\'s solution has its share of the mass, and gives its mean square radius', t => {
@@ -809,8 +809,10 @@ export default function stars ({ law }, m) {
     t.is('index 3 at r_t / 1.5: tearings on the pass', sun.tearings.length, 1)
     t.within('index 3 at r_t / 1.5: the share its debris is', sun.tearings[0][12], fitLost(1.5, STIFF), 0.05)
     t.within('index 3 at r_t / 1.5: debris laid at r_t, r_s', Math.hypot(...sun.tearings[0].slice(0, 3)), 100, 1e-9)
-    // What is left is the core where the rest of its mass lay: denser, so its own r_t lies inside the pass's
-    t.within('index 3 at r_t / 1.5: the radius left, where the mass kept lay in the star', sun.reach, massReach(sun.share, 3, sun.table), 1e-12)
+    // What is left settles to its own star (remnantStar), denser than the star, so its own r_t lies inside the pass's
+    const settled = new Float64Array(2)
+    remnantStar(3, sun.share, sun.table, new Float64Array(STAR_TABLE), settled)
+    t.within('index 3 at r_t / 1.5: the radius left, the star it settles to', sun.reach, settled[0], 1e-12)
     t.below('index 3 at r_t / 1.5: the r_t of what is left, in the star\'s', sun.reach / Math.cbrt(sun.share), 1)
     const deep = passOf({ index: 3, pericentre: 50 })
     t.is('index 3 at r_t / 2: torn whole', deep.lived, false)
@@ -873,6 +875,191 @@ export default function stars ({ law }, m) {
     t.within('even density at r_t / 0.7: torn at its pericentre, r_s', Math.hypot(...grazed.torn.slice(0, 3)), 100 / 0.7, 2e-3)
     t.within('even density at r_t / 0.7: the share lost, the soft fit\'s', grazed.lost, fitLost(0.7, SOFT), 1e-6)
     t.within('even density at r_t / 0.7: half the width of its energy, in G M R / r_p^2', grazed.debris.halfWidth / (GM * 0.49 / (100 * 100)), 1, 0.1)
+  })
+
+  // ---- What a pass leaves of a star, settled (E48) ----
+
+  // The star of index `n` as Lane and Emden's solution gives it, G = M = R = 1, stepped finer than the engine's
+  // (2e-4 of 1 + xi): its mass, ln of its entropy in an ideal gas, ln(P / rho^(5/3)), at each step, and its
+  // concentration rho_c / rho_mean
+  function laneStar (n) {
+    const mass = []
+    const entropy = []
+    let xi = 1e-4
+    let theta = 1 - xi * xi / 6
+    let slope = -xi / 3
+    const f = (x, th, s) => -Math.pow(Math.max(th, 0), n) - 2 * s / x
+    for (;;) {
+      mass.push(-xi * xi * slope)
+      entropy.push(Math.log(theta))
+      const h = 2e-4 * (1 + xi)
+      const k1t = slope
+      const k1s = f(xi, theta, slope)
+      const k2t = slope + 0.5 * h * k1s
+      const k2s = f(xi + 0.5 * h, theta + 0.5 * h * k1t, slope + 0.5 * h * k1s)
+      const k3t = slope + 0.5 * h * k2s
+      const k3s = f(xi + 0.5 * h, theta + 0.5 * h * k2t, slope + 0.5 * h * k2s)
+      const k4t = slope + h * k3s
+      const k4s = f(xi + h, theta + h * k3t, slope + h * k3s)
+      const next = theta + h * (k1t + 2 * k2t + 2 * k3t + k4t) / 6
+      const nextSlope = slope + h * (k1s + 2 * k2s + 2 * k3s + k4s) / 6
+      if (next <= 0) {
+        const share = theta / (theta - next)
+        const surface = xi + h * share
+        const omega = -surface * surface * (slope + (nextSlope - slope) * share)
+        const centre = surface ** 3 / (4 * Math.PI * omega)
+        const pressure = 4 * Math.PI * centre * centre / (surface * surface * (n + 1))
+        return {
+          mass: mass.map(u => u / omega),
+          entropy: entropy.map(u => Math.log(pressure) - 5 / 3 * Math.log(centre) + (n + 1 - 5 / 3 * n) * u),
+          pressure,
+          concentration: surface ** 3 / (3 * omega)
+        }
+      }
+      xi += h
+      theta = next
+      slope = nextSlope
+    }
+  }
+
+  // The hydrostatic star of mass `kept` whose shells keep the entropy they had in the star `star` (laneStar),
+  // integrated out from its centre in steps of 0.004 of r and of the pressure's scale height to a millionth of a
+  // millionth of its central pressure, that pressure bisected sixty times: its radius, its concentration, and
+  // the radius inside which each share of its mass in `shares` lies
+  function settledStar (star, kept, shares = []) {
+    const entropyAt = u => {
+      let low = 0
+      let high = star.mass.length - 1
+      if (u <= star.mass[0]) return star.entropy[0]
+      if (u >= star.mass[high]) return star.entropy[high]
+      while (high - low > 1) {
+        const middle = (low + high) >> 1
+        if (star.mass[middle] > u) high = middle
+        else low = middle
+      }
+      return star.entropy[low] + (star.entropy[high] - star.entropy[low]) * (u - star.mass[low]) / (star.mass[high] - star.mass[low])
+    }
+    const density = (u, p) => Math.exp((Math.log(Math.max(p, 1e-300)) - entropyAt(u)) / (5 / 3))
+    const shoot = (central, inner) => {
+      const densest = density(0, central)
+      let r = 1e-5 * Math.cbrt(kept / densest)
+      let u = 4 / 3 * Math.PI * densest * r ** 3
+      let p = central - 2 / 3 * Math.PI * densest * densest * r * r
+      const dm = (rr, uu, pp) => 4 * Math.PI * rr * rr * density(uu, pp)
+      const dp = (rr, uu, pp) => -uu * density(uu, pp) / (rr * rr)
+      for (;;) {
+        const fall = dp(r, u, p)
+        const h = Math.min(0.004 * r, 0.004 * p / -fall)
+        const k1m = dm(r, u, p)
+        const k2m = dm(r + h / 2, u + h / 2 * k1m, p + h / 2 * fall)
+        const k2p = dp(r + h / 2, u + h / 2 * k1m, p + h / 2 * fall)
+        const k3m = dm(r + h / 2, u + h / 2 * k2m, p + h / 2 * k2p)
+        const k3p = dp(r + h / 2, u + h / 2 * k2m, p + h / 2 * k2p)
+        const k4m = dm(r + h, u + h * k3m, p + h * k3p)
+        const k4p = dp(r + h, u + h * k3m, p + h * k3p)
+        const next = u + h * (k1m + 2 * k2m + 2 * k3m + k4m) / 6
+        for (const share of shares) if (u < share * kept && next >= share * kept) inner.push(r + h * (share * kept - u) / (next - u))
+        u = next
+        p += h * (fall + 2 * k2p + 2 * k3p + k4p) / 6
+        r += h
+        if (u > kept) return { over: true }
+        if (p < 1e-12 * central) return { over: false, radius: r, densest }
+      }
+    }
+    let low = Math.log(star.pressure) - 10
+    let high = Math.log(star.pressure) + 5
+    for (let i = 0; i < 60; i++) {
+      const middle = (low + high) / 2
+      if (shoot(Math.exp(middle), []).over) high = middle
+      else low = middle
+    }
+    const inner = []
+    const end = shoot(Math.exp(low), inner)
+    return { radius: end.radius, concentration: end.densest * 4 * Math.PI * end.radius ** 3 / (3 * kept), inner }
+  }
+
+  law('What a pass leaves of a star settles to the hydrostatic star its shells\' entropy makes, and the fits read it as the polytrope as concentrated as it is', t => {
+    const table = new Float64Array(STAR_TABLE)
+    const into = new Float64Array(STAR_TABLE)
+    const out = new Float64Array(2)
+    // At index 1.5 and below its gas is its index's adiabat and the remnant the same polytrope at the same K:
+    // R (M' / M)^((1 - n) / (3 - n)), its table the star's
+    for (const [index, kept, radius] of [[1.5, 0.5, Math.cbrt(2)], [0, 0.6, Math.cbrt(0.6)], [1, 0.3, 1]]) {
+      starTable(index, table)
+      remnantStar(index, kept, table, into, out)
+      t.within(`index ${index} that kept ${kept}: its radius, in the star's`, out[0], radius, 1e-12)
+      t.is(`index ${index} that kept ${kept}: the index it reads as`, out[1], index)
+      t.is(`index ${index} that kept ${kept}: its table, the star's`, into.every((v, i) => v === table[i]), true)
+    }
+    // Above it the gas is ideal, its entropy rising outward: the remnant against the hydrostatic star integrated
+    // here, and the polytrope of its concentration
+    const shares = [0.1, 0.5, 0.9]
+    for (const [index, kept] of [[2.25, 0.6], [3, 0.6], [3, 0.9], [4.9, 0.3]]) {
+      starTable(index, table)
+      remnantStar(index, kept, table, into, out)
+      const settled = settledStar(laneStar(index), kept, shares)
+      t.within(`index ${index} that kept ${kept}: its radius, in the star's`, out[0], settled.radius, 5e-4)
+      t.within(`index ${index} that kept ${kept}: rho_c / rho_mean of the polytrope it reads as`, laneStar(out[1]).concentration, settled.concentration, 2e-3)
+      shares.forEach((share, j) => {
+        t.within(`index ${index} that kept ${kept}: where its table has ${share} of its mass, in its radii`, massReach(share, out[1], into), settled.inner[j] / settled.radius, 2e-3)
+      })
+    }
+  })
+
+  // A star of index `index`, R 1 r_s and a millionth of the hole's mass (r_t 100 r_s), let go at the far end of the
+  // bound geodesic whose turning points are `pericentre` and `apocentre`, flown frames of 1 r_s / c through two
+  // pericentres: what every tearing left, and the star's share, radius and index after each
+  function passesOf ({ index, pericentre, apocentre }) {
+    const table = new Float64Array(STAR_TABLE)
+    starTable(index, table)
+    const star = createStar({ knobs: { starRadius: 1, starMass: 1e-6, starIndex: index, starTable: table } })
+    // u_r = 0 at both: L^2 (1 / 2 r^2 - GM / r^3) - GM / r the same at each
+    const turn = r => 1 / (2 * r * r) - GM / (r * r * r)
+    const momentumSq = (GM / pericentre - GM / apocentre) / (turn(pericentre) - turn(apocentre))
+    star.put(apocentre, 0, 0, Math.sqrt(momentumSq) / apocentre)
+    const tearings = []
+    const after = []
+    let turns = 0
+    let inward = true
+    for (let step = 0; step < 200000 && turns < 2; step++) {
+      star.fly(1)
+      if (star.orbiters.torn) {
+        tearings.push(Array.from(star.orbiters.tornAt))
+        after.push({ share: star.orbiters.starShare[0], reach: star.orbiters.starReach[0], index: star.orbiters.starIndex[0] })
+      }
+      if (star.age === 0) break
+      // A pericentre passed where it turns from falling to rising
+      if (inward && star.along > 0) turns++
+      inward = star.along < 0
+    }
+    return { tearings, after, lived: star.age > 0 }
+  }
+
+  law('What a pass leaves of a star takes its next pass at the same pericentre as the star it settled to: one of index 1.5 that lost the fit\'s share swells by (M\' / M)^(-1/3), and goes deeper', t => {
+    // Index 1.5 at r_t / 0.7 on an orbit whose far end, 1.5 times its pericentre, lies outside the star's 2 r_t and
+    // inside what is left's: its next pass is decided where it turns in again
+    const soft = passesOf({ index: 1.5, pericentre: 100 / 0.7, apocentre: 150 / 0.7 })
+    t.is('index 1.5 at r_t / 0.7: tearings over two pericentres', soft.tearings.length, 2)
+    t.within('index 1.5 at r_t / 0.7: the share its first pass takes', soft.tearings[0][12], fitLost(0.7, SOFT), 0.01)
+    const kept = 1 - soft.tearings[0][12]
+    t.within('index 1.5 at r_t / 0.7: the radius it settles to, (M\' / M)^(-1/3)', soft.after[0].reach, Math.cbrt(1 / kept), 1e-12)
+    t.within('index 1.5 at r_t / 0.7: its debris\'s radius on the next pass, the settled star\'s, r_s', soft.tearings[1][13], Math.cbrt(1 / kept), 1e-12)
+    // r_t of what is left, R' (M_hole / M')^(1/3): (M' / M)^(-2/3) of the star's
+    const deeper = 0.7 * Math.pow(kept, -2 / 3)
+    t.within('index 1.5 at r_t / 0.7: the share of what is left its next pass takes, the fit\'s at beta 0.7 (M\' / M)^(-2/3)', soft.tearings[1][12], fitLost(deeper, SOFT), 0.01)
+    // Index 3 at r_t / 1.39: some 40% is taken, what is left settles to 0.62 of the star and to the concentration of
+    // an index near 2, whose fit its next pass at beta 1.02 is read by
+    const stiff = passesOf({ index: 3, pericentre: 100 / 1.39, apocentre: 150 / 1.39 })
+    t.is('index 3 at r_t / 1.39: tearings over two pericentres', stiff.tearings.length, 2)
+    const table = new Float64Array(STAR_TABLE)
+    starTable(3, table)
+    const own = new Float64Array(STAR_TABLE)
+    const out = new Float64Array(2)
+    remnantStar(3, stiff.after[0].share, table, own, out)
+    t.within('index 3 at r_t / 1.39: the radius it settles to, in the star\'s', stiff.after[0].reach, out[0], 1e-12)
+    t.within('index 3 at r_t / 1.39: the index its next pass is read by', stiff.tearings[1][14], out[1], 1e-12)
+    const stiffer = 1.39 * out[0] / Math.cbrt(stiff.after[0].share)
+    t.within('index 3 at r_t / 1.39: the share of what is left its next pass takes, the fits\' at its own index', stiff.tearings[1][12], massLost(stiffer, out[1]), 0.01)
   })
 
   law('A star whose orbit reaches past where the hole\'s tides begin to take any of it, 2 r_t, is born outside it, so its pass is decided coming in', t => {

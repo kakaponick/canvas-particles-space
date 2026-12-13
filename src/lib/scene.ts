@@ -43,7 +43,7 @@ import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './
 import { FLOW_KEYS, FLOW_METRES_OFF, PACE_FALL, PACE_FALLOFF, PACE_LIFE, PACE_SWIRL, createFlowSettings, gravityPace, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
 import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
-import { starTable } from './tidal_debris'
+import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, createRingRatio, einsteinRadius, shadowSeen } from './lens_trace'
@@ -432,7 +432,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     ringWasFed: true,
     // A tearing's own number, so each torn star takes another share of the field
     tearings: 0,
-    // The Star Index the stars' table of mass was last written for (settings.starTable), NaN before it was
+    // The Star Index the stars' table of mass was last written for (starIndexTable), NaN before it was
     starIndexMade: NaN,
     // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
     metresWas: NaN
@@ -503,6 +503,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const field = createParticleField()
   const orbiters = createOrbiters(random)
   const orbitTuning = createOrbitTuning()
+  // Star Index's table of mass, a star's before any pass has taken part of it (starTable in tidal_debris.ts)
+  const starIndexTable = new Float64Array(STAR_TABLE)
   // Gravity Pace's numbers for a flow (gravityPace)
   const flowPace = new Float64Array(4)
   const starSecond = createStarSecond()
@@ -2382,11 +2384,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.starMass = Math.pow(10, state.orbitStarMass) / pair.growth
       orbitTuning.debrisSpread = state.orbitTidalSpread
       orbitTuning.starIndex = state.orbitStarIndex
-      orbitTuning.starTable = settings.starTable
+      orbitTuning.starTable = starIndexTable
       if (state.orbitStarIndex !== own.starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
         own.starIndexMade = state.orbitStarIndex
-        starTable(state.orbitStarIndex, settings.starTable)
-        settings.starTableMade++
+        starTable(state.orbitStarIndex, starIndexTable)
       }
       // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
       // right, y down, z away), and are born near the equator. They are taken at the surface of no return
@@ -2417,9 +2418,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         state.gravityFarClock, starSecond, settings.holeLift, starPush
       )
       // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
-      // took becomes its debris, from its outer layers, on its orbit (field_step.ts)
+      // took becomes its debris, from its outer layers, on its orbit (field_step.ts), placed by its own table of
+      // mass, sent to the step when it is not the last sent: Star Index's, or what an earlier pass left of it
       if (orbiters.torn && state.orbitTidalShare > 0) {
         const torn = orbiters.tornAt
+        let sameTable = true
+        for (let j = 0; j < STAR_TABLE; j++) sameTable = sameTable && settings.starTable[j] === Math.fround(orbiters.tornTable[j])
+        if (!sameTable) {
+          settings.starTable.set(orbiters.tornTable)
+          settings.starTableMade++
+        }
         settings.burst = state.orbitTidalShare * torn[12]
         settings.burstLost = torn[12]
         settings.burstX = torn[0]
@@ -2429,7 +2437,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         settings.burstVY = torn[4]
         settings.burstVZ = torn[5]
         settings.burstRadius = torn[13]
-        settings.burstIndex = state.orbitStarIndex
+        settings.burstIndex = torn[14]
         settings.burstBodyVX = torn[6]
         settings.burstBodyVY = torn[7]
         settings.burstBodyVZ = torn[8]

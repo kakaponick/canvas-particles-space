@@ -39,7 +39,7 @@ import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMot
 import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
 import { heldStill } from './shift_light'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
-import { LOSS_REACH, STAR_TABLE, massLost, massReach, tidalRadius } from './tidal_debris'
+import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './tidal_debris'
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
@@ -94,8 +94,11 @@ const SHORTEST_TRACE = 0.05
 // still closes its stretch
 export const STRETCH_SECONDS = 0.016
 // What a torn star leaves (Orbiters.tornAt): its place, its velocity, the velocity of the hole that tore it and
-// the kick of its pieces, three numbers each; then the share of the star the pass took and the star's radius
-export const TORN_FLOATS = 14
+// the kick of its pieces, three numbers each; then the share of the star the pass took, the star's radius and the
+// polytrope index its table of mass (Orbiters.tornTable) steps by
+export const TORN_FLOATS = 15
+// The bit of Orbiters.passing, shifted by the body's number, of a pass whose star has moved out from that body
+const OUTBOUND = 4
 
 // Longest step of the integrator, in rs / c; a frame is split into as many as it takes, up to the cap
 const MAX_STEP = 0.12
@@ -154,7 +157,7 @@ export interface OrbitTuning {
   starMass: number
   debrisSpread: number
   // Star Index, the polytrope the stars are, and its table of mass (starTable in tidal_debris.ts): how much of
-  // itself a star loses on a pass (massLost) and the radius of the core it keeps (massReach)
+  // itself a star loses on a pass (massLost), where its debris lay in it, and what it settles to (remnantStar)
   starIndex: number
   starTable: ArrayLike<number>
   // How many times finer than the field's step's a whirled piece is cut (whirlStar): 1 in the scene, more for a
@@ -237,12 +240,19 @@ export interface Orbiters {
   // radius of their place in the star; velocities in the direction its time runs
   torn: boolean
   tornAt: Float64Array
-  // What is left of each star, as shares of Star Mass and Star Radius: 1 till a pass takes part of it
+  // The table of mass of the star torn this frame (starTable in tidal_debris.ts): Star Index's, or what a pass
+  // left of a star settled (remnantStar)
+  tornTable: Float64Array
+  // What is left of each star, as shares of Star Mass and Star Radius: 1 till a pass takes part of it; once one
+  // has, the polytrope index it reads as and its table of mass (STAR_TABLE numbers a star), as it settled
   starShare: Float64Array
   starReach: Float64Array
+  starIndex: Float64Array
+  starTables: Float64Array
   // Each star's pass decided round each hole (1 the main, 2 the second): set where it comes within the reach of
-  // that hole's tides (LOSS_REACH of its r_t) and its fate is read, cleared once it is outside it again, so a pass
-  // is decided once; and for each star and hole (two numbers a star) the share of it the pass will take, and
+  // that hole's tides (LOSS_REACH of its r_t) and its fate is read, cleared once it is outside it again or has
+  // turned in from its orbit's farthest (OUTBOUND, 4 and 8, once it has moved out from that hole), so a pass is
+  // decided once a pericentre; and for each star and hole (two numbers a star) the share of it the pass will take, and
   // where: at r_t, or at 0 where its orbit turns short of it
   passing: Uint8Array
   lost: Float64Array
@@ -277,8 +287,11 @@ export function createOrbiters (random: Random): Orbiters {
     count: 0,
     torn: false,
     tornAt: new Float64Array(TORN_FLOATS),
+    tornTable: new Float64Array(STAR_TABLE),
     starShare: new Float64Array(MAX_ORBITERS),
     starReach: new Float64Array(MAX_ORBITERS),
+    starIndex: new Float64Array(MAX_ORBITERS),
+    starTables: new Float64Array(MAX_ORBITERS * STAR_TABLE),
     passing: new Uint8Array(MAX_ORBITERS),
     lost: new Float64Array(2 * MAX_ORBITERS),
     tearAt: new Float64Array(2 * MAX_ORBITERS),
@@ -711,8 +724,8 @@ function surfaceMet (kind: number) {
 /**
  * Decides the pass of star `i` that came within the reach of body `k`'s tides (LOSS_REACH times its r_t,
  * `tidal`) at (px, py, pz) moving at (ux, uy, uz): how deep it goes, beta = r_t / r_p, its pericentre r_p found
- * from its constants there (nearestPass), and the share of itself it will lose, the fits' for Star Index
- * (massLost in tidal_debris.ts), into orbiters.lost. It comes apart where it crosses r_t, or where its orbit
+ * from its constants there (nearestPass), and the share of itself it will lose, the fits' for Star Index, or for the
+ * index what an earlier pass left of it reads as (massLost and remnantStar in tidal_debris.ts), into orbiters.lost. It comes apart where it crosses r_t, or where its orbit
  * turns if it does not come so near (orbiters.tearAt: r_t, or 0 for its pericentre).
  */
 function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, tidal: number, tuning: OrbitTuning) {
@@ -720,35 +733,42 @@ function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: n
   nearestPass(k, tuning)
   const nearest = passLaw[NEAREST]
   orbiters.passing[i] |= 1 << k
-  orbiters.lost[2 * i + k] = massLost(tidal / nearest, tuning.starIndex)
+  orbiters.lost[2 * i + k] = massLost(tidal / nearest, orbiters.starShare[i] < 1 ? orbiters.starIndex[i] : tuning.starIndex)
   orbiters.tearAt[2 * i + k] = nearest < tidal ? tidal : 0
 }
 
 /**
  * Tears star `i` where body `k`'s tides take what its pass decided it loses (orbiters.lost), at (px, py, pz)
- * moving at (ux, uy, uz). A star that loses part of itself flies on as what is left: lighter by that share, and its
- * radius that of the core inside which the rest of its mass lay (massReach). Returns whether it was torn whole.
+ * moving at (ux, uy, uz). A star that loses part of itself flies on as what is left, lighter by that share and
+ * settled to its own star (remnantStar in tidal_debris.ts): its radius, the index it reads as and its table of
+ * mass. Returns whether it was torn whole.
  * What it lost becomes the field's debris, one star a frame (orbiters.tornAt): the star's place and velocity,
  * the body's velocity and the kick of its pieces (debrisSpeed in tidal_debris.ts), Debris Spread less 1 times
  * the tide's energy across a unit of place over the square of the star's speed beside the body, then the share
- * it lost and its radius before the pass. The tide's energy is the body's pull the other way, by the field's
- * law and knobs (bodyPull), whose difference across the star is the spread of its pieces' energy at nature's,
- * set where it comes apart: at r_t whatever beta past 1 (Stone, Sari and Loeb 2013), at its pericentre short of
- * it (`way`, -1 where time runs backwards, turns the velocities to the way it runs; a kick does not turn).
- * The operator's standing word of 09.12.2026, taken 12.12.2026 (E25): the core a pass leaves is taken as it
- * stood inside the star, its radius where the rest of its mass lay. It leaves out the core's settling once the
- * layers that pressed on it are gone, its swelling, spin-up and shock heating; it holds for the pass that
- * strips it and stops holding a few of the star's dynamical times after, on every later pass (a core of index
- * 1.5 that kept half the mass, 0.52 of the star's radius as it stood, settles toward 1.26 of it, R (M' /
- * M)^(-1/3), as a star of that index and gas keeps its entropy). Nature's would cost the core's hydrostatic
- * structure on its shocked entropy, which the papers give no law for (only its mass): a hydrodynamic run of each
- * remnant (E48 of docs/physics_plan.md)
+ * it lost, its radius before the pass and the index its table of mass (orbiters.tornTable) steps by. The tide's
+ * energy is the body's pull the other way, by the field's law and knobs (bodyPull), whose difference across the
+ * star is the spread of its pieces' energy at nature's, set where it comes apart: at r_t whatever beta past 1
+ * (Stone, Sari and Loeb 2013), at its pericentre short of it (`way`, -1 where time runs backwards, turns the
+ * velocities to the way it runs; a kick does not turn).
+ * The operator's standing word of 09.12.2026, taken 13.12.2026 (E48): what a pass leaves settles at once to the
+ * hydrostatic star of the entropy its shells had in the star, and the fits read it as the polytrope as
+ * concentrated as it is. It leaves out the pass's heat, tidal and shocked, and the spin it gives the core, and of
+ * the core's structure all but its concentration; above index 1.5 its gas is an ideal gas's 5/3, where the fit
+ * of index 3 is of a 4/3 gas. It holds where the stripping is the change (Bandopadhyay, Coughlin and Nixon
+ * 2025: the stripped star's FLASH and SPH runs match it, the oscillations' energy two or three orders below the
+ * change of its own) and stops holding near where a pass begins to take any of a star, where its tides heat
+ * more than they take: a Sun-like star's FLASH passes at beta 0.6 (Liu, Yarza and Ramirez-Ruiz 2025) took
+ * 0.19% of it, then 1.32% and 3.1% of what was left as it swelled from 1.03 to 1.34 and 1.51 R_sun, where a core
+ * that kept so much settles back to the star. Its settling takes a few of the star's dynamical times, sqrt(r_t^3
+ * / G M_hole), and a bound orbit comes back in 2 pi (a / r_t)^(3/2) of them. Nature's would cost a hydrodynamic
+ * run of each pass, hours of a graphics card
  */
 function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: number, pz: number, ux: number, uy: number, uz: number, way: number, tuning: OrbitTuning) {
   const lost = orbiters.lost[2 * i + k]
   orbiters.lost[2 * i + k] = 0
   orbiters.tearAt[2 * i + k] = 0
   if (!(lost > 0)) return false
+  const settled = orbiters.starShare[i] < 1
   if (!orbiters.torn) {
     const at = orbiters.tornAt
     const law = bodyLaw[k]
@@ -776,13 +796,22 @@ function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: num
     at[11] = pulled[2] * kick
     at[12] = lost
     at[13] = tuning.starRadius * orbiters.starReach[i]
+    at[14] = settled ? orbiters.starIndex[i] : tuning.starIndex
+    for (let j = 0; j < STAR_TABLE; j++) orbiters.tornTable[j] = settled ? orbiters.starTables[i * STAR_TABLE + j] : tuning.starTable[j]
     orbiters.torn = true
   }
   if (lost >= 1) return true
   orbiters.starShare[i] *= 1 - lost
-  orbiters.starReach[i] *= massReach(1 - lost, tuning.starIndex, tuning.starTable)
+  remnantStar(tuning.starIndex, orbiters.starShare[i], tuning.starTable, remnantTable, remnant)
+  orbiters.starReach[i] = remnant[0]
+  orbiters.starIndex[i] = remnant[1]
+  orbiters.starTables.set(remnantTable, i * STAR_TABLE)
   return false
 }
+
+// What a pass left of a star, settled (remnantStar): its radius and index, and its table of mass
+const remnant = new Float64Array(2)
+const remnantTable = new Float64Array(STAR_TABLE)
 
 // The star at (px, py, pz) moving at (ux, uy, uz) from body `k` and beside it, into `beside`; round a spinning body
 // its Kerr constants into bodyHeld[k], which ask the star's w (on the pair's metric it keeps its own velocity:
@@ -814,7 +843,7 @@ function besideAt (k: number, px: number, py: number, pz: number, ux: number, uy
 
 // Ends the pass of star `i` round body `k`: what it had still to lose there it keeps
 function endPass (orbiters: Orbiters, i: number, k: number) {
-  orbiters.passing[i] &= ~(1 << k)
+  orbiters.passing[i] &= ~(OUTBOUND << k | 1 << k)
   orbiters.lost[2 * i + k] = 0
   orbiters.tearAt[2 * i + k] = 0
 }
@@ -2123,12 +2152,22 @@ export function stepOrbiters (
     const secondY = py - second.y
     const secondZ = pz - second.z
     const secondClimb = paired ? Math.sqrt(secondX * secondX + secondY * secondY + secondZ * secondZ) : 0
-    // A pass is over once the star is outside the reach of the tides on what it left of itself again
+    // A pass is over once the star is outside the reach of the tides on what it left of itself again, or has
+    // turned in again from its orbit's farthest: one pericentre a pass, so a star whose orbit stays within that
+    // reach, as what a pass left may swell to, has its next pass decided anew
     const passed = orbiters.passing[i]
     if (passed > 0) {
       const left = LOSS_REACH * (orbiters.starShare[i] < 1 ? orbiters.starReach[i] / Math.cbrt(orbiters.starShare[i]) : 1)
-      if (passed & 1 && climb > tidal * left) endPass(orbiters, i, 0)
-      if (passed & 2 && !(paired && secondClimb <= tidalSecond * left)) endPass(orbiters, i, 1)
+      if (passed & 1) {
+        const out = (px * (ux - bodySpeed[0]) + py * (uy - bodySpeed[1]) + pz * (uz - bodySpeed[2])) * way
+        if (climb > tidal * left || (passed & OUTBOUND && out < 0)) endPass(orbiters, i, 0)
+        else if (out > 0) orbiters.passing[i] |= OUTBOUND
+      }
+      if (passed & 2) {
+        const out = (secondX * (ux - bodySpeed[3]) + secondY * (uy - bodySpeed[4]) + secondZ * (uz - bodySpeed[5])) * way
+        if (!(paired && secondClimb <= tidalSecond * left) || (passed & OUTBOUND << 1 && out < 0)) endPass(orbiters, i, 1)
+        else if (out > 0) orbiters.passing[i] |= OUTBOUND << 1
+      }
     }
 
     // A new stretch begins where the star was drawn last; a star that has just appeared begins at itself
