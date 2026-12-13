@@ -2401,7 +2401,7 @@ Recipes
                              "gridDepth": 2.4, "blackHoleY": 0.7, "gridRide": 1, "gridRideReach": 9,
                              "fieldViscosity": 0.2, "lensingEnabled": false }
                            (a grown look: matter lives in the hole's equator, a disc circling on the sheet whose
-                           inner edge Viscosity winds over the rim of the throat, where it fades down the wall; the
+                           inner edge Orbit Drag winds over the rim of the throat, where it fades down the wall; the
                            setup and the motions on it are in
                            .claude/skills/space-scene/references/craft/field.md, "On the sheet")
   Lens made visible:       "settings": { "gridSky": 0.5 }

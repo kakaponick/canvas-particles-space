@@ -45,14 +45,14 @@
 //
 // Matter in orbit round one hole (Orbit Birth, E13c) is here: born in its band by orbitBirth (step_birth.ts) at
 // the speed of the circle through its place (circularSpeed of step_laws.ts), it keeps all its speed, feels
-// the pull at any distance, loses its speed round the hole to Viscosity by the radians it turns, and is made
+// the pull at any distance, loses its speed round the hole to Orbit Drag by the radians it turns, and is made
 // anew past Jet Length and past the camera or the far end, as stepSpace has it. Not here, and refused with
 // it: a second hole, the gas (Collisions, Pressure) and the jets' field.
 //
 // Matter on the sheet round one hole (Particles on Sheet, E13d) is here too: its place and speed in the main
 // hole's equator in the hole's radii, born in its band by sheetBorn, stepped by sheetFall's pieces (SHEET_STEPS
 // and SHEET_PIECE of step_sheet.ts, which `fine` does not cut), taken at the well's bottom, losing its speed
-// round the hole to Viscosity by the frames' radians and made anew past SHEET_ESCAPE Disc Reaches. Not here,
+// round the hole to Orbit Drag by the frames' radians and made anew past SHEET_ESCAPE Disc Reaches. Not here,
 // and refused with it: a second hole.
 //
 // Round a spinning hole (E13e): matter in orbit by stepSpace's spinning branch (stepOrbitKerr) and matter on the
@@ -1407,7 +1407,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     if (carries) carry(0.5, holes[0].at, holes[holes.length - 1].at)
     let outside = z <= 0 || (z > farZ && kz > 0)
     if (orbiting && !outside) {
-      // Viscosity takes its speed round the hole by the radians it turned, and past Jet Length it is made anew
+      // Orbit Drag takes its speed round the hole by the radians it turned, and past Jet Length it is made anew
       const ox = x - hole[0]
       const oy = y - hole[1]
       const oz = z - hole[2]
@@ -1586,7 +1586,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
 
   // Matter on the sheet (stepSheet and sheetFall of step_sheet.ts) round one hole that does not spin: its place
   // and speed in the main hole's equator in the hole's radii, the pull and Far Clock's pace in that measure, the
-  // well's bottom that takes it, Viscosity by the frames' radians and the escape that makes it anew
+  // well's bottom that takes it, Orbit Drag by the frames' radians and the escape that makes it anew
   const onSheet = i => sheets && drawn(Math.imul(i, 2166136261) + 16777619) < step.ride
   const SHEET_SHARE = -2
   // The most pieces of a 60 Hz frame, the share of its room a piece carries it and the least of its distance its

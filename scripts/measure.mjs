@@ -20,7 +20,9 @@
 // toward the camera of the flight's matter in it (`flight`), and a torn star's debris's energy about the main hole
 // (`debris`): its mean, standard deviation and half-width in c^2 and the share of it bound. It ends with what
 // the kinds add up to beside Particles and how many records were no number (exit 1 when they differ or any was)
-// and how far the momentum left its first value.
+// and how far the momentum left its first value. What a horizon takes is made anew in its band with a new orbit's
+// angular momentum, so the momentum is a fed disc's sum, held under a drag that takes a ring's: a ring's own loss is
+// read off `node scripts/lab.mjs step --engine --shader-birth` (friction/scene.md, 2026-12-13).
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
 // whole. --then sets these settings in the same breath as the first measure is read, so the next measures
 // read the change from the step it happens in (with --every 1, step by step).

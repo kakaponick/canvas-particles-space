@@ -2,7 +2,7 @@
 // of a law of the step, which nothing in the scene reads back. The page side of `node scripts/lab.mjs
 // step`, whose header lists the options.
 //
-// It builds the step's programs from the source, steps a ring of matter in orbit four radii round a hole
+// It builds the step's programs from the source, steps a ring of matter in orbit four radii (`radius`) round a hole
 // the camera at rest sees straight on, in the hole's plane, with the gas's census and means before each
 // step as field_feedback.ts takes them, and returns
 // lines: the ring's inner and outer edge by eighths of the turn (the 2nd and 98th hundredths of its
@@ -222,7 +222,7 @@ export function stepField (gl, opts = {}) {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
     inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: 1, light: LIGHT0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
-    orbitShare: 1, orbitRadius: 4, orbitSpread: 0.3, jetLength: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
+    orbitShare: 1, orbitRadius: opts.radius ?? 4, orbitSpread: 0.3, jetLength: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {
@@ -253,14 +253,20 @@ export function stepField (gl, opts = {}) {
   const [passSpan, passCount] = opts.passes ?? [0, 0]
   if (passSpan > 0) Object.assign(settings, { inertia: 1, orbitShare: 0, speed: 0 }, opts.settings ?? {})
   if (aim && opts.sheet) settings.light = aim.speed * R / 0.9
+  // The ring laid here goes round counterclockwise seen from the camera, against the swirl's axis away from it:
+  // what a horizon takes is born again (orbitBirth) going the ring's way, so its sum of L reads what the horizon
+  // took and not a newborn turned back (E4: at orbitSense 1 a ring the gas spread read L -176% after 3 000 steps
+  // of frameScale 6)
+  if (!opts.shaderBirth && !aim && !opts.records && passSpan === 0) settings.orbitSense = -1
   const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)
   step.fillStepNumbers(numbers, settings, 400, 0)
 
-  // The particles: those handed over, those aimed through the hole, or a ring four radii out, each on its
-  // circular orbit
+  // The particles: those handed over, those aimed through the hole, or a ring four radii out (`radius`), each on
+  // its circular orbit
   const given = opts.records ?? null
   const count = given ? given.length : opts.count ?? (aim ? 1000 : passSpan > 0 ? 2000 : 24000)
   const half = opts.half ?? 0.15
+  const middle = opts.radius ?? 4
   const records = new Float32Array(count * FLOATS)
   let seed = opts.seed ?? 7
   const random = () => {
@@ -301,7 +307,7 @@ export function stepField (gl, opts = {}) {
       records.set([...at, 1, ...kept, 1, AIMED, 0, 0], i * FLOATS)
       continue
     }
-    const d = Math.sqrt((4 - half) ** 2 + ((4 + half) ** 2 - (4 - half) ** 2) * random()) * R
+    const d = Math.sqrt((middle - half) ** 2 + ((middle + half) ** 2 - (middle - half) ** 2) * random()) * R
     const angle = random() * 2 * Math.PI
     const newton = d * G0 * (R / d) ** 2
     const speed = Math.sqrt(newton / Math.max(1 - 3 * settings.relativity * newton / (light * light), 0.1))
@@ -309,7 +315,7 @@ export function stepField (gl, opts = {}) {
       records.set([0, 0, settings.holeDepth, 1, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
       continue
     }
-    records.set([Math.cos(angle) * d, Math.sin(angle) * d, 1000, 0, -Math.sin(angle) * speed + (opts.push ?? 0) * Math.sqrt(G0 * R / 4), Math.cos(angle) * speed, 0, 1, 0, 0, 0], i * FLOATS)
+    records.set([Math.cos(angle) * d, Math.sin(angle) * d, 1000, 0, -Math.sin(angle) * speed + (opts.push ?? 0) * Math.sqrt(G0 * R / middle), Math.cos(angle) * speed, 0, 1, 0, 0, 0], i * FLOATS)
   }
   const buffers = [gl.createBuffer(), gl.createBuffer()]
   const arrays = [gl.createVertexArray(), gl.createVertexArray()]

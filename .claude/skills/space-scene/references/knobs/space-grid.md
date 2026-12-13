@@ -51,8 +51,9 @@ Keys: `gridRide`, `gridRideOrbit`, `gridRideReach`; what moves it `gravityStreng
 `gravityRedshift`, `particleDoppler`, `particleBeam`; `gridRideWave`, `gridRideCut`; the flows' slab
 `gridRideDepth`, `gridRideSoft`, `gridRideFar`.
 
-- `gridRideOrbit` is the sentence of the shot: 1 a circling disc that `fieldViscosity` winds in (at 0.01, the
-  default, so slowly the wall below the disc's inner edge stays nearly bare; 0.15 to 0.2 crowds the matter
+- `gridRideOrbit` is the sentence of the shot: 1 a circling disc that `fieldViscosity` winds in (at
+  `fieldViscosity` 0, the default, not at all, since the gas does not reach the sheet;
+  `fieldViscosity` 0.01 so slowly the wall below the disc's inner edge stays nearly bare; 0.15 to 0.2 crowds the matter
   bright at the throat's mouth and pours a stream over its rim); 0.8 ellipses whose low ends dip in; 0.4
   matter swinging in from every side; 0 a fall from rest down the spokes.
 - The disc turns by `gravityStrength`'s clock: at 1 an orbit five radii out takes 11 s, so a shot that must

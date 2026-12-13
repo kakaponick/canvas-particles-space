@@ -3,22 +3,6 @@
 The particles, the stars, the pair and the bodies. A package that changes the step's work a frame owes
 `bench.mjs passes` before and after and its row in `docs/step_cost.md`.
 
-### E4. Viscosity carries angular momentum
-
-Sources: step 2.9, 2.10.
-
-- **Now.** Viscosity (0.01 by default) multiplies the speed round the hole by `1 - viscosity * turned`, no
-  lower than 0.5 a frame: the angular momentum is deleted. Collisions, which moves it outward and keeps its
-  sum (`gasMeet`), is 0 by default. The heat a disc shines by is laid down (`discHeat`), not taken from what
-  the gas loses.
-- **Law.** A disc's viscosity is a torque between rings: the sum of L holds, the inner gas falls, the outer
-  takes the momentum away, and the heat is what the shear dissipates.
-- **Target.** Collisions is the disc's viscosity and stands above 0 by default; Viscosity is named a drag
-  with `real: 0`. `discHeat` stays as what a steady thin disc radiates (Novikov and Thorne's), and its
-  section of `docs/scene/` says it is that law and not a measure of the gas.
-- **Done when.** `lab.mjs step` at the new defaults: the ring spreads both ways and its angular momentum holds
-  within 0.1% over 3 000 steps.
-
 ### E9. Expansion's redshift follows from Expansion
 
 Sources: step 2.14.

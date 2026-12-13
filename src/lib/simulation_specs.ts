@@ -516,11 +516,16 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, circles; 100%, its own range: speeds from none to twice a circle's
     fieldOrbitScatter: spec('Orbit Scatter', 0, 1, 0.01, share(0), 'Spread of speeds round a circular orbit', { default: 0.03, gate: ['fieldOrbit|gridRide'] }),
     fieldOrbitSecond: spec('Around Second', 0, 1, 0.01, share(0), 'Share of orbit matter round the 2nd hole', { default: 0, gate: ['fieldOrbit', 'companionSize'] }),
-    fieldViscosity: curved(spec('Viscosity', 0, 1, 0.001, share(1), 'Higher: orbit matter spirals in sooner', { default: 0.01, gate: ['fieldEnabled', 'fieldOrbit|gridRide|orbitTidal'] }), 3),
+    // A drag nature has not: it takes angular momentum from matter in orbit to nowhere, where a disc's own
+    // viscosity (Collisions) carries it outward and keeps its sum (E4, 13.12.2026). Ends: 0, nature's; 1, a
+    // share a radian, where an orbit is wound in within a sixth of a turn and the picture stops changing
+    fieldViscosity: curved(spec('Orbit Drag', 0, 1, 0.001, share(1), 'Pulls orbit matter in, a drag; 0 = real', { default: 0, real: 0, gate: ['fieldEnabled', 'fieldOrbit|gridRide|orbitTidal'] }), 3),
     // Ends: 0, none: a cloud of bodies that pass through each other; 6, nature's: alpha = Collisions / 6
-    // reaches 1, past which the turbulence would outrun sound (Shakura and Sunyaev)
-    fieldCollisions: curved(spec('Collisions', 0, 6, 0.01, times(2), 'Higher: orbit matter flows as one gas', { default: 0, gate: ['fieldEnabled', 'fieldOrbit|gridRide|orbitTidal'] }), 2),
-    fieldPressure: spec('Pressure', 0, 1, 0.01, share(0), 'Higher: orbit gas pushes itself apart', { default: 0, gate: ['fieldEnabled', 'fieldOrbit|gridRide|orbitTidal'] }),
+    // reaches 1, past which the turbulence would outrun sound (Shakura and Sunyaev). The default, 0.6, is
+    // alpha 0.1, the thin disc's own (Shakura and Sunyaev's; 0.1 to 0.4 read off discs that outburst, King,
+    // Pringle and Livio 2007), the disc's viscosity that carries its angular momentum out (E4, 13.12.2026)
+    fieldCollisions: curved(spec('Collisions', 0, 6, 0.01, times(2), 'Higher: orbit matter flows as one gas', { default: 0.6, gate: ['fieldEnabled', 'fieldOrbit|orbitTidal'] }), 2),
+    fieldPressure: spec('Pressure', 0, 1, 0.01, share(0), 'Higher: orbit gas pushes itself apart', { default: 0, gate: ['fieldEnabled', 'fieldOrbit|orbitTidal'] }),
     fieldOrbitHeat: spec('Orbit Heat', 0, 1, 0.01, share(0), 'Outer orbits redder, dimmer; 100% = real', { default: 0, real: 1, gate: ['fieldEnabled', 'fieldOrbit|gridRide|orbitTidal'] })
   }),
   ...within('shape', {

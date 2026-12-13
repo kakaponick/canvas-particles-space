@@ -2,11 +2,11 @@
 // is born in orbit (Orbit Birth, orbitBirth in step_birth.ts): in its band round the main hole, at the speed of
 // the circle through its place scattered by Orbit Scatter, lifted off the equator by Orbit Thickness. A stream
 // gives birth all along, so what the camera finds of it has lived every age: born all at once, it went round
-// in step for good, a ring that breathed in and out with no end (Viscosity 0, Orbit Spread 0, Thickness 0.5:
+// in step for good, a ring that breathed in and out with no end (Orbit Drag 0, Orbit Spread 0, Thickness 0.5:
 // its counts by height 8 to 18 standard deviations apart at any two times on the step's model, 10.12.2026).
 //
 // Where the step moves it by gravity alone, round one hole that neither spins nor moves, with no gas and no
-// jets' field (Viscosity 0, orbitPlaced), the main thread places it at its age (placeOrbit): its orbit, a plane
+// jets' field (Orbit Drag 0, orbitPlaced), the main thread places it at its age (placeOrbit): its orbit, a plane
 // one under the step's own law (the pull falling by Pull Falloff, relativity's term, Far Clock's pace), is a
 // one-dimensional integral between its turning points, and it stands at an age even over its turn, with the
 // turn of its long axis even too where the orbit does not close. What a horizon takes or Jet Length makes anew
@@ -571,7 +571,7 @@ function kerrPlaced (i: number, seed: number) {
   kerrState[5] = motion[2] * light
 }
 
-// Whether matter in orbit round a spin can be placed (kerrPlaced): Viscosity 0, a hole that does not move, every
+// Whether matter in orbit round a spin can be placed (kerrPlaced): Orbit Drag 0, a hole that does not move, every
 // birth of its band on an orbit that stays (traced over its band's radii, lifts, scatter's ends and middle and
 // sixteen angles round it, and SAMPLES births drawn), and every orbit within the field: no farther from the hole
 // than the camera's plane or the far end, as its plane turns about the spin's axis
@@ -658,9 +658,9 @@ function kerrPeriods (r0: number) {
 /**
  * The longest time of matter in orbit round a spin (kerrPeriods), 60 Hz frames: over SAMPLES births each one's
  * radial and polar turn where it stays and the turn of its plane about the spin's axis where nothing winds it in
- * first (Viscosity 0, or 1 / (2 pi Viscosity) turns), or how long it lasts where it does not; a circle that does
+ * first (Orbit Drag 0, or 1 / (2 pi Orbit Drag) turns), or how long it lasts where it does not; a circle that does
  * not stay, ROUNDING e-folds of its going off; the turn of the circle going with the spin at the band's outer
- * edge, and Viscosity's winding; and where some stay and some do not, the births a slot takes to come on one that
+ * edge, and Orbit Drag's winding; and where some stay and some do not, the births a slot takes to come on one that
  * stays, ln SAMPLES over the share that stays of the longest that does not.
  */
 function * kerrOrbitTime (viscosity: number): Generator<void, number, void> {
@@ -967,7 +967,7 @@ function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
  * the longest of SAMPLES births' own, each its turn between its turning points where it stays and otherwise the
  * time it lasts until a horizon takes it or Jet Length makes it anew (a circle that does not stay, which the
  * card leaves by its rounding, ROUNDING e-folds of its going off); the turn of the circle at its band's outer
- * edge; and the time Viscosity `viscosity` takes to wind it in from there, 1 / (2 pi Viscosity) of those turns.
+ * edge; and the time Orbit Drag `viscosity` takes to wind it in from there, 1 / (2 pi Orbit Drag) of those turns.
  */
 function * orbitTime (viscosity: number): Generator<void, number, void> {
   const edge = cls === 1 ? sheetOuter : Math.max(outer * radiusPx, lowest) * unit * Math.sqrt(1 + thick * thick)

@@ -13,7 +13,7 @@
 //
 // A frame of its fall, sheetFall, lives on the card alone: it is cut out of the step's text by name (cut.mjs)
 // and worked out in Node (glsl_run.mjs), as a card rounds it and in doubles, frame after frame, on the numbers
-// the scene hands the step with Particles on Sheet on. What the rest of the step does with it (Viscosity, the
+// the scene hands the step with Particles on Sheet on. What the rest of the step does with it (Orbit Drag, the
 // stroke, a birth) needs the card: `node scripts/lab.mjs step --sheet --records ...` reads it back, and
 // `--aim 3 --sheet` shoots matter across the well's bottom (docs/scene.md).
 import { cutFunction } from '../mirrors/cut.mjs'

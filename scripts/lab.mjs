@@ -48,6 +48,8 @@
 // and its angular momentum, and the whole ring's two beside what they were at its birth.
 //   --frames, --every       how many steps, and after how many a line is read back (300, 100)
 //   --count, --half, --seed the particles, the ring's half width in radii, the seed of their places (24000, 0.15, 7)
+//   --radius                the ring's middle in radii (4): far enough out (8) that a ring the gas spreads over
+//                           3 000 steps meets no horizon, whose intake leaves the ring's sum (E4)
 //   --shader-birth          the ring is born by the step's own orbitBirth instead
 //   --collisions, --pressure, --delay   the gas's two numbers, and the steps it is held off for first (4, 0, 0)
 //   --relativity, --far-clock           the step's (1, 0)
@@ -196,7 +198,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
-const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
+const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'radius', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
 const STEP_SWITCHES = ['shaderBirth', 'engine', 'slide', 'sheet']
 const STEP_JSON = { set: 'settings', records: 'records', equator: 'equator', passes: 'passes' }
 

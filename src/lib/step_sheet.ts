@@ -35,7 +35,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   // by the law the flight's matter in orbit moves by: round a hole that does not spin Newton's pull with
   // relativity's term (wellPull), whose last stable orbit stands at three Schwarzschild radii and inside which
   // matter plunges; round one that spins Kerr's law in its equator (sheetFall); a second hole's pull; and
-  // Viscosity, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
+  // Orbit Drag, which takes its angular momentum so that it spirals in. It is drawn on the sheet where the
   // sheet's own measure puts it: the sheet stands where light passing the hole at a distance is seen and lies
   // as deep as time is slowed at the nearest that light comes (dent() in sheet_glsl.ts), so a body at r
   // stands where light whose nearest approach is r is seen, b = r / sqrt(1 - r_s / r), and lies as deep as
@@ -297,7 +297,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   }
 
   // The loop on the sheet: the particle, pushed already by a change of the flight in its plane (flightPush,
-  // which main calls), falls in the equator by the pull of the holes (sheetFall), loses angular momentum to Viscosity, is taken
+  // which main calls), falls in the equator by the pull of the holes (sheetFall), loses angular momentum to Orbit Drag, is taken
   // wherever a move reaches the well's bottom (or a second hole's throat) and made anew, and its stroke is
   // laid on the surface from where the sheet drew it to where it draws it now. What became of it and that
   // stroke it writes into "did"
@@ -333,7 +333,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       did.reborn = 1;
       return;
     }
-    // Viscosity round the nearer hole, as matter in orbit loses it in the other two loops
+    // Orbit Drag round the nearer hole, as matter in orbit loses it in the other two loops
     if (s_viscosity > 0.0 && r > 0.000001) {
       vec2 centre = secondRadius > 0.0 && length(at - second) < r ? second : vec2(0.0);
       vec2 outward = at - centre;

@@ -162,7 +162,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // the well's bottom, if that is wider) and Disc Reach; its distance from the hole in the hole's radii, the
   // way out from it ("outward") and the way round it Orbital Force turns ("along"), and Orbit Scatter's share
   // ("scatter") of the speed of the circle through its place, which orbitBirth finds (orbitSpeed) and gives it
-  // Sheet Orbit of. At Sheet Orbit 1 it circles and Viscosity winds it in; below 1 it falls in on an ellipse,
+  // Sheet Orbit of. At Sheet Orbit 1 it circles and Orbit Drag winds it in; below 1 it falls in on an ellipse,
   // at 0 straight down the well
   float sheetBorn (out vec2 outward, out vec2 along, out float scatter) {
     vec2 well = sheetWell();

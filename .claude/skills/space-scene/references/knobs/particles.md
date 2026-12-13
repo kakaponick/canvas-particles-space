@@ -62,7 +62,7 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
 |---|---|
 | The share born in orbit; their band, height and speed scatter | `fieldOrbit`, `fieldOrbitRadius`, `fieldOrbitSpread`, `fieldOrbitThick`, `fieldOrbitScatter` |
 | The share born round the second hole | `fieldOrbitSecond` |
-| Draining it; a gas of it | `fieldViscosity`, `fieldCollisions`, `fieldPressure` |
+| A gas of it, whose collisions are its viscosity; a drag nature has not | `fieldCollisions`, `fieldPressure`, `fieldViscosity` |
 | A thin disc's heat, a black body as hot as Disc Temperature in its hottest ring | `fieldOrbitHeat`, `discKelvin` |
 | The jets (below) | `magnet`, `jetLoading`, `jetShape`, `jetLength` |
 
@@ -73,9 +73,12 @@ ways: black-hole.md, "Gravity on the particles"): born on circular orbits, then 
   against it, the horizon 0.28 and 0.20. Born inside it, matter plunges at once. Round a pair
   (`companionSize`, `fieldOrbitSecond` between 0 and 1) each hole keeps a disc whose outer orbits the
   other tears: matter crosses between them and is flung out, which no flow can draw.
-- Draining: an orbit holds until `fieldViscosity` winds it in, over about 1 / (2 pi `fieldViscosity`) turns.
-  A turn far out is long (11 s five radii out at `gravityStrength` 1 and the default size, under a second
-  on the last stable orbit), so a disc that must drain within a shot takes 0.1 to 0.2, or a stronger
+- Draining: a disc's own viscosity is its gas's (`fieldCollisions` 0.6, the default, alpha 0.1), which
+  spreads a ring both ways and keeps its angular momentum: the inner matter falls as the outer moves out.
+  `fieldViscosity` (Orbit Drag, `fieldViscosity` 0, the default and nature's) is a drag that winds an orbit
+  in over about 1 / (2 pi `fieldViscosity`) turns, its angular momentum lost to nowhere. A turn far out is
+  long (11 s five radii out at `gravityStrength` 1 and the default size, under a second on the last stable
+  orbit), so a disc that must drain within a shot takes `fieldViscosity` 0.1 to 0.2, or a stronger
   `gravityStrength`.
 - A gas, as measured on a ring 0.3 radii wide 4 radii out, `fieldViscosity` 0, `gravityStrength` 1:
   `fieldCollisions` 1 spreads it to 3.0..5.0 radii in two turns (15 s) and 2.0..6.5 after eight, when its

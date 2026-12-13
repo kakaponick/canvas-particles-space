@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A ring's lost angular momentum read off a disc the horizon feeds (2026-12-13)
+- Wanted / got: E4's size, the angular momentum a ring in orbit loses to Viscosity 0.01 over a film; `measure()`'s
+  `momentum` held within 0.32% over 3 600 steps under that drag, since what the horizon takes is born again in its
+  band with a new orbit's L: it reads a disc fed in a steady state, not what a ring lost. The ring's loss (16.5%
+  in 10 s) came from a throwaway law running the step's model on a ring born at once, which knows no gas.
+- Missing: `measure()` telling the matter born since a mark (a field's first generation) from what was made anew,
+  with that cohort's L and distances; and the step's model holding the gas, so a gas ring is read in Node.
+- Where: `momentum` in `src/lib/scene_measure.ts`, `scripts/measure.mjs`; the habit: a ring's loss is read with
+  `node scripts/lab.mjs step --engine --shader-birth --set '{"orbitSpread":0}'`, whose ring line reads one ring.
+
 ### A traced disc's band past seven radii drawn as specks (2026-12-13)
 - Wanted / got: the traced disc out to where Novikov and Thorne's light falls to 3% (`flowAFrom` and `flowATo`
   4.45, `flowASpread` 6.5, 1.2 to 7.7 radii, Black Hole Size 8, the camera from 11 to 180 radii); the disc

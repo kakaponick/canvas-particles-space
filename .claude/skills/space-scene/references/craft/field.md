@@ -129,7 +129,7 @@ hole at 0.5:
   well fills and how bright each stroke is. At 720p, `gridTilt` 66, `gridDepth` 2.4, 20000 particles at
   `baseBrightness` 0.6 and `trailIntensity` 0.15 streak the flat densely and hide the lines under it: sweep
   the count and `baseBrightness` at the shot's framing until the lines show through.
-- The disc is born full at once; the stream into the throat needs Viscosity's seconds to form, so a `warmup`
+- The disc is born full at once; the stream into the throat needs Orbit Drag's (`fieldViscosity`) seconds to form, so a `warmup`
   of 8 before a shot that opens on it. Orbits hold, so only `fieldViscosity` (or a `gridRideOrbit` below 1)
   brings matter to the throat, and the disc turns by `gravityStrength`'s clock: at 1 an orbit five radii out
   takes 11 s.
@@ -140,8 +140,8 @@ at `gridTilt` 0 with the hole at 0.5:
 
 | The matter | Law: cause -> stroke | Settings | Grown, warm-up | From the side | From above |
 |---|---|---|---|---|---|
-| circles, a disc on the sheet | Born on circular orbits, wound in slowly by Viscosity -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat streaked round, bright on its far half and faint on its near one (seen again with 3D off on 2026-12-08), the inner edge a ring at the throat's mouth (the last stable orbit), the wall below nearly bare | Rings of streaks round the shadow, closest at the throat |
-| drains into the throat | Viscosity takes angular momentum faster, so more matter crosses the last stable orbit and plunges -> matter crowding at the mouth and a stream over its rim | `fieldViscosity` 0.2 (0.15 a thinner one) | 8 s | The mouth lit bright, a stream pouring over its rim on the side coming toward the camera and fading down the wall | |
+| circles, a disc on the sheet | Born on circular orbits, wound in slowly by Orbit Drag -> strokes round the hole, faster inward | `gridRideOrbit` 1, `fieldViscosity` 0.01 | 8 s | The flat streaked round, bright on its far half and faint on its near one (seen again with 3D off on 2026-12-08), the inner edge a ring at the throat's mouth (the last stable orbit), the wall below nearly bare | Rings of streaks round the shadow, closest at the throat |
+| drains into the throat | Orbit Drag takes angular momentum faster, so more matter crosses the last stable orbit and plunges -> matter crowding at the mouth and a stream over its rim | `fieldViscosity` 0.2 (0.15 a thinner one) | 8 s | The mouth lit bright, a stream pouring over its rim on the side coming toward the camera and fading down the wall | |
 | swings in from every side | Born slower than circular, every particle falls in on an ellipse -> strokes crossing the disc and pouring into the throat | `gridRideOrbit` 0.4 | 5 s | Streaks cut across the disc and pour into the throat over its whole near side, fading down the wall | |
 | lines the wall from mouth to hole | A flow told to fall, laid on the sheet: its path runs down the surface -> strokes down the wall, wound by its swirl | `fieldEnabled` false, `gridTilt` 66, `gridDepth` 2.8, `blackHoleY` 0.7, `flowA` 1.5, `flowACount` 9000, `flowAFrom` 9, `flowATo` 0.8, `flowASpread` 6, `flowASwirl` 0.7, `flowALife` 8, `flowATrail` 0.6, `flowASize` 1.2 | said, 0 | The wall lined from the mouth to the hole, all the way round, turning as it goes | |
 | rings the mouth of the well | A flow told to circle at 4 radii, laid on the sheet -> strokes round the mouth | with the row above, `flowB` 1.5, `flowBCount` 3000, `flowBFrom` and `flowBTo` 4, `flowBSpread` 1, `flowBSwirl` 1, `flowBLife` 10, `flowBTrail` 0.9 | said, 0 | A bright ring lying on the sheet round the mouth | |

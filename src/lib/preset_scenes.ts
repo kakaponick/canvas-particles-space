@@ -60,7 +60,8 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     }
   },
   // Matter in orbit as a gas: born on circles five radii out, it takes its neighbours' motion (Collisions),
-  // pushes from dense to thin (Pressure), loses angular momentum (Viscosity) and glows by a thin disc's heat.
+  // which carries its angular momentum out as its inner matter falls, pushes from dense to thin (Pressure)
+  // and glows by a thin disc's heat.
   // The disc of the lab film of 09.12.2026 that showed light adding, seen from the same place
   {
     id: 'gas-disc',
@@ -440,7 +441,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
 
   // The textbook's rubber sheet with matter living on it: the setup of craft/field.md, "On the sheet", a disc
-  // circling on the flat of the well that Viscosity winds over the rim of the throat
+  // circling on the flat of the well that Orbit Drag winds over the rim of the throat
   {
     id: 'gravity-well',
     name: 'Gravity Well',

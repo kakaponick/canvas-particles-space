@@ -27,7 +27,7 @@ Keys: the pull `gravityStrength`, `gravityFalloff`, `gravityReach`, `gravityRela
   hole's centre, good to half a radius at 720p.
 - Traps of the disc: inside the last stable orbit it spirals in; inside `horizonScale` it is taken; beyond
   `gravityReach` it never forms; a strong pull with high inertia drains the field into the horizon;
-  `fieldViscosity` drains matter in orbit; `orbitalSwirlSpeed` below 1 lets what turns with the stream
+  `fieldViscosity` above 0 drains matter in orbit; `orbitalSwirlSpeed` below 1 lets what turns with the stream
   spiral in.
 - `gravityFalloff` below 2 shows the reach as an edge where a still strong pull stops (a long exposure draws
   wide, open knots); above 2 digs a tight funnel that feeds the ring hard.

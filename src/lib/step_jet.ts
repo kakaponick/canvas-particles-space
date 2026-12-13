@@ -52,7 +52,7 @@ export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // t
 
   // Whether the jets' field holds matter "from" the hole, the disc turning about "axis", with "gravitational"
   // the hole's G M / c^2 and "light" light's speed (scene units a 60 Hz frame), and how it moves it.
-  // The simulation's flow carries the gas wherever its own laws move it, and the disc's laws (Viscosity,
+  // The simulation's flow carries the gas wherever its own laws move it, and the disc's laws (Orbit Drag,
   // Collisions, Pressure) stand in for them only where the gas is the disc's: the field holds what stands
   // where it is stronger than the gas, sigma = b^2 / rho above 1, the funnel, where the gas is frozen into the
   // field and goes up it or into the hole; and below sigma 1 what the table's gas carries away for good, the

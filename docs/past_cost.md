@@ -18,19 +18,20 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | none (`696304c`) | the defaults | | 0.13 s | 0.39 s |
 | | Size 44, Depth 0 | about 4 000 | 0.23 s | 0.84 s |
 | | Base Speed 0 | | | 0.60 s |
-| **Matter in orbit is born at its age** (E13c) | the defaults (Viscosity 0.01) | 1 217 | 0.15 s | |
-| | Viscosity 0, placed on the main thread | 459 | 0.23 s | 1.04 s, 0.68 of it the placing |
-| | Viscosity 0.001 | 12 172 | 0.91 s | 4.87 s |
+| **Matter in orbit is born at its age** (E13c) | the defaults, the gas on (Collisions 0.6; E4, 13.12.2026, read at Collisions 1): the falls | 12 964 | 0.24 s | |
+| | Collisions 0, Orbit Drag 0.01 | 1 217 | 0.15 s | |
+| | Collisions 0, Orbit Drag 0, placed on the main thread | 459 | 0.23 s | 1.04 s, 0.68 of it the placing |
+| | Collisions 0, Orbit Drag 0.001 | 12 172 | 0.91 s | 4.87 s |
 | | Orbit Scatter 0.5 | 7 240 | 0.59 s | 2.90 s |
 | | Pull Falloff 4, Jet Length 4 | | 1.11 s | 5.98 s |
-| **Matter on the sheet is born at its age** (E13d) | the defaults (Viscosity 0.01) | 1 699 | 0.26 s | |
-| | Viscosity 0, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, 1.13 of it the main thread |
-| | Viscosity 0.001 | 16 990 | 1.66 s | 8.79 s |
-| | Viscosity 0, Sheet Orbit 0.5, placed, each orbit held as long as it lasts | the flight's | 0.57 s | 2.59 s, 2.19 of it the placing |
-| **Round a spin**, Spin 0.9 (E13e): in orbit | Viscosity 0, placed | | 0.23 s | 1.57 s, 1.03 of it the placing |
-| in orbit | the defaults | | 0.26 s | 1.05 s |
-| on the sheet | Viscosity 0, placed | | 0.22 s | 1.35 s |
-| on the sheet | the defaults | | 1.66 s | |
+| **Matter on the sheet is born at its age** (E13d) | Orbit Drag 0.01 | 1 699 | 0.26 s | |
+| | Orbit Drag 0, the defaults, circles placed on the main thread | the flight's | 0.26 s | 1.56 s, 1.13 of it the main thread |
+| | Orbit Drag 0.001 | 16 990 | 1.66 s | 8.79 s |
+| | Orbit Drag 0, Sheet Orbit 0.5, placed, each orbit held as long as it lasts | the flight's | 0.57 s | 2.59 s, 2.19 of it the placing |
+| **Round a spin**, Spin 0.9 (E13e): in orbit | Collisions 0, Orbit Drag 0, placed | | 0.23 s | 1.57 s, 1.03 of it the placing |
+| in orbit | Collisions 0, Orbit Drag 0.01 | | 0.26 s | 1.05 s |
+| on the sheet | Orbit Drag 0, the defaults, placed | | 0.22 s | 1.35 s |
+| on the sheet | Orbit Drag 0.01 | | 1.66 s | |
 | **Below Inertia 1** (E13f) | Inertia 0.92, the crossings at the speed it leaves (master: the falls, 459, cut) | 1 966 | 0.22 s (0.15) | 0.81 s (0.29) |
 | | Base Speed 0, Inertia 0.92, placed by the damped fall (master: 459, cut) | 13 725 | 0.57 s (0.12) | 1.22 s |
 | | Base Speed 0, Inertia 0, placed | 170 731 | 0.56 s (0.16) | 1.24 s (0.14) |

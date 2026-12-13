@@ -362,7 +362,7 @@ export interface StepSettings {
   // band's width, in black hole radii; its height off the equator as a share of the radius; the scatter of
   // its speed round a circular orbit's; the share of it round the second hole; the way it goes round (1 as
   // Orbital Force turns, -1 the other); the share of its speed round a hole it loses for each radian it
-  // turns (Viscosity)
+  // turns (Orbit Drag, a drag nature has not)
   orbitShare: number
   orbitRadius: number
   orbitSpread: number

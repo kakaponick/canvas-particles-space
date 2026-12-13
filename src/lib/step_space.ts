@@ -336,9 +336,10 @@ ${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew
 
 ${SPACE_RING_GLSL}
 
-    // Matter in orbit loses angular momentum to Viscosity round the nearer hole: its speed round that hole
-    // falls by Viscosity of itself for each radian it turns, so it spirals in over 1 / (2 pi Viscosity)
-    // turns, as gas in a disc does, whose tangled field this is: what the jets' field holds loses none.
+    // Matter in orbit loses angular momentum to Orbit Drag round the nearer hole, a drag nature has not: its
+    // speed round that hole falls by Orbit Drag of itself for each radian it turns, so it spirals in over
+    // 1 / (2 pi Orbit Drag) turns and what it lost goes nowhere; a disc's own viscosity is the gas's
+    // (Collisions, gasMeet), which carries it outward. What the jets' field holds loses none.
     // Matter in orbit and in a jet is made anew past Jet Length, the one boundary of both
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);

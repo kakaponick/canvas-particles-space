@@ -17,6 +17,8 @@ twice these.
 | The defaults at 200 000, in flight | 445.7 and 467.8 (481.7 and 487.5) | the same |
 | A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 (452.3 and 456.4), 0.92 of it | F21's shift along each image's ray, 11.12.2026, against `ebf34ac1` |
 | E22's passes in the text, run by no frame: the defaults; at 200 000 | 111.8, 113.4 and 112.7 (104.8, 113.0 and 112.4); 459.7, 471.5 and 469.5 (459.0, 467.5 and 470.1), 1.00 of it | E22's gate, 11.12.2026, against `d240c395`, before them, three runs each, alternated; as first landed, a division after `stepSpace` that Direct3D flattened, 1.04 and 1.07 (docs/render.md, "The step is its parts") |
+| A disc of 24 000 in orbit (Orbit Birth 1, Base Speed 0), the gas on at its default, Collisions 0.6 | 146.1 with the census, two draws a frame (114.4 at Collisions 0), 1.28 of it; the means, a cover draw the bench counts with the ring's fade, 3.1 (0.6, the fade alone) | E4, the disc's viscosity on by default, 13.12.2026, one run each in one bench: the law's own cost on its path, taken; the defaults hold no matter in orbit and draw no pass |
+| The same at 200 000 | 859.8 (532.5), 1.61 of it | the same |
 | The Accretion Ring | 46.6 to 47.3 (44.2 to 45.0); at 200 000, 150.6 to 150.7 (139.1 to 141.9) | Orbital Force's medium in the text (E21), 10.12.2026 |
 | Expansion 1 and −1, Hubble's drag on | 45.8 to 47.2 (44.9 to 46.4); Expansion 1 at 200 000, 144.6 to 145.1 (143.8 to 145.2) | Hubble's drag, 10.12.2026 |
 | Orbital Force 40 with no flight | 98.7 and 107.6 (118.6 and 92.9); at 200 000 in flight, 398.9 and 404.8 (370.6 and 375.3), 1.07 to 1.08 of it | E23, 11.12.2026, against `c9b2bc77`, alternated |
@@ -91,8 +93,10 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   and one hole alone run none of it.
 - **The gas** (Collisions or Pressure above 0) draws the field again as points into its map (the census), makes a
   pass over the map (the means), and reads four cells for each particle in orbit, eight with Pressure: with all of
-  200 000 in orbit the three took 2.2 times the step alone, 2.8 with Pressure (the integrated card, 06.12). With
-  both at 0 the step makes one comparison a particle and no pass is drawn.
+  200 000 in orbit the three took 2.2 times the step alone, 2.8 with Pressure (the integrated card, 06.12); on the
+  RTX at Collisions 0.6 the step with its census 1.28 of the step alone at 24 000 and 1.61 at 200 000, the means
+  2.5 µs (E4, below). The census draws points two pixels wide (a geometry shader of ANGLE's, above). With both at
+  0, or no matter in orbit (the defaults), the step makes one comparison a particle and no pass is drawn.
 - **Ray Image's code holds every particle's registers.** Both images, their light and the near camera's secant
   (F3) cost every particle some 0.4 ns at 200 000 whether it is imaged or not: the flight, where few are, as much
   as a disc all of which is (above). The same build with the images' loop compiled out read 146 to 173 against
@@ -117,9 +121,6 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
   one that does not write it is not drawn; instanced lines one pixel long, 323 to 332; a transform feedback of
   every particle 107 to 110, and the same with the images' arithmetic compiled out 107.5: the cost is a second
   read of the records (108 bytes a particle) and the write, not the arithmetic. The images stay in the step.
-
-**Open.** The gas on RTX at 24 000, the census and the means timed as passes of their own: the next change to the
-gas takes it first. Both censuses draw points two pixels wide (above: a geometry shader of ANGLE's for each).
 
 ## The step's cold compile
 
