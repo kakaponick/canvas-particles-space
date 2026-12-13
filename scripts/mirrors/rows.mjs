@@ -2506,6 +2506,37 @@ export function mirrorRows (m) {
           ({ clock, ux, uy, uz, bx, by, bz, gamma, light }) => [ownPace(clock, [ux, uy, uz], [bx, by, bz, gamma], light)])
       ]
     })(),
+    // Kerr's w inside a spinning hole's floor (E66, step_space_pair.ts): a body's w from its u and dt / dtau, and its
+    // u from its w and energy. Spins of 0.3 and 0.998 about two axes, places from 1.05 of the horizon to a few r_s,
+    // on the axis's way and off it, speeds up to light's and clocks to 400 times the far camera's
+    ...(() => {
+      const { kerrBeside, kerrMotion } = m.pair_metric
+      const rs = 2
+      const light = 0.65
+      const holes = [[0.3, [0, 0, 1]], [0.998, [0.6, 0, 0.8]]]
+      const ways = [[1, 0, 0.05], [0.3, -0.7, 0.9], [0, 0.02, 1]].map(way => way.map(c => c / Math.hypot(...way)))
+      const speeds = [[0, 0, 0], [-0.8, 0.1, 0.2], [0.3, -0.5, -0.4]]
+      const cases = holes.flatMap(([spin, [ax, ay, az]]) => ways.flatMap(way => [1.05, 1.5, 4].flatMap(share => speeds.map(([vx, vy, vz]) => {
+        const [x, y, z] = way.map(c => c * share * rs * m.units.horizonRadius(spin))
+        return { spin, ax, ay, az, x, y, z, ux: vx * light, uy: vy * light, uz: vz * light, rs, light }
+      }))))
+      const one = (name, args, run, gives, inputs, side) => ({
+        name,
+        law: 'Kerr\'s w inside a spinning hole\'s floor, which the step\'s Kerr law keeps: ' + args,
+        sides: [glsl('step', name, { run, gives }), ts('pair_metric.ts', name, side)],
+        inputs,
+        // Speeds to light's and times to 400, divided by Delta near the horizon: a float's ten-thousandths of them
+        tolerance: 0.0002
+      })
+      return [
+        one('kerrBeside', 'its w from its u and dt / dtau', 'vec3 o = kerrBeside(vec3(x, y, z), vec3(ux, uy, uz), time, vec3(ax, ay, az), spin, rs, light);',
+          ['o.x', 'o.y', 'o.z'], cases.flatMap(c => [1.1, 20, 400].map(time => ({ ...c, time }))),
+          ({ x, y, z, ux, uy, uz, time, ax, ay, az, spin, rs, light }) => kerrBeside([x, y, z], [ux, uy, uz], time, [ax, ay, az], spin, rs, light, [0, 0, 0])),
+        one('kerrMotion', 'its u from its w and energy', 'vec3 o = kerrMotion(vec3(x, y, z), vec3(ux, uy, uz), energy, vec3(ax, ay, az), spin, rs, light);',
+          ['o.x', 'o.y', 'o.z'], cases.flatMap(c => [0.6, 1, 3].map(energy => ({ ...c, energy }))),
+          ({ x, y, z, ux, uy, uz, energy, ax, ay, az, spin, rs, light }) => kerrMotion([x, y, z], [ux, uy, uz], energy, [ax, ay, az], spin, rs, light, [0, 0, 0]))
+      ]
+    })(),
     {
       name: 'debrisOffset',
       law: 'where a piece of a torn star stands in it, drawn by its mass from the star\'s table of mass (Lane and Emden\'s polytrope) and evenly over the sphere',

@@ -173,23 +173,25 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
   // Each hole's floor: its capture radius, no nearer than PAIR_FLOOR of its horizon (stepSpace's pairSizes)
   pair.floors = pair.floors.map((floor, k) => Math.max(floor, m.units.PAIR_FLOOR * pair.sizes[k] * m.units.horizonRadius(Math.hypot(...spinsOf[k]))))
-  // The sphere each takes a body at: its capture radius, and for a hole of that metric that spins its floor
-  // (stepSpace's captures)
-  for (const [k, h] of holes.entries()) h.takes = exactPair && h.spin > 0 ? pair.floors[k] : h.capture
+  // The sphere each takes a body at: its capture radius, spinning or not, inside a floor of the pair's metric the
+  // hole's own law moving the body (stepSpace's captures, E66)
+  for (const h of holes) h.takes = h.capture
   // The row pairMotion reads, laid again whenever the pair moves
   pair.row = m.pair_metric.pairRow(pair, light)
   const pairOut = new Float64Array(4)
-  // Inside the floor of a moving hole of a pair that spins neither a body moves by that hole's own law in its own
-  // frame (E67, stepSpace's ownHole: step_space_pair.ts): the hole that holds it (ownFloor, -1 for none), the hole's
-  // boost, the body's place there and where its last move there started, and a vector to work in
-  const { pairBoostBy, ownPlace, labPlace, ownSpeedOf, labSpeedOf, ownPace } = m.pair_metric
+  // Inside the floor of a hole of a pair that moves or spins a body moves by that hole's own law in its own frame
+  // (E67, E66, stepSpace's ownHole: step_space_pair.ts), Kerr's round a spinning hole: the hole that holds it
+  // (ownFloor, -1 for none), the hole's boost, the body's place there and where its last move there started, and
+  // vectors to work in
+  const { pairBoostBy, ownPlace, labPlace, ownSpeedOf, labSpeedOf, ownPace, kerrBeside, kerrMotion } = m.pair_metric
   const ownBoost = [0, 0, 0, 1]
   const ownAt = [0, 0, 0]
   const ownFrom = [0, 0, 0]
   const ownWork = [0, 0, 0]
+  const ownMotion = [0, 0, 0]
   const boostWork = [0, 0, 0, 1]
   function ownFloor (x, y, z) {
-    if (spinning || !pairStirs) return -1
+    if (!spinning && !pairStirs) return -1
     for (let k = 0; k < 2; k++) {
       pairBoostBy(pair.speeds[k], light, boostWork)
       ownPlace([x - holes[k].at[0], y - holes[k].at[1], z - holes[k].at[2]], boostWork, ownWork)
@@ -582,6 +584,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
   const oAt = [0, 0, 0]
   const oKept = [0, 0, 0]
+  // A body's constants round a spinning hole as it leaves its floor (E66)
+  const frameHeld = new Float64Array(4)
   // The speed a birth in orbit at p, away from the hole, going round along r starts at round the spin: the step's
   // orbitSpeed (the miss of its pull from holding it, orbitMiss, brought to 0 by the secant method from Kerr's
   // circle for the spin as the orbit's plane has it), here to the doubles' precision
@@ -977,11 +981,17 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         if (!opened[k]) continue
         const centre = holes[k].at
         const [tx, ty, tz] = spunOf[k].axis
-        spinAt[0] = x - centre[0]
-        spinAt[1] = y - centre[1]
-        spinAt[2] = z - centre[2]
         const angle = spinTurns[k]
-        turnBy(spinAt, tx, ty, tz, angle)
+        if (owned && k === ownHole) {
+          // (in the hole's own frame inside its floor, E66)
+          turnBy(ownAt, tx, ty, tz, angle)
+          labPlace(ownAt, ownBoost, spinAt)
+        } else {
+          spinAt[0] = x - centre[0]
+          spinAt[1] = y - centre[1]
+          spinAt[2] = z - centre[2]
+          turnBy(spinAt, tx, ty, tz, angle)
+        }
         x = centre[0] + spinAt[0]
         y = centre[1] + spinAt[1]
         z = centre[2] + spinAt[2]
@@ -1017,12 +1027,23 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let roomZ = 0
       byHole[0] = false
       byHole[1] = false
-      // The floor of a moving hole that holds it, in that hole's frame; leaving it, its speed is the coordinates' u
-      // again (E67, stepSpace's ownNow)
+      // The floor of a hole of a pair that moves or spins that holds it, in that hole's frame; leaving it, its speed is
+      // the coordinates' u again, from u' and dt' / dtau there, round a spinning hole those of the w it kept (E67, E66,
+      // stepSpace's ownNow)
       const floorOf = exactPair && inertial ? ownFloor(x, y, z) : -1
       if (owned && floorOf !== ownHole) {
-        const own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
-        labSpeedOf([kx, ky, kz], own, ownBoost, light, ownWork)
+        let own
+        ownMotion[0] = kx
+        ownMotion[1] = ky
+        ownMotion[2] = kz
+        if (holes[ownHole].spin > 0) {
+          const { axis, size, rs } = spunOf[ownHole]
+          kerrO.kerrHeld(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, frameHeld)
+          kerrMotion(ownAt, [kx, ky, kz], frameHeld[0], axis, size, rs, light, ownMotion)
+          kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock)
+          own = 1 / oClock[0]
+        } else own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
+        labSpeedOf(ownMotion, own, ownBoost, light, ownWork)
         kx = ownWork[0]
         ky = ownWork[1]
         kz = ownWork[2]
@@ -1035,11 +1056,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         ownPlace([x - holes[ownHole].at[0], y - holes[ownHole].at[1], z - holes[ownHole].at[2]], ownBoost, ownAt)
       }
       const ownNow = owned || entering
-      // (and where no hole spins outside both floors, read in each hole's own frame, inside which a body moves by that
-      // hole's own law beside the other's pull, E31 and E67: stepSpace's pairOwnFloor)
+      // (and outside both floors, read in each hole's own frame, inside which a body moves by that hole's own law beside
+      // the other's pull, E31, E67 and E66: stepSpace's pairOwnFloor)
       const paired = !ownNow && exactPair && !orbiting && holes.every((h, k) => {
         const distSq = (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2
-        return distSq < h.reach * h.reach && (spunPair || ownDistSq(x, y, z, k) >= pair.floors[k] * pair.floors[k])
+        return distSq < h.reach * h.reach && ownDistSq(x, y, z, k) >= pair.floors[k] * pair.floors[k]
       })
       const whirled = paired && (spunPair || pairStirs)
       rode.fill(0)
@@ -1077,8 +1098,24 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           ay += (swirl[2] * ox - swirl[0] * oz) * turn
           az += (swirl[0] * oy - swirl[1] * ox) * turn
         }
-        if (paired || ownIt) continue
-        if (spunFlight && holes[k].spin > 0) {
+        if (paired) continue
+        // Inside a spinning hole's floor, in its frame, s's pace and the pull that closes the piece are its own
+        // (E66); the other's pull is Schwarzschild's there (stepSpace's floor's loop), and the round it comes in by
+        // takes none of a spinning other's, as the loop before hands it on
+        if (ownIt) {
+          if (holes[k].spin > 0) {
+            sPace *= sPaceK(k, ox, oy, oz, away)
+            if (opened[k] && !entering) {
+              spunPullK(k, ox, oy, oz, away, dragAtO(away, holes[k].shadow) * (1 + step.dragFalloff / 3))
+              cx += pulled[0]
+              cy += pulled[1]
+              cz += pulled[2]
+            }
+          }
+          continue
+        }
+        if (spunFlight && holes[k].spin > 0 && !owned) {
+          if (entering) continue
           // Kerr's pull with the constants the piece opened with, which closes it, and the push of turning space
           sPace *= sPaceK(k, ox, oy, oz, away)
           if (opened[k]) {
@@ -1136,8 +1173,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         if (!whirled) {
           const time = pairOwnTime(fieldAt, light, keptAs, 0)
           for (let c = 0; c < 3; c++) keptAs[c] -= fieldAt[PAIR_FIELD_CARRY + c] * time
-          // coming into a moving hole's floor, its 4-velocity (c T, u) in that hole's frame (E67)
-          if (entering) ownSpeedOf(keptAs, time, ownBoost, light, keptAs)
+          // coming into a floor, its 4-velocity (c T, u) in that hole's frame (E67), and round a spinning hole Kerr's w
+          // from them (E66)
+          if (entering) {
+            const ownTime = ownBoost[3] * (time - (ownBoost[0] * keptAs[0] + ownBoost[1] * keptAs[1] + ownBoost[2] * keptAs[2]) / light)
+            ownSpeedOf(keptAs, time, ownBoost, light, keptAs)
+            if (holes[ownHole].spin > 0) {
+              const { axis, size, rs } = spunOf[ownHole]
+              kerrBeside(ownAt, keptAs, ownTime, axis, size, rs, light, keptAs)
+            }
+          }
         }
         kx = keptAs[0]
         ky = keptAs[1]
@@ -1170,15 +1215,31 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       }
       // The hole's own pull in its frame, by its own clock, at the speed kept there; the other's beside it, less the
       // hole's own fall, which its frame shares (E67, stepSpace's ownHole)
+      // Round a spinning hole its pull is Kerr's, the piece it came in by closed with its constants as it comes in, and
+      // the fall is counted in s (E66, stepSpace's floor's loop)
       owned = ownNow
       if (owned) {
         const away = Math.max(Math.hypot(ownAt[0], ownAt[1], ownAt[2]), 1)
-        const momentumSq = (ownAt[1] * kz - ownAt[2] * ky) ** 2 + (ownAt[2] * kx - ownAt[0] * kz) ** 2 + (ownAt[0] * ky - ownAt[1] * kx) ** 2
-        const pull = pullAt(away, holes[ownHole].shadow) * wellPull(momentumSq, away) / away
         const fall = pair.falls[ownHole]
-        fx -= ownAt[0] * pull + fall[0]
-        fy -= ownAt[1] * pull + fall[1]
-        fz -= ownAt[2] * pull + fall[2]
+        if (holes[ownHole].spin > 0) {
+          if (entering) {
+            const { axis, size, rs, held } = spunOf[ownHole]
+            kerrO.kerrHeld(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, held)
+            spunPullK(ownHole, ownAt[0], ownAt[1], ownAt[2], away, dragAtO(away, holes[ownHole].shadow) * (1 + step.dragFalloff / 3))
+            fx += pulled[0]
+            fy += pulled[1]
+            fz += pulled[2]
+          }
+          fx -= fall[0] * sPace
+          fy -= fall[1] * sPace
+          fz -= fall[2] * sPace
+        } else {
+          const momentumSq = (ownAt[1] * kz - ownAt[2] * ky) ** 2 + (ownAt[2] * kx - ownAt[0] * kz) ** 2 + (ownAt[0] * ky - ownAt[1] * kx) ** 2
+          const pull = pullAt(away, holes[ownHole].shadow) * wellPull(momentumSq, away) / away
+          fx -= ownAt[0] * pull + fall[0]
+          fy -= ownAt[1] * pull + fall[1]
+          fz -= ownAt[2] * pull + fall[2]
+        }
       }
       if (!whirled) turnedBy.fill(0)
       if (left <= 0 && !inertial) break
@@ -1238,14 +1299,15 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         gy -= cy
         gz -= cz
       }
+      // (inside a floor the hole's own alone, in its frame: E66)
       for (let k = 0; k < holes.length; k++) {
-        opened[k] = spunFlight && byHole[k] && holes[k].spin > 0 && !paired
+        opened[k] = spunFlight && byHole[k] && holes[k].spin > 0 && !paired && (!owned || k === ownHole)
         if (!opened[k]) continue
         spunOpen = true
         const { axis, size, rs, held } = spunOf[k]
-        const ox = x - holes[k].at[0]
-        const oy = y - holes[k].at[1]
-        const oz = z - holes[k].at[2]
+        const ox = owned ? ownAt[0] : x - holes[k].at[0]
+        const oy = owned ? ownAt[1] : y - holes[k].at[1]
+        const oz = owned ? ownAt[2] : z - holes[k].at[2]
         const away = Math.max(Math.hypot(ox, oy, oz), 1)
         const drag = dragAtO(away, holes[k].shadow)
         kerrO.kerrHeld(ox / rs, oy / rs, oz / rs, kx / light, ky / light, kz / light, axis[0], axis[1], axis[2], size, held)
@@ -1401,7 +1463,38 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const ty = y + my * reach
         const tz = z + mz * reach
         let sOver = 1
-        if (spunOpen) {
+        if (owned && spunOpen) {
+          // Inside a spinning hole's floor, in its frame (E66): its clock Kerr's with the piece's constants, s's pace
+          // its Sigma / r^2 and at the last round its turn's rate, its far camera's pace that of its frame at the motion
+          // its w gives (kerrMotion, ownPace); the other's ownClock where that place stands in the coordinates, the
+          // speed's own slowing taken once (step_space_clock.ts, own)
+          const { axis, size, rs, held } = spunOf[ownHole]
+          const ox = ownAt[0] + mx * reach
+          const oy = ownAt[1] + my * reach
+          const oz = ownAt[2] + mz * reach
+          const tAway = Math.max(Math.hypot(ox, oy, oz), 1)
+          sOver = sPaceK(ownHole, ox, oy, oz, tAway)
+          if (round === rounds) {
+            kerrO.kerrTurn(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oTurn)
+            middle[ownHole] = (dragAtO(tAway, holes[ownHole].shadow) * oTurn[0] + step.relativity * oTurn[1]) * (light / rs)
+          }
+          pace = 1
+          if (step.farClock > 0) {
+            kerrO.kerrClock(ox / rs, oy / rs, oz / rs, axis[0], axis[1], axis[2], size, held, oClock)
+            kerrMotion([ox, oy, oz], moving, held[0], axis, size, rs, light, ownMotion)
+            pace = 1 + (ownPace(oClock[0], ownMotion, ownBoost, light) - 1) * step.farClock
+            const other = 1 - ownHole
+            if (byHole[other]) {
+              labPlace([ox, oy, oz], ownBoost, ownWork)
+              const px = holes[ownHole].at[0] + ownWork[0] - holes[other].at[0]
+              const py = holes[ownHole].at[1] + ownWork[1] - holes[other].at[1]
+              const pz = holes[ownHole].at[2] + ownWork[2] - holes[other].at[2]
+              const pAway = Math.max(Math.sqrt(Math.max(px * px + py * py + pz * pz, 1)), holes[other].takes)
+              pace *= 1 + (ownClock(px, py, pz, pAway, ownMotion[0], ownMotion[1], ownMotion[2], holes[other].shadow, holes[other].lift) - 1) * step.farClock
+              if (light > 0) pace /= 1 + (1 / Math.sqrt(1 + (ownMotion[0] ** 2 + ownMotion[1] ** 2 + ownMotion[2] ** 2) / (light * light)) - 1) * step.farClock
+            }
+          }
+        } else if (spunOpen) {
           // Each hole that pulls the piece: a spinning one's clock Kerr's with the constants it opened the piece
           // with, s's pace its Sigma / r^2, and at the last round its turn's rate; a still one's ownClock; where
           // both pull, the speed's own slowing taken once (step_space_clock.ts)

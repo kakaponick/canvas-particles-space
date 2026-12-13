@@ -5,9 +5,11 @@
 // (the holes' list, where the particle stands and what it keeps, the push that opens the piece, the constants a
 // spinning hole opened it with) and the laws' clocks (step_laws.ts, step_kerr.ts, step_pair.ts), and leaves the
 // loop piece, span, spanS, the clock and each spinning hole's turn of the piece for each frame of it (middle).
-// `own` writes the round of a body inside a moving hole's floor (E67), in that hole's own frame, which the floor's
-// loop runs (step_space_pair.ts): no hole spins there and the pair's metric is not read, so its clock is the frame's
-// alone; without it the text is the round of every other body, which holds none of the frame's
+// `own` writes the round of a body inside the floor of a hole of a pair that moves or spins (E67, E66), in that
+// hole's own frame, which the floor's loop runs (step_space_pair.ts): the pair's metric is not read, so its clock is
+// the frame's alone, Kerr's round a spinning hole with the constants the floor's loop opened the piece with (ownHeld),
+// its turn the piece's one (middle[0]); without it the text is the round of every other body, which holds none of the
+// frame's
 const spaceClockGlsl = (own: boolean) => `      // The piece it takes, of the far camera's time, and its own time and its time s in it. Its own clock
       // runs at a pace of the far camera's (ownClock, round a spinning hole kerrClock; at Far Clock's share)
       // and s at 1 / sPace of its own, and both change along the piece. The first round reads them where the piece
@@ -35,7 +37,7 @@ const spaceClockGlsl = (own: boolean) => `      // The piece it takes, of the fa
       float piece = left;
       float guess = 0.0;
       vec2 clock = vec2(1.0);
-      bool spun = opened[0] || opened[1];
+      bool spun = ${own ? 'ownOpened' : 'opened[0] || opened[1]'};
       int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && spun) ? 2 : (spun ? 1 : 0);
       float middle[2] = float[2](0.0, 0.0);
       // Whether it keeps its speed in McVittie's comoving frame round a lone still hole: a body space carries, not one
@@ -66,16 +68,32 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
             clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_farClock);
           }
         }
-`}${own ? `        // In a moving hole's frame (E67, where no hole spins) each hole's clock where the move there is read: the
-        // hole's own by the far camera's pace of its frame (ownPace), the other's where that place stands in the
-        // coordinates, the two holes written out with no loop of their own
+`}${own ? `        // In a hole's frame (E67, E66) each hole's clock where the move there is read: the hole's own by the far
+        // camera's pace of its frame (ownPace) at its speed there, dx' / dtau, which round a spinning hole is Kerr's
+        // clock with the piece's constants and the motion its w gives (kerrMotion), s's pace its Sigma / r^2 and at the
+        // last round its turn's rate there; the other's where that place stands in the coordinates, the two holes
+        // written out with no loop of their own
+        vec3 motion = moving;
+        if (ownOpened) {
+          float away = max(length(there), 1.0);
+          float lean = 0.5 * spins[ownHole] * schwarzschild * dot(there, axis) / (away * away);
+          clock.y = 1.0 + s_relativity * lean * lean;
+          if (k == rounds) {
+            vec2 spinTurn = kerrTurn(there / schwarzschild, axis, spins[ownHole], ownHeld);
+            middle[0] = (dragAt(away, shadows[ownHole]) * spinTurn.x + s_relativity * spinTurn.y) * (light / schwarzschild);
+          }
+        }
         if (s_farClock > 0.0) {
           vec4 boost = ownBoost;
           int other = 1 - ownHole;
-          clock.x = mix(1.0, ownPace(ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, 0.0), moving, boost, light),
-            s_farClock);
+          float rate;
+          if (ownOpened) {
+            rate = kerrClock(there / schwarzschild, axis, spins[ownHole], ownHeld).x;
+            motion = kerrMotion(there, moving, ownHeld.x, axis, spins[ownHole], schwarzschild, light);
+          } else rate = ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, 0.0);
+          clock.x = mix(1.0, ownPace(rate, motion, boost, light), s_farClock);
           vec3 from = centres[ownHole] + labPlace(there, boost) - centres[other];
-          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], moving, light, 0.0), s_farClock);
+          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], motion, light, 0.0), s_farClock);
         }
 ` : ''}        // That frame's clock (comovingClock), at any distance, as space carries it at any distance
         if (s_farClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_farClock);
@@ -84,7 +102,7 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
         else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
           pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_farClock) :
-          `}clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
+          `}clock.x / mix(1.0, inversesqrt(1.0 + dot(${own ? 'motion, motion' : 'moving, moving'}) / (light * light)), s_farClock);
         float pace = clock.x / clock.y;
         if (k == 0) {
           start = max(pace, 1.0e-20);

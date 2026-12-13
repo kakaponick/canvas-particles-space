@@ -301,8 +301,9 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[SECOND_AY] = secondSpun > 0 ? -step.companionSpinUp / secondSpun : 0
   into[SECOND_AZ] = secondSpun > 0 ? -step.companionSpinToward / secondSpun : 0
   // Both pull by their metric at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and
-  // Drag Falloff 0 (stepSpace's exactPair); there a spinning hole takes what reaches its floor, its capture radius no
-  // nearer than PAIR_FLOOR of its horizon (stepSpace's captures)
+  // Drag Falloff 0 (stepSpace's exactPair); there a spinning hole takes what reaches its floor here, its capture
+  // radius no nearer than PAIR_FLOOR of its horizon, as stepSpace's captures did before E66, where the step moves a
+  // body inside a floor by the hole's own law and its horizon takes it where its light is lost
   const spins = into[SPUN] + into[SECOND_SPUN]
   into[EXACT] = second && step.relativity === 1 && n === 2 && step.gravityStrength === 1 && into[LIGHT] > 0 &&
     (spins === 0 || (step.frameDrag === 1 && step.dragFalloff === 0)) ? 1 : 0

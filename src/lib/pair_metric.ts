@@ -1435,3 +1435,33 @@ export function labSpeedOf (u: ArrayLike<number>, own: number, boost: ArrayLike<
 export function ownPace (clock: number, u: ArrayLike<number>, boost: ArrayLike<number>, light: number) {
   return clock / (boost[3] * (1 + clock * (boost[0] * u[0] + boost[1] * u[1] + boost[2] * u[2]) / light))
 }
+
+// Inside a spinning hole's floor (E66) a body keeps the w of the step's Kerr law (kerrHeld's), Kerr's metric in Boyer
+// and Lindquist's r laid out flat: a body `at` from a hole spinning at `spin` about the unit `axis`, `rs` its
+// Schwarzschild radius, light's speed `light`. Its w from its u = dx / dtau and dt / dtau `time`, and its u from its w
+// and its energy `energy` (kerrHeld's x); step_space_pair.ts says the law, its functions of the same names are the
+// step's, and scripts/mirrors/rows.mjs holds the two together. Each writes into `out`, which may be its input
+function kerrFrame (at: ArrayLike<number>, axis: ArrayLike<number>, spin: number, rs: number) {
+  const placed = Math.max(Math.hypot(at[0], at[1], at[2]), 1e-6)
+  const n = [at[0] / placed, at[1] / placed, at[2] / placed]
+  const r = placed / rs
+  const a = 0.5 * spin
+  const up = n[0] * axis[0] + n[1] * axis[1] + n[2] * axis[2]
+  const rr = r * r
+  const m = [axis[1] * n[2] - axis[2] * n[1], axis[2] * n[0] - axis[0] * n[2], axis[0] * n[1] - axis[1] * n[0]]
+  return { r, a, rr, sigma: rr + a * a * up * up, delta: rr - r + a * a, m }
+}
+export function kerrBeside (at: ArrayLike<number>, u: ArrayLike<number>, time: number, axis: ArrayLike<number>, spin: number, rs: number, light: number,
+  out: number[] | Float64Array) {
+  const { r, a, rr, sigma, m } = kerrFrame(at, axis, spin, rs)
+  const along = a * a * (sigma + r) / (sigma * rr) * (m[0] * u[0] + m[1] * u[1] + m[2] * u[2]) - a * light * time / sigma
+  for (let c = 0; c < 3; c++) out[c] = u[c] * (sigma / rr) + m[c] * along
+  return out
+}
+export function kerrMotion (at: ArrayLike<number>, w: ArrayLike<number>, energy: number, axis: ArrayLike<number>, spin: number, rs: number, light: number,
+  out: number[] | Float64Array) {
+  const { a, rr, sigma, delta, m } = kerrFrame(at, axis, spin, rs)
+  const along = a * (energy * light - a * (m[0] * w[0] + m[1] * w[1] + m[2] * w[2])) / delta
+  for (let c = 0; c < 3; c++) out[c] = (rr / sigma) * (w[c] + m[c] * along)
+  return out
+}

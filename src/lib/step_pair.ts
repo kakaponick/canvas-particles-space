@@ -24,8 +24,8 @@ import { PAIR_HOLDS_GLSL } from './step_space_pair'
 // nearest a distance from it is taken: its capture radius, and never nearer than PAIR_FLOOR of its size (units.ts,
 // which says why), nearer than which its field is held as it stands there (at Event Horizon 0 the capture radius is
 // 0, and a body that came within r_s was kicked to up to 1e14 c or NaN; orbiters.ts holds the stars' floors so too).
-// Where no hole spins a body inside a floor leaves the metric for that hole's own law, round a moving pair in the
-// hole's own frame (pairOwnFloor, step_space_pair.ts).
+// A body inside a floor leaves the metric for that hole's own law, Kerr's round a spinning hole, round a pair that
+// moves or spins in the hole's own frame (pairOwnFloor, step_space_pair.ts).
 
 // The pair's field as functions of plain values, each a text of its own: the step joins them below where they
 // stood, and the light of a blast round a pair that moves or spins takes a hole's place and the pull's parts for

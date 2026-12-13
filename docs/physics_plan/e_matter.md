@@ -161,20 +161,23 @@ drag's equation, its commit says by how much); the law waiting for this in `scri
 - **Done when.** The law waiting for this holds and is entered as a law; the size measured where the card runs a
   past under drag; the past's rounds against master's in the commit.
 
-### E66. A spinning hole of a pair takes a body where one alone does
+### E66. A star inside a floor of a pair moves by the hole's own law, and a spinning one takes it where one alone does
 
-Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 09.12.2026): `captures` in
-`step_space_pair.ts`, `takes` in `stepModel` (`scripts/laws/step_model.mjs`), `surfaces` and the pair's floors
-(`pairField[PAIR_FLOORS]`) in `orbiters.ts`; `PAIR_FLOOR` and `leastCapture` in `units.ts`.
+Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 09.12.2026): `surfaces` and the
+pair's floors (`pairField[PAIR_FLOORS]`) in `orbiters.ts`; `PAIR_FLOOR` and `leastCapture` in `units.ts`. The field's
+part landed (13.12.2026, `git log --grep E66`): inside either floor of a pair that moves or spins a body of the field
+moves by the hole's own law in its frame, Kerr's round a spinning hole (`SPACE_OWN_LOOP_GLSL`, `kerrBeside` and
+`kerrMotion` in `step_space_pair.ts`, `stepModel`'s `owned`), taken at `leastCapture`; its two laws in
+`scripts/laws/birth.mjs` ("A fall along the axis of a spinning hole of a still pair", "no body circles") and its
+mirror rows were entered unrun (the operator's word of 13.12.2026, no tests). What is left is the stars'.
 
-- **Now.** On the pair's metric a hole of the pair that spins takes a body at its floor, `PAIR_FLOOR` (1.05) of its
-  horizon, where a hole alone takes it where its light is lost (`leastCapture`, 1.0023 of the horizon at 0.9, 1.014
-  at 0.998); held nearer, Kerr's field at the floor kept bodies circling where Kerr has no circle that holds (5 of
-  1 500 first particles round a second hole spinning at 0.998). The stars round a pair are held so too: a spinning
-  hole's `surfaces` is its floor, and round a still pair a star inside a floor moves on the field held there, where
-  the field's bodies move by the hole's own law since E31; round a moving pair a star inside a floor moves on the
-  held field too, where the field's bodies move in the hole's own boosted frame since E67 (`ownPlace`,
-  `ownSpeedOf` in `step_space_pair.ts`, `stepModel`'s twins).
+- **Now.** The stars round a pair on its metric are held at the floor: a spinning hole's `surfaces` is its floor,
+  `PAIR_FLOOR` (1.05) of its horizon, where a hole alone takes it where its light is lost (`leastCapture`, 1.0023 of
+  the horizon at 0.9, 1.014 at 0.998); held nearer, Kerr's field at the floor kept bodies circling where Kerr has no
+  circle that holds (5 of 1 500 first particles round a second hole spinning at 0.998). Round a still pair a star
+  inside a floor moves on the field held there, where the field's bodies move by the hole's own law since E31; round
+  a moving pair a star inside a floor moves on the held field too, where the field's bodies move in the hole's own
+  boosted frame since E67, and round a spinning hole by Kerr's law in its frame since E66's field part.
 - **Size.** Measured with E31's (13.12.2026: the step's model and its light law, a body let go at rest 4 r_s from
   the second hole of the default pair, Size 1, Distance 8, along its axis, by eighths of a frame against the hole's
   own geodesic by the far camera's clock, lit white on a 1920 x 1080 frame at a gamma of 2.2): the geodesic goes on
@@ -183,14 +186,14 @@ Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 
   floor, at Beaming 0 255 levels, seen up to 1.6 px inside the floor. The stars' not read.
 - **Law.** Round a spinning hole of a pair, near it alone, the metric is Kerr's (`scripts/laws/birth.mjs`, "Near
   either hole alone"), whose geodesic the step follows to `leastCapture` round a hole alone.
-- **Target.** Inside either floor of a pair one of whose holes spins a body moves by that hole's own law of the step,
-  Kerr's or Schwarzschild's, beside the other's pull, as round a still pair since E31 (`pairOwnFloor`), its speed
-  handed back from w (`pairOwnTime`) going in and made w again coming out, and the hole takes it at
-  `leastCapture`; the same for the stars (`surfaces`, the floors of `orbiters.ts`), whose still pair's floors take
-  a star's own law too, and a moving pair's that law in the hole's own frame, as the field's bodies since E67.
-  Near a spinning horizon its pieces shrink with its room, which the one-hole law bounds already.
-- **Done when.** A law on the step's model: a fall along the axis of a spinning hole of a still pair (0.3 and
-  0.998) takes the far camera's time of Kerr's geodesic from `PAIR_FLOOR` to `leastCapture` within a frame, and no
-  first particle of the 0.998 pair circles inside the floor; the stars the same through a close pass, and a star
-  falling into a hole of the moving default pair the far camera's time of E67's law (`scripts/laws/birth.mjs`);
-  the step's time round a spinning pair against master's in the commit.
+- **Target.** Inside either floor of a pair on its metric a star moves by that hole's own law, Kerr's or
+  Schwarzschild's, beside the other's pull, as the field's bodies do (`SPACE_OWN_LOOP_GLSL`): a still pair's in the
+  coordinates, a moving pair's in the hole's own frame, its speed handed from the pair's (w within `whirlStar`, u on
+  the still metric) to the hole's own (u', or Kerr's w by `kerrBeside` of `pair_metric.ts`) going in and back by
+  `kerrMotion` and `labSpeedOf` coming out, and the hole takes it at `leastCapture` (`surfaces`). The stars' own
+  integrator (the leapfrog's substeps and `whirlStar`) asks the switch at a substep's ends. Near a spinning horizon
+  its pieces shrink with its room, which the one-hole law bounds already.
+- **Done when.** A law on the stars (`scripts/laws/stars.mjs`): a star through a close pass of a spinning hole of a
+  still pair (0.3 and 0.998) taken at `leastCapture`, none circling inside the floor, and a star falling into a hole
+  of the moving default pair the far camera's time of E67's law (`scripts/laws/birth.mjs`, "A fall into a hole of a
+  moving pair").

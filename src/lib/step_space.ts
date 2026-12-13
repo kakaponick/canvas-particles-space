@@ -231,8 +231,8 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
       float sPace = 1.0;
       float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18; vec3 toward = vec3(0.0);
       bool by[2] = bool[2](false, false);
-      // On the pair's metric within both reaches, where no hole spins outside both floors; inside a moving hole's in its
-      // own frame, in the floor's loop (step_space_pair.ts)
+      // On the pair's metric within both reaches outside both floors; inside a floor of a pair that moves or spins in
+      // that hole's own frame, in the floor's loop (step_space_pair.ts)
 ${SPACE_OWN_FLOOR_GLSL}
       for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
@@ -271,7 +271,11 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (!whirled) {
           float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
           kept -= carry * time;
-          if (entering) kept = ownSpeedOf(kept, time, ownBoostOf(pair, ownHole, light), light);
+          if (entering) {
+            vec4 boost = ownBoostOf(pair, ownHole, light);
+            lapse = boost.w * (time - dot(boost.xyz, kept) / light);
+            kept = ownSpeedOf(kept, time, boost, light);
+          }
         }
         beside = whirled && inertial;
         force += pull;

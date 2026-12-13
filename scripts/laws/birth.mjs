@@ -2889,7 +2889,7 @@ export default function birth ({ law, waiting }, m) {
           const y = stateOf(records, o)
           for (let k = 0; k < 2; k++) if (spins[k] > 0) nearest[i] = Math.min(nearest[i], away(y, k) / horizons[k])
           // Inside the sphere the metric is held at (PAIR_FLOOR of a horizon, where a horizon took it before E14)
-          // its field is no metric's and keeps no energy: E66 of docs/physics_plan.md
+          // the hole's own law moves it (E66), whose energy is that hole's alone, not the metric's
           if (Math.min(away(y, 0) / horizons[0], away(y, 1) / horizons[1]) < m.units.PAIR_FLOOR) alive[i] = 0
           if (!alive[i]) continue
           moved[i] = Math.max(moved[i], Math.abs(m.pair_metric.pairEnergySq(row, y) - first[i]))
@@ -3130,6 +3130,95 @@ export default function birth ({ law, waiting }, m) {
       t.above(`the hole ${name}, moving at ${Math.hypot(...beta).toFixed(3)} c: the eighth of a frame it is taken in`, gone, 0)
       t.near(`the hole ${name}: the frames from ${floor} of its horizon to where it is taken, ${law.toFixed(2)} by its own boosted geodesic`, (gone - entered) / 8, law, 1)
     }
+  })
+
+  // Inside PAIR_FLOOR of the horizon of a spinning hole of a pair a body moves by that hole's own Kerr law (E66,
+  // step_space_pair.ts), whose geodesic along the spin's axis (L = 0, Carter's Q = a^2 (1 - E^2), Sigma = r^2 + a^2
+  // there) slows it to nothing by the far camera's clock: dt / dr = (r^2 + a^2)^(3/2) E / (Delta sqrt(E^2 (r^2 + a^2)
+  // - Delta)), E^2 = Delta / (r^2 + a^2) where it is let go at rest, in r_s and r_s / c, summed here over even steps
+  // of ln(r - r_+), Delta = (r - r_+)(r - r_-), to where its light is lost (leastCapture, its capture radius). Held
+  // at the floor, the pair's metric took it there: 6.2 frames early at spin 0.3 and 13.5 at 0.998 (E31's reading).
+  // The other hole, 10 r_s away, slows that clock some twentieth more, which the frame allowed holds
+  law('A fall along the axis of a spinning hole of a still pair takes the far camera\'s time of Kerr\'s geodesic from PAIR_FLOOR of its horizon to where its light is lost, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, the second spinning at 0.3 and 0.998, a body let go at rest 4 r_s from it along its axis, counted in eighths of a frame', t => {
+    const floor = m.units.PAIR_FLOOR
+    for (const spin of [0.3, 0.998]) {
+      const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[2], companionOwnSpin: spin, numParticles: 100 })
+      scene.advance(0, input, false)
+      const { frame } = scene
+      const step = frame.step
+      const unit = step.holeDepth / step.focal
+      const light = fieldLight(step) * unit
+      const [main, hole] = holesOf(step)
+      const rs = 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light)
+      const taken = step.companionCapture * unit / rs
+      const turned = spinsOf(step)[1]
+      const size = Math.hypot(...turned)
+      // Along its axis on the side away from the other hole
+      const toward = turned.reduce((sum, c, axis) => sum + c * (hole.at[axis] - main.at[axis]), 0) < 0 ? -1 : 1
+      const axis = turned.map(c => toward * c / size)
+      const record = new Float64Array(RECORD)
+      record.set([0, 1, 2].map(c => hole.at[c] + 4 * rs * axis[c]).concat([1, 0, 0, 0, 1]))
+      const a = 0.5 * size
+      const outer = m.units.horizonRadius(size)
+      const inner = 1 - outer
+      const energy = Math.sqrt((16 - 4 + a * a) / (16 + a * a))
+      const from = Math.log(taken - outer)
+      const to = Math.log(floor * outer - outer)
+      let law = 0
+      for (let cell = 0; cell < 4000; cell++) {
+        const r = outer + Math.exp(from + (to - from) * (cell + 0.5) / 4000)
+        const wide = r * r + a * a
+        law += (to - from) / 4000 * wide ** 1.5 * energy / ((r - inner) * Math.sqrt(energy * energy * wide - (r - outer) * (r - inner)))
+      }
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+      let entered = -1
+      let gone = -1
+      for (let f = 0; f < 8 * 600 && gone < 0; f++) {
+        model.run(record, 1, 1, 1 / 8, f, { born: () => { gone = f } })
+        if (entered < 0 && (gone >= 0 || Math.hypot(record[0] - hole.at[0], record[1] - hole.at[1], record[2] - hole.at[2]) < floor * outer * rs)) entered = f
+      }
+      t.above(`spin ${spin}: the eighth of a frame it is taken in`, gone, 0)
+      t.near(`spin ${spin}: the frames from ${floor} of its horizon to where it is taken, ${(law * rs / light).toFixed(2)} by Kerr's geodesic along its axis`, (gone - entered) / 8,
+        law * rs / light, 1)
+    }
+  })
+
+  // Held at the floor, Kerr's field kept bodies circling there where Kerr has no circle that holds: 5 of 1 500 first
+  // particles round a second hole spinning at 0.998 were never made anew (E66). By the hole's own law inside the
+  // floor (step_space_pair.ts) a body there falls to where its light is lost or climbs out: the slowest, a prograde
+  // fall at the floor's own circle, takes some 14 frames of the far camera's from the floor along the axis
+  law('Inside the floor of a hole of a still pair spinning at 0.998 no body circles: on the step\'s model over 120 frames of 1 500 first particles of a close pair, the second hole spinning at 0.998, none stays within PAIR_FLOOR of a horizon for more than 60 frames on end', t => {
+    const { scene, input } = sceneOf(m, { ...SPUN_PAIRS[2], numParticles: 1500 })
+    scene.advance(0, input, false)
+    const { frame } = scene
+    const step = frame.step
+    const unit = step.holeDepth / step.focal
+    const light = fieldLight(step) * unit
+    const holes = holesOf(step)
+    const floors = holes.map((hole, k) => m.units.PAIR_FLOOR * 2 * hole.pull.edgePull * hole.shadow * hole.shadow / (light * light) *
+      m.units.horizonRadius(Math.hypot(...spinsOf(step)[k])))
+    const records = new Float64Array(1500 * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+      bornSpeed(step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+    const inside = new Int32Array(1500)
+    let longest = 0
+    let entered = 0
+    for (let f = 0; f < 120; f++) {
+      const born = new Uint8Array(1500)
+      model.run(records, 1500, 1, 1, f, { born: i => { born[i] = 1 } })
+      for (let i = 0, o = 0; i < 1500; i++, o += RECORD) {
+        const within = !born[i] && holes.some((hole, k) => Math.hypot(records[o] - hole.at[0], records[o + 1] - hole.at[1], records[o + 2] - hole.at[2]) < floors[k])
+        if (within && inside[i] === 0) entered++
+        inside[i] = within ? inside[i] + 1 : 0
+        longest = Math.max(longest, inside[i])
+      }
+    }
+    t.above('first particles that came within a floor', entered, 0)
+    t.below('the most frames one stayed within a floor on end', longest, 61)
   })
 
   law('Round a circular pair at Pull Falloff 2 and Relativity 1 the step keeps E - Omega J, its field turning rigidly with the pair (the helical symmetry), where nature keeps no energy: on the step\'s model, over 40 of the page\'s longest frames of a close pair\'s first particles, it moves as the square of the pieces, 8 times less and more at pieces 4 times finer, while E itself moves more than ten times as far', t => {

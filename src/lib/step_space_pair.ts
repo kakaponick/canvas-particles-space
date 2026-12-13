@@ -20,13 +20,29 @@
 // horizon), so the speed is kept in the frame from frame to frame, the sign of its alpha saying so (drift.w below
 // 0, which round a pair says nothing else: no still hole of a growing space stands in one). A body that keeps no
 // speed of its own (Inertia below 1) moves inside a moving floor by the hole's own law in the coordinates, as
-// round a pair off nature's knobs. A spinning hole of a pair takes a body at its floor still (E66).
+// round a pair off nature's knobs.
+// Round a pair one of whose holes spins (E66) the same holds inside either floor, a still hole's frame being the
+// coordinates': near a spinning hole alone the metric is Kerr's, whose geodesic is the step's Kerr law, so inside
+// its floor the body moves by that law in the hole's frame (its constants, pull, turn about the axis and clock,
+// step_kerr.ts), keeping Kerr's w there, which its u' and dt' / dtau give as it crosses (kerrBeside) and give back
+// as it leaves (kerrMotion, kerrClock), and the hole takes it where its light is lost (leastCapture, its capture
+// radius), not at the floor. Held at the floor, Kerr's field kept bodies circling there where Kerr has no circle
+// that holds (5 of 1 500 first particles round a second hole spinning at 0.998).
+// The other hole's pull inside a floor is Schwarzschild's, its spin's terms left out: a simplification, taken on
+// the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as recommended),
+// 13.12.2026, E66 of docs/physics_plan.md. What it leaves out: the other hole's turn of space and its spin's share
+// of its pull at the body, some 3 a v / d of that pull (a its Kerr a, v the body's speed, d its distance, in its
+// r_s and light's speed), the pull itself (r / d)^2 of the own hole's at r from that one: worked out, not measured,
+// some 1e-4 of the own pull at the floor at the default Distance 8 (21 r_s) with the other hole at 0.998. Where it
+// stops holding: as Distance falls toward the holes' meeting, below some 2 radii, where the pair's metric is past
+// its own order too. What nature's law would cost: the other hole's constants, held and turned, carried through
+// the floor's loop beside the own hole's, a second copy of Kerr's law in that loop's text and its cold compile.
 
 import { SPACE_OWN_CLOCK_GLSL } from './step_space_clock'
 
 // The block before the loop: the capture radii, whether the pair's metric holds (exactPair), each hole's size and
-// floor (pairSizes) and the sphere each takes a body at (captures); and the moving hole in whose own frame it moves
-// (ownHole, -1 for none). While it moves there its place "at" is its place in that frame, from the hole, and where
+// floor (pairSizes) and the sphere each takes a body at (captures, its capture radius, spinning or not: E66); and
+// the hole of a pair that moves or spins in whose own frame it moves (ownHole, -1 for none). While it moves there its place "at" is its place in that frame, from the hole, and where
 // its last move started (moveFrom) too, and its rounds are the floor's loop's (SPACE_OWN_LOOP_GLSL), after the loop
 // of every other body, which holds of the frame only the round a body comes in by (E68): a body that starts the
 // frame there skips that loop, and one that comes into a floor leaves it at the round it crosses
@@ -41,13 +57,13 @@ export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPi
     float secondCapture = s_companionCapture * worldPerPixel;
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
     // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
-    // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and one that spins takes a body there (captures)
+    // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and inside a floor the hole's own law moves it
     bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
       (spins[0] + spins[1] == 0.0 || (s_frameDrag == 1.0 && s_dragFalloff == 0.0));
     vec2 pairRs = vec2(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel)) / max(light * light, 0.000001);
     vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), PAIR_FLOOR * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
-    float captures[2] = float[2](exactPair && spins[0] > 0.0 ? pairSizes.z : capture, exactPair && spins[1] > 0.0 ? pairSizes.w : secondCapture);
-    // (in a moving hole's own frame where it kept its speed there: E67)
+    float captures[2] = float[2](capture, secondCapture);
+    // (in a hole's own frame where it kept its speed there: E67, E66)
     int ownHole = hasSecond && inertial && drift.w < 0.0 ? (dot(at - centres[1], at - centres[1]) < dot(at - centres[0], at - centres[0]) ? 1 : 0) : -1;
     if (ownHole >= 0) at = ownPlace(at - centres[ownHole], ownBoostOf(pair, ownHole, light));
     if (ownHole >= 0) {
@@ -56,19 +72,31 @@ export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPi
       int ownNow = -1;
       if (exactPair) ownNow = pairOwnFloor(labAt, pair, pairSizes, vec2(reach * reach, secondReach * secondReach), light, inertial, paired);
       if (ownNow != ownHole) {
-        kept = labSpeedOf(kept, 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0), ownBoostOf(pair, ownHole, light), light);
+        // Its speed in the coordinates from u' and dt' / dtau in the frame; round a spinning hole those of the w it kept
+        // there (kerrMotion, and kerrClock's pace with its constants: E66)
+        float schwarzschild = shadows[ownHole] / SHADOW_RADII;
+        vec3 own = kept;
+        float time;
+        if (spins[ownHole] > 0.0) {
+          vec4 constants = kerrHeld(at / schwarzschild, kept / light, axes[ownHole], spins[ownHole]);
+          own = kerrMotion(at, kept, constants.x, axes[ownHole], spins[ownHole], schwarzschild, light);
+          time = 1.0 / kerrClock(at / schwarzschild, axes[ownHole], spins[ownHole], constants).x;
+        } else time = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
+        kept = labSpeedOf(own, time, ownBoostOf(pair, ownHole, light), light);
         at = labAt;
         ownHole = -1;
       }
     }
 `
 
-// Whether the round's place is inside a moving hole's floor (ownHole, -1 for none), and whether it moves on the
-// pair's metric (paired). Coming in (entering), the round's place stays the coordinates' until the floor's loop takes
-// it up: the hole's own place in its frame is laid where the holes' loop reads it, and its speed is handed over
-// where the pair's field gives its T (the whirl's block of the loop), the hole's boost read again there, so the
-// round carries nothing of the frame through the pair's field. (A call that the defaults do not ask stands in an
-// if, never as an arm of a ?:, which Direct3D works out both arms of)
+// Whether the round's place is inside the floor of a hole of a pair that moves or spins (ownHole, -1 for none), and
+// whether it moves on the pair's metric (paired). Coming in (entering), the round's place stays the coordinates' until
+// the floor's loop takes it up: the hole's own place in its frame is laid where the holes' loop reads it, and its
+// speed is handed over where the pair's field gives its T (the whirl's block of the loop), the hole's boost read again
+// there, its dt' / dtau left in lapse, which the loop's text reads after it only for a body beside space's own, for
+// the floor's loop to make Kerr's w of round a spinning hole (E66), so the round carries nothing of the frame through
+// the pair's field. (A call that the defaults do not ask stands in an if, never as an arm of a ?:, which Direct3D
+// works out both arms of)
 export const SPACE_OWN_FLOOR_GLSL = `      bool paired = false;
       if (exactPair) ownHole = pairOwnFloor(at, pair, pairSizes, vec2(reach * reach, secondReach * secondReach), light, inertial, paired);
       bool entering = ownHole >= 0;
@@ -86,23 +114,47 @@ export const SPACE_OWN_HAND_GLSL = `      if (entering) {
       }
 `
 
-// The floor's loop: the rounds of a body inside a moving hole's floor, in that hole's own frame (E67), after the loop
-// of every other body (SPACE_PAIR_GLSL says why). In the step of the newborn's past it ends the frame as the frame's
-// step does, and main takes the next step (step_space_past.ts goes on in the loop only from the coordinates: carried
-// on from a floor, the place in the frame was tested and stroked as the coordinates', and kept so where the pair
-// stands again as the step starts, which main lays in the frame anew, E68). A round is
-// the loop's own as it runs there: the horizon it meets, read in the frame (the other's, which no move inside a floor
-// comes near, is not read); each hole's pull and Orbital Force's medium where it stands, the other's at its place in
-// the coordinates; the hole's own pull, by its own clock at the speed kept there, the other's beside it less the
-// hole's own fall, which the frame shares; the gas, the kicks, the stream's turn and the clock (SPACE_OWN_CLOCK_GLSL).
-// No hole spins there and the pair's metric is not read. A round handed on from the loop before takes up its push
-// and its place in the coordinates
+// The floor's loop: the rounds of a body inside the floor of a hole of a pair that moves or spins, in that hole's own
+// frame (E67, E66), after the loop of every other body (SPACE_PAIR_GLSL says why). In the step of the newborn's past
+// it ends the frame as the frame's step does, and main takes the next step (step_space_past.ts goes on in the loop
+// only from the coordinates: carried on from a floor, the place in the frame was tested and stroked as the
+// coordinates', and kept so where the pair stands again as the step starts, which main lays in the frame anew, E68).
+// A round is the loop's own as it runs there: the horizon it meets, read in the frame (the other's, which no move
+// inside a floor comes near, is not read); each hole's pull and Orbital Force's medium where it stands, the other's at
+// its place in the coordinates; the hole's own pull, by its own clock at the speed kept there, the other's beside it
+// less the hole's own fall, which the frame shares; the gas, the kicks, the stream's turn and the clock
+// (SPACE_OWN_CLOCK_GLSL). The pair's metric is not read. Round a spinning hole its own law is the step's Kerr law in
+// the frame, as round a hole alone (step_space.ts): a piece opens with the body's constants as the kick before left
+// it (ownHeld), closes with their pull, and turns the place and the speed kept about the axis by its turn
+// (ownTurning); s runs at Sigma / r^2 of its own time (sPace), in which what is no pull of the hole's is counted; its
+// speed kept is Kerr's w, made from u' and dt' / dtau as it comes in (kerrBeside), whose constants close the piece it
+// came in by. A round handed on from the loop before takes up its push and its place in the coordinates.
+// Round a hole spinning past some 0.96 the floor lies outside the prograde circle of its light (0.558 r_s against
+// 0.536 at 0.998), and a body that came in prograde can climb out of the floor within the frame; it moves by the
+// hole's own law in its frame till the frame ends, as every body of this loop does, and on the pair's metric from the
+// next. A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+// is taken as recommended), 13.12.2026, E66 of docs/physics_plan.md. What it leaves out: for the rest of that frame,
+// the terms the pair's metric shares beyond each hole's own (Einstein, Infeld and Hoffmann's, some r_s1 r_s2 / (r d)
+// of the lapse) and the other's spin, where the body stands just outside the floor and the own hole's field is all
+// but the whole. Where it stops holding: a spin past 0.96 of a hole of a pair on its metric, a body that turns
+// between the prograde circle of light and the floor. What nature's law would cost: the floor tested at each round
+// of this loop and the body handed back to the pair's metric, a third loop after this one, holding the pair's whirl
+// written again, or this loop's text spread back through the loop of every other body, which E68 took out of it for
+// the defaults' 1.124 of the step
 export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
       bool handed = taken < 0;
       int from = handed ? -1 - taken : 0;
       taken = 0;
       moveFrom = at;
       opened = bool[2](false, false);
+      // Round a spinning hole (E66): its Schwarzschild radius and axis, and while a piece is open whether the hole
+      // opened it, the constants it opened with and its turn
+      bool spunOwn = spins[ownHole] > 0.0;
+      float schwarzschild = shadows[ownHole] / SHADOW_RADII;
+      vec3 axis = axes[ownHole];
+      bool ownOpened = false;
+      vec4 ownHeld = vec4(0.0);
+      float ownTurning = 0.0;
       for (int i = from; i <= pieces; i++) {
         if (!handed) {
           pair = pairAt(turn, left);
@@ -115,12 +167,23 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
             break;
           }
           if (magnetic) tied = false;
+          // (the turn of the piece about the axis, once the move was tested against the horizon)
+          if (ownOpened) {
+            at = turnAbout(at, axis, ownTurning);
+            kept = turnAbout(kept, axis, ownTurning);
+          }
         }
         vec4 ownBoost = ownBoostOf(pair, ownHole, light);
         vec3 labAt = at;
         if (handed) at = ownPlace(at - centres[ownHole], ownBoost);
         else labAt = pairLab(at, pair, ownHole, light);
+        if (handed && spunOwn) {
+          kept = kerrBeside(at, kept, lapse, axis, spins[ownHole], schwarzschild, light);
+          ownHeld = kerrHeld(at / schwarzschild, kept / light, axis, spins[ownHole]);
+          ownOpened = true;
+        }
         vec3 force = vec3(0.0);
+        vec3 closeForce = vec3(0.0);
         float swirlRate = 0.0;
         vec3 swirlAim = vec3(0.0);
         float circlings[2] = float[2](0.0, 0.0);
@@ -145,30 +208,54 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
         }
         if (handed) force = carry;
         handed = false;
-        vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
+        // The hole's own pull: round a spinning hole Kerr's with the constants the piece opened with, which closes it,
+        // and the push of its turning space, s's pace its Sigma / r^2; else Schwarzschild's by its own clock
         {
           float away = max(length(at), 1.0);
-          vec3 momentum = cross(at, kept);
-          force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away) +
-            (ownHole == 0 ? pair.firstFall : pair.secondFall);
+          if (spunOwn) {
+            float lean = 0.5 * spins[ownHole] * schwarzschild * dot(at, axis) / (away * away);
+            sPace = 1.0 + s_relativity * lean * lean;
+            if (ownOpened) closeForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, dragAt(away, shadows[ownHole]) *
+              (1.0 + s_dragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
+          } else {
+            vec3 momentum = cross(at, kept);
+            force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away);
+          }
+          force -= ownHole == 0 ? pair.firstFall : pair.secondFall;
         }
+        swirlRate *= sPace;
+        swirlAim *= sPace;
+        vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
         bool byMain = by[0];
         bool bySecond = by[1];
         if (outside) break;
         if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, labAt - centres[0], radius);
         nearMain = nearMain || byMain;
         nearSecond = nearSecond || bySecond;
-        kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force + swirlAim) * shut.z :
-          streamKick(kept, flow, force + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
+        kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
+          streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
         if (left <= 0.0) break;
-        turnOpen = inertial && swirlRate > 0.0 ? streamTurn(labAt, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) : vec3(0.0);
+        turnOpen = inertial && swirlRate > 0.0 ? streamTurn(labAt, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
+        // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the speed
+        // its turn carries the body round at where the piece starts, which bounds the piece
         vec3 openForce = vec3(0.0);
         float turnSpeed = 0.0;
-${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
+        ownOpened = spunOwn;
+        if (spunOwn) {
+          float away = max(length(at), 1.0);
+          float drag = dragAt(away, shadows[ownHole]);
+          vec3 there = at / schwarzschild;
+          ownHeld = kerrHeld(there, kept / light, axis, spins[ownHole]);
+          openForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, drag * (1.0 + s_dragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
+          vec2 spinTurn = kerrTurn(there, axis, spins[ownHole], ownHeld);
+          turnSpeed = abs(drag * spinTurn.x + s_relativity * spinTurn.y) * (light / schwarzschild) * length(cross(axis, at));
+        }
+${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
         moveFrom = at;
         at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);
         kept = moving;
         closeSpan = 0.5 * spanS;
+        ownTurning = middle[0] * piece;
         lived += span;
         left -= piece;
       }
@@ -177,7 +264,7 @@ ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = stre
 
 // Where the frame ends: the place in a moving hole's frame is the place in the coordinates again (ownAt keeps the
 // frame's, for its light), and the hole's speed is read for its light
-export const SPACE_OWN_END_GLSL = `    // Its place in a moving hole's frame (E67) is its place in the coordinates again where the frame ends, and the
+export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66) is its place in the coordinates again where the frame ends, and the
     // hole's speed is read for its light
     vec3 ownAt = at;
     vec3 ownSpeed = vec3(0.0);
@@ -232,21 +319,53 @@ export const PAIR_HOLDS_GLSL = `  // A hole's boost at the velocity "v": beta = 
     return clock / (boost.w * (1.0 + clock * dot(boost.xyz, u) / light));
   }
 
-  // Which hole of a pair that moves and spins neither holds a body "at" that keeps its speed ("inertial") inside its
-  // floor (sizes.z and sizes.w), read in that hole's own frame, or -1; and whether the body moves on the pair's
-  // metric ("holds"): within both reaches ("reaches", squared), and where no hole spins outside both floors, read
-  // so (a still hole's frame is the coordinates'), inside which it moves by that hole's own law beside the other's
-  // pull
+  // Which hole of a pair that moves or spins holds a body "at" that keeps its speed ("inertial") inside its floor
+  // (sizes.z and sizes.w), read in that hole's own frame, or -1; and whether the body moves on the pair's metric
+  // ("holds"): within both reaches ("reaches", squared) and outside both floors, read so (a still hole's frame is the
+  // coordinates'), inside which it moves by that hole's own law beside the other's pull
   int pairOwnFloor (vec3 at, Pair pair, vec4 sizes, vec2 reaches, float light, bool inertial, out bool holds) {
     vec3 d1 = at - pair.first;
     vec3 d2 = at - pair.second;
     vec3 o1 = ownPlace(d1, pairBoostBy(pair.firstSpeed, light));
     vec3 o2 = ownPlace(d2, pairBoostBy(pair.secondSpeed, light));
-    bool spun = dot(pair.firstSpin, pair.firstSpin) + dot(pair.secondSpin, pair.secondSpin) > 0.0;
     bool inside1 = dot(o1, o1) < sizes.z * sizes.z;
     bool inside2 = dot(o2, o2) < sizes.w * sizes.w;
-    holds = dot(d1, d1) < reaches.x && dot(d2, d2) < reaches.y && (spun || !(inside1 || inside2));
-    if (spun || !inertial || !pairWhirls(pair)) return -1;
+    holds = dot(d1, d1) < reaches.x && dot(d2, d2) < reaches.y && !(inside1 || inside2);
+    if (!inertial || !pairWhirls(pair)) return -1;
     return inside1 ? 0 : (inside2 ? 1 : -1);
+  }
+
+  // Kerr's metric in Boyer and Lindquist's r, laid out flat as the step's Kerr law and the pair's field lay it
+  // (step_kerr.ts, step_pair_kerr.ts): a body "at" from a hole spinning at "spin" about the unit "axis",
+  // "schwarzschild" its r_s, with light's speed "light". Into the w the step's Kerr law keeps (kerrHeld's: along
+  // the radius dr / ds, ds = (r^2 / Sigma) dtau, and across it the covariant momenta over r, p_theta / r and
+  // p_phi / (r sin theta)) from its u = dx / dtau and dt / dtau ("time"):
+  //   w = (Sigma / r^2) u + a^2 (Sigma + r) / (Sigma r^2) (m . u) m - (a c T / Sigma) m,
+  // m = axis x n, as long as sin theta, r and a in r_s; and back, its u from w with its energy E ("energy", kerrHeld's
+  // x), u = (r^2 / Sigma) (w + a (E c - a (m . w)) / Delta m), dt / dtau being 1 / kerrClock's x. Neither divides
+  // by sin theta, so the axis holds as any place does
+  vec3 kerrBeside (vec3 at, vec3 u, float time, vec3 axis, float spin, float schwarzschild, float light) {
+    float placed = max(length(at), 0.000001);
+    vec3 n = at / placed;
+    float r = placed / schwarzschild;
+    float a = 0.5 * spin;
+    float up = dot(n, axis);
+    float rr = r * r;
+    float sigma = rr + a * a * up * up;
+    vec3 m = cross(axis, n);
+    return u * (sigma / rr) + m * (a * a * (sigma + r) / (sigma * rr) * dot(m, u) - a * light * time / sigma);
+  }
+
+  vec3 kerrMotion (vec3 at, vec3 w, float energy, vec3 axis, float spin, float schwarzschild, float light) {
+    float placed = max(length(at), 0.000001);
+    vec3 n = at / placed;
+    float r = placed / schwarzschild;
+    float a = 0.5 * spin;
+    float up = dot(n, axis);
+    float rr = r * r;
+    float sigma = rr + a * a * up * up;
+    float delta = rr - r + a * a;
+    vec3 m = cross(axis, n);
+    return (rr / sigma) * (w + m * (a * (energy * light - a * dot(m, w)) / delta));
   }
 `
