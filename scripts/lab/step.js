@@ -348,15 +348,13 @@ export function stepField (gl, opts = {}) {
   const sumsTarget = target(units.gasSums, SIDE + 2, SIDE)
   const meansTarget = target(units.gasMeans, SIDE * 2, SIDE)
   // Stand-ins for the textures the step's other samplers read, each on its own unit: a sampler left at unit 0
-  // beside one of another kind there (the jets' tables are 3D textures) makes WebGL refuse every draw with
+  // beside one of another kind there (the jets' table is a 3D texture) makes WebGL refuse every draw with
   // INVALID_OPERATION, which the step's last check reads as error 1282
   for (const unit of [units.shadowShape, units.shapePlaces, units.shapeTally, units.rayImage, units.lightTime]) target(unit, 1, 1)
-  for (const unit of [units.jetField, units.jetEnergy]) {
-    gl.activeTexture(gl.TEXTURE0 + unit)
-    gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
-    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
-  }
+  gl.activeTexture(gl.TEXTURE0 + units.jetTable)
+  gl.bindTexture(gl.TEXTURE_3D, gl.createTexture())
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
   const collisions = opts.collisions ?? (aim ? 0 : 4)
   const pressure = opts.pressure ?? 0
   gl.useProgram(census)
@@ -381,8 +379,7 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_rayImage'), units.rayImage)
   gl.uniform1i(at('u_lightTime'), units.lightTime)
   gl.uniform1i(at('u_gasMeans'), units.gasMeans)
-  gl.uniform1i(at('u_jetField'), units.jetField)
-  gl.uniform1i(at('u_jetEnergy'), units.jetEnergy)
+  gl.uniform1i(at('u_jetTable'), units.jetTable)
   gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0))
   // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
   // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole

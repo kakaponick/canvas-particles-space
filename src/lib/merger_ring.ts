@@ -70,6 +70,11 @@ export const MERGER_SAMPLES = 512
 // picture across its path (docs/scene.md, "Every gravitational wave")
 export const MERGER_ROWS = 3
 export const MERGER_SHEET_ROW = 0
+// The texture the table is sent on (TEXTURE_UNITS.mergerTable) holds one row more below them, a neutron star's
+// lean at its surface (star_surface.ts, its LEAN_CELLS texels at the row's start), which the composite's star
+// reads: two tables on one texture, so they take one texture unit (G18). Its reads divide by its rows
+export const MERGER_LEAN_ROW = MERGER_ROWS
+export const MERGER_TEXTURE_ROWS = MERGER_ROWS + 1
 // The table starts this many M before the peak: (5,5) is matched 10 M before it
 const BEFORE = 12
 // It ends where the strongest late tone is below this share of the unit oval's strain, within these bounds
@@ -763,14 +768,14 @@ export function mergerSum (samples: Float64Array | Float32Array | number[], frac
   return sum
 }
 
-// The table in GLSL ES 1.00, for the sheet: u_mergerTable, RGBA32F, a texel a sample, in three rows; read at
-// texel centres (NEAREST) and joined by Catmull-Rom's cubic. The sheet's program reads it as GLSL ES 1.00, the field's step, the flows, Sheet Marks and the photons as 3.00 (SHEET_GLSL);
+// The table in GLSL ES 1.00, for the sheet: u_mergerTable, RGBA32F, a texel a sample, in three rows of the
+// texture's MERGER_TEXTURE_ROWS; read at texel centres (NEAREST) and joined by Catmull-Rom's cubic. The sheet's program reads it as GLSL ES 1.00, the field's step, the flows, Sheet Marks and the photons as 3.00 (SHEET_GLSL);
 // it is read as floats a card keeps whole, highp, whatever a vertex shader's samplers default to
 export const MERGER_GLSL = `  uniform highp sampler2D u_mergerTable;
 
   // One texel of the merger's table: sample s of row r
   vec4 mergerTexel (float s, float r) {
-    vec2 at = vec2((s + 0.5) / ${MERGER_SAMPLES.toFixed(1)}, (r + 0.5) / ${MERGER_ROWS.toFixed(1)});
+    vec2 at = vec2((s + 0.5) / ${MERGER_SAMPLES.toFixed(1)}, (r + 0.5) / ${MERGER_TEXTURE_ROWS.toFixed(1)});
 #if __VERSION__ >= 300
     return texture(u_mergerTable, at);
 #else

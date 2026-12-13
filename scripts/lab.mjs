@@ -115,17 +115,17 @@
 // line for focal 0 taken out of line_shaders.ts (the bug) it covered 4 texels, all inside the horizon, its
 // far edge at 0.008 radii, and exited 1. About half a minute, most of it the scene's cold compile.
 //
-// units holds a texture unit another texture borrows while it draws (G18 of docs/physics_plan.md): the lines'
-// table on the title's unit while the orbits and the flows are drawn (lendTitle in particle_renderer.ts). It
-// makes the scene as disc does, from the Traced Disc preset with the traced disc off, 16 stars round the hole and
-// a title (--set over them), steps it --frames frames of 60 Hz, and at every draw reads the texture bound on the
-// title's unit for each sampler of the program in use that reads that unit (lab/units.js). It fails where a
-// sampler reads two textures there, or two samplers one texture, or the samplers it knows read the unit (the
-// composite's u_title, the line programs' u_flowLookup) are not all seen: the title bound under a trace's draw or
-// the table under the composite's. On the RTX 3070, 13.12.2026: u_title read one texture in 30 draws, the table
-// another in 300 draws of the orbit and flow programs; with lendTitle(titleTexture) taken out of drawFlows' end,
-// u_title read the table, the context said 1282 (INVALID_OPERATION: the trace's integer sampler met the title) and
-// it exited 1. Half a minute, most of it the scene's cold compile.
+// units holds that every texture keeps a unit no other texture takes (G18 of docs/physics_plan.md): the title's,
+// the lines' table's, the light time's, and the unit the targets no shader reads are made on, which no sampler
+// reads. It makes the scene as disc does, from the Traced Disc preset with the traced disc off, 16 stars round
+// the hole and a title (--set over them), steps it --frames frames of 60 Hz, and at every draw reads the texture
+// bound on each of those units for each sampler of the program in use that reads that unit (lab/units.js). It
+// fails where a sampler reads two textures there, or two samplers one texture, or a sampler reads the unit kept
+// for making, or the samplers it knows read a unit (the composite's u_title, the line programs' u_flowLookup) are
+// not all seen. On the RTX 3070, 13.12.2026, before G18, when the lines' table borrowed the title's unit: u_title
+// read one texture in 30 draws, the table another in 300 draws of the orbit and flow programs; with the title's
+// binding taken out of drawFlows' end, u_title read the table, the context said 1282 (INVALID_OPERATION: the
+// trace's integer sampler met the title) and it exited 1. Half a minute, most of it the scene's cold compile.
 //
 // seek holds a film's seek to its play (docs/film_rules/player.md, "Every film seeks"): it makes the scene as
 // disc does, from the page's defaults (--preset, then --set over them), steps it --frames frames of 60 Hz
@@ -351,8 +351,9 @@ function discOptions (args) {
   return opts
 }
 
-// The samplers that read the title's unit, each its own texture there (units)
-const UNIT_READERS = ['u_title', 'u_flowLookup']
+// The samplers known to read a unit, each its own texture there, and the unit no sampler reads (units)
+const UNIT_READERS = { title: ['u_title'], lineTable: ['u_flowLookup'] }
+const UNIT_UNREAD = ['make']
 
 function tellUnits (told) {
   console.log(`the Traced Disc preset with ${JSON.stringify(told.settings)} over it, ${told.frames} frames at 60 Hz`)
@@ -362,19 +363,20 @@ function tellUnits (told) {
     const owner = new Map()
     for (const { sampler, textures } of samplers) {
       console.log(`  ${unit}: ${sampler} read ${textures.map(({ texture, draws }) => `texture ${texture} in ${draws} draws`).join(', ')}`)
+      if (UNIT_UNREAD.includes(unit)) wrong.push(`${sampler} read the ${unit} unit, which no sampler reads`)
       if (textures.length > 1) wrong.push(`${sampler} read ${textures.length} textures on the ${unit}'s unit`)
       for (const { texture } of textures) {
         if (owner.has(texture) && owner.get(texture) !== sampler) wrong.push(`${owner.get(texture)} and ${sampler} read one texture on the ${unit}'s unit`)
         owner.set(texture, sampler)
       }
     }
-    for (const name of UNIT_READERS) if (!samplers.some(({ sampler }) => sampler === name)) wrong.push(`no draw read ${name}`)
+    for (const name of UNIT_READERS[unit] ?? []) if (!samplers.some(({ sampler }) => sampler === name)) wrong.push(`no draw read ${name}`)
   }
   if (wrong.length > 0) {
-    console.log(`VERDICT a borrowed unit is read bound to the wrong texture: ${wrong.join('; ')}`)
+    console.log(`VERDICT a unit is read bound to the wrong texture: ${wrong.join('; ')}`)
     return false
   }
-  console.log('VERDICT every sampler on a borrowed unit reads its own texture')
+  console.log('VERDICT every sampler on the units watched reads its own texture')
   return true
 }
 

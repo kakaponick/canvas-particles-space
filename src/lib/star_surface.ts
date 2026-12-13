@@ -131,7 +131,7 @@ export function resonantField (logGauss: number, kelvin: number) {
 }
 
 // The cells of the table of the field's lean at the surface, over the cosine from the magnetic pole from 0 at
-// the magnetic equator to 1 at the pole: a cell is one texel of the composite's (u_neutronLean), and the lean
+// the magnetic equator to 1 at the pole: a cell is one texel of the composite's (the merger's texture's last row), and the lean
 // between its points is a straight line. At every star's largest twist that holds the lean within 5.3e-5 of
 // itself and the heat, (T / T_pole)^4, within 2.1e-5. Its fill is some twenty thousand operations in a frame
 // that moves the twist; the composite reads one texel a pixel of the star whatever their number

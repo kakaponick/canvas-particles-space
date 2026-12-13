@@ -655,8 +655,9 @@ export function mirrorRows (m) {
     })
   // The table of a neutron star's field's lean at its surface (fillSurfaceLean), the star 3 r_s deep, at a
   // twist: the untwisted dipole's at 0, its magnetosphere's twisted field otherwise. As the scene holds it, in
-  // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, each read at its
-  // middle, where a texture filtered linearly reads the texel itself as one of no filtering does
+  // doubles, and as the renderer sends it (sendNeutronLean): two 32-bit floats a texel, in the red and green of
+  // the last row of the merger's texture (MERGER_LEAN_ROW), each read at its middle, where a texture filtered
+  // linearly reads the texel itself as one of no filtering does
   let magnetosphere = null
   const leanTables = new Map()
   const leansAt = twist => {
@@ -665,7 +666,13 @@ export function mirrorRows (m) {
       if (twist > 0) fillTwisted(field, magnetosphere ??= decodeMagnetosphere(m.magnetosphere_table.MAGNETOSPHERE_TABLE), 1 / 3, twist)
       else fillDipole(field, 1 / 3)
       const held = fillSurfaceLean(field, new Float64Array(2 * LEAN_CELLS))
-      leanTables.set(twist, { held, sent: table(LEAN_CELLS, 1, Float32Array.from(held), { channels: 2 }) })
+      const { MERGER_LEAN_ROW, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } = m.merger_ring
+      const texels = new Float32Array(MERGER_TEXTURE_ROWS * MERGER_SAMPLES * 4)
+      for (let cell = 0; cell < LEAN_CELLS; cell++) {
+        texels[(MERGER_LEAN_ROW * MERGER_SAMPLES + cell) * 4] = held[2 * cell]
+        texels[(MERGER_LEAN_ROW * MERGER_SAMPLES + cell) * 4 + 1] = held[2 * cell + 1]
+      }
+      leanTables.set(twist, { held, sent: table(MERGER_SAMPLES, MERGER_TEXTURE_ROWS, texels, { channels: 4 }) })
     }
     return leanTables.get(twist)
   }
@@ -806,7 +813,7 @@ export function mirrorRows (m) {
       ...face, ...spin, ...pole, ...heat, chi: 1 / 16, spotInside: Math.cos(0.15), spotOutside: Math.cos(0.3), darkening: 0.6
     }))))
   }
-  // The jets' field's table, small and made up, as the step's textures hold a kind's tables (field_feedback.ts):
+  // The jets' field's table, small and made up, as the step's texture holds a kind's tables (field_feedback.ts):
   // eight cells in ln r from 1 to 1 000 r_g and eight in theta, three snapshots and the first again, for two
   // spins, each byte a share of 255. Sigma is well above 1 near either end of the axis and well below it about
   // the equator, the speed's parts waves from 28 to 228 across the cells, the snapshots and the spins, as a
@@ -838,16 +845,15 @@ export function mirrorRows (m) {
     })
     const field = m.jet_table.jetField(tables)
     const layers = (times + 1) * cells
-    const data = new Float64Array(2 * layers * 4)
-    const energy = new Float64Array(2 * layers)
+    // One texture of two bands, as sendJetField lays it: the two spins' motion, then their energy in the red
+    const data = new Float64Array(4 * layers * 4)
     field.tables.forEach((one, block) => {
       one.motion.forEach((byte, i) => { data[block * layers * 4 + i] = byte / 255 })
-      one.energy.forEach((byte, i) => { energy[block * layers + i] = byte / 255 })
+      one.energy.forEach((byte, i) => { data[((2 + block) * layers + i) * 4] = byte / 255 })
     })
     jetMade = {
       field,
-      texture: table(radii, angles, data, { channels: 4, depth: 2 * (times + 1) }),
-      energy: table(radii, angles, energy, { channels: 1, depth: 2 * (times + 1) })
+      texture: table(radii, angles, data, { channels: 4, depth: 4 * (times + 1) })
     }
     return jetMade
   }
@@ -887,7 +893,7 @@ export function mirrorRows (m) {
   // across: 0 the pair's spiral, 1 the same as the merger's wave takes over from it, 2 a struck hole's five tones
   // (forms of order 1), 3 the merger's table (made-up samples of order 1, as the renderer sends a table)
   const { createGridSettings, sendSheet, waveSheet, sheetWaveAt, SHEET_UNIFORMS } = m.space_grid
-  const { MERGER_ROWS, MERGER_SAMPLES } = m.merger_ring
+  const { MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } = m.merger_ring
   const { RING_TONES, RING_TERM_FLOATS } = m.ring_modes
   const WAVE_SOURCE = 40
   const WAVE_PAIR_AT = [5, -3]
@@ -895,7 +901,13 @@ export function mirrorRows (m) {
   let waveTableMade = null
   const waveTableData = () => (waveData ??= Float32Array.from({ length: MERGER_ROWS * MERGER_SAMPLES * 4 }, (_, at) => Math.sin(0.37 * at + 0.5) * (0.2 + (at % 7) / 5)))
   const waveTable = () => waveTableData()
-  const waveTableSent = () => (waveTableMade ??= table(MERGER_SAMPLES, MERGER_ROWS, waveTableData(), { channels: 4 }))
+  // as the renderer's texture holds it, a neutron star's row of zeros below (MERGER_TEXTURE_ROWS)
+  const waveTableSent = () => {
+    if (waveTableMade) return waveTableMade
+    const texels = new Float32Array(MERGER_TEXTURE_ROWS * MERGER_SAMPLES * 4)
+    texels.set(waveTableData())
+    return (waveTableMade = table(MERGER_SAMPLES, MERGER_TEXTURE_ROWS, texels, { channels: 4 }))
+  }
   const waveGrids = new Map()
   function waveGrid ({ kind }) {
     if (waveGrids.has(kind)) return waveGrids.get(kind)
@@ -984,7 +996,7 @@ export function mirrorRows (m) {
         glsl('step', 'jetHolds', {
           run: 'vec3 own = vec3(ox, oy, oz); vec3 moving; float holds = float(jetHolds(vec3(x, y, z), vec3(ax, ay, az), gravitational, light, held > 0.5, own, moving));',
           gives: ['holds', 'own.x', 'own.y', 'own.z', 'moving.x', 'moving.y', 'moving.z'],
-          uniforms: input => ({ u_jet: jetNumbers(input), u_jetField: jetTables().texture, u_jetEnergy: jetTables().energy })
+          uniforms: input => ({ u_jet: jetNumbers(input), u_jetTable: jetTables().texture })
         }),
         ts('jet_table.ts', 'jetHolds', input => {
           const { field } = jetTables()
@@ -2317,7 +2329,7 @@ export function mirrorRows (m) {
           uniforms: input => ({
             u_neutronHeat: [1, input.chi, 1],
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
-            u_neutronLean: leansAt(input.twist).sent
+            u_mergerTable: leansAt(input.twist).sent
           })
         }),
         ts('star_surface.ts', 'surfaceHeat', input => [surfaceHeat(input.c, input.chi, leansAt(input.twist).held, input.spotInside, input.spotOutside, input.spotHeat)])
@@ -2339,7 +2351,7 @@ export function mirrorRows (m) {
           gives: ['light.r / light.g', 'light.b / light.g', 'log(light.g)'],
           uniforms: input => ({
             u_neutronHeat: [input.kelvin, input.chi, input.scale],
-            u_neutronLean: leansAt(input.twist).sent,
+            u_mergerTable: leansAt(input.twist).sent,
             u_neutronSpot: [input.spotInside, input.spotOutside, input.spotHeat],
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],

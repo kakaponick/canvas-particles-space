@@ -1,8 +1,8 @@
 // The jets' field round the main hole (Magnetic Field), which field_step.ts joins and stepSpace calls: the
 // table of a general-relativistic simulation of the field and its gas (jet_table.ts) read where a particle in
 // orbit stands, and the law that holds what the simulation's flow carries (jetHolds). Its numbers go up
-// packed (u_jet), sent only while the field is on, and its table on two texture units of its own (jetField,
-// jetEnergy)
+// packed (u_jet), sent only while the field is on, and its table on a texture unit of its own (jetTable), one
+// texture of two bands
 import { JET_ENERGY_KNEE, JET_ENERGY_SPAN, JET_SIGMA_HIGH, JET_SIGMA_LOW, JET_SPEED_KNEE, JET_SPEED_SPAN, type JetStep } from './jet_table'
 import { packed } from './step_numbers'
 
@@ -22,8 +22,12 @@ export function fillJet (out: Float32Array, jet: JetStep) {
   out[at.shape] = jet.shape
 }
 
-export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // the jets' table: sigma and the gas's speed, a block of snapshots to a spin (jet_table.ts)
-  uniform highp sampler3D u_jetEnergy;  // and its gas's energy over its rest mass, -u_t, in the same blocks
+// The table's texture (sendJetField in field_feedback.ts) holds two bands along its depth, each a block of
+// snapshots to a spin: sigma and the gas's speed in the first half, the gas's energy over its rest mass, -u_t,
+// in the red of the second. jet_low and jet_high are a layer's place in one band (jetLayer in jet_table.ts), so
+// the first band reads it halved and the second halved past the middle; a read between snapshots stays in its
+// block, whose last snapshot is its first again, and never reaches the other band
+export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetTable;   // the jets' table: its motion and its energy, two bands of blocks of snapshots to a spin (jet_table.ts)
   const float JET_SIGMA_LOW = ${JET_SIGMA_LOW.toFixed(1)};
   const float JET_SIGMA_HIGH = ${JET_SIGMA_HIGH.toFixed(1)};
   const float JET_SPEED_KNEE = ${JET_SPEED_KNEE};
@@ -33,20 +37,21 @@ export const JET_GLSL = `${JET.glsl}  uniform highp sampler3D u_jetField;   // t
 
   // The table's motion at ln r "lnr" (r in gravitational radii) and "theta" from the axis the disc turns
   // about, between the two spins' tables at this frame's snapshot: sigma and the speed's three parts as
-  // shares of a byte's range (jetTexel in jet_table.ts, its first four numbers)
+  // shares of a byte's range (jetTexel in jet_table.ts, its first four numbers), from the first band
   vec4 jetTexel (float lnr, float theta) {
     vec2 at = vec2((lnr - jet_inner) / (jet_outer - jet_inner), theta / 3.14159265);
-    vec4 low = texture(u_jetField, vec3(at, jet_low));
-    vec4 high = texture(u_jetField, vec3(at, jet_high));
+    vec4 low = texture(u_jetTable, vec3(at, 0.5 * jet_low));
+    vec4 high = texture(u_jetTable, vec3(at, 0.5 * jet_high));
     return low + (high - low) * jet_mix;
   }
 
   // The table's gas's energy at infinity over its rest mass, -u_t weighed by its mass, there, read as
-  // jetTexel reads (its fifth number in jet_table.ts): at least 1 where the gas is not bound to the hole
+  // jetTexel reads (its fifth number in jet_table.ts) from the second band's red: at least 1 where the gas is
+  // not bound to the hole
   float jetEnergy (float lnr, float theta) {
     vec2 at = vec2((lnr - jet_inner) / (jet_outer - jet_inner), theta / 3.14159265);
-    float low = texture(u_jetEnergy, vec3(at, jet_low)).x;
-    float high = texture(u_jetEnergy, vec3(at, jet_high)).x;
+    float low = texture(u_jetTable, vec3(at, 0.5 + 0.5 * jet_low)).x;
+    float high = texture(u_jetTable, vec3(at, 0.5 + 0.5 * jet_high)).x;
     return 1.0 + JET_ENERGY_KNEE * sinh((2.0 * (low + (high - low) * jet_mix) - 1.0) * JET_ENERGY_SPAN);
   }
 

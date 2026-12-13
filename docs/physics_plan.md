@@ -91,7 +91,7 @@ Packages that edit one file take turns; the rest run side by side.
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | | many |
 | G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
-| G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts`, `field_feedback.ts`, `step_jet.ts` |
+| G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |
 
 ## Left as it is, with the reason
 

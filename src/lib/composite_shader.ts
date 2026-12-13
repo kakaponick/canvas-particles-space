@@ -112,7 +112,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform vec3 u_neutronSpin;    // a neutron star's spin's axis and its magnetic north pole, in the camera's right, up and toward it
   uniform vec3 u_neutronMagnet;
   uniform sampler2D u_rayImage;  // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, with its slopes, and under it its second image's (ray_image.ts): two blocks of rows of sqrt(r_s / r), each of the angle round the hole from 0 to pi
-  uniform sampler2D u_neutronLean; // how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end
+  uniform sampler2D u_mergerTable; // in its last row (MERGER_LEAN_ROW, merger_ring.ts) how far its field leans from the normal at its surface (star_surface.ts): a texel a cell of the cosine from its magnetic pole, the lean at its start and the step to its end in red and green
 #endif
 #ifdef BLAST_ECHO
   uniform sampler2D u_echoTable; // the blast's light round a pair (blast_echo.ts): how much later than its distance at c it reaches a place, a row a distance from the blast, each of the angle round the axis from the second hole

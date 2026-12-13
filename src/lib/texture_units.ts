@@ -1,8 +1,11 @@
 // The texture units of the renderer, each fixed for the life of the context: a texture is bound to its unit
-// once, when it is made, and a program's sampler is pointed at the unit once, when the program is built, so
-// a frame binds nothing. Every unit any module takes is a row here, and tsc refuses a number used twice
-// (TextureUnitsUsedOnce below). WebGL2 gives at least 32 units to a context and 16 samplers to a shader:
-// the numbers go to 31, and no one program reads more than 16 of them.
+// once, when it is made, on a unit no other texture takes, and a program's sampler is pointed at the unit
+// once, when the program is built, so a frame binds no unit to another texture (G18). Every unit any module
+// takes is a row here, and tsc refuses a number used twice (TextureUnitsUsedOnce below). WebGL2 gives at least
+// 32 units to a context and 16 samplers to a shader: the numbers go to 31, and no one program reads more than
+// 16 of them. Units come free where two textures become one, as the jets' tables and a neutron star's lean did.
+// Two take turns on a unit still, which G18 of docs/physics_plan.md leaves: the bloom's levels on `bloom`, and
+// the echo's coarse grid on `echoTable` as the echo turns from the still pair's to the moving one's.
 //
 // A texture the field's step or a line program reads is sent before the step, not in the composite pass
 // alone, which a frame that is not shown skips. Whoever binds another unit to fill a texture hands the
@@ -11,10 +14,7 @@
 export const TEXTURE_UNITS = {
   // The scene: the field's trails behind the holes, light above the background (particle_renderer.ts)
   scene: 0,
-  // The title's sprite, a white alpha mask (title_sprite.ts), which the composite reads; and while the orbits and
-  // the flows are drawn, the table their spares find their trails in with the ring of traces below it, words the
-  // line programs read (lendTitle in particle_renderer.ts), the title bound here again after: a borrow G18 of
-  // docs/physics_plan.md takes away, which lab.mjs units holds meanwhile
+  // The title's sprite, a white alpha mask (title_sprite.ts), which the composite reads
   title: 1,
   // The light the orbiting stars and the flows leave round the photon ring (ring_energy.ts)
   ringEnergy: 2,
@@ -47,11 +47,7 @@ export const TEXTURE_UNITS = {
   // The places of the field's shapes (shape_table.ts), which the step reads for what a shape holds
   shapePlaces: 15,
   // How long each image's light takes from a place to the camera along its own ray (light_time.ts), round a still
-  // hole and, in a block of rows for each spin below it, round a spinning one (F45), which the step reads; and
-  // while they are made, a copy the scene keeps of itself to seek to (save in scene.ts) and the
-  // small target the trails' brightest light is found in (brightest in particle_renderer.ts), which no shader
-  // reads: copyTarget (field_feedback.ts) binds the table here again after. Every other unit holds a texture
-  // a program reads
+  // hole and, in a block of rows for each spin below it, round a spinning one (F45), which the step reads
   lightTime: 16,
   // The census of what a shape is to claim and of the ranks it holds, its rows' sums, and the tally of it the
   // step's claims read (field_feedback.ts)
@@ -65,19 +61,23 @@ export const TEXTURE_UNITS = {
   // they are worked out from (field_feedback.ts)
   gasMeans: 21,
   gasSums: 22,
-  // The jets' table (jet_table.ts), a kind's sigma and gas speed at each spin, and its gas's energy, which
-  // the step reads
-  jetField: 23,
-  jetEnergy: 25,
-  // How far a neutron star's field leans from the normal at its surface, which the composite's star reads
-  // for its heat (star_surface.ts)
-  neutronLean: 24,
+  // The jets' table (jet_table.ts), one texture of two bands: a kind's sigma and gas speed at each spin, and
+  // its gas's energy in the second band's red, which the step reads (step_jet.ts)
+  jetTable: 23,
+  // No texture a program reads: the unit textures no shader reads are made on (copyTarget in field_feedback.ts:
+  // a copy the scene keeps of itself to seek to, save in scene.ts, and the small target the trails' brightest
+  // light is found in, brightest in particle_renderer.ts), no sampler pointed here
+  make: 24,
+  // The table the spares of the stars' traces and of the flows find their trails in, with the ring of traces
+  // below it and Gravity Pace's paths between, words the line programs read (TABLE_GLSL in line_shaders.ts)
+  lineTable: 25,
   // The light a frame's strokes lay, behind the holes and in front of them, cleared for each frame, which the
   // fade adds into the trails (particle_renderer.ts)
   fresh: 26,
   freshFront: 27,
   // The wave of the hole two leave as it left, sampled in time on the sheet's plane (merger_ring.ts), which
-  // every program that reads the sheet's waves reads (SHEET_GLSL)
+  // every program that reads the sheet's waves reads (SHEET_GLSL); and in its last row how far a neutron star's
+  // field leans from the normal at its surface (star_surface.ts), which the composite's star reads for its heat
   mergerTable: 28,
   // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
   // the composite's echo reads; while the echo round a pair that moves or spins is drawn instead, the coarse grid

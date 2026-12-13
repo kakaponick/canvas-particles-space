@@ -1173,23 +1173,24 @@ export default function rays ({ law, waiting }, m) {
     t.above('places held', cases, 4000)
     t.above(`the longest stroke, in frames of the line (${worst.what})`, worst.over, 0)
   })
-  // The light time's table shares its unit (TEXTURE_UNITS.lightTime) with the targets copyTarget makes, a copy the
-  // scene keeps of itself to seek to and the small one the trails' brightest light is found in: all 32 units a
-  // context is sure of hold a texture a program reads (F43, 13.12.2026)
-  law('The light time\'s table stays on its unit for the step: the targets copyTarget makes there, the scene\'s copy of itself and the trails\' brightest light\'s, leave the table bound to it again, so every step after them reads the light time', t => {
+  // Each texture keeps the unit it is made on (TEXTURE_UNITS, G18): the targets copyTarget makes, a copy the scene
+  // keeps of itself to seek to and the small one the trails' brightest light is found in, which no shader reads,
+  // are made on the unit kept for making them, so the light time's table, the title and the lines' table stay
+  // bound where they were made through frames, copies and the lines' draws
+  law('Each texture stays on its unit: the targets copyTarget makes, the scene\'s copy of itself and the trails\' brightest light\'s, are made on the unit kept for making them, and the light time\'s table, the title and the lines\' table stay bound on their own units, so every step and draw after them reads its own', t => {
     const units = { bound: new Map(), made: [] }
     const { scene, input } = sceneOf(m, {}, { units })
-    const unit = m.texture_units.TEXTURE_UNITS.lightTime
-    const table = units.bound.get(unit)
-    t.is('a texture bound on the light time\'s unit once the renderer is made', table !== undefined && table !== null, true)
+    const { TEXTURE_UNITS } = m.texture_units
+    const kept = ['lightTime', 'title', 'lineTable'].map(name => [name, TEXTURE_UNITS[name], units.bound.get(TEXTURE_UNITS[name])])
+    for (const [name, , texture] of kept) t.is(`a texture bound on the ${name} unit once the renderer is made`, texture !== undefined && texture !== null, true)
     scene.advance(1 / 60, input)
-    const madeBefore = units.made.filter(at => at === unit).length
+    const madeBefore = units.made.filter(at => at === TEXTURE_UNITS.make).length
     scene.save()
     scene.brightest()
     scene.advance(1 / 60, input)
     scene.save()
-    t.above('the textures made on that unit by the copy, its ring\'s and its layers\', and the brightest light\'s target', units.made.filter(at => at === unit).length - madeBefore, 2)
-    t.is('the texture that unit holds after them, the light time\'s table', units.bound.get(unit) === table, true)
+    t.above('the textures made on the unit kept for making by the copy, its ring\'s and its layers\', and the brightest light\'s target', units.made.filter(at => at === TEXTURE_UNITS.make).length - madeBefore, 2)
+    for (const [name, unit, texture] of kept) t.is(`the texture the ${name} unit holds after them, its own`, units.bound.get(unit) === texture, true)
   })
   waiting('F43', 'Every image of a field particle is drawn where the particle stood when its light left, at Base Speed 0.3 c too: from the default camera the card\'s place on the step\'s world line is seen under half a pixel from where the light that arrives now left the body on its own path, at both images and both ends of a frame\'s stroke, from a quarter of the hole\'s depth to the field\'s far end, 4 r_s from the hole or farther', t => retardedHolds(t, [0.3], false))
 

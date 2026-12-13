@@ -39,12 +39,12 @@ texture, program or per-particle value joins it.
    `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
    way, which it reads after. Every one of the 32 units holds a texture, so the grid takes the still pair's table's
    unit, a frame drawing the one echo or the other: it is bound there when the echo turns from one to the other,
-   never each frame, and the program's sampler of it points at another unit while it is drawn into. The lines' table
-   (F39) takes the title's unit while the orbits and the flows are drawn (`lendTitle`), the title bound there
-   again after their draws: the title is read by the composite alone, which never draws between them, and the
-   line programs read the table as words, an integer sampler that takes no texture of another kind, so it is
-   bound for every draw of theirs, cut or not. `node scripts/lab.mjs units` reads that unit at every draw, and G18
-   of docs/physics_plan.md takes the borrow away.
+   never each frame, and the program's sampler of it points at another unit while it is drawn into; this and the
+   bloom's levels, which take their one unit in turn, are what G18 of docs/physics_plan.md leaves. The lines' table
+   (F39) holds a unit of its own (`lineTable`, G18), read by the line programs as words, an integer sampler that
+   takes no texture of another kind; the jets' two tables became one texture of two bands to free it.
+   `node scripts/lab.mjs units` reads the title's unit, the table's, the light time's and the unit textures are
+   made on at every draw.
 
 ## Invariants
 
@@ -164,11 +164,12 @@ texture, program or per-particle value joins it.
   how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it. A new uniform
   of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's in
   `composite_shader.ts` and named in `COMPOSITE_UNIFORMS`. A new texture takes its unit as a row of
-  `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written; all 32 a context is sure of
-  hold one since F43 (13.12.2026), so a new one shares a unit a texture holds only while it is made, which binds
-  the unit's own texture again after (`copyTarget` and the light time's table, unit 16); a texture the field's step
-  or a line program reads is sent before the step, not in the composite pass alone, which a frame that is not
-  shown skips.
+  `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written, a unit no other texture takes,
+  bound once when it is made (G18). All 32 a context is sure of are taken, so a new texture a program reads gets
+  its unit where two that one program reads become one texture (the jets' motion and energy, two bands of one;
+  a neutron star's lean, the last row of the merger's table); a texture no shader reads (`copyTarget`'s) is made
+  on `make`, which no sampler points at, and left unbound. A texture the field's step or a line program reads is
+  sent before the step, not in the composite pass alone, which a frame that is not shown skips.
 - **Every GL resource is created inside `createParticleRenderer`** (its programs by `startRendererPrograms`
   when it is given none), so `webglcontextrestored` rebuilds it all; a new texture, buffer or program belongs
   there. The field's two buffers grow ×1.5 and keep what they hold (`reserve` in `field_feedback.ts`); the

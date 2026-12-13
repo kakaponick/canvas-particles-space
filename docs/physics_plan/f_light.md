@@ -245,8 +245,8 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   frame's chord, Schwarzschild's pull and its rate (the yes of 13.12.2026 over `RETARDED_GLSL`); a spin's turn, a
   pair's motion, Orbital Force, Inertia and Expansion only in the chord, but while the camera moves with the growth, where the place is carried back along McVittie's comoving line and its light's time is McVittie's (F41's Now). Each image's delay and b kept in the record
   (`lightLeft`), so a frame solves one light's time an image; the step 200.5 µs at the defaults against master's
-  139.1, 1.44 of it, and at 200 000 1 176.3 against 856.1, 1.37, taken as the law's own cost (`docs/step_cost.md`). The light time's table shares unit 16 with
-  `copyTarget`'s targets, held by the law "The light time's table stays on its unit for the step".
+  139.1, 1.44 of it, and at 200 000 1 176.3 against 856.1, 1.37, taken as the law's own cost (`docs/step_cost.md`). The light time's table holds unit 16 alone
+  since G18, `copyTarget`'s targets made on a unit of their own, held by the law "Each texture stays on its unit".
 - **Remainder** (F43's first part landed 13.12.2026, its carry for the comoving camera the same day):
   - The second image of a place behind the camera is not drawn (the near plane takes it); nature's stands near
     the far edge of the ring, dim.

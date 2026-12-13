@@ -83,7 +83,7 @@ With Magnetic Field SANE or MAD the step moves matter in orbit round the main ho
 
 Reads:
 
-- `advance` hands the step `u_jet` (`fillJet`: on, the two tables, their mix, the snapshot's layer, the reach in ln r, the most Lorentz factor, the jet's shape) and two textures on their units, 96 × 96 × tables × 201 snapshots (the first again after the last, so the loop's seam reads): `u_jetField` (`jetField`, RGBA8: σ and the three speeds) and `u_jetEnergy` (`jetEnergy`, R8), read only below σ 1 where the gas moves out.
+- `advance` hands the step `u_jet` (`fillJet`: on, the two tables, their mix, the snapshot's layer, the reach in ln r, the most Lorentz factor, the jet's shape) and one RGBA8 texture on its unit (`u_jetTable`, `jetTable`) of two bands along its depth, each 96 × 96 × tables × 201 snapshots (the first again after the last, so the loop's seam reads): σ and the three speeds in the first, the energy in the second's red, read only below σ 1 where the gas moves out (G18: one texture, so the lines' table has a unit of its own).
 - The page reads a kind's five files in a worker the first time a frame names it (`readJetField` in `jet_load.ts`, handed over by `setJetField`), asking again when Magnetic Field next comes to a kind it could not read; a film's render reads them before its first frame (`film_render.ts`). The scene reads no network.
 
 Changes with it:

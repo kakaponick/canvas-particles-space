@@ -144,29 +144,29 @@ Sources: G10's `node scripts/lab.mjs seek` (13.12.2026), its scene of the Merger
 
 Sources: the decision of 13.12.2026 (the agent the operator talks to, under the operator's standing word of
 09.12.2026): the borrowing kept for now, this package entered for its way out. F39 (`lendTitle` in
-`particle_renderer.ts`), F43 (`TEXTURE_UNITS.lightTime`, `copyTarget` in `field_feedback.ts`).
+`particle_renderer.ts`), F43 (`TEXTURE_UNITS.lightTime`, `copyTarget` in `field_feedback.ts`), F30
+(`drawEchoGrid`).
 
-- **Now.** All 32 units hold a texture (`texture_units.ts`, whose rule is that a frame binds nothing), and two
-  textures borrow one: the lines' table (`flowLookupTexture`: the flows' and the stars' trails, and the ring of
-  traces below it) takes the title's unit while the orbits and the flows are drawn, `lendTitle` binding it there
-  at the start of `drawOrbits` and `drawFlows` and the title again at their end, the composite, the title's one
-  reader, never drawing between; and F43's light-time table shares unit 16 with the scene's copy and the brightest
-  light's target, which `copyTarget` binds there while they are made and then binds the table again. A borrow left
-  standing draws no GL error: the composite would lay the table as the title, a trace would read the title as its
-  table. `node scripts/lab.mjs units` reads the title's unit at every draw (13.12.2026: `u_title` one texture,
-  `u_flowLookup` another; with the title's binding left out of `drawFlows`' end, `u_title` read the table and it
-  failed); unit 16 it does not read yet.
-- **Size.** Of the code: two borrows, `lendTitle` with its five calls and `copyTarget`'s binding back, some 30
-  lines, and the one exception each to the rule of `texture_units.ts`. No frame leaves nature by it while `lab.mjs
-  units` holds.
-- **Target.** Each texture on a unit no other texture takes, bound once when it is made, so no frame binds a unit.
-  Units come free where two textures one program reads together become one: the jets' two tables (`jetField` 23,
-  RGBA8, and `jetEnergy` 25, R8, `field_feedback.ts`, read by the step's `step_jet.ts`) as two bands of one RGBA8
-  texture, the energy in a band's red, frees 25 for the lines' table; the copy and the brightest target, which no
-  shader reads, made on a unit kept for making textures alone, which a second merge frees [inferred: which pair of
-  textures is read together and by which program is read off `TEXTURE_UNITS`' readers first: `gasMeans` and
-  `gasSums`, or the shape census' `shapeRows` and `shapeTally`].
-- **Done when.** `lendTitle` and the binding back in `copyTarget` are gone, every texture bound once where it is
-  made; `lab.mjs units` holds over the title's unit, unit 16 and the units the merges free (its `units` option,
-  `lab/units.js`), at the defaults and in its scene; the jets' laws of `scripts/laws/jets.mjs` hold and the step's
-  frame at the defaults is the same bytes (`step_pair.mjs same`).
+- **Now.** Its first part landed 13.12.2026: the jets' two tables are one RGBA8 texture of two bands along its
+  depth (`jetTable` 23, the energy in the second band's red, `step_jet.ts` reading the first band at half the
+  layer and the second at half past the middle), which freed 25 for the lines' table (`lineTable`); a neutron
+  star's lean is the last row of the merger's texture (`MERGER_LEAN_ROW`, read by the composite at its texel's
+  middle), which freed 24 for `make`, where `copyTarget` makes the scene's copy and the brightest light's target,
+  no sampler pointed there. `lendTitle` and the binding back in `copyTarget` are gone. Two textures take turns
+  on a unit still: the echo's coarse grid is bound on the still pair's table's unit (`echoTable`) as the echo
+  turns from the still pair's to the moving one's, and the bloom's levels take `bloom` in turn every frame. The
+  two gasMeans/gasSums and shapeRows/shapeTally pairs the first Target guessed at cannot merge: the means and the
+  tally passes read the one and draw into the other, a feedback loop on one texture.
+- **Size.** Of the code: the grid's binding as the echo turns and the bloom's per pass, the two exceptions
+  `texture_units.ts` names. Of memory: the energy band holds four bytes a cell where its R8 table held one, some
+  28 MB more for MAD's five spins at 96 x 96 x 201 [inferred: from orbit.md's sizes, not measured].
+- **Target.** No frame binds a unit: the grid on a unit of its own, which a third merge frees [inferred: two
+  tables one program reads at their texels' middles, as the lean and the merger's were: `clockTable` and
+  `echoSheet`, both the composite's echo's, read off their formats first]; the bloom's levels as the levels of
+  one texture on `bloom`, each pass drawing into level k and reading k - 1 through its base and top level (a
+  texture parameter, no binding), which WebGL2 takes as no feedback loop [inferred].
+- **Done when.** `lab.mjs units` holds over the title's, `lineTable`'s, `lightTime`'s and `make`'s units (its
+  defaults, `lab/units.js`), at the defaults and in its scene; the law "Each texture stays on its unit" holds;
+  the jets' laws of `scripts/laws/jets.mjs` and the mirrors `jetHolds`, `neutronHeat`, `neutronLight` and the
+  sheet's waves hold; the step's frame at the defaults is the same bytes (`step_pair.mjs same`); none of these
+  ran for the first part (the operator's word of 13.12.2026, no tests).

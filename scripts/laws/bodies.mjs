@@ -271,7 +271,7 @@ export default function bodies ({ law }, m) {
     // The untwisted star's table of its field's lean: (G / F)^2 at every point, no step between them
     const handed = frame.composite.neutronLean.table
     const points = Array.from({ length: LEAN_CELLS }, (_, k) => handed[2 * k])
-    t.within('the least of the field\'s lean handed, squared (u_neutronLean)', Math.min(...points), lean * lean, 1e-9)
+    t.within('the least of the field\'s lean handed, squared (the merger table\'s last row)', Math.min(...points), lean * lean, 1e-9)
     t.within('the most of it', Math.max(...points), lean * lean, 1e-9)
     t.is('the most a cell of it steps', Math.max(...Array.from({ length: LEAN_CELLS }, (_, k) => Math.abs(handed[2 * k + 1]))), 0)
     // The hot spot sets the heat round the north pole: whole to half its size, gone past it

@@ -87,7 +87,7 @@ import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { compositeGrain } from './composite_film'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
-import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
+import { MERGER_LEAN_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { createBeamTrace, type BeamSettings } from './beams'
@@ -1255,7 +1255,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_discMap'), TEXTURE_UNITS.discMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_planetMap'), TEXTURE_UNITS.planetMap)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_neutronLean'), TEXTURE_UNITS.neutronLean)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoGridTable'), TEXTURE_UNITS.echoTable)
@@ -1451,7 +1451,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         gl.useProgram(orbitFramedProgram)
         gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
         gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_rayImage'), TEXTURE_UNITS.rayImage)
-        gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_flowLookup'), TEXTURE_UNITS.title)
+        gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
         setUniform2f(gl, orbitFramedUniforms.resolution, width, height)
       }
     }
@@ -1542,11 +1542,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
   }
-  // The table the stars' spares find their stretches in, and the stretches below it, on the title's unit while
-  // the traces are drawn in slices (drawOrbits), the title bound there again after
+  // The table the stars' spares find their stretches in, and the stretches below it, on its own unit
   for (const program of [orbitProgram, orbitCutProgram]) {
     gl.useProgram(program)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_flowLookup'), TEXTURE_UNITS.title)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
   }
   // The sheet reads the light front's delay field; it and the flows laid on it, the merger's table
   gl.useProgram(gridProgram)
@@ -1554,9 +1553,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   gl.useProgram(flowProgram)
   gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
-  // and the table its spares find their trails in, on the title's unit while the flows are drawn in slices
-  // (drawFlows), the title bound there again after
-  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.title)
+  // and the table its spares find their trails in, on its own unit
+  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
 
   // Shared quad at location 0, bound once for every program
   const quadBuffer = gl.createBuffer()
@@ -1608,7 +1606,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // trail after FLOW_CUT_AHEAD trails of zeros, kept by a transform feedback; the asks summed across the trails in
   // passes of the sums' program (flowScanVertexShaderSource), to and fro between two buffers that hold
   // FLOW_SCAN_AHEAD zeros before the first trail; and the table the spares find their trails in, drawn from both
-  // (flowLookupVertexShaderSource) into a texture of its own, read on the title's unit by the draws of the lines.
+  // (flowLookupVertexShaderSource) into a texture of its own, read on its unit by the draws of the lines.
   // Made the first time the lines are cut, each program's attributes in an array of its own. Below the table's
   // bands the texture holds the ring of traces (recordsHeld), each stretch as the ring buffer keeps it, from the
   // first time the traces are cut, and between the two Gravity Pace's paths (layPath in flows.ts), two rows a flow
@@ -1619,9 +1617,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowLookupArray = gl.createVertexArray()
   const flowLookupTexture = gl.createTexture()
   const flowLookupFramebuffer = gl.createFramebuffer()
-  // A texel until the lines are first cut (makeCuts): the line programs read it as words wherever they draw
-  // (lendTitle), and an integer sampler takes no texture of another kind
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+  // A texel until the lines are first cut (makeCuts): the line programs read it as words wherever they draw, an
+  // integer sampler that takes no texture of another kind, on a unit no other texture takes
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lineTable)
   gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, 1, 1, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
@@ -1698,42 +1696,27 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   createLinearTexture(TEXTURE_UNITS.lightTime)
   let lightTimeSent = false
   lightTimeTable()
-  // How far a neutron star's field leans from the normal at its surface (star_surface.ts): a texel a cell of
-  // the cosine from its magnetic pole, the lean at its start and the step to its end, read at its middle with
-  // no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float. Sent when the
-  // star's table changes (its version), the frame's copy of it in `leanSent`
-  const leanTexture = createLinearTexture(TEXTURE_UNITS.neutronLean)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, LEAN_CELLS, 1, 0, gl.RG, gl.FLOAT, null)
-  const leanSent = new Float32Array(2 * LEAN_CELLS)
-  let leanVersion = -1
   // The merger's wave as it left (merger_ring.ts): a texel a sample of four harmonics of the angle, the sky's
   // rows and the sheet's, read at their middles with no filtering (the shaders join four samples by a cubic),
   // as 32-bit floats; sent when its version moves, before the field's step, whose riders go with the sheet's
-  // waves
+  // waves. Its last row (MERGER_LEAN_ROW) holds how far a neutron star's field leans from the normal at its
+  // surface (star_surface.ts), which the composite's star reads, so the two take one unit: a texel a cell of the
+  // cosine from its magnetic pole, the lean at its start and the step to its end in its red and green, read at
+  // its middle with no filtering, as 32-bit floats, since its untwisted lean is the closed form's to the float.
+  // The lean is sent when the star's table changes (its version), the frame's copy of it in `leanSent`
   const mergerTexture = createLinearTexture(TEXTURE_UNITS.mergerTable)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_ROWS, 0, gl.RGBA, gl.FLOAT, null)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MERGER_SAMPLES, MERGER_TEXTURE_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   let mergerVersion = -1
+  const leanSent = new Float32Array(4 * LEAN_CELLS)
+  let leanVersion = -1
   // A planet's map: a texel of the ocean's deep blue until the page hands the map over (setPlanetMap). It
   // wraps round in longitude and is read through its smaller levels, so a small planet does not shimmer
   const planetTexture = createLinearTexture(TEXTURE_UNITS.planetMap)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([12, 30, 66, 255]))
   const titleTexture = createLinearTexture(TEXTURE_UNITS.title)
-  // The title's unit is lent to the table the line programs' spares find their trails in (flowLookupTexture,
-  // TABLE_GLSL in line_shaders.ts) while the orbits and the flows are drawn, which the composite, the title's one
-  // reader, never draws between; lendTitle binds the one or the other there, and titleLent is the one bound
-  let titleLent: WebGLTexture | null = titleTexture
-  function lendTitle (texture: WebGLTexture | null) {
-    if (texture === titleLent) return
-    titleLent = texture
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  }
   let titleWidth = 0
   let titleHeight = 0
 
@@ -1999,7 +1982,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function setTitle (sprite: TitleSprite) {
     titleWidth = sprite.width
     titleHeight = sprite.height
-    lendTitle(titleTexture)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite.canvas)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
@@ -2065,11 +2047,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   // Lays `count` stretches of the ring from `start` on below the table's bands (TABLE_GLSL in line_shaders.ts),
   // RECORDS_ACROSS a row: from `words`, the row keepRow is handed, or with none from the ring's buffer itself,
-  // which a ring made anew is laid from once. The table's texture is bound on the title's unit meanwhile, and
-  // the title again after
+  // which a ring made anew is laid from once, into the table's texture on its own unit
   function putRecords (start: number, count: number, words: Uint32Array | null) {
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lineTable)
     if (!words) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, traceBuffer)
     let at = start
     let left = count
@@ -2090,7 +2070,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       left -= taken
     }
     if (!words) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
-    gl.bindTexture(gl.TEXTURE_2D, titleLent)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
@@ -2266,8 +2245,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const trails = Math.ceil(stretches / FLOW_SEGMENTS)
     const step = frame.step
     const cut = cutsDrawn(step, front)
-    // The orbit programs read the table on the title's unit, an integer texture, whether they cut or not
-    lendTitle(flowLookupTexture)
     if (cut) {
       // The table's texture holds the ring below its bands, and the trails' turns are read from there
       const rows = Math.ceil(traceRoom / RECORDS_ACROSS)
@@ -2336,7 +2313,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
     }
     gl.blendEquation(gl.FUNC_ADD)
-    lendTitle(titleTexture)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
@@ -2415,15 +2391,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (tableRows === RECORDS_FROM + recordRows) return
     tableRows = RECORDS_FROM + recordRows
     pathsLaid.fill(-1)
-    // The table's texels are 32-bit words read whole; made on the title's unit, which takes the title back after
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    // The table's texels are 32-bit words read whole; made again on its own unit
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lineTable)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, FLOW_LOOKUP_WIDTH, tableRows, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.bindTexture(gl.TEXTURE_2D, titleLent)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
@@ -2431,15 +2405,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // A flow's path under Gravity Pace (layPath) laid into its two rows of the table when it was laid anew, the table's
-  // texture sized first; the texture bound on the title's unit meanwhile, and what was there again after
+  // texture sized first, on its own unit
   function putPath (flow: FlowSettings, slot: number, target: WebGLFramebuffer | null) {
     sizeTable(target)
     if (pathsLaid[slot] === flow.pathMade) return
     pathsLaid[slot] = flow.pathMade
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.lineTable)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, PATHS_FROM + 2 * slot, PATH_TEXELS, 2, gl.RGBA_INTEGER, gl.UNSIGNED_INT, flow.pathWords)
-    gl.bindTexture(gl.TEXTURE_2D, titleLent)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
@@ -2576,7 +2548,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const flow = frame.flows[slot]
       if (flow.pace[0] > 0 && flow.brightness > 0 && flow.count > 0) putPath(flow, slot, target)
     }
-    lendTitle(flowLookupTexture)
     setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     // and stretched by the growth on its way to the camera (E9), on the map not: the composite stretches the traced disc
@@ -2671,7 +2642,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       setUniform1f(gl, u.second, 0)
     }
-    lendTitle(titleTexture)
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
@@ -2753,13 +2723,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // A neutron star's table of its field's lean at its surface, sent when it changed: its twist or its depth
-  // moved, or its magnetosphere's table came
+  // moved, or its magnetosphere's table came: a cell's two numbers into the red and green of its texel of the
+  // merger's table's last row (its blue and alpha 0)
   function sendNeutronLean (lean: StarLean) {
     if (lean.version === leanVersion) return
     leanVersion = lean.version
-    for (let i = 0; i < leanSent.length; i++) leanSent[i] = lean.table[i]
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.neutronLean)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LEAN_CELLS, 1, gl.RG, gl.FLOAT, leanSent)
+    for (let cell = 0; cell < LEAN_CELLS; cell++) {
+      leanSent[4 * cell] = lean.table[2 * cell]
+      leanSent[4 * cell + 1] = lean.table[2 * cell + 1]
+    }
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.mergerTable)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, MERGER_LEAN_ROW, LEAN_CELLS, 1, gl.RGBA, gl.FLOAT, leanSent)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
@@ -4207,7 +4181,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(ringTexture)
     gl.deleteTexture(shadowTexture)
     gl.deleteTexture(rayTexture)
-    gl.deleteTexture(leanTexture)
     gl.deleteTexture(mergerTexture)
     gl.deleteTexture(flashTexture)
     gl.deleteBuffer(quadBuffer)
