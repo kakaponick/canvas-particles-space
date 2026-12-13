@@ -79,9 +79,9 @@ Packages that edit one file take turns; the rest run side by side.
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| F39 | A star's stretch is drawn in the slices it asks, its spares only where a stretch asks for them | | `line_shaders.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
+| F39 | A star's spare slice is drawn as its stretch's own slice is | | `line_shaders.ts`, `particle_renderer.ts` |
 | F40 | Round a spinning hole each image's light leaves along Kerr's ray | | `behind_glsl.ts`, `step_stroke.ts`, `line_shaders.ts`, `particle_renderer.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
@@ -99,6 +99,7 @@ Packages that edit one file take turns; the rest run side by side.
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | | many |
 | G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
+| G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts`, `field_feedback.ts`, `step_jet.ts` |
 
 ## Left as it is, with the reason
 

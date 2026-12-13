@@ -59,8 +59,9 @@ class Int {
 }
 
 const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4'])
-// A sampler is a uniform's type alone: a table handed over, which only texture2D and texture read
-const SAMPLERS = new Set(['sampler2D', 'sampler3D'])
+// A sampler is a uniform's type alone: a table handed over, which only texture2D and texture read; the lines' table
+// is words (usampler2D, TABLE_GLSL in line_shaders.ts), declared beside a law's function and read by none
+const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
 const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
 const SIZES = { vec2: 2, vec3: 3, vec4: 4 }

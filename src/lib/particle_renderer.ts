@@ -17,6 +17,7 @@ import {
   lineFragmentShaderSource,
   orbitVertexShaderSource,
   orbitFramedVertexShaderSource,
+  orbitCutVertexShaderSource,
   compositeVertexShaderSource,
   compositeFragmentShaderSource,
   compositeVariantSource,
@@ -57,7 +58,7 @@ import {
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
-import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT, STRETCH_SECONDS } from './orbiters'
+import { STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT, TRACE_CAPACITY, TRACE_ROWS } from './orbiters'
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
@@ -73,7 +74,8 @@ import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createG
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import {
   FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_AHEAD, FLOW_INDEX_COUNT, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_TEXELS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_AHEAD,
-  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
+  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LOOKUP_TRAILS, ORBIT_SPARES, RECORDS_ACROSS, STRETCH_TEXELS,
+  createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
@@ -141,10 +143,6 @@ export function trailRate (trailFade: number) {
   return -Math.log(Math.max(1 - trailFade, TRAIL_KEPT_LEAST))
 }
 
-// Rows of stretches the longest traces take, and one more for the row being flown
-const TRACE_ROWS = Math.ceil(LONGEST_TRACE / STRETCH_SECONDS) + 1
-// The most the ring of traces grows to: every star's longest trace, 35 MB
-const TRACE_CAPACITY = TRACE_ROWS * MAX_ORBITERS
 // Rows of the stars there are the ring is first given room for, about ten seconds of them
 const FIRST_TRACE_ROWS = 640
 // The levels of the nebula's noise its clouds start at with Sparseness 0 (haze everywhere) and 1 (a few
@@ -976,7 +974,7 @@ type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
  */
 // What the pass that cuts a flow's trails keeps (trailCuts in line_shaders.ts), FLOW_TURN_FLOATS a particle in
 // this order, and where the table of its spares reads it, each attribute on a location of the table program's own
-// array (cutFlow)
+// array (cutTrails)
 const FLOW_TURN_VARYINGS = ['v_turns0', 'v_turns1', 'v_turns2', 'v_turns3', 'v_turns4', 'v_turns5', 'v_asks'] as const
 const FLOW_LOOKUP_ATTRIBUTES = {
   a_turns0: 0, a_turns1: 1, a_turns2: 2, a_turns3: 3, a_turns4: 4, a_turns5: 5, a_asks: 6, a_sums: 7, a_total: 8, a_seed: 9
@@ -993,6 +991,7 @@ export interface RendererPrograms {
   lattice: ProgramBuild | null
   flow: ProgramBuild | null
   flowScan: ProgramBuild | null
+  orbitCut: ProgramBuild | null
   flowLookup: ProgramBuild | null
   bloomBright: ProgramBuild | null
   bloomDown: ProgramBuild | null
@@ -1042,6 +1041,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     flowScan: startProgram(gl, flowScanVertexShaderSource, flowScanFragmentShaderSource,
       Object.fromEntries(Array.from({ length: FLOW_SCAN_RADIX }, (_, m) => [`a_sum${m}`, m])), ['v_sum']),
     flowLookup: startProgram(gl, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, FLOW_LOOKUP_ATTRIBUTES),
+    // The pass that cuts the stars' traces where the rays sweep their images, a trail of stretches a point (drawOrbits)
+    orbitCut: startProgram(gl, orbitCutVertexShaderSource, flowScanFragmentShaderSource, {}, FLOW_TURN_VARYINGS),
     bloomBright: startProgram(gl, compositeVertexShaderSource, bloomBrightFragmentShaderSource, position),
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
@@ -1081,14 +1082,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowProgram = finishProgram(gl, built.flow)
   const flowScanProgram = finishProgram(gl, built.flowScan)
   const flowLookupProgram = finishProgram(gl, built.flowLookup)
+  const orbitCutProgram = finishProgram(gl, built.orbitCut)
   const bloomBrightProgram = finishProgram(gl, built.bloomBright)
   const bloomDownProgram = finishProgram(gl, built.bloomDown)
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
   const grainProgram = finishProgram(gl, built.finishGrain)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, flowScanProgram, flowLookupProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, flowScanProgram, flowLookupProgram, orbitCutProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
 
-  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram || !flowScanProgram || !flowLookupProgram ||
+  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram || !flowScanProgram || !flowLookupProgram || !orbitCutProgram ||
     !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
@@ -1132,12 +1134,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
   const orbitUniformsOf = (program: WebGLProgram) => ({
-    ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen'] as const),
+    ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen', 'cuts', 'drawnFrom', 'particles', 'ringFrom', 'ringRoom', 'stretches'] as const),
     ...rowUniforms(gl, program, ORBIT_ROWS),
     ...rowUniforms(gl, program, SIDE_ROWS)
   })
   const orbitUniforms = orbitUniformsOf(orbitProgram)
   const plainOrbitUniforms = orbitUniforms
+  const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
   const COMPOSITE_UNIFORMS = [
     'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
@@ -1428,6 +1431,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         gl.useProgram(orbitFramedProgram)
         gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
         gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+        gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_flowLookup'), TEXTURE_UNITS.title)
         setUniform2f(gl, orbitFramedUniforms.resolution, width, height)
       }
     }
@@ -1513,10 +1517,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   // The line programs read a spinning hole's outline in the band behind it, and what the holes' rays add
   // to matter near them (Ray Image)
-  for (const program of [orbitProgram, latticeProgram, flowProgram]) {
+  for (const program of [orbitProgram, orbitCutProgram, latticeProgram, flowProgram]) {
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+  }
+  // The table the stars' spares find their stretches in, and the stretches below it, on the title's unit while
+  // the traces are drawn in slices (drawOrbits), the title bound there again after
+  for (const program of [orbitProgram, orbitCutProgram]) {
+    gl.useProgram(program)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_flowLookup'), TEXTURE_UNITS.title)
   }
   // The sheet reads the light front's delay field; it and the flows laid on it, the merger's table
   gl.useProgram(gridProgram)
@@ -1570,13 +1580,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowCornerBuffer = gl.createBuffer()
   const flowIndexBuffer = gl.createBuffer()
   let flowFilled = false
-  // Where the rays sweep a flow's image its trails are cut once a frame (trailCuts in line_shaders.ts): each
-  // piece's turn and the trail's asks, FLOW_TURN_FLOATS a particle after FLOW_CUT_AHEAD particles of zeros, kept
-  // by a transform feedback of the flow program; the asks summed across the flow in passes of the sums' program
-  // (flowScanVertexShaderSource), to and fro between two buffers that hold FLOW_SCAN_AHEAD zeros before the
-  // first particle; and the table the spares find their trails in, drawn from both (flowLookupVertexShaderSource)
-  // into a texture of its own, read on the title's unit by the draws of the flow. Made the first time a flow is
-  // cut, each program's attributes in an array of its own
+  // Where the rays sweep a flow's or the stars' traces' image their trails are cut once a frame (trailCuts and
+  // orbitCutVertexShaderSource in line_shaders.ts): each piece's turn and the trail's asks, FLOW_TURN_FLOATS a
+  // trail after FLOW_CUT_AHEAD trails of zeros, kept by a transform feedback; the asks summed across the trails in
+  // passes of the sums' program (flowScanVertexShaderSource), to and fro between two buffers that hold
+  // FLOW_SCAN_AHEAD zeros before the first trail; and the table the spares find their trails in, drawn from both
+  // (flowLookupVertexShaderSource) into a texture of its own, read on the title's unit by the draws of the lines.
+  // Made the first time the lines are cut, each program's attributes in an array of its own. Below the table's
+  // bands the texture holds the ring of traces (recordsHeld), each stretch as the ring buffer keeps it, from the
+  // first time the traces are cut
   const flowCutBuffer = gl.createBuffer()
   const flowSumBuffers = [gl.createBuffer(), gl.createBuffer()]
   const flowCutFeedback = gl.createTransformFeedback()
@@ -1584,12 +1596,28 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowLookupArray = gl.createVertexArray()
   const flowLookupTexture = gl.createTexture()
   const flowLookupFramebuffer = gl.createFramebuffer()
+  // A texel until the lines are first cut (makeCuts): the line programs read it as words wherever they draw
+  // (lendTitle), and an integer sampler takes no texture of another kind
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+  gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, 1, 1, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   let flowCutsMade = false
+  let tableRows = 0
+  // The rows of stretches the table's texture holds below its bands, and whether they are the ring's as it stands:
+  // keepRow lays each new row there, and a ring made anew (growTraces, a copy put back) is laid whole at the next cut
+  let recordRows = 0
+  let recordsHeld = false
+  // The words of the row of stretches keepRow is handed, the same bytes as its numbers
+  let rowWords: Uint32Array | null = null
   // A stretch of an orbit's trace is drawn by indices of its own, four corners to each of its slices
-  // (pieceSlice), which the vertex shader tells apart by gl_VertexID: the flows' first quads, one a slice
+  // (pieceSlice), which the vertex shader tells apart by gl_VertexID: the flows' quads, its first slice the first,
+  // and the spares' draw takes all FLOW_SEGMENTS, a spare each
   const stretchIndexBuffer = gl.createBuffer()
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices().subarray(0, PIECE_SLICES * 6), gl.STATIC_DRAW)
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices(), gl.STATIC_DRAW)
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null)
   let flowSeeded = Number.NaN
   // Whether the layer of lines holds the flows as they now stand. A step that is not shown leaves them
@@ -1669,6 +1697,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([12, 30, 66, 255]))
   const titleTexture = createLinearTexture(TEXTURE_UNITS.title)
+  // The title's unit is lent to the table the line programs' spares find their trails in (flowLookupTexture,
+  // TABLE_GLSL in line_shaders.ts) while the orbits and the flows are drawn, which the composite, the title's one
+  // reader, never draws between; lendTitle binds the one or the other there, and titleLent is the one bound
+  let titleLent: WebGLTexture | null = titleTexture
+  function lendTitle (texture: WebGLTexture | null) {
+    if (texture === titleLent) return
+    titleLent = texture
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
   let titleWidth = 0
   let titleHeight = 0
 
@@ -1934,6 +1973,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function setTitle (sprite: TitleSprite) {
     titleWidth = sprite.width
     titleHeight = sprite.height
+    lendTitle(titleTexture)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite.canvas)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
@@ -1949,17 +1989,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic')
     if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  }
-
-  // Stamps `count` segments into the bound target, each in its first `slices` slices (pieceSlice), keeping the
-  // brighter of a segment and what is already there, so stamps do not add up
-  function stampSegments (count: number, slices: number) {
-    for (const location of TRACE_ATTRIBUTES) gl.enableVertexAttribArray(location)
-    gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
-    gl.drawElementsInstanced(gl.TRIANGLES, 6 * slices, gl.UNSIGNED_SHORT, 0, count)
-    gl.blendEquation(gl.FUNC_ADD)
-    for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
   }
 
   // Stamps the field's strokes into the bound target, each adding the light its particle gave off over the
@@ -2008,6 +2037,37 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     rowCount = 0
   }
 
+  // Lays `count` stretches of the ring from `start` on below the table's bands (TABLE_GLSL in line_shaders.ts),
+  // RECORDS_ACROSS a row: from `words`, the row keepRow is handed, or with none from the ring's buffer itself,
+  // which a ring made anew is laid from once. The table's texture is bound on the title's unit meanwhile, and
+  // the title again after
+  function putRecords (start: number, count: number, words: Uint32Array | null) {
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    if (!words) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, traceBuffer)
+    let at = start
+    let left = count
+    while (left > 0) {
+      const row = Math.floor(at / RECORDS_ACROSS)
+      const across = at - row * RECORDS_ACROSS
+      // Whole rows at once where the run starts a row, else what is left of this one
+      const rows = across === 0 ? Math.max(Math.floor(left / RECORDS_ACROSS), 1) : 1
+      const taken = rows > 1 ? rows * RECORDS_ACROSS : Math.min(left, RECORDS_ACROSS - across)
+      const width = (rows > 1 ? RECORDS_ACROSS : taken) * STRETCH_TEXELS
+      const y = FLOW_LOOKUP_HEIGHT + row
+      if (words) {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, across * STRETCH_TEXELS, y, width, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, words, (at - start) * STRETCH_FLOATS)
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, across * STRETCH_TEXELS, y, width, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, at * STRETCH_STRIDE)
+      }
+      at += taken
+      left -= taken
+    }
+    if (!words) gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null)
+    gl.bindTexture(gl.TEXTURE_2D, titleLent)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
   // Gives the ring of traces room for `need` stretches or half as many again as it had, up to TRACE_CAPACITY,
   // in a new buffer that takes the kept rows over, oldest first from its front
   function growTraces (need: number) {
@@ -2034,6 +2094,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(traceBuffer)
     traceBuffer = grown
     traceRoom = room
+    recordsHeld = false
     traceMade = room
   }
 
@@ -2074,6 +2135,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
     gl.bufferSubData(gl.ARRAY_BUFFER, rowStart[newest] * STRETCH_STRIDE, frame.orbitRow, 0, count * STRETCH_FLOATS)
+    // and below the table's bands while they hold the ring (putRecords)
+    if (recordsHeld) {
+      if (rowWords?.buffer !== frame.orbitRow.buffer || rowWords.byteOffset !== frame.orbitRow.byteOffset) {
+        rowWords = new Uint32Array(frame.orbitRow.buffer, frame.orbitRow.byteOffset, frame.orbitRow.length)
+      }
+      putRecords(rowStart[newest], count, rowWords)
+    }
 
     // Rows that have gone dark are let go, oldest first
     while (rowCount > 1 && frame.orbitDimmed - rowFlown[oldestRow] > 1) {
@@ -2126,65 +2194,115 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // line_shaders.ts): its primary, and in a draw of its own its second, while there is a front for it to
   // stand in (`front` 1)
   const imagesDrawn = (step: StepSettings, front: number) => front > 0 && step.rayImage > 0 ? 2 : 1
-  // The slices a piece of a line is drawn in (pieceSlice): PIECE_SLICES while a hole's rays move the lines (Ray
-  // Image), each corner of a slice the piece does not need leaving at once; else the piece whole, in one
-  const slicesDrawn = (step: StepSettings, front: number) =>
-    front > 0 && step.rayImage > 0 && (step.holeSeen > 0 || step.companionSeen > 0) ? PIECE_SLICES : 1
+  // Whether a piece of a line is drawn in slices (pieceSlice) while a hole's rays move the lines (Ray Image):
+  // its trail cut once a frame and its spares drawn after the pieces (cutTrails); else each piece whole, in one
+  const cutsDrawn = (step: StepSettings, front: number) =>
+    front > 0 && step.rayImage > 0 && (step.holeSeen > 0 || step.companionSeen > 0)
+
+  // The orbit programs' numbers for a frame, the drawing program's and the cut's alike
+  function sendOrbit (u: typeof plainOrbitUniforms, frame: FrameInput, front: number) {
+    // The nearer hole's distance in the device pixels the stars' depth is measured in
+    sendSides(u, front, frame.step, ratio)
+    put4(gl, u.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
+    put4(gl, u.orbit,
+      'hole.x', frame.orbitX * ratio,
+      'hole.y', frame.orbitY * ratio,
+      'unit', frame.orbitUnit * ratio,
+      'width', frame.orbitWidth * ratio)
+    setUniform1f(gl, u.dimmed, frame.orbitDimmed)
+    const turn = frame.orbitTurn
+    put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
+    put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitDepth * ratio)
+    setUniform3f(gl, u.turnZ, turn[6], turn[7], turn[8])
+    // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
+    setUniform2f(gl, u.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
+  }
 
   // The orbiting stars' layer is drawn anew every frame from the stretches kept (keepRow, once a frame): each
   // is a line placed around the black hole as it is now and at the camera's zoom, dimmed by its age in the
   // vertex shader, so the traces are sharp at any zoom, follow the hole and all reach black. `front` is 1
   // while the layer in front of the holes is bound beside the layer of lines, and each piece goes on its side.
   // While the holes' rays move the traces (Ray Image), a second draw of the rows lays their second images, in
-  // front of the holes; a stretch whose image the rays sweep round a ring is drawn in slices (pieceSlice)
-  function drawOrbits (frame: FrameInput, front: number) {
-    // Round a spin the program that reads each end's frame, once the driver has it
-    const framed = frame.orbitFramed && orbitFramedReady()
-    gl.useProgram(framed && orbitFramedProgram ? orbitFramedProgram : orbitProgram)
-    const orbitUniforms = framed && orbitFramedUniforms ? orbitFramedUniforms : plainOrbitUniforms
-    // The nearer hole's distance in the device pixels the stars' depth is measured in
-    sendSides(orbitUniforms, front, frame.step, ratio)
-    put4(gl, orbitUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
-    put4(gl, orbitUniforms.orbit,
-      'hole.x', frame.orbitX * ratio,
-      'hole.y', frame.orbitY * ratio,
-      'unit', frame.orbitUnit * ratio,
-      'width', frame.orbitWidth * ratio)
-    setUniform1f(gl, orbitUniforms.dimmed, frame.orbitDimmed)
-    const turn = frame.orbitTurn
-    put4(gl, orbitUniforms.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
-    put4(gl, orbitUniforms.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitDepth * ratio)
-    setUniform3f(gl, orbitUniforms.turnZ, turn[6], turn[7], turn[8])
-    // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
-    setUniform2f(gl, orbitUniforms.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
-    // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
-    // Redshift, its colour turned toward the ring's two by Doppler Tint (docs/scene/light.md)
-    const step = frame.step
-    put4(gl, orbitUniforms.light, 'doppler', step.doppler, 'redshift', step.redshift, 'beam', step.beam, 'climb', step.cameraClimb)
-    put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.shiftTint)
-    put3(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
-
+  // front of the holes; where they sweep a stretch's image round a ring the traces are cut as a flow's trails
+  // are (cutTrails), FLOW_SEGMENTS stretches a trail in the order they are drawn, oldest first, each stretch is
+  // drawn in its first slice and the slices past one in one draw an image of the spares the trails ask
+  function drawOrbits (frame: FrameInput, front: number, target: WebGLFramebuffer | null) {
     // The kept rows lie in one run of the ring, or in two when they pass its end
     const newest = (oldestRow + rowCount - 1) % TRACE_ROWS
     const from = rowStart[oldestRow]
     const to = rowStart[newest] + rowSize[newest]
+    const head = from < to ? to - from : traceRoom - from
+    const stretches = from < to ? head : head + to
+    const trails = Math.ceil(stretches / FLOW_SEGMENTS)
+    const step = frame.step
+    const cut = cutsDrawn(step, front)
+    // The orbit programs read the table on the title's unit, an integer texture, whether they cut or not
+    lendTitle(flowLookupTexture)
+    if (cut) {
+      // The table's texture holds the ring below its bands, and the trails' turns are read from there
+      const rows = Math.ceil(traceRoom / RECORDS_ACROSS)
+      if (rows > recordRows) {
+        recordRows = rows
+        recordsHeld = false
+      }
+      makeCuts(target)
+      if (!recordsHeld) {
+        putRecords(0, traceRoom, null)
+        recordsHeld = true
+      }
+      gl.useProgram(orbitCutProgram)
+      sendOrbit(orbitCutUniforms, frame, front)
+      setUniform1f(gl, orbitCutUniforms.stretches, stretches)
+      setUniform1f(gl, orbitCutUniforms.ringFrom, from)
+      setUniform1f(gl, orbitCutUniforms.ringRoom, traceRoom)
+      cutTrails(trails, flowCutBuffer, FLOW_CUT_AHEAD * FLOW_TURN_FLOATS * 4, FLOW_TURN_FLOATS * 4, trails * ORBIT_SPARES, target)
+    }
+    // Round a spin the program that reads each end's frame, once the driver has it
+    const framed = frame.orbitFramed && orbitFramedReady()
+    gl.useProgram(framed && orbitFramedProgram ? orbitFramedProgram : orbitProgram)
+    const orbitUniforms = framed && orbitFramedUniforms ? orbitFramedUniforms : plainOrbitUniforms
+    sendOrbit(orbitUniforms, frame, front)
+    // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
+    // Redshift, its colour turned toward the ring's two by Doppler Tint (docs/scene/light.md)
+    put4(gl, orbitUniforms.light, 'doppler', step.doppler, 'redshift', step.redshift, 'beam', step.beam, 'climb', step.cameraClimb)
+    put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.shiftTint)
+    put3(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
+    setUniform1f(gl, orbitUniforms.cuts, cut ? 1 : 0)
+    if (cut) {
+      setUniform1f(gl, orbitUniforms.particles, trails)
+      setUniform1f(gl, orbitUniforms.ringFrom, from)
+      setUniform1f(gl, orbitUniforms.ringRoom, traceRoom)
+    }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
-    const images = imagesDrawn(frame.step, front)
-    const slices = slicesDrawn(frame.step, front)
-    if (framed) gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
-    for (let image = 0; image < images; image++) {
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
+    gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
+    // Each image's stretches, each its first slice, then the spares its trails ask, FLOW_SEGMENTS an instance,
+    // each reading its stretch from the ring below the table, so the stretches' attributes are left out of
+    // their draw
+    const instances = Math.ceil(trails * ORBIT_SPARES / FLOW_SEGMENTS)
+    for (let image = 0; image < imagesDrawn(step, front); image++) {
       setUniform1f(gl, orbitUniforms.second, image)
-      if (from < to) {
-        pointTraces(from * STRETCH_STRIDE)
-        stampSegments(to - from, slices)
-      } else {
-        pointTraces(from * STRETCH_STRIDE)
-        stampSegments(traceRoom - from, slices)
+      for (const location of TRACE_ATTRIBUTES) gl.enableVertexAttribArray(location)
+      if (framed) gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
+      pointTraces(from * STRETCH_STRIDE)
+      setUniform1f(gl, orbitUniforms.drawnFrom, 0)
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, head)
+      if (stretches > head) {
         pointTraces(0)
-        stampSegments(to, slices)
+        setUniform1f(gl, orbitUniforms.drawnFrom, head)
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, to)
+      }
+      for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
+      gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
+      if (cut) {
+        setUniform1f(gl, orbitUniforms.cuts, 3)
+        gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_SHORT, 0, instances)
+        setUniform1f(gl, orbitUniforms.cuts, 1)
       }
     }
-    gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
+    gl.blendEquation(gl.FUNC_ADD)
+    lendTitle(titleTexture)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
@@ -2232,20 +2350,60 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
-  // A flow's trails cut where the rays sweep its image (drawFlows): a pass of the flow program, one point a
-  // particle drawing nothing, keeps each piece's turn and the trail's asks after the zeros ahead of the first
-  // particle; passes of the sums' program add the asks up across the flow, FLOW_SCAN_RADIX numbers a stride apart
-  // a pass, from one buffer of sums into the other, until the stride reaches the flow's count; and the table the
-  // spares find their trails in is drawn from both, a point a texel, then bound on the title's unit for the
-  // flow's draws. A buffer a transform feedback writes is named by no attribute of the array bound meanwhile, or
-  // ANGLE refuses the draw: the flow program's arrays name the corners and the seeds, the sums' program's are
-  // named again before each pass, and the table's are in an array of their own. Leaves the flow program in use,
-  // `target` bound and the seeds' buffer bound
-  function cutFlow (count: number, slot: number, target: WebGLFramebuffer | null) {
+  // Makes what the lines are cut with, the first time a flow or the stars' traces are cut: the buffers of the
+  // trails' cuts and sums, the arrays of the sums' and the table's programs, and the table's texture, laid
+  // again whenever the ring of traces it holds below its bands needs more rows (recordRows). Leaves `target` bound
+  function makeCuts (target: WebGLFramebuffer | null) {
+    if (!flowCutsMade) {
+      flowCutsMade = true
+      gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + LOOKUP_TRAILS) * FLOW_TURN_FLOATS * 4, gl.DYNAMIC_COPY)
+      for (const buffer of flowSumBuffers) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + LOOKUP_TRAILS) * 2 * 4, gl.DYNAMIC_COPY)
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      gl.bindVertexArray(flowScanArray)
+      for (let m = 0; m < FLOW_SCAN_RADIX; m++) gl.enableVertexAttribArray(m)
+      gl.bindVertexArray(flowLookupArray)
+      for (let at = 0; at < FLOW_LOOKUP_ATTRIBUTE_COUNT; at++) {
+        gl.enableVertexAttribArray(at)
+        gl.vertexAttribDivisor(at, 1)
+      }
+      gl.bindVertexArray(null)
+    }
+    if (tableRows !== FLOW_LOOKUP_HEIGHT + recordRows) {
+      tableRows = FLOW_LOOKUP_HEIGHT + recordRows
+      // The table's texels are 32-bit words read whole; made on the title's unit, which takes the title back after
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+      gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, FLOW_LOOKUP_WIDTH, tableRows, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.bindTexture(gl.TEXTURE_2D, titleLent)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    }
+  }
+
+  // The trails of a line program cut where the rays sweep its image (drawFlows, drawOrbits): a pass of the program
+  // in use, one point a trail drawing nothing, keeps each piece's turn and the trail's asks after the zeros ahead of
+  // the first trail; passes of the sums' program add the asks up across the trails, FLOW_SCAN_RADIX numbers a stride
+  // apart a pass, from one buffer of sums into the other, until the stride reaches the trails' count; and the table
+  // the spares find their trails in is drawn from both, a point a texel, `spares` drawn at an image, its first
+  // texel a trail's numbers read from `seeds` at `seedAt` bytes, `seedStride` apart; then bound on the title's unit
+  // for the program's draws. A buffer a transform feedback writes is named by no attribute of the array bound
+  // meanwhile, or ANGLE refuses the draw: the line programs' arrays name none of them, the sums' program's are named
+  // again before each pass, and the table's are in an array of their own. Leaves `target` bound, the default
+  // array and no program the caller had in use
+  function cutTrails (count: number, seeds: WebGLBuffer | null, seedAt: number, seedStride: number, spares: number, target: WebGLFramebuffer | null) {
     const turnBytes = FLOW_TURN_FLOATS * 4
     const firstTurn = FLOW_CUT_AHEAD * turnBytes
     const asksAt = 6 * 4 * 4
-    setUniform1f(gl, flowUniforms.cuts, 2)
     gl.enable(gl.RASTERIZER_DISCARD)
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
     gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer, firstTurn, count * turnBytes)
@@ -2275,8 +2433,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
     gl.disable(gl.RASTERIZER_DISCARD)
-    // The table: the turns and the asks, the sums up to each particle and the whole flow's, which every particle
-    // reads (a divisor past the count), and the particle's own numbers
+    // The table: the turns and the asks, the sums up to each trail and the whole count's, which every trail reads
+    // (a divisor past the count), and a trail's own numbers
     gl.useProgram(flowLookupProgram)
     gl.bindVertexArray(flowLookupArray)
     gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
@@ -2286,9 +2444,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_sums, 2, gl.FLOAT, false, 8, FLOW_SCAN_AHEAD * 8)
     gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_total, 2, gl.FLOAT, false, 8, (FLOW_SCAN_AHEAD + count - 1) * 8)
     gl.vertexAttribDivisor(FLOW_LOOKUP_ATTRIBUTES.a_total, count)
-    gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
-    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_seed, FLOW_SEED_FLOATS, gl.FLOAT, false, 0, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4)
-    setUniform1f(gl, flowLookupUniforms.spares, count * FLOW_SPARES)
+    gl.bindBuffer(gl.ARRAY_BUFFER, seeds)
+    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_seed, FLOW_SEED_FLOATS, gl.FLOAT, false, seedStride, seedAt)
+    setUniform1f(gl, flowLookupUniforms.spares, spares)
     gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
     gl.viewport(0, 0, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT)
     gl.disable(gl.BLEND)
@@ -2297,10 +2455,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     gl.bindVertexArray(null)
+  }
+
+  // A flow's trails cut where the rays sweep its image (drawFlows, cutTrails), its particles' own numbers its
+  // trails'. Leaves the flow program in use, `target` bound and the seeds' buffer bound
+  function cutFlow (count: number, slot: number, target: WebGLFramebuffer | null) {
+    setUniform1f(gl, flowUniforms.cuts, 2)
+    cutTrails(count, flowSeedBuffer, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4, 0, count * FLOW_SPARES, target)
     gl.useProgram(flowProgram)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
     setUniform1f(gl, flowUniforms.particles, count)
     setUniform1f(gl, flowUniforms.cuts, 1)
   }
@@ -2354,38 +2517,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const images = onMap ? 1 : imagesDrawn(step, front)
     // Where the rays sweep the pieces' images, a flow's trails are cut first (cutFlow) and its spares drawn after
     // its pieces, in one draw an image of those the trails ask
-    const cut = !onMap && slicesDrawn(step, front) > 1
-    if (cut && !flowCutsMade) {
-      flowCutsMade = true
-      gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + FLOW_CAPACITY) * FLOW_TURN_FLOATS * 4, gl.DYNAMIC_COPY)
-      for (const buffer of flowSumBuffers) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-        gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + FLOW_CAPACITY) * 2 * 4, gl.DYNAMIC_COPY)
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
-      gl.bindVertexArray(flowScanArray)
-      for (let m = 0; m < FLOW_SCAN_RADIX; m++) gl.enableVertexAttribArray(m)
-      gl.bindVertexArray(flowLookupArray)
-      for (let at = 0; at < FLOW_LOOKUP_ATTRIBUTE_COUNT; at++) {
-        gl.enableVertexAttribArray(at)
-        gl.vertexAttribDivisor(at, 1)
-      }
-      gl.bindVertexArray(null)
-      // The table's texels are numbers read whole; made on the title's unit, which takes the title back after
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-      gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT, 0, gl.RGBA, gl.FLOAT, null)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.bindTexture(gl.TEXTURE_2D, titleTexture)
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
-    }
+    const cut = !onMap && cutsDrawn(step, front)
+    if (cut) makeCuts(target)
+    lendTitle(flowLookupTexture)
     setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     if (!onMap) {
@@ -2472,11 +2606,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       setUniform1f(gl, u.second, 0)
     }
-    if (cut) {
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
-      gl.bindTexture(gl.TEXTURE_2D, titleTexture)
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-    }
+    lendTitle(titleTexture)
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
@@ -3482,7 +3612,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
           gl.bindFramebuffer(gl.FRAMEBUFFER, linesBoth)
         }
         const front = inFront ? 1 : 0
-        if (frame.orbitCount > 0) drawOrbits(frame, front)
+        if (frame.orbitCount > 0) drawOrbits(frame, front, inFront ? linesBoth : lines.framebuffer)
         if (latticeShown) drawLattice(frame.lattice, frame.composite.gridColor, front, frame.step)
         if (flowsLaid) drawFlows(frame, front, inFront ? linesBoth : lines.framebuffer)
         if (sheetLensed) {
@@ -3842,6 +3972,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       copyBytes(gl, copy.traces.buffer, traceBuffer, copy.traceRoom * STRETCH_STRIDE)
     }
     traceRoom = copy.traceRoom
+    recordsHeld = false
     rowStart.set(copy.rowStart)
     rowSize.set(copy.rowSize)
     rowFlown.set(copy.rowFlown)

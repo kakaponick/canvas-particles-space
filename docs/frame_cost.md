@@ -123,7 +123,11 @@ twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 
 that ask alone, the asks summed across the flow: the flow 3 881 and 3 874 (master 6 359 and 6 286; before F24
 2 771 and 2 750), the asks' sums 92 and 92 and the flow's table 75 and 75 beside it (`passes` names them by their
 first attribute, `a_sum0` and `a_turns0`), 4 048 and 4 041 in all, 0.64 of master; the preset's trails ask
-91 700 spares at the primary image and 177 000 at the second, of the 360 000 an image a flow of 30 000 draws.
+91 700 spares at the primary image and 177 000 at the second, of the 360 000 an image a flow of 30 000 draws. **Now**
+for the stars (F39's orbits, 13.12.2026, against master `410ecd24`, two runs each, alternated), their traces cut the
+flows' way, a trail of twelve stretches: 128 stars at Trail 10, 754 and 782 µs with the sums' 27 and 27 and the
+table's 16 and 16 (master 1 350 and 1 029; 3 755 and 900 in two runs before it, the base's own scatter), and seen 10
+degrees above their plane at Orbit Size 3, 1 053 and 1 095 (master 1 140 and 1 102); 797 before F24.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -144,9 +148,12 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
-- **A star's stretch is four slices while Ray Image moves the lines** (F24, `slicesDrawn`): four quads a stretch
-  however few it needs, a corner of a slice it does not need costing by its run and its triangles (some 0.23 ns
-  a corner on the RTX 3070), not its arithmetic. **A flow's spares are those its trails ask** (F39): a pass of a
+- **A corner of a slice a piece does not need costs by its run and its triangles** (F24, some 0.23 ns a corner on
+  the RTX 3070), not its arithmetic, so a piece is drawn in the slices its trail asks while Ray Image moves the
+  lines (`cutsDrawn`). **A star's stretch is its first slice and the spares its trail asks** (F39): a pass of a
+  point a trail of twelve stretches, read from the ring of traces below the table, cuts them; the sums and the
+  table are a flow's; one draw an image of ORBIT_SPARES (12) a trail, a spare past the sum leaving after one
+  texel's read. **A flow's spares are those its trails ask** (F39): a pass of a
   point a particle cuts its trails, five passes of points sum their asks across a flow of 30 000 (eight numbers a
   pass) and a pass of points draws the table; one draw an image of FLOW_SPARES (12) a particle draws them, a spare
   past the sum leaving after one texel's read, each drawn spare finding its trail by sixteen halvings, some 3.4 ns a

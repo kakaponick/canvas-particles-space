@@ -34,6 +34,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
   `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's Size in `docs/physics_plan/e_matter.md`.
 
+### A lab scene that did not come up, the shader's error found by another command (2026-12-13)
+- Wanted / got: `lab.mjs units` on F39's orbits, after a turn in the queue, said only "the scene did not come up: a
+  program did not build" three times; `lab.mjs hlsl --only orbit`, which takes no turn, named the line: unpackUnorm4x8,
+  a function of GLSL ES 3.1, not of WebGL2's 3.0.
+- Missing: `scene.ready` handing back the program that failed and its driver's log, which the labs would print.
+- Where: scripts/lab/units.js (the habit in its error: `lab.mjs hlsl --only <program>` before a lab's turn),
+  scripts/lab/disc.js, scripts/lab/seek.js, `ready` in scene.ts.
+
 ### A reference ray that never met a spinning horizon, and a front an hour deep (2026-12-13)
 - Wanted / got: F42's light front over the sheet, rays launched over the whole sky through the pair's metric. A ray
   by the hole of Spin 0.9 ran to the 40 000 steps' end, 13 s a ray, its speed 10^141 r_s a step and then NaN: in Boyer

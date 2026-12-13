@@ -24,7 +24,7 @@
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
 import { circularSpeed } from './orbit_age'
-import { bodyPull, ownPace, type OrbitTuning } from './orbiters'
+import { STRETCH_FLOATS, TRACE_CAPACITY, bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
 import { createSceneColor, type SceneColor } from './scene_color'
 import { LAST_ORBIT, PHOTON_SPHERE } from './units'
@@ -39,11 +39,9 @@ export const FLOW_SEGMENTS = 12
 // in line_shaders.ts): a piece's path turns less than half a turn round a centre on the picture, and a slice a
 // twenty-fourth of a turn at most (SLICE_TURN), so twelve
 export const MOST_SLICES = 12
-// The most slices a stretch of a star's trace is cut into (pieceSlice): four keep each under the eighth of a
-// turn past which a straight slice would cut across the shadow (rayTorn, a sixth). Frame time holds it at four:
-// every slice is four more corners of every stretch while the rays move the lines, the corners of a slice the
-// stretch does not need leaving at once. A flow's piece takes the slices its trail asks (FLOW_SPARES), at least as
-// many as this wherever its share of the flow's spares reaches
+// The slices a piece of a trail (a flow's, or FLOW_SEGMENTS stretches of the stars' traces) takes first where its
+// trail is given fewer spares than its pieces ask (shareSlices in line_shaders.ts): four keep each under the eighth
+// of a turn past which a straight slice would cut across the shadow (rayTorn, a sixth)
 export const PIECE_SLICES = 4
 // The slices past one a piece that a flow draws for its pieces whose image sweeps, at each image, a particle's
 // share of them: a trail asks what its pieces' turns ask (trailCuts in line_shaders.ts), the asks are summed
@@ -70,22 +68,43 @@ export const FLOW_INDEX_COUNT = FLOW_SEGMENTS * 6
 // What the pass that cuts a flow's trails keeps of each particle (trailCuts): each piece's turn round the centre
 // at both images, what the trail asks past one slice a piece at each, and two numbers unused
 export const FLOW_TURN_FLOATS = 28
+// The stars' traces are cut the flows' way, FLOW_SEGMENTS stretches a trail in the order they are drawn, oldest
+// first (orbitCutVertexShaderSource in line_shaders.ts), and draw ORBIT_SPARES spares a trail at each image.
+// A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+// is taken as recommended), 13.12.2026, F39 of docs/physics_plan.md: ORBIT_SPARES a trail. What it leaves out:
+// traces whose stretches ask more than ORBIT_SPARES spares a trail at an image draw each trail of them with its
+// share, every stretch at least as finely as PIECE_SLICES where the share reaches that. Where it stops holding:
+// traces asking more than one spare a stretch at an image in all; 128 stars at Trail 10 and Orbit Size 3 seen 10
+// degrees above their plane ask 0.07 a stretch at the primary image and 0.13 at the second (5 134 and 9 755 of 76 800,
+// lab.mjs at 720p), 16 at Trail 3 0.29 and 0.54. What nature's law would cost: every stretch's eleven spares drawn,
+// some 65 us a frame for each spare a stretch at 128 stars and Trail 10 (RTX 3070, 1080p: F24's three more quads a stretch took 179 and 192), whether asked or not,
+// since WebGL2 has no draw whose count the card finds
+export const ORBIT_SPARES = 12
+// The most trails the table is laid for: a flow's particles, or the stars' longest traces cut into trails
+export const LOOKUP_TRAILS = Math.max(FLOW_CAPACITY, Math.ceil(TRACE_CAPACITY / FLOW_SEGMENTS))
 // The sum of the trails' asks is made by passes of points that each add RADIX numbers apart by a stride, the
 // stride RADIX times longer each pass (flowScanVertexShaderSource), so a flow of 30 000 takes five passes. The
-// numbers a pass reads before the first particle are zeros the buffers hold ahead of it: the cuts' buffer
-// RADIX - 1 particles, the sums' (RADIX - 1) times the longest stride a flow of FLOW_CAPACITY takes
+// numbers a pass reads before the first trail are zeros the buffers hold ahead of it: the cuts' buffer
+// RADIX - 1 trails, the sums' (RADIX - 1) times the longest stride LOOKUP_TRAILS takes
 export const FLOW_SCAN_RADIX = 8
 export const FLOW_CUT_AHEAD = FLOW_SCAN_RADIX - 1
 let longestStride = 1
-while (longestStride * FLOW_SCAN_RADIX < FLOW_CAPACITY) longestStride *= FLOW_SCAN_RADIX
+while (longestStride * FLOW_SCAN_RADIX < LOOKUP_TRAILS) longestStride *= FLOW_SCAN_RADIX
 export const FLOW_SCAN_AHEAD = (FLOW_SCAN_RADIX - 1) * longestStride
-// The table a spare finds its trail in (flowLookupVertexShaderSource), three texels a particle in three bands of
-// FLOW_LOOKUP_ROWS rows: its own numbers, its pieces' slices at both images, and the sums of the spares given up to
-// it and its own; a particle's texel stands at its number's remainder by FLOW_LOOKUP_WIDTH across, the rest down its band
+// The halvings a spare finds its trail in (spareOf): as many as reach LOOKUP_TRAILS
+export const LOOKUP_HALVINGS = Math.ceil(Math.log2(LOOKUP_TRAILS + 1))
+// The table a spare finds its trail in (flowLookupVertexShaderSource), three texels a trail in three bands of
+// FLOW_LOOKUP_ROWS rows: a flow's particle's own numbers, its pieces' slices at both images, and the sums of the
+// spares given up to it and its own; a trail's texel stands at its number's remainder by FLOW_LOOKUP_WIDTH across,
+// the rest down its band. Below the bands the stars' stretches as the ring of traces holds them (STRETCH_TEXELS a
+// stretch, RECORDS_ACROSS a row, a stretch's place in the ring its number), which a spare of a trace reads its
+// stretch from. Its texels are 32-bit words, each number's bits, so a stretch's half floats come as they were kept
 export const FLOW_LOOKUP_TEXELS = 3
 export const FLOW_LOOKUP_WIDTH = 1024
-export const FLOW_LOOKUP_ROWS = Math.ceil(FLOW_CAPACITY / FLOW_LOOKUP_WIDTH)
+export const FLOW_LOOKUP_ROWS = Math.ceil(LOOKUP_TRAILS / FLOW_LOOKUP_WIDTH)
 export const FLOW_LOOKUP_HEIGHT = FLOW_LOOKUP_ROWS * FLOW_LOOKUP_TEXELS
+export const STRETCH_TEXELS = STRETCH_FLOATS / 4
+export const RECORDS_ACROSS = FLOW_LOOKUP_WIDTH / STRETCH_TEXELS
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
 const FLOW_NEAREST = 0.05
 // The least fall power, share of a life to appear or leave in, and share of the hole's distance a near fade
@@ -561,8 +580,8 @@ export function createFlowCorners (): Float32Array {
   return corners
 }
 
-// The two triangles of every quad of a trail, by its corners' numbers; the orbits' stretches take the first
-// PIECE_SLICES quads' (a stretch's slices)
+// The two triangles of every quad of a trail, by its corners' numbers; the orbits' stretches take the first quad's
+// (a stretch's first slice), and their spares all FLOW_SEGMENTS, a spare each
 export function createFlowIndices (): Uint16Array {
   const quads = FLOW_SEGMENTS
   const indices = new Uint16Array(quads * 6)

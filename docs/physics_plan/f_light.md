@@ -112,6 +112,29 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
+### F39. A star's spare slice is drawn as its stretch's own slice is
+
+Sources: F39's orbits (13.12.2026, `orbitCutVertexShaderSource`, the orbit program's `u_cuts` 3 and `spareOf` in
+`line_shaders.ts`, `drawOrbits` and `putRecords` in `particle_renderer.ts`); the stills and bisect in its commit.
+
+- **Now.** The stars' traces are cut the flows' way, a trail of twelve stretches, each stretch drawn in its first
+  slice and the slices past it in one draw of the spares the trails ask, each spare reading its stretch from the
+  ring kept below the table. The still of 128 stars at Trail 10, Orbit Size 3, seen 10 degrees above their plane
+  (1080p, second 1) leaves the four-quads drawing before it in 113 321 pixels, 24 565 of them by more than 16
+  levels, up to 242, round the shadow's arch. Bisected, each build one still against the base's (whose two stills
+  are the same bytes): the new cut with the old drawing, the same bytes; the stretches drawn in four quads with the
+  table's counts (each ask held to four), the same bytes; the same reading each stretch from the ring below the
+  table instead of its attributes, 108 pixels by 3 levels at most (a byte's colour divided by 255 in the shader);
+  the spares' draw with the asks held to four, 105 269 pixels, the same with the ring laid whole each frame. So the
+  counts and the ring are right, and the spares' draw (its search, `spareOf`, or its draw apart from the stretch's
+  first slice) puts or lights a slice otherwise than the stretch's own quad does: unfound.
+- **Size.** 105 269 pixels of the 2 073 600, 20 429 by more than 16 levels, in that still; none at the defaults,
+  where no star is drawn.
+- **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
+- **Target.** A spare slice the same bytes as that slice drawn in its stretch's own instance, read off one still
+  of a build whose spares are only those slices.
+- **Done when.** The still above with each ask held to four is the same bytes as the four-quads drawing's.
+
 ### F40. Round a spinning hole each image's light leaves along Kerr's ray
 
 Sources: F28 (13.12.2026: `kerrSeen` and `framed` in `step_light.ts`, the law "Round a spinning hole a particle's
@@ -158,28 +181,6 @@ Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metri
   camera's through `pairMetric` once a frame, so a body at rest beside the camera is still seen unshifted.
 - **Done when.** A law: a body at rest 10 r_s from each of two equal holes 10 r_s apart, seen from a camera 29
   r_s off, shifted as the pair's metric says within 0.1%, by the step and the camera together.
-
-### F39. A star's stretch is drawn in the slices it asks, its spares only where a stretch asks for them
-
-Sources: F24 (13.12.2026, `pieceSlice`); F39's first part (13.12.2026, `trailCuts`, `shareSlices`); F39's flows
-(13.12.2026, `line_shaders.ts`: `trailCuts`, `givenTo`, `spareOf`, `flowScanVertexShaderSource`,
-`flowLookupVertexShaderSource`; `particle_renderer.ts`: `cutFlow`; the bench and stills in its commit).
-
-- **Size.** Some 200 us a frame: 128 stars' traces at Trail 10 drew 1 004 to 1 032 us against 797 before F24
-  (F39's first part, two runs each, alternated, 13.12.2026), every stretch four slices whether it asks or not; a
-  stretch asking more than four is drawn coarser than a flow's piece (the three facts over `drawOrbits`' call of
-  `sliceSide`). At the defaults 0: no star is drawn.
-- **Now.** A flow's spares are drawn for the trails that ask alone (F39's flows): its trails' asks summed across
-  the flow by passes of points, a table of the flow drawn from the sums, and one draw an image of the spares the
-  flow asks, each finding its trail by halving; the Traced Disc preset's flow at Traced Disc 0 3 881 and 3 874 us
-  with 167 of sums and table, against 6 359 and 6 286 before. A star's stretch is still drawn in F24's four slices
-  (`stretchIndexBuffer`), the corners of a slice it does not need leaving at once.
-- **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
-- **Target.** The orbits' stretches the flows' way, by their rows: each stretch's turn read once a frame, the asks
-  summed across the trace, one draw of the slices the stretches ask, each finding its stretch by the sums, and a
-  stretch given what it asks, up to twelve.
-- **Done when.** 128 stars at Trail 10 seen 10 degrees above their plane: the traces' pass within the scatter of
-  797 us before F24 plus what the slices drawn cost, and every stretch drawn in the slices it asks.
 
 ### F41. In a growing space the camera sees the scene as one moving with the growth does
 

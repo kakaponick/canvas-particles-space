@@ -14,12 +14,14 @@ texture, program or per-particle value joins it.
    carries through their past (`settle`; docs/scene.md, "The field is born as the stream").
 3. `render` draws the strokes from that buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
    frame, which the fade's one draw adds into the persistent scene FBO of trails (half floats, linear light);
-   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew (a flow whose image the
-   rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts`, its trails' asks summed
-   across the flow by passes of points the same way and a table of the flow drawn from the sums, which one draw
-   of its spares an image searches, `cutFlow`: a buffer a feedback writes is named by no vertex attribute of the
-   array bound meanwhile, enabled or not, or ANGLE refuses the draw and writes nothing, so the sums' and the
-   table's programs keep arrays of their own), and while something can
+   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew (a flow or the stars'
+   traces whose image the rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts` of a
+   flow's particles, `orbitCutVertexShaderSource` of the traces FLOW_SEGMENTS stretches a trail, their trails'
+   asks summed by passes of points the same way and a table drawn from the sums, which one draw of their spares
+   an image searches, `cutTrails`: a buffer a feedback writes is named by no vertex attribute of the array bound
+   meanwhile, enabled or not, or ANGLE refuses the draw and writes nothing, so the sums' and the table's programs
+   keep arrays of their own; a star's spare reads its stretch from the ring of traces the table's texture holds
+   below its bands, laid a row at a time as `keepRow` lays it in the ring's buffer, `putRecords`), and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
    the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of
@@ -32,9 +34,12 @@ texture, program or per-particle value joins it.
    `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
    way, which it reads after. Every one of the 32 units holds a texture, so the grid takes the still pair's table's
    unit, a frame drawing the one echo or the other: it is bound there when the echo turns from one to the other,
-   never each frame, and the program's sampler of it points at another unit while it is drawn into. The flows' table
-   (`cutFlow`, F39) takes the title's unit while a flow is drawn in slices, the title bound there again after its
-   draws: the title is read by the composite alone, which never draws between them.
+   never each frame, and the program's sampler of it points at another unit while it is drawn into. The lines' table
+   (F39) takes the title's unit while the orbits and the flows are drawn (`lendTitle`), the title bound there
+   again after their draws: the title is read by the composite alone, which never draws between them, and the
+   line programs read the table as words, an integer sampler that takes no texture of another kind, so it is
+   bound for every draw of theirs, cut or not. `node scripts/lab.mjs units` reads that unit at every draw, and G18
+   of docs/physics_plan.md takes the borrow away.
 
 ## Invariants
 

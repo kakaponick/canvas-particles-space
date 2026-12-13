@@ -11,9 +11,10 @@
 export const TEXTURE_UNITS = {
   // The scene: the field's trails behind the holes, light above the background (particle_renderer.ts)
   scene: 0,
-  // The title's sprite, a white alpha mask (title_sprite.ts), which the composite reads; and while a flow is drawn
-  // in slices, the table its spares find their trails in (cutFlow in particle_renderer.ts), the title bound here
-  // again after the flows' draws
+  // The title's sprite, a white alpha mask (title_sprite.ts), which the composite reads; and while the orbits and
+  // the flows are drawn, the table their spares find their trails in with the ring of traces below it, words the
+  // line programs read (lendTitle in particle_renderer.ts), the title bound here again after: a borrow G18 of
+  // docs/physics_plan.md takes away, which lab.mjs units holds meanwhile
   title: 1,
   // The light the orbiting stars and the flows leave round the photon ring (ring_energy.ts)
   ringEnergy: 2,

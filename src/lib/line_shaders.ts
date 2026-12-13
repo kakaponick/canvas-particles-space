@@ -3,7 +3,10 @@
 // shader is a line's (lineFragmentShaderSource in stroke_shaders.ts), kept as the brighter of two
 
 import { LATTICE_SEGMENTS } from './space_lattice'
-import { FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, MOST_SLICES, PIECE_SLICES } from './flows'
+import {
+  FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, LOOKUP_HALVINGS, MOST_SLICES, PIECE_SLICES,
+  RECORDS_ACROSS, STRETCH_TEXELS
+} from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
@@ -150,7 +153,8 @@ export const SIDE_ROWS = {
 // The most slices a piece is cut into where its image sweeps round a hole (pieceSlice), and the most a slice
 // turns round the hole's centre, a twenty-fourth of a turn: the straight slice of an arc that turns that far
 // stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc 116 px out.
-// A star's stretch takes PIECE_SLICES at most, as its comment says. slicesAsked is the slices a turn asks
+// A trail given fewer than its pieces ask cuts each first in PIECE_SLICES (shareSlices). slicesAsked is the
+// slices a turn asks
 const SLICES_GLSL = `
   const float MOST_SLICES = ${MOST_SLICES}.0;
   const float PIECE_SLICES = ${PIECE_SLICES}.0;
@@ -264,8 +268,7 @@ ${BEHIND_GLSL}
   // The path is straight in the scene, so its picture is a straight line, along which one over the distance
   // from the camera runs evenly. Comes back false for a slice past "slices", and for all but the first where
   // nothing sweeps.
-  // A star's stretch is given what it asks, PIECE_SLICES at most; a flow's piece what its trail's share of the
-  // flow's spares gives it (shareSlices)
+  // A piece, a flow's or a star's stretch, is given what its trail's share of the spares gives it (shareSlices)
   float pieceTurn (bool other, float image, vec4 main, vec4 second, vec3 eye, vec2 from, vec2 to, vec2 away) {
     if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return 0.0;
     vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
@@ -429,6 +432,82 @@ ${BEHIND_GLSL}
   }
 `
 
+// The table the spares of a line program's trails find their trails in (flowLookupVertexShaderSource): a flow's,
+// a particle's trail a trail, or the stars' traces', FLOW_SEGMENTS stretches a trail in the order they are drawn,
+// with the stretches themselves below its bands (STRETCH_TEXELS a stretch, RECORDS_ACROSS a row). Its texels are
+// 32-bit words, each number's bits. Bound on the title's unit while the lines are drawn in slices (u_cuts 1 or 3)
+const TABLE_GLSL = `
+  uniform highp usampler2D u_flowLookup; // the table, while u_cuts is 1 or 3
+  uniform float u_particles;    // the trails the table holds, which the spares search (spareOf)
+  const int TRAIL_PIECES = ${FLOW_SEGMENTS};
+  const int LOOKUP_WIDTH = ${FLOW_LOOKUP_WIDTH};
+  const int LOOKUP_ROWS = ${FLOW_LOOKUP_ROWS};
+  const int LOOKUP_STEP = ${2 ** (LOOKUP_HALVINGS - 1)};
+  const int STRETCH_TEXELS = ${STRETCH_TEXELS};
+  const int RECORDS_ACROSS = ${RECORDS_ACROSS};
+  const int RECORDS_FROM = ${FLOW_LOOKUP_HEIGHT};
+
+  // Texel "k" of trail "trail" in the table
+  vec4 lookupOf (int trail, int k) {
+    int row = trail / LOOKUP_WIDTH;
+    return uintBitsToFloat(texelFetch(u_flowLookup, ivec2(trail - row * LOOKUP_WIDTH, row + k * LOOKUP_ROWS), 0));
+  }
+
+  // Texel "k" of the stretch at "ring" in the ring of traces, below the table's bands
+  uvec4 recordOf (int ring, int k) {
+    int row = ring / RECORDS_ACROSS;
+    return texelFetch(u_flowLookup, ivec2((ring - row * RECORDS_ACROSS) * STRETCH_TEXELS + k, RECORDS_FROM + row), 0);
+  }
+
+  // The slices piece "piece" of a trail is drawn in at the image this draw is of, from its packed cuts (the
+  // table's second texel: x and y the primary image's, z and w the second's, four bits a piece, six a number)
+  float cutsOf (vec4 cuts, int piece) {
+    vec2 words = u_second > 0.0 ? cuts.zw : cuts.xy;
+    int place = piece < 6 ? piece : piece - 6;
+    float above = floor((piece < 6 ? words.x : words.y) * exp2(-4.0 * float(place)));
+    return above - 16.0 * floor(above * 0.0625);
+  }
+
+  // Spare "spare" of the table's at the image this draw is of: the trail that draws it, the piece and the slice
+  // it draws and the slices that piece is cut into; false for a spare past those the trails are given. The
+  // table's third texel holds the spares given up to and with each trail at each image (x, y) and its own (z, w),
+  // so its trail is the one after the last whose sum the spare's number reaches, found by halving, as many steps
+  // as reach the most trails the table holds (LOOKUP_HALVINGS), and its piece the one its place among the trail's
+  // spares falls in, counted along the trail's pieces
+  bool spareOf (float spare, out int trail, out float piece, out float slice, out float slices) {
+    vec2 image = u_second > 0.0 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+    int last = int(u_particles) - 1;
+    trail = 0;
+    piece = 0.0;
+    slice = 0.0;
+    slices = 0.0;
+    if (last < 0 || dot(lookupOf(last, 2).xy, image) <= spare) return false;
+    int below = -1;
+    int step = LOOKUP_STEP;
+    for (int halving = 0; halving < ${LOOKUP_HALVINGS}; halving++) {
+      int probe = below + step;
+      float sum = dot(lookupOf(min(probe, last), 2).xy, image);
+      below = probe <= last && sum <= spare ? probe : below;
+      step = step / 2;
+    }
+    trail = below + 1;
+    vec4 sums = lookupOf(trail, 2);
+    float left = spare - dot(sums.xy - sums.zw, image);
+    vec4 cuts = lookupOf(trail, 1);
+    bool found = false;
+    for (int p = 0; p < TRAIL_PIECES; p++) {
+      float count = cutsOf(cuts, p);
+      bool here = !found && left < count - 1.0;
+      piece = here ? float(p) : piece;
+      slice = here ? left + 1.0 : slice;
+      slices = here ? count : slices;
+      found = found || here;
+      left -= count - 1.0;
+    }
+    return found;
+  }
+`
+
 // The light of what the lines draw as matter, the orbiting stars and the flows: one shift of light
 // (SHIFT_GLSL) and the step's own laws of a body's shift (MOTION_LIGHT_GLSL of step_light.ts), the text the
 // field's particles are shifted by (docs/scene/light.md, "One shift of light"). The lines are drawn in the
@@ -466,25 +545,22 @@ ${MOTION_LIGHT_GLSL}
 // to the other along it. Round a spinning hole each end carries too the frame of the observer who turns with
 // space there (STRETCH_FRAME of orbiters.ts), which a program of its own reads ("framed"), built the first time a
 // stretch still lit was flown round a spin (orbitFramed): an attribute declared, even off, cost the orbits' pass
-// a tenth with no spin (F40, 13.12.2026), so the program with none draws every other frame
-const orbitVertex = (framed: boolean) => MODERN_VERTEX + `
-  attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
-  attribute vec4 a_to;        // its end, and its brightness then
-  attribute vec4 a_color;     // rgb as normalized bytes
-  attribute uvec4 a_light;    // the light the star left with at each end, half floats two to a number (orbiters.ts): its start's motion as the observers at rest beside the holes count it, u in light's speed in the scene's axes, and the doublings of its climb out of the holes' wells at Redshift 1; then its end's
-${framed ? `  attribute uvec3 a_frame;    // round a spinning hole the speed of the observer who turns with space at each end against the far camera's frame (STRETCH_FRAME of orbiters.ts), in light's speed in the scene's axes, half floats: the start's x and y, its z and the end's x, the end's y and z
-` : ''}
+// a tenth with no spin (F40, 13.12.2026), so the program with none draws every other frame.
+// Where the rays sweep the traces' images the stretches are cut the flows' way (F39): FLOW_SEGMENTS stretches a
+// trail in the order they are drawn, oldest first, each trail's stretches' turns read once a frame
+// (orbitCutVertexShaderSource), the asks summed across the traces and the table drawn from the sums as a flow's
+// (flowScanVertexShaderSource, flowLookupVertexShaderSource); each stretch is then drawn in its first slice of
+// those its trail's share gives it (u_cuts 1), and the slices past one in one draw of the spares the trails ask
+// (u_cuts 3), each finding its stretch by the sums and reading it from the ring of traces below the table's bands
+const ORBIT_GLSL = `
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
 ${declareRows(ORBIT_ROWS)}
   uniform float u_dimmed;     // brightness every trace has lost since the traces began
   uniform vec3 u_turnZ;       // where it turns the scene's z axis
   uniform vec2 u_orbitFrom;   // 3D: the black hole's place from the vanishing point, device pixels
-${SIDE_GLSL}${LINE_LIGHT_GLSL}
-  varying vec2 v_ends;
-  varying float v_across;
-  varying float v_halfWidth;
-  varying vec4 v_color;
-
+  uniform float u_ringFrom;   // where in the ring of traces the oldest stretch drawn stands, and the ring's room, in stretches
+  uniform float u_ringRoom;
+${SIDE_GLSL}${TABLE_GLSL}
   // A point of an orbit, in device pixels from the black hole, as the 3D camera sees it: each point in its
   // own perspective, the hole standing off the line of sight by its place from the vanishing point
   vec2 seenOrbit (vec3 point) {
@@ -496,6 +572,34 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
   float awayOf (vec3 point) {
     return u_turnY_depth + u_turnX_to.z * point.x + u_turnY_to.z * point.y + u_turnZ.z * point.z;
   }
+
+  // Where a stretch's two ends stand on the layer, "from" and "to" its ends in the scene
+  void stretchEnds (vec4 from, vec4 to, out vec2 first, out vec2 last) {
+    first = u_zoom_centre + (u_orbit_hole + seenOrbit(from.xyz * u_orbit_unit) - u_zoom_centre) * u_zoom_zoom;
+    last = u_zoom_centre + (u_orbit_hole + seenOrbit(to.xyz * u_orbit_unit) - u_zoom_centre) * u_zoom_zoom;
+  }
+
+  // The place in the ring of traces of the stretch drawn "drawn"th, oldest first
+  int ringOf (int drawn) {
+    int ring = int(u_ringFrom) + drawn;
+    return ring >= int(u_ringRoom) ? ring - int(u_ringRoom) : ring;
+  }
+`
+
+const orbitVertex = (framed: boolean) => MODERN_VERTEX + `
+  attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
+  attribute vec4 a_to;        // its end, and its brightness then
+  attribute vec4 a_color;     // rgb as normalized bytes
+  attribute uvec4 a_light;    // the light the star left with at each end, half floats two to a number (orbiters.ts): its start's motion as the observers at rest beside the holes count it, u in light's speed in the scene's axes, and the doublings of its climb out of the holes' wells at Redshift 1; then its end's
+${framed ? `  attribute uvec3 a_frame;    // round a spinning hole the speed of the observer who turns with space at each end against the far camera's frame (STRETCH_FRAME of orbiters.ts), in light's speed in the scene's axes, half floats: the start's x and y, its z and the end's x, the end's y and z
+` : ''}
+  uniform float u_cuts;       // 0: each stretch whole; 1: its first slice, of those the table gives it; 3: the spares
+  uniform float u_drawnFrom;  // the stretches drawn before this draw's first, oldest first, while u_cuts is 1
+${ORBIT_GLSL}${LINE_LIGHT_GLSL}
+  varying vec2 v_ends;
+  varying float v_across;
+  varying float v_halfWidth;
+  varying vec4 v_color;
 
   // A point of an orbit in the camera's frame, the picture's x and y and the depth, device pixels at its focal
   // length: where seenOrbit's own perspective stands it
@@ -532,8 +636,38 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
+    // The stretch this quad draws and its slice (pieceSlice): its own quad its first slice, of those its trail's
+    // share gives it where the rays sweep its image (u_cuts 1); a spare, FLOW_SEGMENTS an instance, the one it
+    // finds by the trails' sums (spareOf, u_cuts 3), leaving at once past them, its stretch read from the ring
+    vec4 fromAt = a_from;
+    vec4 toAt = a_to;
+    vec3 colour = a_color.rgb;
+    uvec4 lightAt = a_light;
+${framed ? `    uvec3 frameAt = a_frame;
+` : ''}    float sliceAt = 0.0;
+    float slices = 1.0;
+    if (u_cuts > 2.5) {
+      int trail;
+      float piece;
+      if (!spareOf(float(gl_InstanceID * TRAIL_PIECES + gl_VertexID / 4), trail, piece, sliceAt, slices)) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+      int ring = ringOf(trail * TRAIL_PIECES + int(piece));
+      fromAt = uintBitsToFloat(recordOf(ring, 0));
+      toAt = uintBitsToFloat(recordOf(ring, 1));
+      uvec4 words = recordOf(ring, 2);
+      uvec4 more = recordOf(ring, 3);
+      colour = vec3((uvec3(words.x) >> uvec3(0u, 8u, 16u)) & 255u) / 255.0;
+      lightAt = uvec4(words.yzw, more.x);
+${framed ? `      frameAt = more.yzw;
+` : ''}    } else if (u_cuts > 0.5) {
+      int drawn = int(u_drawnFrom) + gl_InstanceID;
+      int trail = drawn / TRAIL_PIECES;
+      slices = cutsOf(lookupOf(trail, 1), drawn - trail * TRAIL_PIECES);
+    }
     // A trace loses brightness evenly, so every one of them reaches black
-    float brightness = a_to.w - (u_dimmed - a_from.w);
+    float brightness = toAt.w - (u_dimmed - fromAt.w);
     if (brightness <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -547,8 +681,8 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     v_cut = vec2(0.0);
     // Each end takes its side of the holes, and the stretch runs from the one share to the other, each end
     // where the holes' rays show it, at the image this draw is of (Ray Image)
-    vec3 from = a_from.xyz * u_orbit_unit;
-    vec3 to = a_to.xyz * u_orbit_unit;
+    vec3 from = fromAt.xyz * u_orbit_unit;
+    vec3 to = toAt.xyz * u_orbit_unit;
     vec2 first = u_zoom_centre + (u_orbit_hole + seenOrbit(from) - u_zoom_centre) * u_zoom_zoom;
     vec2 last = u_zoom_centre + (u_orbit_hole + seenOrbit(to) - u_zoom_centre) * u_zoom_zoom;
     float width = u_orbit_width * u_zoom_zoom;
@@ -557,22 +691,11 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     int corner = gl_VertexID % 4;
     vec2 position = vec2(float(corner & 1), float(corner >> 1)) * 2.0 - 1.0;
     float toLast = position.x * 0.5 + 0.5;
-    // The slice of the stretch this corner draws, where the rays sweep its image round a ring (pieceSlice): as
-    // many as its turn asks, PIECE_SLICES at most; and how far along the stretch its end lies.
-    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
-    // decision is taken as recommended), 13.12.2026, F24 of docs/physics_plan.md: PIECE_SLICES at most. What it
-    // leaves out: a stretch whose path turns more than four twenty-fourths of a turn round the centre (60
-    // degrees) is drawn in four slices, each turning a quarter of that, not a twenty-fourth. Where it stops
-    // holding: a stretch whose path passes behind a hole within about its own length of the sight through the
-    // centre; one 1 r_s long 0.05 r_s off it, 3 r_s behind the hole, turns 168.6 degrees, and its slices stand
-    // off the image's arc by up to 6.7% of the arc's distance from the centre (7.0 px at a focal length of
-    // 1000 px from 29 r_s, 16.6 from 12; the second image 8.0 and 18.9), where a twenty-fourth would hold 0.86%.
-    // What nature's law would cost: twelve slices a stretch, every slice four corners of every stretch while the
-    // rays move the lines (128 stars at Trail 10 took 982 us against 797 with four, on the RTX 3070); a trail's
-    // spares, as a flow's (trailCuts), wait for the stretches to be cut by their rows (F39's remainder)
+    // The slice of the stretch this corner draws, where the rays sweep its image round a ring (pieceSlice), of
+    // the slices given it; and how far along the stretch its end lies
     vec2 away = vec2(awayOf(from), awayOf(to));
     vec2 slice;
-    if (!sliceSide(float(gl_VertexID / 4), -PIECE_SLICES, 1.0, first, last, away, slice)) {
+    if (!sliceSide(sliceAt, slices, 1.0, first, last, away, slice)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -590,13 +713,13 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     // colour turned by the shift (Doppler Tint), its light by the share kept, sent in the screen's numbers.
     // Taken as soon as the image's ray is known, so the ray is not held through the corner's map
     float shifted = u_light_climb;
-    vec4 left = mix(vec4(unpackHalf2x16(a_light.x), unpackHalf2x16(a_light.y)), vec4(unpackHalf2x16(a_light.z), unpackHalf2x16(a_light.w)), share);
+    vec4 left = mix(vec4(unpackHalf2x16(lightAt.x), unpackHalf2x16(lightAt.y)), vec4(unpackHalf2x16(lightAt.z), unpackHalf2x16(lightAt.w)), share);
     left.w = exp2(2.0 * left.w);
-${framed ? `    vec2 frameZ = unpackHalf2x16(a_frame.y);
-    vec3 frame = mix(vec3(unpackHalf2x16(a_frame.x), frameZ.x), vec3(frameZ.y, unpackHalf2x16(a_frame.z)), share);
+${framed ? `    vec2 frameZ = unpackHalf2x16(frameAt.y);
+    vec3 frame = mix(vec3(unpackHalf2x16(frameAt.x), frameZ.x), vec3(frameZ.y, unpackHalf2x16(frameAt.z)), share);
 ` : `    vec3 frame = vec3(0.0);
 `}    float kept = starLight(left, frame, mix(from, to, share), ray, shifted);
-    v_color = vec4(shiftTint(a_color.rgb, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
+    v_color = vec4(shiftTint(colour, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
     v_front = position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
@@ -617,6 +740,58 @@ ${framed ? `    vec2 frameZ = unpackHalf2x16(a_frame.y);
 
 export const orbitVertexShaderSource = orbitVertex(false)
 export const orbitFramedVertexShaderSource = orbitVertex(true)
+
+// The stars' traces cut once a frame where the rays sweep their images (drawOrbits): a pass of points, one a trail
+// of FLOW_SEGMENTS stretches in the order they are drawn, oldest first, drawing nothing. Each stretch is read from
+// the ring of traces below the table's bands, and how far its path turns round the centre where its image sweeps
+// at each image (pieceTurn, 0 for one gone dark, past the last stretch drawn, or where nothing sweeps) is kept by
+// transform feedback with the slices past one a stretch those turns ask, as a flow's trail keeps its pieces'
+// (trailCuts in flowVertexShaderSource): the sums and the table are then a flow's
+export const orbitCutVertexShaderSource = MODERN_VERTEX + `
+  uniform float u_stretches;  // the stretches drawn
+${ORBIT_GLSL}
+  varying vec4 v_turns0;
+  varying vec4 v_turns1;
+  varying vec4 v_turns2;
+  varying vec4 v_turns3;
+  varying vec4 v_turns4;
+  varying vec4 v_turns5;
+  varying vec4 v_asks;
+
+  void main () {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+    float primary[${FLOW_SEGMENTS}];
+    float second[${FLOW_SEGMENTS}];
+    vec2 asks = vec2(0.0);
+    for (int p = 0; p < TRAIL_PIECES; p++) {
+      int drawn = gl_InstanceID * TRAIL_PIECES + p;
+      primary[p] = 0.0;
+      second[p] = 0.0;
+      if (drawn < int(u_stretches) && u_turnY_depth >= 0.0) {
+        int ring = ringOf(drawn);
+        vec4 from = uintBitsToFloat(recordOf(ring, 0));
+        vec4 to = uintBitsToFloat(recordOf(ring, 1));
+        if (to.w - (u_dimmed - from.w) > 0.0) {
+          vec2 first;
+          vec2 last;
+          stretchEnds(from, to, first, last);
+          vec2 away = vec2(awayOf(from.xyz * u_orbit_unit), awayOf(to.xyz * u_orbit_unit));
+          primary[p] = turnSide(false, 1.0, first, last, away);
+          second[p] = turnSide(true, 1.0, first, last, away);
+        }
+      }
+      asks += vec2(slicesAsked(primary[p]), slicesAsked(second[p])) - 1.0;
+    }
+    v_turns0 = vec4(primary[0], primary[1], primary[2], primary[3]);
+    v_turns1 = vec4(primary[4], primary[5], primary[6], primary[7]);
+    v_turns2 = vec4(primary[8], primary[9], primary[10], primary[11]);
+    v_turns3 = vec4(second[0], second[1], second[2], second[3]);
+    v_turns4 = vec4(second[4], second[5], second[6], second[7]);
+    v_turns5 = vec4(second[8], second[9], second[10], second[11]);
+    v_asks = vec4(asks, 0.0, 0.0);
+  }
+`
 
 // The lines of the space lattice (space_lattice.ts): each piece is bent towards the black holes and set in
 // front of the camera, at the camera's zoom, into the layer the orbits' traces are drawn in
@@ -746,9 +921,7 @@ export const flowVertexShaderSource = MODERN_VERTEX + `
 ${declareRows(FLOW_ROWS)}
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
   uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
-  uniform float u_particles;    // the flow's particles, whose table the spares search (spareOf)
-  uniform highp sampler2D u_flowLookup; // the flow's table (flowLookupVertexShaderSource), while u_cuts is 1 or 3
-${RIDE_GLSL}${SIDE_GLSL}${LINE_LIGHT_GLSL}
+${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
 ${DISC_SHIFT_GLSL}
@@ -769,8 +942,6 @@ ${DISC_SHIFT_GLSL}
   const float PI = 3.14159265359;
   const float PIECES = ${FLOW_SEGMENTS}.0;
   const int PIECE_COUNT = ${FLOW_SEGMENTS};
-  const int LOOKUP_WIDTH = ${FLOW_LOOKUP_WIDTH};
-  const int LOOKUP_ROWS = ${FLOW_LOOKUP_ROWS};
 
   // A point of the flow, in device pixels from the black hole along its own three directions, where the
   // camera draws it, and how far from the camera it lies as a share of the black hole's distance. Each point
@@ -954,60 +1125,6 @@ ${DISC_SHIFT_GLSL}
     v_turns4 = vec4(second[4], second[5], second[6], second[7]);
     v_turns5 = vec4(second[8], second[9], second[10], second[11]);
     v_asks = vec4(asks, 0.0, 0.0);
-  }
-
-  // Texel "k" of particle "particle" in the flow's table (flowLookupVertexShaderSource)
-  vec4 lookupOf (int particle, int k) {
-    int row = particle / LOOKUP_WIDTH;
-    return texelFetch(u_flowLookup, ivec2(particle - row * LOOKUP_WIDTH, row + k * LOOKUP_ROWS), 0);
-  }
-
-  // The slices piece "piece" of a trail is drawn in at the image this draw is of, from its packed cuts (the
-  // table's second texel: x and y the primary image's, z and w the second's, four bits a piece, six a number)
-  float cutsOf (vec4 cuts, int piece) {
-    vec2 words = u_second > 0.0 ? cuts.zw : cuts.xy;
-    int place = piece < 6 ? piece : piece - 6;
-    float above = floor((piece < 6 ? words.x : words.y) * exp2(-4.0 * float(place)));
-    return above - 16.0 * floor(above * 0.0625);
-  }
-
-  // Spare "spare" of the flow's at the image this draw is of: the particle whose trail draws it, the piece and
-  // the slice it draws and the slices that piece is cut into; false for a spare past those the trails are
-  // given. The table's third texel holds the spares given up to and with each particle at each image (x, y) and
-  // its own (z, w), so its particle is the one after the last whose sum the spare's number reaches, found by
-  // halving, sixteen steps for up to 65 536 particles, and its piece the one its place among the trail's spares
-  // falls in, counted along the trail's pieces
-  bool spareOf (float spare, out int particle, out float piece, out float slice, out float slices) {
-    vec2 image = u_second > 0.0 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
-    int last = int(u_particles) - 1;
-    particle = 0;
-    piece = 0.0;
-    slice = 0.0;
-    slices = 0.0;
-    if (last < 0 || dot(lookupOf(last, 2).xy, image) <= spare) return false;
-    int below = -1;
-    int step = 32768;
-    for (int halving = 0; halving < 16; halving++) {
-      int probe = below + step;
-      float sum = dot(lookupOf(min(probe, last), 2).xy, image);
-      below = probe <= last && sum <= spare ? probe : below;
-      step = step / 2;
-    }
-    particle = below + 1;
-    vec4 sums = lookupOf(particle, 2);
-    float left = spare - dot(sums.xy - sums.zw, image);
-    vec4 cuts = lookupOf(particle, 1);
-    bool found = false;
-    for (int p = 0; p < PIECE_COUNT; p++) {
-      float count = cutsOf(cuts, p);
-      bool here = !found && left < count - 1.0;
-      piece = here ? float(p) : piece;
-      slice = here ? left + 1.0 : slice;
-      slices = here ? count : slices;
-      found = found || here;
-      left -= count - 1.0;
-    }
-    return found;
   }
 
   void main () {
@@ -1229,7 +1346,7 @@ ${DISC_SHIFT_GLSL}
 // packed four bits a piece, six pieces a number of 24 bits, which a float holds whole (shareCuts). "given" is
 // the slices past one a piece the trail is given, what its pieces ask wherever the flow's spares reach every
 // trail's ask (FLOW_SPARES): then each piece is cut as its turn asks. Given fewer, each piece first takes what
-// it asks as far as PIECE_SLICES, as a star's stretch is drawn, and the rest go a slice at a time to the piece
+// it asks as far as PIECE_SLICES, and the rest go a slice at a time to the piece
 // whose slices then turn the most, as far as each asks (slicesAsked); where the pieces ask more than "given" for
 // their first PIECE_SLICES, the spares go a slice at a time the same way, PIECE_SLICES a piece at most
 const SHARE_GLSL = `
@@ -1351,11 +1468,12 @@ ${SLICES_GLSL}${SHARE_GLSL}
 // points the rasterizer drops
 export const flowLookupFragmentShaderSource = `#version 300 es
   precision highp float;
+  precision highp int;
   flat in vec4 v_texel;
-  out vec4 texel;
+  out uvec4 texel;
 
   void main () {
-    texel = v_texel;
+    texel = floatBitsToUint(v_texel);
   }
 `
 

@@ -104,6 +104,10 @@ const SHORTEST_TRACE = 0.05
 // of a star is a known number of them. A hair under one sixtieth: a 60 Hz frame that ran a moment short
 // still closes its stretch
 export const STRETCH_SECONDS = 0.016
+// Rows of stretches the longest traces take, and one more for the row being flown; the most the renderer's
+// ring of traces grows to, every star's longest trace (35 MB)
+export const TRACE_ROWS = Math.ceil(LONGEST_TRACE / STRETCH_SECONDS) + 1
+export const TRACE_CAPACITY = TRACE_ROWS * MAX_ORBITERS
 // What a torn star leaves (Orbiters.tornAt): its place, its velocity, the velocity of the hole that tore it and
 // the kick of its pieces, three numbers each; then the share of the star the pass took, the star's radius and the
 // polytrope index its table of mass (Orbiters.tornTable) steps by

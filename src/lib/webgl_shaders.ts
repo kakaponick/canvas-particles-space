@@ -24,7 +24,7 @@ export {
   fadeVertexShaderSource, fadeFragmentShaderSource, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource,
   brightestFragmentShaderSource
 } from './stroke_shaders'
-export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource, orbitFramedVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource,
+export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource,
   flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource
 } from './line_shaders'
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'

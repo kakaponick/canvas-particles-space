@@ -8,6 +8,7 @@
 //   node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]
 //   node scripts/lab.mjs step [--frames 300] [--every 100] [--set '<json>'] [--records '<json>'] ...
 //   node scripts/lab.mjs disc [--frames 60] [--set '<json>']
+//   node scripts/lab.mjs units [--frames 30] [--set '<json>']
 //
 // Each command first names the card its browser draws on and ends in a line that begins VERDICT, which is
 // its answer; it exits 1 when the answer is no. The browser takes the machine's turn (turn.mjs), as the
@@ -114,6 +115,18 @@
 // line for focal 0 taken out of line_shaders.ts (the bug) it covered 4 texels, all inside the horizon, its
 // far edge at 0.008 radii, and exited 1. About half a minute, most of it the scene's cold compile.
 //
+// units holds a texture unit another texture borrows while it draws (G18 of docs/physics_plan.md): the lines'
+// table on the title's unit while the orbits and the flows are drawn (lendTitle in particle_renderer.ts). It
+// makes the scene as disc does, from the Traced Disc preset with the traced disc off, 16 stars round the hole and
+// a title (--set over them), steps it --frames frames of 60 Hz, and at every draw reads the texture bound on the
+// title's unit for each sampler of the program in use that reads that unit (lab/units.js). It fails where a
+// sampler reads two textures there, or two samplers one texture, or the samplers it knows read the unit (the
+// composite's u_title, the line programs' u_flowLookup) are not all seen: the title bound under a trace's draw or
+// the table under the composite's. On the RTX 3070, 13.12.2026: u_title read one texture in 30 draws, the table
+// another in 300 draws of the orbit and flow programs; with lendTitle(titleTexture) taken out of drawFlows' end,
+// u_title read the table, the context said 1282 (INVALID_OPERATION: the trace's integer sampler met the title) and
+// it exited 1. Half a minute, most of it the scene's cold compile.
+//
 // seek holds a film's seek to its play (docs/film_rules/player.md, "Every film seeks"): it makes the scene as
 // disc does, from the page's defaults (--preset, then --set over them), steps it --frames frames of 60 Hz
 // (--then laid over the settings from frame --change on), keeps a copy after frame --at (save), and reads the
@@ -211,6 +224,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
+  'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
@@ -335,6 +349,33 @@ function discOptions (args) {
     }
   }
   return opts
+}
+
+// The samplers that read the title's unit, each its own texture there (units)
+const UNIT_READERS = ['u_title', 'u_flowLookup']
+
+function tellUnits (told) {
+  console.log(`the Traced Disc preset with ${JSON.stringify(told.settings)} over it, ${told.frames} frames at 60 Hz`)
+  const wrong = []
+  if (told.error !== 0) wrong.push(`the context said error ${told.error}`)
+  for (const { unit, samplers } of told.units) {
+    const owner = new Map()
+    for (const { sampler, textures } of samplers) {
+      console.log(`  ${unit}: ${sampler} read ${textures.map(({ texture, draws }) => `texture ${texture} in ${draws} draws`).join(', ')}`)
+      if (textures.length > 1) wrong.push(`${sampler} read ${textures.length} textures on the ${unit}'s unit`)
+      for (const { texture } of textures) {
+        if (owner.has(texture) && owner.get(texture) !== sampler) wrong.push(`${owner.get(texture)} and ${sampler} read one texture on the ${unit}'s unit`)
+        owner.set(texture, sampler)
+      }
+    }
+    for (const name of UNIT_READERS) if (!samplers.some(({ sampler }) => sampler === name)) wrong.push(`no draw read ${name}`)
+  }
+  if (wrong.length > 0) {
+    console.log(`VERDICT a borrowed unit is read bound to the wrong texture: ${wrong.join('; ')}`)
+    return false
+  }
+  console.log('VERDICT every sampler on a borrowed unit reads its own texture')
+  return true
 }
 
 // What the traced disc's map must hold to hold the flow (disc's thresholds, each said in the header)
@@ -680,7 +721,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'seek', 'hlsl', 'sheet'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'units', 'seek', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -704,7 +745,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' || command === 'units' ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
   const script = await bundle()
   const browser = await getReady(() => openBrowser())
   let release = null
@@ -719,6 +760,8 @@ try {
       ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
     } else if (command === 'disc') {
       ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
+    } else if (command === 'units') {
+      ok = tellUnits(JSON.parse(await browser.evaluate(`lab.run.units(${JSON.stringify(opts)})`)))
     } else if (command === 'seek') {
       const results = []
       for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.seek(${JSON.stringify(scene)})`)), name: scene.name, waits: scene.waits })
