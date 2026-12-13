@@ -3,29 +3,6 @@
 The particles, the stars, the pair and the bodies. A package that changes the step's work a frame owes
 `bench.mjs passes` before and after and its row in `docs/step_cost.md`.
 
-### E9. Expansion's redshift follows from Expansion
-
-Sources: E9's flight part and its rest (13.12.2026): `stretched` (`step_light.ts`) and its call
-(`step_space_light.ts`), `grownPerPixel` (`shift_light.ts`) and its readers (`starLight` and the flows' main in
-`line_shaders.ts`, `discLight` in `composite_bodies.ts`); `docs/scene/flight.md`, "The light is stretched by as
-much as space grew while it came".
-
-- **Now.** The field's matter, the flight's and that in orbit, is stretched by 1 + z = e^(H t), t its image's
-  light time (`lightLeft`), Far Redshift a multiple of the doublings, 1 nature's; the orbiting stars, the flows
-  drawn as strokes and the traced disc by the same law over the straight line's time to the camera, a
-  simplification with its three facts over `starLight`. Not stretched, though their light crosses the same
-  growing space: the photon rings, the Horizon Grid, a neutron star's surface and a planet, which the composite
-  draws at the holes (`composite_bodies.ts`, `composite_shader.ts`).
-- **Law.** Every light that crosses space growing at a steady H arrives e^(H t) longer in wave, t its time on the
-  way by de Sitter's cosmic clock (McVittie's near a lone still hole): z = H d / c for a small z.
-- **Target.** The same stretch for the rings, the grid, the surfaces and the planet, each over its own hole's
-  distance from the camera (`grownPerPixel` times it), beside the camera's climb they already add.
-- **Done when.** The laws "Growing space reddens the flight's matter by Hubble's law" and "Growing space reddens
-  matter in orbit, the stars, the flows and the traced disc by the flight's law" (`scripts/laws/flight.mjs`,
-  written 13.12.2026, not run: the operator's word, no tests) hold; in `lab.mjs step`, at Far Redshift 1, a
-  particle d away writes a shift of -log2(1 + H d / c) doublings within 1%, and a body in orbit as far away the
-  same; the ring's doublings at Expansion 0.15 are those of the hole's distance.
-
 ### E13. A bound field's newborn stand where their fall puts them
 
 Sources: the newborn's past (`settleSteps`, `flowSpeed`, `bornSpeed` in `particle_simulation.ts`,

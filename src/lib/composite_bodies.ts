@@ -66,6 +66,11 @@ export const BODIES_ROWS = {
   planet: ['light', 'radius', 'night', 'air'],
   // The planet's sun seen from the camera; the map's u at the place of it facing the camera
   planetSun: ['sun.x', 'sun.y', 'sun.z', 'facing'],
+  // Growing space's stretch of what is drawn at the holes (E9; all 0 with no growth): the doublings of the straight
+  // line from the main hole to the camera and of the line from the second (grownPerPixel of shift_light.ts times
+  // each), and the radius of a neutron star and of a planet in the main hole's stead over the camera's distance from
+  // its middle, by which a place of its face stands nearer the camera than the middle or farther
+  holeStretch: ['main', 'companion', 'star', 'planet'],
   // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
   // direction (u_companionAhead), where a static camera where the scene's stands sees them
   companion: ['radius', 'einstein'],
@@ -185,7 +190,10 @@ ${CAMERA_LEG_GLSL}
   // the place's angle from the line to the camera. The surface is a black body at its heat, seen redder by
   // the climb out of the star's well (in u_neutronHeat_kelvin) and shifted by the turn's Doppler, the light's
   // way along the turn's being lean times its way toward the camera; its limb darkens as an atmosphere's, by
-  // the angle in the surface's own frame
+  // the angle in the surface's own frame. Growing space stretches it over the straight line from the place to the
+  // camera (E9, stretched of step_light.ts): the hole's doublings times that line over the camera's distance from
+  // the middle, D sqrt(1 - 2 k at.z + k^2) over D for k the star's radius over D, the stars' simplification, its
+  // three facts over starLight in line_shaders.ts; nothing with no growth
   vec3 neutronLight (vec3 at, float mu, float lean) {
     float kelvin = u_neutronHeat_kelvin * sqrt(sqrt(neutronHeat(dot(at, u_neutronMagnet))));
     float shift = 1.0;
@@ -194,7 +202,12 @@ ${CAMERA_LEG_GLSL}
       shift = pow(sqrt(max(1.0 - dot(v, v), 0.0)) / (1.0 - lean * v.z), u_neutronFace_doppler);
     }
     float limb = 1.0 - u_neutronFace_darkening * (1.0 - clamp(shift * mu, 0.0, 1.0));
-    return shiftedHeat(kelvin, log2(max(shift, 0.000001)) + u_cameraClimb, u_beam) * (limb * u_neutronHeat_scale);
+    float seen = log2(max(shift, 0.000001)) + u_cameraClimb;
+    if (u_holeStretch_main != 0.0) {
+      float k = u_holeStretch_star;
+      seen += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * at.z + k * k, 0.0));
+    }
+    return shiftedHeat(kelvin, seen, u_beam) * (limb * u_neutronHeat_scale);
   }
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
@@ -255,9 +268,16 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
     }
     float edge = px / u_planet_radius;
     // Planet's brightness is a share of the screen's numbers, its light that share to the gamma, and g^Beaming
-    // brighter by the camera's own climb out of the holes' wells, as all light it sees; its colours, a map's,
-    // have no rate a doubling and stay
-    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(u_cameraClimb, u_beam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
+    // brighter by the camera's own climb out of the holes' wells, as all light it sees, and dimmer by growing
+    // space's stretch over the straight line from the place to the camera (E9, as neutronLight's: n.z its way
+    // toward the camera, the stars' simplification over starLight in line_shaders.ts; nothing with no growth); its
+    // colours, a map's, have no rate a doubling and stay
+    float shift = u_cameraClimb;
+    if (u_holeStretch_main != 0.0) {
+      float k = u_holeStretch_planet;
+      shift += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * n.z + k * k, 0.0));
+    }
+    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(shift, u_beam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }`
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
@@ -478,6 +498,11 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
     }
 
     if (u_horizon > 0.0) {
+      // Growing space stretches all that is drawn at the holes by the straight line from its hole to the camera
+      // (u_holeStretch_main, u_holeStretch_companion, E9: stretched of step_light.ts), beside the camera's climb, 0
+      // with no growth. The stars' simplification, its three facts over starLight in line_shaders.ts: the line from
+      // the hole's middle leaves out the bent path's delay, and the place a ring's light last circled, 1.5 r_s from
+      // it, or the horizon's 1 r_s, is less than that delay
       float besideHole = smoothstep(shadowEdge - px, shadowEdge + px, dist);
       if (u_spin_a > 0.0) besideHole *= 1.0 - fallen * u_trace_share;
       color *= besideHole;
@@ -493,24 +518,29 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float lines = horizonLines(offset, dist, oval, px, vec4(u_spin_a, u_horizonAxis_cos, u_horizonAxis_sin, u_horizonGrid_camera),
           vec4(u_horizonGrid_scale, u_horizonAxis_turn, u_horizonTurn_meridian, u_horizonTurn_rate), u_horizonGrowth_growth);
         vec3 gridLight = u_gridColor;
-        // The doublings of g, as far as Horizon Shift says, and the camera's own climb, which all it sees takes:
-        // the colour, which has no heat, turns toward the ring's two colours a whole turn a doubling, and its
-        // light goes as g^Beaming
-        float shift = u_cameraClimb;
+        // The doublings of g, as far as Horizon Shift says, and the camera's own climb and the growth's stretch,
+        // which all it sees takes: the colour, which has no heat, turns toward the ring's two colours a whole turn a
+        // doubling, and its light goes as g^Beaming
+        float shift = u_cameraClimb + u_holeStretch_main;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
         if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
         color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_beam);
         gridShade = u_horizonGrid_light * lines;
       }
-      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) * climbed;
+      // The white hole's surface stands at the hole: its light is stretched as the grid's
+      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) *
+        (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_beam) : climbed);
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
       if (u_horizonGrid_light > 0.0 && u_horizonLook_companion > 0.0 && u_companion_radius > 0.0 && companionDist < companionEdge + px) {
         float lines = horizonLines(fromCompanion, companionDist, 1.0, px, u_companionHole, u_companionGrid, 0.0);
-        // Shifted by the camera's own climb as the main grid is: a whole turn of its colour a doubling
-        vec3 gridLight = shiftTint(u_gridColor, u_cameraClimb, u_ringApproaching, u_ringReceding);
-        color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) * climbed;
+        // Shifted by the camera's own climb and the growth's stretch from its hole as the main grid is: a whole turn
+        // of its colour a doubling
+        float shift = u_cameraClimb + u_holeStretch_companion;
+        vec3 gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
+        color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
+          (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_beam) : climbed);
       }
 
       // The second black hole's ring: the main ring's line along its own outline, lit by what falls into it
@@ -534,8 +564,8 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           lit += u_companionRing_feed * left / (1.0 + left);
         }
         vec3 tint = u_ringColor;
-        // Its light comes in bluer by the camera's own climb, as all light does
-        float shift = u_cameraClimb;
+        // Its light comes in bluer by the camera's own climb, as all light does, and stretched by the growth from its hole
+        float shift = u_cameraClimb + u_holeStretch_companion;
         if (u_companionRing_doppler > 0.0) {
           // Its sides shifted as the main ring's are
           float side = cos(companionAngle - u_companionRing_side);
@@ -580,9 +610,10 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder.
         // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming, scaled so the
         // bright side peaks at the ring's brightness seen from far away: clipping to white would thicken the
-        // line. The camera's own climb out of the holes' wells adds its doublings, as it does to all light
+        // line. The camera's own climb out of the holes' wells adds its doublings, as it does to all light, and so
+        // does the growth's stretch from the hole
         float side = cos(ringAngle - u_ringSide);
-        float shift = log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb;
+        float shift = log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb + u_holeStretch_main;
         // The colour, which has no heat, turns by the square of the contrast: a mild one only brightens and
         // dims the sides of a white ring, a strong one also turns them blue and red
         vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);

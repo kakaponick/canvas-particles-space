@@ -209,6 +209,13 @@ export interface CompositeSettings {
   // The doublings growing space stretches the disc's light by for each of the lens's Schwarzschild radii of its way
   // to the camera (grownPerPixel of shift_light.ts, E9), 0 with no growth
   discGrowth: number
+  // Growing space's stretch of what the composite draws at the holes (E9; all 0 with no growth): the doublings of the
+  // straight line from the main hole to the camera and of that from the second (grownPerPixel of shift_light.ts times
+  // each), and a neutron star's and a planet's radius in the main hole's stead over the camera's distance from it
+  stretchMain: number
+  stretchCompanion: number
+  stretchStar: number
+  stretchPlanet: number
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
   // of the axis on the screen from up, radians; the outline of its shadow (kerr_shadow.ts)
   spin: number
@@ -3067,6 +3074,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'scale', settings.horizonGridScale * ratio,
       'line', 0.5 * settings.horizonLine * ratio)
     put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, '', 0)
+    put4(gl, u.holeStretch,
+      'main', settings.stretchMain,
+      'companion', settings.stretchCompanion,
+      'star', settings.stretchStar,
+      'planet', settings.stretchPlanet)
     if (settings.horizonGrid > 0) {
       const cellsPerRadian = settings.horizonCells / Math.PI
       put4(gl, u.horizonAxis,

@@ -705,6 +705,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discPeak: discHeatPeak(LAST_ORBIT),
       discSpin: 0,
       discGrowth: 0,
+      stretchMain: 0,
+      stretchCompanion: 0,
+      stretchStar: 0,
+      stretchPlanet: 0,
       spin: 0,
       spinTilt: 0,
       spinAxis: 0,
@@ -2880,9 +2884,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Growing space stretches its light as the stars' (E9): grownPerPixel's doublings a CSS pixel of the way, here a
     // Schwarzschild radius of the lens's hole, the camera's distance from the hole in CSS pixels (as far as the hole
     // stands on its slant, focal lengths over its scale, the field's measure) over that distance in those radii
-    composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ?
-      grownPerPixel(settings.expansion, settings.farRedshift, settings.light) * composite.traceU * settings.focal *
-        Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
+    const grown = grownPerPixel(settings.expansion, settings.farRedshift, settings.light)
+    const holeLine = holeScale > 0 ? settings.focal * Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
+    composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ? grown * composite.traceU * holeLine : 0
+    // And the rings, the Horizon Grids, a white hole, a neutron star's surface and a planet, which the composite draws
+    // at the holes: the straight line from each hole to the camera, the main one's as above and the second's on its
+    // own slant, times grownPerPixel's doublings a CSS pixel; and for the face of a star or a planet in the main
+    // hole's stead its radius over that line, both in the hole's Schwarzschild radii (cameraU, the neutron star's
+    // camera), by which each place of its face stands nearer or farther than its middle
+    composite.stretchMain = grown !== 0 && holeSeen ? grown * holeLine : 0
+    composite.stretchCompanion = grown !== 0 && companionHere ? grown * settings.focal * companionSlant / companionScale : 0
+    composite.stretchStar = composite.stretchMain !== 0 ? starAt * SHADOW_RADII * cameraU : 0
+    composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * cameraU : 0
     // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt

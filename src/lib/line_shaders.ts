@@ -670,7 +670,9 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     // E9), u_away_growth the doublings of a device pixel of the way: t the straight line's from where it is drawn.
     // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
     // is taken as recommended), 13.12.2026, E9 of docs/physics_plan.md; the flows drawn as strokes (flowCamera) and the
-    // traced disc (discLight of composite_bodies.ts) take it too. What it leaves out: the time the hole adds to the
+    // traced disc (discLight of composite_bodies.ts) take it too, and so does what the composite draws at the holes
+    // (u_holeStretch: the rings, the grids and a white hole from the hole's middle, a star's or a planet's face from
+    // each place of it; BODIES_MAIN, neutronLight, planetBody). What it leaves out: the time the hole adds to the
     // light's bent path beside the straight line's, Shapiro's delay, some 2 to 8 r_s / c for a place within ten r_s
     // of the hole seen from the default camera's 29 r_s, and some 16 r_s / c more for each turn a second image's light
     // winds round the photon sphere; and, as the flight's matter's stretch, the static camera's own motion where F41

@@ -511,7 +511,8 @@ ${BLAST_FRONT_MAIN}
     vec2 cssPx = samplePx / u_pixelRatio;
     // All the camera sees comes in bluer by its own climb out of the holes' wells (u_cameraClimb), so what is
     // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole,
-    // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays
+    // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays. A white
+    // hole and a planet also take growing space's stretch from the hole (u_holeStretch, E9: BODIES_MAIN, planetBody)
     float climbed = shiftLight(u_cameraClimb, u_beam);
     vec3 emitted = vec3(0.0);
 
