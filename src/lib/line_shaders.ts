@@ -3,7 +3,7 @@
 // shader is a line's (lineFragmentShaderSource in stroke_shaders.ts), kept as the brighter of two
 
 import { LATTICE_SEGMENTS } from './space_lattice'
-import { FLOW_SEGMENTS, MOST_SLICES, PIECE_SLICES, TRAIL_SPARES } from './flows'
+import { FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, MOST_SLICES, PIECE_SLICES } from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
@@ -147,18 +147,26 @@ export const SIDE_ROWS = {
 // second in a draw of its own (u_second), each as the rays carry the line there: its ends where they show
 // them (pieceImage), its width and its round ends through their map beside each end (pieceCorner). All of it
 // comes in brighter by the camera's own climb out of the holes' wells, as every light does (u_seen)
+// The most slices a piece is cut into where its image sweeps round a hole (pieceSlice), and the most a slice
+// turns round the hole's centre, a twenty-fourth of a turn: the straight slice of an arc that turns that far
+// stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc 116 px out.
+// A star's stretch takes PIECE_SLICES at most, as its comment says. slicesAsked is the slices a turn asks
+const SLICES_GLSL = `
+  const float MOST_SLICES = ${MOST_SLICES}.0;
+  const float PIECE_SLICES = ${PIECE_SLICES}.0;
+  const float SLICE_TURN = ${(2 * Math.PI / 24).toFixed(8)};
+
+  float slicesAsked (float turn) {
+    return clamp(ceil(turn / SLICE_TURN), 1.0, MOST_SLICES);
+  }
+`
+
 const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   uniform float u_second;     // 1 while the draw is of the pieces' second images, the rays the other way round a hole (Ray Image)
   uniform float u_seen;       // the share of a line's light, in the screen's numbers, the camera's own climb out of the holes' wells gives all it sees (sendSides)
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
-  // The most slices a piece is cut into where its image sweeps round a hole (pieceSlice), and the most a slice
-  // turns round the hole's centre, a twenty-fourth of a turn: the straight slice of an arc that turns that far
-  // stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc 116 px out.
-  // A star's stretch takes PIECE_SLICES at most, as its comment says
-  const float MOST_SLICES = ${MOST_SLICES}.0;
-  const float PIECE_SLICES = ${PIECE_SLICES}.0;
-  const float SLICE_TURN = ${(2 * Math.PI / 24).toFixed(8)};
+${SLICES_GLSL}
 ${BEHIND_GLSL}
   // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
   // front of the holes
@@ -250,15 +258,14 @@ ${BEHIND_GLSL}
   // sweeps, 0 where it does not: the centre is the hole's whose image the piece is (imagedBy); a primary image
   // sweeps only where the piece reaches the depth of the hole's shadow, what stands nearer barely moved, a
   // second image wherever it stands, and nothing does where Ray Image ("image", its share) moves nothing.
-  // slicesAsked is the slices that turn asks.
   // pieceSlice cuts slice "slice" of the slices "given" (below 0: as many as the turn asks, -"given" at most): "from", "to" and "away" come in as the piece's ends on the
   // picture and their distances from the camera, and go out as the slice's; "share" comes back how far along
   // the piece's own path each of the slice's ends lies (x the first's, y the last's: 0 at "from", 1 at "to").
   // The path is straight in the scene, so its picture is a straight line, along which one over the distance
   // from the camera runs evenly. Comes back false for a slice past "slices", and for all but the first where
   // nothing sweeps.
-  // A star's stretch is given what it asks, PIECE_SLICES at most; a flow's piece what its trail's spares give it
-  // (trailCuts)
+  // A star's stretch is given what it asks, PIECE_SLICES at most; a flow's piece what its trail's share of the
+  // flow's spares gives it (shareSlices)
   float pieceTurn (bool other, float image, vec4 main, vec4 second, vec3 eye, vec2 from, vec2 to, vec2 away) {
     if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return 0.0;
     vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
@@ -266,10 +273,6 @@ ${BEHIND_GLSL}
     vec2 last = to - hole.xy;
     bool swept = other || max(away.x, away.y) > hole.w * (1.0 - hole.z / eye.z);
     return swept ? abs(atan(first.x * last.y - first.y * last.x, dot(first, last))) : 0.0;
-  }
-
-  float slicesAsked (float turn) {
-    return clamp(ceil(turn / SLICE_TURN), 1.0, MOST_SLICES);
   }
 
   bool pieceSlice (float slice, float given, bool other, float image, vec4 main, vec4 second, vec3 eye, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
@@ -736,14 +739,15 @@ ${DENT_GLSL}
 // is the stretch of the same path it has just come along, in pieces. Nothing about a particle is kept from
 // one frame to the next
 export const flowVertexShaderSource = MODERN_VERTEX + `
-  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back, or the spare among the trail's; w: 0 a piece's own quad, 1 a spare (trailCuts)
+  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back, or the spare among its instance's
   attribute vec4 a_flowSeed;    // the particle's own numbers, 0 to 1: when in a life, where round the hole, where across the band, how bright
-  attribute vec4 a_flowCuts;    // the slices of its trail's pieces at both images (trailCuts), while u_cuts is 1
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
-  uniform float u_cuts;         // 0: each piece drawn whole; 1: in the slices a_flowCuts gives, the trail's spares drawn; 2: the pass that works them out (trailCuts)
+  uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
+  uniform float u_particles;    // the flow's particles, whose table the spares search (spareOf)
+  uniform highp sampler2D u_flowLookup; // the flow's table (flowLookupVertexShaderSource), while u_cuts is 1 or 3
 ${RIDE_GLSL}${SIDE_GLSL}${LINE_LIGHT_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
@@ -752,13 +756,21 @@ ${DISC_SHIFT_GLSL}
   varying float v_across;
   varying float v_halfWidth;
   varying vec4 v_color;
-  varying vec4 v_cuts;          // what the pass that works out a trail's slices keeps (trailCuts), by transform feedback
+  // What the pass that cuts a particle's trail keeps (trailCuts), by transform feedback: its pieces' turns at
+  // the primary image (0 to 2) and the second (3 to 5), and the slices past one a piece the trail asks at each
+  varying vec4 v_turns0;
+  varying vec4 v_turns1;
+  varying vec4 v_turns2;
+  varying vec4 v_turns3;
+  varying vec4 v_turns4;
+  varying vec4 v_turns5;
+  varying vec4 v_asks;
 
   const float PI = 3.14159265359;
   const float PIECES = ${FLOW_SEGMENTS}.0;
   const int PIECE_COUNT = ${FLOW_SEGMENTS};
-  const float TRAIL_SPARES = ${TRAIL_SPARES}.0;
-  const int SPARE_COUNT = ${TRAIL_SPARES};
+  const int LOOKUP_WIDTH = ${FLOW_LOOKUP_WIDTH};
+  const int LOOKUP_ROWS = ${FLOW_LOOKUP_ROWS};
 
   // A point of the flow, in device pixels from the black hole along its own three directions, where the
   // camera draws it, and how far from the camera it lies as a share of the black hole's distance. Each point
@@ -915,68 +927,15 @@ ${DISC_SHIFT_GLSL}
     return vec4(u_zoom_centre + (at.xy - u_zoom_centre) * u_zoom_zoom, at.z, laid);
   }
 
-  // The slices of a trail's pieces at one image, from how far each piece's path turns round the centre where its
-  // image sweeps (pieceTurn, 0 where it does not or the piece is not drawn), into "count" (shareSlices), and packed
-  // four bits a piece, six pieces a number of 24 bits, which a float holds whole (shareCuts). The trail has TRAIL_SPARES slices past one a piece to
-  // give: each piece first takes what it asks as far as PIECE_SLICES, as a star's stretch is drawn, and the rest go a slice at a time to the piece whose
-  // slices then turn the most, as far as each asks (slicesAsked), so every slice is within a twenty-fourth of a
-  // turn wherever the spares reach. Where a trail's pieces ask more than the spares for their first
-  // PIECE_SLICES, the spares go a slice at a time the same way, PIECE_SLICES a piece at most; at TRAIL_SPARES
-  // 36 they never do.
-  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
-  // is taken as recommended), 13.12.2026, F39 of docs/physics_plan.md: TRAIL_SPARES a trail. What it leaves out:
-  // a trail whose pieces ask more than PIECE_SLICES each and more slices in all than its pieces and spares draw
-  // is drawn with fewer, every piece at least as finely as a star's stretch, the slices that turn the most cut
-  // first. Where it stops holding: a trail that winds round the centre on the picture behind a hole, as the
-  // inner edge of a disc seen near edge on would, past what the Traced Disc preset asks (its still at Traced Disc 0
-  // the same bytes at 36 spares as at 132, every ask drawn). What nature's law would cost: every spare is four
-  // corners of every particle at each image, some 118 us a frame each on the preset (RTX 3070, 1080p): every ask
-  // drawn everywhere, 132 spares, some 11 300 more
-  void shareSlices (float turns[${FLOW_SEGMENTS}], out float count[${FLOW_SEGMENTS}]) {
-    float most[${FLOW_SEGMENTS}];
-    float first = 0.0;
-    for (int p = 0; p < PIECE_COUNT; p++) {
-      most[p] = min(slicesAsked(turns[p]), PIECE_SLICES);
-      first += most[p] - 1.0;
-    }
-    bool fits = first <= TRAIL_SPARES;
-    float left = fits ? TRAIL_SPARES - first : TRAIL_SPARES;
-    for (int p = 0; p < PIECE_COUNT; p++) {
-      count[p] = fits ? most[p] : 1.0;
-      if (fits) most[p] = slicesAsked(turns[p]);
-    }
-    for (int s = 0; s < SPARE_COUNT; s++) {
-      if (left < 0.5) break;
-      int best = -1;
-      float widest = 0.0;
-      for (int p = 0; p < PIECE_COUNT; p++) {
-        float each = turns[p] / count[p];
-        if (count[p] < most[p] && each > widest) {
-          widest = each;
-          best = p;
-        }
-      }
-      if (best < 0) break;
-      count[best] += 1.0;
-      left -= 1.0;
-    }
-  }
-
-  vec2 shareCuts (float turns[${FLOW_SEGMENTS}]) {
-    float count[${FLOW_SEGMENTS}];
-    shareSlices(turns, count);
-    vec2 words = vec2(0.0);
-    for (int p = PIECE_COUNT - 1; p >= 0; p--) words[p / 6] = words[p / 6] * 16.0 + count[p];
-    return words;
-  }
-
-  // The slices each piece of a particle's trail is drawn in at both images (shareCuts; x and y the primary's, z
-  // and w the second's), worked out once a frame by a pass of their own (u_cuts 2) and kept by transform
-  // feedback, so a corner reads its piece's from a_flowCuts. A piece not drawn (before the particle's birth, or
-  // gone near the camera) or laid on the sheet sweeps nothing
-  vec4 trailCuts (float age, float band, float turn, vec2 lift) {
+  // A particle's trail cut once a frame, by a pass of points that draws nothing (u_cuts 2): how far each piece's
+  // path turns round the centre where its image sweeps at each image (pieceTurn, 0 where it does not, where the
+  // piece is not drawn, before the particle's birth or gone near the camera, and where it is laid on the sheet),
+  // kept by transform feedback with the slices past one a piece those turns ask (slicesAsked), which the flow's
+  // spares are drawn for (flowLookupVertexShaderSource)
+  void trailCuts (float age, float band, float turn, vec2 lift) {
     float primary[${FLOW_SEGMENTS}];
     float second[${FLOW_SEGMENTS}];
+    vec2 asks = vec2(0.0);
     vec4 newer = trailPoint(age, 0.0, band, turn, lift);
     for (int p = 0; p < PIECE_COUNT; p++) {
       vec4 older = trailPoint(age, float(p + 1), band, turn, lift);
@@ -985,16 +944,70 @@ ${DISC_SHIFT_GLSL}
       vec2 away = vec2(older.z, newer.z);
       primary[p] = turnSide(false, imaged, older.xy, newer.xy, away);
       second[p] = turnSide(true, imaged, older.xy, newer.xy, away);
+      asks += vec2(slicesAsked(primary[p]), slicesAsked(second[p])) - 1.0;
       newer = older;
     }
-    return vec4(shareCuts(primary), shareCuts(second));
+    v_turns0 = vec4(primary[0], primary[1], primary[2], primary[3]);
+    v_turns1 = vec4(primary[4], primary[5], primary[6], primary[7]);
+    v_turns2 = vec4(primary[8], primary[9], primary[10], primary[11]);
+    v_turns3 = vec4(second[0], second[1], second[2], second[3]);
+    v_turns4 = vec4(second[4], second[5], second[6], second[7]);
+    v_turns5 = vec4(second[8], second[9], second[10], second[11]);
+    v_asks = vec4(asks, 0.0, 0.0);
   }
 
-  // The slices piece "piece" of this particle's trail is drawn in at the image this draw is of (trailCuts)
-  float cutsOf (int piece) {
-    float word = u_second > 0.0 ? a_flowCuts[2 + piece / 6] : a_flowCuts[piece / 6];
-    float above = floor(word * exp2(-4.0 * float(piece - 6 * (piece / 6))));
+  // Texel "k" of particle "particle" in the flow's table (flowLookupVertexShaderSource)
+  vec4 lookupOf (int particle, int k) {
+    int row = particle / LOOKUP_WIDTH;
+    return texelFetch(u_flowLookup, ivec2(particle - row * LOOKUP_WIDTH, row + k * LOOKUP_ROWS), 0);
+  }
+
+  // The slices piece "piece" of a trail is drawn in at the image this draw is of, from its packed cuts (the
+  // table's second texel: x and y the primary image's, z and w the second's, four bits a piece, six a number)
+  float cutsOf (vec4 cuts, int piece) {
+    vec2 words = u_second > 0.0 ? cuts.zw : cuts.xy;
+    int place = piece < 6 ? piece : piece - 6;
+    float above = floor((piece < 6 ? words.x : words.y) * exp2(-4.0 * float(place)));
     return above - 16.0 * floor(above * 0.0625);
+  }
+
+  // Spare "spare" of the flow's at the image this draw is of: the particle whose trail draws it, the piece and
+  // the slice it draws and the slices that piece is cut into; false for a spare past those the trails are
+  // given. The table's third texel holds the spares given up to and with each particle at each image (x, y) and
+  // its own (z, w), so its particle is the one after the last whose sum the spare's number reaches, found by
+  // halving, sixteen steps for up to 65 536 particles, and its piece the one its place among the trail's spares
+  // falls in, counted along the trail's pieces
+  bool spareOf (float spare, out int particle, out float piece, out float slice, out float slices) {
+    vec2 image = u_second > 0.0 ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+    int last = int(u_particles) - 1;
+    particle = 0;
+    piece = 0.0;
+    slice = 0.0;
+    slices = 0.0;
+    if (last < 0 || dot(lookupOf(last, 2).xy, image) <= spare) return false;
+    int below = -1;
+    int step = 32768;
+    for (int halving = 0; halving < 16; halving++) {
+      int probe = below + step;
+      float sum = dot(lookupOf(min(probe, last), 2).xy, image);
+      below = probe <= last && sum <= spare ? probe : below;
+      step = step / 2;
+    }
+    particle = below + 1;
+    vec4 sums = lookupOf(particle, 2);
+    float left = spare - dot(sums.xy - sums.zw, image);
+    vec4 cuts = lookupOf(particle, 1);
+    bool found = false;
+    for (int p = 0; p < PIECE_COUNT; p++) {
+      float count = cutsOf(cuts, p);
+      bool here = !found && left < count - 1.0;
+      piece = here ? float(p) : piece;
+      slice = here ? left + 1.0 : slice;
+      slices = here ? count : slices;
+      found = found || here;
+      left -= count - 1.0;
+    }
+    return found;
   }
 
   void main () {
@@ -1002,49 +1015,45 @@ ${DISC_SHIFT_GLSL}
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
-    v_cuts = vec4(0.0);
+    v_turns0 = vec4(0.0);
+    v_turns1 = vec4(0.0);
+    v_turns2 = vec4(0.0);
+    v_turns3 = vec4(0.0);
+    v_turns4 = vec4(0.0);
+    v_turns5 = vec4(0.0);
+    v_asks = vec4(0.0);
 
-    // The piece this quad draws and its slice (pieceSlice): a piece's own quad its first slice, a spare the
-    // slice past the first it comes to, counted along the trail's pieces; a spare no piece takes leaves at once
+    // The particle, the piece this quad draws and its slice (pieceSlice): a piece's own quad its first slice, of
+    // those the flow's table gives it where the rays sweep the pieces' images (u_cuts 1); a spare, FLOW_SEGMENTS
+    // an instance, the one it finds by the trails' sums (spareOf, u_cuts 3), leaving at once past them
+    vec4 seed = a_flowSeed;
     float piece = a_flowCorner.z;
     float slice = 0.0;
     float slices = 1.0;
-    if (u_cuts > 0.5 && u_cuts < 1.5) {
-      if (a_flowCorner.w > 0.5) {
-        float spare = a_flowCorner.z;
-        slices = 0.0;
-        for (int p = 0; p < PIECE_COUNT; p++) {
-          float cuts = cutsOf(p);
-          if (spare < cuts - 1.0) {
-            piece = float(p);
-            slice = spare + 1.0;
-            slices = cuts;
-            break;
-          }
-          spare -= cuts - 1.0;
-        }
-        if (slices < 0.5) {
-          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-          return;
-        }
-      } else {
-        slices = cutsOf(int(piece));
+    if (u_cuts > 2.5) {
+      int particle;
+      if (!spareOf(float(gl_InstanceID * PIECE_COUNT) + a_flowCorner.z, particle, piece, slice, slices)) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
       }
+      seed = lookupOf(particle, 0);
+    } else if (u_cuts > 0.5 && u_cuts < 1.5) {
+      slices = cutsOf(lookupOf(gl_InstanceID, 1), int(piece));
     }
 
     // Which life the particle is in and how far into it; every life starts at another place
-    float turns = u_age_phase + a_flowSeed.x;
+    float turns = u_age_phase + seed.x;
     float life = floor(turns);
     float age = turns - life;
     float lives = u_age_lives + life;
-    float turn = 2.0 * PI * fract(a_flowSeed.y + lives * 0.6180340);
-    float band = max(1.0 + (fract(a_flowSeed.z + lives * 0.7548777) - 0.5) * u_path_spread, 0.05);
+    float turn = 2.0 * PI * fract(seed.y + lives * 0.6180340);
+    float band = max(1.0 + (fract(seed.z + lives * 0.7548777) - 0.5) * u_path_spread, 0.05);
     if (u_arms_count > 0.5) {
       // Born on one of the arms, spread over its share of the gap to the next; the fall and the turn then
       // carry every particle born there along one streamline, so each arm is drawn as the spiral the flow's
       // own path winds. The arms stand still while the matter runs along them
-      float arm = floor(fract(a_flowSeed.y * 7.0 + lives * 0.3819660) * u_arms_count);
-      float across = fract(a_flowSeed.y + lives * 0.6180340) - 0.5;
+      float arm = floor(fract(seed.y * 7.0 + lives * 0.3819660) * u_arms_count);
+      float across = fract(seed.y + lives * 0.6180340) - 0.5;
       // An arm with a pitch is a logarithmic spiral: born farther out, born turned back by its wind
       turn = 2.0 * PI * (arm + across * u_arms_width) / u_arms_count + u_arms_turn + u_arms_wind * log(band);
     }
@@ -1054,12 +1063,12 @@ ${DISC_SHIFT_GLSL}
     // thickness wide), the phase over the share of a turn Phase Spread gives
     float drawn = lives * u_draw_anew;
     vec2 lift = vec2(
-      fract(a_flowSeed.w * 13.0 + a_flowSeed.z * 7.0 + drawn * 0.4142136),
-      2.0 * PI * u_draw_phase * fract(a_flowSeed.y * 11.0 + a_flowSeed.w * 5.0 + drawn * 0.2360680));
+      fract(seed.w * 13.0 + seed.z * 7.0 + drawn * 0.4142136),
+      2.0 * PI * u_draw_phase * fract(seed.y * 11.0 + seed.w * 5.0 + drawn * 0.2360680));
     float even = pow(max(lift.x, 0.000001), u_shape_bend);
     lift.x = u_shape_bell > 0.0 ? mix(even, 0.5 * sqrt(-2.0 * log(max(1.0 - lift.x, 0.0001))), u_shape_bell) : even;
-    if (u_cuts > 1.5) {
-      v_cuts = trailCuts(age, band, turn, lift);
+    if (u_cuts > 1.5 && u_cuts < 2.5) {
+      trailCuts(age, band, turn, lift);
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -1144,7 +1153,7 @@ ${DISC_SHIFT_GLSL}
     // A particle goes wholly to one side, past a share of its own, as the field's do, each end of its stroke
     // by its own depth, and each end is drawn where the holes' rays show it, at the image this draw is of
     // (Ray Image)
-    float own = fract(a_flowSeed.w * 29.0 + a_flowSeed.x * 17.0);
+    float own = fract(seed.w * 29.0 + seed.x * 17.0);
     float width = u_place_width * u_zoom_zoom;
     float toNewer = 1.0 - a_flowCorner.x;
     // The slice of the piece this corner draws, where the rays sweep its image round a ring (pieceSlice), and
@@ -1178,7 +1187,7 @@ ${DISC_SHIFT_GLSL}
     float joint = (toNewer > 0.5 ? cut.y < 1.0 : cut.x > 0.0) ? 1.0 : 0.0;
     vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, finish - start, toNewer, a_flowCorner.y, width, shape, joint, lie, light);
 
-    float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, share) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
+    float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, seed.w) * mix(lightOlder, lightNewer, share) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
     v_ends = lie.xy;
     v_across = lie.z;
     v_halfWidth = lie.w;
@@ -1212,5 +1221,149 @@ ${DISC_SHIFT_GLSL}
     }
     v_color = vec4(colour, min(lightOwn * light * u_seen, 1.0));
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
+  }
+`
+
+// The slices a trail hands its pieces at one image, from how far each piece's path turns round the centre where
+// its image sweeps (pieceTurn, 0 where it does not or the piece is not drawn), into "count" (shareSlices), and
+// packed four bits a piece, six pieces a number of 24 bits, which a float holds whole (shareCuts). "given" is
+// the slices past one a piece the trail is given, what its pieces ask wherever the flow's spares reach every
+// trail's ask (FLOW_SPARES): then each piece is cut as its turn asks. Given fewer, each piece first takes what
+// it asks as far as PIECE_SLICES, as a star's stretch is drawn, and the rest go a slice at a time to the piece
+// whose slices then turn the most, as far as each asks (slicesAsked); where the pieces ask more than "given" for
+// their first PIECE_SLICES, the spares go a slice at a time the same way, PIECE_SLICES a piece at most
+const SHARE_GLSL = `
+  const int SHARE_PIECES = ${FLOW_SEGMENTS};
+  const int MOST_SPARES = ${FLOW_SEGMENTS * (MOST_SLICES - 1)};
+
+  void shareSlices (float turns[${FLOW_SEGMENTS}], float given, out float count[${FLOW_SEGMENTS}]) {
+    float most[${FLOW_SEGMENTS}];
+    float first = 0.0;
+    float all = 0.0;
+    for (int p = 0; p < SHARE_PIECES; p++) {
+      count[p] = slicesAsked(turns[p]);
+      most[p] = min(count[p], PIECE_SLICES);
+      first += most[p] - 1.0;
+      all += count[p] - 1.0;
+    }
+    if (all <= given) return;
+    bool fits = first <= given;
+    float left = fits ? given - first : given;
+    for (int p = 0; p < SHARE_PIECES; p++) {
+      float asked = count[p];
+      count[p] = fits ? most[p] : 1.0;
+      if (fits) most[p] = asked;
+    }
+    for (int s = 0; s < MOST_SPARES; s++) {
+      if (left < 0.5) break;
+      int best = -1;
+      float widest = 0.0;
+      for (int p = 0; p < SHARE_PIECES; p++) {
+        float each = turns[p] / count[p];
+        if (count[p] < most[p] && each > widest) {
+          widest = each;
+          best = p;
+        }
+      }
+      if (best < 0) break;
+      count[best] += 1.0;
+      left -= 1.0;
+    }
+  }
+
+  vec2 shareCuts (float turns[${FLOW_SEGMENTS}], float given) {
+    float count[${FLOW_SEGMENTS}];
+    shareSlices(turns, given, count);
+    vec2 words = vec2(0.0);
+    for (int p = SHARE_PIECES - 1; p >= 0; p--) words[p / 6] = words[p / 6] * 16.0 + count[p];
+    return words;
+  }
+`
+
+// The sum of a flow's trails' asks across the flow (FLOW_SCAN_RADIX in flows.ts): a pass of points, one a
+// particle, each the sum of RADIX numbers a stride apart up to its own, kept by transform feedback. A particle
+// after one pass holds the sum of the last RADIX particles' asks up to its own, after the next the last RADIX
+// squared, so after the passes whose strides reach the flow's count every particle holds the sum of all up to it
+export const flowScanVertexShaderSource = MODERN_VERTEX + `
+${Array.from({ length: FLOW_SCAN_RADIX }, (_, m) => `  attribute vec2 a_sum${m};`).join('\n')}
+  varying vec2 v_sum;
+
+  void main () {
+    v_sum = ${Array.from({ length: FLOW_SCAN_RADIX }, (_, m) => `a_sum${m}`).join(' + ')};
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+  }
+`
+
+// The flow's table, which its spares find their trails in (spareOf in flowVertexShaderSource): a point to each
+// texel, three a particle. Each trail is given the slices past one a piece its pieces ask (a_asks), or where the
+// flow asks more in all than FLOW_SPARES a particle at an image (a_total, the sum over the flow) its share of
+// them, the sums of what is given up to each particle being the sums of the asks scaled down and rounded down
+// (FLOW_SPARES' simplification, its three facts over it in flows.ts). Its texels: the particle's own numbers;
+// its pieces' slices at both images (shareCuts: x and y the primary's, z and w the second's); and the spares
+// given up to and with it at both images (x, y) and its own (z, w)
+export const flowLookupVertexShaderSource = MODERN_VERTEX + `
+  attribute vec4 a_turns0;      // its pieces' turns at the primary image (trailCuts), four a number
+  attribute vec4 a_turns1;
+  attribute vec4 a_turns2;
+  attribute vec4 a_turns3;      // and at the second
+  attribute vec4 a_turns4;
+  attribute vec4 a_turns5;
+  attribute vec2 a_asks;        // the slices past one a piece its trail asks at both images
+  attribute vec2 a_sums;        // the asks summed over the flow up to and with this particle
+  attribute vec2 a_total;       // and over the whole flow
+  attribute vec4 a_seed;        // its own numbers (flows.ts)
+  uniform float u_spares;       // the spares the flow draws at each image, FLOW_SPARES a particle
+  flat out vec4 v_texel;
+${SLICES_GLSL}${SHARE_GLSL}
+  const int LOOKUP_WIDTH = ${FLOW_LOOKUP_WIDTH};
+  const int LOOKUP_ROWS = ${FLOW_LOOKUP_ROWS};
+  const vec2 LOOKUP_SIZE = vec2(${FLOW_LOOKUP_WIDTH}.0, ${FLOW_LOOKUP_HEIGHT}.0);
+
+  // What a trail is given at both images: the spares given up to and with it (x, y) and its own (z, w), from its
+  // asks summed up to and with it, its own and the whole flow's, of the spares the flow draws at an image
+  vec4 givenTo (vec2 sums, vec2 asks, vec2 total, float spares) {
+    vec2 share = vec2(total.x > spares ? spares / total.x : 1.0, total.y > spares ? spares / total.y : 1.0);
+    vec2 upTo = floor(sums * share);
+    return vec4(upTo, upTo - floor((sums - asks) * share));
+  }
+
+  void main () {
+    int k = gl_VertexID;
+    int particle = gl_InstanceID;
+    int row = particle / LOOKUP_WIDTH;
+    gl_Position = vec4((vec2(particle - row * LOOKUP_WIDTH, row + k * LOOKUP_ROWS) + 0.5) / LOOKUP_SIZE * 2.0 - 1.0, 0.0, 1.0);
+    gl_PointSize = 1.0;
+    vec4 given = givenTo(a_sums, a_asks, a_total, u_spares);
+    if (k == 0) {
+      v_texel = a_seed;
+    } else if (k == 1) {
+      float primary[${FLOW_SEGMENTS}] = float[${FLOW_SEGMENTS}](a_turns0.x, a_turns0.y, a_turns0.z, a_turns0.w, a_turns1.x, a_turns1.y, a_turns1.z, a_turns1.w, a_turns2.x, a_turns2.y, a_turns2.z, a_turns2.w);
+      float second[${FLOW_SEGMENTS}] = float[${FLOW_SEGMENTS}](a_turns3.x, a_turns3.y, a_turns3.z, a_turns3.w, a_turns4.x, a_turns4.y, a_turns4.z, a_turns4.w, a_turns5.x, a_turns5.y, a_turns5.z, a_turns5.w);
+      v_texel = vec4(shareCuts(primary, given.z), shareCuts(second, given.w));
+    } else {
+      v_texel = given;
+    }
+  }
+`
+
+// The fragment shaders of the two: the table's texel as its point hands it, and nothing for the sums, whose
+// points the rasterizer drops
+export const flowLookupFragmentShaderSource = `#version 300 es
+  precision highp float;
+  flat in vec4 v_texel;
+  out vec4 texel;
+
+  void main () {
+    texel = v_texel;
+  }
+`
+
+export const flowScanFragmentShaderSource = `#version 300 es
+  precision highp float;
+  out vec4 texel;
+
+  void main () {
+    texel = vec4(0.0);
   }
 `

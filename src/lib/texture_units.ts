@@ -11,7 +11,9 @@
 export const TEXTURE_UNITS = {
   // The scene: the field's trails behind the holes, light above the background (particle_renderer.ts)
   scene: 0,
-  // The title's sprite, a white alpha mask (title_sprite.ts)
+  // The title's sprite, a white alpha mask (title_sprite.ts), which the composite reads; and while a flow is drawn
+  // in slices, the table its spares find their trails in (cutFlow in particle_renderer.ts), the title bound here
+  // again after the flows' draws
   title: 1,
   // The light the orbiting stars and the flows leave round the photon ring (ring_energy.ts)
   ringEnergy: 2,

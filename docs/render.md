@@ -15,9 +15,11 @@ texture, program or per-particle value joins it.
 3. `render` draws the strokes from that buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
    frame, which the fade's one draw adds into the persistent scene FBO of trails (half floats, linear light);
    the orbits' traces, the lattice and the flows go into a layer of lines drawn anew (a flow whose image the
-   rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts`: a buffer a feedback
-   writes is named by no vertex attribute meanwhile, enabled or not, or ANGLE refuses the draw and writes
-   nothing), and while something can
+   rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts`, its trails' asks summed
+   across the flow by passes of points the same way and a table of the flow drawn from the sums, which one draw
+   of its spares an image searches, `cutFlow`: a buffer a feedback writes is named by no vertex attribute of the
+   array bound meanwhile, enabled or not, or ANGLE refuses the draw and writes nothing, so the sums' and the
+   table's programs keep arrays of their own), and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
    the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of
@@ -30,7 +32,9 @@ texture, program or per-particle value joins it.
    `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
    way, which it reads after. Every one of the 32 units holds a texture, so the grid takes the still pair's table's
    unit, a frame drawing the one echo or the other: it is bound there when the echo turns from one to the other,
-   never each frame, and the program's sampler of it points at another unit while it is drawn into.
+   never each frame, and the program's sampler of it points at another unit while it is drawn into. The flows' table
+   (`cutFlow`, F39) takes the title's unit while a flow is drawn in slices, the title bound there again after its
+   draws: the title is read by the composite alone, which never draws between them.
 
 ## Invariants
 

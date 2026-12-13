@@ -80,7 +80,7 @@ Packages that edit one file take turns; the rest run side by side.
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| F39 | A trail's spare slices are drawn only where a trail asks for them | | `line_shaders.ts`, `flows.ts`, `particle_renderer.ts` |
+| F39 | A star's stretch is drawn in the slices it asks, its spares only where a stretch asks for them | | `line_shaders.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F40 | Round a spinning hole each image's light leaves along Kerr's ray | | `behind_glsl.ts`, `step_stroke.ts`, `line_shaders.ts`, `particle_renderer.ts` |

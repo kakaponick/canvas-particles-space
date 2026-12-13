@@ -120,7 +120,9 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   nothing), its browser's two seconds wait out a measurement, its compiles run beside one at below-normal
   priority, which moved no bench (1.009 of the step without them, the runs' spread 6.2%), and it keeps
   master's results by their text's hash. It cannot tell time: what a count costs a frame and
-  a compile's seconds are the card's. E22's passes as landed (`1cc2020b` against `d240c395`): the step's
+  a compile's seconds are the card's; its own fxc seconds are /O3's alone (F39's flow program read 3.1 -> 305 s while
+  the page's cold start held, 52.9 and 52.8 s against 49.5 and 46.7), so a compile is judged by `measure.mjs`'s
+  "page: drawing" of both builds, in turn. E22's passes as landed (`1cc2020b` against `d240c395`): the step's
   temporaries 138 to 139, `udiv` +2, run on every particle with three `movc` picking the result, the branch
   flattened after `stepSpace`, which the card read as 1.04 and 1.07 of the frame's step; its repair
   (`b1e55c7b` against `dbd78f64`) took both divisions out.

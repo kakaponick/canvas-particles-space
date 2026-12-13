@@ -4,7 +4,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### A parameter named as a function of the step, cut out with it (2026-12-12)
 - Wanted / got: the mirror rows of `pairWhirled` with a new `bool stood`; every one stopped at "the reader does not
-  read ^ word": the cutter took `stood` for the step's `stood()`, which draws by a bitwise hash.
+  read ^ word": the cutter took `stood` for the step's `stood()`, which draws by a bitwise hash. Again for F39
+  (2026-12-13): `pieceTurn`'s parameter `vec4 main` took the flow program's `main` into every line law, whose
+  table address by `&` and `>>` the reader does not read; the address went by division instead.
 - Missing: `cutFunction` reading a function's own parameters and locals as its own.
 - Where: `scripts/mirrors/cut.mjs` (the habit, in its header).
 

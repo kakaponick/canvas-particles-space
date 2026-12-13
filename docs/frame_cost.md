@@ -118,7 +118,12 @@ not need, which leave at once (a build whose extra slices left at the shader's f
 against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. A trail cut once a frame and its 36
 spares handed to the pieces that ask (F39's first part, 13.12.2026, against `66422c94~1`, two runs each,
 alternated): the flow 6 396 and 6 389 (2 756 and 2 774 before F24; F24 6 228 and 6 255), every slice within a
-twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). F39 owes the rest.
+twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now** (F39,
+13.12.2026, against master `b94ce99d` and `66422c94~1`, two runs each, alternated), the spares drawn for the trails
+that ask alone, the asks summed across the flow: the flow 3 881 and 3 874 (master 6 359 and 6 286; before F24
+2 771 and 2 750), the asks' sums 92 and 92 and the flow's table 75 and 75 beside it (`passes` names them by their
+first attribute, `a_sum0` and `a_turns0`), 4 048 and 4 041 in all, 0.64 of master; the preset's trails ask
+91 700 spares at the primary image and 177 000 at the second, of the 360 000 an image a flow of 30 000 draws.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -141,9 +146,11 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
 - **A star's stretch is four slices while Ray Image moves the lines** (F24, `slicesDrawn`): four quads a stretch
   however few it needs, a corner of a slice it does not need costing by its run and its triangles (some 0.23 ns
-  a corner on the RTX 3070), not its arithmetic. **A flow's particle is its 12 pieces and 36 spares** (F39): a
-  pass of a point a particle cuts its trail first, and a spare no piece takes leaves after reading the cuts, some
-  0.49 ns a corner. With Ray Image off a piece is one quad and nothing is cut, as before.
+  a corner on the RTX 3070), not its arithmetic. **A flow's spares are those its trails ask** (F39): a pass of a
+  point a particle cuts its trails, five passes of points sum their asks across a flow of 30 000 (eight numbers a
+  pass) and a pass of points draws the table; one draw an image of FLOW_SPARES (12) a particle draws them, a spare
+  past the sum leaving after one texel's read, each drawn spare finding its trail by sixteen halvings, some 3.4 ns a
+  spare drawn against a piece's 3.8. With Ray Image off a piece is one quad and nothing is cut, as before.
 - **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces. A corner
   solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
   was 0.04 of a flow's pass.

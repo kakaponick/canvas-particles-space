@@ -24,6 +24,10 @@ import {
   gridFragmentShaderSource,
   latticeVertexShaderSource,
   flowVertexShaderSource,
+  flowScanVertexShaderSource,
+  flowScanFragmentShaderSource,
+  flowLookupVertexShaderSource,
+  flowLookupFragmentShaderSource,
   bloomBrightFragmentShaderSource,
   bloomDownFragmentShaderSource,
   bloomUpFragmentShaderSource,
@@ -66,7 +70,9 @@ import {
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
-import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_INDEX_COUNT, FLOW_CUT_WORDS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
+import {
+  FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_AHEAD, FLOW_INDEX_COUNT, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_TEXELS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_AHEAD,
+  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
@@ -967,6 +973,15 @@ type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
  * 4. while the space sheet is on, draws its lines over the frame, keeping the brighter of the two.
  * Returns null when a program fails to build.
  */
+// What the pass that cuts a flow's trails keeps (trailCuts in line_shaders.ts), FLOW_TURN_FLOATS a particle in
+// this order, and where the table of its spares reads it, each attribute on a location of the table program's own
+// array (cutFlow)
+const FLOW_TURN_VARYINGS = ['v_turns0', 'v_turns1', 'v_turns2', 'v_turns3', 'v_turns4', 'v_turns5', 'v_asks'] as const
+const FLOW_LOOKUP_ATTRIBUTES = {
+  a_turns0: 0, a_turns1: 1, a_turns2: 2, a_turns3: 3, a_turns4: 4, a_turns5: 5, a_asks: 6, a_sums: 7, a_total: 8, a_seed: 9
+} as const
+const FLOW_LOOKUP_ATTRIBUTE_COUNT = Object.keys(FLOW_LOOKUP_ATTRIBUTES).length
+
 // The renderer's programs, handed to the driver and not yet waited for (startRendererPrograms)
 export interface RendererPrograms {
   fade: ProgramBuild | null
@@ -976,6 +991,8 @@ export interface RendererPrograms {
   grid: ProgramBuild | null
   lattice: ProgramBuild | null
   flow: ProgramBuild | null
+  flowScan: ProgramBuild | null
+  flowLookup: ProgramBuild | null
   bloomBright: ProgramBuild | null
   bloomDown: ProgramBuild | null
   bloomUp: ProgramBuild | null
@@ -1017,9 +1034,13 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     }),
     flow: startProgram(gl, flowVertexShaderSource, lineFragmentShaderSource, {
       a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
-      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed,
-      a_flowCuts: ATTRIBUTE_LOCATIONS.flowCuts
-    }, ['v_cuts']),
+      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
+    }, FLOW_TURN_VARYINGS),
+    // The sums of a flow's trails' asks and the table its spares find their trails in (drawFlows), each attribute
+    // on a location of its own program's arrays (flowScanArray, flowLookupArray)
+    flowScan: startProgram(gl, flowScanVertexShaderSource, flowScanFragmentShaderSource,
+      Object.fromEntries(Array.from({ length: FLOW_SCAN_RADIX }, (_, m) => [`a_sum${m}`, m])), ['v_sum']),
+    flowLookup: startProgram(gl, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, FLOW_LOOKUP_ATTRIBUTES),
     bloomBright: startProgram(gl, compositeVertexShaderSource, bloomBrightFragmentShaderSource, position),
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
@@ -1057,14 +1078,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const gridProgram = finishProgram(gl, built.grid)
   const latticeProgram = finishProgram(gl, built.lattice)
   const flowProgram = finishProgram(gl, built.flow)
+  const flowScanProgram = finishProgram(gl, built.flowScan)
+  const flowLookupProgram = finishProgram(gl, built.flowLookup)
   const bloomBrightProgram = finishProgram(gl, built.bloomBright)
   const bloomDownProgram = finishProgram(gl, built.bloomDown)
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
   const grainProgram = finishProgram(gl, built.finishGrain)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, flowScanProgram, flowLookupProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
 
-  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram ||
+  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram || !flowScanProgram || !flowLookupProgram ||
     !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
@@ -1162,9 +1185,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, latticeProgram, SIDE_ROWS)
   }
 
+  const flowLookupUniforms = getUniforms(gl, flowLookupProgram, ['spares'] as const)
   const flowUniforms = {
     ...getUniforms(gl, flowProgram, [
-      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'cuts'
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'cuts', 'particles'
     ] as const),
     ...rowUniforms(gl, flowProgram, FLOW_ROWS),
     ...rowUniforms(gl, flowProgram, RIDE_ROWS),
@@ -1499,6 +1523,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   gl.useProgram(flowProgram)
   gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
+  // and the table its spares find their trails in, on the title's unit while the flows are drawn in slices
+  // (drawFlows), the title bound there again after
+  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.title)
 
   // Shared quad at location 0, bound once for every program
   const quadBuffer = gl.createBuffer()
@@ -1542,11 +1569,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowCornerBuffer = gl.createBuffer()
   const flowIndexBuffer = gl.createBuffer()
   let flowFilled = false
-  // The slices of every piece of a flow's trails at both images (trailCuts in line_shaders.ts), four numbers a
-  // particle, kept by a transform feedback of the flow program once a flow is drawn where the rays sweep its
-  // image, and read by its quads as an instanced attribute
+  // Where the rays sweep a flow's image its trails are cut once a frame (trailCuts in line_shaders.ts): each
+  // piece's turn and the trail's asks, FLOW_TURN_FLOATS a particle after FLOW_CUT_AHEAD particles of zeros, kept
+  // by a transform feedback of the flow program; the asks summed across the flow in passes of the sums' program
+  // (flowScanVertexShaderSource), to and fro between two buffers that hold FLOW_SCAN_AHEAD zeros before the
+  // first particle; and the table the spares find their trails in, drawn from both (flowLookupVertexShaderSource)
+  // into a texture of its own, read on the title's unit by the draws of the flow. Made the first time a flow is
+  // cut, each program's attributes in an array of its own
   const flowCutBuffer = gl.createBuffer()
+  const flowSumBuffers = [gl.createBuffer(), gl.createBuffer()]
   const flowCutFeedback = gl.createTransformFeedback()
+  const flowScanArray = gl.createVertexArray()
+  const flowLookupArray = gl.createVertexArray()
+  const flowLookupTexture = gl.createTexture()
+  const flowLookupFramebuffer = gl.createFramebuffer()
   let flowCutsMade = false
   // A stretch of an orbit's trace is drawn by indices of its own, four corners to each of its slices
   // (pieceSlice), which the vertex shader tells apart by gl_VertexID: the flows' first quads, one a slice
@@ -2188,12 +2224,85 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
+  // A flow's trails cut where the rays sweep its image (drawFlows): a pass of the flow program, one point a
+  // particle drawing nothing, keeps each piece's turn and the trail's asks after the zeros ahead of the first
+  // particle; passes of the sums' program add the asks up across the flow, FLOW_SCAN_RADIX numbers a stride apart
+  // a pass, from one buffer of sums into the other, until the stride reaches the flow's count; and the table the
+  // spares find their trails in is drawn from both, a point a texel, then bound on the title's unit for the
+  // flow's draws. A buffer a transform feedback writes is named by no attribute of the array bound meanwhile, or
+  // ANGLE refuses the draw: the flow program's arrays name the corners and the seeds, the sums' program's are
+  // named again before each pass, and the table's are in an array of their own. Leaves the flow program in use,
+  // `target` bound and the seeds' buffer bound
+  function cutFlow (count: number, slot: number, target: WebGLFramebuffer | null) {
+    const turnBytes = FLOW_TURN_FLOATS * 4
+    const firstTurn = FLOW_CUT_AHEAD * turnBytes
+    const asksAt = 6 * 4 * 4
+    setUniform1f(gl, flowUniforms.cuts, 2)
+    gl.enable(gl.RASTERIZER_DISCARD)
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
+    gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer, firstTurn, count * turnBytes)
+    gl.beginTransformFeedback(gl.POINTS)
+    gl.drawArraysInstanced(gl.POINTS, 0, 1, count)
+    gl.endTransformFeedback()
+    gl.useProgram(flowScanProgram)
+    gl.bindVertexArray(flowScanArray)
+    let source = flowCutBuffer
+    let stride = turnBytes
+    let first = firstTurn + asksAt
+    let into = 0
+    for (let apart = 1; ; apart *= FLOW_SCAN_RADIX) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, source)
+      for (let m = 0; m < FLOW_SCAN_RADIX; m++) gl.vertexAttribPointer(m, 2, gl.FLOAT, false, stride, first - m * apart * stride)
+      const sums = flowSumBuffers[into]
+      gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, sums, FLOW_SCAN_AHEAD * 8, count * 8)
+      gl.beginTransformFeedback(gl.POINTS)
+      gl.drawArrays(gl.POINTS, 0, count)
+      gl.endTransformFeedback()
+      source = sums
+      stride = 8
+      first = FLOW_SCAN_AHEAD * 8
+      into = 1 - into
+      if (apart * FLOW_SCAN_RADIX >= count) break
+    }
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
+    gl.disable(gl.RASTERIZER_DISCARD)
+    // The table: the turns and the asks, the sums up to each particle and the whole flow's, which every particle
+    // reads (a divisor past the count), and the particle's own numbers
+    gl.useProgram(flowLookupProgram)
+    gl.bindVertexArray(flowLookupArray)
+    gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
+    for (let k = 0; k < 6; k++) gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_turns0 + k, 4, gl.FLOAT, false, turnBytes, firstTurn + k * 16)
+    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_asks, 2, gl.FLOAT, false, turnBytes, firstTurn + asksAt)
+    gl.bindBuffer(gl.ARRAY_BUFFER, source)
+    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_sums, 2, gl.FLOAT, false, 8, FLOW_SCAN_AHEAD * 8)
+    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_total, 2, gl.FLOAT, false, 8, (FLOW_SCAN_AHEAD + count - 1) * 8)
+    gl.vertexAttribDivisor(FLOW_LOOKUP_ATTRIBUTES.a_total, count)
+    gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_seed, FLOW_SEED_FLOATS, gl.FLOAT, false, 0, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4)
+    setUniform1f(gl, flowLookupUniforms.spares, count * FLOW_SPARES)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
+    gl.viewport(0, 0, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT)
+    gl.disable(gl.BLEND)
+    gl.drawArraysInstanced(gl.POINTS, 0, FLOW_LOOKUP_TEXELS, count)
+    gl.enable(gl.BLEND)
+    gl.viewport(0, 0, width, height)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target)
+    gl.bindVertexArray(null)
+    gl.useProgram(flowProgram)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+    gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+    setUniform1f(gl, flowUniforms.particles, count)
+    setUniform1f(gl, flowUniforms.cuts, 1)
+  }
+
   // The flows are drawn anew every frame into the layer of lines: every particle and its trail are placed by
   // the vertex shader from the flow's clock, the brighter of a stroke and what is there; `front` as for the
   // orbits, and a second draw of each flow for its second images, as theirs. A flow the traced disc takes is
   // drawn here only by the share it leaves, and `onMap` draws the flows it takes into its map instead
   // (drawDiscMap), where no ray moves them
-  function drawFlows (frame: FrameInput, front: number, onMap = false) {
+  function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false) {
     if (!flowFilled) {
       flowFilled = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
@@ -2235,15 +2344,39 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // that lies on it
     const step = frame.step
     const images = onMap ? 1 : imagesDrawn(step, front)
-    // Where the rays sweep the pieces' images, a pass works out each trail's slices first (trailCuts) and the
-    // trails' spares are drawn with the pieces
+    // Where the rays sweep the pieces' images, a flow's trails are cut first (cutFlow) and its spares drawn after
+    // its pieces, in one draw an image of those the trails ask
     const cut = !onMap && slicesDrawn(step, front) > 1
-    const indices = cut ? FLOW_CUT_INDEX_COUNT : FLOW_INDEX_COUNT
     if (cut && !flowCutsMade) {
       flowCutsMade = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, FLOW_CAPACITY * FLOW_CUT_WORDS * 4, gl.DYNAMIC_COPY)
-      gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowCuts, 1)
+      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + FLOW_CAPACITY) * FLOW_TURN_FLOATS * 4, gl.DYNAMIC_COPY)
+      for (const buffer of flowSumBuffers) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+        gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + FLOW_CAPACITY) * 2 * 4, gl.DYNAMIC_COPY)
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+      gl.bindVertexArray(flowScanArray)
+      for (let m = 0; m < FLOW_SCAN_RADIX; m++) gl.enableVertexAttribArray(m)
+      gl.bindVertexArray(flowLookupArray)
+      for (let at = 0; at < FLOW_LOOKUP_ATTRIBUTE_COUNT; at++) {
+        gl.enableVertexAttribArray(at)
+        gl.vertexAttribDivisor(at, 1)
+      }
+      gl.bindVertexArray(null)
+      // The table's texels are numbers read whole; made on the title's unit, which takes the title back after
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+      gl.bindTexture(gl.TEXTURE_2D, flowLookupTexture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT, 0, gl.RGBA, gl.FLOAT, null)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.bindTexture(gl.TEXTURE_2D, titleTexture)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, flowLookupTexture, 0)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     }
     setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
@@ -2314,39 +2447,31 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
       put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
-      if (cut) {
-        // One point a particle, drawing nothing, its trail's slices kept by the transform feedback. The buffer
-        // they are kept in is named by no attribute meanwhile, enabled or not (ANGLE refuses the draw), so the
-        // cuts' attribute names the seeds' buffer, bound here
-        gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
-        gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCuts, FLOW_CUT_WORDS, gl.FLOAT, false, 0, 0)
-        setUniform1f(gl, u.cuts, 2)
-        gl.enable(gl.RASTERIZER_DISCARD)
-        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
-        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer)
-        gl.beginTransformFeedback(gl.POINTS)
-        gl.drawArraysInstanced(gl.POINTS, 0, 1, flow.count)
-        gl.endTransformFeedback()
-        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
-        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
-        gl.disable(gl.RASTERIZER_DISCARD)
-        setUniform1f(gl, u.cuts, 1)
-        gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-        gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCuts, FLOW_CUT_WORDS, gl.FLOAT, false, 0, 0)
-        gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
-        gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
+      if (cut) cutFlow(flow.count, slot, target)
+      // Each image's pieces, then the spares its trails ask, FLOW_SEGMENTS an instance, each reading its
+      // particle's numbers from the table, so the seeds' attribute is left out of their draw
+      const instances = Math.ceil(flow.count * FLOW_SPARES / FLOW_SEGMENTS)
+      for (let image = 0; image < images; image++) {
+        setUniform1f(gl, u.second, image)
+        gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_SHORT, 0, flow.count)
+        if (cut) {
+          setUniform1f(gl, u.cuts, 3)
+          gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
+          gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_SHORT, 0, instances)
+          gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
+          setUniform1f(gl, u.cuts, 1)
+        }
       }
-      gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0, flow.count)
-      if (images > 1) {
-        setUniform1f(gl, u.second, 1)
-        gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0, flow.count)
-        setUniform1f(gl, u.second, 0)
-      }
+      setUniform1f(gl, u.second, 0)
+    }
+    if (cut) {
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.title)
+      gl.bindTexture(gl.TEXTURE_2D, titleTexture)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     }
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
-    gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
@@ -2371,7 +2496,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.viewport(0, 0, DISC_MAP_SIZE, DISC_MAP_SIZE)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
-    drawFlows(frame, 0, true)
+    drawFlows(frame, 0, discFramebuffer, true)
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)
@@ -3340,7 +3465,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         const front = inFront ? 1 : 0
         if (frame.orbitCount > 0) drawOrbits(frame, front)
         if (latticeShown) drawLattice(frame.lattice, frame.composite.gridColor, front, frame.step)
-        if (flowsLaid) drawFlows(frame, front)
+        if (flowsLaid) drawFlows(frame, front, inFront ? linesBoth : lines.framebuffer)
         if (sheetLensed) {
           // The sheet's program writes one target: the layer behind the holes alone
           if (inFront) gl.bindFramebuffer(gl.FRAMEBUFFER, lines.framebuffer)
@@ -3383,7 +3508,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         gl.bindFramebuffer(gl.FRAMEBUFFER, inFront ? linesBoth : lines.framebuffer)
         const front = inFront ? 1 : 0
         if (fresh && frame.lattice.brightness > 0) drawLattice(frame.lattice, frame.composite.gridColor, front, frame.step)
-        drawFlows(frame, front)
+        drawFlows(frame, front, inFront ? linesBoth : lines.framebuffer)
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         if (frame.composite.discShare > 0) drawDiscMap(frame)
         flowsLaid = true
@@ -3872,7 +3997,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(flowCornerBuffer)
     gl.deleteBuffer(flowIndexBuffer)
     gl.deleteBuffer(flowCutBuffer)
+    for (const buffer of flowSumBuffers) gl.deleteBuffer(buffer)
     gl.deleteTransformFeedback(flowCutFeedback)
+    gl.deleteVertexArray(flowScanArray)
+    gl.deleteVertexArray(flowLookupArray)
+    gl.deleteFramebuffer(flowLookupFramebuffer)
+    gl.deleteTexture(flowLookupTexture)
     gl.deleteBuffer(stretchIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
     for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {

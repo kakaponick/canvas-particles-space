@@ -18,7 +18,6 @@ export const ATTRIBUTE_LOCATIONS = {
   fieldDeposit: 11,
   secondLight: 12,
   heat: 13,
-  flowCuts: 14,
   orbitFrame: 15
 } as const
 

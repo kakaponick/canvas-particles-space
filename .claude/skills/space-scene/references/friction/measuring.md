@@ -12,6 +12,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab/hlsl_live.mjs`, docs/step_cost.md ("What the step works out of the frame's numbers alone is a
   step number", the habit).
 
+### fxc's minutes in lab.mjs hlsl, which the page's cold start did not show (2026-12-13)
+- Wanted / got: F39, the flow program's assembly against master's; `lab.mjs hlsl` read fxc 3.1 -> 305 s for it, and
+  two stubs of its new parts (the spares' search, the cut pass's arrays) left 276 s, two runs of five minutes; the
+  page's cold start by `measure.mjs` held, 52.9 and 52.8 s on master against 49.5 and 46.7.
+- Cause: not found; the lab compiles at /O3 one program at a time, Chrome's ANGLE as it compiles.
+- Missing: `lab.mjs hlsl` saying beside fxc's seconds that they are the lab's /O3 alone, and timing the page's cold
+  start of both trees where they move more than twice.
+- Where: `scripts/lab/hlsl_compile.mjs`; docs/checks.md (the habit: a compile is judged by `measure.mjs`'s
+  "page: drawing" of both builds, in turn).
+
 ### The sheet table's search judged by the mirror rows, its cost by shots in doubles (2026-12-12)
 - Wanted / got: F31, why the search by planes read the sheet table 2.2 to 2.8 times master's; a scratch survey ran
   movingLeg over whole tables in worker threads and modelled a warp of 8 by 4 texels as the sum over shot rounds of

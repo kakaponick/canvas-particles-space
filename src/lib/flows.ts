@@ -42,28 +42,50 @@ export const MOST_SLICES = 12
 // The most slices a stretch of a star's trace is cut into (pieceSlice): four keep each under the eighth of a
 // turn past which a straight slice would cut across the shadow (rayTorn, a sixth). Frame time holds it at four:
 // every slice is four more corners of every stretch while the rays move the lines, the corners of a slice the
-// stretch does not need leaving at once. A flow's piece takes the slices its trail's spares give it
-// (TRAIL_SPARES), at least as many as this where the trail's spares reach
+// stretch does not need leaving at once. A flow's piece takes the slices its trail asks (FLOW_SPARES), at least as
+// many as this wherever its share of the flow's spares reaches
 export const PIECE_SLICES = 4
-// The slices past one a piece that a flow's trail hands to its pieces whose image sweeps, at each image
-// (trailCuts in line_shaders.ts): first each piece's own as far as PIECE_SLICES, then the rest of what each
-// asks, a slice at a time to the piece whose slices turn the most. Thirty-six are every piece's first
-// PIECE_SLICES, so no piece is cut coarser than a star's stretch. Frame time holds it there: every spare is four
-// corners of every particle at each image while the rays move the lines, some 118 us a frame for the Traced
-// Disc preset's 30 000 at 1080p on the RTX 3070, those of a spare no piece takes leaving at once
-export const TRAIL_SPARES = 36
+// The slices past one a piece that a flow draws for its pieces whose image sweeps, at each image, a particle's
+// share of them: a trail asks what its pieces' turns ask (trailCuts in line_shaders.ts), the asks are summed
+// across the flow, and the spares are drawn in one draw of this many a particle, each finding its trail and piece
+// by that sum, a spare past the sum leaving at once (flowLookupVertexShaderSource). Where the flow asks more in all,
+// each trail is given its share of them, which it hands to its pieces as shareSlices says.
+// A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+// is taken as recommended), 13.12.2026, F39 of docs/physics_plan.md: FLOW_SPARES a particle. What it leaves out:
+// a flow whose trails ask more than FLOW_SPARES spares a particle at an image draws each trail with its share of
+// them, every piece at least as finely as a star's stretch where the share reaches that. Where it stops holding:
+// past what a disc seen edge on asks; the Traced Disc preset asks 3.1 a particle at the primary image and 5.9 at
+// the second at its own pitch, 4.2 and 8.3 at 0.5 degrees from edge on. What nature's law would cost: a draw
+// of every particle's 132 spares, some 118 us a frame each on the preset (RTX 3070, 1080p), every one of them
+// drawn whether asked or not, since WebGL2 has no draw whose count the card finds
+export const FLOW_SPARES = 12
 export const FLOW_SEED_FLOATS = 4
 export const FLOW_CORNER_FLOATS = 4
 // A piece is a quad of four corners drawn as two triangles by six indices: the vertex shader, which places
-// every corner along the flow's path and through the holes' rays, runs for four corners a piece, not six. The
-// pieces' quads lie first, each its piece's first slice, then the trail's spares: a draw of the pieces alone
-// (no rays to sweep an image) takes the first FLOW_INDEX_COUNT indices, one with the spares FLOW_CUT_INDEX_COUNT
-export const FLOW_VERTEX_COUNT = (FLOW_SEGMENTS + TRAIL_SPARES) * 4
+// every corner along the flow's path and through the holes' rays, runs for four corners a piece, not six. A
+// particle's draw takes its pieces' quads, each its piece's first slice; the spares' draw takes the same quads,
+// FLOW_SEGMENTS spares an instance
+export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * 4
 export const FLOW_INDEX_COUNT = FLOW_SEGMENTS * 6
-export const FLOW_CUT_INDEX_COUNT = (FLOW_SEGMENTS + TRAIL_SPARES) * 6
-// The numbers a particle's cuts are packed in (trailCuts): four bits a piece, six pieces a float's 24 bits, two
-// numbers an image
-export const FLOW_CUT_WORDS = 4
+// What the pass that cuts a flow's trails keeps of each particle (trailCuts): each piece's turn round the centre
+// at both images, what the trail asks past one slice a piece at each, and two numbers unused
+export const FLOW_TURN_FLOATS = 28
+// The sum of the trails' asks is made by passes of points that each add RADIX numbers apart by a stride, the
+// stride RADIX times longer each pass (flowScanVertexShaderSource), so a flow of 30 000 takes five passes. The
+// numbers a pass reads before the first particle are zeros the buffers hold ahead of it: the cuts' buffer
+// RADIX - 1 particles, the sums' (RADIX - 1) times the longest stride a flow of FLOW_CAPACITY takes
+export const FLOW_SCAN_RADIX = 8
+export const FLOW_CUT_AHEAD = FLOW_SCAN_RADIX - 1
+let longestStride = 1
+while (longestStride * FLOW_SCAN_RADIX < FLOW_CAPACITY) longestStride *= FLOW_SCAN_RADIX
+export const FLOW_SCAN_AHEAD = (FLOW_SCAN_RADIX - 1) * longestStride
+// The table a spare finds its trail in (flowLookupVertexShaderSource), three texels a particle in three bands of
+// FLOW_LOOKUP_ROWS rows: its own numbers, its pieces' slices at both images, and the sums of the spares given up to
+// it and its own; a particle's texel stands at its number's remainder by FLOW_LOOKUP_WIDTH across, the rest down its band
+export const FLOW_LOOKUP_TEXELS = 3
+export const FLOW_LOOKUP_WIDTH = 1024
+export const FLOW_LOOKUP_ROWS = Math.ceil(FLOW_CAPACITY / FLOW_LOOKUP_WIDTH)
+export const FLOW_LOOKUP_HEIGHT = FLOW_LOOKUP_ROWS * FLOW_LOOKUP_TEXELS
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
 const FLOW_NEAREST = 0.05
 // The least fall power, share of a life to appear or leave in, and share of the hole's distance a near fade
@@ -523,29 +545,26 @@ export function createFlowSeeds (seed = 0): Float32Array {
 }
 
 // The corners of the quads of one trail, four a quad: 0 at the piece's newer end and 1 at its older one, the
-// side of the stroke, then for a piece's own quad its number from the particle back and 0, for a spare its
-// number among the trail's spares and 1
+// side of the stroke, the piece's number from the particle back (a spare's among its instance's), and 0
 export function createFlowCorners (): Float32Array {
   const corners = new Float32Array(FLOW_VERTEX_COUNT * FLOW_CORNER_FLOATS)
   const quad = [0, -1, 1, -1, 0, 1, 1, 1]
   let offset = 0
-  for (let quadAt = 0; quadAt < FLOW_SEGMENTS + TRAIL_SPARES; quadAt++) {
-    const spare = quadAt >= FLOW_SEGMENTS
+  for (let quadAt = 0; quadAt < FLOW_SEGMENTS; quadAt++) {
     for (let corner = 0; corner < 4; corner++) {
       corners[offset] = quad[corner * 2]
       corners[offset + 1] = quad[corner * 2 + 1]
-      corners[offset + 2] = spare ? quadAt - FLOW_SEGMENTS : quadAt
-      corners[offset + 3] = spare ? 1 : 0
+      corners[offset + 2] = quadAt
       offset += FLOW_CORNER_FLOATS
     }
   }
   return corners
 }
 
-// The two triangles of every quad of a trail, by its corners' numbers, the pieces' first; the orbits' stretches
-// take the first PIECE_SLICES quads' (a stretch's slices)
+// The two triangles of every quad of a trail, by its corners' numbers; the orbits' stretches take the first
+// PIECE_SLICES quads' (a stretch's slices)
 export function createFlowIndices (): Uint16Array {
-  const quads = FLOW_SEGMENTS + TRAIL_SPARES
+  const quads = FLOW_SEGMENTS
   const indices = new Uint16Array(quads * 6)
   const triangles = [0, 1, 2, 2, 1, 3]
   for (let quad = 0; quad < quads; quad++) {

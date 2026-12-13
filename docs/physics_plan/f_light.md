@@ -258,29 +258,27 @@ its commit: the blast's light front over the sheet, `scripts/lab/sheet_front.mjs
   good, none later; the law waiting for F42 in `scripts/laws/echo.mjs` holds; the sheet table's time against master in the commit (a trace
   past twice master's is brought to the agent that sent the package before it lands: the decision of 13.12.2026).
 
-### F39. A trail's spare slices are drawn only where a trail asks for them
+### F39. A star's stretch is drawn in the slices it asks, its spares only where a stretch asks for them
 
-Sources: F24 (13.12.2026, `pieceSlice`); F39's first part (13.12.2026, `line_shaders.ts`: `trailCuts`,
-`shareSlices`; `flows.ts`: `TRAIL_SPARES`; the bench and stills in its commit).
+Sources: F24 (13.12.2026, `pieceSlice`); F39's first part (13.12.2026, `trailCuts`, `shareSlices`); F39's flows
+(13.12.2026, `line_shaders.ts`: `trailCuts`, `givenTo`, `spareOf`, `flowScanVertexShaderSource`,
+`flowLookupVertexShaderSource`; `particle_renderer.ts`: `cutFlow`; the bench and stills in its commit).
 
-- **Size.** 3 630 us a frame: the Traced Disc preset at Traced Disc 0 (30 000 particles, 1080p, RTX 3070), its
-  flow's pass 6 396 and 6 389 us against 2 756 and 2 774 before F24 (two runs each, alternated, 13.12.2026); 128
-  stars' traces at Trail 10, 1 004 to 1 032 against F24's 816 to 1 004 in the same runs (797 before F24). At the
-  defaults 0: no flow and no star is drawn. The picture holds the law on the preset (its still the same bytes at
-  36 spares as at 132, every ask drawn); a star's stretch is still four slices at most (the three facts over its
-  call of `sliceSide`).
-- **Now.** Since F39's first part a flow's trail is cut once a frame (a pass of points kept by transform feedback)
-  and each particle draws its 12 pieces and 36 spares at each image, a spare no piece takes leaving at once after
-  reading its trail's cuts: 118 us a spare on the preset (4 spares 3 434 and 3 463, 8 3 904 and 3 933, 36 6 396
-  and 6 389). Thirty-six are what every piece's first four ask; 8 drew 877 pixels of the preset's arc over the
-  shadow coarser than F24's four (by more than 16 levels of 255), 4 10 301.
+- **Size.** Some 200 us a frame: 128 stars' traces at Trail 10 drew 1 004 to 1 032 us against 797 before F24
+  (F39's first part, two runs each, alternated, 13.12.2026), every stretch four slices whether it asks or not; a
+  stretch asking more than four is drawn coarser than a flow's piece (the three facts over `drawOrbits`' call of
+  `sliceSide`). At the defaults 0: no star is drawn.
+- **Now.** A flow's spares are drawn for the trails that ask alone (F39's flows): its trails' asks summed across
+  the flow by passes of points, a table of the flow drawn from the sums, and one draw an image of the spares the
+  flow asks, each finding its trail by halving; the Traced Disc preset's flow at Traced Disc 0 3 881 and 3 874 us
+  with 167 of sums and table, against 6 359 and 6 286 before. A star's stretch is still drawn in F24's four slices
+  (`stretchIndexBuffer`), the corners of a slice it does not need leaving at once.
 - **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
-- **Target.** Spares drawn for the trails that ask for them alone: the trails' asks summed across the flow (a
-  prefix of the cut pass's counts, in passes over a texture of them) and one draw of the spares the flow asks in
-  all, each finding its trail and piece by that sum, so a spare is a corner only where some trail takes it; the
-  orbits' stretches the same way by their rows.
-- **Done when.** The Traced Disc preset at Traced Disc 0: the flows' pass within the scatter of 2 756 us before
-  F24 plus what the slices drawn cost, its still the same as at 132 spares, and no piece coarser than F24's four.
+- **Target.** The orbits' stretches the flows' way, by their rows: each stretch's turn read once a frame, the asks
+  summed across the trace, one draw of the slices the stretches ask, each finding its stretch by the sums, and a
+  stretch given what it asks, up to twelve.
+- **Done when.** 128 stars at Trail 10 seen 10 degrees above their plane: the traces' pass within the scatter of
+  797 us before F24 plus what the slices drawn cost, and every stretch drawn in the slices it asks.
 
 ### F41. In a growing space the camera sees the scene as one moving with the growth does
 
