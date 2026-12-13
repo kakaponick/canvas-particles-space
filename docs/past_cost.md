@@ -61,6 +61,7 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | | Own Spin 0.5, the metric's whirl | 11 of 428 | 1.35 and 1.49 s (0.59) | |
 | | Own Spin 0.5, Relativity 0 | 14 of 599 | 2.11 s (0.38) | |
 | | Spin 0.5, Relativity 0 (a ring holds matter: the births laid, then the falls) | 476 | 0.79 and 0.80 s | |
+| **Rings in three dimensions** (E22, 13.12.2026, not measured: the operator's word of no tests; master: the falls, cut) | Orbital Force 40, Base Speed 0, Spin 0.9, Far Clock 0, Frame Drag 3; and Size 0.5, Spin 0.5, Relativity 0: the births laid to their rings, each newborn placed on one, then the falls | the falls | not measured; the falls' wait as before, and on the main thread the births' laying, some 3 000 pieces of about 1 microsecond a birth that settles (SETTLE_CHECK and a few turns), some 0.4 s for 128, and a piece a newborn | |
 | **The whirl between two holes ridden whole** (E33, 11.12.2026, `bench.mjs passes` from the settings' call, four runs each, master `b52f2438`) | a close spinning pair: Companion Size 1, Distance 2.2, Spin 0.9, Own Spin 0.9 | | 0.0 s (0.0 to 0.2) | 3.3 to 3.5 s (10.8 to 11.8) |
 | **The past's threads take their steps one after another** (E33, 11.12.2026, `measure.mjs --born --wait 60`, its programs compiled, master `11c6a8f8`) | the same pair | | 0.80 s (0.91) | 5.48 s (5.43, 5.43) |
 | | Spin 0.9, the turn bounding a piece by the distance (11.12.2026, master `b8df2787`: 4.1 and 2.3 s) | | | 2.0 and 1.6 s |

@@ -31,35 +31,6 @@ cases keep the whole past today).
   no proof holds that a bound body finds no orbit to keep, a field born inside a horizon is no scene a film
   makes, and the census's runs at a half fall from rest toward a pair and keep their whole past under it too.
 
-### E22. Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's
-
-Sources: E22's readings of 10.12.2026 and 11.12.2026 (their commits); the waiting law of `scripts/laws/birth.mjs`
-under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redrawStands` in `step_birth.ts`.
-
-- **Now.** With no flight under Orbital Force the newborn go up in the stream's own state round one hole: placed on
-  the main thread where the swirl's axis and a spin's lie along the line of flight, whether rings of the swirl's
-  plane hold matter or not, and run in passes on the card where either axis is off that line, where every far-end
-  birth's cycle ends (docs/scene/birth.md, "The stream's own state"). Where one does not, a ring holding matter that
-  the spin turns off the swirl's plane (Frame Drag 3 at Far Clock 0 round a spin of 0.9 at the default tilt: a
-  far-end birth still going after `SPACE_PIECES_MOST` pieces of `carrySpace`), the past is the falls, 9.9 standard
-  deviations off a field four times as old (the waiting law). So too round a pair of Size 0.5 whose main hole spins
-  0.5 at Relativity 0 (E51, 12.12.2026): a far-end birth settles 3.4 to 3.7 r_s from the main hole, turned by the
-  spin and the second hole, and is held there 40 000 steps of the step's model and the carry's 2^18 pieces; the
-  falls there read 15.5 standard deviations off a field four times as old at Relativity 1, unread at 0. With the field past Gravity Reach, `ORBIT_FALLS`
-  falls where measured. With a flight, below Inertia 1, at Pull Falloff other than 2 and round a second hole, the
-  past without Orbital Force (at Inertia 0.5 it reads 1.9 off a field four times as old).
-- **Law.** The stream's drag (`kickOver`) round a spin, Kerr's pull with the body's constants and the hole's turn of
-  its place about the spin's axis, the stream's rate, push and turn counted in s by Sigma / r^2 (stepSpace;
-  `carrySpace` is its law in three dimensions, held to the step's model within 0.5% of a cycle). A ring holds matter
-  where the stream's drag and the pull balance and the balance goes from out to in; a past as old as the stream
-  leaves every body on such a ring, by the share of the birth disc whose births settle on each.
-- **Target.** The rings found in three dimensions: a far-end birth carried until its place and speed come back to
-  themselves a turn on (a closed orbit the stream holds, tilted or precessing as the hole's turn leaves it
-  [inferred: which of the two, read on the step's model first]), each newborn sent up on a ring the far end's
-  births settle on, at a phase drawn evenly, as `newborn_swirl.ts` sets them on a ring of the swirl's plane; where
-  only some births settle, the rest made anew until one does.
-- **Done when.** E22's waiting law holds and is entered as a law; the page's wait where it changes is in
-  `docs/past_cost.md`.
 ### E38. Round a spinning hole and a pair in a growing space the metric takes the growth
 
 Sources: E32 (11.12.2026): `growthOf`, `noReturn` and `turnaroundLift` in `units.ts`, where `scene.ts` hands a

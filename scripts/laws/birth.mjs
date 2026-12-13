@@ -2015,8 +2015,8 @@ export default function birth ({ law, waiting }, m) {
 
   // A far-end birth round a pair of Size 0.5 whose main hole spins 0.5 at Relativity 0 settles 3.4 to 3.7 r_s from it
   // and is held there, turned, for 40 000 steps of the step's model and the carry's 2^18 pieces (E51, 12.12.2026): a
-  // ring the stream holds, whose state is no renewal's (E22)
-  law('Under Orbital Force with no flight round a second hole the scene hands the card the passes, the far end\'s births laid a slice a frame first, and round a pair where a hole spins too; where a far-end birth\'s cycle does not end (Spin 0.5 at Relativity 0, a ring the spin turns) and at Inertia 0, the past stays the one without Orbital Force', t => {
+  // ring the stream holds, whose state is no renewal's: the newborn go up on its rings, then the falls (E22)
+  law('Under Orbital Force with no flight round a second hole the scene hands the card the passes, the far end\'s births laid a slice a frame first, and round a pair where a hole spins too; where a far-end birth\'s cycle does not end (Spin 0.5 at Relativity 0, a ring the spin turns), no pass runs and the newborn go up on its rings, the past the scene carries then the falls, and at Inertia 0 the past stays the one without Orbital Force', t => {
     const carried = settings => {
       const { scene, input } = sceneOf(m, settings)
       let told = 0
@@ -2220,7 +2220,7 @@ export default function birth ({ law, waiting }, m) {
       fieldBar(t, `${what}: carried on ${3 * falls} steps, standard deviations at the widest`, joinBins(mine.map(part => part.own)), joinBins(mine.map(part => part.long)), { paired: true })
     }))
 
-  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the scene hands the card the passes: the past it carries is the passes times a pass\'s steps, the far end\'s births laid a slice a frame first, and it ends with every newborn the field\'s; where a far-end birth\'s cycle does not end (Frame Drag 3 at Far Clock 0, a ring the spin turns), the past stays the one without Orbital Force', t => {
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the scene hands the card the passes: the past it carries is the passes times a pass\'s steps, the far end\'s births laid a slice a frame first, and it ends with every newborn the field\'s; where a far-end birth\'s cycle does not end (Frame Drag 3 at Far Clock 0, a ring the spin turns), no pass runs and the newborn go up on its rings, the past the scene carries then the falls', t => {
     // The past the scene carries at `settings`, a slice a frame: the most steps the frame was told of it, and
     // the slices it took
     const carried = settings => {
@@ -2247,12 +2247,48 @@ export default function birth ({ law, waiting }, m) {
     t.is('the past left there once it is through', stays.left, 0)
   })
 
-  // Where a ring holds matter round a spin whose axis is not the swirl's (a far-end birth's cycle does not end),
-  // the stream's state is no renewal's and the past stays the falls
-  waiting('E22', 'Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, where a ring holds matter for good (Frame Drag 3 at Far Clock 0), the field the newborn\'s past leaves reads as one four times as old, on the step\'s model', t => {
-    const { steps, most } = againstOlder({ orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityFarClock: 0, frameDrag: 3 }, 300)
-    t.below(`${steps} steps against ${4 * steps}, standard deviations at the widest`, most, 3.5)
-  })
+  // Where a ring holds matter round a spin whose axis is not the swirl's (Frame Drag 3 at Far Clock 0 round a spin
+  // of 0.9) and round a pair whose main hole spins (Size 0.5, Spin 0.5 at Relativity 0, a ring 3.4 to 3.7 r_s from
+  // it), a far-end birth's cycle does not end: it settles on a closed orbit the stream holds, and the newborn go up
+  // on the rings the far end's births settle on (newborn_swirl.ts, "Rings in three dimensions"). The past without
+  // Orbital Force, the falls, read 9.9 standard deviations off a field four times as old at the first (11.12.2026)
+  // and 15.5 at the second's Relativity 1 (E51). Written 13.12.2026 under the operator's word of no tests, not run:
+  // its bodies and bar are the tilted passes' (1 850 at FIELD_BAR), in parts of their own
+  const RINGED = [{ orbitalStrength: 40, baseSpeed: 0, blackHoleSpin: 0.9, gravityFarClock: 0, frameDrag: 3 },
+    { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0, blackHoleSpin: 0.5 }]
+  const RINGED_PARTICLES = 1850
+  const RINGED_PARTS = 5
+  law('Under Orbital Force with no flight where a ring holds matter for good round a spin whose axis is not the swirl\'s (Frame Drag 3 at Far Clock 0 round a spin of 0.9) and round a pair whose main hole spins (Size 0.5, Spin 0.5 at Relativity 0), the far end\'s births settle on rings, no pass runs, and the newborn go up on them: 1 850 placed so and carried through the falls on the step\'s model read as one four times as old, by distance from the hole and from the middle, by speed and by the way it goes, every count within 4.75 standard deviations, which a field that is its own carried on reads past by chance under once in 1 000',
+    RINGED.flatMap(settings => Array.from({ length: RINGED_PARTS }, (_, k) => [settings, k])),
+    ([settings, k]) => {
+      const from = k * RINGED_PARTICLES / RINGED_PARTS
+      const to = (k + 1) * RINGED_PARTICLES / RINGED_PARTS
+      const { step, frame, span, falls, model, kind } = streamScene(settings, RINGED_PARTICLES)
+      const { streamRinged, streamSettled, streamRings, placeStream } = m.newborn_swirl
+      // Each placed as send places it (field_feedback.ts), by its own number and the scene's seed
+      const staging = new Float32Array(FIELD_FLOATS)
+      const bits = new Uint32Array(staging.buffer)
+      const records = new Float64Array(RINGED_PARTICLES * RECORD)
+      for (let i = from; i < to; i++) {
+        placeStream(i, frame.palette, frame.fieldSeed, staging, bits, 0)
+        records.set(staging.subarray(0, RECORD), i * RECORD)
+      }
+      // The past the scene then gives the card, the falls, and three times it again
+      const stepped = model(1, 1)
+      stepped.run(records, to, falls, SETTLE_SCALE, 0, { from })
+      const own = fieldBins(step, records.subarray(from * RECORD, to * RECORD))
+      stepped.run(records, to, 3 * falls, SETTLE_SCALE, falls, { from })
+      return { kind, span, falls, ringed: streamRinged(), settled: streamSettled(), rings: streamRings(), own, long: fieldBins(step, records.subarray(from * RECORD, to * RECORD)) }
+    },
+    (t, parts) => RINGED.forEach((settings, at) => {
+      const what = JSON.stringify(settings)
+      const mine = parts.slice(at * RINGED_PARTS, (at + 1) * RINGED_PARTS)
+      const { kind, span, falls, ringed, settled, rings } = mine[0]
+      t.is(`${what}: run in passes by its axes or round a pair (streamKind)`, kind, m.newborn_swirl.STREAM_REDRAWN)
+      t.is(`${what}: the far end's births laid on rings, ${settled} of ${m.newborn_swirl.SWIRL_NODES} settling on ${rings}`, ringed, true)
+      t.is(`${what}: a pass's steps there, none`, span, 0)
+      fieldBar(t, `${what}: placed on its rings and carried ${falls} steps, against ${4 * falls}, standard deviations at the widest`, joinBins(mine.map(part => part.own)), joinBins(mine.map(part => part.long)), { paired: true })
+    }))
 
   // Matter in orbit (E13c, orbit_age.ts). A field of it alone at `settings` on the step's model: the scene's
   // numbers, and its records as the flight's newborn made at the far end, which the model's first step (or

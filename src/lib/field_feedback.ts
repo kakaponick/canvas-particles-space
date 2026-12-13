@@ -16,7 +16,7 @@ import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
 import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
 import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newborn_fall'
-import { SWIRL_NODES, layStream, laySwirl, placeSwirl, prepareStream, prepareSwirl, streamKept, streamPasses, streamSpan, streamToLay, swirlLaid, swirlSpent } from './newborn_swirl'
+import { SWIRL_NODES, layStream, laySwirl, placeStream, placeSwirl, prepareStream, prepareSwirl, streamKept, streamPasses, streamRinged, streamSpan, streamToLay, swirlLaid, swirlSpent } from './newborn_swirl'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
 import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
@@ -725,8 +725,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       return at
     }
     // The flight's newborn go up marked as waiting where the passes carry them (passesFor): each is born at the
-    // far end at its own step of a pass, wherever the scene made it
+    // far end at its own step of a pass, wherever the scene made it. Where the far end's births settle on rings
+    // the stream holds (streamRinged, E22) there are no passes: each goes up on a ring, placed here (placeStream)
     if (at === from) placeMarked = redrawn && passesFor(input, to - from) > 0
+    const ringed = redrawn && streamRinged()
     const floats = (to - from) * FIELD_FLOATS
     if (staging.length < floats) {
       const grown = new Float32Array(Math.ceil(floats * 1.5))
@@ -745,7 +747,9 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       else if (orbits > 0 && !(step.ride > 0 && ownSheet(i, step.ride)) && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (swirled) placeSwirl(step, field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
-      else {
+      else if (ringed && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.orbitShare > 0 && ownOrbit(i, step.orbitShare))) {
+        placeStream(i, input.palette, input.fieldSeed, staging, stagingBits, o)
+      } else {
         staging[o] = field.x[i]
         staging[o + 1] = field.y[i]
         staging[o + 2] = field.z[i]

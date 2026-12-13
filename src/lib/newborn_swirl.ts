@@ -7,7 +7,9 @@
 // thread, and the card runs none of its past. Where the spin's axis or the swirl's is off the line of flight no
 // meridian plane holds: there, and round a second hole (E47; where a hole spins, E51), the card runs the past in passes
 // that leave the same state, and this module lays the far end's births alone, in three dimensions, for the
-// passes' numbers ("In three dimensions" and "Round a pair", below; streamKind says which).
+// passes' numbers ("In three dimensions" and "Round a pair", below; streamKind says which); where those births
+// settle on rings the stream holds, it places each newborn on one, and the card runs no passes ("Rings in three
+// dimensions", below).
 //
 // The law: the step's (stepSpace, kickOver, pullAt, wellPull, ownClock). By its own clock a body's speed goes
 // as dv / dtau = -a v + b (F + rate (w - v)), F the pull with relativity's term, w the stream's speed round the
@@ -1076,7 +1078,8 @@ export function swirlFate (x: number, y: number, out: Float64Array) {
 // carried by the law in the scene's three axes until its cycle ends (carrySpace), for the two numbers the
 // passes take: a pass's steps, MARGIN over the longest cycle (streamSpan), and the share of its draws a pass
 // keeps, the mean cycle over that span (streamKept), which gives the passes that leave no newborn undrawn
-// (streamPasses).
+// (streamPasses). Where a birth's cycle does not end it settles on a ring, and the newborn go up on the rings
+// ("Rings in three dimensions", below).
 //
 // The law is the one above with no axis taken out: dv / ds = -g v + b P by the exponential midpoint, P the pull
 // (Kerr's with the body's constants where it stands, or Newton's with relativity's term) and the stream's rate
@@ -1088,11 +1091,29 @@ export function swirlFate (x: number, y: number, out: Float64Array) {
 // hold and a cycle is 6 000 steps, one birth in three 8% long and within 0.1% at a quarter of the pieces. The
 // passes take the cycles' longest with MARGIN over it and their mean, so that precision is enough for them.
 
-// The most pieces a far-end birth is carried in three dimensions: one still going then is taken as held for good
-// (a ring that holds matter, turned by the spin: Frame Drag 3 at Far Clock 0), where the stream's state is no
-// renewal's and the past stays the one without Orbital Force (E22). A cycle of 16 scenes took 4 200 at most
-// (11.12.2026: Relativity 0 round a spin of 0.9 tilted 60, 6 000 steps); the bound costs some 0.2 s, once
+// The most pieces a far-end birth is carried in three dimensions: one still going then, whose turns have not come
+// back to themselves ("Rings in three dimensions", below), is taken as held for good on no ring found, and the
+// past stays the one without Orbital Force. A cycle of 16 scenes took 4 200 at most (11.12.2026: Relativity 0
+// round a spin of 0.9 tilted 60, 6 000 steps); the bound costs some 0.2 s a birth
 const SPACE_PIECES_MOST = 2 ** 18
+// The pieces a far-end birth is carried before its turns are read for a ring it has settled on: longer than
+// most cycles that end (80 to 4 200 pieces), so those pay nothing for the reading
+const SETTLE_CHECK = 2 ** 11
+// A turn comes back to itself (a closed orbit the stream holds) where its place and the speed it keeps a turn on
+// lie within this share of their sizes, and the turns' coming back says it lies that near the orbit too. A cycle
+// that drifts less than this a turn lasts some 200 / RING_CLOSED pieces, about SPACE_PIECES_MOST, past which the
+// carry took a birth as held for good already; a closed orbit comes back within the pieces' own error, some 1e-5
+const RING_CLOSED = 1e-3
+// A turn whose place lies within this share of its distance of a ring's, and its speed of the ring's speed there,
+// is on that ring: the ring's pieces, a thirty-second of a radian apart, lie off its curve by some 1e-4
+const RING_SAME = 4 * RING_CLOSED
+// The most pieces a ring's turn is laid in, some 20 turns of a circle at FINE, and the halvings of a piece that
+// find where a turn ends
+const TURN_PIECES_MOST = 2 ** 12
+const TURN_SECANTS = 4
+// What a ring keeps of each piece of its turn: the body in free (place, speed kept and the time since the turn
+// began), whether that speed is w beside space's own (beside), and the floor it stood in (floorHole)
+const RING_FLOATS = 9
 // The work a piece costs in three dimensions, in the law's evaluations (PIECE_WORK): two pushes, each Kerr's
 // constants, pull and turn, and two paces, each Kerr's constants and clock, some 1 microsecond in all where a
 // piece of the meridian plane takes a third of one
@@ -1109,6 +1130,8 @@ const WHIRLED_PIECE_WORK = 16 * SPACE_PIECE_WORK
 const REDRAW_LEFT = 0.01
 // A carry that stopped for its budget of work, to go on from where it stands
 const PAUSED = 3
+// A turn that came back to itself on a ring (turnSpace)
+const SETTLED = 4
 // The angle between two births of the far end laid evenly over the disc (a sunflower's)
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
@@ -1131,9 +1154,12 @@ const TURN_SECOND = 6
 // The law solved over a span (solvedSpace): the move, then the speed at its end; and the push's change (carrySpace)
 const stepped = new Float64Array(6)
 const changed = new Float64Array(3)
-// The pieces the birth being carried has taken, and whether one stands part carried (layStream)
+// The pieces the birth being carried has taken, the most it may take before carrySpace stops it (CIRCLED), and
+// whether one stands part carried (layStream), its turns read for a ring (`turning`)
 let piecesTaken = 0
+let pieceEnd = SPACE_PIECES_MOST
 let nodeOpen = false
+let turning = false
 
 // The push and the rate on a body at (x, y, z) from the hole keeping (ux, uy, uz), within Gravity Reach (pushAt
 // in three dimensions: stepSpace's force, closeForce and swirlAim, the last two counted in s)
@@ -1753,13 +1779,13 @@ function pairPiece (x: number, y: number, z: number, span: number, start: number
  * Carries the body in `free` on by the law in three dimensions until the far camera's time since its birth is
  * `until` frames, for `work` of the law's evaluations at most: RAN, ENDED where a horizon takes it or it leaves
  * the field (free[T] the time it did, to a piece), PAUSED where the work ran out, or CIRCLED once it has taken
- * SPACE_PIECES_MOST pieces.
+ * `pieceEnd` pieces (SPACE_PIECES_MOST, as standSpace sets it).
  */
 function carrySpace (until: number, work = Infinity) {
   const damped = law[INERTIA] <= 0
   const before = spent
   while (free[T] < until) {
-    if (piecesTaken >= SPACE_PIECES_MOST) return CIRCLED
+    if (piecesTaken >= pieceEnd) return CIRCLED
     if (spent - before >= work) return PAUSED
     piecesTaken++
     spent += SPACE_PIECE_WORK
@@ -1933,6 +1959,7 @@ function standSpace (x: number, y: number) {
   free[UZ] = 0
   free[T] = 0
   piecesTaken = 0
+  pieceEnd = SPACE_PIECES_MOST
   beside = false
   floorHole = -1
 }
@@ -1949,14 +1976,18 @@ export function prepareStream (step: StepSettings, disc: number, variance: numbe
   if (law[PAIRED] > 0) layPair()
   nodesLaid = 0
   nodeOpen = false
+  turning = false
+  spaceRings = 0
+  settledNodes = 0
   return layStream(work)
 }
 
 /**
  * Lays the far end's births in three dimensions for `work` of the law's evaluations at most, from where the last
- * call stopped, a birth part carried too: each one's cycle in steps. Whether all are, and with them a pass's
- * steps (streamSpan) and the share of its draws it keeps (streamKept), or that a birth's cycle did not end
- * (streamSpan 0).
+ * call stopped, a birth part carried too: each one's cycle in steps, or the ring it settles on. Whether all are,
+ * and with them a pass's steps (streamSpan) and the share of its draws it keeps (streamKept); or the rings the
+ * newborn go up on (streamRinged, streamSpan 0); or that a birth's cycle did not end on a ring found (streamSpan 0).
+ * A birth's turns are read a turn at a time, so a call may spend a turn's work over `work`.
  */
 export function layStream (work = Infinity) {
   const before = spent
@@ -1966,20 +1997,45 @@ export function layStream (work = Infinity) {
       const r = law[DISC] * Math.sqrt((nodesLaid + 0.5) / SWIRL_NODES)
       standSpace(Math.cos(nodesLaid * GOLDEN_ANGLE) * r, Math.sin(nodesLaid * GOLDEN_ANGLE) * r)
       nodeOpen = true
+      turning = false
     }
-    const how = carrySpace(Infinity, work - (spent - before))
-    if (how === PAUSED) return false
+    let how: number
+    if (!turning) {
+      // Carried as a cycle that ends, SETTLE_CHECK pieces, then read a turn at a time
+      pieceEnd = SETTLE_CHECK
+      how = carrySpace(Infinity, work - (spent - before))
+      pieceEnd = SPACE_PIECES_MOST
+      if (how === PAUSED) return false
+      if (how === CIRCLED) {
+        turning = true
+        closedBefore = Infinity
+        continue
+      }
+    } else {
+      if (spent - before >= work) return false
+      how = turnSpace()
+      if (how === RAN) continue
+    }
     nodeOpen = false
-    if (how !== ENDED) {
+    if (how === ENDED) {
+      nodeCycle[nodesLaid] = Math.floor(free[T] / SETTLE_SCALE) + 1
+      nodeRing[nodesLaid] = -1
+    } else if (how === SETTLED) {
+      nodeCycle[nodesLaid] = Infinity
+      nodeRing[nodesLaid] = turnRing
+      settledNodes++
+    } else {
       law[UNENDING] = 1
       break
     }
-    nodeCycle[nodesLaid] = Math.floor(free[T] / SETTLE_SCALE) + 1
     nodesLaid++
   }
   law[LONGEST] = 0
   law[KEPT] = 0
   if (law[UNENDING] > 0) return true
+  // Where any birth settles on a ring every newborn goes up on one: the rest are made anew until one does
+  law[RINGS] = settledNodes > 0 ? 1 : 0
+  if (law[RINGS] > 0) return true
   let longest = 1
   let sum = 0
   for (let j = 0; j < SWIRL_NODES; j++) {
@@ -1995,8 +2051,16 @@ export function layStream (work = Infinity) {
 
 /** The far end's births still to lay (prepareStream, layStream). */
 export const streamToLay = () => law[UNENDING] > 0 ? 0 : SWIRL_NODES - nodesLaid
-/** The steps of a pass of the stream's state, once the far end's births are laid (layStream); 0 where one's cycle did not end. */
-export const streamSpan = () => law[UNENDING] > 0 ? 0 : law[LONGEST]
+/**
+ * The steps of a pass of the stream's state, once the far end's births are laid (layStream); 0 where one's cycle
+ * did not end, on a ring or not.
+ */
+export const streamSpan = () => law[UNENDING] > 0 || law[RINGS] > 0 ? 0 : law[LONGEST]
+/** Whether the newborn go up on the rings the far end's births settle on (layStream laid them all; placeStream). */
+export const streamRinged = () => law[UNENDING] === 0 && law[RINGS] > 0 && nodesLaid >= SWIRL_NODES
+/** The far end's births laid that settle on a ring, and the rings they settle on (layStream). */
+export const streamSettled = () => settledNodes
+export const streamRings = () => spaceRings
 /** The share of its draws a pass keeps (layStream). */
 export const streamKept = () => law[KEPT]
 
@@ -2034,4 +2098,290 @@ export function streamCarry (x: number, y: number, until: number, out: Float64Ar
   out[6] = free[UZ]
   out[7] = free[T]
   return how === ENDED
+}
+
+// ---- Rings in three dimensions (E22) ----
+//
+// Where a ring holds matter round a spin whose axis is not the swirl's (Frame Drag 3 at Far Clock 0 round a spin of
+// 0.9 at the default tilt), or round a pair whose main hole spins (Size 0.5, Spin 0.5 at Relativity 0: a ring 3.4 to
+// 3.7 r_s from it), a far-end birth's cycle does not end, and the stream's state is no renewal's: every body made
+// anew at the far end until one settles, an endless past leaves each on a ring the far end's births settle on, by
+// the share of the disc each takes, at a phase drawn evenly, as the swirl's plane has it ("The stream's state",
+// above). In three dimensions a ring is a closed orbit the stream holds. The pull, the stream's drag round the
+// swirl's axis and the hole's turn about the spin's are a field that does not change in time, and the drag draws a
+// body's speed toward the stream's at a rate of its own in every way it can go off its orbit, along it alone
+// excepted: an orbit that precessed would keep a way it could go off unmoved, which only an axis the pull, the stream
+// and the spin all turn about gives (the swirl's plane, where the ring is a circle), so what the drag holds comes
+// back to itself a turn on, tilted and warped by the spin's turn, not precessing.
+//
+// So a far-end birth carried SETTLE_CHECK pieces and still going is read a turn at a time (turnSpace): a turn about
+// the way its angular momentum points as the turn opens, from the half-plane through its place, ended where it
+// sweeps a whole turn, the piece that crosses carried again to that half-plane by halving its span (TURN_SECANTS).
+// Where a turn comes back to its opening place and speed within RING_CLOSED, and two turns' coming back says the
+// orbit lies as near (their ratio rho: what is left of a coming back that shrinks by rho a turn, d rho / (1 - rho)),
+// it has settled: on a ring already found, where its place and speed lie on that ring's turn (RING_SAME), or on a
+// new one, whose turn's pieces are kept (each piece's opening state and its time from the turn's opening, and the
+// turn's period). A birth whose cycle ends meanwhile ends; one that settles on no ring within SPACE_PIECES_MOST,
+// or past RINGS_MOST rings, leaves the past the one without Orbital Force (law[UNENDING]), as before E22.
+//
+// A newborn goes up on a ring drawn among the far end's births that settle, evenly (they lie evenly over the disc
+// by area), at a phase drawn evenly over its period: the kept piece that opens before it, carried on to it by one
+// piece of the law (ringAt). The card then carries the field through the past the scene gives it, the falls, which
+// on its own rings changes no state but by the step's own pieces.
+//
+// A stand-in, taken on 13.12.2026 under the operator's standing word (09.12.2026): each newborn is made anew at the
+// far end, as the passes have it, and its own fall from where the scene made it (bornSpeed) is not carried. It
+// leaves out the first births whose own fall settles on a ring: an endless past keeps each on its own ring, which
+// may be another than the far end's births reach, or the same at another share, where the swirl's plane keeps them
+// (placeSwirl). It stops holding wherever the scene makes the first births off the far end's plane and some of
+// their falls settle; where every birth's cycle ends it is exact, the first births forgotten. Nature's law would
+// carry each newborn's own fall until it ends or comes back to itself: SETTLE_CHECK to SPACE_PIECES_MOST pieces of
+// some 1 microsecond, 2 ms to 0.26 s a newborn, a minute to two hours on the main thread for 24 000.
+
+// The rings found: how many, each one's pieces and period, and their pieces' states (RING_FLOATS each,
+// TURN_PIECES_MOST a ring), made the first time a ring is found
+let spaceRings = 0
+const ringTurn = new Int32Array(RINGS_MOST)
+const ringPeriod = new Float64Array(RINGS_MOST)
+let ringStates: Float64Array | null = null
+// The far end's births that settle on a ring, the ring the last turn settled on, and how near the last turn of
+// the birth being read came back to itself (Infinity before its first)
+let settledNodes = 0
+let turnRing = 0
+let closedBefore = Infinity
+// The body as a turn opens, as the piece that crosses its end opens, and the turn's own axes: the way its angular
+// momentum points, the way to its place and the third
+const turnStart = new Float64Array(RING_FLOATS)
+const turnBefore = new Float64Array(RING_FLOATS)
+const turnAxes = new Float64Array(9)
+
+// Keeps the body in free, with the kind of speed it keeps and its floor, into `into` from `at` on
+function keepState (into: Float64Array, at: number) {
+  for (let c = 0; c < 7; c++) into[at + c] = free[c]
+  into[at + 7] = beside ? 1 : 0
+  into[at + 8] = floorHole
+}
+
+// Stands the body as kept from `at` on of `from`
+function takeState (from: Float64Array, at: number) {
+  for (let c = 0; c < 7; c++) free[c] = from[at + c]
+  beside = from[at + 7] > 0
+  floorHole = from[at + 8]
+}
+
+// One piece of the law, to `until` at most (carrySpace)
+function onePiece (until: number) {
+  const end = pieceEnd
+  pieceEnd = piecesTaken + 1
+  const how = carrySpace(until)
+  pieceEnd = end
+  return how
+}
+
+// The body's angle round the turn's axis from the half-plane the turn opened in (turnAxes)
+function turnAngle () {
+  const x = free[PX]
+  const y = free[PY]
+  const z = free[PZ]
+  return Math.atan2(x * turnAxes[6] + y * turnAxes[7] + z * turnAxes[8], x * turnAxes[3] + y * turnAxes[4] + z * turnAxes[5])
+}
+
+// An angle's change brought within half a turn
+function within (angle: number) {
+  if (angle > Math.PI) return angle - 2 * Math.PI
+  if (angle <= -Math.PI) return angle + 2 * Math.PI
+  return angle
+}
+
+/**
+ * Carries the body in free a turn on and reads whether it came back to itself: RAN where it has not yet (or swept
+ * no whole turn within TURN_PIECES_MOST pieces), ENDED where a horizon took it or it left, SETTLED on a ring
+ * (turnRing), or CIRCLED where it has taken SPACE_PIECES_MOST pieces or settled past RINGS_MOST rings.
+ */
+function turnSpace () {
+  const x = free[PX]
+  const y = free[PY]
+  const z = free[PZ]
+  const nx = y * free[UZ] - z * free[UY]
+  const ny = z * free[UX] - x * free[UZ]
+  const nz = x * free[UY] - y * free[UX]
+  const size = Math.sqrt(nx * nx + ny * ny + nz * nz)
+  const away = Math.sqrt(x * x + y * y + z * z)
+  if (!(size > 0) || !(away > 0)) {
+    // (no way round yet: carried on as a cycle)
+    pieceEnd = Math.min(piecesTaken + SETTLE_CHECK, SPACE_PIECES_MOST)
+    const how = carrySpace(Infinity)
+    pieceEnd = SPACE_PIECES_MOST
+    closedBefore = Infinity
+    return how === ENDED ? ENDED : piecesTaken >= SPACE_PIECES_MOST ? CIRCLED : RAN
+  }
+  turnAxes[0] = nx / size
+  turnAxes[1] = ny / size
+  turnAxes[2] = nz / size
+  turnAxes[3] = x / away
+  turnAxes[4] = y / away
+  turnAxes[5] = z / away
+  turnAxes[6] = turnAxes[1] * turnAxes[5] - turnAxes[2] * turnAxes[4]
+  turnAxes[7] = turnAxes[2] * turnAxes[3] - turnAxes[0] * turnAxes[5]
+  turnAxes[8] = turnAxes[0] * turnAxes[4] - turnAxes[1] * turnAxes[3]
+  const states = ringStates ?? (ringStates = new Float64Array(RINGS_MOST * TURN_PIECES_MOST * RING_FLOATS))
+  // (its pieces kept where a new ring would go, whether it is one or not)
+  const slot = spaceRings < RINGS_MOST ? spaceRings * TURN_PIECES_MOST * RING_FLOATS : -1
+  keepState(turnStart, 0)
+  const opened = free[T]
+  const whole = 2 * Math.PI
+  let swept = 0
+  let angle = 0
+  let pieces = 0
+  for (;;) {
+    if (piecesTaken >= SPACE_PIECES_MOST) return CIRCLED
+    if (pieces >= TURN_PIECES_MOST) {
+      closedBefore = Infinity
+      return RAN
+    }
+    if (slot >= 0) {
+      keepState(states, slot + pieces * RING_FLOATS)
+      states[slot + pieces * RING_FLOATS + T] = free[T] - opened
+    }
+    keepState(turnBefore, 0)
+    pieces++
+    if (onePiece(Infinity) === ENDED) return ENDED
+    const now = turnAngle()
+    const sweptBefore = swept
+    const angleBefore = angle
+    swept += within(now - angle)
+    angle = now
+    if (swept < -Math.PI) {
+      closedBefore = Infinity
+      return RAN
+    }
+    if (swept < whole) continue
+    // Where in the piece the turn ends: its span cut where the sweep is a whole turn, from where the piece opened
+    let low = turnBefore[T]
+    let high = free[T]
+    let sweptLow = sweptBefore
+    let sweptHigh = swept
+    for (let k = 0; k < TURN_SECANTS; k++) {
+      const at = low + (high - low) * (whole - sweptLow) / (sweptHigh - sweptLow)
+      takeState(turnBefore, 0)
+      if (onePiece(at) === ENDED) return ENDED
+      const there = sweptBefore + within(turnAngle() - angleBefore)
+      if (there < whole) {
+        low = at
+        sweptLow = there
+      } else {
+        high = at
+        sweptHigh = there
+      }
+    }
+    break
+  }
+  // How near it came back: its place and the speed it keeps, each against its size as the turn opened
+  let place = 0
+  let speed = 0
+  let speedSq = 0
+  for (let c = 0; c < 3; c++) {
+    place += (free[PX + c] - turnStart[PX + c]) ** 2
+    speed += (free[UX + c] - turnStart[UX + c]) ** 2
+    speedSq += turnStart[UX + c] ** 2
+  }
+  const closed = (beside ? 1 : 0) !== turnStart[7] ? Infinity : Math.max(Math.sqrt(place) / away, speedSq > 0 ? Math.sqrt(speed / speedSq) : Infinity)
+  const rho = closed / closedBefore
+  const first = !(closedBefore < Infinity)
+  closedBefore = closed
+  if (first || !(closed < RING_CLOSED) || (rho < 1 && closed * rho / (1 - rho) >= RING_CLOSED)) return RAN
+  for (let k = 0; k < spaceRings; k++) {
+    if (onRingSpace(k)) {
+      turnRing = k
+      return SETTLED
+    }
+  }
+  if (slot < 0) return CIRCLED
+  ringTurn[spaceRings] = pieces
+  ringPeriod[spaceRings] = free[T] - opened
+  turnRing = spaceRings
+  spaceRings++
+  return SETTLED
+}
+
+// Whether the turn read (turnStart) lies on ring `k`: its place within RING_SAME of its distance of a chord of the
+// ring's turn, and its speed of the speed there, the turn closed by its last piece back to its first
+function onRingSpace (k: number) {
+  const states = ringStates
+  if (states === null) return false
+  const base = k * TURN_PIECES_MOST * RING_FLOATS
+  const pieces = ringTurn[k]
+  const away = Math.sqrt(turnStart[PX] ** 2 + turnStart[PY] ** 2 + turnStart[PZ] ** 2)
+  const near = RING_SAME * away
+  for (let j = 0; j < pieces; j++) {
+    const a = base + j * RING_FLOATS
+    const b = base + ((j + 1) % pieces) * RING_FLOATS
+    let along = 0
+    let lengthSq = 0
+    for (let c = 0; c < 3; c++) {
+      const chord = states[b + PX + c] - states[a + PX + c]
+      along += (turnStart[PX + c] - states[a + PX + c]) * chord
+      lengthSq += chord * chord
+    }
+    const share = lengthSq > 0 ? Math.min(Math.max(along / lengthSq, 0), 1) : 0
+    let place = 0
+    let speed = 0
+    let speedSq = 0
+    for (let c = 0; c < 3; c++) {
+      place += (turnStart[PX + c] - (states[a + PX + c] + share * (states[b + PX + c] - states[a + PX + c]))) ** 2
+      const there = states[a + UX + c] + share * (states[b + UX + c] - states[a + UX + c])
+      speed += (turnStart[UX + c] - there) ** 2
+      speedSq += there * there
+    }
+    if (place < near * near && speed < RING_SAME * RING_SAME * speedSq && states[a + 7] === turnStart[7]) return true
+  }
+  return false
+}
+
+// Stands the body on ring `k` at `share` of its period from where its turn opened: the kept piece that opens
+// before it, carried on to it
+function ringAt (k: number, share: number) {
+  const states = ringStates
+  if (states === null) return
+  const base = k * TURN_PIECES_MOST * RING_FLOATS
+  const at = share * ringPeriod[k]
+  let low = 0
+  let high = ringTurn[k] - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (states[base + middle * RING_FLOATS + T] <= at) low = middle
+    else high = middle - 1
+  }
+  takeState(states, base + low * RING_FLOATS)
+  piecesTaken = 0
+  onePiece(at)
+}
+
+/**
+ * Places newborn `i` on a ring the far end's births settle on (layStream laid them all and streamRinged holds) and
+ * writes its record into `out` and `bits` (a view of the same floats) from `at` on: place and speed share, kept
+ * speed and alpha, phase, claim and colour, the look of a birth at the far end. `seed` is the scene's.
+ */
+export function placeStream (i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
+  word[0] = (Math.imul(i + 1, 2654435761) ^ (Math.imul(seed | 0, 2246822519) + 3266489917)) >>> 0
+  bornLook(out, bits, at, palette, law[VARIANCE], chance)
+  // A birth drawn evenly among those that settle, and its ring
+  let pick = Math.min(Math.floor(chance() * settledNodes), settledNodes - 1)
+  let ring = 0
+  for (let j = 0; j < SWIRL_NODES; j++) {
+    if (nodeRing[j] < 0) continue
+    ring = nodeRing[j]
+    if (pick-- <= 0) break
+  }
+  ringAt(ring, chance())
+  // (its own speed, where it counted w beside space's own or Kerr's inside a floor)
+  if (beside) besideAt(free[PX], free[PY], free[PZ], false)
+  else if (floorHole >= 0) floorSpeed(free[PX], free[PY], free[PZ], floorHole, false, 0)
+  const kept = law[INERTIA] > 0 ? 1 : 0
+  out[at] = law[HOLE_X] + free[PX]
+  out[at + 1] = law[HOLE_Y] + free[PY]
+  out[at + 2] = law[HOLE_Z] + free[PZ]
+  out[at + 4] = free[UX] * kept
+  out[at + 5] = free[UY] * kept
+  out[at + 6] = free[UZ] * kept
 }
