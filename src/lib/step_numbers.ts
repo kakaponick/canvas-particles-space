@@ -64,7 +64,9 @@ const FRAME_KEYS = ['holeFlow', 'holeRoot', 'holeTop', 'holeWay'] as const satis
 // s_holeTurn, the lift's half inverse, and where a shrinking space's horizon stands from the hole (spaceHorizon), so the
 // loop reads them and carries no value of its own through its pieces
 const FRAME_DERIVED_KEYS = ['holeScale', 'holeHalf', 'holeHorizon'] as const
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS])
+// A blast's matter front sweeping the field (blastSweep in step_blast.ts, E10), after the rest for the same reason
+const BLAST_KEYS = ['blastPush', 'blastSpeed', 'blastFront'] as const satisfies readonly (keyof StepSettings)[]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS])
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = STEP.floats / 4
 // Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
@@ -83,6 +85,7 @@ const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 export function fillStepNumbers (out: Float32Array, settings: StepSettings, spawnRadius: number, speedVariance: number) {
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
   for (const key of FRAME_KEYS) out[STEP.slot[key]] = finite(settings[key])
+  for (const key of BLAST_KEYS) out[STEP.slot[key]] = finite(settings[key])
   const placed = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
   const at = STEP.slot
   out[at.hasHole] = settings.holeRadius > 0 && placed ? 1 : 0
@@ -134,6 +137,8 @@ export function settleStepNumbers (out: Float32Array, settings: StepSettings, sc
   out[at.frameScale] = scale
   out[at.inertial] = settings.inertia > 0 && scale > 0 ? 1 : 0
   out[at.burst] = 0
+  // nor does a blast's front sweep it: the front stands where the frame has it, not where it stood in their past
+  out[at.blastPush] = 0
   if (settings.companionRadius > 0) {
     out[at.holeVelX] = out[at.holeVelY] = out[at.holeVelZ] = 0
     out[at.companionVelX] = out[at.companionVelY] = out[at.companionVelZ] = 0

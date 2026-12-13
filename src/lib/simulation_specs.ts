@@ -4,6 +4,7 @@
 // agent API (scene_api.ts) validates settings with it and tells it through describe (describe_settings.ts);
 // what each setting means, at length, is in setting_descriptions.ts, which only the agent API loads.
 import { BASE_SPEED_MAX, BASE_SPEED_MIN, BASE_SPEED_STEP } from './base_speed'
+import { SWEPT_FASTEST } from './blast'
 import { GRID_LINES_PER_SIDE } from './space_grid'
 import { LATTICE_LINES_PER_SIDE } from './space_lattice'
 import { FLOW_CAPACITY, FLOW_KEYS, FLOW_METRES_OFF, METRES_HIGHEST, METRES_LOWEST, createFlowState, type FlowColorKey, type FlowSharedKey, type FlowSliderKey } from './flows'
@@ -1138,8 +1139,11 @@ export const SIMULATION_SETTING_SPECS = {
     // the picture stops: 16 moves the frame 5% as much as the default to 8 does (1080p stills at Blast Clock 0.5)
     echoTintEase: spoken(spec('Cooling Curve', 0.05, 8, 0.05, plain(2), 'Higher: struck dust takes its color sooner', { default: 2, gate: ['blast', 'echoPower'] }), 'Echo Cooling Curve'),
     // Ends: 0, still: the matter stays at the blast and bears no field; 0.99, nature's: matter is slower than
-    // light, the step under c
-    matterSpeed: spoken(spec('Speed', 0, 0.99, 0.01, lightSpeeds(2), 'Matter speed; 1 c = speed of light', { default: 0.4, gate: ['blast'] }), 'Matter Speed'),
+    // light, the step under c (SWEPT_FASTEST, what a swept particle is given at most)
+    matterSpeed: spoken(spec('Speed', 0, SWEPT_FASTEST, 0.01, lightSpeeds(2), 'Matter speed; 1 c = speed of light', { default: 0.4, gate: ['blast'] }), 'Matter Speed'),
+    // Ends: 0, none: the front sweeps nothing along; 1, nature's top: what the ejecta sweep up rides their front, and
+    // nothing it sweeps outruns the matter that sweeps it
+    matterPush: spoken(spec('Push', 0, 1, 0.01, share(0), 'Swept field\'s speed; 100% = the front\'s', { default: 1, real: 1, gate: ['blast', 'matterSpeed'] }), 'Matter Push'),
     // Ends: 0, none; 2 400, the frame's reach: the corner of a 4K screen at a pixel ratio of 1 is 2 203 px from
     // its middle
     waveRefraction: curved(spoken(spec('Refraction', 0, 2400, 1, px(0), 'How much the matter front bends the view', { default: 24, gate: ['blast'] }), 'Matter Refraction'), 3),

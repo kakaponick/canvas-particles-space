@@ -227,6 +227,34 @@ export default function measure ({ law }, m) {
     t.is('with nothing flying', measured(step, recordsOf(others)).field.flight, null)
   })
 
+  law('Within a blast\'s matter front the field\'s mean speed out from the blast is read by the particles\' own clocks, in the speed of light, those on its surface counted', t => {
+    const { FRONT_SURFACE } = m.scene_measure
+    const step = stepOf()
+    // The blast where the hole shows, at the hole's depth: 300 CSS pixels to the right of the frame's middle
+    step.revealX = WIDTH / 2 + 300
+    step.revealY = HEIGHT / 2
+    const centre = [300 * PER_PIXEL, 0, DEPTH]
+    const front = 400 * PER_PIXEL
+    step.blastFront = front
+    const c = LIGHT * PER_PIXEL
+    const at = (way, distance) => centre.map((x, i) => x + way[i] * distance)
+    const particles = [
+      // out along x at 0.4 c, on the surface; in along y at 0.1 c, inside; across at 0.3 c, inside; and one past it
+      { place: at([1, 0, 0], front * (1 + FRONT_SURFACE / 2)), speed: [0.4 * c, 0, 0] },
+      { place: at([0, 1, 0], front / 2), speed: [0, -0.1 * c, 0] },
+      { place: at([0, 0, 1], front / 3), speed: [0.3 * c, 0, 0] },
+      { place: at([1, 0, 0], front * 1.01), speed: [5 * c, 0, 0] },
+      // what lives on the sheet and what a shape holds are not counted
+      { share: -2, place: [0, 0, 0], speed: [9, 0, 0] },
+      { share: 1.3, claim: 1.2, place: at([1, 0, 0], 1), speed: [9 * c, 0, 0] }
+    ]
+    const blast = measured(step, recordsOf(particles)).field.blast
+    t.is('particles within it', blast.within, 3)
+    t.within('their mean speed out, c', blast.outward, (0.4 - 0.1 + 0) / 3, 1e-5)
+    t.within('its radius, r_s', blast.front, 400 * PER_PIXEL / (RS * PER_PIXEL), 1e-9)
+    t.is('with no front out', measured(stepOf(), recordsOf(particles)).field.blast, null)
+  })
+
   law('A star\'s measure is its orbit\'s: energy, angular momentum and the two turning points', t => {
     // The geodesic's potential, with GM a half: energy = u_r^2 / 2 + potential
     const potential = (r, momentumSq) => -0.5 / r + momentumSq * (r - 1) / (2 * r * r * r)

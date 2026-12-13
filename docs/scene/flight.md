@@ -61,6 +61,27 @@ Gated:
 
 - A step with no change asks two numbers the same for every particle and does nothing more, the space loop and the sheet's alike (`docs/step_cost.md`, "A change of the flight pushes everything at once" and "Matter on the sheet takes the flight's push in its plane").
 
+## A blast's front sweeps the field
+
+A blast's matter front takes along the field it overtakes, as a young remnant's ejecta carry the gas they sweep up: what stood outside the sphere at a step's start and inside it at its end is given a speed out from the blast of Matter Push times the front's own, by the far camera's clock, if it moved out slower, its speed across the front kept, as a shock keeps the speed along its face (`blastSweep`, `step_blast.ts`, the field's loop in space where its pieces end).
+
+- The front met it where the share of the step its gap closed in is, both moving evenly through it, and from there it moves at the new speed, so it rides the front's surface whatever the frame rate.
+- The front's speed is Matter Speed over Light Crossing by the Blast Clock's seconds, times the seconds of that clock the step's own second took (`own.blastClock` in `advance`): a film's slow motion slows the sweep with the front, a clock run back sweeps nothing, and the newborn's past sweeps nothing. It is held under `SWEPT_FASTEST`, Matter Speed's top, and spent at Front Reach.
+- The speed by its own clock that the far speed asks is the clock of free space at Far Clock's share (`sweptSpeed`): within some 10 r_s of a hole the far speed given falls short of the front's by the well's pace, the yes of 13.12.2026 over its code.
+- Who feels it: everything the loop in space moves by its own speed, the flight's matter, matter in orbit, a torn star's debris and a line's. Not what a horizon took, what keeps no speed (Inertia 0), what the jets' field holds, matter on the sheet, what a shape holds, the orbiting stars and the flows. Below Inertia 1 Inertia draws the push toward the flight, as every speed beside it.
+
+Reads:
+
+- `s_blastPush`, `s_blastSpeed`, `s_blastFront`, after every other slot of `u_step` (`BLAST_KEYS`), and the blast's place, `blastAt` (the reveal's too).
+
+Checked:
+
+- `node scripts/measure.mjs --set '{"blast":0.01}' --clock blast --frames 120 --every 30` reads `measure().field.blast`: at Matter Push 1 the field within the front moves out at 0.33 to 0.44 c (the front's own u 0.436 c at Matter Speed 0.4) as it runs from 8 to 31 r_s; at 0, -0.40 to -0.21 c. `scripts/laws/measure.mjs` holds the measure's arithmetic.
+
+Gated:
+
+- `s_blastPush` is 0 with no blast, past Front Reach and at Matter Push 0: a comparison a particle, and no number of the step before it moves (`BLAST_KEYS` stand after the rest of `u_step`).
+
 ## The flight runs either way
 
 The flight's speed is Base Speed times Flight Direction less Scale Flight times the frame's pace through the powers of ten (Frame Size's change since the last step, a second), held within Base Speed's range, all in `advance`.

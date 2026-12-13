@@ -5,7 +5,7 @@
 // and the page built (pnpm build).
 //
 //   node scripts/measure.mjs [<dist>] [--set '<json>'] [--born] [--frames 600] [--every 100] [--settle 120]
-//                            [--from 1] [--to 10000] [--json <file>] [--then '<json>'] [--wait 0]
+//                            [--from 1] [--to 10000] [--json <file>] [--then '<json>'] [--wait 0] [--clock <key>]
 //
 // It serves the build (this checkout's dist/ unless one is named) in headless Chrome at 1920x1080 with
 // ?agent, waits for the page's first frames (and says how long they took, its profile new and every program
@@ -26,6 +26,10 @@
 // --from and --to are the ends of the distances' bins, in Schwarzschild radii; --json writes every measure
 // whole. --then sets these settings in the same breath as the first measure is read, so the next measures
 // read the change from the step it happens in (with --every 1, step by step).
+// --clock runs a setting as a film's track runs a clock, a second of it a second of the scene from where --set left
+// it ("blast": the Blast Clock): the page is paused and stepped a 60 Hz frame at a time (space.step), the clock set
+// before each. A line then says what stands within a blast's matter front (`blast` of measure().field): its radius
+// in r_s, how many particles, and their mean speed out from the blast in c, 0 in a still field.
 // The page's field is born with the page, under its defaults, and --set changes the scene it runs in: a new
 // Base Speed is a push the whole field feels at its next step (docs/scene.md, "A change of the flight pushes
 // everything at once"), which --then reads from the step it happens in. --born makes the field anew under
@@ -93,6 +97,7 @@ const wait = Number(flag('--wait') ?? 0)
 const from = flag('--from')
 const to = flag('--to')
 const written = flag('--json')
+const clock = flag('--clock')
 const born = args.includes('--born')
 if (born) args.splice(args.indexOf('--born'), 1)
 const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
@@ -197,6 +202,7 @@ const line = measure => [
   nearer(measure).padStart(9),
   (measure.field.fastest === null ? 'no hole' : measure.field.fastest < 1e4 ? measure.field.fastest.toFixed(3) : measure.field.fastest.toExponential(2)).padStart(9),
   (measure.field.flight == null ? 'none' : measure.field.flight.toFixed(4)).padStart(9),
+  ...(measure.field.blast == null ? [] : [`blast: front ${measure.field.blast.front.toFixed(1)} r_s, ${measure.field.blast.within} within, out ${measure.field.blast.outward == null ? 'none' : measure.field.blast.outward.toFixed(4)} c;`]),
   measure.field.debris == null
     ? 'none'
     : `${measure.field.debris.mean.toExponential(3)} ${measure.field.debris.deviation.toExponential(3)} ${measure.field.debris.halfWidth.toExponential(3)} ${(measure.field.debris.bound * 100).toFixed(1)}%`
@@ -277,10 +283,17 @@ async function run () {
     // the frames a step took over the last wait
     let pace = 1
     let stood = 0
+    let clockAt = clock === undefined ? 0 : JSON.parse(await evaluate(`JSON.stringify(window.space.get([${JSON.stringify(clock)}]))`))[clock]
     while (measures.at(-1).field.steps - first.field.steps < frames) {
       const before = measures.at(-1).field.steps
       const waited = Math.max(Math.round(Math.min(every, frames - (before - first.field.steps)) * pace), 1)
-      await evaluate(`window.space.frames(${waited})`)
+      if (clock === undefined) await evaluate(`window.space.frames(${waited})`)
+      else {
+        for (let k = 0; k < Math.min(every, frames - (before - first.field.steps)); k++) {
+          clockAt += 1 / 60
+          await evaluate(`(window.space.set({ ${JSON.stringify(clock)}: ${clockAt} }), window.space.step(1), 0)`)
+        }
+      }
       const next = await read()
       if (next.field.steps > before) pace = waited / (next.field.steps - before)
       else if (++stood > 2) throw new Error('the field does not step: the scene is paused, or it has no particles')

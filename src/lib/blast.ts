@@ -5,6 +5,9 @@
 // the blast's reach (Front Reach); the core's light reddens away. Nothing here keeps time of its own: the same
 // clock, the same settings and the same frame's size give the same frame, so a film moves the clock along a
 // track, the Settings panel scrubs it, and a seek needs nothing kept.
+// The matter front takes along the field it overtakes, out from the blast at Matter Push of its own speed (the
+// field's step, blastSweep in step_blast.ts): the matter it sweeps up moves on with it, as the swept shell of a
+// young remnant does.
 import type { SimulationSettings } from './simulation_presets'
 
 // Every front is a share of the blast's reach: Front Reach times the distance from the explosion to the farthest
@@ -21,6 +24,9 @@ export interface BlastFrame {
   lightPower: number
   echoPower: number
   matterFront: number
+  // The matter front's speed, in light's by the far camera's clock while the Blast Clock runs a second a second,
+  // while it is out and short of its reach (0 otherwise)
+  frontSpeed: number
   // Refraction at the matter front, 0..1
   waveStrength: number
   // Brightness of the dust where the matter front strikes it
@@ -47,6 +53,7 @@ export function createBlastFrame (): BlastFrame {
     lightPower: 0,
     echoPower: 0,
     matterFront: 0,
+    frontSpeed: 0,
     waveStrength: 0,
     dustShock: 0,
     reveal: 1,
@@ -61,6 +68,9 @@ export function createBlastFrame (): BlastFrame {
 // A light fainter than this, in multiples of a full-white pixel, is under one step of the picture's 8 bits:
 // it counts as none, so a blast that has faded costs the composite pass nothing
 export const FADED = 0.002
+// The most a swept particle is given, in light's speed: matter is slower than light, and Matter Speed's top is this
+// (simulation_specs.ts); a front faster than light (Light Crossing below Matter Speed) is no matter's
+export const SWEPT_FASTEST = 0.99
 
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
 const lit = (value: number) => value < FADED ? 0 : value
@@ -85,6 +95,8 @@ export function sampleBlast (state: SimulationSettings, crossing: number, frame:
   frame.echoPower = exploded ? lit(state.echoPower * Math.exp(-since / state.echoPowerDecay)) : 0
   frame.matterFront = frame.lightFront * state.matterSpeed
   frame.waveStrength = exploded ? Math.max(1 - frame.matterFront, 0) : 0
+  // Its push is spent at its reach, as the rest of it is: none past it
+  frame.frontSpeed = exploded && frame.matterFront < 1 ? state.matterSpeed / state.lightCrossTime : 0
   // The matter front lights the dust it strikes, less and less as it spreads
   frame.dustShock = state.dustShock * frame.waveStrength
   // The field is born behind the matter front only where the blast is told to bear it

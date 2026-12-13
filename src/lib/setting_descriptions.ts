@@ -535,6 +535,7 @@ export const SIMULATION_SETTING_DESCRIPTIONS: Record<SimulationSliderKey, string
   dustGrainSize: 'How fine that grain is, as a multiple of the clouds\' finest layer of noise. Higher: finer grain.',
   echoTintEase: 'How dust the light front has just struck turns from the front\'s colour to its own as its glow fades. The front\'s share of its colour is the freshness of its glow to this power: 1 cools evenly with the glow, higher values give it its own colour almost at once, lower values keep the front\'s colour while it glows.',
   matterSpeed: 'Speed of the ejected matter, which births the particle field, as a share of the speed of light.',
+  matterPush: 'How fast the matter front carries the field it overtakes out from the blast, as a share of the front\'s own speed: at 100%, nature\'s, what it sweeps up rides along with it, as the ejecta of a young remnant carry the gas they sweep; at 0 the front passes through the field and leaves it as it was. Its speed across the front is kept, and the holes go on pulling it. The push is spent where the front\'s reach ends (Front Reach). The front\'s own speed is Matter Speed by the Blast Clock\'s seconds, so a film that plays the clock slower than its own seconds leaves what is swept ahead of the front.',
   waveRefraction: 'How strongly the matter front bends what lies behind it.',
   waveWidth: 'Width of the refracting band at the matter front.',
   burstPeak: 'Extra flight speed right after the explosion, fading as the matter spreads.',

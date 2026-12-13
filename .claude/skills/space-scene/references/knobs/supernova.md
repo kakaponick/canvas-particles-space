@@ -16,7 +16,7 @@ title the hole takes, every part a track), is a tested start for any of them.
 | The echo on the dust | `echoPower`, `echoPowerDecay`, `echoDecay`, `echoFloor`, `echoHoldThin`, `echoHoldThick`, `echoSwell`, `echoSwellMin`, `echoReach`, `echoTintEase`, `colorDust` |
 | The dust and what the fronts do to it | `dustDepth`, `dustScale`, `dustThreshold`, `dustShock`, `dustShockOffset`, `dustShockSharpness`, `dustShockTint`, `dustBlow`, `dustBlowTime`, `dustDrift`, `dustDriftAngle`, `dustSweep` |
 | The dust's clouds | `dustLayers`, `dustFineness`, `dustRoughness`, `dustWarp`, `dustWarpScale`, `dustEdge`, `dustContrast`, `dustGrain`, `dustGrainSize` |
-| The matter front | `matterSpeed`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
+| The matter front | `matterSpeed`, `matterPush`, `waveRefraction`, `waveWidth`, `burstPeak`, `burstCurve`, `blastBirth`, `revealFeather` |
 | The core left behind | `remnantAt`, `remnantDecay`, `redshiftDuration`, `remnantRadius`, `remnantEmberAt`, `remnantWhiteness`, `remnantDeep`, `remnantDim`, `colorEmber` |
 | The camera's jolt | `cameraKick`, `cameraKickDecay`, `shakeAmount`, `shakeDecay`, `shakeRate`, `shakeSecond`, `shakeSecondRate`, `shakeVertical` |
 | What forms with it, each a share of the thing as set | `blackHoleFormed`, `lensingFormed`, `ringFormed`, `skyLight` |
@@ -27,6 +27,10 @@ title the hole takes, every part a track), is a tested start for any of them.
   before it.
 - `lightCrossTime` alone paces the whole explosion (the matter front runs at `matterSpeed` of the light
   front); `lightReach` sets no speed.
+- `matterPush` 1, the default and nature's: the matter front carries the field it overtakes out with it, so the
+  field inside empties into a shell riding the front and the hole pulls back what it holds; at 0 the front passes
+  through the field. With `blastBirth` on the shell is what shows first. It rides the front at the clock's pace, a
+  slow-motion blast's too.
 - `dustDepth` and the camera, 11 radii from the default hole: dust in the blast's plane lights as a ring
   that slows toward the frame's edge; dust in front lights at once and its ring outruns light; dust behind
   stays dark until light has gone twice its depth, then shows as a ring round the shadow. A sheet far behind

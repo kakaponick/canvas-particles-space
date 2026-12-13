@@ -2169,10 +2169,10 @@ comes to this same object: see "A film as a script" below. Names and ranges are 
                              What plays out in time is a track too, each read off its own number.
                              "blast": the Blast Clock, seconds since a star exploded at the black hole, 0 =
                              none: [[14, 0], [44, 30, "linear"]] plays thirty seconds of it from second 14: the
-                             glare, the light and matter fronts, the lit dust, the burst of speed, the
-                             reddening core, the camera's jolt, each by its own strength (glarePeak,
-                             lightPower, echoPower, waveRefraction, burstPeak, shakeAmount; 0 leaves a part
-                             out). Keys further apart play it in slow motion, and a hold key back to 0 ends
+                             glare, the light and matter fronts, the lit dust, the field the matter front
+                             sweeps along, the burst of speed, the reddening core, the camera's jolt, each by
+                             its own strength (glarePeak, lightPower, echoPower, waveRefraction, matterPush,
+                             burstPeak, shakeAmount; 0 leaves a part out). Keys further apart play it in slow motion, and a hold key back to 0 ends
                              it. "star", 0-1, is the star brightening before it: cut it to 0 with a hold key
                              where the clock starts. "ringing": the Ringdown Clock, seconds since the horizon
                              was struck: the shadow wobbles and the gravitational wave leaves it.

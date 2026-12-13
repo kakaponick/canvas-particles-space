@@ -688,6 +688,7 @@ function SettingsBody () {
           </SettingsGroup>
           <SettingsGroup label="Matter Wave">
             <SettingSlider field="matterSpeed" />
+            <SettingSlider field="matterPush" />
             <SettingSlider field="waveRefraction" />
             <SettingSlider field="waveWidth" />
             <SettingSlider field="burstPeak" />

@@ -121,5 +121,4 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     did.shown = shown;
     // A blast reveals the field by the true distance from it, which happened at the hole's depth where the
     // camera at rest shows it, in CSS pixels at that depth
-    vec3 blast = vec3((vec2(s_revealX, s_revealY) - vanish) * worldPerPixel, pivot);
-    did.fromBlast = length(at - blast) / worldPerPixel;`
+    did.fromBlast = length(at - blastAt(vanish, worldPerPixel, pivot)) / worldPerPixel;`

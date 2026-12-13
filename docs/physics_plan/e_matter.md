@@ -14,27 +14,27 @@ Sources: step 2.14.
 - **Done when.** In `lab.mjs step`, at Far Redshift 1, a particle d away writes a shift of -log2(1 + H d / c)
   doublings within 1%.
 
-### E10. The blast and the flows keep what gravity keeps
+### E10. A flow's fall and turn keep what gravity keeps
 
-Sources: bodies 2.11, 2.12.
+Sources: bodies 2.12. The blast's push landed on 13.12.2026 (its commit, `git log --grep E10`); the flows are what is left.
 
-- **Now.** A blast's matter front flies at Matter Speed, 0.4 c by default (a supernova's ejecta: 0.03 to
-  0.1 c), and gives the field no push: it reveals it (`revealRadius`) and speeds the flight (`speedBoost`), a
-  push along the line of flight for everything (`docs/scene/flight.md`, "A change of the flight pushes
-  everything at once"). The hole's mass appears as it forms. A flow falls with no angular momentum while it
-  turns at an orbit's rate. Gravity Pace, 0 by default and skipping a flow measured in metres, takes both from
-  the field's law (`gravityPace` in `flows.ts`: Pull Falloff, Relativity, Far Clock), exact at the flow's two
-  radii and a power between them, which leaves the law by up to 16% between 12 and 1 radii in the turn at
-  Relativity 1 and Far Clock 0, 9% at Far Clock 1 alone, and in the fall at Far Clock 1 14% in speed and 7%
-  in time, and round a spin it takes Schwarzschild's circle, Kerr's turning 8% slower at one radius going with
-  a spin of 0.998 (B6's commit).
-- **Target.** The blast pushes the field outward within its front, a term of the kick (`force`), by a knob
-  whose 1 is the front's own speed. A flow's path stays a closed form with no state, and its fall and its turn
-  come from one L: a thin disc's drift, v_r = -alpha (H / R)² v_K, alpha a knob; under Gravity Pace the field's
-  law at every radius, a table of the path the flow vertex shader reads in place of its two powers.
-- **Done when.** A film of the blast: `measure()` shows the field's mean speed outward within the front above
-  0; a flow at Gravity Pace 1 turns at the field's circle's rate within 1% at three radii (sqrt(GM / r³) at
-  Relativity and Far Clock both 0 or both 1), at Relativity 1 and Far Clock 0 too.
+- **Now.** A flow falls with no angular momentum while it turns at an orbit's rate. Gravity Pace, 0 by default and
+  skipping a flow measured in metres, takes both from the field's law (`gravityPace` in `flows.ts`: Pull Falloff,
+  Relativity, Far Clock), exact at the flow's two radii and a power between them, and round a spin it takes
+  Schwarzschild's circle, Kerr's turning 8% slower at one radius going with a spin of 0.998 (B6's commit).
+- **Size** (measured 13.12.2026 on `gravityPace` against the field's circle, a flow from 12 radii to 1, the scene's
+  default hole): at Relativity and Far Clock both 0 or both 1 the power is the law, 0.00%. At Relativity 1 and Far
+  Clock 0 the turn is off by up to 16.2% (at 2.3 radii; 12.9% at 1.5, 15.5% at 3, 9.1% at 6), at Relativity 0 and
+  Far Clock 1 by up to 9.3%; along one fall of the default path that leaves a particle up to 0.29 and 0.19 radii
+  from its place round the hole, some 25 and 16 px round the default hole (a shadow of 86 px at 1080p). The fall's speed at Far Clock 1
+  is 14% off and its time 7% (B6's numbers). With the thin disc's drift of the Target a particle turns for many
+  orbits on its way in, so the turn's share grows into its whole place round the hole.
+- **Target.** A flow's path stays a closed form with no state, and its fall and its turn come from one L: a thin
+  disc's drift, v_r = -alpha (H / R)² v_K, alpha a knob; under Gravity Pace the field's law at every radius, a table
+  of the path the flow vertex shader reads in place of its two powers.
+- **Done when.** A flow at Gravity Pace 1 turns at the field's circle's rate within 1% at three radii (sqrt(GM / r³)
+  at Relativity and Far Clock both 0 or both 1), at Relativity 1 and Far Clock 0 too, as a law of
+  `scripts/laws/flows.mjs`, with the shader's table held to `gravityPace` by a mirror.
 
 ### E13. A bound field's newborn stand where their fall puts them
 

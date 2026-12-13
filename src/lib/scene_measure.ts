@@ -38,6 +38,9 @@ const KERR_STEP = 0.99
 // How far out a star's farthest turning point is looked for, in Schwarzschild radii: past the far end of the
 // widest orbit (Orbit Size's top at its spread and eccentricity, 10 900) a thousand times over
 const KERR_FARTHEST = 1e7
+// A blast's front counts what stands within this share of its radius past it too: what it sweeps up rides its surface
+// (blastSweep in step_blast.ts), a float's rounding to either side of it, which is some 1e-7 of the radius
+export const FRONT_SURFACE = 1e-4
 
 export interface WorldMeasure {
   // The radius of the main hole's shadow as it stands (formed, grown by a merger) and its Schwarzschild
@@ -169,6 +172,19 @@ export interface FieldMeasure {
   flight: number | null
   // The energy of a torn star's debris (tidal_debris.ts): null while there is no hole or no debris
   debris: DebrisMeasure | null
+  // Within a blast's matter front (blastSweep in step_blast.ts): null while no front is out
+  blast: BlastMeasure | null
+}
+
+export interface BlastMeasure {
+  // The front's radius, in Schwarzschild radii of the main hole (in CSS pixels at the hole's depth with no hole)
+  front: number
+  // How many particles in space (not on the sheet, not held by a shape) stand within it or on it (FRONT_SURFACE),
+  // and their mean speed out
+  // from the blast's place, by their own clocks, in the speed of light: 0 in a still field, the front's own speed
+  // where Matter Push 1 took all of them along
+  within: number
+  outward: number | null
 }
 
 export interface SceneMeasure {
@@ -403,6 +419,13 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   let unfinite = 0
   let toward = 0
   let flying = 0
+  // The blast's place, where the step has it (blastAt in step_blast.ts), and its front, in scene units
+  const blastX = (step.revealX - step.vanishX) * worldPerPixel
+  const blastY = (step.revealY - step.vanishY) * worldPerPixel
+  const blastZ = step.holeDepth
+  const blasted = step.blastFront > 0
+  let within = 0
+  let outward = 0
   for (let i = 0; i < particles; i++) {
     const o = i * FIELD_FLOATS
     const kind = fieldKind(records[o + FIELD_SHARE_FLOAT], records[o + FIELD_CLAIM_FLOAT])
@@ -422,6 +445,16 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
     if (kind === 'flight') {
       toward -= vz / (lightStep * worldPerPixel)
       flying++
+    }
+    if (blasted && kind !== 'sheet' && kind !== 'shape') {
+      const awayX = x - blastX
+      const awayY = y - blastY
+      const awayZ = z - blastZ
+      const away = Math.hypot(awayX, awayY, awayZ)
+      if (away > 0 && away <= step.blastFront * (1 + FRONT_SURFACE)) {
+        within++
+        outward += (awayX * vx + awayY * vy + awayZ * vz) / (away * lightStep * worldPerPixel)
+      }
     }
     if (!distances) continue
     let distance: number
@@ -451,7 +484,8 @@ function measureField (step: StepSettings, world: WorldMeasure, steps: number, r
   return {
     particles, steps, past: 0, kinds, rushed: particles > 0 ? rushed / particles : 0, unfinite, distances, momentum: distances ? momentum : null, fastest: distances ? fastest : null,
     flight: flying > 0 ? toward / flying : null,
-    debris: distances ? debrisOf(energies) : null
+    debris: distances ? debrisOf(energies) : null,
+    blast: blasted ? { front: step.blastFront / (radius > 0 ? radius : worldPerPixel), within, outward: within > 0 ? outward / within : null } : null
   }
 }
 

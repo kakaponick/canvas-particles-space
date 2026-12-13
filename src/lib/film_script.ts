@@ -922,8 +922,8 @@ is the film above. It is plain JavaScript: functions, loops, Math. The same scri
                              runs it to the film's end, whatever is played after. { star: 0.5 } brightens
                              the star for half a second first and the blast follows it; { pace: 0.2 } runs
                              the clock at a fifth, slow motion. Its parts are the settings' (glarePeak,
-                             lightPower, echoPower, waveRefraction, burstPeak, shakeAmount; 0 leaves one
-                             out). Give it the seconds its light lasts: about 25 at the defaults
+                             lightPower, echoPower, waveRefraction, matterPush, burstPeak, shakeAmount; 0
+                             leaves one out). Give it the seconds its light lasts: about 25 at the defaults
   ringdown(10)               the horizon struck: the Ringdown Clock runs 10 s, the shadow wobbles and the
                              gravitational wave leaves it; ringdown() runs it to the film's end; { pace } as
                              blast

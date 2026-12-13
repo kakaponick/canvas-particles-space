@@ -7,6 +7,7 @@
 // after it two that step_space_carry.ts holds, joined where they stand, the end of a frame in the step of the
 // newborn's past one that step_space_past.ts holds, and the pair's metric before the loop and where it holds
 // one that step_space_pair.ts holds
+import { SPACE_BLAST_GLSL } from './step_blast'
 import { SPACE_CLOCK_GLSL } from './step_space_clock'
 import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
@@ -324,7 +325,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
     }
 ${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}    // What it kept beside space's own is its own speed again where the frame ends
     if (beside) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
-${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
+${SPACE_BLAST_GLSL}${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)
     if (at.z <= 0.0 || (at.z > s_farZ && kept.z > 0.0)) outside = true;
     // and out of its side, or through a shrinking space's horizon (leftSpace); expand says what else left under Expansion

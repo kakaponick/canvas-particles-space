@@ -286,6 +286,12 @@ export interface StepSettings {
   revealX: number
   revealY: number
   revealFeather: number
+  // A blast's matter front sweeping the field (blastSweep in step_blast.ts): the speed out from the blast that what
+  // it overtakes is given, in light's by the far camera's clock (0: none sweeps), the front's own speed in light's,
+  // and its radius at the frame's end in scene units, round the blast's place (revealX, revealY)
+  blastPush: number
+  blastSpeed: number
+  blastFront: number
   opacityScale: number
   // The two black holes in scene units, and the camera turned around the point at holeDepth on the line of
   // flight, in radians, now and in the frame before (where a stroke starts), then where it stands and looks
@@ -1279,6 +1285,9 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     revealX: 0,
     revealY: 0,
     revealFeather: 80,
+    blastPush: 0,
+    blastSpeed: 0,
+    blastFront: 0,
     opacityScale: 1,
     holeWorldX: 0,
     holeWorldY: 0,

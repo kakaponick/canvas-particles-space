@@ -46,6 +46,8 @@
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops
 //   step_gas.ts      gasMeet and gasPush (Collisions, Pressure), the passes that make the gas's map, u_gas
 //   step_jet.ts      jetHolds, jetTexel and jetEnergy, the jets' field round the main hole (its table, jet_table.ts), u_jet
+//   step_blast.ts    blastAt, where the blast stands, and blastSweep: a blast's matter front takes along what it
+//                    overtakes (E10), a block of stepSpace's text joined into step_space.ts's text where its loop ends
 //   step_birth.ts    rebirth, orbitBirth, sheetBorn and burstBirth: a particle made anew, and the palette it is
 //                    coloured from; orbitWaits, the step of a past a birth in orbit waits for (u_orbitFrom,
 //                    u_orbitSpan); redrawStands, redrawStand, redrawWaits and redrawFirst, the passes of a past
@@ -83,6 +85,7 @@
 // A random number is drawn from the particle's own number and the step's, so the same seed and the same
 // steps give the same field on the same machine.
 import { BIRTH_GLSL } from './step_birth'
+import { BLAST_GLSL } from './step_blast'
 import { CHANCE_GLSL, DRAWN_GLSL } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
 import { GAS_STEP_GLSL } from './step_gas'
@@ -174,6 +177,7 @@ ${CLAIM_GLSL}
 ${SHAPE_GLSL}
 ${SHEET_STEP_GLSL}
 ${JET_GLSL}
+${BLAST_GLSL}
 ${BIRTH_GLSL}
 ${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
   void main () {

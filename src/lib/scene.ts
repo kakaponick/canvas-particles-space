@@ -20,7 +20,7 @@ import { climbSeen, heatScale, restWell } from './shift_light'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
-import { createBlastFrame, FADED, sampleBlast } from './blast'
+import { createBlastFrame, FADED, SWEPT_FASTEST, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
 import { CAMERA_WAVE_FLOATS, cameraWave } from './camera_wave'
 import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringQuadrupole, ringShape, shapeForm, strikeRing } from './ring_modes'
@@ -417,6 +417,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     flashPlaceY: NaN,
     // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
     shakeLead: 0,
+    // The Blast Clock the field's last step was handed (NaN before one), which times its matter front's sweep
+    blastClock: NaN,
     undertoneLead: 0,
     // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
     neutronTurned: 0,
@@ -1908,6 +1910,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.revealX = hole.x
     settings.revealY = hole.y
     settings.revealFeather = state.revealFeather
+    // and its matter front takes along the field it overtakes (blastSweep in step_blast.ts), a sphere round the same
+    // place, in scene units at the hole's depth, at Matter Push of the speed it moves at through this step: its own
+    // by the Blast Clock's seconds, times the seconds of that clock the step's own second took (a film's slow motion
+    // slows it; a step with none before takes a second a second, and a clock run back sweeps nothing)
+    {
+      const before = own.blastClock
+      const pace = frameScale > 0 && Number.isFinite(before) ? Math.max((state.blast - before) * REFERENCE_FPS / frameScale, 0) : 1
+      settings.blastSpeed = blast.frontSpeed * pace
+      settings.blastPush = Math.min(Math.max(state.matterPush, 0) * settings.blastSpeed, SWEPT_FASTEST)
+      settings.blastFront = explosionReach * blast.matterFront * pivot / settings.focal
+      if (frameScale > 0) own.blastClock = state.blast
+    }
     settings.opacityScale = 1
 
     const composite = frame.composite
