@@ -12,7 +12,7 @@ import { SPACE_WHIRL_GLSL } from './step_space_whirl'
 import { SPACE_LIGHT_GLSL, SPACE_RING_GLSL } from './step_space_light'
 import { SPACE_PAST_GLSL } from './step_space_past'
 import { SPACE_CARRY_GLSL, SPACE_CARRIED_GLSL } from './step_space_carry'
-import { SPACE_PAIR_GLSL, SPACE_OWN_MET_GLSL, SPACE_OWN_FLOOR_GLSL, SPACE_OWN_PULL_GLSL, SPACE_OWN_END_GLSL } from './step_space_pair'
+import { SPACE_PAIR_GLSL, SPACE_OWN_FLOOR_GLSL, SPACE_OWN_HAND_GLSL, SPACE_OWN_END_GLSL, SPACE_OWN_LOOP_GLSL } from './step_space_pair'
 
 // The loop's text: the frame's, or with `past` the step of the newborn's past's, whose frame ends by
 // step_space_past.ts and goes on to the next step
@@ -132,7 +132,6 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
     float left = s_frameScale;
     // Where the last move started, Expansion's carry in the first round, and the half kick that closes it
     vec3 moveFrom = was;
-    if (ownHole >= 0) moveFrom = at;
     float closeSpan = -1.0;
     // Per spinning hole while a piece is open: whether the hole opened it, the body's constants it opened with,
     // and the piece's turn about the hole's axis; and the piece's length in s
@@ -149,25 +148,23 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
     vec3 rode = vec3(0.0), turnedBy = vec3(0.0), carry = vec3(0.0), turnHere = vec3(0.0), hx = vec3(0.0), hy = vec3(0.0), hz = vec3(0.0);
     float lapse = 1.0;
     int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
-    for (int i = 0; i <= pieces; i++) {
+    for (int i = ownHole >= 0 ? pieces + 1 : 0; i <= pieces; i++) {
       // A horizon takes what the last move carried within it, as it ran past the hole that moved meanwhile: the
       // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere
       vec3 stood[2] = centres;
       if (hasSecond) { pair = pairAt(turn, left); centres = vec3[2](pair.first, pair.second); }
       // (a whirled piece rode space's rigid motion round the hole, which keeps its distance: its move is tested
-      // from where that turn alone would have put its start; a move in a moving hole's frame is tested there)
+      // from where that turn alone would have put its start)
       bool rodeIt = rode != vec3(0.0);
       vec3 fromMain = rodeIt ? centres[0] + turnAbout(moveFrom - stood[0], normalize(rode), length(rode)) : moveFrom + centres[0] - stood[0];
       vec3 fromSecond = rodeIt ? centres[1] + turnAbout(moveFrom - stood[1], normalize(rode), length(rode)) : moveFrom + centres[1] - stood[1];
       rode = vec3(0.0);
       float metMain = hasHole ? horizonMet(fromMain, at, centres[0], captures[0]) : -1.0;
       float metSecond = hasSecond ? horizonMet(fromSecond, at, centres[1], captures[1]) : -1.0;
-${SPACE_OWN_MET_GLSL}      if (metMain >= 0.0 || metSecond >= 0.0) {
+      if (metMain >= 0.0 || metSecond >= 0.0) {
         bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
         taken = byFirst ? 1 : 2;
-        at = ownHole >= 0 ? pairLab(mix(moveFrom, at, byFirst ? metMain : metSecond), pair, ownHole, light) :
-          mix(rodeIt ? (byFirst ? fromMain : fromSecond) : moveFrom, at, byFirst ? metMain : metSecond);
-        ownHole = -1;
+        at = mix(rodeIt ? (byFirst ? fromMain : fromSecond) : moveFrom, at, byFirst ? metMain : metSecond);
         break;
       }
 
@@ -193,7 +190,7 @@ ${SPACE_OWN_MET_GLSL}      if (metMain >= 0.0 || metSecond >= 0.0) {
         vec3 own = kept - holeSpeed;
         vec3 moving;
         bool nearerSecond = hasSecond && dot(at - centres[1], at - centres[1]) < dot(from, from);
-        if (ownHole < 0 && !nearerSecond && jetHolds(from, jetAxis, gravitational, light, tied, own, moving)) {
+        if (!nearerSecond && jetHolds(from, jetAxis, gravitational, light, tied, own, moving)) {
           tied = true;
           nearMain = true;
           kept = own + holeSpeed;
@@ -234,13 +231,13 @@ ${SPACE_OWN_MET_GLSL}      if (metMain >= 0.0 || metSecond >= 0.0) {
       float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18; vec3 toward = vec3(0.0);
       bool by[2] = bool[2](false, false);
       // On the pair's metric within both reaches, where no hole spins outside both floors; inside a moving hole's in its
-      // own frame (step_space_pair.ts)
+      // own frame, in the floor's loop (step_space_pair.ts)
 ${SPACE_OWN_FLOOR_GLSL}
       for (int k = 0; k < holes; k++) {
         if (k == 0 ? !hasHole : !hasSecond) continue;
-        bool ownIt = k == ownNow;
+        bool ownIt = k == ownHole;
         vec3 from = at - centres[k];
-        if (ownNow >= 0) from = ownIt ? at : labAt - centres[k];
+        if (ownIt) from = ownPlace(from, ownBoostOf(pair, k, light));
         float distSq = dot(from, from);
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
@@ -268,29 +265,23 @@ ${SPACE_OWN_FLOOR_GLSL}
       // kept is made w as it comes into both holes' reach (at its first round by its momentum where the pair stood, made or last stepped there), and u again as it leaves
       bool whirled = paired && pairWhirls(pair);
       if (whirled || beside || entering) {
-        vec3 whirlAt = at;
-        if (entering) whirlAt = labAt;
-        vec3 pull = pairWhirl(whirlAt, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom), shut, flow,
+        vec3 pull = pairWhirl(at, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom), shut, flow,
           force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0, carry, lapse, turnHere, hx, hy, hz);
         if (!whirled) {
           float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
           kept -= carry * time;
-          if (entering) kept = ownSpeedOf(kept, time, ownBoost, light);
+          if (entering) kept = ownSpeedOf(kept, time, ownBoostOf(pair, ownHole, light), light);
         }
         beside = whirled && inertial;
         force += pull;
       } else if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, pair, pairSizes, light, holes);
-${SPACE_OWN_PULL_GLSL}      if (!whirled) turnedBy = vec3(0.0);
+${SPACE_OWN_HAND_GLSL}      if (!whirled) turnedBy = vec3(0.0);
       bool byMain = by[0];
       bool bySecond = by[1];
       if (outside || (left <= 0.0 && !inertial)) break;
 
       // Gas pushes from where it is dense to where it is thin (Pressure)
-      if (byMain && gas.grade != vec2(0.0)) {
-        vec3 gasFrom = at - centres[0];
-        if (ownHole >= 0) gasFrom = labAt - centres[0];
-        force += gasPush(gas, gasFrom, radius);
-      }
+      if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, at - centres[0], radius);
       nearMain = nearMain || byMain;
       nearSecond = nearSecond || bySecond;
 
@@ -299,9 +290,7 @@ ${SPACE_OWN_PULL_GLSL}      if (!whirled) turnedBy = vec3(0.0);
       kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force * sPace + closeForce + swirlAim) * shut.z :
         streamKick(kept, flow, force * sPace + closeForce + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
 ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream's turn of the piece this round opens, per its time s (step_stream.ts)
-      vec3 streamAt = at;
-      if (ownHole >= 0) streamAt = labAt;
-      turnOpen = inertial && swirlRate > 0.0 ? streamTurn(streamAt, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
+      turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the
       // speed its turn carries the body round at where the piece starts, which bounds the piece
@@ -324,8 +313,6 @@ ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream
 ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
       // by the flight and the push alone (Inertia 0)
       vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
-      // (in a moving hole's frame its place there, carried with the hole: no lone hole of a growing space stands
-      // in a pair, so comovingMove hands its move back as it is)
       moveFrom = at;
       at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);
       if (inertial) kept = moving;
@@ -335,7 +322,7 @@ ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then
       lived += span;
       left -= piece;
     }
-${SPACE_OWN_END_GLSL}    // What it kept beside space's own is its own speed again where the frame ends
+${SPACE_OWN_LOOP_GLSL}${SPACE_OWN_END_GLSL}    // What it kept beside space's own is its own speed again where the frame ends
     if (beside) kept -= carry * pairOwnTime(kept, hx, hy, hz, lapse, light);
 ${SPACE_CARRIED_GLSL}    // What its speed carried out of the field is made anew too, unless a horizon took it on the way: past the
     // camera, or past the far end going away (a flight away from the camera, matter a hole flung back)

@@ -160,6 +160,8 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   saying `taken away` (turn.mjs's header).
 - **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
   `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
-  `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself.
+  `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself,
+  so a survey of every core at normal priority starves a landing's laws: one `lab.mjs sheet` ran them 7 to 10
+  times their seconds, past their limit (13.12.2026); such a survey runs through `low.mjs` too.
   PowerShell's `>` and `2>` hand a running check's output to the file in blocks, its stderr at its end: a run
   to be followed is redirected in Git Bash, or by `Start-Process -RedirectStandardOutput`.

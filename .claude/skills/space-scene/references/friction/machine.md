@@ -16,6 +16,20 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/land.mjs`, `scripts/turn.mjs`, `scripts/chrome.mjs` (the habit: docs/checks.md, "Landings
   take turns across the machine too").
 
+### A landing's laws killed at their limit beside another agent's survey of every core (2026-12-13)
+- Wanted / got: a landing's `pnpm test` ran 7 to 10 times its usual seconds, the mirrors `echoMovingGrain`
+  and `echoMovingLeg` the slowest, while another agent's `lab.mjs sheet` survey ran in worker threads on every
+  core but two, and was stopped at its limit (`hung past ... s`); the landing went back to the queue.
+- Cause: the laws run in the machine's threads but two (`LAW_JOBS` of `land.mjs`) below normal priority
+  (`lowerPriority` of `laws.mjs`), and the survey in as many (`share` of `scripts/lab/sheet.mjs`) at normal
+  priority, which Windows serves first; the turn of `turn.mjs` holds the card, not the processor.
+- Missing: a survey of the processor's threads (`lab.mjs sheet`, any script of worker threads) that lowers its
+  own priority as the laws do.
+- Where: `scripts/lab/sheet.mjs` (`share`), `scripts/laws.mjs` (`lowerPriority`); the habit, docs/checks.md
+  ("A check at below-normal priority"): a survey of many minutes on every core runs through
+  `node scripts/low.mjs node scripts/lab.mjs sheet ...`, below normal as the laws are, so a landing's laws
+  share the cores with it.
+
 ### A landing refused on a doc's line after its wait in the queue (2026-12-13)
 - Wanted / got: the echo gate's fix landed; after its turn in the queue `pnpm lint` refused it, a line of
   docs/scene/lens.md at 1 254 characters (`doc_sizes.mjs`, 1 000 at most), and the second landing waited its

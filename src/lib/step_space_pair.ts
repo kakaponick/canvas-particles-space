@@ -22,11 +22,21 @@
 // speed of its own (Inertia below 1) moves inside a moving floor by the hole's own law in the coordinates, as
 // round a pair off nature's knobs. A spinning hole of a pair takes a body at its floor still (E66).
 
+import { SPACE_OWN_CLOCK_GLSL } from './step_space_clock'
+
 // The block before the loop: the capture radii, whether the pair's metric holds (exactPair), each hole's size and
 // floor (pairSizes) and the sphere each takes a body at (captures); and the moving hole in whose own frame it moves
 // (ownHole, -1 for none). While it moves there its place "at" is its place in that frame, from the hole, and where
-// its last move started (moveFrom) too: so it carries nothing more through the loop, and a round lays its place in
-// the coordinates where it asks for it (pairLab)
+// its last move started (moveFrom) too, and its rounds are the floor's loop's (SPACE_OWN_LOOP_GLSL), after the loop
+// of every other body, which holds of the frame only the round a body comes in by (E68): a body that starts the
+// frame there skips that loop, and one that comes into a floor leaves it at the round it crosses
+// (SPACE_OWN_HAND_GLSL). Where a body no longer stands inside its floor as the frame starts (a setting changed since
+// the frame before) it moves in the coordinates from there; inside the floor's loop it stays in the frame till the
+// frame ends, as no geodesic of the hole's leaves a floor inside its sphere of light, 1.5 of its horizon.
+// What a loop's text reads after the loop stands live through all of it, so the floor's loop reads nothing the loop
+// before leaves dead: the defaults' step at E67, which spread the frame's text through that loop, took 1.124 of
+// the step before it, and fxc's most live inside the loop 390 components against 384; the floor's loop so
+// written, 387 and 1.037 (docs/step_cost.md, E67's floor)
 export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPixel;
     float secondCapture = s_companionCapture * worldPerPixel;
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
@@ -40,48 +50,129 @@ export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPi
     // (in a moving hole's own frame where it kept its speed there: E67)
     int ownHole = hasSecond && inertial && drift.w < 0.0 ? (dot(at - centres[1], at - centres[1]) < dot(at - centres[0], at - centres[0]) ? 1 : 0) : -1;
     if (ownHole >= 0) at = ownPlace(at - centres[ownHole], ownBoostOf(pair, ownHole, light));
-`
-
-// The horizon a move in a moving hole's frame met, read in that frame; the other's, which no move inside a floor
-// comes near, is not read
-export const SPACE_OWN_MET_GLSL = `      if (ownHole >= 0) {
-        float met = horizonMet(moveFrom, at, vec3(0.0), captures[ownHole]);
-        metMain = ownHole == 0 ? met : -1.0;
-        metSecond = ownHole == 1 ? met : -1.0;
-      }
-`
-
-// The hole's frame the round's place stands in (ownNow, -1 for none), and whether it moves on the pair's metric
-// (paired): leaving the frame, its place and speed are the coordinates' again, u by the hole's own dt' / dtau;
-// coming in (entering), its place is the frame's at once, so the whole round reads one place, and its speed is
-// handed over where the pair's field gives its T. The round reads the pair once (pair, at its start): the place in
-// the coordinates (labAt) and the hole's boost (ownBoost) are laid here for the rest of the round. (A call that the
-// defaults do not ask stands in an if, never as an arm of a ?:, which Direct3D works out both arms of)
-export const SPACE_OWN_FLOOR_GLSL = `      bool paired = false;
+    if (ownHole >= 0) {
+      vec3 labAt = pairLab(at, pair, ownHole, light);
+      bool paired = false;
       int ownNow = -1;
-      vec3 labAt = at;
-      if (ownHole >= 0) labAt = pairLab(at, pair, ownHole, light);
       if (exactPair) ownNow = pairOwnFloor(labAt, pair, pairSizes, vec2(reach * reach, secondReach * secondReach), light, inertial, paired);
-      if (ownHole >= 0 && ownNow != ownHole) {
+      if (ownNow != ownHole) {
         kept = labSpeedOf(kept, 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0), ownBoostOf(pair, ownHole, light), light);
         at = labAt;
         ownHole = -1;
       }
-      bool entering = ownNow >= 0 && ownHole < 0;
-      vec4 ownBoost = vec4(0.0, 0.0, 0.0, 1.0);
-      if (ownNow >= 0) ownBoost = ownBoostOf(pair, ownNow, light);
-      if (entering) at = ownPlace(at - centres[ownNow], ownBoost);
+    }
 `
 
-// The hole's own pull in its frame, by its own clock, at the speed kept there, once that speed is its own; the
-// other's stands beside it in "force", less the hole's own fall
-export const SPACE_OWN_PULL_GLSL = `      ownHole = ownNow;
-      if (ownHole >= 0) {
-        float away = max(length(at), 1.0);
-        vec3 momentum = cross(at, kept);
-        force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away) +
-          (ownHole == 0 ? pair.firstFall : pair.secondFall);
+// Whether the round's place is inside a moving hole's floor (ownHole, -1 for none), and whether it moves on the
+// pair's metric (paired). Coming in (entering), the round's place stays the coordinates' until the floor's loop takes
+// it up: the hole's own place in its frame is laid where the holes' loop reads it, and its speed is handed over
+// where the pair's field gives its T (the whirl's block of the loop), the hole's boost read again there, so the
+// round carries nothing of the frame through the pair's field. (A call that the defaults do not ask stands in an
+// if, never as an arm of a ?:, which Direct3D works out both arms of)
+export const SPACE_OWN_FLOOR_GLSL = `      bool paired = false;
+      if (exactPair) ownHole = pairOwnFloor(at, pair, pairSizes, vec2(reach * reach, secondReach * secondReach), light, inertial, paired);
+      bool entering = ownHole >= 0;
+`
+
+// Come into a floor, it leaves the loop with the round's push (the other hole's pull at the speed it came with),
+// its place the coordinates', and the floor's loop goes on from this round. The round and the push ride in what the
+// loop's text reads after it already, so they hold no more of the card through the loop: the round in "taken",
+// below 0 (-1 - the round), and the push in "carry", the pair's b, which a body that keeps its speed in a hole's
+// frame no longer asks
+export const SPACE_OWN_HAND_GLSL = `      if (entering) {
+        taken = -1 - i;
+        carry = force;
+        break;
       }
+`
+
+// The floor's loop: the rounds of a body inside a moving hole's floor, in that hole's own frame (E67), after the loop
+// of every other body (SPACE_PAIR_GLSL says why). In the step of the newborn's past it ends the frame as the frame's
+// step does, and main takes the next step (step_space_past.ts goes on in the loop only from the coordinates: carried
+// on from a floor, the place in the frame was tested and stroked as the coordinates', and kept so where the pair
+// stands again as the step starts, which main lays in the frame anew, E68). A round is
+// the loop's own as it runs there: the horizon it meets, read in the frame (the other's, which no move inside a floor
+// comes near, is not read); each hole's pull and Orbital Force's medium where it stands, the other's at its place in
+// the coordinates; the hole's own pull, by its own clock at the speed kept there, the other's beside it less the
+// hole's own fall, which the frame shares; the gas, the kicks, the stream's turn and the clock (SPACE_OWN_CLOCK_GLSL).
+// No hole spins there and the pair's metric is not read. A round handed on from the loop before takes up its push
+// and its place in the coordinates
+export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
+      bool handed = taken < 0;
+      int from = handed ? -1 - taken : 0;
+      taken = 0;
+      moveFrom = at;
+      opened = bool[2](false, false);
+      for (int i = from; i <= pieces; i++) {
+        if (!handed) {
+          pair = pairAt(turn, left);
+          centres = vec3[2](pair.first, pair.second);
+          float met = horizonMet(moveFrom, at, vec3(0.0), captures[ownHole]);
+          if (met >= 0.0) {
+            taken = ownHole + 1;
+            at = pairLab(mix(moveFrom, at, met), pair, ownHole, light);
+            ownHole = -1;
+            break;
+          }
+          if (magnetic) tied = false;
+        }
+        vec4 ownBoost = ownBoostOf(pair, ownHole, light);
+        vec3 labAt = at;
+        if (handed) at = ownPlace(at - centres[ownHole], ownBoost);
+        else labAt = pairLab(at, pair, ownHole, light);
+        vec3 force = vec3(0.0);
+        float swirlRate = 0.0;
+        vec3 swirlAim = vec3(0.0);
+        float circlings[2] = float[2](0.0, 0.0);
+        float sPace = 1.0;
+        float nearest = 1.0e18, room = 1.0e18, wide = 1.0e18; vec3 toward = vec3(0.0);
+        bool by[2] = bool[2](false, false);
+        for (int k = 0; k < holes; k++) {
+          bool ownIt = k == ownHole;
+          vec3 from = ownIt ? at : labAt - centres[k];
+          float distSq = dot(from, from);
+          if (distSq >= reaches[k] * reaches[k]) continue;
+          float away = sqrt(max(distSq, 1.0));
+          by[k] = true;
+          float space = fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+          wide = min(wide, sqrt(space * away)); if (spins[k] <= 0.0) space = away;
+          nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
+          if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
+          if (ownIt) continue;
+          vec3 momentum = cross(from, kept);
+          float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
+          force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
+        }
+        if (handed) force = carry;
+        handed = false;
+        vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
+        {
+          float away = max(length(at), 1.0);
+          vec3 momentum = cross(at, kept);
+          force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away) +
+            (ownHole == 0 ? pair.firstFall : pair.secondFall);
+        }
+        bool byMain = by[0];
+        bool bySecond = by[1];
+        if (outside) break;
+        if (byMain && gas.grade != vec2(0.0)) force += gasPush(gas, labAt - centres[0], radius);
+        nearMain = nearMain || byMain;
+        nearSecond = nearSecond || bySecond;
+        kept = closeSpan < 0.0 ? kept * shut.x + flow * shut.y + (force + swirlAim) * shut.z :
+          streamKick(kept, flow, force + swirlAim, closeSpan, orbiting, swirlRate, turnOpen);
+        if (left <= 0.0) break;
+        turnOpen = inertial && swirlRate > 0.0 ? streamTurn(labAt, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) : vec3(0.0);
+        vec3 openForce = vec3(0.0);
+        float turnSpeed = 0.0;
+${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
+        moveFrom = at;
+        at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);
+        kept = moving;
+        closeSpan = 0.5 * spanS;
+        lived += span;
+        left -= piece;
+      }
+    }
 `
 
 // Where the frame ends: the place in a moving hole's frame is the place in the coordinates again (ownAt keeps the

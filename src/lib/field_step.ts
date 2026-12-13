@@ -38,8 +38,9 @@
 //   step_space_carry.ts  Expansion before stepSpace's loop and after it, two blocks of its text joined into
 //                    step_space.ts's text where they stand
 //   step_space_pair.ts  the pair's metric in stepSpace and a moving hole's own frame inside its floor (E67): the
-//                    block before its loop and three of a round, joined into step_space.ts's text where they stand,
-//                    and pairOwnFloor and the frame's boosts, joined into step_pair.ts's text
+//                    block before its loop, two of a round and the floor's own loop after it (E68), joined into
+//                    step_space.ts's text where they stand, and pairOwnFloor and the frame's boosts, joined into
+//                    step_pair.ts's text
 //   step_sheet.ts    stepSheet, the loop of what lives on the sheet (Particles on Sheet), its well (sheetWell),
 //                    its fall (sheetFall), u_ride and u_equator; flightPush, the push a change of the flight gives
 //                    what keeps its speed on the sheet and in space, which main works out once for both loops

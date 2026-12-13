@@ -194,36 +194,3 @@ Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 
   first particle of the 0.998 pair circles inside the floor; the stars the same through a close pass, and a star
   falling into a hole of the moving default pair the far camera's time of E67's law (`scripts/laws/birth.mjs`);
   the step's time round a spinning pair against master's in the commit.
-
-### E68. The pair's floor path costs nothing at the defaults
-
-Sources: E67 (13.12.2026, its cost owed here under the decision of the agent that sent it, by the operator's
-standing word of 09.12.2026): the blocks of `step_space_pair.ts` (`SPACE_PAIR_GLSL`, `SPACE_OWN_MET_GLSL`,
-`SPACE_OWN_FLOOR_GLSL`, `SPACE_OWN_PULL_GLSL`, `SPACE_OWN_END_GLSL`), the frame's clock after the loop over the
-holes in `step_space_clock.ts`, the frame's place and speed in `step_space.ts` and `step_space_light.ts`;
-`docs/step_cost.md`, E67's row.
-
-- **Now.** E67 moves a body inside a moving hole's floor in that hole's own frame, its blocks spread through the
-  loop's round behind `ownHole >= 0` and `ownNow >= 0`, none of which the defaults (no second hole) run; their
-  bytes are master's (`step_pair.mjs same`). Yet the defaults' step takes 134.7 us against master's 119.8, 1.124
-  of it (`bench.mjs passes`, 2 runs each in turn, each build's runs within 0.3%); the default pair 192.7 against
-  184.3, 1.046. `lab.mjs hlsl`: 167 temporaries (164), 12 583 slots (12 142), 39 divisions more, every branch kept.
-- **Size.** 14.9 us a frame at the defaults at 24 000 particles, 8.4 with the default pair.
-- **What was tried** (13.12.2026, E67, one bench a hypothesis, the defaults' step against master's): the pair (24
-  numbers) kept through the whirl, the clock and the frame's end, 1.131; read again where each block asks
-  (`pairAt`, six copies more), 1.107, the default pair 1.048; a ?: whose arm the defaults never take made an if,
-  1.123; the frame's clock with no loop of its own, 1.117; the build with the frame's clock cut out, 1.102; one
-  read of the pair a round (`labAt`, `ownBoost` laid in the floor's block), 1.124. Cut out a group at a time (one
-  run each, master 121.4, E67 136.0): the round's small blocks (the horizon in the frame, the move's start, the
-  jet's gate) 130.8; the own pull, the gas and the stream's place 131.2; the frame's start and end and alpha's
-  sign 129.3. No group alone gives the cost back: it reads as the text's size and the card's registers across
-  the whole round, not one block `[inferred]`.
-- **Law.** A path whose effect is off costs nothing (CLAUDE.md, "A cost is chased only above the card's
-  scatter", 12.12.2026).
-- **Target.** The floor's path held out of the round the defaults run: a body inside a moving floor steps the
-  rest of its frame in a loop of its own after master's loop (the hole's own law in its frame, the other's pull
-  beside it, its clock, its light's place and speed), which master's loop leaves as it crosses the floor, so
-  master's round holds none of E67's text; or what of it stays, behind one branch. Read with `lab.mjs hlsl` first.
-- **Done when.** The defaults' step within master's scatter (`bench.mjs passes`, runs in turn), their bytes
-  master's (`step_pair.mjs same`), E67's law in `scripts/laws/birth.mjs` holding; E67's row of
-  `docs/step_cost.md` replaced by the new numbers.
