@@ -131,7 +131,10 @@ Size 0.7 turning 7.89 and 7.89 (3.42, 3.42), 2.31 of it; with spins 0.9 and 0.7 
 frame's draws 7.70 and 7.72 ms (5.56, 5.46), 11.26 and 11.20 (8.48, 8.73); the composite master's. The bound sets it: master's
 own search with 32 -> 96 shots read 2.27 and 2.10 of itself, and 943 texels of 720 896 over the survey's 22 tables run to it
 dark, a few dozen a table by a hole; 32 shots read 1.38 and 1.17 of master's and leave 313 texels of the survey's 44 881 dark or
-late, 48 leave 19. A test that stops a texel no light reaches waits for a bound on light's arrival in the pair's metric (F38).
+late, 48 leave 19. Not the dark texels alone: over every texel of the bench's two tables (F38, 13.12.2026, the march's stages a
+texel) the slowest lit texel takes 20 288 round Size 0.7 and the slowest dark one 21 356, with spins 13 004 and 18 648, so a
+test that stopped every dark texel at once would leave the slowest march at 0.95 and 0.70 of now; the rest is lit texels a hole
+leaves as their light gets there, found at 48 to 96 shots (F38). No place a hole leaves goes unlit in nature (F42).
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set '{"blast":3}' --set '{"companionSize":0.7}' --set '{"blast":3,"companionSize":0.7}' --set '{"blast":3,"blackHoleSpin":0.9}'
 ```

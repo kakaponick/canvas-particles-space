@@ -71,9 +71,10 @@ export const ECHO_LIGHT_LIMIT = 2 ** 14
 // first light (F31, 12.12.2026): round a moving hole the far side's may come first, by up to 1.1 r_s / c round the
 // closing pair. 96: over every fourth texel each way of 22 tables round ten pairs a texel takes 3.6 to 10.8 shots on
 // the mean, and 14 of 44 881 stand dark or late; 48 leaves 19 more so, 32 leaves 313. The bound is the search's cost:
-// 943 texels of those tables' 720 896 run to it dark, a few dozen a table by a hole, and the card's warps wait on them
-// (the table 2.0 to 2.3 times its time at 32); a test that stops a texel no light reaches waits for a bound on light's
-// arrival the pair's metric proves (F38 of docs/physics_plan.md, which also owes the 56 of them the sky lights)
+// the table's time follows its slowest texels, those a hole leaves as their light gets there, lit at 48 to 96 shots,
+// and 943 of those tables' 720 896 that run to it dark, a few dozen a table by a hole (the table 2.0 to 2.3 times its
+// time at 32: F38 of docs/physics_plan.md). In nature light reaches every place a hole has left, there by going
+// round the hole past the half turn movingMarch leaves (F42)
 export const ECHO_SHEET_ANGLES = 256
 const ECHO_MOVING_SHOTS = 96
 // The search's own numbers (movingLeg), which hold its shots down and shape no picture: a launch's step at most,

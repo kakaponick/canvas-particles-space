@@ -82,7 +82,8 @@ Packages that edit one file take turns; the rest run side by side.
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F40 | Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `orbiters.ts`, `shift_light.ts`, `line_shaders.ts`, `behind_glsl.ts`, `step_stroke.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
-| F38 | A texel of the sheet table that no light reaches stops, and one the search misses is lit | | `blast_echo_moving.ts` |
+| F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | | `blast_echo_moving.ts` |
+| F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | where the field's places are seen as their light left (no package yet) | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |

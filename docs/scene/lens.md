@@ -95,10 +95,12 @@ A blast's dust is a sheet square to the line of sight, Dust Depth radii from the
   blast 75 r_s off and 25 r_s / c old, face on with the sheet through it and edge on 13 r_s behind it; and the bench's
   two), against the sky's first image: of the ten tables round the mirror rows' pairs 640 of 20 383 texels stood dark
   or lit by a later light before F31, up to 2.8 r_s / c late, 12 since; 14 of 44 881 over all 22 (8 dark, 6 later, all
-  face on, by a hole), and a texel takes 3.6 to 10.8 shots on the mean. The bound is the search's: 943 texels of those
-  tables' 720 896 run to it dark, a few dozen a table by a hole, and the card's warps wait on them (the sheet table
-  2.0 to 2.3 times its time at 32 shots); at 48 shots 19 texels of the survey lose their light, at 32, 313. Of the 943
-  the sky lights 56, all face on, 4.3 to 7.5 r_s / c late: light the search misses (F38).
+  face on, by a hole), and a texel takes 3.6 to 10.8 shots on the mean. The bound is the search's: the table's time
+  follows its slowest texels, those a hole leaves as their light gets there, lit at 48 to 96 shots, and 943 of those
+  tables' 720 896 that run to it dark, a few dozen a table by a hole (the sheet table 2.0 to 2.3 times its time at 32
+  shots, F38); at 48 shots 19 texels of the survey lose their light, at 32, 313. Face on 2 751 texels stand dark by
+  the holes, though light reaches every place a hole has left: the march leaves light past half a turn, and of the 943
+  the sky lights 62 with the half turn and 119 without it (rings of 16, F42).
 - **The shots march in the pair's own frame** (F37): a launch is turned out of the aim's frame and where it lands turned back, so the march reads the pair, its turn, spins and clock as the pass is sent them; laid into the aim's frame, some forty numbers stood live through every shot's march (`lab.mjs hlsl --loops`: 204 components into the march's loop, 171 so). The aim's axis is the hole's unit direction: a pair that closes brings the hole in from where it stood at the blast, and that place over its distance at the blast, a pole shorter than 1, skewed the frame, the card's leg and its twin skewing the clock each its own way (3e-3 r_s / c apart at (5, 3, 1) round the closing pair) and both up to 0.16 r_s / c off the first image.
 - **What the moving pair's light leaves to other packages**: past c / Omega from the pair the metric is the near zone's still, its motion terms turning with the holes at once (F25); and a hole that outruns the blast's light, Light Crossing times Orbit Speed times its Kepler speed past 1, leaves places unlit (F26). Of some 930 places round each of six pairs none to two, 1.5 to 2 r_s from a hole between the two, get no light though the fine search finds theirs.
 - **The light a grain gets is the blast's as far out as the grain stands.** The front fades by Front Fade and the echo by Echo Fade over the front's run to r, and the matter's flare by the share of its reach spent at r, however late the camera sees the grain: dust behind the blast lights only once its light has come back past it, first as an Einstein ring of the dust straight behind the hole, as bright as the light that reached it.

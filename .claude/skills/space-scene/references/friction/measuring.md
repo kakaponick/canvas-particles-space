@@ -25,14 +25,21 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   a few tenths of a radian of a hole's direction as the light meets it. And every fourth texel each way showed 8 of
   the 22 tables' texels dark where the sky lit them, every texel 56 (13.12.2026, the 943 texels that run to the bound
   dark read against the sky in 2.5 minutes on 14 threads).
+  F38 (13.12.2026) was then written as a test that stops those dark texels; the same survey, read by the slowest
+  texel's stages, lit or dark, showed the bench's tables set as much by lit texels a hole leaves as their light gets
+  there (a perfect test: 0.95 and 0.70 of now), and the sky without the march's half turn lit 119 of the 943 where
+  it lit 62 (rings of 16): the package was rewritten before anything changed.
 - Cause: the model undercounts what a lane's long tail costs a warp on the card; at a bound of 32 it read 1.38 and
-  1.16 where the card read 1.38 and 1.17.
+  1.16 where the card read 1.38 and 1.17. A package of a cost was entered from what runs to the bound, never from
+  which texels are slowest.
 - Missing: `node scripts/lab.mjs sheet --set '<json>'`, the bench's sheet table traced on the card with each
   texel's shots and stages read back, and in Node the table's reference light at every fourth texel each way and at
-  every texel the search leaves dark, in worker threads (`skyFirst`), so a search's cost and its wrong texels are read in one run; built for F31 outside
-  the repository.
+  every texel the search leaves dark, in worker threads (`skyFirst`), with or without the march's half turn, and
+  each table's slowest lit and dark texels by stages, so a search's cost and its wrong texels are read in one run;
+  built for F31 and F38 outside the repository (`../f38-scratch` on this machine: survey.mjs, tailsky.mjs, slow.mjs).
 - Where: `ECHO_MOVING_SHOTS` in `src/lib/blast_echo_moving.ts` (the habit: a change to the sheet table's search is
-  benched against master with its bound unchanged first), docs/composite_cost.md.
+  benched against master with its bound unchanged first, and a cost of it is sized by the slowest texels, lit and
+  dark, before a package names which), docs/composite_cost.md.
 
 ### Two instanced attributes that doubled a line pass hlsl read as a seventh more (2026-12-12)
 - Wanted / got: F20, each end of a star's stretch carrying its light, two vec4 of floats more a stretch; `lab.mjs hlsl`
