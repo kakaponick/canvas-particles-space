@@ -46,7 +46,10 @@ dynamics are 0.27 (E27).
 as fast as they landed, 31 against 34, and each was taken as it came.
 - The size is how far the picture, or a law's number, leaves nature: measured, never inferred, at the
   defaults and at the end of a knob's range where it is largest, in the picture's own unit (a share of a
-  brightness, pixels of the frame, a share of the law's number). A cost gives its microseconds a frame; a
+  brightness, pixels of the frame, a share of the law's number). A body near a horizon is read on the step's
+  model by eighths of a frame beside the hole's own geodesic, lit by the step's light law (the climb, the
+  motion's shift along the ray it leaves by) at the screen's gamma, over the ends of Redshift, Beaming and
+  Exposure, as E31's was. A cost gives its microseconds a frame; a
   package of the code (C, D, G) what it takes away: the places a fact is written in, the lines.
 - The agent the operator talks to takes the largest first, and a package that ends a chain of follow-ups
   before one that starts another.

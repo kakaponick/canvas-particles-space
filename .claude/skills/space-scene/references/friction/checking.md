@@ -12,6 +12,18 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   without a scratch law.
 - Where: `FIELD_BAR` in `scripts/laws/birth.mjs` (the habit, in its comment: the swap), `docs/scene/birth.md`.
 
+### A fall's size near a pair's horizon read by a script of one's own (2026-12-13)
+- Wanted / got: E31's size, what a body crossing the last twentieth of a horizon's radius draws by the held field
+  against the hole's own geodesic; no lab reads a body's place and light near a horizon over frames, so a script
+  outside the repository bundled the modules as `laws.mjs` does, ran `stepModel` by eighths of a frame, integrated
+  the radial geodesic by the far clock and lit both by the step's light law at the screen's gamma, over the light
+  knobs' ends.
+- Missing: `lab.mjs` (or a law's helper) that runs one body's fall on the step's model beside the hole's own
+  geodesic and prints, a frame at a time, its place in pixels and its 8-bit level over Redshift, Beaming, Exposure
+  and Ray Image, round a still or a spinning hole of a pair.
+- Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
+  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E31's Size in `docs/physics_plan/e_matter.md`.
+
 ### A change to a module the scene imports runs every law again (2026-12-13)
 - Wanted / got: a law whose inputs did not move left alone; a kept law is keyed by its subject, and 21 of 27
   subjects build a scene, whose module imports 109 of the bundle's 116 files: over twenty landings a kept run

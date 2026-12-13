@@ -101,6 +101,24 @@ the hole's own frame.
   1 / Delta and its slopes as 1 / Delta², so read as near as a horizon takes the model threw a body through
   a hole with no horizon at 1e7 to 1e10 c, and near a spinning horizon its pieces must shrink with its room,
   some 1 800 a frame.
+- **Size.** Measured on the step's model and the step's light law (13.12.2026): a body let go at rest 4 r_s
+  from the second hole of the default pair (Size 1, Distance 8), on the side away from the main, by eighths of
+  a frame against that hole's own radial geodesic by the far camera's clock; one body lit white on a 1920 x
+  1080 frame (r_s 33.3 px), its light the climb's and its motion's shift along the ray it leaves by (outward at
+  Ray Image 1, square to its fall at Ray Image 0 seen side on), cut to 8 bits at a gamma of 2.2. At the
+  defaults 0: the held body crosses from 1.046 of the horizon in 11 eighths, the geodesic's in 6.0 frames to
+  `leastCapture`, each under half a level on every frame (0.48 and 0.32 at the floor), their places 0.63 px
+  apart at most; side on at Ray Image 0, 0.51 levels (0.98 at Distance 4). Off nature's light the frames
+  differ where the geodesic's body is still seen and the held one is gone: at Redshift 0 3.0 levels (5.2 at
+  Distance 4, 8.0 round Black Hole Size 102, 10 to 27 side on), at Beaming 0 the body unshifted, 255 levels
+  for 4.75 frames more, at Exposure +8 1.9 to 5.5 and at +21.5 83 to 255; round Size 102 (r_s 424 px) the
+  two places stand 8.5 px apart while either is seen. Round a spinning second hole, which takes the body at
+  the floor where its geodesic goes on to `leastCapture` 6.2 frames (spin 0.3) to 13.5 (0.998), a fall along
+  its axis: 0 at the defaults (the 16 levels of Now are the climb's alone, before the motion's shift), at
+  Redshift 0 5.5 levels (0.3) to 0.65 (0.998) the eighth after the floor, 255 at Beaming 0, seen up to 1.6
+  px inside the floor. Not read on the card's frame: one body, the light before the bloom and the grade's
+  knee, the other hole's slowing of the geodesic's clock (a twentieth) left out. So the package stands: under
+  a level at nature's light, past it toward the ends of Redshift, Beaming and Exposure.
 - **Law.** Near either hole alone the pair's metric is that hole's own, Schwarzschild's or Kerr's
   (`scripts/laws/birth.mjs`, "Near either hole alone"), which the step follows to the horizon by the hole's
   own law: the pull by its own clock, which knows no horizon, and round a spin the turn of space as a
@@ -108,7 +126,14 @@ the hole's own frame.
 - **Target.** Inside `PAIR_FLOOR` of a horizon the body moves by that hole's own law with the other's pull
   beside it, as round a pair off nature's knobs. Its speed is carried across the sphere both ways: the
   pair's is its place's rate by its own clock, Kerr's stands beside the turn of space and counts in s.
-  Estimated: the crossing a few dozen operations once a body; inside, the single hole's cost.
+  Estimated: the crossing a few dozen operations once a body; inside, the single hole's cost. Its parts, read
+  at `706d69d` (13.12.2026): `paired` in `stepSpace` false inside either floor and `captures` the capture
+  radius again, which `step_space.ts` (379 of the step's 400 lines a part) has no room for; the speed handed
+  back from w as a whirled pair's leaving does (`pairOwnTime`), the far clock the one-hole law's own at Far
+  Clock 1 (`ownClock`, `kerrClock` and the tortoise's `ownSpan`); the same in `stepModel`
+  (`scripts/laws/step_model.mjs`) and for the stars' floors (`surfaces` in `orbiters.ts`); and the laws of
+  `birth.mjs` that count a body inside a floor as gone (the helical energy's, "Inside the sphere the metric is
+  held").
 - **Done when.** The law waiting for this holds: a fall into a hole of a still pair takes the far camera's
   time of the hole's own geodesic from `PAIR_FLOOR` of its horizon to where it is taken, within a frame; a
   hole of a pair that spins takes a body where one alone does (`leastCapture`), in the step and for the stars;
