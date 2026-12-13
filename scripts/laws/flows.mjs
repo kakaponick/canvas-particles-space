@@ -1,7 +1,8 @@
 // The flows (src/lib/flows.ts): matter told where to go, on a path of two powers, its fall and its turn. Under
 // Gravity Pace the path is the field's own (layPath): its matter on the field's circles drifting in as a thin
 // disc's viscosity lets it, or falling from rest at infinity where it does not turn, by Gravity, Pull Falloff,
-// Relativity and Far Clock, as the stars and the step move, laid in a table the flow vertex shader reads.
+// Relativity and Far Clock, as the stars and the step move, round a spinning hole Kerr's in the spin's equator, laid
+// in a table the flow vertex shader reads (the mirror row pathAt holds that read to the path).
 //
 // layPath's units are handed over: lengths in the hole's Schwarzschild radii and times in r_s / c (`second` 1), so
 // GM is 1/2 and light's speed 1. A flow's radius is the shadow's, SHADOW_RADII of them, as the scene has it.
@@ -22,9 +23,9 @@ export default function flows ({ law }, m) {
   const { SHADOW_RADII, PHOTON_SPHERE } = m.units
   // The path laid for the knobs given, read back off its table: the radius row's radii in r_s, the seconds (r_s / c)
   // and radians from the farthest at each
-  const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK } = {}) => {
+  const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0 } = {}) => {
     const flow = createFlowSettings()
-    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(), gravity, falloff, relativity }, farClock, swirl, alpha, thick, 1)
+    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(), gravity, falloff, relativity }, farClock, swirl, alpha, thick, 1, spin)
     const far = flow.track[0]
     const near = flow.track[1]
     const radius = i => SHADOW_RADII * Math.exp(far + i * (near - far) / (PATH_TEXELS - 1))
@@ -101,6 +102,58 @@ export default function flows ({ law }, m) {
     t.is('which runs in', path.flow.pace[2], 1)
     t.is('a rise runs out', lay({ from: TO, to: FROM }).flow.pace[2], -1)
     t.is('a ring turns on its circles', lay({ to: FROM }).flow.pace[2], 0)
+  })
+
+  // Round a spin at nature's knobs (createOrbitTuning's, Relativity 1 and Frame Drag 1): going with it at 0.9 and
+  // 0.998 and against it at 0.9; the equator's circle of light the flow's way, in r_s
+  const { circleSpeed, lastOrbit, orbitRate, spaceTurn } = m.kerr_orbit
+  const SPINS = [0.9, 0.998, -0.9]
+  const lightCircle = spin => 1 + Math.cos(2 / 3 * Math.acos(-spin))
+
+  law('Round a spinning hole a flow at Gravity Pace 1 turns at Kerr\'s circle\'s rate in the spin\'s equator, sqrt(G M) / (r^1.5 + a sqrt(G M)) by a far camera\'s clock at nature\'s knobs, going with a spin of 0.9 and 0.998 and against 0.9, and its table ends at the equator\'s circle of light the flow\'s way (E10)', t => {
+    for (const spin of SPINS) {
+      const path = lay({ relativity: 1, farClock: 1, spin })
+      t.is(`round a spin of ${spin}, a path stands`, path.laid, true)
+      t.within(`its nearest radius, r_s`, path.radius(PATH_TEXELS - 1), lightCircle(spin), 1e-9)
+      for (const r of RADII) {
+        const { r: at, turn } = between(path, texelAt(path, r))
+        t.within(`its turn at ${at.toFixed(2)} r_s, radians per r_s / c`, turn, Math.abs(orbitRate(at, spin)), 0.01)
+      }
+    }
+  })
+
+  law('Round a spinning hole a flow that turns drifts in to Kerr\'s last stable orbit in the spin\'s equator and plunges inside it: by its own clock it moves in slower than the speed of sound at the edge (its Thickness times Kerr\'s circle\'s speed there) at 1.05 of the edge, and faster at 0.9 of it (E10)', t => {
+    for (const spin of SPINS) {
+      const path = lay({ relativity: 1, spin })
+      const edge = lastOrbit(spin, 1)
+      const sound = THICK * circleSpeed(edge, spin)
+      const outside = between(path, texelAt(path, 1.05 * edge))
+      const inside = between(path, texelAt(path, 0.9 * edge))
+      t.below(`round a spin of ${spin}, its speed in at ${outside.r.toFixed(3)} r_s over the speed of sound at the edge, ${edge.toFixed(3)} r_s`, outside.fall / sound, 1)
+      t.above(`and at ${inside.r.toFixed(3)} r_s`, inside.fall / sound, 1)
+    }
+  })
+
+  law('Round a spinning hole a flow with Swirl 0 falls from rest at infinity with no angular momentum: at sqrt(2 G M / r (1 + a^2 / r^2)) by its own clock at nature\'s knobs, and turned by the hole alone, at space\'s own turn omega by a far camera\'s clock (E10)', t => {
+    for (const spin of SPINS) {
+      const own = lay({ relativity: 1, farClock: 0, swirl: 0, spin })
+      const far = lay({ relativity: 1, farClock: 1, swirl: 0, spin })
+      const a = GM * spin
+      for (const r of RADII) {
+        const { r: at, fall } = between(own, texelAt(own, r))
+        t.within(`round a spin of ${spin}, its speed in at ${at.toFixed(2)} r_s by its own clock`, fall, Math.sqrt(2 * GM / at * (1 + a * a / (at * at))), 0.01)
+        const seen = between(far, texelAt(far, r))
+        // Against the spin's turn (a spin below 0 here) the hole turns it the other way round the flow's axis
+        t.within(`its turn at ${seen.r.toFixed(2)} r_s by a far camera's clock`, seen.turn, spaceTurn(seen.r, 0, spin), 0.01)
+      }
+    }
+  })
+
+  law('The scene hands a flow under Gravity Pace round a spinning hole the path of the circles its light takes: its table ends at the equator\'s circle of light of the spin it is handed (orbit[0], E10)', t => {
+    const flow = { flowA: 1, flowAFrom: FROM, flowATo: TO, flowASwirl: 0.3, flowATrail: 0.4, flowGravity: 1, blackHoleSpin: 0.9 }
+    const shown = frameOf(m, flow).flows[0]
+    t.above('the spin its circles are laid round', Math.abs(shown.orbit[0]), 0)
+    t.within('its nearest radius, in the flow\'s radii', shown.track[1], Math.log(lightCircle(Math.round(shown.orbit[0] * 1e6) / 1e6) / SHADOW_RADII), 1e-6)
   })
 
   law('The scene hands a flow under Gravity Pace the field\'s path round the hole it shows, laid once while its knobs stand, and none at Gravity Pace 0', t => {

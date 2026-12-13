@@ -14,24 +14,6 @@ Sources: step 2.14.
 - **Done when.** In `lab.mjs step`, at Far Redshift 1, a particle d away writes a shift of -log2(1 + H d / c)
   doublings within 1%.
 
-### E10. A flow's fall and turn keep what gravity keeps
-
-Sources: bodies 2.12. The blast's push landed on 13.12.2026, and the flows' path on 13.12.2026 (their commits, `git log
---grep E10`); what is left is the spin's share and the mirror.
-
-- **Now.** Under Gravity Pace a flow's path is the field's at every radius (`layPath` in `flows.ts`, a table of two
-  rows a flow in the lines' table, read by `pathAt` in the flow vertex shader): a flow that turns is a thin disc on the
-  field's circles drifting in at 3/2 alpha (H / R)^2 v_K over 1 - sqrt(r_in / r), alpha the new knob Viscosity, held
-  at the speed of sound at its inner edge, and keeps that edge's L inside it; Swirl 0 falls from rest at infinity.
-  Round a spinning hole the path is Schwarzschild's still, under B6's yes (11.12.2026), now written over `layPath`:
-  Kerr's circle turns 8% slower going with a spin of 0.998 at one radius (2.6 r_s), and its last stable orbit there is
-  0.62 r_s (1.24 M), not 3.
-- **Target.** Round a spin the table laid from Kerr's equatorial circles and last stable orbit of the flow's tilt
-  round the spin (`kerr_orbit.ts`, as `lastOrbit` takes it for the flow's light), the same lay when the spin changes.
-- **Done when.** The laws of `scripts/laws/flows.mjs` hold (written 13.12.2026 under the operator's word of no tests,
-  not run), and the shader's read of the table (`pathAt`) is held to `layPath` by a mirror row: the mirrors' reader
-  (`glsl_run.mjs`) reads no `texelFetch` of a `usampler2D` and no `ivec2` yet, which that row needs first.
-
 ### E13. A bound field's newborn stand where their fall puts them
 
 Sources: the newborn's past (`settleSteps`, `flowSpeed`, `bornSpeed` in `particle_simulation.ts`,

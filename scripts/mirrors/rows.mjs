@@ -58,6 +58,7 @@ export const shaderTexts = m => ({
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
+  'flow program': m.line_shaders.flowVertexShaderSource,
   'photon program': m.photon_program.photonVertexShaderSource,
   // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
   'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
@@ -934,6 +935,43 @@ export function mirrorRows (m) {
     // The rows of the waves alone, the ones sheetWave reads
     sendSheet((name, x, y, z, w) => { if (/^sheet(Wave|Merger|Ring|Pair)/.test(name)) uniforms[`u_${name}`] = [x, y, z, w] }, Object.fromEntries(SHEET_UNIFORMS.map(name => [name, name])), waveGrid(input))
     return uniforms
+  }
+
+  // Gravity Pace's paths (layPath of flows.ts) the row pathAt reads, round a hole of the main one's mass whose
+  // r_s / c is a fiftieth of a second, a flow as big as the shadow, its band 4 radii wide, a disc 6% thick that does
+  // not flare at alpha 0.1: falls into a hole that does not spin by its own clock and a far camera's, into one that
+  // spins 0.9 going with it and against it and 0.998 with it, Swirl 0's fall round a spin, an outflow at Newton's
+  // knobs, a ring round a spin. Each is laid once into a flow whose table is sent as the renderer sends it (putPath,
+  // its two rows from the first here); pathPlace reads the fine path last laid, so the TypeScript side lays its own
+  // again where another path was laid since
+  const PATHS = [
+    { from: 12, to: 1, swirl: 0.3, relativity: 1, farClock: 0, spin: 0 },
+    { from: 12, to: 1, swirl: 0.3, relativity: 1, farClock: 1, spin: 0 },
+    { from: 12, to: 1, swirl: 0.3, relativity: 1, farClock: 1, spin: 0.9 },
+    { from: 12, to: 1, swirl: 0.3, relativity: 1, farClock: 0, spin: -0.9 },
+    { from: 12, to: 1, swirl: 0.3, relativity: 1, farClock: 1, spin: 0.998 },
+    { from: 12, to: 1, swirl: 0, relativity: 1, farClock: 1, spin: 0.9 },
+    { from: 1.5, to: 12, swirl: 0.3, relativity: 0, farClock: 0, spin: 0 },
+    { from: 6, to: 6, swirl: 0.3, relativity: 1, farClock: 1, spin: 0.5 }
+  ]
+  const pathKey = ({ from, to, swirl, relativity, farClock, spin }) => [from, to, swirl, relativity, farClock, spin].join(' ')
+  let pathLast = ''
+  const layFlowPath = (flow, input) => {
+    const { from, to, swirl, relativity, farClock, spin } = input
+    m.flows.layPath(flow, from, to, 4, m.units.SHADOW_RADII, 1, 0.02, { ...m.orbiters.createOrbitTuning(), relativity }, farClock, swirl, 0.1, 0.06, 1, spin)
+    // A ring turns a life of its own on its circles, as the scene hands it one: six seconds
+    if (flow.pace[2] === 0) flow.pace[1] = 6
+    pathLast = pathKey(input)
+    return flow
+  }
+  const pathsLaid = new Map()
+  const pathOf = input => {
+    const key = pathKey(input)
+    if (!pathsLaid.has(key)) {
+      const flow = layFlowPath(m.flows.createFlowSettings(), input)
+      pathsLaid.set(key, { flow, sent: table(m.flows.PATH_TEXELS, 2, flow.pathWords, { channels: 4, words: true }) })
+    }
+    return pathsLaid.get(key)
   }
 
   return laid([
@@ -2293,6 +2331,34 @@ export function mirrorRows (m) {
       // A card's log and exp are good to their single floats: the logarithm to some 1e-7, and the bell, at most
       // 0.6 a unit of it, to less than that
       tolerance: 0.00001
+    },
+    {
+      name: 'pathAt',
+      law: 'where Gravity Pace\'s path has a flow\'s particle at an age of its life, born at its place across the band: its radius in the flow\'s radii and the radians it has turned, read off the table\'s two rows as the path the table is laid from has it, round a hole that spins or not',
+      // pathAt reads the table between its texels, so its twin is the fine path layPath sums (pathPlace)
+      sides: [
+        glsl('flow program', 'pathAt', {
+          run: 'vec2 place = pathAt(age, band);',
+          gives: ['place.x', 'place.y'],
+          uniforms: input => {
+            const { flow, sent } = pathOf(input)
+            return { u_pace: [1, 0, flow.pace[1], flow.pace[2]], u_track: Array.from(flow.track), u_law: [1 / 1.5, 1.5, 0, 1 / input.from], u_flowLookup: sent }
+          }
+        }),
+        ts('flows.ts', 'pathPlace', input => {
+          const { flow } = pathOf(input)
+          if (pathLast !== pathKey(input)) layFlowPath(m.flows.createFlowSettings(), input)
+          return Array.from(m.flows.pathPlace(flow, input.from, input.age, input.band, new Float64Array(2)))
+        })
+      ],
+      // Each path from its birth to its end, at the band's inner edge, middle and outer edge
+      inputs: PATHS.flatMap(path => each({ age: [0, 0.2, 0.5, 0.8, 1], band: [0.85, 1, 1.15] }).map(at => ({ ...at, ...path }))),
+      // Places in the flow's radii and radians to 2% (F11's bar) on a card: the table's times are floats of a path
+      // some 10^4 seconds long, a float's step some 10^-3 s, a tenth of a frame, in which a plunging particle moves
+      // some 1% of its radius. In doubles the same floats, and the rows' 1 024 texels against the 4 092 fine steps,
+      // within 1% as estimated (written 13.12.2026, not run: the operator's word of no tests)
+      said: 0.01,
+      tolerance: 0.02
     },
     {
       name: 'photonTick',

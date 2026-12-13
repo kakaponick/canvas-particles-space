@@ -13,7 +13,8 @@ import { cutFunction, words } from '../mirrors/cut.mjs'
  * `read(values)` sets the inputs (an object by name) and returns the numbers as a Float32Array;
  * `uniform(name, numbers)` sets a uniform of the cut text, and `uniform(name, table)` a sampler's texture
  * (a table of scripts/mirrors/glsl_run.mjs: filtered linearly, clamped at its edges, as half floats where
- * it says so, a 3D sampler's in its layers). Throws the driver's words when it does not build.
+ * it says so, a 3D sampler's in its layers; a table of words as unsigned integers, unfiltered, which a usampler2D
+ * reads by texelFetch). Throws the driver's words when it does not build.
  */
 export function floatProgram (gl, source, { function: name, inputs, run, gives }) {
   const cut = cutFunction(source, name, [...words(run), ...gives.flatMap(words)])
@@ -108,13 +109,26 @@ export function floatProgram (gl, source, { function: name, inputs, run, gives }
   // so each read took a unit of its own, and past the card's last unit read the table of the last it bound
   const tables = new Map()
   const FORMATS = [null, ['RED', 'R16F', 'R32F'], ['RG', 'RG16F', 'RG32F'], ['RGB', 'RGB16F', 'RGB32F'], ['RGBA', 'RGBA16F', 'RGBA32F']]
+  // A table of words (a usampler2D's): unsigned 32-bit integers, read by texelFetch alone, so no filtering
+  const WORDS = [null, ['RED_INTEGER', 'R32UI'], ['RG_INTEGER', 'RG32UI'], ['RGB_INTEGER', 'RGB32UI'], ['RGBA_INTEGER', 'RGBA32UI']]
   function sampler (samplerName, location, given) {
     let held = tables.get(samplerName)
     if (!held) {
       held = { unit: tables.size + 1, texture: gl.createTexture(), given: null }
       tables.set(samplerName, held)
     }
-    if (held.given !== given) {
+    if (held.given !== given && given.words) {
+      const [format, inner] = WORDS[given.channels]
+      gl.activeTexture(gl.TEXTURE0 + held.unit)
+      gl.bindTexture(gl.TEXTURE_2D, held.texture)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl[inner], given.width, given.height, 0, gl[format], gl.UNSIGNED_INT, Uint32Array.from(given.data))
+      gl.activeTexture(gl.TEXTURE0)
+      held.given = given
+    } else if (held.given !== given) {
       if (!given.half) gl.getExtension('OES_texture_float_linear')
       const [format, half, full] = FORMATS[given.channels]
       // A table of layers (`depth`, glsl_run.mjs) is a 3D sampler's, its layers one after another as

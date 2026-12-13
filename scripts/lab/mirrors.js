@@ -16,7 +16,9 @@ import * as blast_echo from '../../src/lib/blast_echo'
 import * as blast_echo_moving from '../../src/lib/blast_echo_moving'
 import * as companion from '../../src/lib/companion'
 import * as light_front from '../../src/lib/light_front'
+import * as flows from '../../src/lib/flows'
 import * as light_time from '../../src/lib/light_time'
+import * as line_shaders from '../../src/lib/line_shaders'
 import * as magnetosphere from '../../src/lib/magnetosphere'
 import * as magnetosphere_table from '../../src/lib/magnetosphere_table'
 import * as marks_program from '../../src/lib/marks_program'
@@ -42,7 +44,7 @@ import { gapsOf, mirrorRows, shaderTexts } from '../mirrors/rows.mjs'
 import { floatProgram } from './glsl'
 
 // The scene's modules the rows read, each under its own name, as scripts/laws.mjs hands them to a law
-const m = { base_speed, black_body, blast_echo, blast_echo_moving, camera_wave, companion, disc_heat, disc_kerr, disc_trace, field_step, jet_table, kerr_orbit, kerr_trace, lens_trace, light_front, light_time, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, photon_program, photons, ray_image, ring_modes, sheet_kerr, shift_light, space_grid, star_surface, step_laws, tidal_debris, units, webgl_shaders }
+const m = { base_speed, black_body, blast_echo, blast_echo_moving, camera_wave, companion, disc_heat, disc_kerr, disc_trace, field_step, flows, jet_table, kerr_orbit, kerr_trace, lens_trace, light_front, light_time, line_shaders, magnetosphere, magnetosphere_table, marks_program, merger_ring, orbit_age, orbiters, pair_clock, pair_metric, photon_program, photons, ray_image, ring_modes, sheet_kerr, shift_light, space_grid, star_surface, step_laws, tidal_debris, units, webgl_shaders }
 
 /**
  * Runs the rows named (all of them when none is) on the card of `gl` and returns for each what it found:

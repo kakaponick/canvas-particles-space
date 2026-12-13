@@ -70,7 +70,6 @@ Packages that edit one file take turns; the rest run side by side.
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
-| E10 | A flow's fall and turn keep what gravity keeps | | `flows.ts`, `line_shaders.ts`, `scene.ts` |
 | E22 | Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's | | `newborn_swirl.ts`, `field_feedback.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |

@@ -2545,18 +2545,53 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const inMetres = state[keys.metres] > FLOW_METRES_OFF
       const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
       const pace = state.flowGravity
-      const paceAround = companionRadius > 0 ? state[keys.pair] : -1
-      const paceUnit = paceAround > 0 ? ownUnit + (companionRadius - ownUnit) * paceAround : ownUnit
+      const around = companionRadius > 0 ? state[keys.pair] : -1
+      const paceUnit = around > 0 ? ownUnit + (companionRadius - ownUnit) * around : ownUnit
+      const towardPair = around <= -1 ? 0 : Math.min(around + 1, 1)
+      leanPlane(flowLeaned, equator, pairPlane[6], pairPlane[7], pairPlane[8], state.flowPairPlane * towardPair)
+      leanPlane(flowBase, flowLeaned, seenTurn[6], seenTurn[7], seenTurn[8], state[keys.face])
+      turnFlow(flow, flowBase, equator, seenTurn, state[keys.tilt] * DEGREE, state[keys.node] * DEGREE)
+      // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
+      // reached as Around reaches it)
+      flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
+      // Round a spinning hole its gas is the traced disc's (flowLight), and Gravity Pace's path runs on its circles
+      // (layPath): on Kerr's circle in the equator whose last stable orbit is that of its tilt round the spin of the
+      // hole it turns about (the second's once Around is past halfway to it, as its radius mostly is), the axis it
+      // turns about anticlockwise against the way its plane faces for a positive Swirl, as the traced disc's
+      // (discTurn), its heat Page and Thorne's from that edge. Each flow keeps its own answer, so the three flows'
+      // tilts and the disc's do not outrun lastOrbit's two
+      const toSecond = around > 0.5
+      const orbitSpin = flow.hole > 0 ? toSecond ? companionSpin : spin : 0
+      const orbit = flow.orbit
+      if (orbitSpin > 0) {
+        const sense = state[keys.swirl] < 0 ? -1 : 1
+        for (let i = 0; i < 3; i++) flowAxis[i] = -sense * flow.turn[6 + i]
+        discAxisOfSpin(flowAxis, toSecond ? companionSpinTilt : spinTilt, toSecond ? companionSpinAxis : spinAxis, flowAxis)
+        const kept = 3 * slot
+        if (flowOrbits[kept] !== orbitSpin || flowOrbits[kept + 1] !== flowAxis[2]) {
+          flowOrbits[kept] = orbitSpin
+          flowOrbits[kept + 1] = flowAxis[2]
+          flowOrbits[kept + 2] = lastOrbit(orbitSpin, flowAxis[2])
+        }
+        const last = flowOrbits[kept + 2]
+        orbit[0] = discSpin(last)
+        orbit[1] = last
+        orbit[2] = discHeatPeak(last)
+      } else {
+        orbit[0] = 0
+        orbit[1] = LAST_ORBIT
+        orbit[2] = 0
+      }
       // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
       // them follows Frame Size, so a Kepler pace would change with the zoom
-      if (pace > 0 && state[keys.brightness] > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || paceAround > 0)) {
+      if (pace > 0 && state[keys.brightness] > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || around > 0)) {
         // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
         // mass its size
-        const paceMass = paceAround > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(paceAround, 1) : massShare
+        const paceMass = around > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(around, 1) : massShare
         const schwarzschild = horizon / SHADOW_RADII
         const laid = layPath(
           flow, state[keys.from], state[keys.to], state[keys.spread], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
-          orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare]
+          orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare], orbit[0]
         )
         flow.pace[0] = laid ? pace : 0
         // A ring turns its own life on its circles; a fall's life is the path's at Gravity Pace's share
@@ -2574,11 +2609,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         flow, state.flowLiftPower, state.flowPhaseSpread, state.flowLiftRenew, state.flowFadeIn, state.flowFadeOut,
         state.flowDimmest, state.flowTrailFade, state.flowNearFade, state.flowNearGone
       )
-      const around = companionRadius > 0 ? state[keys.pair] : -1
-      const towardPair = around <= -1 ? 0 : Math.min(around + 1, 1)
-      leanPlane(flowLeaned, equator, pairPlane[6], pairPlane[7], pairPlane[8], state.flowPairPlane * towardPair)
-      leanPlane(flowBase, flowLeaned, seenTurn[6], seenTurn[7], seenTurn[8], state[keys.face])
-      turnFlow(flow, flowBase, equator, seenTurn, state[keys.tilt] * DEGREE, state[keys.node] * DEGREE)
       readSceneColor(flow.color, state[keys.color])
       let seenScale = holeScale
       flow.unit = ownUnit
@@ -2597,36 +2627,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         if (!inMetres) flow.unit = ownUnit + (companionRadius - ownUnit) * around
       }
       flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
-      // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
-      // reached as Around reaches it)
-      flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
-      // Round a spinning hole its gas is the traced disc's (flowLight): on Kerr's circle in the equator whose last
-      // stable orbit is that of its tilt round the spin of the hole it turns about (the second's once Around is past
-      // halfway to it, as its radius mostly is), the axis it turns about anticlockwise against the way its plane
-      // faces for a positive Swirl, as the traced disc's (discTurn), its heat Page and Thorne's from that edge. Each
-      // flow keeps its own answer, so the three flows' tilts and the disc's do not outrun lastOrbit's two
-      const toSecond = around > 0.5
-      const orbitSpin = flow.hole > 0 ? toSecond ? companionSpin : spin : 0
-      const orbit = flow.orbit
-      if (orbitSpin > 0) {
-        const sense = flow.wound < 0 ? -1 : 1
-        for (let i = 0; i < 3; i++) flowAxis[i] = -sense * flow.turn[6 + i]
-        discAxisOfSpin(flowAxis, toSecond ? companionSpinTilt : spinTilt, toSecond ? companionSpinAxis : spinAxis, flowAxis)
-        const kept = 3 * slot
-        if (flowOrbits[kept] !== orbitSpin || flowOrbits[kept + 1] !== flowAxis[2]) {
-          flowOrbits[kept] = orbitSpin
-          flowOrbits[kept + 1] = flowAxis[2]
-          flowOrbits[kept + 2] = lastOrbit(orbitSpin, flowAxis[2])
-        }
-        const last = flowOrbits[kept + 2]
-        orbit[0] = discSpin(last)
-        orbit[1] = last
-        orbit[2] = discHeatPeak(last)
-      } else {
-        orbit[0] = 0
-        orbit[1] = LAST_ORBIT
-        orbit[2] = 0
-      }
       // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
       // hole in the equator, CSS pixels at the hole's distance
       if (settings.ride > 0) {

@@ -24,11 +24,12 @@
 // With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in sheet_glsl.ts), a flow
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
+import { circleSpeed, kerrClock, kerrHeld, kerrTurn } from './kerr_orbit'
 import { circularSpeed } from './orbit_age'
 import { STRETCH_FLOATS, TRACE_CAPACITY, bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
 import { createSceneColor, type SceneColor } from './scene_color'
-import { LAST_ORBIT, PHOTON_SPHERE } from './units'
+import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
 
 export const FLOW_SLOTS = ['A', 'B', 'C'] as const
 export type FlowSlot = typeof FLOW_SLOTS[number]
@@ -113,7 +114,7 @@ export const PATH_FLOATS = 2 * PATH_TEXELS * 4
 export const PATHS_FROM = FLOW_LOOKUP_HEIGHT
 export const RECORDS_FROM = PATHS_FROM + 2 * FLOW_SLOTS.length
 // The numbers a flow's path is laid from (layPath)
-const PATH_KEY = 14
+const PATH_KEY = 15
 export const STRETCH_TEXELS = STRETCH_FLOATS / 4
 export const RECORDS_ACROSS = FLOW_LOOKUP_WIDTH / STRETCH_TEXELS
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
@@ -350,6 +351,10 @@ const fineTime = new Float64Array(PATH_FINE + 1)
 const fineTurn = new Float64Array(PATH_FINE + 1)
 // What a path is asked for this frame (layPath's key)
 const pathAsked = new Float64Array(PATH_KEY)
+// The path last laid, which pathPlace reads with the fine steps: its farthest and nearest radii (r_s), the log of
+// the farthest and of a fine step, the flow's radius and the seconds of r_s / c, and the body and knobs a ring's
+// circles are worked from
+const pathLaid = { far: 1, near: 1, logFar: 0, logStep: 0, unit: 1, second: 1, mass: 1, farClock: 0, tuning: null as OrbitTuning | null }
 
 // The field's pull at `r` from a body of `mass` that does not spin, on what stands still there (bodyPull, the
 // stars' law and the step's: Gravity and Pull Falloff; Relativity's term asks a speed across the radius)
@@ -361,11 +366,95 @@ function pathNewton (r: number, mass: number, tuning: OrbitTuning) {
 }
 
 // The turn, radians in r_s / c of the far camera's time, of the field's matter on its circle at `r`: its own
-// speed there (circularSpeed, with Relativity's term), at Far Clock's share of the pace of its own clock
+// speed there (circularSpeed, with Relativity's term), at Far Clock's share of the pace of its own clock. Round a
+// spin (spunBody) Kerr's circle in the spin's equator by the same knobs (spunCircle)
 function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
+  if (spunBody[2] > 0) {
+    // Where the field holds no circle (a ring inside light's), Kerr's speed of one a tenth of the way out from it
+    const found = spunCircle(r, tuning)
+    const across = Number.isFinite(found) ? found : circleSpeed(r / spunBody[1], spunBody[2] * spunBody[5])
+    spunField(r, 0, across, tuning)
+    return (across / r + spunOut[1]) * (1 + farClock * (spunOut[2] - 1))
+  }
   const speed = circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.relativity)
   return speed / r * (1 + farClock * (ownPace(1 - mass / r, 0, speed * speed) - 1))
 }
+
+// Round a spin the field's matter in the spin's equator, as the step and the stars move it round one spinning body
+// (bodyPull, kerrTurn and kerrClock, orbiters.ts): the body in the flow's own frame, its mass, its Schwarzschild
+// radius, the spin a / M of the circles the flow keeps (layPath's `spin`, its size) and the axis it spins about,
+// along the flow's own (0, 0, 1) where the flow goes with it and against it where not; Kerr's constants of the matter
+// there, its turn and its clocks
+const spunBody = new Float64Array([0, 0, 0, 0, 0, 1])
+const spunHeld = new Float64Array(4)
+const spunTurned = new Float64Array(2)
+const spunClocks = new Float64Array(2)
+// What spunField gives: the pull toward the body, the hole's turn of the place about the flow's own axis (radians in
+// r_s / c of the matter's time; in the equator s is its own time), and its own clock's pace against a far camera's
+const spunOut = new Float64Array(3)
+
+// The pull on matter `r` out in the spin's equator (r_s) moving in at `along` and round the way the flow turns at
+// `across` (Kerr's w, c), with the constants that speed holds there, into spunOut[0]
+function spunPull (r: number, along: number, across: number, tuning: OrbitTuning) {
+  const inSize = 1 / spunBody[1]
+  // The place (r, 0, 0) in the flow's own frame, where the way round is its y
+  kerrHeld(r * inSize, 0, 0, -along, across, 0, 0, 0, spunBody[5], spunBody[2], spunHeld)
+  bodyPull(r, 0, 0, -along, across, 0, spunBody, spunHeld, tuning, pathPull)
+  spunOut[0] = -pathPull[0]
+}
+
+// The turn and the clock at that place with the constants spunHeld holds (spunPull's, or a fall's from rest), into
+// spunOut[1] and spunOut[2]: Frame Drag's share of space's own turn, falling by Drag Falloff's powers more, and
+// Relativity's of the rest (turnRate of orbiters.ts), signed by the way the flow turns; Kerr's dtau / dt
+function spunClock (r: number, tuning: OrbitTuning) {
+  const size = spunBody[1]
+  const inSize = 1 / size
+  kerrTurn(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunTurned)
+  const dragFalloff = tuning.dragFalloff
+  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(r, size), dragFalloff)
+  spunOut[1] = spunBody[5] * (drag * spunTurned[0] + tuning.relativity * spunTurned[1]) * inSize
+  kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks)
+  spunOut[2] = Math.max(spunClocks[0], 0)
+}
+
+// The pull, turn and clock of matter `r` out moving at `along` and `across` (spunPull, spunClock)
+function spunField (r: number, along: number, across: number, tuning: OrbitTuning) {
+  spunPull(r, along, across, tuning)
+  spunClock(r, tuning)
+}
+
+// How far the pull misses what turns matter `r` out round at `across` on a circle: the pull is what turns that
+// speed's way round at its own rate, across^2 / r, while the hole's turn moves the place and the speed together and
+// asks for nothing
+function circleMiss (r: number, across: number, tuning: OrbitTuning) {
+  spunPull(r, 0, across, tuning)
+  return across * across - r * spunOut[0]
+}
+
+// The speed round (w's, c) of the field's circle `r` out in the spin's equator the way the flow turns, by the secant
+// method from Kerr's own circle there (circleSpeed), which it is at nature's knobs (Gravity 1, Pull Falloff 2,
+// Relativity 1, Frame Drag 1, Drag Falloff 0); NaN where the field holds no circle there
+function spunCircle (r: number, tuning: OrbitTuning) {
+  let before = circleSpeed(r / spunBody[1], spunBody[2] * spunBody[5])
+  let missedBefore = circleMiss(r, before, tuning)
+  if (missedBefore === 0) return before
+  let speed = before * 1.001
+  for (let round = 0; round < 40; round++) {
+    const missed = circleMiss(r, speed, tuning)
+    if (Math.abs(missed) <= 1e-13 * speed * speed) return speed
+    const next = speed - missed * (speed - before) / (missed - missedBefore)
+    before = speed
+    missedBefore = missed
+    speed = next
+    if (!(speed > 0) || !Number.isFinite(speed)) return Number.NaN
+  }
+  return Number.NaN
+}
+
+// The circle light keeps in the spin's equator the way the flow turns, in Schwarzschild radii (spin a / M, below 0
+// against it): 2 M (1 + cos(2/3 acos(-a))) (Bardeen, Press and Teukolsky 1972), M at a spin of 1, 4 M against
+// it, and the photon sphere at none
+const photonCircle = (spin: number) => spin === 0 ? PHOTON_SPHERE : 1 + Math.cos(2 / 3 * Math.acos(Math.min(Math.max(-spin, -1), 1)))
 
 // A disc's half height over its radius at `r`: `thick` at the first radius `first`, growing as the radius to the
 // power `flare` less one (placeAt's height), held at its radius
@@ -407,16 +496,36 @@ function fineAt (values: Float64Array, r: number, logFar: number, logStep: numbe
  * the rest at the end's last steps, are evenly spaced in their log, so the slow drift far out and the fast fall at
  * the end are both read finely. Every particle runs one path from its birth's radius: one born where the band
  * starts farther in reaches the photon sphere before its life ends and is gone there, as matter the hole takes is.
- * Round a spinning hole it is Schwarzschild's law still, the yes of B6 (11.12.2026, on the operator's standing word
- * of 09.12.2026): it leaves out Kerr's circle, which turns 8% slower going with a spin of 0.998 at one radius (2.6
- * r_s) and 0.2% at twelve, and Kerr's last stable orbit, 0.62 r_s (1.24 M) at that spin in place of 3; it stops holding as the spin
- * and the nearness to the hole grow; nature's law is the same table laid from Kerr's circles of the flow's tilt
- * round the spin (kerr_orbit.ts), a lay on the main thread when the spin changes and no cost a frame.
+ * Round a spinning hole (`spin`, a / M of the circles the flow keeps, below 0 where it goes against the hole's turn)
+ * the field is Kerr's in the spin's equator, by the same knobs as the step and the stars move by round one spinning
+ * body (bodyPull, kerrTurn, kerrClock: Relativity's share of Kerr's pull and of the hole's turn beyond space's own,
+ * Frame Drag's of space's turn and of its push, Far Clock's of Kerr's clock): a circle is where the pull turns the
+ * matter's speed round (spunCircle), its rate that speed's turn and the hole's turn of the place, so at nature's
+ * knobs Kerr's own, sqrt(G M) / (r^1.5 + a sqrt(G M)) by a far camera's clock; the inner edge, where those circles'
+ * L is least, is Kerr's last stable orbit there (0.62 r_s going with a spin of 0.998, 4.5 against it); inside it the
+ * matter keeps that L and plunges by the same field, its constants taken from its speed at each fine step's start as
+ * the step takes them, and turns at L / r^2 and the hole's turn; a flow with Swirl 0 falls from rest at infinity
+ * with no L, at 2 G M / r (1 + a^2 / r^2) squared at nature's knobs, and is turned by the hole alone; the table ends
+ * at light's circle there (photonCircle). The lay is the main thread's when the spin changes, nothing a frame.
+ * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+ * taken as recommended), 13.12.2026, E10 of docs/physics_plan.md, as the traced disc and the flow's light take it
+ * (the yes of 11.12.2026 over disc_heat.ts): a flow tilted out of the spin's equator runs on the circles of the
+ * equator's spin whose last stable orbit is that of its tilt (discSpin of lastOrbit, the flow's orbit[0]). What it
+ * leaves out: a tilted orbit round a spin is a spherical orbit that swings in latitude, its rate round the axis not
+ * the equator's circle's, and its plane precesses about the spin's axis (Lense and Thirring; a viscous disc warps into
+ * the equator near the hole, Bardeen and Petterson 1975). Where it stops holding: exact at Spin 0 and for a flow in
+ * the spin's equator going either way; it parts as Spin and the tilt grow, the edge staying Kerr's of the tilt. What
+ * nature's law would cost: the table laid from the spherical orbits of the flow's tilt (Carter's R and Theta, a lay of
+ * some milliseconds on the main thread), and the precession a turn of the flow's plane a frame, a new motion of every
+ * particle's place in the shader that no flow has yet.
  */
 export function layPath (
   flow: FlowSettings, from: number, to: number, spread: number, unit: number, mass: number, second: number, tuning: OrbitTuning,
-  farClock: number, swirl: number, viscosity: number, thick: number, flare: number
+  farClock: number, swirl: number, viscosity: number, thick: number, flare: number, spin = 0
 ): boolean {
+  // The spin held to a millionth, which precision holds: the flow's tilt round the spin comes through the camera's
+  // turn (discAxisOfSpin in scene.ts), whose last digits move with the camera, and would lay the path anew each frame
+  const spun = Math.round(spin * 1e6) / 1e6
   const asked = pathAsked
   asked[0] = from
   asked[1] = to
@@ -432,6 +541,7 @@ export function layPath (
   asked[11] = viscosity
   asked[12] = thick
   asked[13] = flare
+  asked[14] = spun
   const key = flow.pathKey
   let same = true
   for (let i = 0; i < PATH_KEY; i++) {
@@ -445,7 +555,12 @@ export function layPath (
   pace[1] = 0
   pace[2] = 0
   pace[3] = 0
-  const least = PHOTON_SPHERE * mass
+  spunBody[0] = mass
+  spunBody[1] = mass
+  spunBody[2] = mass > 0 ? Math.min(Math.abs(spun), 1) : 0
+  spunBody[5] = spun < 0 ? -1 : 1
+  const spinning = spunBody[2] > 0
+  const least = photonCircle(spinning ? spun : 0) * mass
   const firstRadius = Math.max(from, FLOW_NEAREST)
   const first = firstRadius * unit
   const last = Math.max(to, FLOW_NEAREST) * unit
@@ -467,6 +582,16 @@ export function layPath (
   path.fill(0)
   flow.pathMade++
   const texelStep = (logNear - logFar) / (PATH_TEXELS - 1)
+  const logStep = (logNear - logFar) / PATH_FINE
+  pathLaid.far = far
+  pathLaid.near = near
+  pathLaid.logFar = logFar
+  pathLaid.logStep = logStep
+  pathLaid.unit = unit
+  pathLaid.second = second
+  pathLaid.mass = mass
+  pathLaid.farClock = farClock
+  pathLaid.tuning = tuning
   if (ring) {
     for (let i = 0; i < PATH_TEXELS; i++) path[i * 4 + 2] = circleTurn(Math.exp(logFar + i * texelStep), mass, tuning, farClock) / second
     track[2] = 0
@@ -474,7 +599,6 @@ export function layPath (
     pace[3] = 1
     return true
   }
-  const logStep = (logNear - logFar) / PATH_FINE
   const relativity = tuning.relativity
   const falloff = tuning.falloff
   // The inner edge, where the circles' L is least, and that L and the speed of sound there, by the matter's own clock
@@ -485,15 +609,22 @@ export function layPath (
     let leastMomentum = Infinity
     for (let k = 0; k <= PATH_FINE; k++) {
       const r = Math.exp(logFar + k * logStep)
-      const momentum = r * circularSpeed(r, pathNewton(r, mass, tuning), 1, relativity)
+      const momentum = r * (spinning ? spunCircle(r, tuning) : circularSpeed(r, pathNewton(r, mass, tuning), 1, relativity))
       if (momentum < leastMomentum) {
         leastMomentum = momentum
         inner = r
       }
     }
+    // Round a spin under knobs whose field holds no circle in the table's reach, no path stands
+    if (!Number.isFinite(leastMomentum)) return false
     held = leastMomentum
     sound = heightAt(inner, first, thick, flare) * held / inner
   }
+  // Round a spin, a in the main hole's Schwarzschild radii and in the body's own (Kerr's constants are in its own)
+  const spinLength = 0.5 * spunBody[2] * mass
+  const spinOwn = 0.5 * spunBody[2]
+  // The speed along the radius squared at the last fine step's start, which a plunge's constants are taken from
+  let alongBefore = sound * sound
   // The path summed inward, a fine step at a time at its middle radius
   fineTime[0] = 0
   fineTurn[0] = 0
@@ -505,7 +636,20 @@ export function layPath (
     const step = outer - inside
     let speed: number
     let turn = 0
-    if (still) {
+    if (still && spinning) {
+      // From rest at infinity with no L round a spin: E 1, and the work of Newton's pull with Relativity's share of
+      // Kerr's 3 a^2 E^2 / r^2 more, so 2 G M / r (1 + a^2 / r^2) at nature's knobs; the hole turns it as it falls
+      const pull = pathNewton(r, mass, tuning)
+      const speedSq = 2 * pull * r / (falloff - 1) + 6 * relativity * spinLength * spinLength * pull / (r * (falloff + 1))
+      spunHeld[0] = 1
+      spunHeld[1] = 0
+      spunHeld[2] = spinOwn * spinOwn
+      spunHeld[3] = 0
+      spunClock(r, tuning)
+      const clock = 1 + farClock * (spunOut[2] - 1)
+      speed = Math.sqrt(speedSq) * clock
+      turn = spunOut[1] * clock
+    } else if (still) {
       const speedSq = 2 * pathNewton(r, mass, tuning) * r / (falloff - 1)
       speed = Math.sqrt(speedSq) * (1 + farClock * (ownPace(1 - mass / r, speedSq, 0) - 1))
     } else if (r > inner) {
@@ -513,6 +657,19 @@ export function layPath (
       const height = heightAt(r, first, thick, flare)
       const circling = r * turn
       speed = Math.min(1.5 * viscosity * height * height * circling / Math.max(1 - Math.sqrt(inner / r), 1e-9), height * circling)
+    } else if (spinning) {
+      // Inside the edge round a spin: the same, the pull Kerr's with the constants of the speed the matter has at the
+      // step's start (along, and the edge's L round), and its turn L / r^2 and the hole's turn of its place
+      const across = held / r
+      spunField(r, Math.sqrt(alongBefore), across, tuning)
+      const pull = spunOut[0] - held * held / (r * r * r)
+      const middle = work + pull * (outer - r)
+      work += pull * step
+      const alongSq = sound * sound + 2 * Math.max(middle, 0)
+      alongBefore = sound * sound + 2 * Math.max(work, 0)
+      const clock = 1 + farClock * (spunOut[2] - 1)
+      speed = Math.sqrt(alongSq) * clock
+      turn = (across / r + spunOut[1]) * clock
     } else {
       // Inside the edge: E - V(r), the work of the pull and the turn from the edge in, with the edge's L
       const momentumSq = held * held
@@ -560,6 +717,40 @@ export function layPath (
   pace[2] = last < first ? 1 : -1
   pace[3] = pace[1] > 0 ? 1 : 0
   return pace[3] > 0
+}
+
+/**
+ * Where the path last laid (layPath, into `flow`) has a particle born at `band`, a multiple of the flow's first radius
+ * `first` (in its radii), at `age` of its life, into `out`: its radius in the flow's radii and the radians it has
+ * turned since its birth, the way the path runs. Read off the fine path itself in doubles, the law the table is laid
+ * from; pathAt of the flow vertex shader (line_shaders.ts) reads the same off the table's two rows, and the mirror
+ * row pathAt (scripts/mirrors/rows.mjs) holds the two together. A ring turns on its circle at its birth's radius.
+ */
+export function pathPlace (flow: FlowSettings, first: number, age: number, band: number, out: Float64Array) {
+  const laid = pathLaid
+  const born = Math.min(Math.max(band * first * laid.unit, laid.near), laid.far)
+  const way = flow.pace[2]
+  const span = flow.pace[1]
+  if (way === 0) {
+    out[0] = band * first
+    out[1] = laid.tuning ? circleTurn(born, laid.mass, laid.tuning, laid.farClock) / laid.second * age * span : 0
+    return out
+  }
+  const bornAt = fineAt(fineTime, born, laid.logFar, laid.logStep)
+  const time = Math.min(Math.max(bornAt + way * age * span / laid.second, 0), fineTime[PATH_FINE])
+  // The fine step the time falls in, by halves
+  let below = 0
+  let above = PATH_FINE
+  while (above - below > 1) {
+    const middle = (below + above) >> 1
+    if (fineTime[middle] <= time) below = middle
+    else above = middle
+  }
+  const gap = fineTime[below + 1] - fineTime[below]
+  const share = gap > 0 ? Math.min(Math.max((time - fineTime[below]) / gap, 0), 1) : 0
+  out[0] = Math.exp(laid.logFar + (below + share) * laid.logStep) / laid.unit
+  out[1] = way * (fineTurn[below] + share * (fineTurn[below + 1] - fineTurn[below]) - fineAt(fineTurn, born, laid.logFar, laid.logStep))
+  return out
 }
 
 /**

@@ -1001,8 +1001,9 @@ ${DISC_SHIFT_GLSL}
     return vec3(birth.x + u_pace_way * age * u_pace_span, birth.y, birth.z);
   }
 
-  // 1 while a particle stands on Gravity Pace's path at "age", 0 once it has run past either end: in at the photon
-  // sphere, where the hole takes it, or out past the farthest the band reaches
+  // 1 while a particle stands on Gravity Pace's path at "age", 0 once it has run past either end: in at light's circle
+  // (the photon sphere, round a spin the equator's circle of light the flow's way), where the hole takes it, or out
+  // past the farthest the band reaches
   float onPath (float age, float band) {
     if (u_pace_share <= 0.0 || u_pace_way == 0.0) return 1.0;
     float time = pathBirth(age, band).x;
@@ -1042,11 +1043,12 @@ ${DISC_SHIFT_GLSL}
       : (pow(1.0 + x, k) - 1.0) / (k * x);
     float angle = turn + u_path_wound * age * mean * pow(band, -u_law_turn);
     float share = band * pow(fallen, u_law_fall);
-    // Under Gravity Pace its share of the place is the field's own path's, the way Swirl turns (0: a straight fall)
+    // Under Gravity Pace its share of the place is the field's own path's, the way Swirl turns; at Swirl 0 the way a
+    // positive one would, where a spinning hole turns its fall (round one that does not, its path turns not at all)
     if (u_pace_share > 0.0) {
       vec2 path = pathAt(age, band);
       share = mix(share, path.x, u_pace_share);
-      angle = mix(angle, turn + sign(u_path_wound) * path.y, u_pace_share);
+      angle = mix(angle, turn + (u_path_wound < 0.0 ? -1.0 : 1.0) * path.y, u_pace_share);
     }
     float radius = share * u_place_unit;
     float height = u_shape_height * lift.x * radius;

@@ -1,9 +1,11 @@
 // A GLSL function run in Node: a reader of the part of GLSL the scene's laws are written in, so a law's
 // text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
 // of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
-// over), floats, ints, bools, vectors of two to four, arrays of floats, `out` parameters, if, for, while,
-// the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
-// below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges. What it
+// over), floats, ints, bools, vectors of two to four floats or ints, arrays of floats, `out` parameters, if, for,
+// while, the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
+// below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges; a table
+// of words (a usampler2D's, the lines' table) is read a texel at a time by texelFetch at an ivec2, as the words it
+// holds, which uintBitsToFloat takes back to the floats whose bits they are. What it
 // does not read (a struct, a matrix, a cube's sampler, a macro with arguments, the bitwise operators, a built-in
 // function of ints, as min of two) it says by name and stops: a law that needs one is read once the reader has it,
 // or is written with what it reads (a float's floor for an int's min, a division for a shift). A function's
@@ -48,9 +50,11 @@ export const CARD = { single: true, direct3d: true }
  * What a sampler of the text is handed: `width` x `height` points of `channels` numbers each (1 to 4), row
  * after row from the texture's first, as texImage2D takes them, and with `half` sent as half floats (R16F).
  * A 3D sampler's table has `depth` such layers one after another, as texImage3D takes them; bytes of a texture
- * of normalized bytes (RGBA8) are handed as the numbers the card reads them as, each byte over 255.
+ * of normalized bytes (RGBA8) are handed as the numbers the card reads them as, each byte over 255. With `words`
+ * the numbers are 32-bit unsigned words (a Uint32Array, sent as RGBA32UI and its kin), a usampler2D's, which only
+ * texelFetch reads.
  */
-export const table = (width, height, data, { channels = 1, half = false, depth = 0 } = {}) => ({ table: true, width, height, depth, data, channels, half })
+export const table = (width, height, data, { channels = 1, half = false, depth = 0, words = false } = {}) => ({ table: true, width, height, depth, data, channels, half, words })
 
 class Int {
   constructor (value) {
@@ -58,13 +62,16 @@ class Int {
   }
 }
 
-const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4'])
-// A sampler is a uniform's type alone: a table handed over, which only texture2D and texture read; the lines' table
-// is words (usampler2D, TABLE_GLSL in line_shaders.ts), declared beside a law's function and read by none
+const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4'])
+// A sampler is a uniform's type alone: a table handed over, which texture2D and texture read; the lines' table is
+// words (usampler2D, TABLE_GLSL in line_shaders.ts), a table of `words` texelFetch reads (Gravity Pace's paths, pathRead)
 const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
-const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'ivec2', 'ivec3', 'ivec4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
-const SIZES = { vec2: 2, vec3: 3, vec4: 4 }
+const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
+// A vector of ints is kept as a vector of whole numbers, made whole where it is made (ivec2 of floats cuts them
+// toward 0, as GLSL does)
+const INT_SIZES = { ivec2: 2, ivec3: 3, ivec4: 4 }
+const SIZES = { vec2: 2, vec3: 3, vec4: 4, ...INT_SIZES }
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
 const BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
 const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/='])
@@ -408,6 +415,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const weighed = share => (polynomials ? Math.round(share * 256) / 256 : share)
   function sample (given, at) {
     if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
+    if (given.words) throw new Error('the text filters a table of words, which a card reads only by texelFetch')
     const { width, height, depth, data, channels, half } = given
     const x = at[0] * width - 0.5
     const y = at[1] * height - 0.5
@@ -433,6 +441,28 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       if (depth === 0) return flat(0, part)
       return round(round(flat(layer, part) * (1 - deep)) + round(flat(layer + 1, part) * deep))
     })
+  }
+  // texelFetch: the texel at the whole place `at` (an ivec2, from the table's first point) of a 2D table, as it is
+  // held, with no filtering: a table of words gives its words, which only uintBitsToFloat or a comparison reads. A
+  // place outside the table, which a card reads as it likes, stops the run
+  function fetchTexel (given, at, level) {
+    if (!given || !given.table) throw new Error('the text reads a sampler it was handed no table for')
+    if (given.depth > 0 || !isVector(at) || at.length !== 2) throw new Error('the reader fetches a texel of a 2D table at an ivec2 alone')
+    if (plain(level) !== 0) throw new Error('the reader fetches a texel of a table\'s first level alone')
+    const { width, height, data, channels, half, words } = given
+    const [column, row] = at
+    if (!(column >= 0 && column < width && row >= 0 && row < height)) throw new Error(`the text fetches the texel ${column}, ${row} of a table ${width} by ${height}`)
+    return Float64Array.from({ length: 4 }, (_, part) => {
+      if (part >= channels) return part === 3 ? 1 : 0
+      const value = data[(row * width + column) * channels + part]
+      return words ? value : half && single ? Math.f16round(value) : stored(value)
+    })
+  }
+  // uintBitsToFloat: the float whose 32 bits a word holds
+  const bits = new DataView(new ArrayBuffer(4))
+  const fromBits = word => {
+    bits.setUint32(0, word)
+    return bits.getFloat32(0)
   }
 
   const isVector = value => value instanceof Float64Array
@@ -480,6 +510,8 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     cross: (a, b) => Float64Array.from([round(round(a[1] * b[2]) - round(a[2] * b[1])), round(round(a[2] * b[0]) - round(a[0] * b[2])), round(round(a[0] * b[1]) - round(a[1] * b[0]))]),
     texture2D: sample,
     texture: sample,
+    texelFetch: fetchTexel,
+    uintBitsToFloat: value => (isVector(value) ? value.map(fromBits) : fromBits(plain(value))),
     float: value => (value instanceof Int ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
     int: value => (value instanceof Int ? value : new Int(Math.trunc(value))),
     bool: value => (value instanceof Int ? value.value !== 0 : Boolean(value))
@@ -497,6 +529,10 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       for (let i = 0; i < size; i++) made[i] = flat[i]
       return made
     }
+  }
+  for (const type of Object.keys(INT_SIZES)) {
+    const made = BUILT[type]
+    BUILT[type] = (...parts) => made(...parts).map(Math.trunc)
   }
 
   // The four signs between two values: ints stay ints, a float beside a vector goes to each part

@@ -38,7 +38,9 @@ brightness alone: `lightEnergy`, `baseBrightness` and `trailIntensity` are the f
 - `flowGravity` 1 is the field's own path: a flow that turns drifts in as a thin disc for hundreds of turns
   (fewer at a higher `flowViscosity` or a thicker `flowAThick`), its life that whole drift, so it reads as a
   steady disc whose matter creeps in and plunges inside the last stable circle; with `flowASwirl` 0 it is a
-  straight fall from rest at infinity, timed by the pull.
+  straight fall from rest at infinity, timed by the pull. Round a spinning hole the circles, the last stable
+  one and the plunge are Kerr's in the spin's equator: with `blackHoleSpin` high the disc reaches in to 0.62
+  Schwarzschild radii going with the spin (4.5 against it), and a Swirl 0 fall is turned the way the hole spins.
 - `flowALife` long on a ring is a steady ring, short a twinkle; `flowACount` adds and takes particles at once.
   Every number of a flow moves along a track.
 - A spiral galaxy is three flows: an old disc without arms and a long Life; young stars on 2 arms of pitch
