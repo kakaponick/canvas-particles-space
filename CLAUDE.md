@@ -61,6 +61,11 @@ package's size before building it. `land.mjs` runs only `pnpm build`, `pnpm lint
 builds, the page's programs compile). Where this file or `docs/` asks for a check, a measure, a bench or a still,
 this word overrides it until the operator lifts it; the table below says what the checks were.
 
+**The plan is closed to new packages (13.12.2026)**, taken by the agent the operator talks to on the standing word
+of 09.12.2026, because the plan grew as fast as it was done: an agent enters no new package and splits none. A
+finding goes into its commit message, one line, and nowhere else; what a package leaves undone is written into
+its own section, never a new one.
+
 Each check owed is run once on the finished change, and what it prints goes into the commit message.
 `docs/checks.md` says how each works and how to read it.
 
