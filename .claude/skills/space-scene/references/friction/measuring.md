@@ -32,14 +32,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Cause: the model undercounts what a lane's long tail costs a warp on the card; at a bound of 32 it read 1.38 and
   1.16 where the card read 1.38 and 1.17. A package of a cost was entered from what runs to the bound, never from
   which texels are slowest.
-- Missing: `node scripts/lab.mjs sheet --set '<json>'`, the bench's sheet table traced on the card with each
-  texel's shots and stages read back, and in Node the table's reference light at every fourth texel each way and at
-  every texel the search leaves dark, in worker threads (`skyFirst`), with or without the march's half turn, and
-  each table's slowest lit and dark texels by stages, so a search's cost and its wrong texels are read in one run;
-  built for F31 and F38 outside the repository (`../f38-scratch` on this machine: survey.mjs, tailsky.mjs, slow.mjs).
+- Missing: the card's side of `node scripts/lab.mjs sheet`: a table of the scene's (`--set '<json>'`) traced on
+  the card with each texel's shots and stages read back, so the warps' cost is the card's and not the twin's
+  stages. The Node side, every texel of the survey's 22 tables searched by the twin with its shots and stages
+  and against the reference with or without the half turn, is `lab.mjs sheet` since F42's first part
+  (13.12.2026).
 - Where: `ECHO_MOVING_SHOTS` in `src/lib/blast_echo_moving.ts` (the habit: a change to the sheet table's search is
-  benched against master with its bound unchanged first, and a cost of it is sized by the slowest texels, lit and
-  dark, before a package names which), docs/composite_cost.md.
+  benched against master with its bound unchanged first, read whole by `node scripts/lab.mjs sheet` before and
+  after, and a cost of it is sized by the slowest texels, lit and dark, before a package names which),
+  `scripts/lab/sheet.mjs`, docs/composite_cost.md.
 
 ### Two instanced attributes that doubled a line pass hlsl read as a seventh more (2026-12-12)
 - Wanted / got: F20, each end of a star's stretch carrying its light, two vec4 of floats more a stretch; `lab.mjs hlsl`

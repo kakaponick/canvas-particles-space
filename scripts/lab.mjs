@@ -162,6 +162,19 @@
 // `udiv` +2 run for every particle with three `movc` picking the result (--keep, the lines after the loops'
 // `endif`); the repair, b1e55c7b against dbd78f64, `udiv` -2 and temps 166 -> 165.
 //
+// sheet reads the moving pair's sheet table whole, in Node, on no card and with no browser (lab/sheet.mjs says
+// how): the 22 tables of F31's survey, each texel searched by the card's twin with its light, shots and march
+// stages, against the reference's first image at every texel the search leaves dark (and at every n-th each way,
+// --sky), the reference's march leaving no light that goes round a hole (--turns half: the card's
+// half turn). A line a table: its dark texels, its shots, its slowest lit and dark texels by stages (the table's
+// time follows them, F38); the texels the reference reaches that the search leaves dark, lights later or earlier;
+// and how many of its dark ones the reference lights. It exits 1 where any such texel stands. --tables takes the
+// tables' names split at commas (p0-edge to p9-face, bench-turn, bench-spin), --every searches every n-th texel each
+// way, --sky the reference's n-th as well (0, none, the default), --rings the reference's rings of launches (8; the
+// finer, the more images it finds), --keep a file the run's texels are written to as JSON. On 14 threads
+// (13.12.2026) every texel of the 22 took 229 s and the reference at its 2 751 dark ones 761 s; at every fourth texel
+// each way besides, over an hour, which `--sky 4 --tables <some>` spares.
+//
 // The card. A mirror compares numbers a card worked out, so each command names its card first. The rows'
 // tolerances stand several times above the widest gap of the Node model of a card under Direct3D, where
 // asin, acos and atan are short polynomials the compiler writes out, the same on every card, and set the
@@ -195,7 +208,8 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
-  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)'
+  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)\n' +
+  'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--sky 0] [--rings 8] [--turns half] [--keep <file>]'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
 const STEP_NUMBERS = ['frames', 'every', 'count', 'half', 'radius', 'seed', 'collisions', 'pressure', 'delay', 'relativity', 'farClock', 'push', 'tick', 'aim', 'before', 'steps']
@@ -441,6 +455,29 @@ function hlslOptions (args) {
   return opts
 }
 
+// sheet's options: the tables, how sparse the search and the reference, the reference's rings and turn, a file
+function sheetOptions (args) {
+  const opts = {}
+  const whole = (flag, value, least) => {
+    const number = Number(value)
+    if (!(Number.isInteger(number) && number >= least)) throw new Error(`${flag} takes a whole number from ${least}`)
+    return number
+  }
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i]
+    if (flag === '--tables') opts.tables = (args[++i] ?? '').split(',').map(word => word.trim()).filter(Boolean)
+    else if (flag === '--every') opts.every = whole(flag, args[++i], 1)
+    else if (flag === '--sky') opts.sky = whole(flag, args[++i], 0)
+    else if (flag === '--rings') opts.rings = whole(flag, args[++i], 1)
+    else if (flag === '--turns') {
+      if (args[++i] !== 'half') throw new Error('--turns takes "half", the card\'s half turn; without it the reference leaves no light that turns')
+      opts.turns = Math.PI
+    } else if (flag === '--keep') opts.keep = path.resolve(args[++i] ?? '')
+    else throw new Error(`sheet has no option ${flag}`)
+  }
+  return opts
+}
+
 // A tree's src/: a folder as it stands, or a commit's, written out of git into the temporary folder once
 function treeOf (name) {
   const own = path.resolve(name)
@@ -643,7 +680,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'seek', 'hlsl'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'seek', 'hlsl', 'sheet'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -652,6 +689,12 @@ let ok = false
 try {
   if (command === 'hlsl') {
     ok = await hlsl(hlslOptions(rest))
+    process.exit(ok ? 0 : 1)
+  }
+  if (command === 'sheet') {
+    const { sheetSurvey } = await import('./lab/sheet.mjs')
+    ok = await sheetSurvey(sheetOptions(rest))
+    console.log(`VERDICT lab.mjs sheet ${ok ? 'held' : 'did not hold'}`)
     process.exit(ok ? 0 : 1)
   }
   if (command === 'shaders' && rest.length > 0) throw new Error('shaders takes no options')

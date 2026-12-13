@@ -175,6 +175,11 @@ export const LIGHT_PAIR = { first: 0, second: 3, centre: 6, sizes: 9, turn: 11, 
 // second took it, 0 where it was lost; its place, its velocity, its light-time, and light's clock there
 export const MOVING_HIT = { state: 0, place: 1, heading: 4, time: 7, clock: 8, length: 9 } as const
 
+// The shots the twin's searches have taken and the stages its marches have stepped, for the sheet table's survey
+// (`node scripts/lab.mjs sheet`), which sets them to 0 before a texel and reads them after: the search's cost by
+// texel, since the table's time follows its slowest texels (F31, F38)
+export const MOVING_TALLY = { shots: 0, stages: 0 }
+
 // The card's steps for the blast's light (the camera's ray takes the same count at the still pair's share of the
 // stride): the still pair's share, and twice its steps at most, which light slowed five times and more spends by
 // the holes that outrun it (frame time holds the count: light slowed twenty times by the closest pair wants
@@ -343,12 +348,13 @@ function leave (hit: Float64Array | number[], state: number, place: Float64Array
  * echoMovingMarch's twin: light from `x0` moving at `v0` (by its affine parameter) through the pair `pair`
  * (LIGHT_PAIR), which stands `t0` after its own moment as the light sets out, with light where `sense` is 1 and
  * against it where it is -1, to the plane dot(x, way) = level, or the sphere |x| = level with way 0, which light
- * whose heading has turned past half a turn does not reach; into `hit` (MOVING_HIT), and its state returned. A step is the still pair's (pairMarch of blast_echo.ts: its stride, its
- * cut where the step's cubic crosses, its clock Simpson's), with the pair's time one more number the step
- * carries: each of its four stages lays the pair where it stands then.
+ * whose heading has turned past `turns` radians does not reach (half a turn, the card's: F42 of
+ * docs/physics_plan.md); into `hit` (MOVING_HIT), and its state returned. A step is the still pair's (pairMarch of
+ * blast_echo.ts: its stride, its cut where the step's cubic crosses, its clock Simpson's), with the pair's time one
+ * more number the step carries: each of its four stages lays the pair where it stands then.
  */
 export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0: ArrayLike<number>, t0: number, sense: number,
-  way: ArrayLike<number>, level: number, { step, steps }: PairSteps, hit: Float64Array | number[]) {
+  way: ArrayLike<number>, level: number, { step, steps }: PairSteps, hit: Float64Array | number[], turns = Math.PI) {
   const P = LIGHT_PAIR
   const slow = pair[P.slow]
   const round = way[0] === 0 && way[1] === 0 && way[2] === 0
@@ -373,6 +379,7 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
   let middle = 0
   let stage = 0
   for (let i = 0; i < 4 * steps; i++) {
+    MOVING_TALLY.stages++
     const clock = lightAt(pair, stageAt, stageGoing, stageTime, sense)
     size1 = row[PAIR_SIZES]
     size2 = row[PAIR_SIZES + 1]
@@ -469,7 +476,7 @@ export function movingMarch (pair: ArrayLike<number>, x0: ArrayLike<number>, v0:
         const cy = going[2] * nextGoing[0] - going[0] * nextGoing[2]
         const cz = going[0] * nextGoing[1] - going[1] * nextGoing[0]
         bent += Math.atan2(Math.sqrt(cx * cx + cy * cy + cz * cz), going[0] * nextGoing[0] + going[1] * nextGoing[1] + going[2] * nextGoing[2])
-        if (bent > Math.PI) return leave(hit, close1 < close2 ? -1 : -2, nextAt, nextGoing, time, 0)
+        if (bent > turns) return leave(hit, close1 < close2 ? -1 : -2, nextAt, nextGoing, time, 0)
       }
       if (next >= 0) {
         // Cut where the step's cubic crosses (echoCurve's), by two secants
@@ -653,6 +660,7 @@ function startAt (polar: number, round: number) {
 // place, where the two say nothing)
 function shoot (a: number, b: number, steps: PairSteps) {
   const H = MOVING_HIT
+  MOVING_TALLY.shots++
   for (let c = 0; c < 3; c++) launch[c] = aim[AIM.start + c] + a * aim[AIM.across + c] + b * aim[AIM.lifted + c]
   // Marched in the pair's frame, and where it landed and its heading turned back into the aim's
   for (let c = 0; c < 3; c++) turned[c] = launch[0] * basis[c] + launch[1] * basis[3 + c] + launch[2] * basis[6 + c]
@@ -1045,8 +1053,12 @@ const SKY_LANDED = 1e-6
 const FINE_LANDED = 1e-9
 const SKY_APART = 1e-3
 const SKY_HEADED = 0.05
+// The rings a survey may ask the reference for at most (movingLegFine's `rings`), and the turn its march leaves
+// light at, set by movingLegFine for its shots
+export const SKY_MOST = 64
+let skyTurns = Math.PI
 const skyHit = new Float64Array(MOVING_HIT.length)
-const skyImages = new Float64Array(3 * SKY_RINGS * 2 * SKY_RINGS)
+const skyImages = new Float64Array(3 * SKY_MOST * 2 * SKY_MOST)
 const skyAt = { off: 0, out: 0, late: 0 }
 
 // One shot of the reference from the blast along (dx, dy, dz) to the sphere through the place `to` (the pair from
@@ -1059,7 +1071,7 @@ function skyShot (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<nu
   turned[0] = dx / length
   turned[1] = dy / length
   turned[2] = dz / length
-  if (movingMarch(legPair, ORIGIN, turned, 0, 1, ROUND, dist, steps, skyHit) <= 0) return false
+  if (movingMarch(legPair, ORIGIN, turned, 0, 1, ROUND, dist, steps, skyHit, skyTurns) <= 0) return false
   const qx = skyHit[H.place] / dist
   const qy = skyHit[H.place + 1] / dist
   const qz = skyHit[H.place + 2] / dist
@@ -1140,10 +1152,13 @@ function skyNewton (to: ArrayLike<number>, e1: ArrayLike<number>, e2: ArrayLike<
  * launch shared its defects, a later image taken for the first): every image of the blast at the place, found by
  * Newton's steps from launches all round the sky in the card's steps, each then found again in steps finer
  * (MOVING_FINE) to a thousand millionth of the distance; how much later than its distance at c the first of them
- * gets there, or ECHO_NONE where none does.
+ * gets there, or ECHO_NONE where none does. `rings` of launches (SKY_MOST at most), and light left once its heading
+ * has turned past `turns` radians: half a turn, the card's march, or more for light that goes round a hole (F42).
  */
-export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number, toZ: number) {
+export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number, toZ: number, rings = SKY_RINGS, turns = Math.PI) {
   const P = LIGHT_PAIR
+  if (!(rings >= 1 && rings <= SKY_MOST)) throw new Error(`movingLegFine: rings from 1 to ${SKY_MOST}, not ${rings}`)
+  skyTurns = turns
   fromCentre(pair)
   const to = [toX - pair[P.centre], toY - pair[P.centre + 1], toZ - pair[P.centre + 2]]
   const dist = Math.hypot(to[0], to[1], to[2])
@@ -1157,9 +1172,9 @@ export function movingLegFine (pair: ArrayLike<number>, toX: number, toY: number
   let images = 0
   let first = ECHO_NONE
   const d = [0, 0, 0]
-  for (let i = 0; i < SKY_RINGS; i++) {
-    const polar = Math.PI * (i + 0.5) / SKY_RINGS
-    const round = Math.max(1, Math.round(2 * SKY_RINGS * Math.sin(polar)))
+  for (let i = 0; i < rings; i++) {
+    const polar = Math.PI * (i + 0.5) / rings
+    const round = Math.max(1, Math.round(2 * rings * Math.sin(polar)))
     for (let k = 0; k < round; k++) {
       const turn = 2 * Math.PI * (k + 0.5) / round
       d[0] = Math.cos(polar)
