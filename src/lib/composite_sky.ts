@@ -3,6 +3,7 @@
 // pass's fragment shader; the laws are in docs/scene.md, "3D's places and sky"
 
 import type { UniformRows } from './uniform_rows'
+import { WEB_STARS } from './cosmic_clock'
 
 // The sky's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const SKY_ROWS = {
@@ -28,6 +29,12 @@ export const SKY_ROWS = {
   // The cosmic web's shape: a void's width in CSS pixels, the filaments' half width as a share of it, galaxy places across a void, a
   // galaxy's width as a share of the gap between places
   webShape: ['cell', 'width', 'galaxies', 'size'],
+  // The share of today's stars the cosmic web's galaxies held when the light we see of them left, at the WEB_STARS
+  // even steps of the way from the sky's centre to the plasma's wall (fillWebStars in cosmic_clock.ts)
+  webStarsA: ['s0', 's1', 's2', 's3'],
+  webStarsB: ['s4', 's5', 's6', 's7'],
+  webStarsC: ['s8', 's9', 's10', 's11'],
+  webStarsD: ['s12', 's13', 's14', 's15'],
   // The primordial plasma: its wall's radius round the sky's centre and how far past it the plasma is hottest, CSS pixels; its
   // mottles' size in CSS pixels and their share of its light
   plasmaShape: ['radius', 'depth', 'grain', 'mottle'],
@@ -169,10 +176,15 @@ export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture
   // surface of last scattering, where the young universe's light was let go; past it, looking further is
   // looking further back, so the plasma grows hotter and brighter out to the Big Bang's horizon, mottled by
   // the young universe's slight differences of density
+  // How much of a point d CSS pixels from the sky's centre the plasma covers: none inside its wall, all past
+  // it, across three pixels at its edge; with no wall left the plasma fills the frame
+  float plasmaCover (float d) {
+    return u_plasmaShape_radius <= 0.0 ? 1.0 : smoothstep(-1.5, 1.5, d - u_plasmaShape_radius);
+  }
+
   vec3 primordialPlasma (vec2 fromCentre) {
     float past = length(fromCentre) - u_plasmaShape_radius;
-    // With no wall left the plasma fills the frame, hottest everywhere
-    float wall = u_plasmaShape_radius <= 0.0 ? 1.0 : smoothstep(-1.5, 1.5, past);
+    float wall = plasmaCover(length(fromCentre));
     if (wall <= 0.0) return vec3(0.0);
     float heat = u_plasmaShape_radius <= 0.0 ? 1.0 : clamp(past / max(u_plasmaShape_depth, 0.5), 0.0, 1.0);
     vec2 p = fromCentre / max(u_plasmaShape_grain, 1.0);
@@ -182,6 +194,21 @@ export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture
       + 0.2 * valueNoise3(vec3(p * 4.37 + 3.7, boil * 2.3));
     float mottle = 1.0 + u_plasmaShape_mottle * (2.0 * n - 1.0);
     return mix(u_plasmaColor, u_plasmaHot, heat) * mix(u_plasmaWall, 1.0, heat) * mottle * wall;
+  }
+
+  // The share of the cosmic web's light seen d CSS pixels from the sky's centre while the plasma stands round
+  // it: none behind its wall, which no light crosses; inside it the web's galaxies as they stood when the light
+  // we see of them left, holding the share of today's stars made by then, read straight between the steps of the
+  // way out to the wall the main thread works out (webStars, fillWebStars in cosmic_clock.ts)
+  float webSeen (float d) {
+    float clear = 1.0 - plasmaCover(d);
+    if (clear <= 0.0) return 0.0;
+    float k = min(d / u_plasmaShape_radius, 1.0) * ${(WEB_STARS - 1).toFixed(1)};
+    float stars = dot(max(1.0 - abs(k - vec4(0.0, 1.0, 2.0, 3.0)), 0.0), vec4(u_webStarsA_s0, u_webStarsA_s1, u_webStarsA_s2, u_webStarsA_s3))
+      + dot(max(1.0 - abs(k - vec4(4.0, 5.0, 6.0, 7.0)), 0.0), vec4(u_webStarsB_s4, u_webStarsB_s5, u_webStarsB_s6, u_webStarsB_s7))
+      + dot(max(1.0 - abs(k - vec4(8.0, 9.0, 10.0, 11.0)), 0.0), vec4(u_webStarsC_s8, u_webStarsC_s9, u_webStarsC_s10, u_webStarsC_s11))
+      + dot(max(1.0 - abs(k - vec4(12.0, 13.0, 14.0, 15.0)), 0.0), vec4(u_webStarsD_s12, u_webStarsD_s13, u_webStarsD_s14, u_webStarsD_s15));
+    return clear * stars;
   }`
 
 export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is, with every number its own. The noise is read
@@ -359,8 +386,10 @@ export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
     }
     if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid, read where the bent ray lands, as the stars are:
-      // light from behind the holes passes them, and their lenses bend it
-      emitted += screenLight(cosmicWeb(cssPx - u_skyLens_centre) * u_web);
+      // light from behind the holes passes them, and their lenses bend it. Inside the plasma's wall, while it
+      // stands, as it stood when its light left (webSeen), which multiplies its light
+      float seen = u_plasma > 0.0 ? webSeen(length(cssPx - u_skyLens_centre)) : 1.0;
+      if (seen > 0.0) emitted += screenLight(cosmicWeb(cssPx - u_skyLens_centre) * u_web) * seen;
     }
     if (u_plasma > 0.0) {
       // Round the sky's centre too, the wall the cosmic web lies within

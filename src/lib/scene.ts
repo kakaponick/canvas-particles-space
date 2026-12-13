@@ -54,6 +54,7 @@ import { discAxisOfSpin } from './disc_kerr'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createRandom, seedRandom } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
+import { WEB_STARS, fillWebStars } from './cosmic_clock'
 import { createGrade, readGrade } from './grade'
 import { turnPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
@@ -434,6 +435,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     tearings: 0,
     // The Star Index the stars' table of mass was last written for (starIndexTable), NaN before it was
     starIndexMade: NaN,
+    // The age the cosmic web's stars were last worked out for (fillWebStars, into the composite's webStars), none yet
+    webStarsAge: NaN,
     // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
     metresWas: NaN
   }
@@ -846,6 +849,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       webSuper: 3.1,
       webSuperContrast: 1,
       webColor: createSceneColor(),
+      webStars: new Float64Array(WEB_STARS),
       plasma: 0,
       plasmaRadius: 0,
       plasmaDepth: 1,
@@ -3223,6 +3227,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.webSuper = state.cosmicWebSuper
     composite.webSuperContrast = state.cosmicWebSuperContrast
     readSceneColor(composite.webColor, state.cosmicWebColor)
+    // The web's galaxies by the stars they held when their light left, while the plasma's wall stands round them
+    // and tells how far back each is seen; worked out again only when the age it is seen at moves
+    if (composite.web > 0 && state.skyLight * state.plasma > 0 && state.cosmicWebAge !== own.webStarsAge) {
+      fillWebStars(composite.webStars, state.cosmicWebAge)
+      own.webStarsAge = state.cosmicWebAge
+    }
     // The primordial plasma beyond the cosmic web, round the same centre
     composite.plasma = state.skyLight * state.plasma
     composite.plasmaRadius = state.plasmaRadius / 100 * shortSide

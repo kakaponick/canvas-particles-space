@@ -1163,11 +1163,12 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="web">
-          {/* How bright and how large the web is, its filaments, its galaxies and their colour */}
+          {/* How bright and how large the web is, its filaments, its galaxies and their colour, and the age it is seen at */}
           <SettingSlider field="cosmicWeb" />
           <SettingSlider field="cosmicWebCell" />
           <SettingSlider field="cosmicWebWidth" />
           <SettingColor field="cosmicWebColor" />
+          <SettingSlider field="cosmicWebAge" />
           <SettingsFine>
             {/* Its galaxies and how many of their places are filled, the room in the middle, then what is dense and
               what is empty, and the superclusters over it */}

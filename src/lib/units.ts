@@ -256,6 +256,16 @@ export const IDEAL_GAS_GAMMA = 5 / 3
 // of another length takes its share of that (frameScale)
 export const REFERENCE_FPS = 60
 
+// The universe as Planck measured it (Planck 2018 VI, TT,TE,EE+lowE+lensing), flat: the Hubble constant in km/s
+// a megaparsec; the shares of today's density in matter and in radiation (photons and three massless
+// neutrinos, 4.18e-5 / h^2), the rest the vacuum's; and the redshift at which the plasma let its light go
+export const HUBBLE_KM_S_MPC = 67.4
+export const COSMIC_MATTER = 0.315
+export const COSMIC_RADIATION = 9.2e-5
+export const LAST_SCATTERING_Z = 1089.9
+// The Hubble time, 1 / H0, in billions of years: a megaparsec in km over a billion Julian years in seconds
+export const HUBBLE_GYR = 3.0857e19 / HUBBLE_KM_S_MPC / 3.15576e16
+
 /**
  * The world a frame stands in, which advance (scene.ts) lays once a frame and hands on by name: the main
  * hole's shadow as it stands (formed, grown by a merger) and its Schwarzschild radius, in CSS pixels at the

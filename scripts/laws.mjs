@@ -138,7 +138,7 @@ import { KEPT, heldAt, keep, keptFile, keptRun, readsOf, recordReads, subjectKey
 
 // The subjects, a file of scripts/laws/ each by its name, in the order their laws are printed
 const SUBJECTS = ['stars', 'pair', 'ringing', 'merger', 'rays', 'kerr', 'light_front', 'measure', 'sheet_measure', 'sheet_matter', 'sheet_light', 'mirrors',
-  'bodies', 'heat', 'field', 'birth', 'flight', 'blast', 'jets', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'finish']
+  'bodies', 'heat', 'field', 'birth', 'flight', 'blast', 'jets', 'kerr_matter', 'light', 'ends', 'world', 'waves', 'flows', 'echo', 'finish', 'sky']
 
 // The modules of src/lib the laws read, each under its own name in the bundle
 const MODULES = [
@@ -147,7 +147,7 @@ const MODULES = [
   'webgl_shaders', 'field_step', 'black_body', 'shift_light', 'star_surface', 'marks_program', 'magnetosphere', 'magnetosphere_table', 'base_speed',
   'field_feedback', 'jet_table', 'step_jet', 'simulation_specs', 'beams', 'photon_program', 'kerr_orbit', 'composite_shader', 'newborn_fall', 'newborn_swirl',
   'step_laws', 'step_birth', 'pair_metric', 'orbit_age', 'merger_fits', 'merger_attach', 'merger_ring', 'merger_phases', 'tidal_debris', 'flows',
-  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'composite_film', 'blast'
+  'remnant_fit', 'remnant_table', 'last_stretch', 'blast_echo_moving', 'pair_clock', 'camera_pose', 'grade', 'composite_film', 'blast', 'cosmic_clock'
 ]
 // The page's store, whose state is the settings a scene is handed at their defaults (stand_in.mjs)
 const STORE = 'particle_store'

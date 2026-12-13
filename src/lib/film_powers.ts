@@ -94,7 +94,8 @@ const STARS_FROM = 0.5
 const STARS_TO = 17.5
 const WEB_PEAK = 1.6
 const WEB_FROM = 24.4
-// The plasma is lit while its wall is nearer the middle than this many short sides: the frame's corner and some
+// The plasma is lit while its wall is nearer the middle than this many short sides (the frame's corner and some),
+// and while the cosmic web is lit, whose depth its wall tells
 const PLASMA_SEEN = 1.5
 // The frame's size is read this often when the plan looks for when things are seen: at least every 1/240 s
 // (a power of ten crossed in a fast dive), and no more than this many times in a film of an hour
@@ -722,9 +723,12 @@ export function applyPowers (powers: PowersPlan, settings: Record<string, unknow
     settings.cosmicWebCell = clamp(100 * VOID / span, SLIDERS.cosmicWebCell.min, SLIDERS.cosmicWebCell.max)
   }
   if (drives.has('plasma')) {
-    // Lit only while its wall is inside the frame's corners: past them nothing of it is on the frame, and its
-    // block of the composite pass costs every pixel
-    settings.plasma = LAST_SCATTERING / span < PLASMA_SEEN ? 1 : 0
+    // Lit while its wall is inside the frame's corners, and while the web is lit: the wall tells the web how far
+    // back each point of it is seen (docs/scene/sky.md, "The cosmic web"), and the web lit before it would turn
+    // dark round the frame's edge at a stroke as it came on. Past the corners nothing of it is on the frame, and
+    // its block of the composite pass costs a pixel inside the wall a comparison
+    const webLit = drives.has('cosmicWeb') && Number(settings.cosmicWeb) > 0
+    settings.plasma = LAST_SCATTERING / span < PLASMA_SEEN || webLit ? 1 : 0
     settings.plasmaRadius = Math.min(100 * LAST_SCATTERING / span, SLIDERS.plasmaRadius.max)
     settings.plasmaDepth = Math.min(100 * (OBSERVABLE - LAST_SCATTERING) / span, SLIDERS.plasmaDepth.max)
   }

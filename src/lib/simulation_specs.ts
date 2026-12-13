@@ -48,6 +48,7 @@ export const SETTING_UNITS = {
   stops: 'stops of exposure, each a doubling of the light',
   metres: 'a length in metres, as the power of ten it is',
   kelvin: 'kelvin',
+  gyr: 'billions of years',
   gauss: 'a magnetic field in gauss, as the power of ten it is',
   rsPower: 'a length in Schwarzschild radii of the main black hole, as the power of ten it is',
   massPower: 'a mass in the main black hole\'s masses, as the power of ten it is',
@@ -145,6 +146,7 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   // Shown with a caret, and said in words (metresSaid)
   metres: (value, digits) => `10^${value.toFixed(digits)} m`,
   kelvin: (value, digits) => `${fix(value, digits)} K`,
+  gyr: (value, digits) => `${fix(value, digits)} Gyr`,
   // Shown with a caret, and said in words (gaussSaid)
   gauss: (value, digits) => `10^${value.toFixed(digits)} G`,
   // Shown with a caret, and said in words (rsSaid, massSaid)
@@ -177,6 +179,7 @@ const share = measure('share')
 const percent = measure('percent')
 const times = measure('times')
 const kelvin = measure('kelvin')
+const gyr = measure('gyr')
 const lightSpeeds = measure('lightSpeeds')
 const em = measure('em')
 const cells = measure('cells')
@@ -1890,15 +1893,21 @@ export const SIMULATION_SETTING_SPECS = {
     // frame's reach: at the default Void Size (30 px) a supercluster's cell is 2 400 px across, past the corner of
     // a 4K screen at a pixel ratio of 1 (scripts/laws/ends.mjs)
     cosmicWebSuper: curved(spoken(spec('Size', 1, 80, 0.1, times(1), 'A supercluster\'s cell, in voids across', { default: 3.1, gate: ['cosmicWeb', 'skyLight'] }), 'Cosmic Web Supercluster Size'), 3),
-    cosmicWebSuperContrast: spoken(spec('Contrast', 0, 1, 0.01, share(0), 'Rich filaments against bare; 0 = alike', { default: 1, gate: ['cosmicWeb', 'skyLight'] }), 'Cosmic Web Supercluster Contrast')
+    cosmicWebSuperContrast: spoken(spec('Contrast', 0, 1, 0.01, share(0), 'Rich filaments against bare; 0 = alike', { default: 1, gate: ['cosmicWeb', 'skyLight'] }), 'Cosmic Web Supercluster Contrast'),
+    // Ends: 0, its own range: the Big Bang, before any light was let go, every galaxy still to come; 13.79,
+    // nature's: today (AGE_TODAY in cosmic_clock.ts, Planck's 13.787), the oldest anyone has seen the universe.
+    // It acts while the plasma's wall stands round the web, which says how far back a point of it is seen
+    cosmicWebAge: spoken(spec('Seen At', 0, 13.79, 0.01, gyr(2), 'The universe\'s age the web is seen at', { default: 13.79, real: 13.79, gate: ['cosmicWeb', 'plasma', 'plasmaRadius', 'skyLight'] }), 'Cosmic Web Seen At')
   }),
   ...within('plasma', {
     // Ends: 0, off; 3, where the picture stops: 6 draws as 3 does (a 1080p still)
     plasma: spoken(spec('Brightness', 0, 3, 0.01, times(2), 'The young universe\'s glowing wall; 0 = off', { default: 0, gate: ['skyLight'] }), 'Plasma Brightness'),
     // Ends: 0, its own range: no wall, the plasma fills the frame as it filled the universe before its light
-    // was let go; 400, the frame's reach: past the farthest corner a 16:9 frame has from a sky's centre
-    // anywhere on it (2.04 short sides), where only a lens shows the wall
-    plasmaRadius: curved(spoken(spec('Last Scattering', 0, 400, 0.1, percent(1), 'Radius of the plasma\'s wall, % short side', { default: 40, gate: ['plasma', 'skyLight'] }), 'Plasma Last Scattering'), 3),
+    // was let go; 21 000, where the picture stops: the wall tells the cosmic web how far back each point of it is
+    // seen, and from 210 short sides out the web at the farthest corner a 16:9 frame has from a sky's centre
+    // anywhere on it (2.04 short sides) holds 0.99 of today's stars and more (fillWebStars in cosmic_clock.ts),
+    // so a pull back from the web's first scale (a frame 172 times smaller than the wall) finds it true
+    plasmaRadius: curved(spoken(spec('Last Scattering', 0, 21000, 0.1, percent(1), 'Radius of the plasma\'s wall, % short side', { default: 40, gate: ['plasma', 'skyLight'] }), 'Plasma Last Scattering'), 4),
     // Ends: 0, none: hottest at the wall, a sharp rim; 100, where the picture stops: 200 moves the frame 11% as
     // much as the default to 100 does (a 1080p still)
     plasmaDepth: curved(spoken(spec('Depth', 0, 100, 0.1, percent(1), 'How far past the wall it is hottest', { default: 3, gate: ['plasma', 'skyLight'] }), 'Plasma Depth'), 3),

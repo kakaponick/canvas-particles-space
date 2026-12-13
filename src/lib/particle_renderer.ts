@@ -566,6 +566,10 @@ export interface CompositeSettings {
   webSuper: number
   webSuperContrast: number
   webColor: SceneColor
+  // The share of today's stars the web's galaxies held when the light we see of them left, at even steps of the
+  // way from the sky's centre to the plasma's wall (WEB_STARS of them, fillWebStars in cosmic_clock.ts), read
+  // while the plasma stands round the web
+  webStars: Float64Array
   // The primordial plasma: brightness (0 turns it off), the wall's radius and the depth past it where it is
   // hottest in CSS pixels, its mottles' size in CSS pixels, their share of its light and how fast they change,
   // and its colours at the wall and where it is hottest
@@ -2938,6 +2942,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'contrast', Math.min(Math.max(settings.webSuperContrast, 0), 1))
       // No smaller than a void's own cell: the foam over the web is the larger one
       setUniform1f(gl, u.webSuper, Math.max(settings.webSuper, 1))
+      if (settings.plasma > 0) {
+        const stars = settings.webStars
+        put4(gl, u.webStarsA, 's0', stars[0], 's1', stars[1], 's2', stars[2], 's3', stars[3])
+        put4(gl, u.webStarsB, 's4', stars[4], 's5', stars[5], 's6', stars[6], 's7', stars[7])
+        put4(gl, u.webStarsC, 's8', stars[8], 's9', stars[9], 's10', stars[10], 's11', stars[11])
+        put4(gl, u.webStarsD, 's12', stars[12], 's13', stars[13], 's14', stars[14], 's15', stars[15])
+      }
     }
     setUniform1f(gl, u.skyGrid, settings.skyGrid)
     if (settings.skyGrid > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
