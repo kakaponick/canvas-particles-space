@@ -20,7 +20,10 @@ texture, program or per-particle value joins it.
    asks summed by passes of points the same way and a table drawn from the sums, which one draw of their spares
    an image searches, `cutTrails`: a buffer a feedback writes is named by no vertex attribute of the array bound
    meanwhile, enabled or not, or ANGLE refuses the draw and writes nothing, so the sums' and the table's programs
-   keep arrays of their own; a star's spare reads its stretch from the ring of traces the table's texture holds
+   keep arrays of their own; a program that takes an integer attribute keeps its array on in every draw, one
+   that reads nothing of it included (the stars' spares): an attribute whose array is off reads its generic
+   value, a float, and WebGL2 refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as
+   what is missing (F39's spares, 13.12.2026); a star's spare reads its stretch from the ring of traces the table's texture holds
    below its bands, laid a row at a time as `keepRow` lays it in the ring's buffer, `putRecords`), and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;

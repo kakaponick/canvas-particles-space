@@ -11,6 +11,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab/step.js`; the habit meanwhile: sweep the GLSL's function over every place a body can
   stand, beside the camera and behind it included, against the same line solved exactly, before the first still.
 
+### A draw WebGL refused bisected as a wrong slice (2026-12-13)
+- Wanted / got: why F39's stars' spares left 105 269 pixels of a still; a bisect of a still a build blamed the
+  spares' search or their drawing, while the draw itself was refused: the spares turned the trace's arrays off,
+  and an integer attribute whose array is off reads a float, which WebGL2 refuses (INVALID_OPERATION), so no spare
+  was drawn. A still shows a refused draw only as what is missing.
+- Missing: the context's error read after a still's frame (the tracer, `lab.mjs`'s stills), naming the draw
+  refused.
+- Where: `drawOrbits` in `src/lib/particle_renderer.ts`; the habit, docs/render.md's rule of integer attributes,
+  and `gl.getError()` read after the frame before a still is bisected.
+
 ### The sheet search's misses listed only by an hour-and-a-half survey (2026-12-13)
 - Wanted / got: F42's step 2, the texels the search leaves dark that the front lights, with the front's launch for
   each, to try a search on; `lab.mjs sheet` gives them only at its end, after the search (3 minutes), the front (55

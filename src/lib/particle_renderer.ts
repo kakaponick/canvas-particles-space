@@ -1548,11 +1548,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A stroke is read one record an instance: the field's from the buffer its step wrote (field_feedback.ts),
   // an orbit's trace from the ring of rows. Points the three attributes at the trace `offset` bytes into
   // the trace buffer, which must be bound: its start in the scene and the dimming, its end and brightness,
-  // its colour, and the light each end left with, as half floats, in the place of a stroke's second light
+  // its colour, its four bytes as one word, which the shader turns into numbers as a spare reading the ring does
+  // (orbitVertexShaderSource), and the light each end left with, as half floats, in the place of a stroke's
+  // second light. The field's strokes point the colour's place at their own bytes again before they draw
+  // (bindStrokes in field_feedback.ts)
   function pointTraces (offset: number) {
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.segment, 4, gl.FLOAT, false, STRETCH_STRIDE, offset)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, STRETCH_STRIDE, offset + 16)
-    gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, STRETCH_STRIDE, offset + 32)
+    gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.color, 1, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + 32)
     gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.secondLight, 4, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + STRETCH_LIGHT * 4)
     gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.orbitFrame, 3, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + STRETCH_FRAME * 4)
   }
@@ -2278,8 +2281,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, stretchIndexBuffer)
     gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD)
     // Each image's stretches, each its first slice, then the spares its trails ask, FLOW_SEGMENTS an instance,
-    // each reading its stretch from the ring below the table, so the stretches' attributes are left out of
-    // their draw
+    // each reading its stretch from the ring below the table. The spares read nothing of the stretches'
+    // attributes, but their arrays stay on, pointed at the ring's front, which holds a stretch for every instance:
+    // an attribute whose array is off reads its generic value, a float, and WebGL2 refuses a draw whose program
+    // takes an integer there (a_color, a_light, a_frame) and draws nothing (docs/render.md)
     const instances = Math.ceil(trails * ORBIT_SPARES / FLOW_SEGMENTS)
     for (let image = 0; image < imagesDrawn(step, front); image++) {
       setUniform1f(gl, orbitUniforms.second, image)
@@ -2288,18 +2293,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       pointTraces(from * STRETCH_STRIDE)
       setUniform1f(gl, orbitUniforms.drawnFrom, 0)
       gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, head)
+      if (stretches > head || cut) pointTraces(0)
       if (stretches > head) {
-        pointTraces(0)
         setUniform1f(gl, orbitUniforms.drawnFrom, head)
         gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, to)
       }
-      for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
-      gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
       if (cut) {
         setUniform1f(gl, orbitUniforms.cuts, 3)
         gl.drawElementsInstanced(gl.TRIANGLES, FLOW_INDEX_COUNT, gl.UNSIGNED_SHORT, 0, instances)
         setUniform1f(gl, orbitUniforms.cuts, 1)
       }
+      for (const location of TRACE_ATTRIBUTES) gl.disableVertexAttribArray(location)
+      gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
     }
     gl.blendEquation(gl.FUNC_ADD)
     lendTitle(titleTexture)

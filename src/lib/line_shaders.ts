@@ -589,7 +589,7 @@ ${SIDE_GLSL}${TABLE_GLSL}
 const orbitVertex = (framed: boolean) => MODERN_VERTEX + `
   attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
   attribute vec4 a_to;        // its end, and its brightness then
-  attribute vec4 a_color;     // rgb as normalized bytes
+  attribute uint a_color;     // its colour's four bytes as one word, red the lowest, read as a spare reads it from the ring
   attribute uvec4 a_light;    // the light the star left with at each end, half floats two to a number (orbiters.ts): its start's motion as the observers at rest beside the holes count it, u in light's speed in the scene's axes, and the doublings of its climb out of the holes' wells at Redshift 1; then its end's
 ${framed ? `  attribute uvec3 a_frame;    // round a spinning hole the speed of the observer who turns with space at each end against the far camera's frame (STRETCH_FRAME of orbiters.ts), in light's speed in the scene's axes, half floats: the start's x and y, its z and the end's x, the end's y and z
 ` : ''}
@@ -638,10 +638,12 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     v_color = vec4(0.0);
     // The stretch this quad draws and its slice (pieceSlice): its own quad its first slice, of those its trail's
     // share gives it where the rays sweep its image (u_cuts 1); a spare, FLOW_SEGMENTS an instance, the one it
-    // finds by the trails' sums (spareOf, u_cuts 3), leaving at once past them, its stretch read from the ring
+    // finds by the trails' sums (spareOf, u_cuts 3), leaving at once past them, its stretch read from the ring.
+    // A stretch's words come the same from its attributes and from the ring, and its colour is turned from its
+    // bytes by one expression for both, so a spare is lit to the bit as its stretch's first slice
     vec4 fromAt = a_from;
     vec4 toAt = a_to;
-    vec3 colour = a_color.rgb;
+    uint colourAt = a_color;
     uvec4 lightAt = a_light;
 ${framed ? `    uvec3 frameAt = a_frame;
 ` : ''}    float sliceAt = 0.0;
@@ -658,7 +660,7 @@ ${framed ? `    uvec3 frameAt = a_frame;
       toAt = uintBitsToFloat(recordOf(ring, 1));
       uvec4 words = recordOf(ring, 2);
       uvec4 more = recordOf(ring, 3);
-      colour = vec3((uvec3(words.x) >> uvec3(0u, 8u, 16u)) & 255u) / 255.0;
+      colourAt = words.x;
       lightAt = uvec4(words.yzw, more.x);
 ${framed ? `      frameAt = more.yzw;
 ` : ''}    } else if (u_cuts > 0.5) {
@@ -666,6 +668,7 @@ ${framed ? `      frameAt = more.yzw;
       int trail = drawn / TRAIL_PIECES;
       slices = cutsOf(lookupOf(trail, 1), drawn - trail * TRAIL_PIECES);
     }
+    vec3 colour = vec3((uvec3(colourAt) >> uvec3(0u, 8u, 16u)) & 255u) / 255.0;
     // A trace loses brightness evenly, so every one of them reaches black
     float brightness = toAt.w - (u_dimmed - fromAt.w);
     if (brightness <= 0.0) {

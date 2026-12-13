@@ -112,29 +112,6 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
-### F39. A star's spare slice is drawn as its stretch's own slice is
-
-Sources: F39's orbits (13.12.2026, `orbitCutVertexShaderSource`, the orbit program's `u_cuts` 3 and `spareOf` in
-`line_shaders.ts`, `drawOrbits` and `putRecords` in `particle_renderer.ts`); the stills and bisect in its commit.
-
-- **Now.** The stars' traces are cut the flows' way, a trail of twelve stretches, each stretch drawn in its first
-  slice and the slices past it in one draw of the spares the trails ask, each spare reading its stretch from the
-  ring kept below the table. The still of 128 stars at Trail 10, Orbit Size 3, seen 10 degrees above their plane
-  (1080p, second 1) leaves the four-quads drawing before it in 113 321 pixels, 24 565 of them by more than 16
-  levels, up to 242, round the shadow's arch. Bisected, each build one still against the base's (whose two stills
-  are the same bytes): the new cut with the old drawing, the same bytes; the stretches drawn in four quads with the
-  table's counts (each ask held to four), the same bytes; the same reading each stretch from the ring below the
-  table instead of its attributes, 108 pixels by 3 levels at most (a byte's colour divided by 255 in the shader);
-  the spares' draw with the asks held to four, 105 269 pixels, the same with the ring laid whole each frame. So the
-  counts and the ring are right, and the spares' draw (its search, `spareOf`, or its draw apart from the stretch's
-  first slice) puts or lights a slice otherwise than the stretch's own quad does: unfound.
-- **Size.** 105 269 pixels of the 2 073 600, 20 429 by more than 16 levels, in that still; none at the defaults,
-  where no star is drawn.
-- **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
-- **Target.** A spare slice the same bytes as that slice drawn in its stretch's own instance, read off one still
-  of a build whose spares are only those slices.
-- **Done when.** The still above with each ask held to four is the same bytes as the four-quads drawing's.
-
 ### F40. Round a spinning hole each image's light leaves along Kerr's ray
 
 Sources: F28 (13.12.2026: `kerrSeen` and `framed` in `step_light.ts`, the law "Round a spinning hole a particle's
