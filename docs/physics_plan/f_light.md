@@ -62,6 +62,32 @@ of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts` (
   as the magnetar's field is (`magnetosphere_table.ts`), joined to `ringBend` where the two agree within 1%.
   The composite reads it a pixel while a hole rings in place of the oval inside RING_BEND_JOIN; the merger's
   modes take their quadrupoles beside the struck tones'.
+- **Waiting** (13.12.2026, the decision of the agent the operator talks to, by the standing word of 09.12.2026):
+  the near table is days of research for a bend seen only while a struck hole rings, and the oval's stand-in
+  keeps its dated yes. Three questions decide its numbers, which the Target leaves open:
+  1. *The gauge at the sky end.* The composite reads the way a ray escapes against the far sky, which a gauge
+     says only if its metric falls off far away. Zerilli's function gives the metric in closed form in Regge and
+     Wheeler's gauge alone, where for an outgoing tone K stays of order 1 and H grows as r omega^2 Psi, so the
+     bend traced in it grows with the radius the ray is stopped at; whether Chrzanowski, Cohen and Kegeles'
+     ingoing or outgoing radiation gauge holds there is not shown.
+  2. *The strike's front.* A ringing field grows into the past: on its way in the ray meets, r from the hole,
+     the wave of e^{2 |omega_I| r} times the field it passes the hole in. In flat space that cancels exactly
+     (`bend.mjs`: nothing of it hangs on b); against the hole's curvature nothing shows it does, so the near
+     bend may hang on the time since the strike as well as the phase at which the ray passes.
+  3. *Kerr.* The radiation gauge's operator on the Hertz potential with Kerr's spin coefficients, the radial
+     function at every point of the ray (`strain.mjs` sums Leaver's series at the horizon and far away alone),
+     its derivatives to the third for the geodesic's force, and Kerr's ray in time; and with spin the bend is no
+     longer five functions of b but of b, the tilt of the ray's plane to the axis and the camera's inclination,
+     a table that takes a texture (G18's unit).
+- **Ways.** A, first, some 1 to 2 days: spin 0 (the default) by nature's law. Zerilli's function, Regge and
+  Wheeler's metric moved to the Lorenz gauge by a gauge vector solved for each tone (three coupled equations in
+  r, outgoing far away and ingoing at the horizon), rays traced through it in time with the strike's front, the
+  time since the strike an axis of the table unless shown not to matter; the bend is then five complex functions
+  of b, `RING_BEND_FIT`'s A, C, S, P and R against kappa E e^{-i omega t} at the ray's passing, ten numbers a node
+  that the composite holds as constants and joins to `ringBend` at RING_BEND_JOIN; a spinning hole keeps the
+  oval inside it. The generator shows its metric a vacuum and flat far away before it writes the table. B, most
+  of a week: the whole Target, every spin through the radiation gauge, on A's choices of the sky end and the
+  front.
 - **Done when.** A law: the table at 1.5 and 3 shadow radii is `ringBend`'s within its share M / b, and at the
   shadow's edge it is the bend of rays traced through the perturbed metric in time at spins 0 and 0.9 within
   1%, at spin 0 too from Zerilli's function in a gauge flat far away; a still of a struck hole at Wobble Size
