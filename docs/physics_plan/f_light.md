@@ -169,14 +169,14 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
 (`composite_lens.ts`), the projection of the field's strokes, the stars, the flows and the sheet; `spaceRate` and
 `GROWN_MOST` (E59); Perlick, Tsupko and Bisnovatyi-Kogan 2018.
 
-- **Size.** 0 at the defaults (Expansion 0). The frame draws the default hole's shadow (Size 8%, 1920 x 1080, F
-  960 px) 85.2 px in radius at any Expansion, as the comoving camera sees it once r_s is worked out from it, but
-  with Size's r_s, 1 / k too heavy: k 0.523, 0.306, 0.117 and 0.0103 at Expansion 1.2, 3, 10 and 128, so the step
-  pulls with 1.9, 3.3, 8.6 and 97 times the hole's mass and takes the growth 0.0308, 0.0770, 0.257 and the held
-  0.3843 where that camera's r_s gives 0.0161, 0.0235, 0.0300 and 0.0337. Near the hole the frame's static camera
-  of Size's r_s draws within 3 px of the comoving camera of the shadow's (a place 3 r_s off square to the sight
-  117.1 px against 115.7 to 114.1, 6 r_s 220.3 against 218.6 to 217.1) and leaves it farther out: 20 r_s, 709.9 px
-  against 780.6, 829.4, 887.2 and 929.9 px at Expansion 1.2, 3, 10 and 128.
+- **Size.** 0 at the defaults (Expansion 0). Before F41's wiring the frame drew the default hole's shadow (Size
+  8%, 1920 x 1080, F 960 px) as the static camera of Size's r_s, 1 / k too heavy for the comoving camera that sees
+  that shadow: k 0.523, 0.306, 0.117 and 0.0103 at Expansion 1.2, 3, 10 and 128, the step pulling with 1.9, 3.3,
+  8.6 and 97 times that hole's mass and taking the growth 0.0308, 0.0770, 0.257 and the held 0.3843 where that
+  camera's r_s gives 0.0161, 0.0235, 0.0300 and 0.0337. Near the hole the static camera of Size's r_s drew within
+  3 px of the comoving camera of the shadow's (a place 3 r_s off square to the sight 117.1 px against 115.7 to
+  114.1, 6 r_s 220.3 against 218.6 to 217.1) and left it farther out: 20 r_s, 709.9 px against 780.6, 829.4, 887.2
+  and 929.9 px at Expansion 1.2, 3, 10 and 128.
   A place carried with the growth seen where its light left it (`comovingImage`), against the same place taken at
   rest where it stands now: round the shadow's camera, 6 and 20 r_s off, 30 to 150 degrees round, up to 92.6 and
   407.8 px at Expansion 1.2, 132.7 and 603.4 at 3, 164.6 and 784.0 at 10 (988.2 at 39.4 r_s), its second image 0.5
@@ -184,46 +184,46 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   frame at Expansion 3), and the light it is seen by left it 2.3 to 7.8 times nearer the hole; at 128, the camera
   2 815 r_s off, a place 26 r_s off or nearer sends it no light, one 35 r_s off is seen 17.0 px from the centre, its
   light 141.8 r_s / c on its way from 1.01 r_s, where at rest it stood 723.2 px off.
-- **Now.** The frame is the static camera's, Kottler's paths in the hole's measure from D = F / r_s (Islam 1983),
-  and E59 holds the growth at `GROWN_MOST`. The comoving camera's laws stand in `lens_trace.ts`, held against
-  Kottler's null geodesic followed from McVittie's comoving observer (`scripts/laws/rays.mjs`): its sky
-  (`comovingSweep`, to 4e-13 of a radian), its shadow (`comovingShadow`, within a pixel at Expansion 1.2, 3, 10
-  and 128), a body at rest 6 r_s off (`comovingSeen`, 6e-12 px), r_s from the shadow (`comovingCamera`, the
-  growth 0.329 at Expansion 128 and -215 round a hole of Size 102, under `GROWN_MOST`), and a place carried with
-  the growth where its light left it (`comovingImage`, 7.3e-8 px at Expansion 3 against light followed finely in
-  McVittie's own coordinates, `docs/scene/comoving_camera.md`).
-- **Why the frame waits.** A static place is seen by the comoving camera along Kottler's ray of its path, b', and
-  that camera's sky carries every ray's direction to the static camera's as s sin(theta) and g D + s cos(theta)
-  do. Past the growth's horizon, where the comoving camera stands from g D = s (Expansion 1.33 round the default
-  hole with Size's r_s, 1.35 with the shadow's), that map folds: the whole sky of the comoving camera lands within asin(s / (g D)) of the
-  hole's direction on the static camera's (26.6 degrees at Expansion 3, 7.74 at 10, 0.60 at 128), each direction
-  there twice (rays of E above and below 0, the second never passing the hole), and every backward ray leaves the
-  camera inward.
-- **What it asks.** A place of the field farther from the hole than the camera, or past that cone, is on no
-  ray of the camera: the scene's places past the growth's horizon are no static places, and one is seen where it
-  stood when its light left (`comovingImage`, F43's carry). Taking those places on the comoving camera's straight sight (space carried with the
-  growth seen unbent) and the rest on Kottler's rays tears the picture where the two meet: at the turnaround
-  radius square to the sight, 453.9 px against 216.5 at Expansion 1.2 (12.4 r_s), 350.8 against 98.3 at 3.
+- **Now** (F41's wiring, 13.12.2026). Round a lone still hole in a growing space the frame takes the comoving
+  camera: `advance` works r_s out from the shadow Size draws from the pivot's distance (`comovingCamera`, `lighter`),
+  the step pulls with that mass and takes its growth (`holeMass`, `s_lensMass`), the field grows at Expansion, and
+  `GROWN_MOST` holds precision alone there (written so over `spaceRate`); the composite sweeps each pixel's ray to its
+  sky by `comovingSweep`'s card text (Carlson's integrals to the growth's horizon, `u_traceGrowth`), its shadow and
+  Einstein ring that camera's (`comovingShadow`, `comovingRing`); each image of the field is the static ray of its b
+  in the lighter hole's r_s, seen where the comoving camera sees that path (`comovingTan` in `behind_glsl.ts`). The
+  mirror rows `comovingSweep` and `comovingTan` are written and not run, nor any law or still (the operator's word
+  of 13.12.2026, no tests): the shadow at 85.2 px, the images and the sweep are read off the code alone. Expansion 0,
+  a shrinking space, a spin, a pair, a planet and a neutron star take the static camera, gated.
+- **Remainder** (the simplification's three facts over `comovingTan`, 13.12.2026):
+  - Each image's light time is Schwarzschild's along its static ray (`light_time.ts`) and the place's past the
+    step's third order by its own carry, where nature's is McVittie's clock along the ray and the place's comoving
+    line on McVittie's slice of the camera's moment (`comovingImage`): the Target below.
+  - Past the growth's horizon (the camera there from Expansion 1.35 round the default hole) a place whose static ray
+    lies outside asin(s / (g D)) of the hole is put off the picture, where nature shows it where it stood when its
+    light left: 14 of the 33 images of the size's frame at Expansion 3.
+  - The line shaders (the orbiting stars, the flows), the traced disc, the Horizon Grid, a ringing hole's bend, the
+    neutron star's face and the echo's rays read the lens's camera as a static one; the orbiting stars circle a hole
+    of Size's mass; the camera's own climb is a camera's at rest in the well (`restWell`), not the comoving one's.
+  - A shrinking space keeps the static camera and E59's hold (`comovingCamera` and `comovingImage` take a growth
+    above 0 alone).
 - **Law.** A camera moving with the growth D from the hole (McVittie's comoving observer, dR / dtau = H R) sees
   the ray of b = L / E at sin(theta) = b f / (D (s - (H D / c) sqrt(1 - b^2 f / D^2))), f = 1 - r_s / D - (H D /
   c)^2, s = sqrt(1 - r_s / D); its path is Schwarzschild's of b' = b / sqrt(1 + (H b / c)^2); the shadow, b' =
   SHADOW_RADII r_s, tends to sin(theta) = SHADOW_RADII H r_s / c far off. Its sky is where a ray reaches the
   growth's horizon, past the hole for E above 0, from outside for E below: with no hole that is the camera's own
   direction (a comoving camera sees the growing space unbent).
-- **Target.** The frame takes the comoving camera: `advance` works r_s out from Size with the growth (`comovingCamera`), the step pulls with it and
-  takes its growth, E59's hold goes (`GROWN_MOST` holding only precision, written so over it); the composite's
-  lens takes each pixel's ray by `comovingRay` and its sky by `comovingSweep`, their card's text held by mirror
-  rows; every image of a place drawn where its ray from where it stood reaches the camera, by `comovingImage`'s
+- **Target.** Every image of a place drawn where its ray from where it stood reaches the camera, by `comovingImage`'s
   law: on the card one light's time an image along its ray by McVittie's clock, dt / dsigma = 1 / (u^2 b'^2 s (e s
-  + g u' / u)), which the light time's table (Schwarzschild's) does not hold, its form and cost this package's; and
-  the field's places taken on McVittie's slice of the camera's moment, where `comovingImage` takes them, which the
-  step's carry is not (by `shellPace`'s clock, the static one within R_t and the free fall from R_t past it;
-  along a comoving line McVittie's time runs pace / s times as fast). Expansion 0 costs nothing.
+  + g u' / u)), which the light time's table (Schwarzschild's) does not hold, its form and cost this package's; the
+  field's places taken on McVittie's slice of the camera's moment, where `comovingImage` takes them, which the
+  step's carry is not (by `shellPace`'s clock, the static one within R_t and the free fall from R_t past it; along a
+  comoving line McVittie's time runs pace / s times as fast); the line shaders' images, the traced disc, the Horizon
+  Grid and the camera's climb by the same camera; a shrinking space's comoving camera. Expansion 0 costs nothing.
 - **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
   camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
   camera's ray from it arrives, within half a pixel, and the card's image of a place carried with the growth past
-  the growth's horizon within half a pixel of `comovingImage`'s (held against light followed finely); at Expansion 128 and Size 102 the growth under
-  Nariai's, with `GROWN_MOST` holding only precision, written so over it.
+  the growth's horizon within half a pixel of `comovingImage`'s (held against light followed finely); at Expansion
+  128 and Size 102 the growth under Nariai's; the mirror rows `comovingSweep` and `comovingTan` holding on the card.
 
 ### F43. Every image of a field particle is drawn where the particle stood when its light left: a long past
 

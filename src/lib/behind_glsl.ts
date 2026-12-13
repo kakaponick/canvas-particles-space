@@ -46,6 +46,12 @@ export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact pa
 // shaders read this one text
 export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning main hole's shadow (kerr_shadow.ts): its radius all the way round, in round-shadow radii
   uniform sampler2D u_rayImage;     // what a hole's rays add to a point's straight projection, as a multiple of the weak field's, and under it its second image's b, as a multiple of sqrt(b2w^2 + b_c^2), each with its two slopes (ray_image.ts): two blocks of rows of sqrt(r_s / r) from 0 to 1, each of the angle round the hole from the camera's way, 0 to pi
+  // The camera that moves with the growth round a lone still hole (F41 of docs/physics_plan.md), which the field's
+  // step sets from its numbers (s_lensMass, s_lensGrowth) before it solves an image, and the line shaders leave as
+  // they stand, a static camera: the hole's mass over the one its shadow on the picture gives (its r_s, worked out
+  // from the shadow, comovingCamera of lens_trace.ts) and its growth H r_s / c, 0 for the static camera
+  float imageMass = 1.0;
+  float imageGrowth = 0.0;
 
   // The angle, 0 to pi, whose sine and cosine are "sine" and "cosine" times one length, "sine" never below 0:
   // the arctangent by arithmetic alone. A card's own atan of two arguments is a polynomial its compiler writes
@@ -244,6 +250,44 @@ ${CAMERA_LEG_GLSL}
     return scale * root * root * root;
   }
 
+  // Where the camera that moves with the growth (imageGrowth above 0; comovingSeen in lens_trace.ts) sees the ray of
+  // the impact parameter b that a static camera "camera" from the hole sees at sin = b sqrt(1 - r_s / D) / D: the
+  // tan of its angle from the hole's direction and that tan's slope by b. The path is the same, Schwarzschild's of
+  // b (Islam 1983), and its direction is carried as the comoving observer's motion, H D / c out from the hole,
+  // carries it: stretch = g D cos + sqrt(s^2 - (g D sin)^2), sin' = stretch sin / s, cos' = (stretch cos - g D) / s.
+  // A ray no ray of that camera has (past asin(s / (g D)) of the hole, once the camera stands past the growth's
+  // horizon) and one it sees a quarter turn or more from the hole are put off the picture, 10 000 focal lengths out.
+  // A simplification, taken by F41 on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+  // is taken as recommended), 13.12.2026. What it leaves out: the image's place is the static ray's of the place's past
+  // as the step solves it, its light's time Schwarzschild's along that ray (light_time.ts) and the past the third order
+  // of its line by the step's own carry, where nature's is McVittie's clock along the ray, dt / dsigma = 1 / (u^2 b'^2
+  // s (e s + g u' / u)), from the place's comoving line on McVittie's slice of the camera's moment (comovingImage of
+  // lens_trace.ts); and a place past that cone, which nature shows where it stood when its light left, is drawn
+  // nowhere. Where it stops holding: from the growth's horizon on, the camera past it from Expansion 1.35 round the
+  // default hole, where comovingImage moves a place 20 r_s off by up to 600 px from where it stands at rest (F41's size);
+  // within it the two clocks part by the growth's share of the light's time, not measured (no tests, 13.12.2026). What
+  // nature's law would cost: a light's time an image by McVittie's clock, a table of its own beside light_time.ts's
+  // read once an image, and the step's past on McVittie's slice; F41's section keeps it
+  vec2 comovingTan (float b, float camera) {
+    float s = sqrt(1.0 - 1.0 / camera);
+    float scale = s / camera;
+    float sine = min(b * scale, 0.999);
+    float cosine = sqrt(1.0 - sine * sine);
+    float away = imageGrowth * camera;
+    float root = s * s - away * away * sine * sine;
+    if (root <= 0.0) return vec2(10000.0, 0.0);
+    float rooted = sqrt(root);
+    float stretch = away * cosine + rooted;
+    float across = stretch * sine;
+    float along = stretch * cosine - away;
+    if (along <= 0.0001 * across) return vec2(10000.0, 0.0);
+    // Each by the static sine, then by b
+    float stretchSlope = -away * sine / cosine - away * away * sine / rooted;
+    float acrossSlope = stretchSlope * sine + stretch;
+    float alongSlope = stretchSlope * cosine - stretch * sine / cosine;
+    return vec2(across / along, scale * (acrossSlope * along - across * alongSlope) / (along * along));
+  }
+
   // From a hole's centre to a point seen at "at" on the picture, "away" from the camera, in the measure of
   // "away" (hole: its centre on the picture, its shadow's radius there, its distance from the camera; eye:
   // the vanishing point on the picture and the focal length there). w is the shadow's radius in that measure
@@ -276,7 +320,8 @@ ${CAMERA_LEG_GLSL}
     vec4 from = fromHole(at, away, hole, eye);
     vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
     vec3 centre = point - from.xyz;
-    float unit = from.w / SHADOW_RADII;
+    // In r_s of the hole's own mass: the lighter one the camera that moves with the growth works out (imageMass)
+    float unit = from.w * imageMass / SHADOW_RADII;
     // No nearer than the horizon, where the table ends, and the camera no nearer than the lens holds it
     float size = length(from.xyz);
     float far = max(size / unit, 1.0);
@@ -295,6 +340,10 @@ ${CAMERA_LEG_GLSL}
     float start = other ? max(0.5 * (root - straight), SHADOW_RADII) : 0.5 * (straight + root);
     float b = imageImpact(far, other ? 6.2831853 - psi : psi, camera, seed, start);
     seed = b;
+    // Where the camera sees that ray, the tan of its angle and its slope by b: the static camera's (seenTan), or the
+    // one that moves with the growth (comovingTan); the straight line's stays the static camera's, which the scene
+    // draws the point at
+    vec2 rayTan = imageGrowth > 0.0 ? comovingTan(b, camera) : vec2(seenTan(b, camera), seenTanSlope(b, camera));
     vec2 across = at - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
@@ -315,7 +364,7 @@ ${CAMERA_LEG_GLSL}
       vec2 leg = cameraLegSlope(max(b, 0.000001), camera);
       vec2 slopes = sweptSlopes(far, (other ? 6.2831853 - psi : psi) + leg.x);
       float impactPace = (slopes.x * farPace + slopes.y * (other ? -psiPace : psiPace)) / max(1.0 - slopes.y * leg.y, 0.000001);
-      float seenPace = reach * seenTanSlope(b, camera) * impactPace;
+      float seenPace = reach * rayTan.y * impactPace;
       stretch = other ? -seenPace : 1.0 + seenPace - reach * seenTanSlope(straight, camera) * straightPace;
       // The way its light leaves: along the radius and round the hole in the plane of the hole, the point and
       // the camera, square to the radius toward the camera's side ("aside", sin psi toward the camera less cos
@@ -332,8 +381,8 @@ ${CAMERA_LEG_GLSL}
       float cosine = sqrt(1.0 - sine * sine);
       leaving = from.xyz / max(size, 0.000001) * (slopes.y < 0.0 ? -cosine : cosine) + aside * (other ? -sine : sine);
     }
-    if (other) return -outward * (reach * seenTan(b, camera)) - across;
-    return outward * (reach * (seenTan(b, camera) - seenTan(straight, camera)));
+    if (other) return -outward * (reach * rayTan.x) - across;
+    return outward * (reach * (rayTan.x - seenTan(straight, camera)));
   }
 
   // The light a hole's image of a point "across" from the hole's centre on the picture carries, as a multiple

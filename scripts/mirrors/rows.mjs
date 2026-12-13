@@ -153,7 +153,10 @@ export function mirrorRows (m) {
   const { lastOrbit } = m.kerr_orbit
   const { SHADOW_RADII } = m.units
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
-  const { shadowAngle, traceSweep } = m.lens_trace
+  const { comovingCamera, comovingSeen, comovingShadow, comovingSweep, growthHorizon, shadowAngle, traceSweep } = m.lens_trace
+  // The camera that moves with the growth round the default hole (F41): r_s worked out from Size's shadow seen 28.87
+  // r_s off, at Expansion 1.2 (within the growth's horizon), 3 and 10 (past it), the growth 0.0257 a unit of Expansion
+  const comovingCameras = () => [1.2, 3, 10].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion))
   const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
   // What the row of the echo round a hole that does not spin reads of a grain: its direction round the blast,
   // its distance and its distance and seen time together
@@ -1356,6 +1359,56 @@ export function mirrorRows (m) {
       // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii; the angle no sine
       // of the card, whose 1e-7 radians were 0.36% of a ray's 2.65e-5 just outside the shadow from 100 000
       // radii and left the sweep 0.03 off
+      tolerance: 0.0001
+    },
+    {
+      name: 'comovingSweep',
+      law: 'how far round a still hole in a growing space the ray of the camera that moves with the growth travels before it reaches its sky, the growth\'s horizon (F41)',
+      sides: [
+        glsl('composite', 'comovingSweep', {
+          gives: ['comovingSweep(vec2(sine, cosine), u)'],
+          uniforms: ({ g }) => ({ u_traceGrowth: [g, growthHorizon(g)] })
+        }),
+        ts('lens_trace.ts', 'comovingSweep', ({ theta, u, g }) => [comovingSweep(theta, u, g)])
+      ],
+      // The default hole's comoving camera (r_s worked out from Size's shadow) at Expansion 1.2, within the growth's
+      // horizon, and 3 and 10, past it, where rays seen far enough from the hole have Kottler's energy below 0;
+      // rays from just outside its shadow to the camera's back
+      inputs: comovingCameras().flatMap(({ u, g }) => {
+        const edge = Math.atan(comovingShadow(u, g))
+        return [1.02, 1.1, 1.5, 3].map(share => share * edge).filter(theta => theta < 1.5)
+          .concat([0.5, 1.2, 1.58, 2.2, 2.6, 3].filter(theta => theta > 1.02 * edge))
+          .map(theta => ({ theta, u, g, sine: Math.sin(Math.fround(theta)), cosine: Math.cos(Math.fround(theta)) }))
+      }),
+      // Radians, traceSweep's: the same roots and Carlson's integrals, the leg to the horizon by the orbit's own
+      // equation there
+      tolerance: 0.0001
+    },
+    {
+      name: 'comovingTan',
+      law: 'where the camera that moves with the growth sees the ray a static camera there sees at a b, and that place\'s slope by b (F41)',
+      sides: [
+        glsl('step', 'comovingTan', { run: 'imageGrowth = g; vec2 seen = comovingTan(b, camera);', gives: ['seen.x', 'seen.y'] }),
+        ts('lens_trace.ts', 'comovingSeen', ({ b, camera, g }) => {
+          const tan = at => {
+            const s = Math.sqrt(1 - 1 / camera)
+            const sine = Math.min(at * s / camera, 0.999)
+            const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), 1 / camera, g)
+            return seen && seen.cosine > 1e-4 * seen.sine ? seen.sine / seen.cosine : 10000
+          }
+          const there = tan(b)
+          return there >= 10000 ? [10000, 0] : [there, (tan(b * (1 + 1e-6)) - tan(b * (1 - 1e-6))) / (2e-6 * b)]
+        })
+      ],
+      // The same cameras, images from just outside the shadow's b out, those whose ray lies within the comoving
+      // camera's cone by a thousandth or past it by as much
+      inputs: comovingCameras().flatMap(({ u, g }) => [2.7, 3, 4, 8, 20, 50, 200].map(b => ({ b, camera: 1 / u, g })))
+        .filter(({ b, camera, g }) => {
+          const sine = b * Math.sqrt(1 - 1 / camera) / camera
+          const away = g * camera
+          return sine < 0.99 && Math.abs((1 - 1 / camera) - away * away * sine * sine) > 1e-3
+        }),
+      // The tan's share, and its slope's
       tolerance: 0.0001
     },
     {

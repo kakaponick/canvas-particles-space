@@ -256,6 +256,11 @@ export interface StepSettings {
   holeRoot: number
   holeTop: number
   holeWay: number
+  // The camera that moves with the growth (F41 of docs/physics_plan.md), which a lone still hole in a growing space is
+  // seen by: the lighter hole's mass over the one Size gives (1 with no such camera), the one holeMass carries, and
+  // its growth H r_s / c (0: the static camera), by which the field's images are seen (comovingTan in behind_glsl.ts)
+  lensMass: number
+  lensGrowth: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
   // which matter in orbit and in a jet is made anew (Jet Length)
@@ -1265,6 +1270,8 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     holeRoot: 0,
     holeTop: 0,
     holeWay: 0,
+    lensMass: 1,
+    lensGrowth: 0,
     farRedshift: 0,
     jet: createJetStep(),
     jetField: null,

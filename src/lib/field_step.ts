@@ -185,6 +185,10 @@ ${steps ? PAST_STEPS_GLSL : ''}${spaceGlsl(steps)}
     drift = a_drift;
     look = a_look;
     lightLeft = a_lightLeft;
+    // The camera the field's images are seen by (behind_glsl.ts): the one that moves with the growth round a lone
+    // still hole in a growing space (F41), else the static one
+    imageMass = s_lensMass;
+    imageGrowth = s_lensGrowth;
 ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     style = vec4(0.0);
     deposit = vec3(0.0);

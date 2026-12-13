@@ -66,7 +66,9 @@ const FRAME_KEYS = ['holeFlow', 'holeRoot', 'holeTop', 'holeWay'] as const satis
 const FRAME_DERIVED_KEYS = ['holeScale', 'holeHalf', 'holeHorizon'] as const
 // A blast's matter front sweeping the field (blastSweep in step_blast.ts, E10), after the rest for the same reason
 const BLAST_KEYS = ['blastPush', 'blastSpeed', 'blastFront'] as const satisfies readonly (keyof StepSettings)[]
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS])
+// The camera that moves with the growth (F41), after them all, by which the field's images are seen
+const LENS_KEYS = ['lensMass', 'lensGrowth'] as const satisfies readonly (keyof StepSettings)[]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS])
 // The vec4s they fill, the last one padded with zeros
 export const STEP_VECTOR_COUNT = STEP.floats / 4
 // Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
@@ -86,6 +88,7 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (let i = 0; i < STEP_KEYS.length; i++) out[i] = finite(settings[STEP_KEYS[i]])
   for (const key of FRAME_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of BLAST_KEYS) out[STEP.slot[key]] = finite(settings[key])
+  for (const key of LENS_KEYS) out[STEP.slot[key]] = finite(settings[key])
   const placed = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
   const at = STEP.slot
   out[at.hasHole] = settings.holeRadius > 0 && placed ? 1 : 0

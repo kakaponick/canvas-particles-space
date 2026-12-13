@@ -132,7 +132,11 @@ export function leastRoom (spin: number) {
 // with it; past Nariai's, where nature holds no hole at all (no place round it is at rest and every body is either
 // carried away or falls), it would ask the step a law of its own for that space, Kantowski and Sachs's. Taken by
 // E32 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended), 11.12.2026;
-// raised from 0.375 by E44 on the same word, 12.12.2026
+// raised from 0.375 by E44 on the same word, 12.12.2026.
+// In a growing space it holds precision alone (F41, 13.12.2026): the camera that moves with the growth works the
+// hole's r_s out from Size's shadow and keeps its growth under Nariai's, 0.329 at Expansion 128 round a hole of Size
+// 102, so no Expansion or Size reaches it there; a shrinking space, whose camera is still the static one, meets it
+// past Expansion times Size -119.8, where the field grows at the held H (E59, spaceRate in scene.ts)
 export const GROWN_MOST = 0.3843
 
 // A hole's growth, H r_s / c, held to GROWN_MOST (growthOf): space growing (or shrinking: the metric holds H^2) at `perSecond`

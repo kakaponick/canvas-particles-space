@@ -101,7 +101,8 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     if (hole.z <= 0.0) return length(at) / light;
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     vec3 from = at - centre;
-    float unit = hole.z * hole.w / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    // in r_s of the hole's own mass, as imageShift's (imageMass)
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     float size = length(from);
     // no nearer than the horizon's hundredth, where the climb out of the well is finite
     float far = max(size / unit, 1.01);
@@ -136,7 +137,7 @@ export const RETARDED_GLSL = `  // The pull of a hole of Schwarzschild radius "s
     float moving = length(speed + s * (-pull + s * 0.5 * rate)) / light;
     if (hole.z <= 0.0) return min(moving, 0.999);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
-    float unit = hole.z * hole.w / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     float far = max(length(linePlace(at, speed, pull, rate, s) - centre) / unit, 1.01);
     return min(moving / (1.0 - 1.0 / far), 0.999);
   }

@@ -48,7 +48,7 @@ import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kic
 import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
-import { cameraAt, createRingRatio, einsteinRadius, shadowSeen } from './lens_trace'
+import { cameraAt, comovingCamera, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
@@ -101,6 +101,9 @@ const SCREEN_ROOT = 1 / 2.2
 const SPIN_MAX = THORNE_SPIN
 // 1 / the camera's distance in Schwarzschild radii with no lens to place it: far enough to be at infinity
 const FAR_CAMERA = 1e-3
+// The most a shadow's tan the comoving camera sees is drawn at (comovingShadow: Infinity where it would be a hemisphere
+// or more, a camera nearer the hole than Size's): 10 000 focal lengths, off any picture
+const FAR_SHADOW = 1e4
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
 const NEAR_DEPTH = 1
 // A shape's spring rate times Gather: a particle that sets out at rest stands within 2% of its place once
@@ -688,6 +691,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       traceU: 0,
       traceScale: 1,
       traceShare: 1,
+      traceGrowth: 0,
+      traceHorizon: 0,
       discShare: 0,
       discHide: 1,
       discDoppler: 1,
@@ -1714,29 +1719,46 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // a pair's wait for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
     // slowed by a grown well beside it outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle
     const crossing = world.light > 0 ? world.rs / world.light : 0
-    const massCrossing = stepMass(massShare) * crossing
-    const mainGrowth = spin > 0 || companionRadius > 0 ? 0 : growthOf(state.expansion, massCrossing)
+    const lone = spin === 0 && companionRadius === 0
+    // In a growing space round a lone still hole the scene's camera moves with the growth (F41 of
+    // docs/physics_plan.md, McVittie's comoving observer; comovingCamera of lens_trace.ts): Black Hole Size is the
+    // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
+    // one a static camera there would see that shadow round, the camera as many metres off (H D / c stays). So the
+    // step pulls with that mass and takes its growth, the lens sees from that camera, and a 3D camera that moves
+    // nearer the hole meets the same hole. A planet or a neutron star in the hole's stead, whose surface is what
+    // Size draws, keeps the static camera, as a shrinking space does (comovingCamera takes a growth above 0 alone)
+    const comovingAt = lone && state.expansion > 0 && horizon > 0 && planetAt <= 0 && starAt <= 0 && crossing > 0
+    const pivotU = comovingAt ? cameraAt(horizon / CRITICAL_IMPACT, settings.focal) : 0
+    const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
+    const lighter = comoving && comoving.g > 0 ? comoving.u / pivotU : 1
+    const massCrossing = stepMass(massShare) * lighter * crossing
+    const mainGrowth = lone ? growthOf(state.expansion, massCrossing) : 0
     // Past GROWN_MOST the hole keeps its last well, and the space it stands in grows at the H that well is held at,
     // GROWN_MOST c / r_s (E59): Kottler's metric, McVittie's at a steady H, has one H, and the hole's comoving frame,
     // which reaches the whole field (E61), is built of the held one, so the carry, the hand-over into the hole's
-    // static frame, Hubble's drag, the growth's push and a newborn's carry take it too. Taken at the real H, a body at
-    // rest in the carry was handed into the hole's frame at 1.0016 of McVittie's flow at Expansion 15 round the
-    // default hole, 8.55 at Expansion 128 and 109 at 128 round a hole of Size 102, and its clock stepped as much
-    // across the turnaround radius; with the real H past that radius alone the carry would step 0.19% across it at
-    // Expansion 15, where E60's law holds 0.1%.
-    // What it leaves out: past Expansion times Black Hole Size 119.8 round a lone still hole, the field's growth past
-    // the held H, Expansion 15 at the default Size whatever Expansion asks up to its ends (128, 8.55 times as fast,
-    // and -215, 14.4), from 1.17 at Size 102; with no hole, a spinning one or a pair space grows at Expansion. Where
-    // it stops holding: Expansion times Size past 119.8. Nature's law: past Nariai's no hole stands still in the
-    // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). The scene's
-    // camera sees the hole with no growth between them, so Black Hole Size is the shadow's own radius, SHADOW_RADII
-    // r_s at any growth (Kottler's rays keep Schwarzschild's paths in the hole's measure, laws/rays.mjs); F41 of
-    // docs/physics_plan.md, a camera moving with the growth, whose shadow is under the frame only below Nariai's, lifts
-    // this hold. Taken by E59 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
-    // recommended), 13.12.2026
+    // static frame, Hubble's drag, the growth's push and a newborn's carry take it too.
+    // In a growing space the camera that moves with the growth keeps the hole's growth under Nariai's (F41: 0.329 at
+    // Expansion 128 round a hole of Size 102), so there GROWN_MOST holds only precision, as its comment in units.ts
+    // says: its well's room past it, Expansion times Size 119.8 to 120.0 of a static camera's r_s, which the
+    // comoving camera's r_s does not reach at the ends of Expansion and Size.
+    // A shrinking space keeps E59's hold, which the comoving camera does not lift yet (F41's section): there the
+    // scene's camera sees the hole with no growth between them, Size is the shadow's own radius, SHADOW_RADII r_s,
+    // and past Expansion times Size -119.8 (Expansion -14.4 at the default Size, -1.17 at Size 102) the field grows
+    // at the held H. What it leaves out: the field's growth past the held H, to 14.4 times as fast at -215. Where it
+    // stops holding: Expansion times Size below -119.8. Nature's law: past Nariai's no hole stands still in the
+    // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). Taken by
+    // E59 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended),
+    // 13.12.2026; lifted for a growing space by F41 on the same word, 13.12.2026
     const spaceRate = mainGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
       Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
-    const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainGrowth)
+    // The lens's growth and the horizon it sees its sky at (comovingSweep): the hole's own, H r_s / c, while the
+    // camera moves with the growth
+    const lensGrowth = comoving && comoving.g > 0 ? mainGrowth : 0
+    const lensHorizon = lensGrowth > 0 ? growthHorizon(lensGrowth) : 0
+    settings.lensMass = lighter
+    settings.lensGrowth = lensGrowth > 0 && lensHorizon > 0 ? lensGrowth : 0
+    // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface
+    const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII / lighter, mainGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
     settings.holeLift = turnaroundLift(mainGrowth)
     settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
@@ -1747,7 +1769,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.holeRoot = Math.sqrt(settings.holeLift)
     settings.holeTop = 2 * Math.sqrt(settings.holeLift * settings.holeTurn)
     // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
-    const starPush = mainGrowth > 0 ? (mainGrowth / stepMass(massShare)) ** 2 : 0
+    const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
     settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
     settings.holeRadius = horizon
     settings.captureRadius = horizon * mainTaken / SHADOW_RADII
@@ -1789,8 +1811,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const gravity = state.gravityStrength
     settings.gravityStrength = horizon > 0 ? gravity : 0
     settings.light = world.light / REFERENCE_FPS
-    // What stands at the main hole pulls and slows clocks by its own mass (a planet's)
-    settings.holeMass = stepMass(massShare)
+    // What stands at the main hole pulls and slows clocks by its own mass (a planet's), the comoving camera's
+    // lighter hole in a growing space (F41)
+    settings.holeMass = stepMass(massShare) * lighter
     settings.farClock = state.gravityFarClock
     settings.orbitalStrength = state.orbitalStrength
     settings.swirlSpeed = state.orbitalSwirlSpeed
@@ -2077,13 +2100,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The Einstein ring a camera there sees, in the shadow's radii, and the shadow itself: where a static camera
     // there sees the photon sphere's rays, F tan(asin(CRITICAL_IMPACT u sqrt(1 - u))) on the plane square to the
     // hole's direction, smaller than the projection of CRITICAL_IMPACT r_s by 1.4% at the default hole
-    const einsteinRatio = holeSeen ? einsteinRatioAt(cameraU) : 0
-    if (holeSeen) own.lensCamera = 1 / cameraU
-    const shadowSeenPx = holeSeen ? settings.focal * shadowSeen(cameraU) : 0
+    // In a growing space round a lone still hole the camera moves with the growth (F41): it stands as many metres off
+    // from the lighter hole whose r_s it works out from Size's shadow (lighter, above), so as many more of its r_s,
+    // and sees the shadow and the ring its rays draw (comovingShadow, comovingRing), the shadow Size draws from the
+    // pivot's distance
+    const seenU = cameraU * lighter
+    const einsteinRatio = holeSeen ? einsteinRatioAt(seenU, lensGrowth) : 0
+    if (holeSeen) own.lensCamera = 1 / seenU
+    const shadowSeenPx = holeSeen ? settings.focal * (lensGrowth > 0 ? Math.min(comovingShadow(seenU, lensGrowth), FAR_SHADOW) : shadowSeen(cameraU)) : 0
     // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
     // from it in its own Schwarzschild radii, and its Einstein ring is the one those rays draw, narrower by
     // the root of the share from far away, as a point mass's is. With no mass there is no lens
-    const lensU = massCamera(cameraU, massShare)
+    const lensU = massCamera(seenU, massShare)
     const bodyRatio = massEinstein(einsteinRatio, massShare, cameraU)
     updateShadowShape(shadowShape, spin, spinTilt, cameraU)
     // The second hole is seen from where it stands, as the main one is: the frame draws its r_s
@@ -2751,7 +2779,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.holeY = holeY
     // The shadow where the camera sees it (shadowSeenPx above), on the plane square to the hole's direction
     composite.horizon = shadowSeenPx
-    composite.holeProjected = holeSeen ? horizon * holeScale : 0
+    composite.holeProjected = holeSeen ? horizon * holeScale * lighter : 0
     // Both holes' rings, the rays' from where each stands (einsteinRatio and companionRingPx above), grown in by
     // Lens Formed
     const lensShare = state.lensingEnabled ? state.lensingFormed : 0
@@ -2764,8 +2792,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.traceU = lensU
       composite.traceScale = settings.focal
       composite.traceShare = state.lensingFormed
+      // and its sky the growth's horizon, while the camera moves with the growth (comovingSweep, F41)
+      composite.traceGrowth = settings.lensGrowth
+      composite.traceHorizon = settings.lensGrowth > 0 ? lensHorizon : 0
     } else {
       composite.traceU = 0
+      composite.traceGrowth = 0
+      composite.traceHorizon = 0
     }
     // The traced disc takes the flows that lie in the main hole's equator: round the main hole, with no Tilt
     // of their own, not turned to face the camera and not laid on the sheet. It is seen along the lens's paths of light, so it

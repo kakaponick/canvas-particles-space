@@ -181,6 +181,10 @@ export interface CompositeSettings {
   traceU: number
   traceScale: number
   traceShare: number
+  // The camera that moves with the growth (F41): the hole's growth H r_s / c (0 = the static camera) and 1 / the
+  // growth's own horizon in its r_s
+  traceGrowth: number
+  traceHorizon: number
   // The traced disc (disc_trace.ts): its share (0 = off, and the flows are drawn as strokes), how much of what
   // is behind it a stroke hides, the Doppler shift as a multiple of nature's, the share of its colour a
   // doubling of the shift turns, the power of a thin disc's heat (0: none, the flows' own colours), the heat
@@ -2993,6 +2997,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
     setUniform1f(gl, u.absorption, settings.absorption)
     put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.traceShare, '', 0)
+    put2(gl, u.traceGrowth, 'growth', settings.traceGrowth, 'horizon', settings.traceHorizon)
     put4(gl, u.disc,
       'share', settings.discShare,
       'hide', settings.discHide,

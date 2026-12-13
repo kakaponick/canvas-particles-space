@@ -1,13 +1,27 @@
 # The camera that moves with the growth
 
-In a growing space round a still hole the camera that moves with the growth (McVittie's comoving observer,
-dR / dtau = H R) is worked out in `src/lib/lens_trace.ts` and held by laws; the frame does not draw it yet: the
-frame is the static camera's (`docs/scene/lens.md`), and F41 of `docs/physics_plan.md` takes this one into it.
+In a growing space round a lone still hole the frame's camera moves with the growth (McVittie's comoving observer,
+dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (F41 of `docs/physics_plan.md`, which keeps
+what it leaves). A shrinking space, a spin, a pair, a planet and a neutron star keep the static camera
+(`docs/scene/lens.md`).
 
 ## Its rays, sky and shadow
 
-- **Worked out, not drawn** (`comovingRay`, `comovingSweep`, `comovingShadow`, `comovingCamera`): its rays, its sky
-  at the growth's horizon, its shadow and r_s from Size's shadow.
+- `comovingRay`, `comovingSweep`, `comovingShadow`, `comovingCamera`, `comovingRing`: its rays, its sky at the
+  growth's horizon, its shadow, r_s from Size's shadow and its Einstein ring.
+- **In the frame** (`advance`): r_s from the shadow Size draws seen from the pivot's distance, "lighter" of Size's
+  (0.523, 0.306, 0.117 and 0.0103 at Expansion 1.2, 3, 10 and 128 round the default hole), so the step's mass
+  (`holeMass`, `s_lensMass`), its growth (H r_s / c of that r_s) and what the hole takes are that hole's, and the
+  field grows at Expansion: `GROWN_MOST` holds precision alone there. The lens's camera stands where the scene's does,
+  as many of the lighter r_s off.
+- **The composite's lens** sweeps each pixel's ray by `comovingSweep`'s card text (`composite_lens.ts`): over the
+  roots of the path of b', Carlson's R_F from the camera and from the horizon, the ray's fall left there from the
+  orbit's equation, (u2 - h)(h - u1)(u3 - h) = (E / L)^2; below the photon sphere's b' four Gauss-Legendre points.
+- **The field's images** (`imageShift` of `behind_glsl.ts`): the static ray of the image's b, solved in the lighter
+  hole's r_s (`imageMass`), seen where the comoving camera sees that path (`comovingTan`, `comovingSeen`'s closed form
+  and its slope by b). Its light's time is still Schwarzschild's along the ray and the place's past the step's
+  third order (`step_retarded.ts`), and a ray past the comoving camera's cone, once it stands past the growth's
+  horizon, is put off the picture: F41's section keeps both.
 
 ## It sees a place carried with the growth where the place stood when its light left
 

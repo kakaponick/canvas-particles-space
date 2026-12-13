@@ -105,8 +105,9 @@ export function cameraAt (rs: number, focal: number) {
   return Math.min(rs / Math.max(focal, 1e-9), 1 / CLOSEST_CAMERA)
 }
 
-// The camera that moves with the growth (F41 of docs/physics_plan.md; its frame waits, these hold its laws in
-// laws/rays.mjs). In a space growing at g = H r_s / c round a still hole, Kottler's metric f = 1 - u - (g / u)^2
+// The camera that moves with the growth (F41 of docs/physics_plan.md): the frame's camera round a lone still hole in
+// a growing space, its laws held in laws/rays.mjs; the composite's lens takes its sky by comovingSweep's card text
+// (composite_lens.ts) and the field's images by comovingSeen's (comovingTan in behind_glsl.ts). In a space growing at g = H r_s / c round a still hole, Kottler's metric f = 1 - u - (g / u)^2
 // at 1 / u, McVittie's comoving observer D = 1 / u from the hole moves out at dR / dtau = H D, against the one
 // at rest there at H D / (c s), s = sqrt(1 - u); past the growth's own horizon (growthHorizon), where f < 0,
 // no one stands at rest and it still moves so. A ray it sees theta from the hole's direction has, over its
@@ -359,16 +360,35 @@ export function comovingImage (u: number, g: number, now: number, psi: number, o
   return null
 }
 
-// The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio, worked out again only when u
-// changes: a camera that stands still costs nothing. One for each hole a scene sees, made with it: a second hole that
-// moves in depth works its ring out again each frame, some 17 microseconds
+// The Einstein ring the camera that moves with the growth sees (at 1 / u, the growth g above 0), in the shadow's
+// radii it sees (comovingShadow): the ray whose sky lies straight behind the hole, comovingSweep pi, halved between
+// the shadow's edge and a quarter turn as ringAngle halves it. ringRatio at no growth
+export function comovingRing (u: number, g: number) {
+  if (!(g > 0)) return ringRatio(u)
+  const shadow = comovingShadow(u, g)
+  if (!(shadow < Infinity)) return 1
+  let lo = Math.atan(shadow)
+  let hi = 0.5 * Math.PI
+  for (let i = 0; i < 40; i++) {
+    const mid = 0.5 * (lo + hi)
+    if (comovingSweep(mid, u, g) > Math.PI) lo = mid
+    else hi = mid
+  }
+  return Math.tan(0.5 * (lo + hi)) / shadow
+}
+
+// The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio (comovingRing in a space growing at g),
+// worked out again only when u or g changes: a camera that stands still costs nothing. One for each hole a scene
+// sees, made with it: a second hole that moves in depth works its ring out again each frame, some 17 microseconds
 export function createRingRatio () {
   let at = NaN
+  let growth = 0
   let ratio = 1
-  return (u: number) => {
-    if (u !== at) {
+  return (u: number, g = 0) => {
+    if (u !== at || g !== growth) {
       at = u
-      ratio = ringRatio(u)
+      growth = g
+      ratio = comovingRing(u, g)
     }
     return ratio
   }

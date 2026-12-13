@@ -12,6 +12,9 @@ export const LENS_ROWS = {
   // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), pixels of 2 tan(angle /
   // 2) from the hole, share of the bend shown
   trace: ['camera', 'scale', 'share', ''],
+  // The camera that moves with the growth (F41): the hole's growth H r_s / c (0 = a static camera, no growth, a
+  // shrinking space, a spin or a pair) and 1 / the growth's own horizon in its r_s (growthHorizon of lens_trace.ts)
+  traceGrowth: ['growth', 'horizon'],
   // The hole's spin a/M (0 = none), cosine and sine of its axis's angle to the line to the camera, turn of
   // the axis on screen from up toward the left
   spin: ['a', 'cos', 'sin', 'turn'],
@@ -199,6 +202,61 @@ ${RING_BEND_GLSL}
     // Facing away from the hole below the photon sphere's b, the ray only climbs out: four Gauss-Legendre points
     return 0.5 * u * (0.3478548 * (traceClimb(b, u * 0.0694318) + traceClimb(b, u * 0.9305682)) +
       0.6521452 * (traceClimb(b, u * 0.3300095) + traceClimb(b, u * 0.6699905)));
+  }
+
+  // Radians a ray of b below the photon sphere's sweeps between 1 / "low" and 1 / "high" Schwarzschild radii, on
+  // no turn: traceSweep's four Gauss-Legendre points over that span
+  float traceSpan (float b, float low, float high) {
+    float span = high - low;
+    return 0.5 * span * (0.3478548 * (traceClimb(b, low + span * 0.0694318) + traceClimb(b, low + span * 0.9305682)) +
+      0.6521452 * (traceClimb(b, low + span * 0.3300095) + traceClimb(b, low + span * 0.6699905)));
+  }
+
+  // The camera that moves with the growth (F41 of docs/physics_plan.md; comovingSweep in lens_trace.ts says why):
+  // radians its ray at psi = (sin theta, cos theta) from the hole's direction sweeps round a still hole growing at
+  // u_traceGrowth_growth, from the camera at 1 / u to its sky, the growth's horizon at 1 / u_traceGrowth_horizon.
+  // Its path is Schwarzschild's of b' (Islam 1983), which leaves the camera at the static direction s sin(theta),
+  // g D + s cos(theta) (comovingRay), Kottler's energy E = s + g D cos(theta). Over the roots of that path
+  // (traceRoots), F(x) = the integral from 1 / x to the nearest point, 2 sqrt(u2 - x) R_F((x - u1) gap, spread gap,
+  // (gap + u2 - x) spread), as traceSweep's "near"; the sweep is F(u) + F(h) for a ray that passes the hole inward,
+  // F(h) - F(u) for one that leaves outward (the camera within the growth's horizon), F(u) - F(h) for E at or below
+  // 0 (the camera past it, the ray reaching it from outside), which lens_trace.ts writes as traceSweep less the leg
+  // from the horizon on. How far the ray still has to fall at the horizon, u2 - h, comes from the orbit's equation
+  // there, (u2 - h)(h - u1)(u3 - h) = (E / L)^2, as at the camera, and never as a difference. Below the photon
+  // sphere's b' the ray turns nowhere: its span by traceSpan
+  float comovingSweep (vec2 psi, float u) {
+    float g = u_traceGrowth_growth;
+    float h = u_traceGrowth_horizon;
+    float s = sqrt(1.0 - u);
+    float away = g / u;
+    vec2 seen = vec2(s * psi.x, away + s * psi.y);
+    seen /= length(seen);
+    float energy = s + away * psi.y;
+    bool inward = energy > 0.0 && seen.y > 0.0;
+    float b = seen.x / (u * s);
+    // (E / L)^2, L = sin(theta) / u
+    float rest = energy * u / max(psi.x, 0.000001);
+    rest *= rest;
+    // A ray aimed inside the photon sphere is taken just outside it, as traceSweep takes it: the shadow covers it
+    if (inward && b <= CRITICAL_IMPACT * 1.00001) {
+      b = CRITICAL_IMPACT * 1.00001;
+      rest = max(1.0 / (b * b) - g * g, 0.0);
+    }
+    if (b > CRITICAL_IMPACT) {
+      float u1;
+      float u2;
+      float gap;
+      traceRoots(b, u1, u2, gap);
+      float spread = u2 - u1;
+      float leftHorizon = rest / ((h - u1) * (u2 + gap - h));
+      float atHorizon = 2.0 * sqrt(leftHorizon) * carlsonRF(vec3((h - u1) * gap, spread * gap, (gap + leftHorizon) * spread));
+      float cotangent = seen.y / seen.x;
+      float left = u * u * (1.0 - u) * cotangent * cotangent / ((u - u1) * (u2 + gap - u));
+      float atCamera = 2.0 * sqrt(left) * carlsonRF(vec3((u - u1) * gap, spread * gap, (gap + left) * spread));
+      if (energy <= 0.0) return atCamera - atHorizon;
+      return inward ? atCamera + atHorizon : atHorizon - atCamera;
+    }
+    return energy <= 0.0 ? traceSpan(b, u, h) : traceSpan(b, h, u);
   }`
 
 // main: the ray bent by the main hole, then by the second
@@ -253,8 +311,11 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
           vec3 own = psi.y * u_holeAhead + psi.x * (side.x * u_holeRight + side.y * u_holeDown);
           look = mix(own, look, u_trace_share);
         } else {
-          // The angle from the hole's direction the ray comes from, shown by Lens Formed's share of the bend
-          float cameFrom = mix(theta, PI - traceSweep(psi, u_trace_camera), u_trace_share);
+          // The angle from the hole's direction the ray comes from, shown by Lens Formed's share of the bend: in a
+          // growing space round a lone still hole by the camera that moves with the growth, its sky the growth's
+          // horizon (F41)
+          float sweep = u_traceGrowth_growth > 0.0 ? comovingSweep(psi, u_trace_camera) : traceSweep(psi, u_trace_camera);
+          float cameFrom = mix(theta, PI - sweep, u_trace_share);
           look = cos(cameFrom) * u_holeAhead + sin(cameFrom) * (side.x * u_holeRight + side.y * u_holeDown);
         }
         // A ringing hole's quadrupole turns the way out further, by Lens Formed's share too, far from the shadow
