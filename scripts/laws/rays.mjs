@@ -694,8 +694,8 @@ export default function rays ({ law }, m) {
         const ends = [[100, 50], [100 + length * direction[0], 50 + length * direction[1]]]
         const images = ends.map(carried)
         const inputs = { ax: images[0][0], ay: images[0][1], bx: images[1][0], by: images[1][1], width, sx: map[0], sy: map[1], sz: map[2], sw: map[3] }
-        const corner = (toLast, side) => cornerRun({ ...inputs, toLast, side },
-          'vec4 lie = vec4(0.0); float light = 0.0; vec2 corner = pieceCorner(vec2(ax, ay), vec2(bx, by), toLast, side, width, vec4(sx, sy, sz, sw), lie, light);',
+        const corner = (toLast, side) => cornerRun({ ...inputs, ox: ends[1][0] - ends[0][0], oy: ends[1][1] - ends[0][1], toLast, side },
+          'vec4 lie = vec4(0.0); float light = 0.0; vec2 corner = pieceCorner(vec2(ax, ay), vec2(bx, by), vec2(ox, oy), toLast, side, width, vec4(sx, sy, sz, sw), 0.0, lie, light);',
           ['corner.x', 'corner.y', 'lie.x', 'lie.y', 'lie.z', 'lie.w', 'light'])
         const seenLength = Math.hypot(images[1][0] - images[0][0], images[1][1] - images[0][1])
         const where = `${name}, a piece ${length} px long and ${width} wide`
@@ -728,6 +728,72 @@ export default function rays ({ law }, m) {
           // drawn half width past it
           t.within(`what the fragment shader is handed past its ${which} end at the tip, px`, -(end === 0 ? right[2] : right[3]) * share, half, 1e-9)
         }
+      }
+    }
+  })
+
+  // A line beside the sight through a hole's centre, drawn slice by slice (pieceSlice, pieceImage and
+  // pieceCorner of line_shaders.ts, as a card runs them): a stretch of a trace passing behind the hole as
+  // SWEPT's do, `beside` r_s off the sight, a line nine tenths as wide as it stands from the centre where it
+  // passes nearest, so its width stays on its own side of the centre. Each slice's ends are carried through
+  // their maps from the slice's own way on the picture, its inner ends joints of the slices
+  const NEAR_SIGHT = [[29, 0.3, 1, 3], [29, 0.2, 0.6, 10], [29, 0.1, 1, 3], [12, 0.3, 1, 3], [12, 0.1, 1, 3]].map(([D, beside, length, behind]) => ({
+    D, where: `a line ${length} r_s long ${beside} r_s beside the sight through the hole's centre, ${behind} r_s behind the hole, from ${D} r_s`,
+    width: 0.9 * FOCAL * beside / (D + behind),
+    start: [-0.5 * length, beside, D + behind - 0.05 * length], end: [0.5 * length, beside, D + behind + 0.05 * length]
+  }))
+  law('A line passing behind a hole beside the sight through its centre is drawn as wide as its image is across its path, where the rays carry it round the ring: at every slice\'s ends, the band the rays followed directly make of the line\'s width there, to 2% of it or 0.05 px (one under a pixel by the light it is dimmed to), by both images, and a joint of two slices is round, reaching no farther past its end than the half width it is drawn with', t => {
+    for (const { D, where, width, start, end } of NEAR_SIGHT) {
+      const seen = point => [FOCAL * point[0] / point[2], FOCAL * point[1] / point[2]]
+      const [ax, ay] = seen(start)
+      const [bx, by] = seen(end)
+      const own = [bx - ax, by - ay]
+      const ownLength = Math.hypot(...own)
+      const along = [own[0] / ownLength, own[1] / ownLength]
+      const normal = [-along[1], along[0]]
+      for (const other of [false, true]) {
+        const image = other ? 'second image' : 'primary image'
+        const slices = shaderSlices(D, start, end, other)
+        slices.forEach((slice, i) => {
+          const drawn = shaderPiece(D, slice.from, slice.to, width, other)
+          const ends = [slice.from, slice.to]
+          for (let e = 0; e < 2; e++) {
+            const place = ends[e]
+            const joint = (e === 1 ? slice.share[1] < 1 : slice.share[0] > 0) ? 1 : 0
+            const map = drawn.maps[e]
+            const corners = [-1, 1].map(side => cornerRun({
+              ax: drawn.from[0], ay: drawn.from[1], bx: drawn.to[0], by: drawn.to[1], ox: slice.to.x - slice.from.x, oy: slice.to.y - slice.from.y,
+              toLast: e, side, width, sx: map[0], sy: map[1], sz: map[2], sw: map[3], joint
+            }, 'vec4 lie = vec4(0.0); float light = 0.0; vec2 corner = pieceCorner(vec2(ax, ay), vec2(bx, by), vec2(ox, oy), toLast, side, width, vec4(sx, sy, sz, sw), joint, lie, light);',
+            ['corner.x', 'corner.y', 'lie.w', 'lie.z', 'light']))
+            // Drawn a pixel wide when its image is thinner, its light then the share of the pixel it covers,
+            // which a joint holds alone (a line's own end adds its round end's light)
+            const halfWidth = corners[0][2]
+            if (halfWidth < 0.5 + 1e-9 && !joint) continue
+            // The band by the rays followed directly: the line's two edges where the ray from the centre through
+            // the end crosses them, each carried to its image on that ray, their gap across the image's own path
+            // there (the images of steps of a hundredth of a pixel along the line either side of the end)
+            const offset = Math.hypot(place.x, place.y)
+            const out = [place.x / offset, place.y / offset]
+            const reach = 0.5 * width / Math.abs(out[0] * normal[0] + out[1] * normal[1])
+            const edge = sign => directPlace(D, place.x + sign * reach * out[0], place.y + sign * reach * out[1], place.away, other)
+            const [inner, outer] = [edge(-1), edge(1)]
+            const step = sign => directPlace(D, place.x + sign * ABOUT * along[0], place.y + sign * ABOUT * along[1], place.away, other)
+            const [before, beyond] = [step(-1), step(1)]
+            const path = [beyond[0] - before[0], beyond[1] - before[1]]
+            const pathLength = Math.hypot(...path)
+            const gap = [outer[0] - inner[0], outer[1] - inner[1]]
+            const band = Math.abs(gap[0] * path[1] - gap[1] * path[0]) / pathLength
+            const which = `${where}, its ${image}, slice ${i + 1} of ${slices.length}, its ${e === 0 ? 'first' : 'last'} end${joint ? ' (a joint)' : ''}`
+            const drawnWidth = halfWidth < 0.5 + 1e-9 ? corners[0][4] : 2 * halfWidth
+            t.near(`${which}: the width it is drawn with, px`, drawnWidth, band, Math.max(0.02 * band, 0.05))
+            if (joint) {
+              const endAt = e === 0 ? drawn.from : drawn.to
+              const middle = [0.5 * (corners[0][0] + corners[1][0]), 0.5 * (corners[0][1] + corners[1][1])]
+              t.below('how far its round end reaches past the end, over its drawn half width and the blur beside it', Math.hypot(middle[0] - endAt[0], middle[1] - endAt[1]) / Math.abs(corners[0][3]), 1 + 1e-6)
+            }
+          }
+        })
       }
     }
   })

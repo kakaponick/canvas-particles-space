@@ -10,6 +10,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `scene_kinds.mjs`, `step_parts.mjs`) on the diff before it takes its ticket.
 - Where: `scripts/land.mjs` (the habit, in its header), `scripts/doc_sizes.mjs`.
 
+### A film's landing refused three times on one line of a friction log (2026-12-13)
+- Wanted / got: films/yarn landed while eight films did; each round of the queue (18, 50 and 14 minutes) ended
+  in a conflict in friction/film.md, where every film had put its entry at the top, and the landing went to
+  the queue's end again.
+- Missing: the friction logs merged as a union of entries (`merge=union` in `.gitattributes`, or `land.mjs`
+  keeping both sides of a log's conflict), so a log never stops a rebase.
+- Where: `.claude/skills/space-scene/references/friction/`, `scripts/land.mjs` (the habit, in friction.md:
+  below the day's first entry).
+
 ### A build's stray file folded into a package's commit (2026-12-11)
 - Wanted / got: E37's commit, its task's files alone; it carried `tsconfig.tsbuildinfo`, which a `tsc -b`
   left in the worktree before a work-in-progress commit staged everything (`git add -A`), and the landing's

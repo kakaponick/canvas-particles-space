@@ -18,7 +18,8 @@ instructions cost (the `space-scene` skill, `space_guide`, `describe`, the `spac
 prediction the tracer contradicted, a missing gate or trap, two sources that disagree, a fact found only in
 the code); or a defect the operator sent back that you could have caught. In the same commit the habit goes
 beside its tool, merged with what that home says, and the entry goes into the file of its kind, newest
-first, saying only what is still missing:
+first (below the first entry when that one is of the same day: an entry at the very top meets every other
+landing's there, and the rebase stops on it), saying only what is still missing:
 
 ```
 ### <what you were trying to do, in a few words> (YYYY-MM-DD)

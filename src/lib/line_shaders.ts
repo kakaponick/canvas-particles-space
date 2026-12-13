@@ -315,18 +315,31 @@ ${BEHIND_GLSL}
   // keeps its brightness along a ray, and two pieces of a line meet in the image as they do on the line.
   // An image under a pixel wide is drawn a pixel wide, and a round end shorter than a pixel a pixel long,
   // and dimmed by the area they would cover: "light" is the share of its light a pixel of it then takes. An
-  // image the rays fold flat (a map without area) holds none
-  vec2 pieceCorner (vec2 first, vec2 last, float toLast, float side, float width, vec4 shape, out vec4 lie, out float light) {
+  // image the rays fold flat (a map without area) holds none.
+  // "own" is the line's own way there, the piece's path on the picture before the rays move it: the image's
+  // path is the map's picture of it, and its width across that path is the map's area over its stretch along
+  // it. A lens that keeps each point on its line from the hole's centre carries a strip of the line to a band
+  // exactly that wide, so this holds where the map changes across the line's own width too, beside the sight
+  // through the centre, where the image of a step across the path lies along it: the way read back from the
+  // image's chord, which a slice's turn round the centre bends off the image's own way, stood a line there
+  // across its path and drew it as wide as a twelfth of a turn (F24's slices, 13.12.2026).
+  // "joint" is 1 where this corner's end is a joint of the slices of one piece (pieceSlice) and not an end of
+  // the line: the next slice draws on from there, so the end is round, as wide as the line is drawn, and does
+  // not lean, and the image of the line's disc there, which the rays lay along the ring the slices follow, is
+  // the next slice's own
+  vec2 pieceCorner (vec2 first, vec2 last, vec2 own, float toLast, float side, float width, vec4 shape, float joint, out vec4 lie, out float light) {
     lie = vec4(0.0);
     light = 0.0;
     vec2 path = last - first;
     float len = length(path);
     float area = shape.x * shape.w - shape.z * shape.y;
     if (abs(area) < 0.000001) return toLast > 0.5 ? last : first;
-    // The line's own direction, whose image is the path's, and the way across it
+    // The line's own direction, whose image is the path's, and the way across it; a piece too short to have
+    // one takes the way its image runs, read back through the map
     vec2 back = vec2(shape.w * path.x - shape.z * path.y, shape.x * path.y - shape.y * path.x) / area;
-    float own = length(back);
-    vec2 direction = own > 0.0001 ? back / own : vec2(1.0, 0.0);
+    vec2 way = length(own) > 0.0001 ? own : back;
+    float wayLength = length(way);
+    vec2 direction = wayLength > 0.0001 ? way / wayLength : vec2(1.0, 0.0);
     vec2 normal = vec2(-direction.y, direction.x);
     vec2 alongImage = shape.xy * direction.x + shape.zw * direction.y;
     vec2 acrossImage = shape.xy * normal.x + shape.zw * normal.y;
@@ -338,21 +351,24 @@ ${BEHIND_GLSL}
     float halfWidth = drawWidth * 0.5;
     float extent = halfWidth + ${STROKE_REACH};
     // How far the round end reaches along the path
-    float cap = max(0.5 * width * along, 0.5);
-    // The path's way in the image, the way across it on the side the line's own width goes to, and how far
-    // along the path that width leans there, for each pixel of it. A line drawn wider than its image takes
-    // the pixels it lacks across its path: widened in its own measure it would lean a needle along it
-    vec2 ahead = alongImage / along;
+    float cap = joint > 0.5 ? halfWidth : max(0.5 * width * along, 0.5);
+    // The path's way in the image, from end to end, the way across it on the side the line's own width goes
+    // to, and how far along the path that width leans there, for each pixel of it. A line drawn wider than its
+    // image takes the pixels it lacks across its path: widened in its own measure it would lean a needle along
+    // it
+    vec2 ahead = len > 0.0001 ? path / len : alongImage / along;
     vec2 beside = vec2(-ahead.y, ahead.x) * (area < 0.0 ? -1.0 : 1.0);
-    float lean = dot(acrossImage, ahead) * 0.5 * width / halfWidth;
-    float way = toLast * 2.0 - 1.0;
+    float lean = joint > 0.5 ? 0.0 : dot(acrossImage, ahead) * 0.5 * width / halfWidth;
+    float end = toLast * 2.0 - 1.0;
     vec2 corner = (toLast > 0.5 ? last : first) +
-      ahead * (way * extent * cap / halfWidth) + (beside + ahead * lean) * (side * extent);
+      ahead * (end * extent * cap / halfWidth) + (beside + ahead * lean) * (side * extent);
     // Along the piece the fragment shader measures only past its ends, in the round end's own measure
     float whole = len * halfWidth / cap + extent;
     lie = vec4(toLast > 0.5 ? vec2(whole, -extent) : vec2(-extent, whole), side * extent, halfWidth);
-    float targetArea = len * seen + 3.14159265 * width * width * 0.25 * abs(area);
-    float drawnArea = len * drawWidth + 3.14159265 * (halfWidth * halfWidth + 1.0 / 12.0) * cap / halfWidth;
+    // A joint's round end takes the light of a pixel of the line, as the next slice's does there
+    float disc = 3.14159265 * (halfWidth * halfWidth + 1.0 / 12.0) * cap / halfWidth;
+    float targetArea = len * seen + (joint > 0.5 ? disc * seen / drawWidth : 3.14159265 * width * width * 0.25 * abs(area));
+    float drawnArea = len * drawWidth + disc;
     light = targetArea / drawnArea;
     return corner;
   }
@@ -554,11 +570,12 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     v_front = position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
-    // The line as the rays carry it there; one thinner than a pixel is drawn a pixel wide and dimmed by the
-    // area it would cover
+    // The line as the rays carry it there, from its own way on the picture; one thinner than a pixel is drawn
+    // a pixel wide and dimmed by the area it would cover. An end inside the stretch is a joint of its slices
     vec4 lie;
     float light;
-    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, toLast, position.y, width, shape, lie, light);
+    float joint = (toLast > 0.5 ? slice.y < 1.0 : slice.x > 0.0) ? 1.0 : 0.0;
+    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, last - first, toLast, position.y, width, shape, joint, lie, light);
 
     v_ends = lie.xy;
     v_across = lie.z;
@@ -1065,11 +1082,12 @@ ${DISC_HEAT_GLSL}
     v_cut = vec2(0.0);
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
-    // The line as the rays carry it there; one thinner than a pixel is drawn a pixel wide and dimmed by the
-    // area it would cover
+    // The line as the rays carry it there, from its own way on the picture; one thinner than a pixel is drawn
+    // a pixel wide and dimmed by the area it would cover. An end inside the piece is a joint of its slices
     vec4 lie;
     float light;
-    vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, toNewer, a_flowCorner.y, width, shape, lie, light);
+    float joint = (toNewer > 0.5 ? cut.y < 1.0 : cut.x > 0.0) ? 1.0 : 0.0;
+    vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, finish - start, toNewer, a_flowCorner.y, width, shape, joint, lie, light);
 
     float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, a_flowSeed.w) * mix(lightOlder, lightNewer, share) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
     v_ends = lie.xy;
