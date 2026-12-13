@@ -1,0 +1,21 @@
+{
+  "title": "Клубок",
+  "about": "One star's trace wound into a ball of thread: a spinning hole carries a tipped orbit's plane round its axis (Lense-Thirring).",
+  "kind": "film",
+  "film": "yarn.js",
+  "created": "2026-12-13T02:59:54+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code",
+      "at": "2026-12-13",
+      "did": "wrote the film blind, from the laws' text, never seeing a frame"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "ran the blind script and checked its guesses: the plane turns 12.5 degrees a second (read down the axis; 12.8 reckoned), the roll holds the axis upright, the axis mark draws; shortened the mark off the captions; one review round taken: the edge held through the spin-up, Trail 40, a faint ring following the spin, the approach a move in, the mark gone before it sinks into the ball, the counter cut, the last star held 2 s longer; found and fixed the line images drawn 46 px wide round the ring"
+    }
+  ]
+}

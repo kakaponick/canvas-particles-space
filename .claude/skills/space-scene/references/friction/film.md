@@ -11,6 +11,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   names the inert ones.
 - Where: `space.mjs check`, `plan.mjs`; SKILL.md, "The tracer"; `films/dolly_zoom`.
 
+### The spin's axis drawn above a ball ran into the bottom words (2026-12-13)
+- Wanted / got: the axis with its turn arrow standing over a ball of orbits, the words under it; at Zoom 4.4 its
+  foot ran 40 px through the two-line caption, as far below the centre as the arrow stood above.
+- Cause: Axis Length is one length both ways (knobs/sheet-marks.md gives the pan meanwhile).
+- Missing: a length of its own below the centre, so the axis can stand up from the hole alone.
+- Where: `spinAxisLength`; films/yarn at 17.8 and 25.5 s.
+
 ### A sky chosen on a 720p tracer was another sky at 1080p (2026-12-13)
 - Wanted / got: a nebula for the lens to gather round the hole, chosen on a 720p sweep; the 1080p film's near
   frame had one cloud, at its edge.
