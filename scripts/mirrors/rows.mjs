@@ -58,7 +58,9 @@ export const shaderTexts = m => ({
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
-  'photon program': m.photon_program.photonVertexShaderSource
+  'photon program': m.photon_program.photonVertexShaderSource,
+  // The light time's table, which the step will join after BEHIND_GLSL (F43), whose angleOf it takes
+  'light time': '#version 300 es\n' + m.webgl_shaders.BEHIND_GLSL + m.light_time.LIGHT_TIME_GLSL
 })
 
 const glsl = (shader, name, { run = '', gives, uniforms }) => ({ glsl: true, of: shader, function: name, run, gives, uniforms })
@@ -573,6 +575,30 @@ export function mirrorRows (m) {
   // than 55 degrees from the hole's way (a frame's corner is 49 degrees off its axis). From the nearest
   // camera, 2 r_s (CLOSEST_CAMERA), the shadow's edge itself stands 64 degrees off, and no second image
   // is on a frame. The rows imageShift and imageLeaving
+  // The light time's table as the renderer will send it, and the images of points round the hole whose times
+  // the row imageTime reads: each image's b the ray's own through the point, solved with the leg summed
+  // finely, and its sweep with the camera's leg
+  const { LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime } = m.light_time
+  let timeTableMade = null
+  const timeTable = () => (timeTableMade ??= table(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }))
+  // Those a frame can show: no more than 55 degrees off the camera's axis
+  const timedPoints = () => [[3, [1.6, 2.5]], [12, [1.6, 3, 6, 11]], [28.9, [1.6, 3, 6, 12, 25, 100, 1000]]].flatMap(([camera, distances]) =>
+    distances.flatMap(far => [10, 45, 90, 135, 170].filter(degrees => {
+      const psi = degrees * Math.PI / 180
+      return camera - far * Math.cos(psi) > far * Math.sin(psi) / Math.tan(55 * Math.PI / 180)
+    }).flatMap(degrees => [false, true].map(other => {
+      const psi = degrees * Math.PI / 180
+      const sweep = other ? 2 * Math.PI - psi : psi
+      let low = 1e-9
+      let high = camera / Math.sqrt(1 - 1 / camera) * (1 - 1e-12)
+      for (let i = 0; i < 60; i++) {
+        const b = 0.5 * (low + high)
+        if (rayImpact(1 / far, sweep + legOf(b, camera)) > b) low = b
+        else high = b
+      }
+      const b = 0.5 * (low + high)
+      return { far, swept: sweep + legOf(b, camera), b, camera }
+    }))))
   const imagedPoints = () => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
     .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
       const psi = degrees * Math.PI / 180
@@ -1857,6 +1883,50 @@ export function mirrorRows (m) {
       // table; a slope left out, or one read for the other, shows as tenths
       said: 0.002,
       tolerance: 0.002
+    },
+    {
+      name: 'legTime',
+      law: 'how long light takes from a camera near a hole out to infinity along a ray, less R + ln R at the far end',
+      // The camera's own leg of an image's light time, at Gauss-Legendre's four points of the angle cameraLeg
+      // sums the sweep over. Its twin is the same time summed finely in the cubic's own variable (outTime)
+      sides: [
+        glsl('light time', 'legTime', { run: 'float time = legTime(b, camera);', gives: ['time'] }),
+        ts('light_time.ts', 'outTime', ({ b, camera }) => [outTime(1 / camera, b)])
+      ],
+      // Rays from the hole's way to 0.9 of the most a ray through the camera has, from cameras 12, 29 and 770
+      // r_s off
+      inputs: [12, 28.9, 770].flatMap(camera => [0.0001, 0.01, 0.1, 0.4, 0.7, 0.9].map(share => ({ b: share * camera / Math.sqrt(1 - 1 / camera), camera }))),
+      // The four points leave 9.7e-6 of the time at worst, 6.8e-5 r_s / c (a ray 0.9 of the way to the widest
+      // through a camera 12 r_s off, 64 degrees from the hole's way), in doubles and in a card's floats alike,
+      // which moves no image a thousandth of a pixel; a weight or a point written wrong shows as thousandths
+      said: 2e-5,
+      tolerance: 2e-5
+    },
+    {
+      name: 'imageTime',
+      law: 'how long the light of each image of a point near a hole takes to the camera, along its own ray',
+      // The step reads it (F43) off the light time's table, the time a far camera's ray of the image's sweep
+      // takes from the point over a closed form, and the cosine its light leaves the point at, between the
+      // table's points, less the camera's own leg. Its twin is the law the table is made of, summed finely
+      // (imageLightTime). Each image's b is the ray's own through the point, solved with the leg summed finely
+      // (imagesOf's way), and the sweep the image's with the camera's leg
+      sides: [
+        glsl('light time', 'imageTime', {
+          run: 'float time = imageTime(far, swept, b, camera);',
+          gives: ['time'],
+          uniforms: () => ({ u_lightTime: timeTable() })
+        }),
+        ts('light_time.ts', 'imageLightTime', ({ far, swept, camera }) => [imageLightTime(1 / far, swept, camera)])
+      ],
+      // Both images of points from 1.6 r_s to 1000, from in front of the hole to behind it, seen from cameras
+      // 3, 12 and 29 r_s off
+      inputs: later(timedPoints),
+      // The table's reach, as a share of the time: 0.0005 at worst in doubles and 0.00043 in a card's floats,
+      // 0.0025 r_s / c of an image of a point 2.5 r_s from the hole seen from a camera 3 r_s off, where the
+      // leg's four points sum a ray that leaves the camera nearly square to the hole's way; a column read for
+      // the next, or the cosine's sign the other way, shows as hundredths
+      said: 0.001,
+      tolerance: 0.001
     },
     {
       name: 'blackBodyLight',

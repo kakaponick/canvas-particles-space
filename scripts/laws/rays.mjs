@@ -1,7 +1,7 @@
 // Light past a hole without spin: the Ray Traced lens (src/lib/lens_trace.ts), the traced disc
 // (src/lib/disc_trace.ts) and the image of matter near a hole (src/lib/ray_image.ts), each against the same
 // ray followed directly (direct.mjs). Lengths are in Schwarzschild radii.
-import { impactThrough, kerrReach, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
+import { impactThrough, kerrReach, lightTimeTo, rayAt, ringThrough, shadowThrough, slopeFrom, stepRay, sweepFrom } from './direct.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
@@ -527,6 +527,90 @@ export default function rays ({ law }, m) {
         const [swept, slope] = run({ b, D }, 'vec2 leg = cameraLegSlope(b, D);', ['leg.x', 'leg.y'])
         t.within(`a ray of b ${b} r_s from a camera ${D} r_s off: the slope of its sweep past the camera, radians a r_s`, slope, (leg(b * 1.0001, D) - leg(b * 0.9999, D)) / (0.0002 * b), 2e-5)
         t.near('and the sweep itself, radians, which the image\'s solve takes', swept, leg(b, D), 1e-4)
+      }
+    }
+  })
+
+  // How long each image's light takes to the camera along its own ray (light_time.ts), as the step reads it
+  // (imageTime of LIGHT_TIME_GLSL, joined after BEHIND_GLSL, whose angleOf it takes): its b solved off Ray
+  // Image's table as imageShift solves it (imageImpact), as a card rounds it
+  const { LIGHT_TIME_GLSL, LIGHT_TIME_ROWS, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime } = m.light_time
+  const timeTables = { ...imageTable, u_lightTime: glslTable(LIGHT_TIME_COLUMNS, LIGHT_TIME_ROWS, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }) }
+  const timeRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL, 'imageTime', ['imageImpact']).text, { ...CARD, uniforms: timeTables })
+  law('Each image\'s light takes its time along its own bent ray: from where a field particle stands to the default camera (Size 8%, 28.9 r_s off) the time the card reads off the light time\'s table, by its b off Ray Image\'s, stands so near the time of the ray followed directly that the image is drawn under half a pixel from where that time puts it, at both images, for a particle at Base Speed 0.044 c anywhere on the frame, one falling from rest far away and one on a circle, from 2 r_s to the field\'s far end', t => {
+    const D = 1 / cameraAt(0.08 * 1080 / CRITICAL_IMPACT, 960)
+    const focal = 960
+    // The sweep past the camera summed finely (cameraLeg), and a ray's b through a point, halved to where b =
+    // rayImpact(r, sweep + leg(b)): the image's place on the picture, focal tan of the camera's angle to it
+    const GAUSS = [[0.0694318442, 0.1739274226], [0.3300094782, 0.3260725774], [0.6699905218, 0.3260725774], [0.9305681558, 0.1739274226]]
+    const legOf = b => {
+      const end = Math.asin(Math.min(b / D, 1))
+      let sum = 0
+      for (let i = 0; i < 64; i++) {
+        for (const [at, weight] of GAUSS) {
+          const turn = (i + at) * end / 64
+          const u = Math.sin(turn) / b
+          sum += weight / Math.sqrt(1 + b * b * u * u * u / Math.cos(turn) ** 2)
+        }
+      }
+      return sum * end / 64
+    }
+    const scale = Math.sqrt(1 - 1 / D) / D
+    const placeOf = (r, sweep) => {
+      let low = 1e-9
+      let high = 1 / scale * (1 - 1e-9)
+      for (let i = 0; i < 60; i++) {
+        const b = 0.5 * (low + high)
+        if (rayImpact(1 / r, sweep + legOf(b)) > b) low = b
+        else high = b
+      }
+      const sine = 0.5 * (low + high) * scale
+      return focal * sine / Math.sqrt(1 - sine * sine)
+    }
+    // A particle at (x, w): x off the sight through the hole's centre, w along it toward the camera from the
+    // hole's plane, moving at (vx, vw) r_s a r_s / c
+    const flight = 0.044 / Math.hypot(1, 0.044)
+    const cases = []
+    for (const r of [2, 3, 6, 12]) {
+      for (const degrees of [45, 90, 135]) {
+        const psi = degrees * DEGREE
+        // From rest far away, dr / dt = -(1 - r_s / r) sqrt(r_s / r)
+        const fall = (1 - 1 / r) * Math.sqrt(1 / r)
+        cases.push({ what: `a particle falling from rest far away, ${r} r_s from the hole, ${degrees} degrees round it`, x: r * Math.sin(psi), w: r * Math.cos(psi), vx: -fall * Math.sin(psi), vw: -fall * Math.cos(psi) })
+      }
+    }
+    for (const r of [3, 6, 10, 20]) {
+      for (const degrees of [45, 90, 135]) {
+        const psi = degrees * DEGREE
+        // A circle in the plane of the sight, d psi / dt = sqrt(r_s / (2 r^3))
+        const turn = r * Math.sqrt(0.5 / r ** 3)
+        cases.push({ what: `a particle on a circle of ${r} r_s in the plane of the sight, ${degrees} degrees round it`, x: r * Math.sin(psi), w: r * Math.cos(psi), vx: turn * Math.cos(psi), vw: -turn * Math.sin(psi) })
+      }
+    }
+    // The flight: the field streams toward the camera, from a quarter of the hole's depth to the field's far
+    // end (5000 / 1500 of the camera's distance), beside the sight, half way out and at the frame's side
+    for (const depth of [0.25, 0.5, 1, 2, 5000 / 1500]) {
+      for (const tan of [0.1, 0.5, 1]) {
+        const away = depth * D
+        cases.push({ what: `a particle at Base Speed 0.044 c, ${depth.toFixed(2)} of the hole's depth from the camera, ${tan} of its depth off the sight`, x: away * tan, w: D - away, vx: 0, vw: flight })
+      }
+    }
+    const step = 0.05
+    for (const { what, x, w, vx, vw } of cases) {
+      const r = Math.hypot(x, w)
+      const psi = Math.atan2(x, w)
+      for (const other of [false, true]) {
+        const sweepOf = (px, pw) => (other ? 2 * Math.PI - Math.atan2(px, pw) : Math.atan2(px, pw))
+        const sweep = sweepOf(x, w)
+        const followed = lightTimeTo(1 / D, 1 / r, sweep)
+        const [time] = timeRun({ far: r, sweep, camera: D, start: followed.b },
+          'float b = imageImpact(far, sweep, camera, 0.0, start); float time = imageTime(far, sweep + cameraLeg(b, camera), b, camera);', ['time'])
+        // How fast the image moves on the picture: its place a twentieth of r_s / c either side
+        const placeAt = s => placeOf(Math.hypot(x + vx * s, w + vw * s), sweepOf(x + vx * s, w + vw * s))
+        const pace = Math.abs(placeAt(step) - placeAt(-step)) / (2 * step)
+        const image = other ? 'its second image' : 'its primary image'
+        t.below(`${what}, ${image} (${(psi / DEGREE).toFixed(0)} degrees, ${pace.toFixed(2)} px a r_s / c): the image moved by the card's time less the ray's, px`, Math.abs(time - followed.time) * pace, 0.5)
+        t.near('and the law the table is made of, its time less the ray\'s, r_s / c', imageLightTime(1 / r, sweep + legOf(followed.b), D), followed.time, 1e-6)
       }
     }
   })

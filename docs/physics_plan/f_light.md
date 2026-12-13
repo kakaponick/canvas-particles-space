@@ -273,9 +273,13 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
 
 Sources: F41's "What it asks" (13.12.2026); the decision of 13.12.2026 by the agent the operator talks to, on the
 standing word of 09.12.2026 (F41's option (a)): each image at the crossing of the particle's world line with the
-camera's past light cone, worked out from its motion, with no records of earlier frames; F4 (`placeAt`); the web
-seen as it stood when its light left (69cc482f, `fillWebStars`); `seenStroke` and `stroke` (`step_stroke.ts`),
-`imageShift` (`behind_glsl.ts`) and `rayImageTable` (`ray_image.ts`); `comovingRay`, `comovingSeen` (`lens_trace.ts`).
+camera's past light cone, worked out from its motion, with no records of earlier frames; its scope, decided by
+that agent on 13.12.2026 on the same word (option (a), nature's law in two packages): the light's time along each
+image's ray went to F44, landed (`light_time.ts`: `lightTimeTable`, `imageTime` of `LIGHT_TIME_GLSL`, the law
+"Each image's light takes its time along its own bent ray" in `scripts/laws/rays.mjs`), and this package keeps the
+rest; F4 (`placeAt`); the web seen as it stood when its light left (69cc482f, `fillWebStars`); `seenStroke` and
+`stroke` (`step_stroke.ts`), `imageShift` (`behind_glsl.ts`) and `rayImageTable` (`ray_image.ts`); `comovingRay`,
+`comovingSeen` (`lens_trace.ts`).
 
 - **Size** (13.12.2026, the default frame: 1920 x 1080, F 960 px, Size 8%, the camera 28.9 r_s off, a 60 Hz frame
   0.65 r_s / c). A delay every body shares only moves the scene's clock, so it is counted from the light that
@@ -302,16 +306,36 @@ seen as it stood when its light left (69cc482f, `fillWebStars`); `seenStroke` an
   along the null geodesic (Kottler's to the comoving camera in a growing space), and x(t_e) where the body's own
   geodesic put it then.
 - **Target.** In the stroke each end of each image at its own retarded place, solved by a few rounds of t_e: the
-  light's time along each image's ray from a table beside Ray Image's (the ray's time over the weak field's, for a
-  far camera, read by the point's b and its angle, the camera's own leg in closed form), so Ray Image 0 reads it
-  too; the past to third order from the step's state where the frame ends (its speed, the pull and the pull's
-  rate along its motion), and within some 4 r_s of a hole, where the third order leaves 4.4 px, the geodesic
-  stepped back in pieces; a place carried with the growth along McVittie's flow, exactly, for the comoving
-  camera, which F41's remainder takes into the frame. Its cost measured at the defaults, where it is on.
-- **Waits for.** The scope, brought on 13.12.2026: the stand-in the brief let the package weigh (a straight or
-  held past, Shapiro's straight line) leaves 7.6 to 38 px near the hole, and nature's law above is more than the
-  brief's three hours. Nothing is built yet.
+  light's time along each image's ray from F44's table (`imageTime` of `LIGHT_TIME_GLSL`, joined after
+  `BEHIND_GLSL`, its table on a texture unit of its own, sent the first time the step needs it), handed the
+  image's b and sweep as `imageImpact` solves them, so Ray Image 0 solves b for the time too; the past to third
+  order from the step's state where the frame ends (its speed, the pull and the pull's rate along its motion), and
+  within some 4 r_s of a hole, where the third order leaves 4.4 px, the geodesic stepped back in pieces; a place
+  carried with the growth along McVittie's flow, exactly, for the comoving camera, which F41's remainder takes
+  into the frame. Its cost measured at the defaults, where it is on.
 - **Done when.** Laws in `scripts/laws/`: a particle moving at Base Speed and one falling toward the hole drawn
   where its retarded place's light arrives, within half a pixel; a place carried with the growth past the
   growth's horizon at Expansion 3 likewise, against light followed finely; a law written in two places with its
   mirror row; the step's cost at the defaults (`lab.mjs hlsl`, one bench, `docs/step_cost.md`).
+
+### F45. Round a spinning hole each image's light takes its time along Kerr's ray
+
+Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image's ray); `shadowToward`
+(`behind_glsl.ts`: a spinning hole takes Ray Image's table in the measure of its own outline); F40; `kerrReach`
+(`scripts/laws/direct.mjs`).
+
+- **Size** (13.12.2026: Spin 0.9, the camera 28.9 r_s off in the equator, rays in the equator followed directly in
+  Mino time, Kerr's and Schwarzschild's, to the same place). Kerr's time less Schwarzschild's, counted from a place
+  20 r_s off beside the hole, spans -0.15 to +0.26 r_s / c from 3 to 20 r_s, later where the light leaves against
+  the spin: at the paces F44's law reads for a falling particle's image there (9 to 12 px a r_s / c) up to some
+  3 px once F43 draws each image at its retarded place. Nothing at Spin 0, and nothing on the frame before F43.
+- **Now.** F44's table holds Schwarzschild's time; round a spin F43 reads it as Ray Image reads its own table, in
+  the measure of the hole's outline, with neither Kerr's dragging of the ray nor its shape.
+- **Law.** Along Kerr's null geodesic of the image, in Mino time with E = 1, dt / dgamma = (r^2 + a^2)(r^2 + a^2 -
+  a lambda) / Delta + a (lambda - a sin^2 theta), from the place to the camera at rest.
+- **Target.** The time of each image's Kerr ray (F40's) over a closed form, tabulated by the spin as the light
+  of a spin's disc is, read beside F44's.
+- **Waits for.** F40 (each image's ray round a spin, Kerr's) and F43 (the images drawn by the time).
+- **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
+  what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
+  and off it; the mirror rows of what is written twice.

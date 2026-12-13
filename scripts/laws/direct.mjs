@@ -64,6 +64,60 @@ export function slopeFrom (u, theta) {
   return u * Math.sqrt(1 - u) * Math.cos(theta) / Math.sin(theta)
 }
 
+// Steps of the angle a ray's time is followed in: its time to 1e-9 r_s / c over a turn and a half
+const TIME_STEP = 5e-4
+
+/**
+ * The ray that leaves a camera at 1 / `camera` at the angle `theta` from the direction of the hole, followed
+ * back `phi` radians round the hole with its Schwarzschild coordinate time, dt / dphi = 1 / (b u^2 (1 - u)):
+ * { u, time, b } there, null once it is inside the horizon, u 0 once it has gone off to infinity.
+ */
+export function rayTimeFrom (camera, theta, phi) {
+  const b = Math.sin(theta) / (camera * Math.sqrt(1 - camera))
+  const rate = u => 1 / (b * u * u * (1 - u))
+  const ray = [camera, slopeFrom(camera, theta)]
+  const steps = Math.max(1, Math.ceil(phi / TIME_STEP))
+  const h = phi / steps
+  let time = 0
+  for (let i = 0; i < steps; i++) {
+    // The time's rate at the four points of Runge-Kutta's step, where stepRay takes u
+    const u = ray[0]
+    const w = ray[1]
+    const k1 = 1.5 * u * u - u
+    const u2 = u + 0.5 * h * w
+    const k2 = 1.5 * u2 * u2 - u2
+    const u3 = u + 0.5 * h * w + 0.25 * h * h * k1
+    const u4 = u + h * w + 0.5 * h * h * k2
+    time += h * (rate(u) + 2 * rate(u2) + 2 * rate(u3) + rate(u4)) / 6
+    stepRay(ray, h)
+    if (ray[0] >= 1) return null
+    if (ray[0] <= 0) return { u: 0, time: Infinity, b }
+  }
+  return { u: ray[0], time, b }
+}
+
+/**
+ * How long light takes from the point at 1 / `u`, `phi` radians round the hole from a camera at 1 / `camera`,
+ * to that camera, along the ray that sweeps `phi` from the camera to it (`phi` past pi the image the other way
+ * round the hole): { time, b }, its ray found by halving the angle it leaves the camera at. A ray leaving
+ * nearer the hole stands nearer it at every angle of its sweep, so the one through the point lies between one
+ * that passes inside it, or falls in, and one that passes outside, or is gone. A delay's size on the picture
+ * is counted from the light leaving the hole's depth now: a delay every body shares only moves the scene's
+ * clock. Some 0.1 s an image.
+ */
+export function lightTimeTo (camera, u, phi) {
+  let inside = 1e-9
+  let outside = Math.PI - 1e-9
+  for (let i = 0; i < 64; i++) {
+    const theta = 0.5 * (inside + outside)
+    const got = rayTimeFrom(camera, theta, phi)
+    if (!got || got.u > u) inside = theta
+    else outside = theta
+  }
+  const got = rayTimeFrom(camera, 0.5 * (inside + outside), phi)
+  return { time: got.time, b: got.b }
+}
+
 /**
  * Radians the ray from a camera at 1 / `u`, `theta` from the direction of the hole, sweeps round it before it
  * is off to infinity; Infinity for one that falls in.

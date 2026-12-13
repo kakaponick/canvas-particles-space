@@ -84,7 +84,8 @@ Packages that edit one file take turns; the rest run side by side.
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | | `blast_echo_moving.ts` |
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | F43 | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
-| F43 | Every image of a field particle is drawn where the particle stood when its light left | the scope, brought 13.12.2026 | `step_stroke.ts`, `ray_image.ts`, `behind_glsl.ts` |
+| F43 | Every image of a field particle is drawn where the particle stood when its light left | | `step_stroke.ts`, `ray_image.ts`, `behind_glsl.ts`, `particle_renderer.ts` (F44's table's unit) |
+| F45 | Round a spinning hole each image's light takes its time along Kerr's ray | F40, F43 | `light_time.ts`, `kerr_trace.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

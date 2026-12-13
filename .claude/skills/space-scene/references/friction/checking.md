@@ -21,15 +21,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   `laws.mjs --case <k> <words>`, one case in this process for a profiler.
 - Where: `scripts/laws_kept.mjs`, `scripts/laws/step_model.mjs`, `scripts/mirrors/glsl_run.mjs`.
 
-### A delay's size read by a light-time tracer of one's own (2026-12-13)
-- Wanted / got: F43's size, how far an image stands from where the particle stood when its light left; the
-  paths of light followed directly give a ray's sweep and its b, not its time, so a ray's Schwarzschild time
-  from a place to the camera 28.9 r_s off (dt / dphi = 1 / (b u^2 (1 - u)) beside the orbit's equation) and a
-  body's world line followed back were written outside the repository, a ray's b found by halving (34 s a run).
-- Missing: `direct.mjs` handing a ray's light time from a place to a camera at D, by each image, beside its b.
-- Where: `scripts/laws/direct.mjs` (the habit: a delay is counted from the light leaving the hole's depth now,
-  since a delay every body shares only moves the scene's clock).
-
 ### A bound read over a law's cases that stopped at its first number out (2026-12-13)
 - Wanted / got: F24, how far the image of a path stands off the slices drawn, over ten pieces and both images, to
   set the law's bar; the law ended at the first case out (the second image, 0.78% past the arc), and the nine
