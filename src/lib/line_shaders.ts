@@ -437,6 +437,16 @@ ${MOTION_LIGHT_GLSL}
     if (ray.w > 0.0) shift += ray.w * (motionShift(motion, ray.xyz) - shift);
     return shift;
   }
+
+  // The doublings the turn of the observer who counts a body's motion round a spinning hole adds to its light
+  // (framed; "frame" that observer's speed against the far camera's frame, in the camera's frame), along the
+  // same ways as seenMotion: none with no spin
+  float seenFramed (vec3 frame, vec3 straight, vec4 ray) {
+    if (frame == vec3(0.0)) return 0.0;
+    float shift = framed(frame, straight);
+    if (ray.w > 0.0) shift += ray.w * (framed(frame, ray.xyz) - shift);
+    return shift;
+  }
 `
 
 // The traces of the orbiting stars (orbiters.ts): every stretch a star has flown is kept as a line and
@@ -445,13 +455,17 @@ ${MOTION_LIGHT_GLSL}
 // beside the holes count it and its climb out of their wells, orbiters.ts), shifted at that end along the
 // way its light leaves for the image this draw is of; a stretch's two ends, a sixtieth of a second of the
 // star's flight apart, are shifted each by its own, and the colour and light between them run from the one
-// to the other along it
-export const orbitVertexShaderSource = MODERN_VERTEX + `
+// to the other along it. Round a spinning hole each end carries too the frame of the observer who turns with
+// space there (STRETCH_FRAME of orbiters.ts), which a program of its own reads ("framed"), built the first time a
+// stretch still lit was flown round a spin (orbitFramed): an attribute declared, even off, cost the orbits' pass
+// a tenth with no spin (F40, 13.12.2026), so the program with none draws every other frame
+const orbitVertex = (framed: boolean) => MODERN_VERTEX + `
   attribute vec4 a_from;      // its start in the scene, in Schwarzschild radii from the black hole, and how far the traces had dimmed when it was last flown
   attribute vec4 a_to;        // its end, and its brightness then
   attribute vec4 a_color;     // rgb as normalized bytes
   attribute uvec4 a_light;    // the light the star left with at each end, half floats two to a number (orbiters.ts): its start's motion as the observers at rest beside the holes count it, u in light's speed in the scene's axes, and the doublings of its climb out of the holes' wells at Redshift 1; then its end's
-
+${framed ? `  attribute uvec3 a_frame;    // round a spinning hole the speed of the observer who turns with space at each end against the far camera's frame (STRETCH_FRAME of orbiters.ts), in light's speed in the scene's axes, half floats: the start's x and y, its z and the end's x, the end's y and z
+` : ''}
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
 ${declareRows(ORBIT_ROWS)}
   uniform float u_dimmed;     // brightness every trace has lost since the traces began
@@ -484,16 +498,21 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
 
   // The share of its light, in light, a star sends from one end of a stretch as it reaches the eye, the
   // doublings of its frequency added to "shifted": "left" the light it left with there (its motion as the
-  // observers at rest beside the holes count it, in the scene's axes, and its climb out of their wells;
-  // orbiters.ts), "place" where it stood, device pixels from the hole. The climb at Redshift (climbedAt) and
-  // the motion's Doppler shift at Particle Doppler along the way its light leaves for this image ("ray",
-  // seenMotion), as the field's particles' (step_space_light.ts)
-  float starLight (vec4 left, vec3 place, vec4 ray, inout float shifted) {
+  // observers at rest beside the holes count it, or round a spin the observer who turns with space, in the
+  // scene's axes, and its climb out of their wells; orbiters.ts), "frame" that observer's own speed against the
+  // far camera's frame (none in the program with no frame), "place" where it stood, device pixels from the hole. The climb at
+  // Redshift (climbedAt) and the motion's Doppler shift at Particle Doppler along the way its light leaves for
+  // this image ("ray", seenMotion), with that observer's turn along the same way (seenFramed), as the field's
+  // particles' (step_space_light.ts)
+  float starLight (vec4 left, vec3 frame, vec3 place, vec4 ray, inout float shifted) {
     float kept = 1.0;
     if (u_light_redshift > 0.0) kept = climbedAt(left.w, u_light_redshift, u_light_beam, shifted);
     if (u_light_doppler > 0.0) {
       vec3 motion = u_turnX_to * left.x + u_turnY_to * left.y + u_turnZ * left.z;
-      float doppler = u_light_doppler * seenMotion(motion, -normalize(cameraOf(place)), ray);
+      vec3 straight = -normalize(cameraOf(place));
+      float seen = seenMotion(motion, straight, ray);
+${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y + u_turnZ * frame.z, straight, ray);
+` : ''}      float doppler = u_light_doppler * seen;
       kept *= shiftLight(doppler, u_light_beam);
       shifted += doppler;
     }
@@ -565,7 +584,10 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     float shifted = u_light_climb;
     vec4 left = mix(vec4(unpackHalf2x16(a_light.x), unpackHalf2x16(a_light.y)), vec4(unpackHalf2x16(a_light.z), unpackHalf2x16(a_light.w)), share);
     left.w = exp2(2.0 * left.w);
-    float kept = starLight(left, mix(from, to, share), ray, shifted);
+${framed ? `    vec2 frameZ = unpackHalf2x16(a_frame.y);
+    vec3 frame = mix(vec3(unpackHalf2x16(a_frame.x), frameZ.x), vec3(frameZ.y, unpackHalf2x16(a_frame.z)), share);
+` : `    vec3 frame = vec3(0.0);
+`}    float kept = starLight(left, frame, mix(from, to, share), ray, shifted);
     v_color = vec4(shiftTint(a_color.rgb, shifted * u_toward_tint, u_toward_colour, u_away_colour), lit * brightness * u_seen * pow(kept, 1.0 / SCREEN_GAMMA));
     v_front = position.x < 0.0 ? front.x : front.y;
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
@@ -584,6 +606,9 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
   }
 `
+
+export const orbitVertexShaderSource = orbitVertex(false)
+export const orbitFramedVertexShaderSource = orbitVertex(true)
 
 // The lines of the space lattice (space_lattice.ts): each piece is bent towards the black holes and set in
 // front of the camera, at the camera's zoom, into the layer the orbits' traces are drawn in
@@ -784,7 +809,8 @@ ${DISC_HEAT_GLSL}
   // holding: at Spin above 0, most near the inner edge (round 0.9 a prograde disc's last stable orbit stands at
   // 1.16 r_s where this takes 3), and within some 10 r_s at Spin 0.5; at Spin 0 it is the traced disc's law.
   // What nature's law would cost: some forty operations a corner and the flow's plane against the spin's
-  // equator, no pass; it waits for F28, which brings the same law to the field's particles
+  // equator, no pass; it waits for F40 of docs/physics_plan.md, which F28 brought to the field's particles
+  // and F40's first part to the orbiting stars
   float flowLight (vec3 place, vec3 along, vec4 ray, inout float shifted) {
     float dist = length(place);
     float r = dist / u_shift_unit;

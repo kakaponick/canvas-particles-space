@@ -384,6 +384,86 @@ export default function rays ({ law }, m) {
     }
   })
 
+  // F40: the orbiting stars take the same law on the main thread (kerrSeen of shift_light.ts, orbiters.ts),
+  // which hands the orbit program each end's motion, climb and the frame of the observer who turns with space
+  // there in half floats, and its program round a spin shifts the light along the way it leaves (starLight of
+  // orbitFramedVertexShaderSource, framed). A star
+  // is set on Kerr's circle in the equator, going with the spin and against it, and on a fall from rest far
+  // away, round a hole spinning about y; flown a moment, its row's light is read by the program's own text,
+  // handed the way Kerr's ray to a camera 29 r_s off, edge on, leaves it, as F28's law hands the step
+  const starText = cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starLight').text
+  const starRun = readGlsl(starText, CARD)
+  law('Round a spinning hole an orbiting star\'s light is shifted by its motion as the observer who turns with space counts it, and by that observer\'s own turn along the way the light leaves: stars on Kerr\'s circular orbits in the equator going with the spin and against it, at spins 0.5 and 0.9, and a fall from rest far away, seen edge on from 29 r_s, as the null geodesics followed directly shift them, each g to 1%, through the half floats of their rows', t => {
+    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
+    const half = h => { const e = (h >> 10) & 31; const f = h & 1023; return (h & 0x8000 ? -1 : 1) * (e === 0 ? f * 2 ** -24 : (1 + f / 1024) * 2 ** (e - 15)) }
+    const camera = 1 / (2 * 29)
+    let reached = 0
+    for (const spin of [0.5, 0.9]) {
+      const a = spin
+      const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a))
+      const z2 = Math.sqrt(3 * a * a + z1 * z1)
+      const last = sense => 3 + z2 - sense * Math.sqrt((3 - z1) * (3 + 2 * z1 - z1 * z1))
+      const bodies = []
+      for (const sense of [1, -1]) {
+        for (const r of [1.1 * last(sense), 6, 12]) {
+          const root = Math.sqrt(r)
+          const below = r ** 0.75 * Math.sqrt(r * root - 3 * root + 2 * sense * a)
+          bodies.push({ what: `the circle ${(r / 2).toFixed(2)} r_s out going ${sense > 0 ? 'with' : 'against'} the spin`, r, E: (r * root - 2 * root + sense * a) / below, L: sense * (r * r - 2 * sense * a * root + a * a) / below, inward: false })
+        }
+      }
+      for (const r of [20, 6, 3]) bodies.push({ what: `a fall from rest, ${r / 2} r_s from the hole`, r, E: 1, L: 0, inward: true })
+      for (const { what, r, E, L, inward } of bodies) {
+        const delta = r * r - 2 * r + a * a
+        const big = (r * r + a * a) ** 2 - a * a * delta
+        const P = E * (r * r + a * a) - a * L
+        const ut = ((r * r + a * a) * P / delta - a * (a * E - L)) / (r * r)
+        const uphi = ((L - a * E) + a * P / delta) / (r * r)
+        const ur = (inward ? -1 : 1) * Math.sqrt(Math.max(P * P - delta * (r * r + (L - a * E) ** 2), 0)) / (r * r)
+        const alpha = Math.sqrt(r * r * delta / big)
+        const omega = 2 * a * r / big
+        const across = Math.sqrt(big) / r
+        // The star in r_s on x, the spin along y, its turn round the axis along -z (F28's law), w as the
+        // stars keep it: dr / ds along the radius (ds = dtau in the equator), L / r round the axis
+        const orbiters = createOrbiters(m.random.createRandom(1))
+        const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+        const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, spin, 0, [1, 0, 0, 0, 0, 1, 0, 1, 0], 1,
+          1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
+        fly(0)
+        orbiters.x[0] = r / 2
+        orbiters.y[0] = orbiters.z[0] = orbiters.vy[0] = 0
+        orbiters.vx[0] = ur
+        orbiters.vz[0] = -L / r
+        fly(1e-7)
+        const slot = k => orbiters.rowColors[k]
+        const [mx, my] = [half(slot(STRETCH_LIGHT + 2) & 0xffff), half(slot(STRETCH_LIGHT + 2) >>> 16)]
+        const [mz, climbed] = [half(slot(STRETCH_LIGHT + 3) & 0xffff), half(slot(STRETCH_LIGHT + 3) >>> 16)]
+        const [fx, fy, fz] = [half(slot(STRETCH_FRAME + 1) >>> 16), half(slot(STRETCH_FRAME + 2) & 0xffff), half(slot(STRETCH_FRAME + 2) >>> 16)]
+        t.near(`spin ${spin}: ${what}: where it was flown, r_s`, orbiters.x[0], r / 2, 1e-5)
+        let seen = 0
+        for (const chi of [0, Math.PI]) {
+          for (const shadows of [1.1, 1.5, 2.5, 4]) {
+            for (const crossing of [0, 1]) {
+              const psi = Math.asin(Math.min(shadows * 3 * Math.sqrt(3) * camera, 1))
+              const ray = kerrReach(psi, chi, spin, Math.PI / 2, camera, 1 / r, crossing)
+              if (!ray) continue
+              seen++
+              const direct = 1 / (ut - ray.pr * ur - ray.lambda * uphi)
+              const energy = (1 - omega * ray.lambda) / alpha
+              const n = [ray.pr * Math.sqrt(delta) / r / energy, ray.lambda / across / energy]
+              const [shift] = starRun({ mx, my, mz, climb: 2 ** (2 * climbed), fx, fy, fz, nx: n[0], nz: -n[1] },
+                'float shifted = 0.0; float kept = starLight(vec4(mx, my, mz, climb), vec3(fx, fy, fz), vec3(0.0), vec4(nx, 0.0, nz, 1.0), shifted);', ['shifted'],
+                { u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1], u_orbitFrom: [0, 0], u_light: [1, 1, 4, 0] })
+              t.within(`spin ${spin}: ${what}, by the ray of the pixel ${shadows} shadows out on the ${chi ? 'left' : 'right'}${crossing ? ' past its nearest point' : ''}: g`, 2 ** shift, direct, 0.01)
+            }
+          }
+        }
+        t.above(`spin ${spin}: rays reached ${what}`, seen, 0)
+        reached += seen
+      }
+    }
+    t.above('rays reached the stars', reached, 0)
+  })
+
   // F29: the camera stands at rest D r_s from the hole, where its clock runs sqrt(1 - r_s / D) as fast as a far
   // one's, so a photon of energy E far away reaches it E / sqrt(1 - r_s / D). Each program that shifts light is
   // read with the number advance hands it for the camera's own climb: the step's (seenClimbing, after the

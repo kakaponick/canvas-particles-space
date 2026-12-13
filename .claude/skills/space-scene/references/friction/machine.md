@@ -131,8 +131,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   exit 1, so a run that had answered read as one that had not.
 - Cause: a process of the killed browser still held a file of the profile removed at once;
   `scripts/chrome.mjs` closes the browser first and leaves a profile it cannot remove.
-- Missing: `bench.mjs` and the film server opening their browsers through `chrome.mjs`.
-- Where: `openBrowser` in `scripts/chrome.mjs` and in `scripts/bench.mjs`.
+- Missing: `bench.mjs`, `step_pair.mjs`, `measure.mjs` and the film server opening their browsers through
+  `chrome.mjs`; each keeps a `close` of its own, and `step_pair.mjs`'s threw so after its verdict until F40
+  (13.12.2026) gave it bench's catch.
+- Where: `openBrowser` in `scripts/chrome.mjs`, in `scripts/bench.mjs` and in `scripts/step_pair.mjs`.
 
 ### A text with a backslash written through a heredoc, again (2026-12-08)
 - Wanted / got: splice scripts in Node and Python fed through quoted heredocs and inline scripts, broken

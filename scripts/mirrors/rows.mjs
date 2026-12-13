@@ -469,7 +469,7 @@ export function mirrorRows (m) {
   const { RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS, rayImageTable, rayImpact, rayImpactSlopes, surfaceDepth, surfaceEdge } = m.ray_image
   const slopes = new Float64Array(3)
   const { blackBodyLight } = m.black_body
-  const { heatColor, heldStill, shiftLight, shiftTint } = m.shift_light
+  const { heatColor, heldStill, kerrSeen, shiftLight, shiftTint } = m.shift_light
   const { LEAN_CELLS, surfaceHeat, surfaceLight } = m.star_surface
   const { createMagnetoField, decodeMagnetosphere, fillDipole, fillSurfaceLean, fillTwisted, loopLight } = m.magnetosphere
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
@@ -1909,6 +1909,28 @@ export function mirrorRows (m) {
       // horizon and inside LEAST_CLIMB, where the well is held
       inputs: [[-0.3, 0.1, 0.05], [0, 0.6, 0], [0.4, -0.2, 0.3]].flatMap(([ux, uy, uz]) => [1, 0.5, 0.01, 0.0001].flatMap(well =>
         [[0, 0, 0], [0.1, -0.05, 0.02]].map(([hx, hy, hz]) => ({ ux, uy, uz, fx: 3, fy: -1, fz: 0.5, well, hx, hy, hz })))),
+      tolerance: 0.00001
+    },
+    {
+      name: 'kerrSeen',
+      law: 'a body\'s motion round a spinning hole as the observer who turns with space beside it counts it, and that observer\'s own speed against the far camera\'s frame (the step\'s, and the orbiting stars\' on the main thread)',
+      sides: [
+        glsl('step', 'kerrSeen', {
+          run: 'vec3 frame = vec3(0.0); vec3 h = kerrSeen(vec3(ux, uy, uz), vec3(fx, fy, fz), rs, normalize(vec3(ax, ay, az)), spin, vec3(hx, hy, hz), frame);',
+          gives: ['h.x', 'h.y', 'h.z', 'frame.x', 'frame.y', 'frame.z']
+        }),
+        ts('shift_light.ts', 'kerrSeen', ({ ux, uy, uz, fx, fy, fz, rs, ax, ay, az, spin, hx, hy, hz }) => {
+          const axis = Math.hypot(ax, ay, az)
+          const frame = new Float64Array(3)
+          const h = kerrSeen(new Float64Array([ux, uy, uz]), fx, fy, fz, rs, ax / axis, ay / axis, az / axis, spin, hx, hy, hz, frame)
+          return [...h, ...frame]
+        })
+      ],
+      // A fall, an orbit and a slant, beside a still hole and one moving, in the equator, off it and near the
+      // axis, at spins 0.5, 0.9 and 0.998, far out and near the horizon
+      inputs: [[-0.3, 0.1, 0.05], [0, 0.6, 0], [0.4, -0.2, 0.3]].flatMap(([ux, uy, uz]) => [0.5, 0.9, 0.998].flatMap(spin =>
+        [[6, 0, 0], [1.2, 0.4, 0.1], [0.05, 1.3, 0]].flatMap(([fx, fy, fz]) =>
+          [[0, 0, 0], [0.1, -0.05, 0.02]].map(([hx, hy, hz]) => ({ ux, uy, uz, fx, fy, fz, rs: 1, ax: 0, ay: 1, az: 0.2, spin, hx, hy, hz }))))),
       tolerance: 0.00001
     },
     {

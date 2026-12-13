@@ -79,7 +79,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F39 | A trail's spare slices are drawn only where a trail asks for them | | `line_shaders.ts`, `flows.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
-| F40 | Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `orbiters.ts`, `shift_light.ts`, `line_shaders.ts`, `behind_glsl.ts`, `step_stroke.ts` |
+| F40 | Round a spinning hole the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `line_shaders.ts`, `disc_glsl.ts`, `particle_renderer.ts`, `behind_glsl.ts`, `step_stroke.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | | `blast_echo_moving.ts` |
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts` |

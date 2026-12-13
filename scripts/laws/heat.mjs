@@ -160,7 +160,7 @@ export default function heat ({ law }, m) {
         const own = g / climbG
         const u = 0.5 * (own - 1 / own)
         const [kept, shifted] = star({ u, well: climbG * climbG },
-          'float shifted = 0.0; float kept = starLight(vec4(0.0, 0.0, -u, well), vec3(0.0), vec4(0.0), shifted);', ['kept', 'shifted'],
+          'float shifted = 0.0; float kept = starLight(vec4(0.0, 0.0, -u, well), vec3(0.0), vec3(0.0), vec4(0.0), shifted);', ['kept', 'shifted'],
           { ...camera, u_light: light })
         t.within(`a star at g = ${g}, its climb's g ${climbG}: its light over g^4`, kept / g ** 4, 1, 1e-5)
         t.near(`its doublings`, shifted, Math.log2(g), 1e-5)
@@ -170,7 +170,7 @@ export default function heat ({ law }, m) {
     // that does not spin, its row's light read back from its half floats as the program unpacks them, is its
     // speed round the hole as the observer at rest beside it counts it, 1 / sqrt(r / r_s - 1.5) in light's for
     // GM = 0.5, and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's 2^-11
-    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FLOATS, STRETCH_LIGHT } = m.orbiters
+    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
     const orbiters = createOrbiters(m.random.createRandom(1))
     const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
     const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, 0, 0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1,
@@ -186,7 +186,9 @@ export default function heat ({ law }, m) {
       const half = h => { const e = (h >> 10) & 31; const f = h & 1023; return (h & 0x8000 ? -1 : 1) * (e === 0 ? f * 2 ** -24 : (1 + f / 1024) * 2 ** (e - 15)) }
       return [half(bits & 0xffff), half(bits >>> 16)]
     }
-    t.is('a stretch\'s numbers', STRETCH_FLOATS, STRETCH_LIGHT + 4)
+    t.is('a stretch\'s light, then its frames', STRETCH_FRAME, STRETCH_LIGHT + 4)
+    t.is('a stretch\'s numbers', STRETCH_FLOATS, STRETCH_FRAME + 3)
+    t.is('round a hole that does not spin, the frame of its end\'s observer, none', orbiters.rowColors[STRETCH_FRAME + 1] >>> 16 | orbiters.rowColors[STRETCH_FRAME + 2], 0)
     const [ux, uy] = unpack(STRETCH_LIGHT + 2)
     const [uz, climbed] = unpack(STRETCH_LIGHT + 3)
     const r = Math.hypot(orbiters.x[0], orbiters.y[0], orbiters.z[0])

@@ -629,6 +629,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     orbitRow: orbiters.row,
     orbitRowNew: true,
     orbitDimmed: 0,
+    orbitFramed: false,
     orbitX: 0,
     orbitY: 0,
     orbitUnit: 1,
@@ -2453,6 +2454,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
       frame.orbitRowNew = orbiters.rowNew
       frame.orbitDimmed = orbiters.dimmed
+      frame.orbitFramed = orbiters.dimmed <= orbiters.framedTill
       frame.orbitX = holeX
       frame.orbitY = holeY
       frame.orbitUnit = shadowRadius / SHADOW_RADII

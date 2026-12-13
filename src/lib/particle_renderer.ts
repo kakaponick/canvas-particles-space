@@ -16,6 +16,7 @@ import {
   particleFragmentShaderSource,
   lineFragmentShaderSource,
   orbitVertexShaderSource,
+  orbitFramedVertexShaderSource,
   compositeVertexShaderSource,
   compositeFragmentShaderSource,
   compositeVariantSource,
@@ -52,7 +53,7 @@ import {
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
-import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_LIGHT, STRETCH_SECONDS } from './orbiters'
+import { LONGEST_TRACE, MAX_ORBITERS, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT, STRETCH_SECONDS } from './orbiters'
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
 import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
@@ -731,6 +732,9 @@ export interface FrameInput extends FieldInput {
   // Brightness every trace has lost since the traces began; a stretch is dark once this has grown by 1
   // since it was flown
   orbitDimmed: number
+  // True while a stretch still lit was flown round a spinning hole, whose ends carry the frame of the observer
+  // who turns with space there (STRETCH_FRAME of orbiters.ts): the orbit program reads it only then
+  orbitFramed: boolean
   // The black hole the orbits circle, CSS pixels in a Schwarzschild radius, and the width of a trace
   orbitX: number
   orbitY: number
@@ -1096,11 +1100,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...getUniforms(gl, particleProgram, ['resolution', 'pixelRatio', 'center', 'doppler', 'tintAhead', 'tintEdge', 'tintBehind', 'shiftToward', 'shiftAway', 'heatScale', 'energy', 'second'] as const),
     ...rowUniforms(gl, particleProgram, PARTICLE_ROWS)
   }
-  const orbitUniforms = {
-    ...getUniforms(gl, orbitProgram, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen'] as const),
-    ...rowUniforms(gl, orbitProgram, ORBIT_ROWS),
-    ...rowUniforms(gl, orbitProgram, SIDE_ROWS)
-  }
+  const orbitUniformsOf = (program: WebGLProgram) => ({
+    ...getUniforms(gl, program, ['resolution', 'dimmed', 'turnZ', 'orbitFrom', 'second', 'seen'] as const),
+    ...rowUniforms(gl, program, ORBIT_ROWS),
+    ...rowUniforms(gl, program, SIDE_ROWS)
+  })
+  const orbitUniforms = orbitUniformsOf(orbitProgram)
+  const plainOrbitUniforms = orbitUniforms
   const COMPOSITE_UNIFORMS = [
     'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
     'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
@@ -1350,6 +1356,49 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     photonBuild = null
     return build
   }
+  // The orbits' program that reads the frame each end of a stretch carries round a spinning hole
+  // (orbitFramedVertexShaderSource, STRETCH_FRAME of orbiters.ts): started in prepare's second stage or by the
+  // first frame flown round a spin (orbitFramed), which on the page draws with the program that reads none,
+  // the frame's turn left out, until the driver has it. Undefined until it is taken, null where it does not build
+  let orbitFramedBuild: ProgramBuild | null = null
+  let orbitFramedProgram: WebGLProgram | null | undefined
+  let orbitFramedUniforms: ReturnType<typeof orbitUniformsOf> | null = null
+  function startOrbitFramed () {
+    if (orbitFramedBuild || orbitFramedProgram !== undefined) return
+    orbitFramedBuild = startProgram(gl, orbitFramedVertexShaderSource, lineFragmentShaderSource, {
+      ...position,
+      a_from: ATTRIBUTE_LOCATIONS.segment,
+      a_to: ATTRIBUTE_LOCATIONS.style,
+      a_color: ATTRIBUTE_LOCATIONS.color,
+      a_light: ATTRIBUTE_LOCATIONS.secondLight,
+      a_frame: ATTRIBUTE_LOCATIONS.orbitFrame
+    })
+  }
+  function orbitFramedReady () {
+    if (orbitFramedProgram === undefined) {
+      if (!orbitFramedBuild) {
+        startOrbitFramed()
+        if (orbitFramedBuild && !whole) {
+          leftOut++
+          return false
+        }
+      }
+      if (!whole && !programDone(gl, orbitFramedBuild, parallelCompile)) {
+        leftOut++
+        return false
+      }
+      orbitFramedProgram = orbitFramedBuild ? finishProgram(gl, orbitFramedBuild) : null
+      orbitFramedBuild = null
+      if (orbitFramedProgram) {
+        orbitFramedUniforms = orbitUniformsOf(orbitFramedProgram)
+        gl.useProgram(orbitFramedProgram)
+        gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
+        gl.uniform1i(gl.getUniformLocation(orbitFramedProgram, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+        setUniform2f(gl, orbitFramedUniforms.resolution, width, height)
+      }
+    }
+    return !!orbitFramedProgram
+  }
   // A program a frame starts is asked about from the next frame on
   function photonProgramReady () {
     if (!photonBuild) {
@@ -1395,6 +1444,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (!programDone(gl, build, parallelCompile)) return false
     }
     for (const variant of MORE_PARTS) startVariant(variant)
+    startOrbitFramed()
     if (!echoSheetBuild && echoSheetProgram === undefined) echoSheetBuild = startProgram(gl, compositeVertexShaderSource, echoSheetFragmentShaderSource, position)
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
     field.preparePast()
@@ -1457,9 +1507,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.style, 4, gl.FLOAT, false, STRETCH_STRIDE, offset + 16)
     gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.color, 4, gl.UNSIGNED_BYTE, true, STRETCH_STRIDE, offset + 32)
     gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.secondLight, 4, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + STRETCH_LIGHT * 4)
+    gl.vertexAttribIPointer(ATTRIBUTE_LOCATIONS.orbitFrame, 3, gl.UNSIGNED_INT, STRETCH_STRIDE, offset + STRETCH_FRAME * 4)
   }
   for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 1)
   gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 1)
+  // The frames of a trace's ends, read by the orbits' program round a spin alone (drawOrbits), its attribute on
+  // only while that program draws
+  gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.orbitFrame, 1)
   gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.heat, 1)
 
   // The lines of the space sheet never change: the grid vertex shader places them
@@ -1788,6 +1842,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, particleUniforms.pixelRatio, ratio)
     gl.useProgram(orbitProgram)
     setUniform2f(gl, orbitUniforms.resolution, width, height)
+    if (orbitFramedProgram && orbitFramedUniforms) {
+      gl.useProgram(orbitFramedProgram)
+      setUniform2f(gl, orbitFramedUniforms.resolution, width, height)
+    }
     gl.useProgram(compositeProgram)
     setUniform2f(gl, compositeUniforms.resolution, width, height)
     setUniform1f(gl, compositeUniforms.pixelRatio, ratio)
@@ -2027,7 +2085,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // While the holes' rays move the traces (Ray Image), a second draw of the rows lays their second images, in
   // front of the holes; a stretch whose image the rays sweep round a ring is drawn in slices (pieceSlice)
   function drawOrbits (frame: FrameInput, front: number) {
-    gl.useProgram(orbitProgram)
+    // Round a spin the program that reads each end's frame, once the driver has it
+    const framed = frame.orbitFramed && orbitFramedReady()
+    gl.useProgram(framed && orbitFramedProgram ? orbitFramedProgram : orbitProgram)
+    const orbitUniforms = framed && orbitFramedUniforms ? orbitFramedUniforms : plainOrbitUniforms
     // The nearer hole's distance in the device pixels the stars' depth is measured in
     sendSides(orbitUniforms, front, frame.step, ratio)
     put4(gl, orbitUniforms.zoom, 'centre.x', layerZoomX * ratio, 'centre.y', layerZoomY * ratio, 'zoom', layerZoom, '', 0)
@@ -2057,6 +2118,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBuffer(gl.ARRAY_BUFFER, traceBuffer)
     const images = imagesDrawn(frame.step, front)
     const slices = slicesDrawn(frame.step, front)
+    if (framed) gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
     for (let image = 0; image < images; image++) {
       setUniform1f(gl, orbitUniforms.second, image)
       if (from < to) {
@@ -2069,6 +2131,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         stampSegments(to, slices)
       }
     }
+    gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.orbitFrame)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
@@ -3736,6 +3799,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.heat, 0)
+    gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.orbitFrame, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.gridLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.latticeLine, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 0)
@@ -3793,6 +3857,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       dropProgram(gl, variantBuilds[variant])
     }
     dropProgram(gl, photonBuild)
+    if (orbitFramedProgram) gl.deleteProgram(orbitFramedProgram)
+    dropProgram(gl, orbitFramedBuild)
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
     if (echoSheetProgram) gl.deleteProgram(echoSheetProgram)

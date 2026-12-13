@@ -62,6 +62,16 @@ export const MOTION_LIGHT_GLSL = `
     if (power == 2.0) return climb * climb;
     return climb > 0.0 ? shiftLight(redshift * 0.5 * log2(climb), beam) : 0.0;
   }
+
+  // The doublings the turn of the observer who counts a body's motion round a spinning hole adds to its light
+  // leaving along "toEye" (kerrSeen's "frame"): log2(1 + frame . n), 0 with no spin. Light that turns so far
+  // against space that it has no energy far away never reaches the eye; a way handed in that has it so (the
+  // straight line, or a still hole's ray, near a horizon) is held at LEAST_CLIMB, the least a horizon leaves.
+  // The way each image's light leaves round a spin is still a still hole's ray (F40 of docs/physics_plan.md).
+  // The step's and the orbiting stars' (starLight of line_shaders.ts, their frame kerrSeen's of shift_light.ts)
+  float framed (vec3 frame, vec3 toEye) {
+    return frame == vec3(0.0) ? 0.0 : log2(max(1.0 + dot(frame, toEye), LEAST_CLIMB));
+  }
 `
 
 export const LIGHT_GLSL = `${SHIFT_GLSL}
@@ -116,15 +126,6 @@ ${MOTION_LIGHT_GLSL}
     frame += round * (a * r / (sigma * sqrt(delta)));
     return motion + outward * (alongR * (r2 * inversesqrt(sigma * delta) - 1.0)) + round * (alongRound * (r * rootSigma * inversesqrt(big) - 1.0)) +
       polar * (r / rootSigma - 1.0);
-  }
-
-  // The doublings the turn of the observer who counts a body's motion round a spinning hole adds to its light
-  // leaving along "toEye" (kerrSeen's "frame"): log2(1 + frame . n), 0 with no spin. Light that turns so far
-  // against space that it has no energy far away never reaches the eye; a way handed in that has it so (the
-  // straight line, or a still hole's ray, near a horizon) is held at LEAST_CLIMB, the least a horizon leaves.
-  // The way each image's light leaves round a spin is still a still hole's ray (F40 of docs/physics_plan.md)
-  float framed (vec3 frame, vec3 toEye) {
-    return frame == vec3(0.0) ? 0.0 : log2(max(1.0 + dot(frame, toEye), LEAST_CLIMB));
   }
 
   // The motion "motion" (u, in light's speed) a body of the flight keeps in McVittie's comoving frame "frame" round a

@@ -150,13 +150,19 @@ async function openBrowser () {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
     return result.result.value
   }
-  // The profile goes once the browser has let go of its files
+  // The profile goes once the browser has let go of its files. A process of the browser may hold one past its
+  // exit on Windows, which threw the run's verdict away after it was printed (twice for F40, 13.12.2026): the
+  // profile then stays in the temporary folder, named, as bench.mjs leaves it
   const close = async () => {
     socket.close()
     const exited = new Promise(resolve => browser.once('exit', resolve))
     browser.kill()
     await Promise.race([exited, sleep(5000)])
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 })
+    } catch (error) {
+      console.error(`step_pair: the browser's profile ${profile} is still held (${error.code}), left in place`)
+    }
   }
   return { send, evaluate, close }
 }

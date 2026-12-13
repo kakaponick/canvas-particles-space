@@ -23,7 +23,7 @@
 
 import type { SceneColor } from './scene_color'
 import { BLACK_BODY_GLSL, LUMA, blackBodyLight } from './black_body'
-import { LEAST_CLIMB, holeWell } from './units'
+import { LEAST_CLIMB, holeWell, leastCapture } from './units'
 
 // The heat heatColor counts a body's whole light from: a body this hot has a luminance of 1 (black_body.ts)
 export const HEAT_UNIT = 1e6
@@ -62,7 +62,8 @@ export const climbSeen = (well: number, redshift: number) => -0.5 * redshift * M
  * taken by: the part along the radius from the hole to the body (`fromX`, `fromY`, `fromZ`), counted beside
  * the hole moving at (`holeX`, `holeY`, `holeZ`), 1 / sqrt(`well`) times as large, the well held at
  * LEAST_CLIMB. heldStill of step_light.ts, which the step and the flows drawn as strokes run; the orbiting
- * stars' motion is the main thread's, and the mirror row `heldStill` holds this twin to it.
+ * stars' motion is the main thread's, and the mirror row `heldStill` holds this twin to it, as `kerrSeen`
+ * holds the twin round a spin below.
  */
 export function heldStill (
   into: Float64Array, fromX: number, fromY: number, fromZ: number, well: number, holeX: number, holeY: number, holeZ: number
@@ -76,6 +77,61 @@ export function heldStill (
   into[0] += ox * along
   into[1] += oy * along
   into[2] += oz * along
+  return into
+}
+
+/**
+ * heldStill's twin round a hole that spins (F28, F40): a body's motion (`into`: Kerr's w in light's speed, as
+ * kerr_orbit.ts keeps a star's) as the observer who turns with space beside the hole counts it, the one by
+ * whose clock the climb is taken (kerrLapse). `fromX`..`fromZ` run from the hole to the body, `schwarzschild`
+ * is the hole's r_s in their unit, `axisX`..`axisZ` the spin's unit axis, `spin` chi; the hole moves at
+ * `holeX`..`holeZ`, which the parts are counted from. Each part of the motion against the hole is r^2 /
+ * sqrt(Sigma Delta) times as large along the radius, r sqrt(Sigma / A) round the axis and r / sqrt(Sigma) along
+ * theta, r held no nearer than leastCapture. That observer's own speed round the axis against the far camera's
+ * frame, a r sin(theta) / (Sigma sqrt(Delta)), is added to `frame` (framed shifts the light by it). kerrSeen
+ * of step_light.ts, which the step runs; the mirror row `kerrSeen` holds this twin to it.
+ */
+export function kerrSeen (
+  into: Float64Array, fromX: number, fromY: number, fromZ: number, schwarzschild: number,
+  axisX: number, axisY: number, axisZ: number, spin: number, holeX: number, holeY: number, holeZ: number, frame: Float64Array
+) {
+  const dist = Math.sqrt(fromX * fromX + fromY * fromY + fromZ * fromZ)
+  if (!(dist > 0)) return into
+  const a = 0.5 * spin
+  const a2 = a * a
+  const ox = fromX / dist
+  const oy = fromY / dist
+  const oz = fromZ / dist
+  const r = Math.max(dist / schwarzschild, leastCapture(spin))
+  const r2 = r * r
+  const cosTheta = ox * axisX + oy * axisY + oz * axisZ
+  const sinSq = Math.max(1 - cosTheta * cosTheta, 0)
+  const sigma = r2 + a2 * cosTheta * cosTheta
+  const delta = r2 - r + a2
+  const big = (r2 + a2) * (r2 + a2) - a2 * delta * sinSq
+  // round: the way the hole turns, its length sin(theta)
+  const roundX = axisY * oz - axisZ * oy
+  const roundY = axisZ * ox - axisX * oz
+  const roundZ = axisX * oy - axisY * ox
+  const ownX = into[0] - holeX
+  const ownY = into[1] - holeY
+  const ownZ = into[2] - holeZ
+  const alongR = ownX * ox + ownY * oy + ownZ * oz
+  const alongRound = sinSq > 0.000001 ? (ownX * roundX + ownY * roundY + ownZ * roundZ) / sinSq : 0
+  const polarX = ownX - ox * alongR - roundX * alongRound
+  const polarY = ownY - oy * alongR - roundY * alongRound
+  const polarZ = ownZ - oz * alongR - roundZ * alongRound
+  const rootSigma = Math.sqrt(sigma)
+  const turn = a * r / (sigma * Math.sqrt(delta))
+  frame[0] += roundX * turn
+  frame[1] += roundY * turn
+  frame[2] += roundZ * turn
+  const radial = alongR * (r2 / Math.sqrt(sigma * delta) - 1)
+  const round = alongRound * (r * rootSigma / Math.sqrt(big) - 1)
+  const polar = r / rootSigma - 1
+  into[0] += ox * radial + roundX * round + polarX * polar
+  into[1] += oy * radial + roundY * round + polarY * polar
+  into[2] += oz * radial + roundZ * round + polarZ * polar
   return into
 }
 
