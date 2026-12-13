@@ -1591,8 +1591,8 @@ export default function birth ({ law, waiting }, m) {
   // 69 from four falls to 128, every seed alike (the first births fall by no draw); six seeds added read 7.82
   // standard deviations against four times the falls, where each seed alone read 2.52 to 3.80 (E45, 12.12.2026).
   // So the card runs the past round a second hole in passes, as round a spin whose axis is not the swirl's (E47),
-  // and the law reads six seeds of the model's draws, their counts added bin by bin, its bar the noise of those
-  // sums over the same bins
+  // and the law reads twelve seeds of the model's draws, their counts added bin by bin, its bar FIELD_BAR times the
+  // noise of those sums over the same bins
   const PAIRED = [{ orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.1, gravityRelativity: 0 },
     { orbitalStrength: 40, baseSpeed: 0, companionSize: 2, gravityRelativity: 0 }, { orbitalStrength: 40, baseSpeed: 0, companionSize: 0.5, companionDistance: 4, gravityRelativity: 0 }]
   // Round a pair where a hole spins the past without Orbital Force, the falls, read the same: 15.5 standard
@@ -1609,14 +1609,26 @@ export default function birth ({ law, waiting }, m) {
   // states, a count's spread 1.36 times the bar (Sum k^2 / Sum k 1.86). Seeded as the card seeds them (stepOnce of
   // field_feedback.ts) the same six read 2.18, 1.92 and 2.17; 24 seeds a pass apart, 7 200 bodies, read the band 788
   // where the model's own field holds 769, 2.07 at the widest (E55, 12.12.2026)
+  // The bar of the laws of the passes' field, and its chance (E62, 13.12.2026). The model's own stationary field
+  // stands for a field that is the stream's: 9 600 bodies at each scene of these laws, each read before and after
+  // three times the falls, drawn again 100 000 times as a law draws its bodies and read as the law reads them, each
+  // body's two states swapped at even odds (unswapped, the pool's own noise read as a drift, the carry's reading past
+  // 3.5 at 4.4% where swapped it read 0.8%). At six seeds a scene read past 3.5 in 1.0 to 1.9% of the draws, its two
+  // readings alike (against itself carried on 0.33 to 1.1%, against the model's own field 0.06 to 0.92%), a sixth to
+  // half of it in bins of under 40 bodies: the law round a second hole, four scenes, broke by chance once in 16, the
+  // pair on its metric once in 21. At twelve seeds 4.75 is read past in 2 to 11 draws in 100 000 a scene, under once
+  // in 3 000 for a law of four scenes, and no bin of under 4 000 bodies reads past it at over 2.4e-6 (the binomial's
+  // own tail), 9.4e-4 over the 400 bins of four scenes. Twelve seeds read a share of a bin as six read it at 3.5
+  // (4.75 over the root of 12 is under 3.5 over the root of 6): no law reads less than at six seeds and 3.5
+  const FIELD_BAR = 4.75
   // A law of the passes' field over `scenes`, each seed of each scene a case of its own, run in any process of the
   // run: its cases (passedSeeds), what a seed works out (passedSeed), and the seeds added (fieldPassed)
-  const PASSED_SEEDS = [1, 2, 3, 4, 5, 6]
+  const PASSED_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
   const passedSeeds = scenes => scenes.flatMap(settings => PASSED_SEEDS.map(seed => [settings, seed]))
   const passedSeed = ([settings, seed]) => {
     const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, 300, seed)
     const own = fieldReading(step, records)
-    const made = fieldReading(step, stationaryField(step, frame, model(1, seed), span, 300, 12345 + seed))
+    const made = fieldReading(step, stationaryField(step, frame, model(1, seed), span, 300, (12345 + Math.imul(seed, 0x9e3779b1)) >>> 0))
     stepped.run(records, 300, 3 * falls, SETTLE_SCALE, span * passes)
     return { marked, span, passes, falls, own, made, long: fieldReading(step, records) }
   }
@@ -1634,17 +1646,16 @@ export default function birth ({ law, waiting }, m) {
       addReading(long, readings.long)
       told = `${passes} passes of ${span} steps, carried on ${3 * falls}`
     })
-    t.below(`${what}: ${told}, six seeds added, against themselves carried on, standard deviations at the widest`, readingsApart(own, long), 3.5)
-    t.below(`${what}: six seeds added, against the model's own stationary field, standard deviations at the widest`, readingsApart(own, made), 3.5)
+    t.below(`${what}: ${told}, twelve seeds added, against themselves carried on, standard deviations at the widest`, readingsApart(own, long), FIELD_BAR)
+    t.below(`${what}: twelve seeds added, against the model's own stationary field, standard deviations at the widest`, readingsApart(own, made), FIELD_BAR)
   })
-  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 3.5 standard deviations; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', passedSeeds(PAIRED), passedSeed, fieldPassed(PAIRED))
-  // Round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0 the six seeds, drawn as the card seeds them,
-  // read 3.64 off themselves carried on (bodies at the far end in their first steps, 66 where carried on held 115) and
-  // 1.50 against the model's own field; 24 seeds, 7 200 bodies, read 2.67 at most and 2.32, where a field
-  // short by what read 3.64 would read some 7. The model's own field against itself, six seeds a side, read past 3.5
-  // in none of 40 pairs, 3.27 at the widest: the bar's chance is not known (E62, 12.12.2026)
-  waiting('E62', 'Under Orbital Force with no flight round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations', passedSeeds(SPUN_PAIRED), passedSeed, fieldPassed(SPUN_PAIRED))
-  law('Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of six seeds, their passes drawn as the card seeds them, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 3.5 standard deviations; round a still pair of Size 0.5, and where one of its holes spins 0.5', passedSeeds(SPUN_METRIC), passedSeed, fieldPassed(SPUN_METRIC))
+  law('Under Orbital Force with no flight round a second hole, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of twelve seeds of the model\'s draws, none left marked, their counts added bin by bin, read against themselves carried on three times the falls again (the past without Orbital Force, which E45 found in step with its first births) and against 300 of the model\'s own far-end births at each seed carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every sum within 4.75 standard deviations, which a field that is the stream\'s reads past by chance under once in 1 000; at Orbital Force 40 and Relativity 0 round a second hole of Size 0.5, 0.1 and 2, and of Size 0.5 at Distance 4', passedSeeds(PAIRED), passedSeed, fieldPassed(PAIRED))
+  // Round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0 seeds 1 to 6, drawn as the card seeds them,
+  // read 3.64 off themselves carried on (bodies at the far end in their first steps, 66 where carried on held 115),
+  // where 24 seeds read 2.67 at most and a field short by as much would read some 7: a reading a field that is the
+  // stream's gives there once in 62 at six seeds (E62)
+  law('Under Orbital Force with no flight round a pair of Size 0.5 whose second hole spins 0.5 at Relativity 0, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of twelve seeds, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 4.75 standard deviations, which a field that is the stream\'s reads past by chance under once in 1 000', passedSeeds(SPUN_PAIRED), passedSeed, fieldPassed(SPUN_PAIRED))
+  law('Under Orbital Force with no flight round a pair at Relativity 1, on the pair\'s metric, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 300 newborn at each of twelve seeds, their passes drawn as the card seeds them, their counts added, against themselves carried on three times the falls again and against the model\'s own stationary field, every sum within 4.75 standard deviations, which a field that is the stream\'s reads past by chance under once in 1 000; round a still pair of Size 0.5, and where one of its holes spins 0.5', passedSeeds(SPUN_METRIC), passedSeed, fieldPassed(SPUN_METRIC))
 
   // A far-end birth round a second hole carried in three dimensions (carrySpace, pairPiece in newborn_swirl.ts)
   // against the step's model, as round a tilted spin. Where the streams nearly hold circles (Orbital Force 1 000 at
@@ -2110,8 +2121,9 @@ export default function birth ({ law, waiting }, m) {
 
   // The field the passes leave at `settings`, on the step's model as the card runs them: `particles` newborn sent
   // as the scene made them with the flight's marked as waiting (send in field_feedback.ts), carried through the
-  // passes; the records, and how many are left marked or still at the far end at rest
-  function passedField (settings, particles, seed = 1) {
+  // passes; the records, and how many are left marked or still at the far end at rest. With `from` and `to`, those
+  // records alone are carried and counted, each by its own record, number, step and seed (the model's `from`)
+  function passedField (settings, particles, seed = 1, { from = 0, to = particles } = {}) {
     const scene = streamScene(settings, particles)
     const { frame, step, span, passes } = scene
     const { STREAM_WAITS, STREAM_WAITS_BELOW, STREAM_KEPT_FROM } = m.step_birth
@@ -2122,9 +2134,9 @@ export default function birth ({ law, waiting }, m) {
       records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i] * STREAM_WAITS, speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
     }
     const stepped = scene.model(1, seed)
-    stepped.run(records, particles, span * passes, SETTLE_SCALE, 0, { redrawFrom: 0, redrawSpan: span, redrawPasses: passes })
+    stepped.run(records, to, span * passes, SETTLE_SCALE, 0, { redrawFrom: 0, redrawSpan: span, redrawPasses: passes, from })
     let marked = 0
-    for (let o = 0; o < records.length; o += RECORD) if (!(records[o + 3] >= STREAM_WAITS_BELOW && records[o + 3] < STREAM_KEPT_FROM)) marked++
+    for (let o = from * RECORD; o < to * RECORD; o += RECORD) if (!(records[o + 3] >= STREAM_WAITS_BELOW && records[o + 3] < STREAM_KEPT_FROM)) marked++
     return { ...scene, records, stepped, marked }
   }
 
@@ -2154,23 +2166,48 @@ export default function birth ({ law, waiting }, m) {
   }
 
   // (1 000 carried on: at 300 a fluctuation of the draws read as a drift, 3.39 standard deviations where 1 000
-  // read 2.00 and 1 500 1.34, 11.12.2026)
-  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 1 000 newborn, none left marked, read as themselves carried on three times the falls again, and the first 300 of them as 300 of the model\'s own far-end births each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 3.5 standard deviations; at Spin 0.5 and 0.9, Spin Tilt 80 and 60', TILTED, (t, settings) => {
-    const particles = 1000
-    const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, particles)
-    const what = JSON.stringify(settings)
-    t.is(`${what}: the newborn left marked after ${passes} passes of ${span} steps`, marked, 0)
-    const own = fieldReading(step, records)
-    // Against the stationary field the model's own births make: a birth and an age drawn evenly up to the pass's
-    // span, kept where its cycle lasts that long
-    const sampled = 300
-    const made = stationaryField(step, frame, model(), span, sampled, 12345)
-    t.below(`${what}: its first ${sampled} against the model's own stationary field, standard deviations at the widest`, readingsApart(fieldReading(step, records.subarray(0, sampled * RECORD)), fieldReading(step, made)), 3.5)
-    // Against itself carried on: the falls, the past without Orbital Force, three times (the length the law
-    // waited at)
-    stepped.run(records, particles, 3 * falls, SETTLE_SCALE, span * passes)
-    t.below(`${what}: carried on ${3 * falls} steps, standard deviations at the widest`, readingsApart(own, fieldReading(step, records)), 3.5)
-  })
+  // read 2.00 and 1 500 1.34, 11.12.2026.) Its bar is FIELD_BAR's, read by its chance as the passes' laws round a pair
+  // read theirs (E62, 13.12.2026): at 1 000 carried on and 300 against the model's own field 3.5 was read past by a
+  // field that is the stream's in 1.0%, 1.2% and 0.39% of the draws at its three scenes, the law broken by chance once
+  // in 38; 4.75 at 1 850 and 560, which read a share of a bin as 1 000 and 300 read it at 3.5, in 3, 3 and 0 draws in
+  // 100 000. Its bodies in TILTED_PARTS parts of their own, each run in any process of the run and added
+  const TILTED_PARTICLES = 1850
+  const TILTED_SAMPLED = 560
+  const TILTED_PARTS = 5
+  law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the field the newborn\'s past leaves, run in passes on the step\'s model as the card runs them, is the stream\'s: 1 850 newborn, none left marked, read as themselves carried on three times the falls again, and the first 560 of them as 560 of the model\'s own far-end births each carried an age drawn evenly up to its cycle\'s end, by distance from the hole and from the middle, by speed and by the way it goes, every count within 4.75 standard deviations, which a field that is the stream\'s reads past by chance under once in 1 000; at Spin 0.5 and 0.9, Spin Tilt 80 and 60',
+    TILTED.flatMap(settings => Array.from({ length: TILTED_PARTS }, (_, k) => [settings, k])),
+    ([settings, k]) => {
+      const from = k * TILTED_PARTICLES / TILTED_PARTS
+      const to = (k + 1) * TILTED_PARTICLES / TILTED_PARTS
+      const { step, frame, records, stepped, marked, span, passes, falls, model } = passedField(settings, TILTED_PARTICLES, 1, { from, to })
+      const own = fieldReading(step, records.subarray(from * RECORD, to * RECORD))
+      const first = fieldReading(step, records.subarray(from * RECORD, Math.max(from, Math.min(to, TILTED_SAMPLED)) * RECORD))
+      // Against the stationary field the model's own births make: a birth and an age drawn evenly up to the pass's
+      // span, kept where its cycle lasts that long
+      const made = k === 0 ? fieldReading(step, stationaryField(step, frame, model(), span, TILTED_SAMPLED, 12345)) : null
+      // Against itself carried on: the falls, the past without Orbital Force, three times (the length the law
+      // waited at)
+      stepped.run(records, to, 3 * falls, SETTLE_SCALE, span * passes, { from })
+      return { marked, span, passes, falls, own, first, made, long: fieldReading(step, records.subarray(from * RECORD, to * RECORD)) }
+    },
+    (t, parts) => TILTED.forEach((settings, at) => {
+      const what = JSON.stringify(settings)
+      const own = {}
+      const first = {}
+      const long = {}
+      let marked = 0
+      const mine = parts.slice(at * TILTED_PARTS, (at + 1) * TILTED_PARTS)
+      for (const part of mine) {
+        marked += part.marked
+        addReading(own, part.own)
+        addReading(first, part.first)
+        addReading(long, part.long)
+      }
+      const { span, passes, falls, made } = mine[0]
+      t.is(`${what}: the newborn left marked after ${passes} passes of ${span} steps`, marked, 0)
+      t.below(`${what}: its first ${TILTED_SAMPLED} against the model's own stationary field, standard deviations at the widest`, readingsApart(first, made), FIELD_BAR)
+      t.below(`${what}: carried on ${3 * falls} steps, standard deviations at the widest`, readingsApart(own, long), FIELD_BAR)
+    }))
 
   law('Under Orbital Force with no flight round a spin whose axis is not the swirl\'s, the scene hands the card the passes: the past it carries is the passes times a pass\'s steps, the far end\'s births laid a slice a frame first, and it ends with every newborn the field\'s; where a far-end birth\'s cycle does not end (Frame Drag 3 at Far Clock 0, a ring the spin turns), the past stays the one without Orbital Force', t => {
     // The past the scene carries at `settings`, a slice a frame: the most steps the frame was told of it, and

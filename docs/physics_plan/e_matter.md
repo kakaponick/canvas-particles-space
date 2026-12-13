@@ -164,30 +164,6 @@ own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); t
 - **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
   one the frame before ended with; the stars the same through a close pass of the closest pair.
 
-### E62. A field law of six seeds reads its bar at a chance it names
-
-Sources: E55 (12.12.2026): `fieldPassed`, `readingsApart` and `stationaryField` of `scripts/laws/birth.mjs`, the waiting
-law there under E62.
-
-- **Now.** The laws of the field the passes leave (E22, E47, E51, E55) read 300 bodies at each of six seeds, their
-  counts added in some 50 bins, and hold the widest bin within 3.5 standard deviations of the noise two independent
-  counts would have. How often a field that is the stream's reads past 3.5 is not known: the model's own stationary
-  field against itself, six seeds a side, read past it in none of 40 pairs round a pair of Size 0.5 whose second hole
-  spins 0.5 at Relativity 0 (median 2.1, the widest 3.27), and the passes' field there, seeded as the card seeds its
-  passes since E55, reads 3.64 off itself carried on at seeds 1 to 6 (the bodies at the far end in their first steps,
-  66 where carried on held 115), where 24 seeds, 7 200 bodies, read 2.67 at most and a field short by as much would
-  read some 7; at seeds 13 to 18 one of the five scenes of E47's law read 3.84 against the model's own field (the
-  slowest bodies, 65 against 28) `[inferred: chance; a reading may be wider than two independent fields' where a bin
-  holds few]`.
-- **Law.** A law of a stationary field holds where its field is the stream's; a reading past its bar is a finding
-  only at a chance the bar names.
-- **Target.** The bar's chance measured on the model's own field against itself at each law's scenes, for the widest
-  of its bins and for each of its two readings, and a bar (the same 3.5 and six seeds, or a reading over all bins
-  together) whose chance a law states, under 1 in 1 000; a seed's draws apart from another's, as the card's
-  (`fieldSeed` times 0x9e3779b1), wherever a model's draw adds seeds.
-- **Done when.** The waiting law of `scripts/laws/birth.mjs` under E62 holds at the bar chosen, its chance written in
-  the laws' comments; E22's, E47's and E55's field laws hold at it.
-
 ### E64. Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks
 
 Sources: E30, deleted as untrue on 13.12.2026 (the drag's own integral in the move left the field farther from the
