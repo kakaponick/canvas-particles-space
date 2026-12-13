@@ -22,6 +22,9 @@
 // only as far as that depth tells, and its counts are read at the depth they were taken at. Its run time, all 22
 // tables at --deep 4 --far 5 --beyond 0: the search 264 s, the front 62 minutes and the fine steps 37 on 14 threads of
 // a machine the other agents held at 100% (13.12.2026; the front 33 minutes on one less loaded the run before).
+// `--keep` writes each table's texels, with the front's seed of each the search leaves dark or lights later (`apart`).
+// A change to the search is tried first at the texels F42 names, the front over their row alone (frontOf with
+// `rows`, some 2 minutes a row), before a whole run.
 //
 // The tables, 22 round ten pairs (F31's survey, 13.12.2026): the five of the mirror rows' moving pairs, two held
 // still with spins, three wider, each with the blast 75 r_s off and 25 r_s / c old, edge on with the sheet 13 r_s
@@ -353,6 +356,8 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
       let early = 0
       let unreal = 0
       const named = []
+      // The texels the search leaves dark or lights later than the front, with the front's seed (keep)
+      const apart = {}
       for (const [key, raw] of run.late) {
         const column = key % ANGLES
         const row = Math.floor(key / ANGLES)
@@ -397,12 +402,14 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
         reached++
         if (got < 0) {
           darkLit++
+          apart[key] = { first, got, seed: ref.seed.get(key) }
           named.push(`(${column}, ${row}) dark, its light ${first.toFixed(2)}`)
           continue
         }
         const off = (got - first) / Math.max(1, dist + first)
         if (off > BAR) {
           later++
+          apart[key] = { first, got, seed: ref.seed.get(key) }
           named.push(`(${column}, ${row}) ${(got - first).toFixed(2)} late`)
         } else if (off < -BAR) {
           early++
@@ -415,7 +422,7 @@ export async function sheetSurvey ({ tables = null, every = 1, keep = null, fron
       console.log(`${table.name.padEnd(10)} ${pad(run.late.size, 5)} texels: ${pad(dark, 4)} dark, shots ${(shots / run.late.size).toFixed(2)} on the mean, ${most} at most; the slowest lit ${where(slowLit)}, dark ${where(slowDark)}`)
       console.log(`${''.padEnd(10)} the front (${ref.rays} rays) reaches ${reached}: the search ${darkLit} dark there, ${later} later, ${early} earlier, ${unreal} lit by light the fine steps do not find; ${bothDark} dark to both; ${unfound} of the front's lights not found again in the fine steps; ${open} left open by its bound` +
         (named.length ? `\n${''.padEnd(10)} ${named.slice(0, 6).join('; ')}${named.length > 6 ? `; ${named.length - 6} more` : ''}` : ''))
-      if (keep) kept[table.name] = { said: table.said, late: Object.fromEntries(run.late), shots: Object.fromEntries(run.shots), stages: Object.fromEntries(run.stages), front: Object.fromEntries(ref.light), fine: Object.fromEntries(fine) }
+      if (keep) kept[table.name] = { said: table.said, late: Object.fromEntries(run.late), shots: Object.fromEntries(run.shots), stages: Object.fromEntries(run.stages), front: Object.fromEntries(ref.light), fine: Object.fromEntries(fine), apart }
     }
     if (keep) fs.writeFileSync(keep, JSON.stringify(kept))
     console.log(`the front ${short ? 'NOT COMPLETE' : 'COMPLETE'}: ${short} texels the search lights earlier than it or where it has none, its lights not found again, or a triangle could still light earlier than it`)

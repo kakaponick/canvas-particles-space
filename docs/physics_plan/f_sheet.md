@@ -108,6 +108,28 @@ found again, the bound past the depth).
   light known keeps every triangle by it open, so at no halving more it leaves nearly every texel open (590 546 of the
   survey's), and rows 20 and 22 round the close spinning pair face on, 148 s at none, had not ended at two after 11
   minutes. The survey ran at none.
+- **Step 2 tried before the front was whole** (the decision of 13.12.2026 under the operator's standing word of
+  09.12.2026, its commit): the light the search misses lies in a sliver by the moving hole's shadow edge, which its
+  bracket never visits. Round the close spinning pair face on, (80, 22)'s light comes on the third crossing of its
+  sphere: the first grazes it (out at 0.646 rad from the main hole's direction, back in some 1 r_s / c later), the
+  third lands smoothly on the place from launches 0.677 to 0.702 rad from that direction, in a plane turned 0.29 from
+  the place's, beside launches the hole takes. The search spends its 96 shots on the other branch, by the hole's
+  direction, where the miss out of the plane comes to -0.007 and never 0. A march that takes the crossing nearest the
+  place and cuts by the light in hand's time instead of the half turn (the twin alone) lit none of (80, 22), (76, 22),
+  (97, 31) or round Size 0.7 at 10 (205, 28), and raised their stages 1.9 to 2.5 times, the bench's slowest lit
+  texels 1.2 and 2.0 times: left. The sheet table at HEAD (`3e86d080`, `bench.mjs passes --rate 60`, Blast Clock 3),
+  a trace: 7.83 ms round Size 0.7 turning at Distance 8, 9.56 ms with spins 0.9 and 0.7. The scripts of that run
+  stand outside the repository in `f42-scratch/d/` beside the checkout (`x2.mjs` the crossings over a plane's
+  launches, `x4.mjs` the search's shots, `x5.mjs` the landings off a shadow edge, `x3.mjs` a search against a kept
+  survey, `x6.mjs` the kept texels by crossing); `lab.mjs sheet --keep` keeps the front's seed of each texel the
+  search leaves dark or lights later (`apart`). The ways on, in order:
+  - **A.** A search along the shadow's edge: in a plane, the edge between launches whose light comes back across the
+    sphere and those the hole takes, by bisection; along it a bracket on the landing of the crossing that comes back;
+    the plane's turn by the secant. First in the twin over the 1 354 texels, its shots and what it lights read before
+    the card's text: some 150 to 250 shots for the texels it serves against 96 now (estimated, about 200 stages a
+    hovering ray), likely past twice master's table.
+  - **B.** The card's table laid from the front itself (the Target's other way), which lights a place a hole has
+    left as it lights one a hole outran: a pass and a texture of its own, its cost unmeasured.
 - **Law.** F26's: a place is lit at the least of its images' times wherever light reaches it. Light reaches every
   place a hole has left: such a place lies in the blast's future, whose edge is light from the blast (its null
   geodesics), so it has a first light. Only a place inside a hole for good stays dark.

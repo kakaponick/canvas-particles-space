@@ -11,6 +11,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/lab/step.js`; the habit meanwhile: sweep the GLSL's function over every place a body can
   stand, beside the camera and behind it included, against the same line solved exactly, before the first still.
 
+### The sheet search's misses listed only by an hour-and-a-half survey (2026-12-13)
+- Wanted / got: F42's step 2, the texels the search leaves dark that the front lights, with the front's launch for
+  each, to try a search on; `lab.mjs sheet` gives them only at its end, after the search (3 minutes), the front (55
+  minutes beside another agent's load) and the fine steps (some 35), and keeps no launch. The run was stopped and the
+  named texels of F42's section tried one at a time, the front over one row from `frontOf` (2 minutes a row).
+- Missing: a kept survey of master's search and front (the `apart` texels with their seeds, `--keep`) beside the
+  repository, read by a change of the search alone, so a search is held against the front in the search's minutes.
+- Where: `scripts/lab/sheet.mjs` (`--keep`, `apart`); F42 of `docs/physics_plan/f_sheet.md`.
+
 ### A fall's size near a pair's horizon read by a script of one's own (2026-12-13)
 - Wanted / got: E31's size, what a body crossing the last twentieth of a horizon's radius draws by the held field
   against the hole's own geodesic; no lab reads a body's place and light near a horizon over frames, so a script
