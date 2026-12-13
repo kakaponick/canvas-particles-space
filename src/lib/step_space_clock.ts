@@ -38,7 +38,7 @@ const spaceClockGlsl = (own: boolean) => `      // The piece it takes, of the fa
       float guess = 0.0;
       vec2 clock = vec2(1.0);
       bool spun = ${own ? 'ownOpened' : 'opened[0] || opened[1]'};
-      int rounds = s_farClock > 0.0 || (s_relativity > 0.0 && spun) ? 2 : (spun ? 1 : 0);
+      int rounds = s_gravityFarClock > 0.0 || (s_gravityRelativity > 0.0 && spun) ? 2 : (spun ? 1 : 0);
       float middle[2] = float[2](0.0, 0.0);
       // Whether it keeps its speed in McVittie's comoving frame round a lone still hole: a body space carries, not one
       // the hole's static frame holds (E61)
@@ -49,7 +49,7 @@ const spaceClockGlsl = (own: boolean) => `      // The piece it takes, of the fa
       float most = 1.0e18;
       for (int k = 0; k <= rounds; k++) {
         vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * guess, orbiting, swirlRate, turnOpen);
-        float reach = s_farClock > 0.0 && k > 0 && k == rounds ? ownSpan(0.5 * piece, start, slope) : 0.5 * guess;
+        float reach = s_gravityFarClock > 0.0 && k > 0 && k == rounds ? ownSpan(0.5 * piece, start, slope) : 0.5 * guess;
         vec3 there = at + moving * reach;
         clock = vec2(1.0);
 ${own ? '' : `        for (int h = 0; h < holes; h++) {
@@ -57,15 +57,15 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
           vec3 from = there - centres[h];
           float away = max(length(from), 1.0);
           if (spins[h] > 0.0 && !paired) {
-            if (s_farClock > 0.0) clock.x *= mix(1.0, kerrClock(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]).x, s_farClock);
+            if (s_gravityFarClock > 0.0) clock.x *= mix(1.0, kerrClock(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]).x, s_gravityFarClock);
             float lean = 0.5 * spins[h] * (shadows[h] / SHADOW_RADII) * dot(from, axes[h]) / (away * away);
-            clock.y *= 1.0 + s_relativity * lean * lean;
+            clock.y *= 1.0 + s_gravityRelativity * lean * lean;
             if (k == rounds) {
               vec2 turn = kerrTurn(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]);
-              middle[h] = (dragAt(away, shadows[h]) * turn.x + s_relativity * turn.y) * (light / (shadows[h] / SHADOW_RADII));
+              middle[h] = (dragAt(away, shadows[h]) * turn.x + s_gravityRelativity * turn.y) * (light / (shadows[h] / SHADOW_RADII));
             }
-          } else if (s_farClock > 0.0 && !comoved) {
-            clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_farClock);
+          } else if (s_gravityFarClock > 0.0 && !comoved) {
+            clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_gravityFarClock);
           }
         }
 `}${own ? `        // In a hole's frame (E67, E66) each hole's clock where the move there is read: the hole's own by the far
@@ -77,13 +77,13 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
         if (ownOpened) {
           float away = max(length(there), 1.0);
           float lean = 0.5 * spins[ownHole] * schwarzschild * dot(there, axis) / (away * away);
-          clock.y = 1.0 + s_relativity * lean * lean;
+          clock.y = 1.0 + s_gravityRelativity * lean * lean;
           if (k == rounds) {
             vec2 spinTurn = kerrTurn(there / schwarzschild, axis, spins[ownHole], ownHeld);
-            middle[0] = (dragAt(away, shadows[ownHole]) * spinTurn.x + s_relativity * spinTurn.y) * (light / schwarzschild);
+            middle[0] = (dragAt(away, shadows[ownHole]) * spinTurn.x + s_gravityRelativity * spinTurn.y) * (light / schwarzschild);
           }
         }
-        if (s_farClock > 0.0) {
+        if (s_gravityFarClock > 0.0) {
           vec4 boost = ownBoost;
           int other = 1 - ownHole;
           float rate;
@@ -91,18 +91,18 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
             rate = kerrClock(there / schwarzschild, axis, spins[ownHole], ownHeld).x;
             motion = kerrMotion(there, moving, ownHeld.x, axis, spins[ownHole], schwarzschild, light);
           } else rate = ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, 0.0);
-          clock.x = mix(1.0, ownPace(rate, motion, boost, light), s_farClock);
+          clock.x = mix(1.0, ownPace(rate, motion, boost, light), s_gravityFarClock);
           vec3 from = centres[ownHole] + labPlace(there, boost) - centres[other];
-          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], motion, light, 0.0), s_farClock);
+          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], motion, light, 0.0), s_gravityFarClock);
         }
 ` : ''}        // That frame's clock (comovingClock), at any distance, as space carries it at any distance
-        if (s_farClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_farClock);
-        else if (s_farClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_farClock);
+        if (s_gravityFarClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_gravityFarClock);
+        else if (s_gravityFarClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_gravityFarClock);
         // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
-        else if (s_farClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
-          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_farClock) :
-          `}clock.x / mix(1.0, inversesqrt(1.0 + dot(${own ? 'motion, motion' : 'moving, moving'}) / (light * light)), s_farClock);
+        else if (s_gravityFarClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
+          pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_gravityFarClock) :
+          `}clock.x / mix(1.0, inversesqrt(1.0 + dot(${own ? 'motion, motion' : 'moving, moving'}) / (light * light)), s_gravityFarClock);
         float pace = clock.x / clock.y;
         if (k == 0) {
           start = max(pace, 1.0e-20);
@@ -111,16 +111,16 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
             // a turn, by its distance (pieceSpan); under Inertia below 1 the drag's error as the pull changes along the
             // piece, the pull falling by Pull Falloff's powers and Relativity's two more (dragSpan, E64)
             most = pieceSpan(kept, length(force + openForce), toward, room, wide, nearest, turnSpeed, 1.0);
-            if (s_inertia < 1.0) {
+            if (s_gravityInertia < 1.0) {
               vec2 dragged = dragOf(orbiting, swirlRate);
-              most = min(most, dragSpan(kept, length(force + openForce), toward, nearest, s_gravityFalloff + (s_relativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light));
+              most = min(most, dragSpan(kept, length(force + openForce), toward, nearest, s_gravityFalloff + (s_gravityRelativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light));
             }
             float bound = most / start;
             if (i < pieces - 1) piece = min(left, bound);
             else rushed = max(left - bound, 0.0);
           }
           guess = piece * start;
-        } else if (s_farClock > 0.0) {
+        } else if (s_gravityFarClock > 0.0) {
           slope = reach > 0.0 ? (pace - start) / reach : 0.0;
           if (inertial && nearest < 1.0e17 && i < pieces - 1) piece = min(piece, farSpan(most, start, slope));
           guess = ownSpan(piece, start, slope);

@@ -1,8 +1,9 @@
 // The numbers the field's step is handed (field_step.ts), each read in the shader by a name.
 // The step's own numbers are one list, STEP_KEYS: it gives the order they go up in (fillStepNumbers), how
 // many vec4s they fill and the name each is read by, s_<name>, and the compiler holds it against
-// StepSettings. A new numeric setting of the step is a name there, with its resting value in
-// createStepSettings (particle_simulation.ts).
+// StepSettings. A slider the step reads is a key of STEP_COPIES, which makes it a number of StepSettings and of
+// the shader under the store's key; a number worked out from several is a name of STEP_WORKED, with its field in
+// StepSettings and its resting value in createStepSettings (particle_simulation.ts).
 // An effect's own numbers, sent only while it is on, go up packed into a uniform of their own, and that is
 // a list too (packed): the part that reads the uniform names its numbers once, and from that one list come
 // each number's place among the floats sent, its name in the shader and the uniform's declaration. So no
@@ -35,25 +36,43 @@ export function packed<Key extends string> (uniform: string, prefix: string, key
   return { slot, floats: vectors * 4, defines, glsl: `  uniform vec4 ${uniform}${vectors > 1 ? `[${vectors}]` : ''};\n${defines}\n` }
 }
 
-// The step's numbers the shader reads, in the order they are handed over: the settings of the step by
-// their own names, then what is worked out from them once a step. They go up four to a vec4 (u_step): a
-// card keeps a whole vec4 for each element of an array of floats, so as floats they took four times the
+// The settings the step takes unchanged, by the store's keys: each is a number of StepSettings and of the shader's
+// (s_<key>, STEP_KEYS of step_numbers.ts) under its key, and copyStepSettings hands them all over in one loop, so
+// a slider the step reads is a key here and its reading in the shader. A number worked out from several keeps a
+// name of its own in StepSettings
+export const STEP_COPIES = [
+  'frameDrag', 'ringFeedCapture', 'ringFeedReach', 'ringFeedSkim', 'particleSize', 'particleSizeMin',
+  'threeDEndFade', 'gravityFarClock', 'orbitalStrength', 'orbitalSwirlSpeed', 'gravityFalloff',
+  'frameDragFalloff', 'expansionRedshift', 'jetLength', 'gravityInertia', 'farZ', 'depthFade',
+  'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'gravityRedshift',
+  'particleLightSpread', 'particleSizeSpread', 'gridRideOrbit', 'gridRideReach', 'revealFeather',
+  'gravityRelativity', 'fieldOrbit', 'fieldOrbitRadius', 'fieldOrbitSpread', 'fieldOrbitThick',
+  'fieldOrbitScatter', 'fieldOrbitSecond', 'fieldViscosity', 'fieldCollisions', 'fieldPressure',
+  'fieldOrbitHeat', 'particleDoppler', 'particleBeam', 'particleDopplerTint', 'discKelvin'
+] as const
+export type StepCopy = typeof STEP_COPIES[number]
+// The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)
+export type StepCopied = Readonly<Record<StepCopy, number>>
+
+// The step's numbers the shader reads, in the order they are handed over: the settings it takes unchanged, then
+// the numbers worked out from several, then what is worked out from them once a step. They go up four to a vec4
+// (u_step): a card keeps a whole vec4 for each element of an array of floats, so as floats they took four times the
 // room, and four times the bytes sent every step
-const STEP_KEYS = [
-  'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius', 'holeMass', 'captureRadius',
-  'spinRight', 'spinUp', 'spinToward', 'lastOrbit', 'frameDrag', 'companionX', 'companionY', 'companionRadius',
-  'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward', 'companionLastOrbit', 'companionFed', 'ringCaptureEnergy', 'ringSkimReach', 'ringSkimEnergy', 'gravityReach', 'holeDepth', 'inertia', 'farClock', 'heat', 'expansion', 'farRedshift', 'holeLift', 'holeTurn', 'holeStretch', 'jetLength',
-  'lineWidth', 'minLineWidth', 'gravityStrength', 'light', 'orbitalStrength', 'swirlSpeed', 'gravityFalloff', 'dragFalloff', 'swirlX', 'swirlY', 'swirlZ', 'farZ', 'depthFade',
-  'pulseSpeedMultiplier', 'pulseIntensity', 'baseBrightness', 'minOpacity', 'maxOpacity', 'revealRadius', 'revealX',
-  'revealY', 'revealFeather', 'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX',
-  'companionWorldY', 'companionWorldZ', 'endFade', 'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront',
-  'frontLetGo', 'frontPower', 'rayImage', 'spinShape', 'spinTurn', 'redshift', 'lightSpread', 'sizeSpread', 'sheetOrbit', 'sheetReach',
-  'relativity', 'orbitShare', 'orbitRadius', 'orbitSpread', 'orbitThick', 'orbitScatter', 'orbitSecond', 'orbitSense', 'viscosity',
-  'holeVelX', 'holeVelY', 'holeVelZ', 'companionVelX', 'companionVelY', 'companionVelZ', 'doppler', 'beam', 'shiftTint', 'discKelvin', 'cameraClimb',
-  'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius', 'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY',
-  'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'sheetLastOrbit',
-  'companionSheetLastOrbit', 'heatPeak', 'companionHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'
+const STEP_WORKED = [
+  'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius',
+  'holeMass', 'captureRadius', 'spinRight', 'spinUp', 'spinToward', 'lastOrbit', 'companionX', 'companionY',
+  'companionRadius', 'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward',
+  'companionLastOrbit', 'companionFed', 'gravityReach', 'holeDepth', 'expansion', 'holeLift', 'holeTurn',
+  'holeStretch', 'gravityStrength', 'light', 'swirlX', 'swirlY', 'swirlZ', 'revealRadius', 'revealX', 'revealY',
+  'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX', 'companionWorldY', 'companionWorldZ',
+  'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront', 'frontLetGo',
+  'frontPower', 'rayImage', 'spinShape', 'spinTurn', 'orbitSense', 'holeVelX', 'holeVelY', 'holeVelZ',
+  'companionVelX', 'companionVelY', 'companionVelZ', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX',
+  'burstVY', 'burstVZ', 'burstRadius', 'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ',
+  'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'sheetLastOrbit', 'companionSheetLastOrbit', 'heatPeak',
+  'companionHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'
 ] as const satisfies readonly (keyof StepSettings)[]
+const STEP_KEYS = [...STEP_COPIES, ...STEP_WORKED] as const
 const DERIVED_KEYS = [
   'hasHole', 'ringFed', 'revealing', 'inertial', 'spawnRadius', 'speedVariance', 'flightBefore', 'newbornFrom', 'newbornFlight', 'pairStood'
 ] as const
@@ -98,7 +117,7 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   out[at.ringFed] = settings.ringEnergy ? 1 : 0
   out[at.revealing] = settings.revealRadius < Infinity ? 1 : 0
   // Whether the field keeps any of the speed the holes give it (Inertia above 0)
-  out[at.inertial] = settings.inertia > 0 && settings.frameScale > 0 ? 1 : 0
+  out[at.inertial] = settings.gravityInertia > 0 && settings.frameScale > 0 ? 1 : 0
   out[at.spawnRadius] = spawnRadius
   out[at.speedVariance] = speedVariance
   // The flight the field last flew at, and the records made since with the flight they were made at: the
@@ -141,7 +160,7 @@ export function flightStepNumbers (out: Float32Array, before: number, newbornFro
 export function settleStepNumbers (out: Float32Array, settings: StepSettings, scale: number) {
   const at = STEP.slot
   out[at.frameScale] = scale
-  out[at.inertial] = settings.inertia > 0 && scale > 0 ? 1 : 0
+  out[at.inertial] = settings.gravityInertia > 0 && scale > 0 ? 1 : 0
   out[at.burst] = 0
   // nor does a blast's front sweep it: the front stands where the frame has it, not where it stood in their past
   out[at.blastPush] = 0

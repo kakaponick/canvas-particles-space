@@ -28,7 +28,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         if (onward) onward = !(at.z <= 0.0 || (at.z > s_farZ && own.z > 0.0)) && !(hasHole && !orbiting && leftAside(at, hole, own));
         if (onward && orbiting && hasHole) {
           bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
-          if (s_viscosity > 0.0) {
+          if (s_fieldViscosity > 0.0) {
             vec3 outward = at - (bySecond ? second : hole);
             float away = length(outward);
             if (away > 0.000001) {
@@ -36,7 +36,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
               float radial = dot(own, outward);
               vec3 around = own - outward * radial;
               float turned = length(around) / away * lived;
-              own = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
+              own = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
             }
           }
           onward = length(at - hole) <= s_jetLength * radius;

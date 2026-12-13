@@ -85,17 +85,17 @@ let span = 0
  */
 export function orbitKind (step: StepSettings, work = Infinity) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.orbitShare > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
+  if (!(step.fieldOrbit > 0) || !(step.gravityStrength > 0) || !(step.holeRadius > 0) || !placed) return ORBIT_NONE
   // A second hole, the gas, the jets' field and a growing space (the growth's push and carry, E40) each move it by a
   // law the step alone holds, and so does a spin off nature's knobs; at them Kerr's integrals place it (E13e)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.companionRadius > 0 || step.jetField !== null || step.gasCollisions > 0 || step.gasPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
+  if (step.companionRadius > 0 || step.jetField !== null || step.fieldCollisions > 0 || step.fieldPressure > 0 || step.holeLift > 0) return ORBIT_WHOLE
   if (spinning && !kerrExact(step)) return ORBIT_WHOLE
   const now = [step.holeDepth, step.focal, step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light,
-    step.relativity, step.farClock, step.captureRadius, step.jetLength, step.orbitRadius, step.orbitSpread, step.orbitThick,
-    step.orbitScatter, step.orbitSense, step.orbitShare, step.holeWorldX, step.holeWorldY, step.holeWorldZ, step.swirlX,
-    step.swirlY, step.swirlZ, step.farZ, step.viscosity, Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), edgePull(step),
-    step.spinRight, step.spinUp, step.spinToward, step.frameDrag, step.dragFalloff]
+    step.gravityRelativity, step.gravityFarClock, step.captureRadius, step.jetLength, step.fieldOrbitRadius, step.fieldOrbitSpread, step.fieldOrbitThick,
+    step.fieldOrbitScatter, step.orbitSense, step.fieldOrbit, step.holeWorldX, step.holeWorldY, step.holeWorldZ, step.swirlX,
+    step.swirlY, step.swirlZ, step.farZ, step.fieldViscosity, Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ), edgePull(step),
+    step.spinRight, step.spinUp, step.spinToward, step.frameDrag, step.frameDragFalloff]
   let same = true
   for (let k = 0; k < KEYS; k++) {
     if (asked[k] !== now[k]) same = false
@@ -114,7 +114,7 @@ export function orbitKind (step: StepSettings, work = Infinity) {
 
 // Matter in orbit's kind and span worked out, an orbit traced at a time (drive)
 function * orbitJob (step: StepSettings): Generator<void, void, void> {
-  const viscosity = step.viscosity
+  const viscosity = step.fieldViscosity
   prepareOrbits(step)
   const placed = ka > 0 ? yield * kerrOrbitPlaced(step) : yield * orbitPlaced(step)
   const longest = placed ? 0 : ka > 0 ? yield * kerrOrbitTime(viscosity) : yield * orbitTime(viscosity)
@@ -283,16 +283,16 @@ export function prepareOrbits (step: StepSettings) {
   n = step.gravityFalloff
   A = edgePull(step) * unit * radius * Math.pow(heavy, n - 1)
   light = fieldLight(step) * unit
-  rel = light > 0 ? Math.max(step.relativity, 0) : 0
-  clockShare = light > 0 ? step.farClock : 0
+  rel = light > 0 ? Math.max(step.gravityRelativity, 0) : 0
+  clockShare = light > 0 ? step.gravityFarClock : 0
   rs = heavy / SHADOW_RADII
   capture = step.captureRadius * unit
   jetReach = step.jetLength * radius
-  inner = Math.max(step.orbitRadius - 0.5 * step.orbitSpread, 0)
-  outer = Math.max(step.orbitRadius + 0.5 * step.orbitSpread, inner)
+  inner = Math.max(step.fieldOrbitRadius - 0.5 * step.fieldOrbitSpread, 0)
+  outer = Math.max(step.fieldOrbitRadius + 0.5 * step.fieldOrbitSpread, inner)
   lowest = step.captureRadius * 1.05 + 0.5
-  thick = step.orbitThick
-  scatter = step.orbitScatter
+  thick = step.fieldOrbitThick
+  scatter = step.fieldOrbitScatter
   sense = step.orbitSense
   // Round a spin at nature's knobs (orbitKind asks), Kerr's law about its axis as the step lays it in the scene
   const size = Math.hypot(step.spinRight, step.spinUp, step.spinToward)
@@ -576,7 +576,7 @@ function kerrPlaced (i: number, seed: number) {
 // sixteen angles round it, and SAMPLES births drawn), and every orbit within the field: no farther from the hole
 // than the camera's plane or the far end, as its plane turns about the spin's axis
 function * kerrOrbitPlaced (step: StepSettings): Generator<void, boolean, void> {
-  if (step.viscosity !== 0) return false
+  if (step.fieldViscosity !== 0) return false
   if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
   let reach = 0
   for (let k = 0; k <= 32; k++) {
@@ -934,7 +934,7 @@ function along (t: number, r0: number) {
 // gives), and at Orbit Scatter 0 every circle of the band stays, since one that does not the card leaves only
 // by its rounding
 function * orbitPlaced (step: StepSettings): Generator<void, boolean, void> {
-  if (step.viscosity !== 0) return false
+  if (step.fieldViscosity !== 0) return false
   if (step.holeVelX !== 0 || step.holeVelY !== 0 || step.holeVelZ !== 0) return false
   let reach = 0
   const tilt = Math.sqrt(1 + thick * thick)
@@ -1050,7 +1050,7 @@ export function sheetSpinOf (step: StepSettings) {
  * Off them the step mixes Kerr's terms in by shares, which keep no Carter's constant, and no integral places it.
  */
 export function kerrExact (step: StepSettings) {
-  return step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1 && step.frameDrag === 1 && step.dragFalloff === 0 && fieldLight(step) > 0
+  return step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1 && step.frameDrag === 1 && step.frameDragFalloff === 0 && fieldLight(step) > 0
 }
 
 /** Lays the numbers of `step` its births on the sheet are drawn and placed by, in the hole's radii. */
@@ -1060,11 +1060,11 @@ export function prepareSheet (step: StepSettings) {
   // pullAt(r, mass, 1 / R) of the step: edgePull / R (1 / mass) (mass / r)^n
   A = edgePull(step) / Math.max(step.holeRadius, 1e-6) * Math.pow(step.holeMass, n - 1)
   light = fieldLight(step) / Math.max(step.holeRadius, 1e-6)
-  rel = light > 0 ? Math.max(step.relativity, 0) : 0
-  clockShare = light > 0 ? step.farClock : 0
+  rel = light > 0 ? Math.max(step.gravityRelativity, 0) : 0
+  clockShare = light > 0 ? step.gravityFarClock : 0
   rs = step.holeMass / SHADOW_RADII
   capture = sheetBottom(step)
-  jetReach = SHEET_ESCAPE * Math.max(step.sheetReach, 3)
+  jetReach = SHEET_ESCAPE * Math.max(step.gridRideReach, 3)
   // Round the spin's part along the sheet's normal, Kerr's law in its equator (sheetFall), whose births go round
   // the way Orbital Force turns: about the normal's other way at Orbit Sense 1 (sheetBorn)
   const spin = sheetSpinOf(step)
@@ -1074,9 +1074,9 @@ export function prepareSheet (step: StepSettings) {
   kPrograde = -step.orbitSense * kAxis > 0 ? 1 : -1
   closed = n === 2 && rel === 0 && ka === 0
   sheetInner = Math.max(step.sheetLastOrbit / SHADOW_RADII, capture * 1.2)
-  sheetOuter = Math.max(step.sheetReach, sheetInner * 1.5)
-  sheetOrbit = step.sheetOrbit
-  scatter = step.orbitScatter
+  sheetOuter = Math.max(step.gridRideReach, sheetInner * 1.5)
+  sheetOrbit = step.gridRideOrbit
+  scatter = step.fieldOrbitScatter
   sense = step.orbitSense
   staying = 0
   longest = 0
@@ -1104,7 +1104,7 @@ function sheetFrom (ua: number, angle: number, us: number) {
 // which a turning point gives; at Orbit Scatter 0 and Sheet Orbit 1 every circle of the band stays (orbitPlaced
 // says why); the share that stays and the longest span of one that does not, over SAMPLES births
 function * sheetPlaced (step: StepSettings): Generator<void, boolean, void> {
-  if (step.viscosity !== 0 || step.sheet.star >= 1) return false
+  if (step.fieldViscosity !== 0 || step.sheet.star >= 1) return false
   if (scatter === 0 && sheetOrbit === 1) {
     for (let k = 0; k <= 32; k++) {
       const r0 = sheetInner + (sheetOuter - sheetInner) * k / 32
@@ -1131,9 +1131,9 @@ export function sheetKind (step: StepSettings, work = Infinity) {
   // Kerr's law at nature's knobs alone has the integrals that place it (E13e)
   const spin = sheetSpinOf(step)
   if (step.companionRadius > 0 || step.holeLift > 0 || (spin !== 0 && !kerrExact(step))) return ORBIT_WHOLE
-  const now = [step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light, step.relativity, step.farClock,
-    step.sheet.throat, step.sheet.star, step.sheetReach, step.sheetLastOrbit, step.sheetOrbit, step.orbitScatter, step.orbitSense,
-    step.ride, step.viscosity, edgePull(step), spin, step.frameDrag, step.dragFalloff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  const now = [step.holeRadius, step.holeMass, step.gravityFalloff, step.gravityStrength, step.light, step.gravityRelativity, step.gravityFarClock,
+    step.sheet.throat, step.sheet.star, step.gridRideReach, step.sheetLastOrbit, step.gridRideOrbit, step.fieldOrbitScatter, step.orbitSense,
+    step.ride, step.fieldViscosity, edgePull(step), spin, step.frameDrag, step.frameDragFalloff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   let same = true
   for (let k = 0; k < KEYS; k++) {
     if (sheetAsked[k] !== now[k]) same = false
@@ -1152,7 +1152,7 @@ export function sheetKind (step: StepSettings, work = Infinity) {
 
 // The sheet's kind and span worked out, an orbit traced at a time (drive)
 function * sheetJob (step: StepSettings): Generator<void, void, void> {
-  const viscosity = step.viscosity
+  const viscosity = step.fieldViscosity
   prepareSheet(step)
   const placed = yield * sheetPlaced(step)
   const longest = placed ? 0 : yield * orbitTime(viscosity)

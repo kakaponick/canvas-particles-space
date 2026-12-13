@@ -41,10 +41,10 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // The disc a particle "did" draws, its move ending at "end" on the screen and standing "away" (CSS
   // pixels seen straight on) at its ends: its own width (Size Spread) at its depth (footprint)
   vec3 discOf (vec2 away, vec2 end) {
-    float size = s_lineWidth;
+    float size = s_particleSize;
     // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
-    if (s_sizeSpread > 0.0) size *= exp2(s_sizeSpread * (2.0 * ownWidth() - 1.0));
-    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, size, s_minLineWidth, s_depthFade);
+    if (s_particleSizeSpread > 0.0) size *= exp2(s_particleSizeSpread * (2.0 * ownWidth() - 1.0));
+    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, size, s_particleSizeMin, s_depthFade);
   }
 
   // Whether a stroke from "start" to "end" on the screen, "width" wide, lies off the picture past one of
@@ -165,7 +165,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       : 1.0;
     // and its own light, (s + 1) u^s with s three times Light Spread: the mean is kept, a few shine and most
     // are dim, as clumps of matter differ
-    float spread = 3.0 * s_lightSpread;
+    float spread = 3.0 * s_particleLightSpread;
     float lit = spread > 0.0 ? (spread + 1.0) * pow(ownLight(), spread) : 1.0;
     float own = alphaOf(drift.w) * pulse * s_baseBrightness * lit;
     // The share of its light it lays: the share of its move seen in front of the camera, as its loop shows it
@@ -319,14 +319,14 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
           if (!fromStart && by == which) {
             primaryTo = move;
             primaryStretch = stretch;
-            rayShift = near.x * (s_doppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler);
+            rayShift = near.x * (s_particleDoppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler);
           }
         }
         else if (fromStart) secondFrom = move;
         else {
           secondTo = move;
           secondStretch = stretch;
-          secondShift = s_doppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler;
+          secondShift = s_particleDoppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler;
         }
       }
       shifted *= near.xxyy;
@@ -351,8 +351,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
           secondStroke = vec4(secondStart + secondFrom, secondEnd + secondTo);
           float secondTone = seenShift + secondShift;
-          secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_beam),
-            did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_shiftTint);
+          secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_particleBeam),
+            did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_particleDopplerTint);
         }
         gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
       }
@@ -369,13 +369,13 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // The image's light is its area's, as the lens's own is for what it reads behind the holes, shifted along
       // its own ray
       if (front) opacity *= gain;
-      if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_beam);
+      if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_particleBeam);
     }
     segment = vec4(start, end);
     // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
     // is the palette's, its colour turned by Doppler Tint for each doubling
     float tone = seenShift + rayShift;
-    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : tone * s_shiftTint);
+    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : tone * s_particleDopplerTint);
     heat = did.hot ? s_discKelvin * exp2(did.heat + tone) : 0.0;
   }
 `

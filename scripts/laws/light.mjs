@@ -406,8 +406,8 @@ export default function light ({ law }, m) {
     const atBody = -metric[0]
     t.within('the camera\'s climb against the metric\'s, -log2(-g_00) / 2 at Redshift 1', composite.cameraClimb, -0.5 * Math.log2(atCamera), 1e-9)
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-    numbers[STEP_SLOTS.redshift] = step.redshift
-    numbers[STEP_SLOTS.beam] = step.beam
+    numbers[STEP_SLOTS.gravityRedshift] = step.gravityRedshift
+    numbers[STEP_SLOTS.particleBeam] = step.particleBeam
     const from1 = [0, 1, 2].map(c => (body[c] - first[c]) / rs)
     const from2 = [0, 1, 2].map(c => (body[c] - second[c]) / rs)
     const own = (1 - 1 / Math.hypot(...from1)) * (1 - 1 / Math.hypot(...from2))

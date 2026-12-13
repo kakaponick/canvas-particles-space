@@ -273,14 +273,14 @@ ${HOLE_GLSL}
   // stars move (orbiters.ts). "momentumSq" is L^2, in one unit with "dist" and the speed of light "light";
   // what keeps no speed falls as Newton has it. Relativity takes that share of the term
   float wellPull (float momentumSq, float dist, float light) {
-    if (s_relativity <= 0.0 || light <= 0.0) return 1.0;
-    return 1.0 + 3.0 * s_relativity * momentumSq / max(light * light * dist * dist, 0.000001);
+    if (s_gravityRelativity <= 0.0 || light <= 0.0) return 1.0;
+    return 1.0 + 3.0 * s_gravityRelativity * momentumSq / max(light * light * dist * dist, 0.000001);
   }
 
   // The speed of a circular orbit at "dist" from a hole whose Newton's pull there is "pull", which matter
   // born in orbit starts at: v^2 = r g (1 + 3 v^2 / c^2), so v^2 = r g / (1 - 3 r g / c^2), a third of
   // the speed of light squared on the last stable orbit. Held near the photon sphere, inside which no
-  // orbit is a circle. Relativity's share is handed in ("relativity", s_relativity), so its twin
+  // orbit is a circle. Relativity's share is handed in ("relativity", s_gravityRelativity), so its twin
   // (circularSpeed of orbit_age.ts) is held to it with no step's numbers (scripts/mirrors/rows.mjs)
   float circularSpeed (float dist, float pull, float light, float relativity) {
     float newton = dist * pull;
@@ -327,10 +327,10 @@ ${PAIR_GLSL}
   // it, which is free fall; at Inertia 0 the speed is the flight's and the push alone, a step taken once and
   // nothing of it kept, the motion the scene had before particles kept any speed
   vec2 inertiaOver (float span, bool whole) {
-    if (whole || s_inertia >= 1.0) return vec2(1.0, span);
-    if (s_inertia <= 0.0) return vec2(0.0, 1.0);
-    float keep = pow(s_inertia, span);
-    return vec2(keep, (1.0 - keep) / (1.0 - s_inertia));
+    if (whole || s_gravityInertia >= 1.0) return vec2(1.0, span);
+    if (s_gravityInertia <= 0.0) return vec2(0.0, 1.0);
+    float keep = pow(s_gravityInertia, span);
+    return vec2(keep, (1.0 - keep) / (1.0 - s_gravityInertia));
   }
 
   // A kick of "span" frames under Inertia and Orbital Force's medium (E21): the stream the flight's matter
@@ -345,9 +345,9 @@ ${PAIR_GLSL}
   vec3 kickOver (float span, bool whole, float rate) {
     vec2 plain = inertiaOver(span, whole);
     if (rate <= 0.0) return vec3(plain.x, 1.0 - plain.x, plain.y);
-    if (!whole && s_inertia <= 0.0) return vec3(0.0, 1.0, 1.0 / (1.0 + rate));
-    float a = whole || s_inertia >= 1.0 ? 0.0 : -log(s_inertia);
-    float b = a > 0.0 ? a / (1.0 - s_inertia) : 1.0;
+    if (!whole && s_gravityInertia <= 0.0) return vec3(0.0, 1.0, 1.0 / (1.0 + rate));
+    float a = whole || s_gravityInertia >= 1.0 ? 0.0 : -log(s_gravityInertia);
+    float b = a > 0.0 ? a / (1.0 - s_gravityInertia) : 1.0;
     float g = a + b * rate;
     float keep = exp(-g * span);
     float gained = g * span < 0.001 ? span * (1.0 - 0.5 * g * span) : (1.0 - keep) / g;

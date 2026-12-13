@@ -126,8 +126,8 @@ export default function birth ({ law }, m) {
     const k = Math.abs(edgePull(step)) * unit / step.holeMass * heavy ** n
     const farthest = Math.min(Math.hypot(Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius, Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)), step.gravityReach * unit)
     const capture = Math.min(step.captureRadius * unit, farthest)
-    const fade = step.inertia > 0 ? 24 * Math.LN2 / -Math.log(step.inertia) : 0
-    return SETTLE_FALLS * (fade + (1 - step.inertia) * (farthest ** (n + 1) - capture ** (n + 1)) / ((n + 1) * k)) / SETTLE_SCALE
+    const fade = step.gravityInertia > 0 ? 24 * Math.LN2 / -Math.log(step.gravityInertia) : 0
+    return SETTLE_FALLS * (fade + (1 - step.gravityInertia) * (farthest ** (n + 1) - capture ** (n + 1)) / ((n + 1) * k)) / SETTLE_SCALE
   }
 
   // The crossings below Inertia 1 worked out from the numbers a step was handed, steps: the fade, SETTLE_CROSSINGS
@@ -141,9 +141,9 @@ export default function birth ({ law }, m) {
     const heavy = step.holeRadius * unit * step.holeMass
     const n = step.gravityFalloff
     const k = Math.abs(edgePull(step)) * unit / step.holeMass * heavy ** n
-    const I = step.inertia
+    const I = step.gravityInertia
     const light = fieldLight(step) * unit
-    const seen = v => v * (1 + (1 / Math.sqrt(1 + v * v / (light * light)) - 1) * step.farClock)
+    const seen = v => v * (1 + (1 / Math.sqrt(1 + v * v / (light * light)) - 1) * step.gravityFarClock)
     const s = step.speed * Math.min(1 + 2 * speedVariance, 1 + 100 * speedVariance)
     const edge = Math.hypot(Math.hypot(step.holeWorldX, step.holeWorldY) + spawnRadius, Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ))
     const capture = step.captureRadius * unit
@@ -426,7 +426,7 @@ export default function birth ({ law }, m) {
       const speedOf = (H, lnx) => Math.sqrt(2 * k * H ** (1 - n) * Math.max(Math.expm1((1 - n) * lnx) / (n - 1), 0))
       const paceOf = (r, v) => {
         const lapse = Math.max(1 - h / r, 0)
-        return 1 + (lapse / Math.sqrt(Math.max(lapse + (v / c) ** 2, 1e-6)) - 1) * step.farClock
+        return 1 + (lapse / Math.sqrt(Math.max(lapse + (v / c) ** 2, 1e-6)) - 1) * step.gravityFarClock
       }
       // The far camera's time the fall from rest at H takes to r: over sigma = sqrt(1 - r' / H) down to half
       // its height, then over the log of the way from the lapse's radius
@@ -577,7 +577,7 @@ export default function birth ({ law }, m) {
       const unit = step.holeDepth / step.focal
       const heavy = step.holeRadius * unit * step.holeMass
       const n = step.gravityFalloff
-      const I = step.inertia
+      const I = step.gravityInertia
       const gamma = I > 0 ? -Math.log(I) : Infinity
       const k = edgePull(step) * unit / step.holeMass * heavy ** n
       const h = heavy / SHADOW_RADII
@@ -589,7 +589,7 @@ export default function birth ({ law }, m) {
       const pull = r => k * r ** -n / (1 - I)
       const paceOf = (r, v) => {
         const lapse = Math.max(1 - h / r, 0)
-        return 1 + (lapse / Math.sqrt(Math.max(lapse + (v / c) ** 2, 1e-6)) - 1) * step.farClock
+        return 1 + (lapse / Math.sqrt(Math.max(lapse + (v / c) ** 2, 1e-6)) - 1) * step.gravityFarClock
       }
       // The fall from rest at H by its own clock: dv / dtau = gamma (P - v), dr / dtau = -v, the far camera's
       // time dtau / pace; until the far camera's time `until` or the radius `to`, whichever comes first. At
@@ -890,8 +890,8 @@ export default function birth ({ law }, m) {
       t.near(`Expansion ${expansion}: where the step takes, r_s`, taken, at, 0.001)
       t.near(`Expansion ${expansion}: the horizon the sphere is measured from (grownHorizon) against g_tt's root, r_s`, kottler(m.units.grownHorizon(h), h), 0, 1e-12)
       const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-      numbers[STEP_SLOTS.redshift] = step.redshift
-      numbers[STEP_SLOTS.beam] = step.beam
+      numbers[STEP_SLOTS.gravityRedshift] = step.gravityRedshift
+      numbers[STEP_SLOTS.particleBeam] = step.particleBeam
       // A tenth more climb: the radius where the well leaves 1.1 LEAST_CLIMB, the well's slope there its own
       const slope = (kottler(taken * 1.000001, h) - kottler(taken, h)) / (taken * 1e-6) / kottler(turn, h)
       for (const [how, still] of readers) {
@@ -2502,7 +2502,7 @@ export default function birth ({ law }, m) {
     for (const hole of holes) {
       hole.pull = {
         edgePull: edgePull(step) * unit * step.holeRadius * unit / hole.shadow, shadow: hole.shadow, n: step.gravityFalloff, reach: hole.reach,
-        light: fieldLight(step) * unit, relativity: step.relativity
+        light: fieldLight(step) * unit, relativity: step.gravityRelativity
       }
     }
     return holes
@@ -2535,7 +2535,7 @@ export default function birth ({ law }, m) {
     const apart = Math.hypot(second.at[0] - main.at[0], second.at[1] - main.at[1], second.at[2] - main.at[2])
     const inside = Math.sqrt(2 * (energy - potential(edge, 0, main.pull) - potential(apart + edge, 0, second.pull)))
     const light = main.pull.light
-    const seen = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.farClock)
+    const seen = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.gravityFarClock)
     return SETTLE_CROSSINGS * edge / seen / SETTLE_SCALE
   }
 
@@ -3638,7 +3638,7 @@ export default function birth ({ law }, m) {
       const shadow = step.holeRadius * unit
       const pull = {
         edgePull: edgePull(step) * unit / step.holeMass, shadow: shadow * step.holeMass, n: step.gravityFalloff, reach: step.gravityReach * unit,
-        light: fieldLight(step) * unit, relativity: step.relativity
+        light: fieldLight(step) * unit, relativity: step.gravityRelativity
       }
       const capture = step.captureRadius * unit
       let energyOff = 0

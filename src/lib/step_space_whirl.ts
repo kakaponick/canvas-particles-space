@@ -41,19 +41,19 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
         turnedBy = turnHere;
         vec3 rides = -carry;
         float piece = left;
-        float pace = mix(1.0, 1.0 / time, s_farClock);
+        float pace = mix(1.0, 1.0 / time, s_gravityFarClock);
         if (inertial) {
           float bound = pieceSpan(kept, length(opens - swirlAim), toward, room, wide, nearest, length(rides) * time, pace);
           // and under Inertia below 1 the drag's error as the pull changes along it (dragSpan, E64)
-          if (s_inertia < 1.0) {
+          if (s_gravityInertia < 1.0) {
             vec2 dragged = dragOf(orbiting, swirlRate);
-            bound = min(bound, dragSpan(kept, length(opens - swirlAim), toward, nearest, s_gravityFalloff + (s_relativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light) / pace);
+            bound = min(bound, dragSpan(kept, length(opens - swirlAim), toward, nearest, s_gravityFalloff + (s_gravityRelativity > 0.0 ? 2.0 : 0.0), dragged.x, dragged.y, light) / pace);
           }
           if (i < pieces - 1) piece = min(left, bound);
           else rushed = max(left - bound, 0.0);
         }
         float own = piece * pace;
-        int middles = s_farClock > 0.0 ? 2 : 1;
+        int middles = s_gravityFarClock > 0.0 ? 2 : 1;
         vec3 beside;
         vec3 going;
         vec3 from;
@@ -80,7 +80,7 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
           }
           time = pairOwnTime(middle, mx, my, mz, lapseMid, light);
           going = middle - (carryMid + rides + cross(turnedBy, there - at)) * time;
-          if (k < middles) own = piece * mix(1.0, 1.0 / time, s_farClock);
+          if (k < middles) own = piece * mix(1.0, 1.0 / time, s_gravityFarClock);
         }
         vec3 start = going;
         streamMove(start, -turnOpen, 0.5 * own);

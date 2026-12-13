@@ -86,9 +86,9 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   vec3 comovingPull (vec3 from, float dist, vec3 kept, float newton, float held, vec4 frame, float light) {
     vec3 outward = from / max(dist, 0.000001);
     float uu = light > 0.0 ? dot(kept, kept) / (light * light) : 0.0;
-    vec3 bent = from * newton * (1.0 + s_relativity * ((1.0 + uu) / frame.z - 1.0)) +
-      s_relativity * (1.0 - frame.z) / max(dist, 0.000001) * (dot(kept, kept) * outward - dot(kept, outward) * kept);
-    return mix(from * held, bent, s_farClock);
+    vec3 bent = from * newton * (1.0 + s_gravityRelativity * ((1.0 + uu) / frame.z - 1.0)) +
+      s_gravityRelativity * (1.0 - frame.z) / max(dist, 0.000001) * (dot(kept, kept) * outward - dot(kept, outward) * kept);
+    return mix(from * held, bent, s_gravityFarClock);
   }
 
   // A piece's move "move" as the scene sees it, of a body in McVittie's comoving frame "from" a lone still hole (none
@@ -98,11 +98,11 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // so of the move along the radius the scene sees s + beta H R / c, read where the move is halfway, Far Clock's
   // share of it. With the carry it is Kottler's geodesic, dR / dtau = gamma H R + s u_r (E61)
   vec3 comovingMove (vec3 move, vec3 from, bool comoved) {
-    if (!comoved || s_farClock <= 0.0) return move;
+    if (!comoved || s_gravityFarClock <= 0.0) return move;
     vec3 middle = from + 0.5 * move;
     vec3 outward = normalize(middle);
     vec4 frame = comoving(middle);
-    return move + s_farClock * (frame.z + frame.y * frame.w - 1.0) * dot(move, outward) * outward;
+    return move + s_gravityFarClock * (frame.z + frame.y * frame.w - 1.0) * dot(move, outward) * outward;
   }
 
   // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
@@ -133,8 +133,8 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   vec3 handOver (vec3 u, vec3 from, vec3 carry, float shadow, float lift, float light, bool toStill) {
     float dist = max(length(from), 0.000001);
     vec3 n = from / dist;
-    float stretch = pow(max(wellOf(dist, shadow, lift), 0.000001) * lift / (PHOTON_SPHERE + lift), 0.5 * s_farClock);
-    float share = s_farClock * s_farClock;
+    float stretch = pow(max(wellOf(dist, shadow, lift), 0.000001) * lift / (PHOTON_SPHERE + lift), 0.5 * s_gravityFarClock);
+    float share = s_gravityFarClock * s_gravityFarClock;
     vec3 flow = carry / light;
     flow += (1.0 / stretch - 1.0) * dot(flow, n) * n;
     float side = toStill ? 1.0 : -1.0;
@@ -201,7 +201,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // the carry and leaves out of the side (expand)
   bool leftSpace (vec3 at, vec3 hole, vec3 kept, bool hasHole) {
     if (s_expansion == 0.0) return hasHole && leftAside(at, hole, kept);
-    if (s_expansion > 0.0 || s_farClock < 1.0) return false;
+    if (s_expansion > 0.0 || s_gravityFarClock < 1.0) return false;
     bool well = hasHole && s_holeLift > 0.0;
     float light = lightIn(s_holeDepth / s_focal);
     float horizon = well ? s_holeHorizon : light / max(-s_expansion, 0.000001);
@@ -223,7 +223,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   float carryPace (vec3 fromMain, vec3 fromSecond, bool hasHole, bool hasSecond, float shadow, float secondShadow) {
     float pace = hasHole ? (s_holeLift > 0.0 ? comoving(fromMain).x : shellPace(fromMain, shadow, 0.0)) : 1.0;
     if (hasSecond) pace *= shellPace(fromSecond, secondShadow, 0.0);
-    return mix(1.0, pace, s_farClock);
+    return mix(1.0, pace, s_gravityFarClock);
   }
 
   // Half a frame of Expansion for the flight's matter at "p" keeping the speed "u" (at Inertia above 0) with its own
@@ -244,7 +244,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     float dragged = 1.0;
     if (comoved) {
       vec3 o = own / light;
-      dragged = mix(1.0, sqrt(1.0 + dot(o, o)) * comovingClock(comoving(fromHole), normalize(fromHole), own, light), s_farClock);
+      dragged = mix(1.0, sqrt(1.0 + dot(o, o)) * comovingClock(comoving(fromHole), normalize(fromHole), own, light), s_gravityFarClock);
     }
     if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-(dragged * 0.5 * s_frameScale * s_expansion)), light);
     return own;

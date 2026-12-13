@@ -272,8 +272,8 @@ export default function rays ({ law, waiting }, m) {
   const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
   const shiftRun = readGlsl(cutFunction(stepText, 'motionShift', ['heldStill', 'wellOf', 'climbedBy', 'imageShift']).text, { ...CARD, uniforms: imageTable })
   const shiftNumbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-  shiftNumbers[m.field_step.STEP_SLOTS.redshift] = 1
-  shiftNumbers[m.field_step.STEP_SLOTS.beam] = 4
+  shiftNumbers[m.field_step.STEP_SLOTS.gravityRedshift] = 1
+  shiftNumbers[m.field_step.STEP_SLOTS.particleBeam] = 4
   const shaderShifts = (D, r, psi, ux, uz) => {
     const x = r * Math.sin(psi)
     const z = D - r * Math.cos(psi)
@@ -353,8 +353,8 @@ export default function rays ({ law, waiting }, m) {
   const kerrRun = readGlsl(cutFunction(stepText, 'framed', ['kerrSeen', 'motionShift', 'climbedBy', 'kerrLapse']).text, CARD)
   law('Round a spinning hole a particle\'s light is shifted by its motion as the observer who turns with space counts it, and by that observer\'s own turn along the way the light leaves: matter on Kerr\'s circular orbits in the equator going with the spin and against it, at spins 0.5 and 0.9, and a fall from rest far away, seen edge on from 29 r_s, as the null geodesics followed directly shift them, each g to 1%, as a card rounds it', t => {
     const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-    numbers[m.field_step.STEP_SLOTS.redshift] = 1
-    numbers[m.field_step.STEP_SLOTS.beam] = 4
+    numbers[m.field_step.STEP_SLOTS.gravityRedshift] = 1
+    numbers[m.field_step.STEP_SLOTS.particleBeam] = 4
     const camera = 1 / (2 * 29)
     for (const spin of [0.5, 0.9]) {
       const a = spin
@@ -451,7 +451,7 @@ export default function rays ({ law, waiting }, m) {
         // The star in r_s on x, the spin along y, its turn round the axis along -z (F28's law), w as the
         // stars keep it: dr / ds along the radius (ds = dtau in the equator), L / r round the axis
         const orbiters = createOrbiters(m.random.createRandom(1))
-        const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+        const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
         const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, spin, 0, [1, 0, 0, 0, 0, 1, 0, 1, 0], 1,
           1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
         fly(0)
@@ -609,8 +609,8 @@ export default function rays ({ law, waiting }, m) {
     const { discHeatPeak, discSpin } = m.disc_heat
     const { kerrSeen } = m.shift_light
     const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-    numbers[m.field_step.STEP_SLOTS.redshift] = 1
-    numbers[m.field_step.STEP_SLOTS.beam] = 4
+    numbers[m.field_step.STEP_SLOTS.gravityRedshift] = 1
+    numbers[m.field_step.STEP_SLOTS.particleBeam] = 4
     const D = 29
     const camera = 1 / (2 * D)
     const focal = 1000
@@ -731,13 +731,13 @@ export default function rays ({ law, waiting }, m) {
       t.near(`the camera moved in to ${D} r_s: its distance as the lens's camera has it, r_s`, 1 / u, D, 0.01 * D)
       const g = Math.sqrt(1 - 1 / far) / Math.sqrt(1 - u)
       const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-      for (const key of ['redshift', 'beam', 'cameraClimb']) numbers[m.field_step.STEP_SLOTS[key]] = step[key]
+      for (const key of ['gravityRedshift', 'particleBeam', 'cameraClimb']) numbers[m.field_step.STEP_SLOTS[key]] = step[key]
       const [shifted, kept] = seenRun({ dist: far }, 'float shifted = 0.0; float kept = climbed(dist, SHADOW_RADII, 0.0, shifted); kept *= seenClimbing(shifted);', ['shifted', 'kept'], { u_step: numbers })
       t.within(`from ${D} r_s, the step: g of the body at rest, against sqrt(1 - r_s / r) / sqrt(1 - r_s / D) = ${g.toFixed(5)}`, 2 ** shifted, g, 0.01)
       t.within('and its light, g^Beaming', kept, g ** 4, 0.01)
       const sent = calls.filter(([name, args]) => name === 'uniform1f' && args[0]?.name === 'u_seen').map(([, args]) => args[1])
       t.above('the lines\' light, sent', sent.length, 0)
-      const lines = sent[sent.length - 1] ** (SCREEN_GAMMA / step.beam)
+      const lines = sent[sent.length - 1] ** (SCREEN_GAMMA / step.particleBeam)
       t.within('the lines: g of the camera\'s own climb, from the light sent them in the screen\'s numbers', lines, 1 / Math.sqrt(1 - u), 0.01)
       // The gas of a disc 10 000 r_s out, in M twice that, its photon of no angular momentum about the axis
       const x0 = Math.sqrt(2 * 3)

@@ -13,7 +13,11 @@ the scene as an agent" keeps the rules.
 - **A new setting** is a spec with its default, a description under the same key (`tsc` refuses a key
   without one) and a row in `settings_body.tsx`: the store's field and default (`particle_store.ts`) and its
   key in `SIMULATION_SETTING_KEYS` (`simulation_presets.ts`) are made from the spec, and the panel, the agent
-  API and films pick it up from there. A switch is a key of `SIMULATION_SWITCHES` with its value.
+  API and films pick it up from there. A switch is a key of `SIMULATION_SWITCHES` with its value. A slider the
+  field's step takes unchanged is also its key in `STEP_COPIES` (`step_numbers.ts`) and its reading `s_<key>` in
+  the shader, one the orbiting stars take unchanged its key in `ORBIT_COPIES` (`orbiters.ts`): `advance` copies
+  each list in a loop, and the laws' stand-ins take them from the store (`createStepSettings`,
+  `createOrbitTuning`). A number worked out from several keeps a name of its own.
 
   | Kind | Spec | Description | Row | The scene reads it by |
   |---|---|---|---|---|

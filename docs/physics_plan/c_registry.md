@@ -5,31 +5,24 @@ A spec (`simulation_specs.ts`) says a knob's unit, nature's value (`real`), what
 `scripts/gates.mjs`; `real` only to its slider's grid. The panel shows none of `real`, `gate` or `mode`, and no
 package asks it to yet.
 
-### C4. One declaration for a setting: the step's numbers
+### C4. One declaration for a setting: the frame's numbers
 
-Sources: registry 5, 7; bodies 3.4, 3.5.
+Sources: registry 5, 7; bodies 3.4.
 
-The store's side is done: a setting's default is its spec's, and the store and `SIMULATION_SETTING_KEYS` are
-made from the specs (`docs/settings.md`, "A new setting"). What is left is the scene's.
+The store's side is done (a setting's default is its spec's; the store and `SIMULATION_SETTING_KEYS` are made
+from the specs), and the step's and the stars' (a slider they take unchanged is a key of `STEP_COPIES` or
+`ORBIT_COPIES`, a number of `StepSettings` or `OrbitTuning` and of the shader under the store's key, copied in
+`advance` by one loop; `docs/settings.md`, "A new setting"). What is left is the frame's.
 
-- **Now.** `advance` copies 44 settings plainly into the step's numbers (`settings.<name> = state.<key>`), 31
-  of them under another name (`gravityInertia` to `inertia`, `fieldOrbit` to `orbitShare`, `particleSize` to
-  `lineWidth`), and 19 into `OrbitTuning`, each under another (`orbitEscape` to `escape`, `ringStarFlare` to
-  `flare`); `threeDImage` reaches the step as `rayImage`. A slider the step reads is still written in its
-  spec, its description and its row, and again in `StepSettings`, `STEP_KEYS`, `createStepSettings` and a
-  line of `advance`. Defaults are written again, dead, in `frame` (`scene.ts`), `createStepSettings` and
-  `createOrbitTuning` (the laws build on the last two: `scripts/laws/stars.mjs`, `measure.mjs`,
-  `step_hash.mjs`).
-- **Size.** A slider the step reads is written in 9 places (its spec, description, row and knobs map, then
-  `StepSettings`, `STEP_KEYS`, `createStepSettings`, `advance` and the shader); the target leaves 6. It takes
-  away 50 second names and the dead defaults, `createStepSettings`'s 167 lines among them.
-- **Target.** A number the step takes unchanged keeps the store's key in `StepSettings`, `STEP_KEYS` and the
-  shader (`s_<key>`), and one list copies them all in `advance`, in a loop that allocates nothing; a number
-  worked out from several keeps a name of its own. The same for `OrbitTuning`. A rename moves the step's text:
-  `step_pair.mjs same` holds its bytes in every scene its loops run in.
-- **Done when.** A slider the step reads is added and taken away in its spec, its description, its row, the
-  knobs map, the copy list and its reading in the shader, shown once in the commit; the dead defaults are gone, the laws'
-  stand-ins read the specs' defaults.
+- **Now.** `advance` copies 161 settings plainly into the frame it hands the renderer (`frame`, its
+  `composite` and `title`: `frame.tintGradient = state.flightTintGradient`, `title.tidal = state.titleTidal`,
+  `composite.discKelvin = state.discKelvin`), many under another name, and the `frame` literal of `scene.ts`
+  writes their defaults again, dead (`tintGradient: 1.7`, `tidal: 2`, `discKelvin: 20000`, `beam: 4`).
+- **Target.** A number of the frame copied from a setting unchanged keeps the store's key in `FrameInput` and
+  joins a copy list of its part, copied in `advance` by one loop that allocates nothing, as `STEP_COPIES` is; the
+  literal keeps only what is worked out, at rest.
+- **Done when.** No setting's default is written in `frame`, and a slider the composite reads unchanged is
+  written in its spec, its description, its row, the knobs map, the copy list and its reading in the shader.
 
 ### C6. The docs name the check behind each law written twice
 

@@ -218,7 +218,7 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
       }
 
       // What the holes do to it where it stands: the pull along the distance and Orbital Force's medium, moving
-      // with the flight and turning round the swirl's axis at s_swirlSpeed of the pull's circular rate, drawing a
+      // with the flight and turning round the swirl's axis at s_orbitalSwirlSpeed of the pull's circular rate, drawing a
       // body toward it at Orbital Force / 50 of that rate (kickOver), the same at both kicks; a spinning hole's pull with the constants the piece opened with,
       // which closes it, and with it the push its turning space gives what moves through it, out for what goes
       // round with the turn and in for what goes against it; and round a spinning hole how fast s runs against
@@ -244,7 +244,7 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (distSq >= reaches[k] * reaches[k]) continue;
         float away = sqrt(max(distSq, 1.0));
         by[k] = true;
-        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+        float space = fieldRoom(away, paired ? (k == 0 ? pairSizes.z : pairSizes.w) : captures[k], shadows[k] / SHADOW_RADII, spins[k], s_gravityFarClock);
         wide = min(wide, paired ? (spins[k] > 0.0 ? space : away) : sqrt(space * away)); if (!paired && spins[k] <= 0.0) space = away;
         nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
@@ -255,8 +255,8 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
         if (spins[k] > 0.0 && !paired) {
           float lean = 0.5 * spins[k] * (shadows[k] / SHADOW_RADII) * dot(from, axes[k]) / (away * away);
-          sPace *= 1.0 + s_relativity * lean * lean;
-          float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_dragFalloff / 3.0) : 0.0;
+          sPace *= 1.0 + s_gravityRelativity * lean * lean;
+          float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_frameDragFalloff / 3.0) : 0.0;
           if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
         } else if (!paired && !ownIt) force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
       }
@@ -312,9 +312,9 @@ ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream
         float drag = dragAt(away, shadows[k]);
         vec3 there = from / schwarzschild;
         held[k] = kerrHeld(there, kept / light, axes[k], spins[k]);
-        openForce += spunPull(from, away, axes[k], spins[k], held[k], schwarzschild, inertial ? drag * (1.0 + s_dragFalloff / 3.0) : 0.0, pullAt(away, shadows[k], worldPerPixel) / away);
+        openForce += spunPull(from, away, axes[k], spins[k], held[k], schwarzschild, inertial ? drag * (1.0 + s_frameDragFalloff / 3.0) : 0.0, pullAt(away, shadows[k], worldPerPixel) / away);
         vec2 turn = kerrTurn(there, axes[k], spins[k], held[k]);
-        turnSpeed += abs(drag * turn.x + s_relativity * turn.y) * (light / schwarzschild) * length(cross(axes[k], from));
+        turnSpeed += abs(drag * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild) * length(cross(axes[k], from));
       }
 
 ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved
@@ -348,7 +348,7 @@ ${SPACE_RING_GLSL}
     // Matter in orbit and in a jet is made anew past Jet Length, the one boundary of both
     if (orbiting && hasHole) {
       bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
-      if (s_viscosity > 0.0 && !tied) {
+      if (s_fieldViscosity > 0.0 && !tied) {
         vec3 outward = at - (bySecond ? second : hole);
         float away = length(outward);
         if (away > 0.000001) {
@@ -356,7 +356,7 @@ ${SPACE_RING_GLSL}
           float radial = dot(kept, outward);
           vec3 around = kept - outward * radial;
           float turned = length(around) / away * lived;
-          kept = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
+          kept = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
         }
       }
       if (length(at - hole) > s_jetLength * radius) {

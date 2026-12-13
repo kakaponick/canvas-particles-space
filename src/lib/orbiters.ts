@@ -39,7 +39,7 @@ import { kerrClock, kerrHeld, kerrLapse, kerrPull, kerrTurn, orbitHeld, orbitMot
 import { PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, holeWell, horizonRadius, leastCapture, leastRoom } from './units'
 import { heldStill, kerrSeen } from './shift_light'
 import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
-import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './tidal_debris'
+import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, starTable, tidalRadius } from './tidal_debris'
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
@@ -148,69 +148,53 @@ const MAX_STEPS = 24
 const PACE_AGREED = 1e-6
 const PACE_ROUNDS = 8
 const DEGREE = Math.PI / 180
-// How the orbits are made and held, beyond their number, size and pace: the Fine Tuning of the Orbiting
-// Stars and the stars' part of the Photon Ring's, and the field's knobs of gravity the stars move by. Made
-// once with the scene, which fills it in every frame
-export interface OrbitTuning {
-  // How much the orbits differ from the size and eccentricity set: each gets a share of them
-  sizeSpread: number
-  eccentricitySpread: number
-  // The widest an orbit's plane is tipped out of the hole's equator, in degrees
-  inclination: number
-  // How the tilts are drawn between 0 and that: 0 evenly in angle, 1 by the share of the sky at each tilt
-  tiltSky: number
-  // The arc of the equator the nodes are drawn from, in degrees from its first direction (360 all round)
-  nodeSpread: number
-  // The share of new stars that go round the other way
-  retrograde: number
-  // Closest pericentre an orbit is given, in Schwarzschild radii; closer ones exist only as plunges
-  closest: number
-  // A star this far out, in Schwarzschild radii, has escaped and is replaced
-  escape: number
-  // Seconds a new star takes to light up
-  fadeIn: number
-  // The field's law (step_laws.ts, step_kerr.ts): Gravity, the multiple of nature's pull, 0 or below none
-  // and a push; Pull Falloff, the power it falls by (2 Newton's); Relativity, the share of the term
-  // relativity adds to Newton's pull, of the rest of Kerr's pull and of the hole's turn beyond space's own;
-  // Frame Drag, the multiple of the turn of space round a spin and the push it gives what moves through it;
-  // Drag Falloff, the powers more those fall by (0 nature's)
+// The settings the stars take unchanged, by the store's keys, each a number of OrbitTuning under its key, which
+// copyOrbitTuning hands over in one loop: the Fine Tuning of the Orbiting Stars, the stars' part of the Photon
+// Ring's (Star Flare, Star Spread, Star Sides), and the field's knobs of gravity the stars move by (step_laws.ts,
+// step_kerr.ts). What each means is its description's (setting_descriptions.ts)
+export const ORBIT_COPIES = [
+  'orbitSizeSpread', 'orbitEccentricitySpread', 'orbitInclination', 'orbitTiltSky', 'orbitNodeSpread', 'orbitRetrograde', 'orbitClosest',
+  'orbitEscape', 'orbitFadeIn', 'gravityFalloff', 'gravityRelativity', 'frameDrag', 'frameDragFalloff', 'ringStarFlare', 'ringStarSpread',
+  'ringStarSides', 'orbitTidal', 'orbitTidalSpread', 'orbitStarIndex'
+] as const
+
+// How the orbits are made and held, beyond their number, size and pace: the settings of ORBIT_COPIES, and the
+// numbers worked out from several. Made once with the scene, which fills it in every frame
+export interface OrbitTuning extends Record<OrbitCopy, number> {
+  // Gravity, the multiple of nature's pull, 0 or below none and a push: 0 with no hole
   gravity: number
-  falloff: number
-  relativity: number
-  drag: number
-  dragFalloff: number
-  // Light a captured star leaves in the photon ring, many times a particle's, how far round it spreads to
-  // each side, and the light in each side as a multiple of the middle's
-  flare: number
-  flareSpread: number
-  flareSides: number
-  // Tidal Radius: the multiple of a hole's r_t = R (M_hole / M_star)^(1/3) a star is torn apart at by its tides
-  // (tidalRadius in tidal_debris.ts), 1 nature's, 0 never; the star's radius R and mass, in the stars' unit and
-  // the main hole's mass as it has grown (0: a point, never torn); and Debris Spread, the multiple of nature's
-  // spread of the debris's energy (debrisSpeed)
-  tidal: number
+  // The star's radius R and mass, in the stars' unit and the main hole's mass as it has grown (0: a point, never
+  // torn), which Tidal Radius times R (M_hole / M_star)^(1/3) tears it at (tidalRadius in tidal_debris.ts)
   starRadius: number
   starMass: number
-  debrisSpread: number
-  // Star Index, the polytrope the stars are, and its table of mass (starTable in tidal_debris.ts): how much of
-  // itself a star loses on a pass (massLost), where its debris lay in it, and what it settles to (remnantStar)
-  starIndex: number
+  // The table of mass of the polytrope Star Index names (starTable in tidal_debris.ts): how much of itself a star
+  // loses on a pass (massLost), where its debris lay in it, and what it settles to (remnantStar)
   starTable: ArrayLike<number>
   // How many times finer than the field's step's a whirled piece is cut (whirlStar): 1 in the scene, more for a
   // law that reads the pieces' order
   fine: number
 }
+export type OrbitCopy = typeof ORBIT_COPIES[number]
+// The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)
+export type OrbitCopied = Readonly<Record<OrbitCopy | 'gravityStrength', number>>
 
-// The table of a star of even density, index 0: its radius cubed goes with its mass
-const EVEN_STAR = Float64Array.from({ length: STAR_TABLE }, (_, i) => (i + 1) / STAR_TABLE)
-
-// The values the code had before they were settings; the field's knobs at nature's
-export function createOrbitTuning (): OrbitTuning {
-  return {
-    sizeSpread: 0.8, eccentricitySpread: 0.4, inclination: 20, tiltSky: 0, nodeSpread: 360, retrograde: 0, closest: 1.3, escape: 400, fadeIn: 0.6,
-    gravity: 1, falloff: 2, relativity: 1, drag: 1, dragFalloff: 0, flare: 6, flareSpread: 0.2, flareSides: 0.5, tidal: 1, starRadius: 0, starMass: 0,
-    debrisSpread: 1, starIndex: 0, starTable: EVEN_STAR, fine: 1
+// Copies the settings the stars take unchanged from `state` into `tuning`, allocating nothing
+export function copyOrbitTuning (tuning: OrbitTuning, state: OrbitCopied) {
+  for (let i = 0; i < ORBIT_COPIES.length; i++) {
+    const key = ORBIT_COPIES[i]
+    tuning[key] = state[key]
   }
+}
+
+// The tuning of `state` (copyOrbitTuning) round a hole of Gravity's pull, its stars points that are never torn of
+// the polytrope Star Index names (starTable), cut as the field's step's pieces are: the scene fills it in every frame
+export function createOrbitTuning (state: OrbitCopied): OrbitTuning {
+  const table = new Float64Array(STAR_TABLE)
+  starTable(state.orbitStarIndex, table)
+  const worked: Omit<OrbitTuning, OrbitCopy> = { gravity: state.gravityStrength, starRadius: 0, starMass: 0, starTable: table, fine: 1 }
+  const tuning = worked as OrbitTuning
+  copyOrbitTuning(tuning, state)
+  return tuning
 }
 
 /**
@@ -416,7 +400,7 @@ export function bodyPull (
   }
   const mass = body[0]
   const away = Math.max(Math.sqrt(x * x + y * y + z * z), body[1], 1e-12)
-  const relativity = tuning.relativity
+  const relativity = tuning.gravityRelativity
   const cx = y * wz - z * wy
   const cy = z * wx - x * wz
   const cz = x * wy - y * wx
@@ -429,9 +413,9 @@ export function bodyPull (
 // Newton's pull of a body of `mass` main hole masses `away` from it over that distance (bodyPull's)
 const newtonOver = (away: number, mass: number, tuning: OrbitTuning) => {
   if (!(mass > 0)) return 0
-  if (tuning.falloff === 2) return 0.5 * tuning.gravity * mass / (away * away * away)
+  if (tuning.gravityFalloff === 2) return 0.5 * tuning.gravity * mass / (away * away * away)
   const shadow = SHADOW_RADII * mass
-  return 0.5 * tuning.gravity / (SHADOW_RADII * shadow) * Math.pow(shadow / away, tuning.falloff) / away
+  return 0.5 * tuning.gravity / (SHADOW_RADII * shadow) * Math.pow(shadow / away, tuning.gravityFalloff) / away
 }
 
 // A spinning body's pull on a star at spinAt (bodyPull's): Kerr's (kerrPull) with the star's constants `held`
@@ -451,9 +435,9 @@ function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: Orb
   const newton = newtonOver(away, body[0], tuning)
   const inSize = 1 / size
   kerrPull(x * inSize, y * inSize, z * inSize, ax, ay, az, spin, held, pullShares)
-  const relativity = tuning.relativity
-  const dragFalloff = tuning.dragFalloff
-  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
+  const relativity = tuning.gravityRelativity
+  const dragFalloff = tuning.frameDragFalloff
+  const drag = dragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
   const along = (1 + relativity * pullShares[0] + drag * (1 + dragFalloff / 3) * pullShares[1]) * newton
   const up = away * relativity * pullShares[2] * newton
   out[0] = -(x * along + ax * up)
@@ -532,14 +516,14 @@ function spawnOrbiter (
 
   // A star is born outside the reach of the main hole's tides (LOSS_REACH of its r_t) where its orbit reaches
   // past it: one that stood inside would have passed the hole coming in, so it comes in from where its pass begins
-  const tidal = LOSS_REACH * tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
+  const tidal = LOSS_REACH * tidalRadius(tuning.orbitTidal, tuning.starRadius, tuning.starMass, mass)
   const nearest = tidal > pericentre && tidal < apocentre ? tidal : pericentre
   let r = apocentre
   const circle = apocentre - pericentre < 1e-3 * apocentre
   if (!circle) r = nearest + (apocentre - nearest) * nextRandom(random)
   // Newton's pull of the main body is strength r^-power (newtonAt's)
-  const power = tuning.falloff
-  const relativity = Math.max(tuning.relativity, 0)
+  const power = tuning.gravityFalloff
+  const relativity = Math.max(tuning.gravityRelativity, 0)
   const strength = mass > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(mass, power - 1) : 0
   const momentumSq = turningMomentum(pericentre, apocentre, strength, power, relativity)
   const energy = potential(apocentre, momentumSq, strength, power, relativity)
@@ -593,7 +577,7 @@ function spawnOrbiter (
   orbiters.ownHole[i] = -1
   orbiters.clockKept[i] = 0
   orbiters.color[i] = samplePaletteColor(palette, random)
-  if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.relativity !== 1) return
+  if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.gravityRelativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
   // way for a star sent against), and it crosses the radius going toward the axis where the plane's way
   // round does (away from it where that leans off the axis). Schwarzschild's of the same turning points, in
@@ -888,7 +872,7 @@ function ownClockAt (k: number, tuning: OrbitTuning) {
     kerrMotion(ownP, ownV, paceHeld[0], ownAxis, spin, size, 1, ownU)
     const away = Math.max(placed, leastCapture(spin) * size)
     const lean = 0.5 * spin * size * (ownP[0] * law[3] + ownP[1] * law[4] + ownP[2] * law[5]) / (away * away)
-    sPace = 1 + tuning.relativity * lean * lean
+    sPace = 1 + tuning.gravityRelativity * lean * lean
   } else {
     const away = Math.max(placed, bodyTaken[k], 1e-12)
     const climb = Math.max(1 - size / away, 1e-9)
@@ -933,8 +917,8 @@ function ownTurnAt (k: number, tuning: OrbitTuning) {
   const inSize = 1 / size
   kerrTurn(ownP[0] * inSize, ownP[1] * inSize, ownP[2] * inSize, law[3], law[4], law[5], law[2], ownHeld, turned)
   const away = Math.sqrt(ownP[0] * ownP[0] + ownP[1] * ownP[1] + ownP[2] * ownP[2])
-  const drag = tuning.dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), tuning.dragFalloff)
-  turned[0] = (drag * turned[0] + tuning.relativity * turned[1]) * inSize
+  const drag = tuning.frameDragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(away, size), tuning.frameDragFalloff)
+  turned[0] = (drag * turned[0] + tuning.gravityRelativity * turned[1]) * inSize
 }
 
 // Turns the star's place and the speed it keeps about the unit axis ownAxis through the hole by `angle`
@@ -1104,7 +1088,7 @@ function passDecide (orbiters: Orbiters, i: number, k: number, px: number, py: n
   nearestPass(k, tuning)
   const nearest = passLaw[NEAREST]
   orbiters.passing[i] |= 1 << k
-  orbiters.lost[2 * i + k] = massLost(tidal / nearest, orbiters.starShare[i] < 1 ? orbiters.starIndex[i] : tuning.starIndex)
+  orbiters.lost[2 * i + k] = massLost(tidal / nearest, orbiters.starShare[i] < 1 ? orbiters.starIndex[i] : tuning.orbitStarIndex)
   orbiters.tearAt[2 * i + k] = nearest < tidal ? tidal : 0
 }
 
@@ -1152,7 +1136,7 @@ function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: num
     const wy = uy - bodySpeed[o + 1]
     const wz = uz - bodySpeed[o + 2]
     const besideSq = wx * wx + wy * wy + wz * wz
-    const kick = besideSq > 0 ? -(tuning.debrisSpread - 1) / besideSq : 0
+    const kick = besideSq > 0 ? -(tuning.orbitTidalSpread - 1) / besideSq : 0
     at[0] = px
     at[1] = py
     at[2] = pz
@@ -1167,13 +1151,13 @@ function passTear (orbiters: Orbiters, i: number, k: number, px: number, py: num
     at[11] = pulled[2] * kick
     at[12] = lost
     at[13] = tuning.starRadius * orbiters.starReach[i]
-    at[14] = settled ? orbiters.starIndex[i] : tuning.starIndex
+    at[14] = settled ? orbiters.starIndex[i] : tuning.orbitStarIndex
     for (let j = 0; j < STAR_TABLE; j++) orbiters.tornTable[j] = settled ? orbiters.starTables[i * STAR_TABLE + j] : tuning.starTable[j]
     orbiters.torn = true
   }
   if (lost >= 1) return true
   orbiters.starShare[i] *= 1 - lost
-  remnantStar(tuning.starIndex, orbiters.starShare[i], tuning.starTable, remnantTable, remnant)
+  remnantStar(tuning.orbitStarIndex, orbiters.starShare[i], tuning.starTable, remnantTable, remnant)
   orbiters.starReach[i] = remnant[0]
   orbiters.starIndex[i] = remnant[1]
   orbiters.starTables.set(remnantTable, i * STAR_TABLE)
@@ -1294,9 +1278,9 @@ function nearestPass (k: number, tuning: OrbitTuning) {
     const cy = beside[2] * beside[3] - beside[0] * beside[5]
     const cz = beside[0] * beside[4] - beside[1] * beside[3]
     const momentumSq = cx * cx + cy * cy + cz * cz
-    const power = tuning.falloff
+    const power = tuning.gravityFalloff
     const strength = law[0] > 0 ? 0.5 * tuning.gravity * Math.pow(SHADOW_RADII, power - 2) * Math.pow(law[0], power - 1) : 0
-    const relativity = Math.max(tuning.relativity, 0)
+    const relativity = Math.max(tuning.gravityRelativity, 0)
     const push = k === 0 ? flight[GROWTH_PUSH] : 0
     const speedSq = beside[3] * beside[3] + beside[4] * beside[4] + beside[5] * beside[5]
     passLaw[KERR] = 0
@@ -1371,10 +1355,10 @@ function turnRate (k: number, tuning: OrbitTuning) {
   const fy = tried[1] - bodyAt[o + 1]
   const fz = tried[2] - bodyAt[o + 2]
   kerrTurn(fx * inSize, fy * inSize, fz * inSize, law[3], law[4], law[5], law[2], bodyHeld[k], turned)
-  const dragFalloff = tuning.dragFalloff
+  const dragFalloff = tuning.frameDragFalloff
   const away = Math.sqrt(fx * fx + fy * fy + fz * fz)
-  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
-  turned[0] = (drag * turned[0] + tuning.relativity * turned[1]) * inSize
+  const drag = dragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)
+  turned[0] = (drag * turned[0] + tuning.gravityRelativity * turned[1]) * inSize
 }
 
 // The turn every spinning body gives the star in `tried` with the constants its velocity there, taken as Kerr's
@@ -1406,7 +1390,7 @@ const KERR_ROUNDS = 6
 // moves a star by dx / d tau (pairMotion). `toOwn` carries w to dx / d tau; the other way the turn asks the
 // constants of a w not yet known, found from dx / d tau in KERR_ROUNDS rounds. Where nothing spins the two are one
 function carrySpeed (bodies: number, tuning: OrbitTuning, toOwn: boolean) {
-  sPaceAt(tried, bodies, tuning.relativity)
+  sPaceAt(tried, bodies, tuning.gravityRelativity)
   const pace = clocks[1]
   if (toOwn) {
     spunTurn(bodies, tuning)
@@ -1495,7 +1479,7 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning, since
   }
   // On the pair's metric the pace is its own, and s is the star's own time
   if (flight[ON_PAIR] > 0) clocks[1] = 1
-  else sPaceAt(state, bodies, tuning.relativity)
+  else sPaceAt(state, bodies, tuning.gravityRelativity)
   clocks[0] = pace / clocks[1]
 }
 const paceHeld = new Float64Array(4)
@@ -1982,19 +1966,19 @@ export function stepOrbiters (
   }
 
   // New settings make every orbit again; a higher count only adds stars
-  const remade = size !== orbiters.size || eccentricity !== orbiters.eccentricity || tuning.sizeSpread !== orbiters.sizeSpread ||
-    tuning.eccentricitySpread !== orbiters.eccentricitySpread || tuning.inclination !== orbiters.inclination || tuning.closest !== orbiters.closest ||
-    tuning.tiltSky !== orbiters.tiltSky || tuning.nodeSpread !== orbiters.nodeSpread || tuning.retrograde !== orbiters.retrograde
+  const remade = size !== orbiters.size || eccentricity !== orbiters.eccentricity || tuning.orbitSizeSpread !== orbiters.sizeSpread ||
+    tuning.orbitEccentricitySpread !== orbiters.eccentricitySpread || tuning.orbitInclination !== orbiters.inclination || tuning.orbitClosest !== orbiters.closest ||
+    tuning.orbitTiltSky !== orbiters.tiltSky || tuning.orbitNodeSpread !== orbiters.nodeSpread || tuning.orbitRetrograde !== orbiters.retrograde
   orbiters.size = size
   orbiters.eccentricity = eccentricity
-  orbiters.sizeSpread = tuning.sizeSpread
-  orbiters.eccentricitySpread = tuning.eccentricitySpread
-  orbiters.inclination = tuning.inclination
-  orbiters.closest = tuning.closest
-  orbiters.tiltSky = tuning.tiltSky
-  orbiters.nodeSpread = tuning.nodeSpread
-  orbiters.retrograde = tuning.retrograde
-  const inclination = tuning.inclination * DEGREE
+  orbiters.sizeSpread = tuning.orbitSizeSpread
+  orbiters.eccentricitySpread = tuning.orbitEccentricitySpread
+  orbiters.inclination = tuning.orbitInclination
+  orbiters.closest = tuning.orbitClosest
+  orbiters.tiltSky = tuning.orbitTiltSky
+  orbiters.nodeSpread = tuning.orbitNodeSpread
+  orbiters.retrograde = tuning.orbitRetrograde
+  const inclination = tuning.orbitInclination * DEGREE
   // The hole's spin, its chi and its axis: round a spinning hole the stars move by Kerr's law, in units of the
   // body's own Schwarzschild radius, `mass` of the hole's (none for a body with no mass). With gravity off or
   // pushing nothing spins: the turn of space is the pull's, as Frame Drag's gate has it
@@ -2025,11 +2009,11 @@ export function stepOrbiters (
   const elapsed = dt * speed * lightSpeed / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
-  const { escape, fadeIn, flare, flareSpread } = tuning
+  const { orbitEscape: escape, orbitFadeIn: fadeIn, ringStarFlare: flare, ringStarSpread: flareSpread } = tuning
   // Where the main hole's tides tear a star, by the mass it has so far (tidalRadius): only outside the surface
   // it takes a star at, inside which it swallows the star whole
-  const tidal = tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, mass)
-  const flareSide = flare * tuning.flareSides
+  const tidal = tidalRadius(tuning.orbitTidal, tuning.starRadius, tuning.starMass, mass)
+  const flareSide = flare * tuning.ringStarSides
   // The way the stars' time runs, which a torn star's debris moves along
   const way = speed < 0 ? -1 : 1
 
@@ -2120,8 +2104,8 @@ export function stepOrbiters (
   // no nearer than PAIR_FLOOR of the horizon (units.ts), nearer than which the metric is held as it stands there.
   // There each hole's own Kerr law (its constants, its turn and its s) stands aside
   const spinning = spun || secondSpun
-  const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.falloff === 2 && tuning.relativity === 1 &&
-    (!spinning || (tuning.drag === 1 && tuning.dragFalloff === 0))
+  const onPair = paired && mass > 0 && tuning.gravity === 1 && tuning.gravityFalloff === 2 && tuning.gravityRelativity === 1 &&
+    (!spinning || (tuning.frameDrag === 1 && tuning.frameDragFalloff === 0))
   const split = spinning && !onPair
   // Between two holes where one spins a star keeps w within the frame and rides the whirl (whirlStar), in as
   // many pieces as its room asks, up to WHIRL_PIECES for each 60 Hz frame the frame is long
@@ -2175,7 +2159,7 @@ export function stepOrbiters (
       for (let c = 0; c < 4; c++) floorBoosts[4 * k + c] = ownBoost[c]
     }
   }
-  const tidalSecond = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
+  const tidalSecond = paired ? tidalRadius(tuning.orbitTidal, tuning.starRadius, tuning.starMass, second.mass) : 0
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
   // own time
   const paced = farClock > 0 || split
@@ -2385,7 +2369,7 @@ export function stepOrbiters (
             tried[0] = px
             tried[1] = py
             tried[2] = pz
-            sPaceAt(tried, bodies, tuning.relativity)
+            sPaceAt(tried, bodies, tuning.gravityRelativity)
             pace = clocks[1]
           }
           for (let pass = 0; !onPair && pass <= 2 * bodies; pass++) {

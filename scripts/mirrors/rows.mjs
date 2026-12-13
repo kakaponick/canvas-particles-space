@@ -970,7 +970,7 @@ export function mirrorRows (m) {
   let pathLast = ''
   const layFlowPath = (flow, input) => {
     const { from, to, swirl, relativity, farClock, spin } = input
-    m.flows.layPath(flow, from, to, 4, m.units.SHADOW_RADII, 1, 0.02, { ...m.orbiters.createOrbitTuning(), relativity }, farClock, swirl, 0.1, 0.06, 1, spin)
+    m.flows.layPath(flow, from, to, 4, m.units.SHADOW_RADII, 1, 0.02, { ...m.orbiters.createOrbitTuning(m.particle_store.useParticleStore.getState()), gravityRelativity: relativity }, farClock, swirl, 0.1, 0.06, 1, spin)
     // A ring turns a life of its own on its circles, as the scene hands it one: six seconds
     if (flow.pace[2] === 0) flow.pace[1] = 6
     pathLast = pathKey(input)
@@ -2571,7 +2571,7 @@ export function mirrorRows (m) {
           gives: ['handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).x', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).y', 'handOver(vec3(ux, uy, uz), vec3(fx, fy, fz), vec3(cx, cy, cz), SHADOW_RADII, lift, 1.0, still > 0.5).z'],
           uniforms: ({ farClock }) => {
             const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-            numbers[m.field_step.STEP_SLOTS.farClock] = farClock
+            numbers[m.field_step.STEP_SLOTS.gravityFarClock] = farClock
             return { u_step: numbers }
           }
         }),
@@ -2723,7 +2723,7 @@ export function mirrorRows (m) {
         }),
         ts('orbiters.ts', 'bodyPull', ({ x, y, z, wx, wy, wz, mass, spin, ax, ay, az, gravity, falloff, relativity, drag, dragFalloff }) => {
           if (spin > 0) kerr.kerrHeld(x / mass, y / mass, z / mass, wx, wy, wz, ax, ay, az, spin, held)
-          const tuning = { ...m.orbiters.createOrbitTuning(), gravity, falloff, relativity, drag, dragFalloff }
+          const tuning = { ...m.orbiters.createOrbitTuning(m.particle_store.useParticleStore.getState()), gravity, gravityFalloff: falloff, gravityRelativity: relativity, frameDrag: drag, frameDragFalloff: dragFalloff }
           m.orbiters.bodyPull(x, y, z, wx, wy, wz, [mass, mass, spin, ax, ay, az], held, tuning, shares)
           return [...shares]
         })
@@ -2976,9 +2976,9 @@ function pullKnobs (m, { gravity, falloff, relativity, drag, dragFalloff }) {
   const slots = m.field_step.STEP_SLOTS
   numbers[slots.gravityStrength] = gravity
   numbers[slots.gravityFalloff] = falloff
-  numbers[slots.relativity] = relativity
+  numbers[slots.gravityRelativity] = relativity
   numbers[slots.frameDrag] = drag
-  numbers[slots.dragFalloff] = dragFalloff
+  numbers[slots.frameDragFalloff] = dragFalloff
   numbers[slots.light] = 1
   numbers[slots.holeRadius] = m.units.SHADOW_RADII
   return numbers
@@ -2995,7 +2995,7 @@ function holeOne (m) {
 // The step's numbers at Relativity 1, the rest 0, as u_step holds them (fillStepNumbers): what orbitSpeed reads
 function relativityOne (m) {
   const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
-  numbers[m.field_step.STEP_SLOTS.relativity] = 1
+  numbers[m.field_step.STEP_SLOTS.gravityRelativity] = 1
   return numbers
 }
 

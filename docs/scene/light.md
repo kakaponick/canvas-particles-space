@@ -26,7 +26,7 @@ Light seen g times bluer is g^Beaming times brighter, 4 nature's (I / nu^3 is th
 - What has none, a colour of the palette, a ring's or the grid's, turns toward the ring's two side colours by `shiftTint`, a look: Doppler Tint for a particle (`v_style.w`), Disc Tint, the ring's contrast squared, Horizon Shift. The blast's show turns its colours toward the ember's by it too.
 - The composite adds all it draws in light ("What the composite draws adds in light"), so the rings, the Horizon Grid, the traced disc and a neutron star's heat take `shiftLight` on that light.
 
-Reads: Beaming (`particleBeam`, `s_beam`, `u_beam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
+Reads: Beaming (`particleBeam`, `s_particleBeam`, `u_beam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
 
 Changes with it:
 
@@ -73,7 +73,7 @@ A particle gives off its light whatever its speed: the stamp lays it over the ca
 - The composite adds the layer to the background in light (`scene` in `composite_shader.ts`), the front layer likewise, and all else it draws to them in light ("What the composite draws adds in light"); Highlight Knee rolls off what passes white.
 - The orbits' traces, the lattice and the flows are lines (`lineFragmentShaderSource`), drawn anew each frame, the brighter of two in their layer.
 
-Reads: Light Energy and Trail Fade, handed by `advance` (`frame.lightEnergy`, `frame.fadeRate`); each stroke's light is a share of Light Energy (`style.y`), its width `style.x`; Size, Min Size, Depth Fade, Min and Max Opacity (`s_lineWidth`, `s_minLineWidth`, `s_depthFade`, `s_minOpacity`, `s_maxOpacity`).
+Reads: Light Energy and Trail Fade, handed by `advance` (`frame.lightEnergy`, `frame.fadeRate`); each stroke's light is a share of Light Energy (`style.y`), its width `style.x`; Size, Min Size, Depth Fade, Min and Max Opacity (`s_particleSize`, `s_particleSizeMin`, `s_depthFade`, `s_minOpacity`, `s_maxOpacity`).
 
 Changes with it:
 

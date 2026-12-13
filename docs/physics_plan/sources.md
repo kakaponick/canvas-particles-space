@@ -25,7 +25,7 @@ numbers or on a still.
   in a float under `COLOR_KEPT`. The comparisons are spread over the step.
 - **1.5 Not physics, in the step.** `stepShape` with `SHAPE_SPOT_GLSL`, `claimRank` and the census shaders;
   the reveal behind a blast (`s_revealRadius`); the pulse; the light a capture and a skim leave in the ring
-  (`s_ringCaptureEnergy`, `s_ringSkimEnergy`).
+  (`s_ringFeedCapture`, `s_ringFeedSkim`).
 - **1.7 Numbers with no name and no knob.** `0.02`, Orbital Force's multiplier; `0.5`, the least a frame's
   Viscosity leaves of the speed round the hole; in `magnetise` `0.9` and `1.1` of the last stable orbit,
   `0.8` and `1.2` of the lever, `0.5` and `2.0` of Field Height, `0.25` of the distance; `0.05`, the scatter
@@ -36,7 +36,7 @@ numbers or on a still.
 - **1.8 Streams of random numbers told by magic multipliers.** Each `own*` function draws from a pair of
   constants of its own; nothing lists the streams, so two could collide unseen.
 - **2.8 The last stable orbit is 3 r_s whatever the spin**, in `magnetise` and in `discHeat`.
-- **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_viscosity * turned,
+- **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_fieldViscosity * turned,
   0.5)`.
 - **2.10 The gas is a map of means.** One map round the main hole, in its equator (`gasOfMain`); `gasMeet`
   relaxes a particle toward its cell's mean; `gasPush` pushes with a sound speed of Pressure times a circular

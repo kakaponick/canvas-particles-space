@@ -238,7 +238,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     } else {
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
-      bool inOrbit = held && s_orbitShare > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_orbitShare;
+      bool inOrbit = held && s_fieldOrbit > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_fieldOrbit;
       bool sheetPlace = place.w == SHEET_PLACE;
       // Matter in orbit is a gas while Collisions or Pressure is above 0: what was born in orbit or torn from
       // a star, unless the jets' field holds it, meets the matter round it once a frame, before

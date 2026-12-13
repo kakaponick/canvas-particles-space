@@ -100,7 +100,7 @@ export default function heat ({ law }, m) {
 
   law('One shift of light: at the defaults every shifted light\'s brightness is g^4 at g = 0.5, 1 and 2, and a disc\'s gas is Planck\'s at g T', t => {
     const frame = frameOf(m, {})
-    t.is('Beaming the step is handed (s_beam), nature\'s', frame.step.beam, 4)
+    t.is('Beaming the step is handed (s_particleBeam), nature\'s', frame.step.particleBeam, 4)
     t.is('Beaming the composite is handed (u_beam)', frame.composite.beam, 4)
     for (const [name, text] of Object.entries(PROGRAMS)) {
       const run = readGlsl(cutFunction(text, 'shiftLight').text)
@@ -113,9 +113,9 @@ export default function heat ({ law }, m) {
     const climbed = readGlsl(cutFunction(step, 'climbedBy').text)
     const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-    numbers[STEP_SLOTS.redshift] = frame.step.redshift
-    numbers[STEP_SLOTS.beam] = frame.step.beam
-    t.is('Redshift the step is handed, nature\'s', frame.step.redshift, 1)
+    numbers[STEP_SLOTS.gravityRedshift] = frame.step.gravityRedshift
+    numbers[STEP_SLOTS.particleBeam] = frame.step.particleBeam
+    t.is('Redshift the step is handed, nature\'s', frame.step.gravityRedshift, 1)
     for (const g of [0.5, 0.9, 1]) {
       const [kept, shifted] = climbed({ climb: g * g }, 'float shifted = 0.0; float kept = climbedBy(climb, shifted);', ['kept', 'shifted'], { u_step: numbers })
       t.within(`the climb's light at g = ${g} over g^4`, kept / g ** 4, 1, 1e-12)
@@ -149,11 +149,11 @@ export default function heat ({ law }, m) {
   // g = gamma + u
   law('The orbiting stars and the flows drawn as strokes take the shift: at the defaults a star\'s light is g^4 of its unshifted light at g = 0.5, 1 and 2, its climb included, and a flow\'s g is the traced disc\'s (discShift) round a hole that does not spin, on its circular orbits and its plunge, either way round', t => {
     const frame = frameOf(m, {})
-    t.is('Particle Doppler the stars are handed, nature\'s', frame.step.doppler, 1)
+    t.is('Particle Doppler the stars are handed, nature\'s', frame.step.particleDoppler, 1)
     t.is('Disc Doppler the flows are handed, nature\'s', frame.composite.discDoppler, 1)
     const camera = { u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1], u_orbitFrom: [0, 0] }
     const star = readGlsl(cutFunction(m.webgl_shaders.orbitVertexShaderSource, 'starLight').text, CARD)
-    const light = [frame.step.doppler, frame.step.redshift, frame.step.beam, 0]
+    const light = [frame.step.particleDoppler, frame.step.gravityRedshift, frame.step.particleBeam, 0]
     for (const g of [0.5, 1, 2]) {
       // By its motion alone, far from the hole, and with a climb of g = 0.8 out of its well
       for (const climbG of [1, 0.8]) {
@@ -172,7 +172,7 @@ export default function heat ({ law }, m) {
     // GM = 0.5, and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's 2^-11
     const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
     const orbiters = createOrbiters(m.random.createRandom(1))
-    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+    const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
     const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, 0, 0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1,
       1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
     fly(0)

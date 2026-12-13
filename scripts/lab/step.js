@@ -17,6 +17,7 @@
 // A new law of the step gets its option here and its numbers from here.
 import * as step from '../../src/lib/field_step'
 import { createStepSettings } from '../../src/lib/particle_simulation'
+import { useParticleStore } from '../../src/store/particle_store'
 import { TEXTURE_UNITS } from '../../src/lib/texture_units'
 import { PHOTON_SPHERE, SHADOW_RADII } from '../../src/lib/units'
 import { BEHIND_GLSL, RIDE_GLSL } from '../../src/lib/webgl_shaders'
@@ -217,17 +218,17 @@ export function stepField (gl, opts = {}) {
   const R = opts.engine ? 72 : 36
   const G0 = opts.engine ? 0.86605 : (2 * Math.PI / 660) ** 2 * 125 * R
   const LIGHT0 = Math.sqrt(2 * SHADOW_RADII * G0 * R)
-  const settings = createStepSettings()
+  const settings = createStepSettings(useParticleStore.getState())
   Object.assign(settings, {
     frameScale: 1, time: 0, speed: 0, width: 1280, height: 720, focal: 1000, vanishX: 640, vanishY: 360, holeX: 640, holeY: 360,
     holeRadius: R, captureRadius: R / SHADOW_RADII, gravityReach: 5 * R, holeDepth: 1000, holeWorldX: 0, holeWorldY: 0, holeWorldZ: 1000,
-    inertia: 0, farClock: opts.farClock ?? 0, gravityStrength: 1, light: LIGHT0, gravityFalloff: 2, farZ: 2000, relativity: opts.relativity ?? 1,
-    orbitShare: 1, orbitRadius: opts.radius ?? 4, orbitSpread: 0.3, jetLength: 12.9, orbitSense: 1, viscosity: 0, lineWidth: 2, minLineWidth: 1,
+    gravityInertia: 0, gravityFarClock: opts.farClock ?? 0, gravityStrength: 1, light: LIGHT0, gravityFalloff: 2, farZ: 2000, gravityRelativity: opts.relativity ?? 1,
+    fieldOrbit: 1, fieldOrbitRadius: opts.radius ?? 4, fieldOrbitSpread: 0.3, fieldOrbitThick: 0, fieldOrbitScatter: 0, jetLength: 12.9, orbitSense: 1, fieldViscosity: 0, particleSize: 2, particleSizeMin: 1,
     baseBrightness: 1, maxOpacity: 1, opacityScale: 1, revealRadius: Infinity, swirlZ: -1
   }, opts.engine
     ? {
         width: 1600, height: 900, focal: 800, vanishX: 800, vanishY: 450, holeX: 800, holeY: 450, holeDepth: 1500, holeWorldZ: 1500,
-        farZ: 5000, orbitalStrength: 40, redshift: 1, doppler: 1, beam: 4, shiftTint: 1, companionX: 800, companionY: 450
+        farZ: 5000, orbitalStrength: 40, gravityRedshift: 1, particleDoppler: 1, particleBeam: 4, particleDopplerTint: 1, companionX: 800, companionY: 450
       }
     : {}, opts.settings ?? {})
   // --aim: the flight's particles shot through the hole at that many of its horizon's widths a 60 Hz frame,
@@ -310,7 +311,7 @@ export function stepField (gl, opts = {}) {
     const d = Math.sqrt((middle - half) ** 2 + ((middle + half) ** 2 - (middle - half) ** 2) * random()) * R
     const angle = random() * 2 * Math.PI
     const newton = d * G0 * (R / d) ** 2
-    const speed = Math.sqrt(newton / Math.max(1 - 3 * settings.relativity * newton / (light * light), 0.1))
+    const speed = Math.sqrt(newton / Math.max(1 - 3 * settings.gravityRelativity * newton / (light * light), 0.1))
     if (opts.shaderBirth) {
       records.set([0, 0, settings.holeDepth, 1, 0, 0, 0, 1, 0, 0, 0], i * FLOATS)
       continue

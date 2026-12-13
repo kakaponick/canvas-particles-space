@@ -27,13 +27,13 @@ export const BLAST_GLSL = `  // Where the blast happened in the scene: at the ho
   // text, which the compiler works through again, for the few particles a frame sweeps up
   const int BLAST_ROUNDS = 8;
   float sweptSpeed (float far, float acrossSq) {
-    if (s_farClock <= 0.0) return far;
-    if (s_farClock >= 1.0) return far * sqrt((1.0 + acrossSq) / (1.0 - far * far));
+    if (s_gravityFarClock <= 0.0) return far;
+    if (s_gravityFarClock >= 1.0) return far * sqrt((1.0 + acrossSq) / (1.0 - far * far));
     float u = far;
     for (int i = 0; i < BLAST_ROUNDS; i++) {
       float q = inversesqrt(1.0 + u * u + acrossSq);
-      float pace = 1.0 - s_farClock + s_farClock * q;
-      float slope = 1.0 - s_farClock + s_farClock * (1.0 + acrossSq) * q * q * q;
+      float pace = 1.0 - s_gravityFarClock + s_gravityFarClock * q;
+      float slope = 1.0 - s_gravityFarClock + s_gravityFarClock * (1.0 + acrossSq) * q * q * q;
       u -= (u * pace - far) / slope;
     }
     return u;
@@ -61,7 +61,7 @@ export const BLAST_GLSL = `  // Where the blast happened in the scene: at the ho
     float pushed = sweptSpeed(s_blastPush, acrossSq);
     if (pushed <= along) return;
     float met = (before - start) / max(before - start + end - after, 0.000001);
-    float pace = mix(1.0, inversesqrt(1.0 + dot(kept, kept) / (light * light)), s_farClock);
+    float pace = mix(1.0, inversesqrt(1.0 + dot(kept, kept) / (light * light)), s_gravityFarClock);
     at += way * (s_blastPush - along * pace) * light * (1.0 - met) * s_frameScale;
     kept = across + pushed * light * way;
   }

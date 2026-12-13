@@ -152,7 +152,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // keeps nothing of the pass's state for it
   bool redrawWaits (bool onSheet) {
     if (onSheet || place.w < STREAM_WAITS_BELOW || place.w >= STREAM_KEPT_FROM || u_redrawPass + 1u >= u_redrawPasses) return false;
-    if (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && s_gravityStrength > 0.0) return false;
+    if (s_hasHole > 0.5 && s_fieldOrbit > 0.0 && ownOrbit() < s_fieldOrbit && s_gravityStrength > 0.0) return false;
     place.w *= STREAM_WAITS;
     return true;
   }
@@ -167,11 +167,11 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   float sheetBorn (out vec2 outward, out vec2 along, out float scatter) {
     vec2 well = sheetWell();
     float inner = max(s_sheetLastOrbit / SHADOW_RADII, well.y * 1.2);
-    float outer = max(s_sheetReach, inner * 1.5);
+    float outer = max(s_gridRideReach, inner * 1.5);
     float r = mix(inner, outer, chance());
     float angle = chance() * TWO_PI;
     outward = vec2(cos(angle), sin(angle));
-    scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
+    scatter = 1.0 + s_fieldOrbitScatter * (2.0 * chance() - 1.0);
     // Orbital Force turns a particle about the swirl's axis, toward (from.y, -from.x) in the equator's two
     // directions, as a birth in orbit in space sets it going
     along = vec2(outward.y, -outward.x) * s_orbitSense;
@@ -215,18 +215,18 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       pull = length(holePull(from.xy, vec2(0.0), mass, light));
       spin = vec3(0.0, 0.0, sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward)));
     } else {
-      bool second = s_companionRadius > 0.0 && ownSecond() < s_orbitSecond;
+      bool second = s_companionRadius > 0.0 && ownSecond() < s_fieldOrbitSecond;
       float shadow = second ? s_companionRadius : s_holeRadius;
       float heavy = second ? shadow : shadow * s_holeMass;
       float capture = second ? s_companionCapture : s_captureRadius;
-      float inner = max(s_orbitRadius - 0.5 * s_orbitSpread, 0.0);
-      float outer = max(s_orbitRadius + 0.5 * s_orbitSpread, inner);
+      float inner = max(s_fieldOrbitRadius - 0.5 * s_fieldOrbitSpread, 0.0);
+      float outer = max(s_fieldOrbitRadius + 0.5 * s_fieldOrbitSpread, inner);
       float radii = sqrt(mix(inner * inner, outer * outer, chance()));
       // CSS pixels at the hole's distance, held outside the capture
       float dist = max(radii * shadow, capture * 1.05 + 0.5);
       float angle = chance() * TWO_PI;
-      float lift = s_orbitThick * dist * (chance() + chance() - 1.0);
-      scatter = 1.0 + s_orbitScatter * (2.0 * chance() - 1.0);
+      float lift = s_fieldOrbitThick * dist * (chance() + chance() - 1.0);
+      scatter = 1.0 + s_fieldOrbitScatter * (2.0 * chance() - 1.0);
       float worldPerPixel = s_holeDepth / s_focal;
       centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
       carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
@@ -244,11 +244,11 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       light = lightIn(worldPerPixel);
     }
     float size = length(spin);
-    float push = dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0);
+    float push = dragAt(away, mass) * (1.0 + s_frameDragFalloff / 3.0);
     float speed = orbitSpeed(from, away, round, pull, light, size > 0.0 ? spin / size : vec3(0.0), size, mass / SHADOW_RADII, push);
     if (onSheet) {
       place = vec4(from.xy, 0.0, SHEET_PLACE);
-      drift = vec4(round.xy * (speed * s_sheetOrbit * scatter), 0.0, alpha);
+      drift = vec4(round.xy * (speed * s_gridRideOrbit * scatter), 0.0, alpha);
     } else {
       place = vec4(centre + from, 0.0);
       // Its speed is beside the hole: in a growing space kept so, in the hole's static frame (alphaOf, E40)
@@ -372,7 +372,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float share = 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0);
     // Made anew, it is the field's: no shape has a claim on it
     look = vec3(phase, 0.0, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
-    if (onSheet || (s_hasHole > 0.5 && s_orbitShare > 0.0 && ownOrbit() < s_orbitShare && s_gravityStrength > 0.0)) {
+    if (onSheet || (s_hasHole > 0.5 && s_fieldOrbit > 0.0 && ownOrbit() < s_fieldOrbit && s_gravityStrength > 0.0)) {
       orbitBirth(alpha, onSheet);
       return;
     }

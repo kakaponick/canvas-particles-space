@@ -25,7 +25,7 @@ export default function flows ({ law }, m) {
   // and radians from the farthest at each
   const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0, growth = 0 } = {}) => {
     const flow = createFlowSettings()
-    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(), gravity, falloff, relativity }, farClock, swirl, alpha, thick, 1, spin, growth)
+    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), gravity, gravityFalloff: falloff, gravityRelativity: relativity }, farClock, swirl, alpha, thick, 1, spin, growth)
     const far = flow.track[0]
     const near = flow.track[1]
     const radius = i => SHADOW_RADII * Math.exp(far + i * (near - far) / (PATH_TEXELS - 1))

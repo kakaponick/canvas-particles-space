@@ -79,7 +79,7 @@ export const LIGHT_GLSL = `${SHIFT_GLSL}
 ${MOTION_LIGHT_GLSL}
   // The climb of a particle of the step (climbedAt), at Redshift and Beaming
   float climbedBy (float climb, inout float shifted) {
-    return climbedAt(climb, s_redshift, s_beam, shifted);
+    return climbedAt(climb, s_gravityRedshift, s_particleBeam, shifted);
   }
 
   // The climb out of the well of a hole that does not spin, for a particle at "dist" from a hole whose shadow
@@ -247,7 +247,7 @@ ${MOTION_LIGHT_GLSL}
   // kept, shiftLight of them
   float seenClimbing (inout float shifted) {
     shifted += s_cameraClimb;
-    return shiftLight(s_cameraClimb, s_beam);
+    return shiftLight(s_cameraClimb, s_particleBeam);
   }
 
 ${DISC_HEAT_GLSL}
@@ -257,7 +257,7 @@ ${DISC_HEAT_GLSL}
   // whole light goes as the fourth power of its heat, which this gives; its colour is the black body's at the
   // heat seen, the heat it keeps in "heat" times the stroke's shift, which the stroke reads (heatColor)
   float heated (float doublings, inout float heat) {
-    heat = s_heat * doublings;
+    heat = s_fieldOrbitHeat * doublings;
     return exp2(4.0 * heat);
   }
 
@@ -274,8 +274,8 @@ ${DISC_HEAT_GLSL}
   // never passes 1 + z = 0. Its light goes as shiftLight, as any shift's does. Gives the share of the light kept and
   // adds the doublings to the stroke's shift, "shifted"
   float stretched (float time, inout float shifted) {
-    float shift = -s_farRedshift * s_expansion * time * 1.44269504;
+    float shift = -s_expansionRedshift * s_expansion * time * 1.44269504;
     shifted += shift;
-    return shiftLight(shift, s_beam);
+    return shiftLight(shift, s_particleBeam);
   }
 `

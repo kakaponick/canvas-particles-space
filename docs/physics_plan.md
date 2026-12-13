@@ -64,7 +64,7 @@ Packages that edit one file take turns; the rest run side by side.
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`c_registry.md`** | | | |
-| C4 | One declaration for a setting: the step's numbers | | `scene.ts`, `step_numbers.ts`, `particle_simulation.ts`, `orbiters.ts`, the step's parts |
+| C4 | One declaration for a setting: the frame's numbers | | `scene.ts`, `particle_renderer.ts` (`FrameInput`) |
 | C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
 | **`d_one_world.md`** | | | |
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |

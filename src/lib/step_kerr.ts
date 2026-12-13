@@ -149,9 +149,9 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // the kick's time, y the push's share b (kickOver's), and 0 at Inertia 1 and 0, where no kick takes the drag a
   // pull changes under
   vec2 dragOf (bool whole, float rate) {
-    if (whole || s_inertia >= 1.0 || s_inertia <= 0.0) return vec2(0.0, 1.0);
-    float a = -log(s_inertia);
-    float b = a / (1.0 - s_inertia);
+    if (whole || s_gravityInertia >= 1.0 || s_gravityInertia <= 0.0) return vec2(0.0, 1.0);
+    float a = -log(s_gravityInertia);
+    float b = a / (1.0 - s_gravityInertia);
     return vec2(a + b * rate, b);
   }
 
@@ -222,7 +222,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // Drag itself, steepened by Drag Falloff powers of the distance (0 is nature's), held at the Schwarzschild
   // radius
   float dragAt (float away, float shadow) {
-    return s_dragFalloff == 0.0 ? s_frameDrag : s_frameDrag * pow(shadow / max(away, shadow / SHADOW_RADII), s_dragFalloff);
+    return s_frameDragFalloff == 0.0 ? s_frameDrag : s_frameDrag * pow(shadow / max(away, shadow / SHADOW_RADII), s_frameDragFalloff);
   }
 
   // The pull a hole spinning at "spin" about the unit "axis" gives a body "from" it, "away" long, with the
@@ -233,7 +233,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // Drag Falloff more, as a turn that falls one power faster pushes, or 0 for what keeps no speed
   vec3 spunPull (vec3 from, float away, vec3 axis, float spin, vec4 held, float schwarzschild, float push, float newton) {
     vec3 spun = kerrPull(from / schwarzschild, axis, spin, held);
-    return -(from * (1.0 + s_relativity * spun.x + push * spun.y) + axis * (away * s_relativity * spun.z)) * newton;
+    return -(from * (1.0 + s_gravityRelativity * spun.x + push * spun.y) + axis * (away * s_gravityRelativity * spun.z)) * newton;
   }
 
   // How far the pull along the radius misses holding a body at its distance: the square of "speed", its
@@ -257,11 +257,11 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // pass: a card's compiler writes a function out again at each of its calls, and the guess's own call
   // before the loop wrote Kerr's law out a second time (docs/step_cost.md, "Kerr's law written out once")
   float orbitSpeed (vec3 from, float away, vec3 round, float pull, float light, vec3 axis, float spin, float schwarzschild, float push) {
-    float speed = circularSpeed(away, pull, light, s_relativity);
+    float speed = circularSpeed(away, pull, light, s_gravityRelativity);
     if (spin == 0.0 || light <= 0.0) return speed;
     float r = away / schwarzschild;
     float newton = pull / away;
-    float guess = speed + s_relativity * light * (kerrCircle(r, spin * dot(axis, cross(from, round)) / away) - kerrCircle(r, 0.0));
+    float guess = speed + s_gravityRelativity * light * (kerrCircle(r, spin * dot(axis, cross(from, round)) / away) - kerrCircle(r, 0.0));
     float before = guess;
     float missBefore = 0.0;
     float now = guess;

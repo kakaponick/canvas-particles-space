@@ -11,6 +11,7 @@ import type { ShapeTable } from './shape_spec'
 import { EXPANSE_MIDDLE, EXPANSE_SIDE } from './step_laws'
 import { REFERENCE_FPS, SHADOW_RADII } from './units'
 import { STAR_TABLE } from './tidal_debris'
+import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
 
 // A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
 // in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
@@ -137,7 +138,9 @@ export interface SpawnSettings {
   speed: number
 }
 
-export interface StepSettings {
+// The step's numbers: the settings it takes unchanged under the store's keys (STEP_COPIES), and those worked out
+// from several under names of their own
+export interface StepSettings extends Record<StepCopy, number> {
   frameScale: number
   time: number
   speed: number
@@ -167,9 +170,6 @@ export interface StepSettings {
   // swirl's axis going the way Orbital Force turns, round the spin (lastOrbit in kerr_orbit.ts), 3 with none:
   // the inner edge of the disc's heat
   lastOrbit: number
-  // How hard the holes' spins turn space and push what moves through it, as a multiple of what Kerr's law
-  // gives (Frame Drag)
-  frameDrag: number
   // A second black hole, where the camera sees it: its radius sets the strength of its gravity, and particles
   // closer than its capture radius are recycled. A zero radius means there is none
   companionX: number
@@ -197,49 +197,24 @@ export interface StepSettings {
   companionFed: number
   // Collects the light of matter falling in or skimming past; null leaves the photon ring unfed
   ringEnergy: RingEnergy | null
-  // The light a captured particle leaves in the ring, and the light one closer than `ringSkimReach` black
-  // hole radii adds as it passes, per 60 Hz frame
-  ringCaptureEnergy: number
-  ringSkimReach: number
-  ringSkimEnergy: number
+  // How far the pull reaches, CSS pixels: Gravity Reach's black hole radii of this one
   gravityReach: number
   // The depth of the point the camera circles, on the line of flight at the black hole's depth
   holeDepth: number
-  // A particle's width at the hole's depth, CSS pixels (footprint in step_stroke.ts: it goes as 1 / z), and
-  // the least width drawn, its light spread over it
-  lineWidth: number
-  minLineWidth: number
-  // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole; Orbital Force,
-  // the rate its medium draws a body at, 50 times the pull's circular rate; the speed that medium turns at, a
-  // share of the pull's circular speed (kickOver in step_laws.ts)
+  // Gravity: the pull's multiple, of nature's for a hole this size (edgePull), 0 with no hole
   gravityStrength: number
-  orbitalStrength: number
-  swirlSpeed: number
   // The speed of light, CSS pixels per 60 Hz frame: the world's (world.light in units.ts), which the field
   // keeps time by at any Gravity (fieldLight)
   light: number
-  // The power of the distance the pull falls by (2 is Newton's inverse square)
-  gravityFalloff: number
-  // How many powers of the distance faster than nature's 1 / r^3 the turn of space round a spinning hole
-  // falls
-  dragFalloff: number
   // The axis the orbital force turns a particle about in space, a unit vector in the scene's axes (x right,
   // y down, z away from the camera at rest): (0, 0, -1) is the line of flight, toward the camera, and the
   // spin's axis takes over from it by Swirl Follows Spin
   swirlX: number
   swirlY: number
   swirlZ: number
-  // Share of the sideways speed the black holes give a particle that it keeps from one 60 Hz frame to the
-  // next: 0 moves it only while it is pulled, 1 keeps it all, as a body in free fall does
-  inertia: number
-  // How far matter near a hole moves by a far camera's clock instead of its own (Far Clock)
-  farClock: number
-  // How far matter in orbit glows by the heat of a thin disc at its radius (Disc Heat): 1 is the law
-  heat: number
-  // Expansion: the share of every distance space grows by in a 60 Hz frame (below 0 it shrinks), and Far
-  // Redshift, the multiple of the doublings growing space stretches light by (stretched in step_light.ts, E9)
+  // Expansion: the share of every distance space grows by in a 60 Hz frame (below 0 it shrinks), whose stretch
+  // of light Far Redshift multiplies (stretched in step_light.ts, E9)
   expansion: number
-  farRedshift: number
   // A still hole's well in that space, which its clocks and light take (holeWell of units.ts): how far its
   // turnaround radius stands past the photon sphere (turnaroundLift), in its Schwarzschild radii: the main hole's
   // while it is alone, 0 with no growth, round a spin (spinGrowth's) and beside a second hole (E38 of docs/physics_plan.md)
@@ -268,35 +243,14 @@ export interface StepSettings {
   spinReach: number
   spinTop: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
-  // kind's at every spin, on two textures of its own; and the distance from the main hole, in its radii, past
-  // which matter in orbit and in a jet is made anew (Jet Length)
+  // kind's at every spin, on two textures of its own
   jet: JetStep
   jetField: JetField | null
-  jetLength: number
-  farZ: number
-  depthFade: number
-  pulseSpeedMultiplier: number
-  pulseIntensity: number
-  baseBrightness: number
-  minOpacity: number
-  maxOpacity: number
-  // The light a particle loses climbing out of the holes' wells, as a power of nature's (1 - r_s / r)^2;
-  // how much the particles differ in their own light, and in width
-  redshift: number
-  lightSpread: number
-  sizeSpread: number
-  // Particles on Sheet: a particle's speed round the hole at its birth on the sheet, as a share of a
-  // circular orbit's there (Sheet Orbit)
-  sheetOrbit: number
-  // Particles on Sheet: how far out a particle is born on the sheet, in black hole radii, and past what
-  // multiple of it one that leaves is made anew (Disc Reach)
-  sheetReach: number
   // Only particles within this distance of the explosion are drawn (the blast's matter front): in space from
   // the blast's place at the hole's depth, in CSS pixels there
   revealRadius: number
   revealX: number
   revealY: number
-  revealFeather: number
   // A blast's matter front sweeping the field (blastSweep in step_blast.ts): the speed out from the blast that what
   // it overtakes is given, in light's by the far camera's clock (0: none sweeps), the front's own speed in light's,
   // and its radius at the frame's end in scene units, round the blast's place (revealX, revealY)
@@ -330,9 +284,6 @@ export interface StepSettings {
   cameraMoveRightFrom: number
   cameraMoveUpFrom: number
   cameraMoveInFrom: number
-  // Seen from the side, the column fades over this share of Field Depth at both of its ends, so the
-  // place particles are born and the place they leave are not hard edges
-  endFade: number
   // How far in front of the camera the nearer black hole stands, in CSS pixels seen straight on (scene
   // units over the scene units in a CSS pixel at the pivot's distance): a stroke nearer than that is in
   // front of the holes and is drawn into the layer the lens does not bend. 0 while nothing can be in front
@@ -372,27 +323,8 @@ export interface StepSettings {
   sheet: GridSettings
   // A shape the field gathers into
   shape: ShapeStep
-  // The share of relativity's term in the pull (Relativity): at 1 the particles move as the orbiting stars
-  // do, on the geodesics of a Schwarzschild hole; at 0 by Newton's pull alone
-  relativity: number
-  // Matter in orbit (Orbit Birth): the share of the field born in orbit; the middle of its band and the
-  // band's width, in black hole radii; its height off the equator as a share of the radius; the scatter of
-  // its speed round a circular orbit's; the share of it round the second hole; the way it goes round (1 as
-  // Orbital Force turns, -1 the other); the share of its speed round a hole it loses for each radian it
-  // turns (Orbit Drag, a drag nature has not)
-  orbitShare: number
-  orbitRadius: number
-  orbitSpread: number
-  orbitThick: number
-  orbitScatter: number
-  orbitSecond: number
+  // The way matter born in orbit goes round: 1 as Orbital Force turns, -1 the other
   orbitSense: number
-  viscosity: number
-  // The gas of matter in orbit (the map of field_feedback.ts): the rate its speed relaxes toward the mean of
-  // the matter round it, in the orbit's angular speed there (Collisions), and its sound speed as a share of
-  // a circular orbit's speed (Pressure); both 0 leave it a cloud of test particles
-  gasCollisions: number
-  gasPressure: number
   // Whether the field has had matter in orbit since it was last emptied (1) or never (0): a share born in
   // orbit, a torn star's debris. With none there is no gas, and its map is not made
   gasMatter: number
@@ -403,13 +335,6 @@ export interface StepSettings {
   companionVelX: number
   companionVelY: number
   companionVelZ: number
-  // A particle's light shifted by its own motion: the power of nature's Doppler factor, the power of the
-  // shift its brightness goes as (Beaming, shift_light.ts), how far a palette's colour turns per doubling (to
-  // the ring's two colours), and the heat of a disc's hottest ring, kelvin, a disc's gas being a black body
-  doppler: number
-  beam: number
-  shiftTint: number
-  discKelvin: number
   // The doublings of its frequency all light reaches the camera bluer by for its own climb out of the holes'
   // wells, where it stands at rest (restWell and climbSeen of shift_light.ts), which the stroke adds
   cameraClimb: number
@@ -628,8 +553,8 @@ function pullPotential (step: StepSettings, hole: number) {
   const strength = edgePull(step) * unit * (step.holeRadius * unit / heavy) * Math.pow(heavy, n)
   let potential = n === 1 ? strength * Math.log(at / reach) : -strength * (Math.pow(at, 1 - n) - Math.pow(reach, 1 - n)) / (n - 1)
   const light = fieldLight(step) * unit
-  if (light > 0 && step.relativity > 0) {
-    potential -= 3 * step.relativity * birth[MOMENTUM_SQ] * strength * (Math.pow(at, -(n + 1)) - Math.pow(reach, -(n + 1))) / (light * light * (n + 1))
+  if (light > 0 && step.gravityRelativity > 0) {
+    potential -= 3 * step.gravityRelativity * birth[MOMENTUM_SQ] * strength * (Math.pow(at, -(n + 1)) - Math.pow(reach, -(n + 1))) / (light * light * (n + 1))
   }
   if (light > 0 && step.gravityStrength > 0 && birth[SPIN_MOMENTUM] !== 0) {
     // The turn of space for a spin of 1, radians per frame in the unit of `light`, held at the Schwarzschild
@@ -637,7 +562,7 @@ function pullPotential (step: StepSettings, hole: number) {
     const schwarzschild = heavy / SHADOW_RADII
     const near = Math.max(at, schwarzschild)
     const far = Math.max(reach, schwarzschild)
-    const turned = Math.pow(heavy / near, step.dragFalloff) / (near * near * near) - Math.pow(heavy / far, step.dragFalloff) / (far * far * far)
+    const turned = Math.pow(heavy / near, step.frameDragFalloff) / (near * near * near) - Math.pow(heavy / far, step.frameDragFalloff) / (far * far * far)
     potential += birth[SPIN_MOMENTUM] * light * schwarzschild * schwarzschild / 2 * turned
   }
   birth[POTENTIAL] = potential
@@ -707,7 +632,7 @@ export function bornSpeed (step: StepSettings, field: ParticleField, i: number, 
   out[at + 2] = vz
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
-  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 ||
+  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || step.expansion !== 0 ||
     !(step.holeRadius > 0) || !placed || !(unit > 0)) return
   const ox = field.x[i] - step.holeWorldX
   const oy = field.y[i] - step.holeWorldY
@@ -881,7 +806,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   const pull = Math.abs(edgePull(step)) * unit / step.holeMass * Math.pow(heavy / farthest, step.gravityFalloff)
   // The fall from rest under the mass that pulls so there, GM = pull d^2: (pi / 2) sqrt(d^3 / 2GM); where the
   // step keeps less than a body's whole speed, the fall Inertia drags (dampedFall)
-  const damped = step.inertia < 1
+  const damped = step.gravityInertia < 1
   const fall = damped ? dampedFall(step, farthest) : Math.PI / 2 * Math.sqrt(farthest / (2 * pull))
   const falls = Math.ceil(SETTLE_FALLS * fall / SETTLE_SCALE)
   birth[FALLS] = Number.isFinite(falls) ? falls : 0
@@ -911,10 +836,10 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
  */
 function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (step.orbitalStrength === 0 || step.inertia < 1 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) ||
+  if (step.orbitalStrength === 0 || step.gravityInertia < 1 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) ||
     hasSecond(step) || spinning || step.shape.held > 0) return 0
   const force = Math.abs(step.orbitalStrength)
-  if (step.speed === 0) return step.relativity === 1 && (force === 5 || force >= 40) && Number.isFinite(falls) ? falls * ORBIT_FALLS : 0
+  if (step.speed === 0) return step.gravityRelativity === 1 && (force === 5 || force >= 40) && Number.isFinite(falls) ? falls * ORBIT_FALLS : 0
   flowSpeed(step, spawn)
   if (!(birth[FLOW] > 0)) return 0
   const crossings = Math.ceil(SETTLE_CROSSINGS * birth[EDGE] / birth[FLOW] / SETTLE_SCALE)
@@ -936,8 +861,8 @@ function expansionHolds (step: StepSettings) {
   if (spinning || step.orbitalStrength !== 0 || step.shape.held > 0) return false
   if (!hasSecond(step)) return true
   const light = fieldLight(step) * step.holeDepth / step.focal
-  const exact = step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1
-  return !(step.relativity > 0 && light > 0) || exact
+  const exact = step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1
+  return !(step.gravityRelativity > 0 && light > 0) || exact
 }
 
 /**
@@ -966,7 +891,7 @@ function expansionSpan (step: StepSettings, spawn: SpawnSettings) {
  * nothing is kept.
  */
 function fadeOf (step: StepSettings) {
-  return step.inertia > 0 ? ROUNDING / -Math.log(step.inertia) : 0
+  return step.gravityInertia > 0 ? ROUNDING / -Math.log(step.gravityInertia) : 0
 }
 
 /**
@@ -984,7 +909,7 @@ function dampedFall (step: StepSettings, farthest: number) {
   const edge = Math.abs(edgePull(step)) * unit / step.holeMass
   const capture = Math.min(step.captureRadius * unit, farthest)
   const n = step.gravityFalloff
-  const fall = (1 - step.inertia) * (farthest ** (n + 1) - capture ** (n + 1)) / ((n + 1) * edge * heavy ** n)
+  const fall = (1 - step.gravityInertia) * (farthest ** (n + 1) - capture ** (n + 1)) / ((n + 1) * edge * heavy ** n)
   return fadeOf(step) + fall
 }
 
@@ -1011,9 +936,9 @@ function dampedCrossings (step: StepSettings, spawn: SpawnSettings) {
   const heavy = step.holeRadius * unit * step.holeMass
   const light = fieldLight(step) * unit
   // The pull's pace at the shadow's edge of a hole as heavy, scene units a frame
-  const pace = Math.abs(edgePull(step)) * unit / step.holeMass / (1 - step.inertia)
-  const way = axisTime(slowest, pace, heavy, step.gravityFalloff, step.captureRadius * unit, step.gravityReach * unit, step.holeWorldZ, light, step.farClock)
-  return fadeOf(step) + SETTLE_CROSSINGS * birth[EDGE] / seenSpeed(slowest, light, step.farClock) + way
+  const pace = Math.abs(edgePull(step)) * unit / step.holeMass / (1 - step.gravityInertia)
+  const way = axisTime(slowest, pace, heavy, step.gravityFalloff, step.captureRadius * unit, step.gravityReach * unit, step.holeWorldZ, light, step.gravityFarClock)
+  return fadeOf(step) + SETTLE_CROSSINGS * birth[EDGE] / seenSpeed(slowest, light, step.gravityFarClock) + way
 }
 
 /**
@@ -1100,7 +1025,7 @@ export const settleFalls = () => birth[FALLS]
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
-  if (!(step.inertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0) return
+  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
@@ -1125,9 +1050,9 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   // there the past stays the falls (the decision of 10.12.2026: no stand-in where the knobs leave nature)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
     step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
-  const exact = step.gravityFalloff === 2 && step.relativity === 1 && step.gravityStrength === 1
-  const kerr = exact && light > 0 && step.frameDrag === 1 && step.dragFalloff === 0
-  if (second && (spinning ? !kerr : step.relativity > 0 && light > 0 && !exact)) return
+  const exact = step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1
+  const kerr = exact && light > 0 && step.frameDrag === 1 && step.frameDragFalloff === 0
+  if (second && (spinning ? !kerr : step.gravityRelativity > 0 && light > 0 && !exact)) return
   // The second hole's least potential over the births: nearest it, and with the most angular momentum about it
   const secondAside = second ? Math.sqrt(step.companionWorldX * step.companionWorldX + step.companionWorldY * step.companionWorldY) : 0
   if (second) {
@@ -1159,7 +1084,7 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   }
   const inside = Math.sqrt(2 * left)
   // As the far camera sees it away from the hole, its clock slowed by its speed alone (Far Clock, stepSpace)
-  birth[FLOW] = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.farClock)
+  birth[FLOW] = inside * (1 + (1 / Math.sqrt(1 + inside * inside / (light * light)) - 1) * step.gravityFarClock)
 }
 
 function growFloats (source: Float32Array, capacity: number): Float32Array {
@@ -1211,10 +1136,18 @@ export function setParticleCount (field: ParticleField, requested: number, spawn
   field.count = count
 }
 
-// The step's settings as the scene holds them before its first frame: no black hole, nothing lit, and the
-// numbers that were constants of the step at the values they had. The scene fills them in every frame
-export function createStepSettings (ringEnergy: RingEnergy | null = null): StepSettings {
-  return {
+// Copies the settings the step takes unchanged from `state` into `settings`, allocating nothing
+export function copyStepSettings (settings: StepSettings, state: StepCopied) {
+  for (let i = 0; i < STEP_COPIES.length; i++) {
+    const key = STEP_COPIES[i]
+    settings[key] = state[key]
+  }
+}
+
+// The step's settings as the scene holds them before its first frame: the settings of `state` (copyStepSettings),
+// and no black hole, nothing lit, nothing in front; the scene works the rest out in every frame
+export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | null = null): StepSettings {
+  const settings = {
     frameScale: 0,
     time: 0,
     speed: 0,
@@ -1232,7 +1165,6 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     spinUp: 0,
     spinToward: 0,
     lastOrbit: 3,
-    frameDrag: 1,
     companionX: 0,
     companionY: 0,
     companionRadius: 0,
@@ -1249,25 +1181,13 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionSheetHeatPeak: discHeatPeak(3),
     companionFed: 0,
     ringEnergy,
-    ringCaptureEnergy: 0.9,
-    ringSkimReach: 1.5,
-    ringSkimEnergy: 0.0005,
     gravityReach: 0,
     holeDepth: 0,
-    lineWidth: 3,
-    minLineWidth: 0.3,
     gravityStrength: 0,
-    orbitalStrength: 0,
-    swirlSpeed: 1,
     light: 0,
-    gravityFalloff: 2,
-    dragFalloff: 0,
     swirlX: 0,
     swirlY: 0,
     swirlZ: -1,
-    inertia: 0,
-    farClock: 0,
-    heat: 0,
     expansion: 0,
     holeLift: 0,
     holeTurn: 0,
@@ -1281,26 +1201,11 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     spinGrowth: 0,
     spinReach: 0,
     spinTop: 1,
-    farRedshift: 0,
     jet: createJetStep(),
     jetField: null,
-    jetLength: 200,
-    farZ: 1,
-    depthFade: 0,
-    pulseSpeedMultiplier: 0,
-    pulseIntensity: 0,
-    baseBrightness: 0,
-    minOpacity: 0,
-    maxOpacity: 0,
-    redshift: 0,
-    lightSpread: 0,
-    sizeSpread: 0,
-    sheetOrbit: 1,
-    sheetReach: 5,
     revealRadius: 0,
     revealX: 0,
     revealY: 0,
-    revealFeather: 80,
     blastPush: 0,
     blastSpeed: 0,
     blastFront: 0,
@@ -1327,34 +1232,23 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     cameraMoveRightFrom: 0,
     cameraMoveUpFrom: 0,
     cameraMoveInFrom: 0,
-    endFade: 0.12,
     frontAway: 0,
     frontDepth: 0,
     holeSeen: 0,
     companionSeen: 0,
     holeFront: 0,
     companionFront: 0,
-    frontReach: 1.5,
-    frontLetGo: 2,
-    frontPower: 1,
+    frontReach: 0,
+    frontLetGo: 0,
+    frontPower: 0,
     rayImage: 0,
     spinShape: 0,
     spinTurn: 0,
     ride: 0,
-    rideDepth: 1,
+    rideDepth: 0,
     sheet: createGridSettings(),
     shape: createShapeStep(),
-    relativity: 0,
-    orbitShare: 0,
-    orbitRadius: 3,
-    orbitSpread: 2,
-    orbitThick: 0,
-    orbitScatter: 0,
-    orbitSecond: 0,
     orbitSense: 1,
-    viscosity: 0,
-    gasCollisions: 0,
-    gasPressure: 0,
     gasMatter: 0,
     holeVelX: 0,
     holeVelY: 0,
@@ -1362,11 +1256,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     companionVelX: 0,
     companionVelY: 0,
     companionVelZ: 0,
-    doppler: 0,
-    beam: 4,
-    shiftTint: 0,
     cameraClimb: 0,
-    discKelvin: 20000,
     burst: 0,
     burstX: 0,
     burstY: 0,
@@ -1386,5 +1276,7 @@ export function createStepSettings (ringEnergy: RingEnergy | null = null): StepS
     burstSeed: 0,
     starTable: new Float32Array(STAR_TABLE),
     starTableMade: 0
-  }
+  } satisfies Omit<StepSettings, StepCopy> as StepSettings
+  copyStepSettings(settings, state)
+  return settings
 }

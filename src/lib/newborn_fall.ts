@@ -166,7 +166,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0)) return false
-  if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.inertia >= 0) || step.expansion !== 0) return false
+  if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.gravityInertia >= 0) || step.expansion !== 0) return false
   if (step.companionRadius > 0 || step.orbitalStrength !== 0) return false
   if (step.shape.held > 0) return false
   if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
@@ -193,12 +193,12 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   const k = edgePull(step) * unit / step.holeMass * Math.pow(heavy, n)
   const from = Math.min(nearest, reach)
   let shortest = CAPTURE_SHARE * fallShare(n) * Math.pow(from, (n + 1) / 2) / Math.sqrt(2 * k)
-  if (step.inertia < 1) {
+  if (step.gravityInertia < 1) {
     // Dragged, a body never outruns the pull's pace F / (1 - I), toward which it gains speed from below, and its
     // speed's square over two gains at most gamma / (1 - I) times what the pull gives it, gamma = -ln I: so
     // the fall takes no less than the fall at that pace, nor than sqrt((1 - I) / gamma) of the free fall
-    const share = step.inertia > 0 ? Math.sqrt((1 - step.inertia) / -Math.log(step.inertia)) : 0
-    const paced = (1 - step.inertia) * (Math.pow(from, n + 1) - Math.pow(capture, n + 1)) / ((n + 1) * k)
+    const share = step.gravityInertia > 0 ? Math.sqrt((1 - step.gravityInertia) / -Math.log(step.gravityInertia)) : 0
+    const paced = (1 - step.gravityInertia) * (Math.pow(from, n + 1) - Math.pow(capture, n + 1)) / ((n + 1) * k)
     shortest = Math.max(shortest * share, paced)
   }
   return 2 + steps * SETTLE_SCALE / shortest <= FALL_EVENTS_MOST
@@ -806,7 +806,7 @@ function chance () {
  */
 export function prepareFall (step: StepSettings, disc: number, variance: number, field: ParticleField, from: number, to: number, steps: number, work = Infinity) {
   laid++
-  fall[INERTIA] = Math.min(Math.max(step.inertia, 0), 1)
+  fall[INERTIA] = Math.min(Math.max(step.gravityInertia, 0), 1)
   fall[GAMMA] = fall[INERTIA] > 0 ? -Math.log(fall[INERTIA]) : Infinity
   const unit = step.holeDepth / step.focal
   const radius = step.holeRadius * unit
@@ -818,7 +818,7 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   fall[CAPTURE] = step.captureRadius * unit
   fall[REACH] = step.gravityReach * unit
   fall[LIGHT] = fieldLight(step) * unit
-  fall[CLOCK] = step.farClock
+  fall[CLOCK] = step.gravityFarClock
   fall[HOLE_X] = step.holeWorldX
   fall[HOLE_Y] = step.holeWorldY
   fall[HOLE_Z] = step.holeWorldZ

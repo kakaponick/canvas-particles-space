@@ -31,7 +31,7 @@ export default function stars ({ law }, m) {
   // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
   function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0], growth = 0 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
-    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, ...knobs }
+    const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity, ...knobs }
     const pair = { ...createStarSecond(), ...second }
     const star = {
       fly (seconds) {
@@ -307,7 +307,7 @@ export default function stars ({ law }, m) {
   // passes 4.1 r_s from a hole. Where both pull at nature's knobs a star moves on the pair's own metric (pairMotion);
   // at Relativity a millionth of a millionth under 1 it moves by the two pulls added, each hole's own term
   const CLOSE = { apart: 10, mass: 0.5 }
-  const SUMMED = { relativity: 1 - 1e-12 }
+  const SUMMED = { gravityRelativity: 1 - 1e-12 }
   const closeStar = (knobs = {}, farClock = 0) => {
     const star = createStar({ capture: LEAST, farClock, knobs, second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: LEAST } })
     const centre = CLOSE.apart * CLOSE.mass / (1 + CLOSE.mass)
@@ -580,13 +580,13 @@ export default function stars ({ law }, m) {
       return most / r0
     }
     t.below('the most its distance moved on the pair\'s metric, a share of it', drift({}), 1e-4)
-    t.below('the same by the hole\'s own law', drift({ drag: 1 + 1e-12 }), 1e-4)
+    t.below('the same by the hole\'s own law', drift({ frameDrag: 1 + 1e-12 }), 1e-4)
     const star = spunStar()
     const before = stateOf(star)
-    star.tuning.drag = 1 + 1e-12
+    star.tuning.frameDrag = 1 + 1e-12
     star.fly(0)
     const kerr = stateOf(star)
-    star.tuning.drag = 1
+    star.tuning.frameDrag = 1
     star.fly(0)
     const after = stateOf(star)
     t.above('how far its velocity moved carried to Kerr\'s w, a share of it', Math.hypot(kerr[3] - before[3], kerr[4] - before[4], kerr[5] - before[5]) / Math.hypot(before[3], before[4], before[5]), 1e-4)
@@ -634,14 +634,14 @@ export default function stars ({ law }, m) {
   law('The stars move by the field\'s knobs: at Relativity 0 an orbit of a = 500 r_s, e = 0.5 keeps its long axis, and at Gravity 4 (and Relativity 0, Kepler\'s) one of a = 200 r_s goes round in half the time', t => {
     const a = 500
     const e = 0.5
-    const kepler = createStar({ size: a / SHADOW_RADII, eccentricity: e, knobs: { relativity: 0 } })
+    const kepler = createStar({ size: a / SHADOW_RADII, eccentricity: e, knobs: { gravityRelativity: 0 } })
     const { angles } = pericentres(kepler, 0, 3, LONGEST_FRAME)
     t.is('pericentres found at Relativity 0', angles.length, 3)
     // A thousandth of what relativity turns it by
     t.below('radians a pass at Relativity 0', Math.abs(Math.abs(angles[2] - angles[0]) / 2 - 2 * Math.PI), 1e-3 * 6 * Math.PI * GM / (a * (1 - e * e)))
     const near = 200
     // Relativity's term, which does not grow with Gravity, would lengthen the period by some 2% here
-    const strong = createStar({ size: near / SHADOW_RADII, eccentricity: e, knobs: { gravity: 4, relativity: 0 } })
+    const strong = createStar({ size: near / SHADOW_RADII, eccentricity: e, knobs: { gravity: 4, gravityRelativity: 0 } })
     const { times, nearest, farthest } = pericentres(strong, 0, 3, LONGEST_FRAME)
     t.is('pericentres found at Gravity 4', times.length, 3)
     t.within('its period, in the period it has at Gravity 1', (times[2] - times[0]) / 2 / (2 * Math.PI * Math.sqrt(near * near * near / GM)), 0.5, 1e-3)
@@ -671,7 +671,7 @@ export default function stars ({ law }, m) {
       const torn = tornWhere({ frame, knobs: star })
       t.within(`torn at r_t, frames of ${frame} r_s / c, r_s`, Math.hypot(torn[0], torn[1], torn[2]), 5, 1e-9)
     }
-    t.within('at Tidal Radius 2, r_s', Math.hypot(...tornWhere({ knobs: { ...star, tidal: 2 } }).slice(0, 3)), 10, 1e-9)
+    t.within('at Tidal Radius 2, r_s', Math.hypot(...tornWhere({ knobs: { ...star, orbitTidal: 2 } }).slice(0, 3)), 10, 1e-9)
     t.within('round a planet of a quarter of the hole\'s mass, 0.5 (250)^(1/3) r_s', Math.hypot(...tornWhere({ mass: 0.25, knobs: star }).slice(0, 3)), 0.5 * Math.cbrt(250), 1e-9)
     // The second hole, a quarter of the main one's mass, 300 r_s out: its r_t is 0.5 (250)^(1/3) r_s
     const second = { mass: 0.25, x: 300, radius: 0.25 }
@@ -679,7 +679,7 @@ export default function stars ({ law }, m) {
     t.within('round a second hole of a quarter of the mass, 0.5 (250)^(1/3) of the main hole\'s r_s', Math.hypot(bySecond[0] - 300, bySecond[1], bySecond[2]), 0.5 * Math.cbrt(250), 1e-9)
     // R 0.05: r_t 0.5 r_s, inside the surface 1.05 r_s out that takes it, round either hole
     t.is('torn where r_t lies inside the horizon', tornWhere({ capture: 1.05, knobs: { starRadius: 0.05, starMass: 1e-3 } }), null)
-    t.is('torn at Tidal Radius 0', tornWhere({ knobs: { ...star, tidal: 0 } }), null)
+    t.is('torn at Tidal Radius 0', tornWhere({ knobs: { ...star, orbitTidal: 0 } }), null)
   })
 
   const { STAR_TABLE, debrisOffset, debrisSpeed, massLost, massReach, remnantStar, starTable } = m.tidal_debris
@@ -761,9 +761,9 @@ export default function stars ({ law }, m) {
       t.within(`index ${index}: the deviation of its energy, in G M R / r_t^2 (<r^2> / 3 R^2)^(1/2)`, gathered.debris.deviation / (spread * Math.sqrt(moment / 3)), 1, 0.1)
       t.near(`index ${index}: its share bound`, gathered.debris.bound, 0.5, 0.025)
     }
-    const doubled = debrisFrom({ knobs: { ...sun, debrisSpread: 2 }, pericentre: 50 })
+    const doubled = debrisFrom({ knobs: { ...sun, orbitTidalSpread: 2 }, pericentre: 50 })
     t.within('at Debris Spread 2: half its width, in G M R / r_t^2', doubled.debris.halfWidth / spread, 2, 0.1)
-    const none = debrisFrom({ knobs: { ...sun, debrisSpread: 0 }, pericentre: 50 })
+    const none = debrisFrom({ knobs: { ...sun, orbitTidalSpread: 0 }, pericentre: 50 })
     t.below('at Debris Spread 0: half its width, in G M R / r_t^2', none.debris.halfWidth / spread, 0.05)
   })
 
@@ -783,7 +783,7 @@ export default function stars ({ law }, m) {
   function passOf ({ index, pericentre, knobs = {}, spin, from = 400, frame = 1 }) {
     const table = new Float64Array(STAR_TABLE)
     starTable(index, table)
-    const star = createStar({ spin, knobs: { starRadius: 1, starMass: 1e-6, starIndex: index, starTable: table, ...knobs } })
+    const star = createStar({ spin, knobs: { starRadius: 1, starMass: 1e-6, orbitStarIndex: index, starTable: table, ...knobs } })
     const r = from
     // E 1 (the energy 0): L^2 = 2 GM r_p / (1 - 2 GM / r_p) turns it at r_p exactly
     const momentumSq = 2 * GM * pericentre / (1 - 2 * GM / pericentre)
@@ -1013,7 +1013,7 @@ export default function stars ({ law }, m) {
   function passesOf ({ index, pericentre, apocentre }) {
     const table = new Float64Array(STAR_TABLE)
     starTable(index, table)
-    const star = createStar({ knobs: { starRadius: 1, starMass: 1e-6, starIndex: index, starTable: table } })
+    const star = createStar({ knobs: { starRadius: 1, starMass: 1e-6, orbitStarIndex: index, starTable: table } })
     // u_r = 0 at both: L^2 (1 / 2 r^2 - GM / r^3) - GM / r the same at each
     const turn = r => 1 / (2 * r * r) - GM / (r * r * r)
     const momentumSq = (GM / pericentre - GM / apocentre) / (turn(pericentre) - turn(apocentre))
@@ -1066,7 +1066,7 @@ export default function stars ({ law }, m) {
   law('A star whose orbit reaches past where the hole\'s tides begin to take any of it, 2 r_t, is born outside it, so its pass is decided coming in', t => {
     // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s, and a star of r_t 20 r_s
     const orbiters = createOrbiters(createRandom(3))
-    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, closest: 1.3, escape: Infinity, starRadius: 0.2, starMass: 1e-6 }
+    const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitClosest: 1.3, orbitEscape: Infinity, starRadius: 0.2, starMass: 1e-6 }
     stepOrbiters(
       orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, 0, 1, 0, 0, 0, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0, createStarSecond()
     )

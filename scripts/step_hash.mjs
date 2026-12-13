@@ -16,7 +16,7 @@
 // and again as the step of the newborn's past (`steps`, the same text round a loop). It hashes the checkout
 // it stands in: a comparison with another runs it there too.
 // The last two lines are what else the module exports (the names, and the values of what is no function)
-// and the numbers fillStepNumbers writes for the settings createStepSettings makes.
+// and the numbers fillStepNumbers writes for the settings createStepSettings makes of the store's defaults.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -37,6 +37,7 @@ const ENTRY = `
 export * as step from './src/lib/field_step'
 export { RIDE_GLSL, BEHIND_GLSL } from './src/lib/webgl_shaders'
 export { createStepSettings } from './src/lib/particle_simulation'
+export { useParticleStore } from './src/store/particle_store'
 `
 
 async function load () {
@@ -55,7 +56,7 @@ async function load () {
 }
 
 const sha = text => crypto.createHash('sha256').update(text).digest('hex')
-const { step, RIDE_GLSL, BEHIND_GLSL, createStepSettings } = await load()
+const { step, RIDE_GLSL, BEHIND_GLSL, createStepSettings, useParticleStore } = await load()
 const sources = []
 for (const name of Object.keys(step).sort()) {
   if (!name.endsWith('ShaderSource')) continue
@@ -82,7 +83,7 @@ const rest = Object.keys(step).sort().filter(name => !name.endsWith('ShaderSourc
 console.log(`${sha(JSON.stringify(rest))}  what else it exports: ${rest.map(([name]) => name).join(' ')}`)
 
 // The step's numbers as they go up, each setting its own number so that a slot that moved shows
-const settings = createStepSettings()
+const settings = createStepSettings(useParticleStore.getState())
 let mark = 1
 for (const key of Object.keys(settings).sort()) if (typeof settings[key] === 'number') settings[key] = mark++
 const numbers = new Float32Array(step.STEP_VECTOR_COUNT * 4)

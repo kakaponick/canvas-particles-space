@@ -438,9 +438,9 @@ export default function flight ({ law }, m) {
       for (const redshift of [1, 2]) {
         const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion, expansionRedshift: redshift })
         t.within(`Expansion ${expansion}: the step's growth a 60 Hz frame, a sixtieth of it`, step.expansion, expansion / 60, FLOAT)
-        t.within(`Far Redshift ${redshift}: the step's multiple`, step.farRedshift, redshift, FLOAT)
+        t.within(`Far Redshift ${redshift}: the step's multiple`, step.expansionRedshift, redshift, FLOAT)
         const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-        for (const key of ['expansion', 'farRedshift', 'beam']) numbers[STEP_SLOTS[key]] = step[key]
+        for (const key of ['expansion', 'expansionRedshift', 'particleBeam']) numbers[STEP_SLOTS[key]] = step[key]
         const H = step.expansion
         const shifted = time => stretchRun({ time }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
         // Hubble's law, H d / c in light's d / c
@@ -454,7 +454,7 @@ export default function flight ({ law }, m) {
           const [shift, kept] = shifted(Math.log(1 + z) / H)
           const law = -redshift * Math.log2(1 + z)
           t.within(`Expansion ${expansion}, Far Redshift ${redshift}: a place now at H d / c = ${z} in de Sitter's space, doublings`, shift, law, 1e-5)
-          t.within('and its light, 2^(Beaming shift)', kept, 2 ** (step.beam * law), 1e-4)
+          t.within('and its light, 2^(Beaming shift)', kept, 2 ** (step.particleBeam * law), 1e-4)
         }
       }
     }
@@ -470,7 +470,7 @@ export default function flight ({ law }, m) {
   law('Growing space reddens matter in orbit, the stars, the flows and the traced disc by the flight\'s law: the step\'s stretch takes matter in orbit, grownPerPixel times a way d CSS pixels long is stretched\'s shift for light d / c on the way within 1e-5 at Expansion 0.15, 1.2 and -1 and Far Redshift 1 and 2, nothing at Expansion 0, and the traced disc\'s growth a Schwarzschild radius is it times the camera\'s distance from the hole over that distance in the lens\'s radii', t => {
     const { grownPerPixel } = m.shift_light
     const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
-    const call = /if \(s_expansion != 0\.0 && s_farRedshift > 0\.0([^)]*)\) \{\s*float came/.exec(stepText)
+    const call = /if \(s_expansion != 0\.0 && s_expansionRedshift > 0\.0([^)]*)\) \{\s*float came/.exec(stepText)
     t.is('the step\'s stretch is called', call !== null, true)
     t.is('and asks nothing of whether the matter is in orbit', call !== null && !call[1].includes('orbiting'), true)
     const stretchText = cutFunction(stepText, 'stretched').text
@@ -479,8 +479,8 @@ export default function flight ({ law }, m) {
       for (const redshift of [1, 2]) {
         const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion, expansionRedshift: redshift })
         const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-        for (const key of ['expansion', 'farRedshift', 'beam']) numbers[STEP_SLOTS[key]] = step[key]
-        const perPixel = grownPerPixel(step.expansion, step.farRedshift, step.light)
+        for (const key of ['expansion', 'expansionRedshift', 'particleBeam']) numbers[STEP_SLOTS[key]] = step[key]
+        const perPixel = grownPerPixel(step.expansion, step.expansionRedshift, step.light)
         for (const frames of [1, 30, 300]) {
           const way = frames * step.light
           const [shift] = stretchRun({ time: frames }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
@@ -489,7 +489,7 @@ export default function flight ({ law }, m) {
       }
     }
     const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion: 0 })
-    t.is('Expansion 0: no doublings a pixel', grownPerPixel(step.expansion, step.farRedshift, step.light), 0)
+    t.is('Expansion 0: no doublings a pixel', grownPerPixel(step.expansion, step.expansionRedshift, step.light), 0)
     // The traced disc: a flow in the equator seen through the lens, in a growing space and in a shrinking one
     for (const expansion of [0.15, -1]) {
       const frame = frameOf(m, { expansion, flowA: 1, flowTrace: 1, lensingEnabled: true })
@@ -500,7 +500,7 @@ export default function flight ({ law }, m) {
       const away = frame.orbitDepth * Math.sqrt(1 + slantX * slantX + slantY * slantY)
       const rs = away * composite.traceU
       t.within(`Expansion ${expansion}: the disc's doublings a Schwarzschild radius of the lens's hole, against grownPerPixel's times its ${rs.toPrecision(3)} CSS pixels`,
-        composite.discGrowth, grownPerPixel(own.expansion, own.farRedshift, own.light) * rs, 1e-9)
+        composite.discGrowth, grownPerPixel(own.expansion, own.expansionRedshift, own.light) * rs, 1e-9)
     }
   })
 
@@ -522,7 +522,7 @@ export default function flight ({ law }, m) {
       const away = frame.orbitDepth * Math.sqrt(1 + slantX * slantX + slantY * slantY)
       t.above(`Expansion ${expansion}: the hole drawn, its distance in CSS pixels`, away, 0)
       t.within(`Expansion ${expansion}: the main hole's doublings against grownPerPixel's times its ${away.toPrecision(4)} CSS pixels`,
-        composite.stretchMain, grownPerPixel(own.expansion, own.farRedshift, own.light) * away, 1e-9)
+        composite.stretchMain, grownPerPixel(own.expansion, own.expansionRedshift, own.light) * away, 1e-9)
       // The camera the star's face is drawn from: the rim's impact parameter over its distance, over that parameter
       const rim = starRim(BODIES.neutronSurface, BODIES.neutronStar)
       const cameraU = composite.neutronReach / (rim * CRITICAL_IMPACT)

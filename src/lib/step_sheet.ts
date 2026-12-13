@@ -198,7 +198,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         vec3 axis = vec3(0.0, 0.0, sign(spun));
         vec3 from = vec3(at - centre, 0.0);
         vec2 turn = kerrTurn(from / schwarzschild, axis, abs(spun), k == 0 ? heldMain : heldSecond);
-        float angle = (k == 0 ? turningMain : turningSecond) + (dragAt(length(from), mass) * turn.x + s_relativity * turn.y) * (light / schwarzschild) * 0.5 * span;
+        float angle = (k == 0 ? turningMain : turningSecond) + (dragAt(length(from), mass) * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild) * 0.5 * span;
         vec3 swept = turnAbout(from, axis, angle);
         at = centre + swept.xy;
         speed = turnAbout(vec3(speed, 0.0), axis, angle).xy;
@@ -222,7 +222,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
           force += holePull(from, speed, mass, light) + (s_holeLift > 0.0 ? s_expansion * s_expansion : 0.0) * from;
         } else if (opened) {
           float away = max(length(from), 0.000001);
-          closeForce += spunPull(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass / SHADOW_RADII, dragAt(away, mass) * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
+          closeForce += spunPull(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass / SHADOW_RADII, dragAt(away, mass) * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
         }
       }
       speed += (force + closeForce) * closing;
@@ -247,9 +247,9 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         if (k == 0) heldMain = held;
         else heldSecond = held;
         float drag = dragAt(away, mass);
-        openForce += spunPull(vec3(from, 0.0), away, axis, abs(spun), held, schwarzschild, drag * (1.0 + s_dragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
+        openForce += spunPull(vec3(from, 0.0), away, axis, abs(spun), held, schwarzschild, drag * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
         vec2 turn = kerrTurn(there, axis, abs(spun), held);
-        float rate = (drag * turn.x + s_relativity * turn.y) * (light / schwarzschild);
+        float rate = (drag * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild);
         if (k == 0) rateMain = rate;
         else rateSecond = rate;
         turnSpeed += abs(rate) * away;
@@ -259,12 +259,12 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       // whose pace bounds it, then twice at its middle, no nearer a hole that does not spin than what takes there
       float piece = left;
       span = 0.0;
-      int rounds = s_farClock > 0.0 ? 2 : 0;
+      int rounds = s_gravityFarClock > 0.0 ? 2 : 0;
       for (int j = 0; j <= rounds; j++) {
         vec2 moving = speed + (force + openForce) * (0.5 * span);
         vec2 there = at + moving * (0.5 * span);
         float clocks = 1.0;
-        if (s_farClock > 0.0) {
+        if (s_gravityFarClock > 0.0) {
           for (int k = 0; k < holes; k++) {
             float spun = k == 0 ? spin : secondSpin;
             float mass = k == 0 ? s_holeMass : secondRadius;
@@ -273,7 +273,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
             else clocks *= kerrClock(vec3(from, 0.0) / (mass / SHADOW_RADII), vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond).x;
           }
         }
-        float pace = s_farClock > 0.0 ? mix(1.0, clocks, s_farClock) : 1.0;
+        float pace = s_gravityFarClock > 0.0 ? mix(1.0, clocks, s_gravityFarClock) : 1.0;
         // The room over the faster of its own speed and the turn's: the operator's word of 11.12.2026 (E33, under the
         // standing word of 09.12.2026), a trade of pieces for what the laws read (docs/scene/sheet_matter.md says it)
         if (j == 0) {
@@ -323,18 +323,18 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       if (s_ringFed > 0.5) {
         vec2 seen = u_sheetU_to.xy * at.x + u_sheetV_to.xy * at.y;
         bool byMain = taken == 1;
-        deposit = vec3(seen, byMain ? s_ringCaptureEnergy : -s_ringCaptureEnergy);
+        deposit = vec3(seen, byMain ? s_ringFeedCapture : -s_ringFeedCapture);
         if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
       }
       did.reborn = 2;
       return;
     }
-    if (r > SHEET_ESCAPE * max(s_sheetReach, 3.0)) {
+    if (r > SHEET_ESCAPE * max(s_gridRideReach, 3.0)) {
       did.reborn = 1;
       return;
     }
     // Orbit Drag round the nearer hole, as matter in orbit loses it in the other two loops
-    if (s_viscosity > 0.0 && r > 0.000001) {
+    if (s_fieldViscosity > 0.0 && r > 0.000001) {
       vec2 centre = secondRadius > 0.0 && length(at - second) < r ? second : vec2(0.0);
       vec2 outward = at - centre;
       float away = length(outward);
@@ -343,7 +343,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         float radial = dot(speed, outward);
         vec2 around = speed - outward * radial;
         float turned = length(around) / away * s_frameScale;
-        speed = outward * radial + around * max(1.0 - s_viscosity * turned, 0.5);
+        speed = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
       }
     }
     place.xy = at;
@@ -362,7 +362,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // Light from near the hole climbs out of its well, by the particle's own distance: round a hole that spins as a clock
     // that does not turn against space keeps time in its equator (kerrLapse); round two out of the pair's metric (pairLapse)
     float light = 1.0;
-    if (hasHole && s_redshift > 0.0) {
+    if (hasHole && s_gravityRedshift > 0.0) {
       float climb = spin != 0.0 ? kerrLapse(r * SHADOW_RADII / s_holeMass, 0.0, abs(spin)) : wellOf(r, s_holeMass, s_holeLift);
       float apart = length(at - second);
       if (secondRadius > 0.0) climb = pairLapse(climb * (secondSpin != 0.0 ? kerrLapse(apart * SHADOW_RADII / secondRadius, 0.0, abs(secondSpin)) : wellOf(apart, secondRadius, 0.0)), 0.0,
@@ -371,7 +371,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     }
     // What lives on the sheet is a disc's gas, as hot as a disc is at its distance from the nearer hole, whose
     // inner edge is its last stable orbit there
-    if (hasHole && s_heat > 0.0) {
+    if (hasHole && s_fieldOrbitHeat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
       light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit, bySecond ? s_companionSheetHeatPeak : s_sheetHeatPeak), did.heat);
       did.hot = true;
@@ -381,7 +381,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // rest beside it counts it by each hole that does not spin (heldStill) and the one who turns with space by
     // each that does (kerrSeen), whose own turn shifts the light by the way it leaves (framed): the turn of
     // space that carried it is that observer's, and no motion of its own (F28)
-    if (s_doppler > 0.0 && hasHole) {
+    if (s_particleDoppler > 0.0 && hasHole) {
       vec3 motion = vec3(speed / lightIn(toRadii), 0.0);
       vec3 frame = vec3(0.0);
       if (spin == 0.0) motion = heldStill(motion, vec3(at, 0.0), wellOf(r, s_holeMass, s_holeLift), vec3(0.0));
@@ -389,8 +389,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       if (secondRadius > 0.0 && secondSpin == 0.0) motion = heldStill(motion, vec3(at - second, 0.0), wellOf(length(at - second), secondRadius, 0.0), vec3(0.0));
       else if (secondRadius > 0.0) motion = kerrSeen(motion, vec3(at - second, 0.0), secondRadius / SHADOW_RADII, vec3(0.0, 0.0, sign(secondSpin)), abs(secondSpin), vec3(0.0), frame);
       vec3 toEye = -normalize(u_sheetU_to * to.x + u_sheetV_to * to.y + u_sheetO_at);
-      float shift = s_doppler * (motionShift(u_sheetU_to * motion.x + u_sheetV_to * motion.y, toEye) + framed(u_sheetU_to * frame.x + u_sheetV_to * frame.y, toEye));
-      light *= shiftLight(shift, s_beam);
+      float shift = s_particleDoppler * (motionShift(u_sheetU_to * motion.x + u_sheetV_to * motion.y, toEye) + framed(u_sheetU_to * frame.x + u_sheetV_to * frame.y, toEye));
+      light *= shiftLight(shift, s_particleBeam);
       did.shift += shift;
     }
     did.shown = light;

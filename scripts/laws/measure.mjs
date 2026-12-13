@@ -35,7 +35,7 @@ export default function measure ({ law }, m) {
   // The step's numbers a measure reads: the hole in space at `at`, moving by `moving` scene units a frame,
   // the swirl about `swirl`
   function stepOf ({ at = [100, -50, DEPTH], moving = [0, 0, 0], swirl = [0, 0, -1], shadow = SHADOW } = {}) {
-    const step = createStepSettings()
+    const step = createStepSettings(m.particle_store.useParticleStore.getState())
     step.holeRadius = shadow
     step.holeDepth = DEPTH
     step.focal = FOCAL

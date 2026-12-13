@@ -57,7 +57,7 @@ export const STREAM_GLSL = `
   // ("aim"), and the pull kept for the piece's turn ("held")
   void streamOf (vec3 from, float circling, float scale, vec3 swirl, inout float rate, inout vec3 aim, out float held) {
     rate += abs(scale) * sqrt(circling);
-    aim += cross(swirl, from) * (scale * s_swirlSpeed * circling);
+    aim += cross(swirl, from) * (scale * s_orbitalSwirlSpeed * circling);
     held = circling;
   }
 
@@ -69,7 +69,7 @@ export const STREAM_GLSL = `
     for (int k = 0; k < holes; k++) {
       if (circlings[k] <= 0.0) continue;
       vec3 from = at - centres[k];
-      spin += scale * s_swirlSpeed * circlings[k] * streamShare(from, dot(from, from), kept, swirl, sign(scale) * s_swirlSpeed * sqrt(circlings[k]));
+      spin += scale * s_orbitalSwirlSpeed * circlings[k] * streamShare(from, dot(from, from), kept, swirl, sign(scale) * s_orbitalSwirlSpeed * sqrt(circlings[k]));
     }
     return swirl * (spin / rate);
   }
@@ -95,8 +95,8 @@ export const STREAM_GLSL = `
     vec3 shares = kickOver(span, whole, rate);
     float size = length(turn);
     if (size <= 0.0) return kept * shares.x + flow * shares.y + push * shares.z;
-    float a = whole || s_inertia >= 1.0 ? 0.0 : -log(s_inertia);
-    float b = a > 0.0 ? a / (1.0 - s_inertia) : 1.0;
+    float a = whole || s_gravityInertia >= 1.0 ? 0.0 : -log(s_gravityInertia);
+    float b = a > 0.0 ? a / (1.0 - s_gravityInertia) : 1.0;
     vec3 axis = turn / size;
     vec3 d = kept - flow;
     vec3 q = b * push - cross(turn, flow);

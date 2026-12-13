@@ -117,8 +117,10 @@ texture, program or per-particle value joins it.
     vertex array too (`a_lightLeft`, F43), whose location is one no program that reads the same array takes (all
     16 locations a context is sure of hold one since F43, so it shares the ring deposit's), and `lab/step.js`
     binds it as the page does;
-  - a numeric step setting: a name in `STEP_KEYS` (`step_numbers.ts`), read as `s_<name>`, its resting value
-    in `createStepSettings`;
+  - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
+    `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
+    worked out from several: a name in `STEP_WORKED`, its field in `StepSettings`, its resting value in
+    `createStepSettings` and its line in `advance`;
   - an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
     numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
     (`fillShape`, `fillGas`), which `field_feedback.ts` sends; one another program reads too is a row instead

@@ -12,28 +12,28 @@ export const SPACE_RING_GLSL = `    // What a horizon took leaves light in its r
       vec3 toHole = hole - at;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 1) {
-        if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringCaptureEnergy);
+        if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringFeedCapture);
         did.reborn = 2;
         did.horizonAt = hole;
         did.horizonRadius = capture;
         return;
       }
-      float skim = radius * s_ringSkimReach;
-      if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, s_ringSkimEnergy * s_frameScale);
+      float skim = radius * s_ringFeedReach;
+      if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, s_ringFeedSkim * s_frameScale);
     }
     if (nearSecond || taken == 2) {
       vec3 toHole = second - at;
       bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 2) {
-        if (companionFed) deposit = vec3(ringAt.xy, -s_ringCaptureEnergy);
+        if (companionFed) deposit = vec3(ringAt.xy, -s_ringFeedCapture);
         did.reborn = 2;
         did.horizonAt = second;
         did.horizonRadius = secondCapture;
         return;
       }
-      float skim = secondRadius * s_ringSkimReach;
-      if (companionFed && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, -s_ringSkimEnergy * s_frameScale);
+      float skim = secondRadius * s_ringFeedReach;
+      if (companionFed && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, -s_ringFeedSkim * s_frameScale);
     }`
 
 // The light of its stroke: the column's ends fading as the camera turns from them, the climb out of each
@@ -42,8 +42,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // away from that, the more they fade, over a share of Field Depth
     float shown = 1.0;
     float endWeight = min(1.0 - u_pose[2].z, 1.0);
-    if (endWeight > 0.000001 && s_endFade > 0.0) {
-      float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_endFade);
+    if (endWeight > 0.000001 && s_threeDEndFade > 0.0) {
+      float toEnd = min(s_farZ - at.z, at.z) / (s_farZ * s_threeDEndFade);
       if (toEnd < 1.0) shown = 1.0 - endWeight * (1.0 - max(toEnd, 0.0));
     }
     // A body of a pair that moves or spins read in the holes' own frames (lit: SPACE_OWN_END_GLSL of
@@ -56,7 +56,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // moves or spins its distance in that hole's own frame: E67, E66, F47), and round a spinning hole by its angle
     // from the axis too, as a clock that does not turn against space keeps time there; round a pair out of the pair's
     // metric, the wells' product with the terms the two share (pairLapse, F34)
-    if (hasHole && s_redshift > 0.0) {
+    if (hasHole && s_gravityRedshift > 0.0) {
       float climb = 1.0;
       for (int k = 0; k < holes; k++) {
         vec3 from = at - centres[k];
@@ -98,7 +98,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
     // distance from that hole; what the jets' field holds, and what flies off for good (a jet's matter the
     // field let go, a torn star's that escapes), shines by its own motion alone
-    if (orbiting && !tied && hasHole && s_heat > 0.0) {
+    if (orbiting && !tied && hasHole && s_fieldOrbitHeat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       vec3 off = at - (cooler ? second : hole);
       vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
@@ -140,7 +140,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // What nature's law would cost: the primary image's solve for every particle a frame at Ray Image 0, one
     // of the four Ray Image takes (imageShift), where a frame with Ray Image off is to take no more time
     // than before
-    if (s_doppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
+    if (s_particleDoppler > 0.0 && hasHole && light > 0.0 && lived > 0.0 && (lit || kept != vec3(0.0) || spins[0] + spins[1] > 0.0)) {
       vec3 motion = kept / light;
       vec3 frame = vec3(0.0);
       // Round a pair that moves or spins, its 4-velocity in the holes' own frames, as the observers beside them count
@@ -159,8 +159,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));
       vec3 toEye = -normalize(seenTo);
-      did.doppler = s_doppler * (motionShift(did.motion, toEye) + framed(did.frame, toEye));
-      shown *= shiftLight(did.doppler, s_beam);
+      did.doppler = s_particleDoppler * (motionShift(did.motion, toEye) + framed(did.frame, toEye));
+      shown *= shiftLight(did.doppler, s_particleBeam);
       did.shift += did.doppler;
     }
     // and stretched by the growth over the time its light took to come (stretched, E9), the flight's matter and matter
@@ -176,7 +176,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // Expansion 1.35 there, no static camera stands at all. What nature's law would cost: a dot product a particle, but the
     // static camera's own motion first, which the composite's lens, the lines and the scene's drawn motion do not take
     // either (F41's remainder for a shrinking space, E38 for a spin and a pair)
-    if (s_expansion != 0.0 && s_farRedshift > 0.0) {
+    if (s_expansion != 0.0 && s_expansionRedshift > 0.0) {
       float came = length(seenTo) / light;
       if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);
       shown *= stretched(came, did.shift);

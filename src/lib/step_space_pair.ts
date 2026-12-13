@@ -55,8 +55,8 @@ export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPi
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
     // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
     // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and inside a floor the hole's own law moves it
-    bool exactPair = hasSecond && s_relativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
-      (spins[0] + spins[1] == 0.0 || (s_frameDrag == 1.0 && s_dragFalloff == 0.0));
+    bool exactPair = hasSecond && s_gravityRelativity == 1.0 && s_gravityFalloff == 2.0 && s_gravityStrength == 1.0 && light > 0.0 &&
+      (spins[0] + spins[1] == 0.0 || (s_frameDrag == 1.0 && s_frameDragFalloff == 0.0));
     vec2 pairRs = vec2(2.0 * pullAt(1.0, heavy, worldPerPixel), 2.0 * pullAt(1.0, secondRadius, worldPerPixel)) / max(light * light, 0.000001);
     vec4 pairSizes = vec4(pairRs, max(vec2(capture, secondCapture), PAIR_FLOOR * pairRs * vec2(kerrHorizon(spins[0]), kerrHorizon(spins[1]))));
     float captures[2] = float[2](capture, secondCapture);
@@ -196,7 +196,7 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           if (distSq >= reaches[k] * reaches[k]) continue;
           float away = sqrt(max(distSq, 1.0));
           by[k] = true;
-          float space = fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k], s_farClock);
+          float space = fieldRoom(away, captures[k], shadows[k] / SHADOW_RADII, spins[k], s_gravityFarClock);
           wide = min(wide, sqrt(space * away)); if (spins[k] <= 0.0) space = away;
           nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
           if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
@@ -213,9 +213,9 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           float away = max(length(at), 1.0);
           if (spunOwn) {
             float lean = 0.5 * spins[ownHole] * schwarzschild * dot(at, axis) / (away * away);
-            sPace = 1.0 + s_relativity * lean * lean;
+            sPace = 1.0 + s_gravityRelativity * lean * lean;
             if (ownOpened) closeForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, dragAt(away, shadows[ownHole]) *
-              (1.0 + s_dragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
+              (1.0 + s_frameDragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
           } else {
             vec3 momentum = cross(at, kept);
             force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away);
@@ -245,9 +245,9 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           float drag = dragAt(away, shadows[ownHole]);
           vec3 there = at / schwarzschild;
           ownHeld = kerrHeld(there, kept / light, axis, spins[ownHole]);
-          openForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, drag * (1.0 + s_dragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
+          openForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, drag * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
           vec2 spinTurn = kerrTurn(there, axis, spins[ownHole], ownHeld);
-          turnSpeed = abs(drag * spinTurn.x + s_relativity * spinTurn.y) * (light / schwarzschild) * length(cross(axis, at));
+          turnSpeed = abs(drag * spinTurn.x + s_gravityRelativity * spinTurn.y) * (light / schwarzschild) * length(cross(axis, at));
         }
 ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
         moveFrom = at;

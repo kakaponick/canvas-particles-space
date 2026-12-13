@@ -249,7 +249,7 @@ export const PLACE_WORK = 100_000
 // Whether matter in orbit is a gas the step maps from the records before each step (takeGas): Collisions or
 // Pressure above 0, a hole that pulls, and matter in orbit since the field was last emptied
 function gasMapped (settings: StepSettings) {
-  return (settings.gasCollisions > 0 || settings.gasPressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
+  return (settings.fieldCollisions > 0 || settings.fieldPressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
 }
 
 // One triangle over the whole target, for the pass that fades the ring's light
@@ -733,7 +733,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       stagingBits = new Uint32Array(staging.buffer)
     }
     // The numbers placeOrbit reads, laid again where another scene's laid others since (orbitKind keeps them)
-    const orbits = input.fieldOrbitPlaced && orbitKind(step) === ORBIT_PLACED ? step.orbitShare : 0
+    const orbits = input.fieldOrbitPlaced && orbitKind(step) === ORBIT_PLACED ? step.fieldOrbit : 0
     // A slot of the sheet is the sheet's before it is in orbit, as the step has it
     const sheets = input.fieldSheetPlaced && sheetKind(step) === ORBIT_PLACED ? step.ride : 0
     const spentBefore = orbitSpent()
@@ -743,7 +743,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       else if (orbits > 0 && !(step.ride > 0 && ownSheet(i, step.ride)) && ownOrbit(i, orbits)) placeOrbit(field, i, input.fieldSeed, staging, stagingBits, o)
       else if (swirled) placeSwirl(step, field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
       else if (placed) placeNewborn(field, i, input.palette, input.fieldSeed, staging, stagingBits, o)
-      else if (ringed && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.orbitShare > 0 && ownOrbit(i, step.orbitShare))) {
+      else if (ringed && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.fieldOrbit > 0 && ownOrbit(i, step.fieldOrbit))) {
         placeStream(i, input.palette, input.fieldSeed, staging, stagingBits, o)
       } else {
         staging[o] = field.x[i]
@@ -751,7 +751,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         staging[o + 2] = field.z[i]
         staging[o + 3] = field.speedMultiplier[i]
         // (a slot of the sheet or of orbit is born there at its own step, orbitWaits)
-        if (placeMarked && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.orbitShare > 0 && ownOrbit(i, step.orbitShare))) staging[o + 3] *= STREAM_WAITS
+        if (placeMarked && !(step.ride > 0 && ownSheet(i, step.ride)) && !(step.fieldOrbit > 0 && ownOrbit(i, step.fieldOrbit))) staging[o + 3] *= STREAM_WAITS
         bornSpeed(step, field, i, staging, o + 4)
         staging[o + 7] = field.alpha[i]
         staging[o + 8] = field.pulsePhase[i]
@@ -946,8 +946,8 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
     // matter in orbit: its map is made from the records as they stand, and the step told its two numbers;
     // otherwise the step is told once that there is none, and no record is read for a map nothing would read
-    const collisions = settings.gasCollisions
-    const pressure = settings.gasPressure
+    const collisions = settings.fieldCollisions
+    const pressure = settings.fieldPressure
     if (gasMapped(settings)) {
       takeGas(count, collisions, pressure)
       taken = 1

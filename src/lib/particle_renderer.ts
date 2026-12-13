@@ -2221,7 +2221,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put2(gl, u.sideLens, 'mass', step.lensMass, 'growth', step.lensGrowth)
     // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in
     // the screen's numbers: shiftLight at Beaming / SCREEN_GAMMA, the light the composite makes of them g^Beaming
-    setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.beam / SCREEN_GAMMA))
+    setUniform1f(gl, u.seen, shiftLight(step.cameraClimb, step.particleBeam / SCREEN_GAMMA))
     if (step.holeSeen > 0) {
       put4(gl, u.sideMain,
         'centre.x', x + (step.holeX * ratio - x) * own.layerZoom,
@@ -2317,10 +2317,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
     // Redshift, the growth's stretch at Far Redshift (E9), its colour turned toward the ring's two by Doppler Tint
     // (docs/scene/light.md)
-    put4(gl, orbitUniforms.light, 'doppler', step.doppler, 'redshift', step.redshift, 'beam', step.beam, 'climb', step.cameraClimb)
-    put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.shiftTint)
+    put4(gl, orbitUniforms.light, 'doppler', step.particleDoppler, 'redshift', step.gravityRedshift, 'beam', step.particleBeam, 'climb', step.cameraClimb)
+    put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.particleDopplerTint)
     put4(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
-      'growth', grownPerPixel(step.expansion, step.farRedshift, step.light) / ratio)
+      'growth', grownPerPixel(step.expansion, step.expansionRedshift, step.light) / ratio)
     setUniform1f(gl, orbitUniforms.cuts, cut ? 1 : 0)
     if (cut) {
       setUniform1f(gl, orbitUniforms.particles, trails)
@@ -2607,7 +2607,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b)
     }
     put4(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
-      'growth', onMap ? 0 : grownPerPixel(step.expansion, step.farRedshift, step.light) / ratio)
+      'growth', onMap ? 0 : grownPerPixel(step.expansion, step.expansionRedshift, step.light) / ratio)
     setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {

@@ -5,7 +5,7 @@
 // in SceneInput, so the scene reads no store and no window, and with the same seed and the same inputs it
 // draws the same frames.
 import {
-  createParticleField, createPaletteSampler, createStepSettings, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
+  createParticleField, copyStepSettings, createPaletteSampler, createStepSettings, setParticleCount, settleFalls, settleSteps, SETTLE_SCALE, type SpawnSettings
 } from './particle_simulation'
 import { fallCarries } from './newborn_fall'
 import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newborn_swirl'
@@ -45,7 +45,7 @@ import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './f
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, layPath, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
-import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
+import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
 import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
@@ -517,7 +517,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The particles as they are born; once sent to the graphics card they are stepped there
   const field = createParticleField()
   const orbiters = createOrbiters(random)
-  const orbitTuning = createOrbitTuning()
+  const orbitTuning = createOrbitTuning(input.settings)
   // Star Index's table of mass, a star's before any pass has taken part of it (starTable in tidal_debris.ts)
   const starIndexTable = new Float64Array(STAR_TABLE)
   const starSecond = createStarSecond()
@@ -569,7 +569,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     speed: 0
   }
 
-  const settings = createStepSettings(ringEnergy)
+  const settings = createStepSettings(input.settings, ringEnergy)
   // The world a frame stands in (units.ts): the main hole's measures in CSS pixels and the one speed of light,
   // laid once a frame by advance and read by name by every law that keeps time
   const world = createWorld()
@@ -1710,6 +1710,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // opposite the way the axis points on the screen
     const horizonAxis = axisRight !== 0 || axisUp !== 0 ? Math.atan2(-axisRight, axisUp) : ownAxis
     const cameraLongitude = meridianLongitude(pose, axisRight, axisUp, axisToward, horizonAxis)
+    // The settings the step takes unchanged, by their own keys (STEP_COPIES in particle_simulation.ts); the rest of
+    // its numbers are worked out below
+    copyStepSettings(settings, state)
     settings.frameScale = frameScale
     settings.time = animationTime
     settings.speed = speed
@@ -1805,7 +1808,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.spinRight = sceneRight * spinShare
     settings.spinUp = sceneUp * spinShare
     settings.spinToward = sceneToward * spinShare
-    settings.frameDrag = state.frameDrag
     // The second hole moves matter round its own spin by the same law
     const secondLength = Math.hypot(secondRight, secondUp, secondToward)
     const secondShare = companionSpin > 0 ? companionSpin / secondLength : 0
@@ -1820,15 +1822,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     own.ringWasFed = ringFed
     settings.ringEnergy = ringFed ? ringEnergy : null
-    settings.ringCaptureEnergy = state.ringFeedCapture
-    settings.ringSkimReach = state.ringFeedReach
-    settings.ringSkimEnergy = state.ringFeedSkim
     settings.companionFed = ringFed && state.companionRingFeed > 0 ? 1 : 0
     frame.ringFed = ringFed
     settings.gravityReach = horizon * state.gravityReach
-    settings.lineWidth = state.particleSize
-    settings.minLineWidth = state.particleSizeMin
-    settings.endFade = state.threeDEndFade
     // The field's gravity is nature's for a hole this size, the stars' and the pair's: G M = c^2 r_s / 2 with c
     // the world's speed of light, so the pull at the shadow's edge is c^2 / (2 SHADOW_RADII R), and Gravity is
     // its multiple alone. The step is handed both, Gravity and the light in CSS pixels per 60 Hz frame, and works
@@ -1840,11 +1836,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // What stands at the main hole pulls and slows clocks by its own mass (a planet's), the comoving camera's
     // lighter hole in a growing space (F41)
     settings.holeMass = stepMass(massShare) * lighter
-    settings.farClock = state.gravityFarClock
-    settings.orbitalStrength = state.orbitalStrength
-    settings.swirlSpeed = state.orbitalSwirlSpeed
-    settings.gravityFalloff = state.gravityFalloff
-    settings.dragFalloff = state.frameDragFalloff
     // In space the orbital force turns about the line of flight, toward the camera, and the more the hole
     // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
     // spin raised to Follow Curve
@@ -1852,7 +1843,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Expansion: the share of every distance space grows by a second, here per 60 Hz frame, round a lone still hole
     // past GROWN_MOST the H its well is held at (spaceRate)
     settings.expansion = spaceRate / REFERENCE_FPS
-    settings.farRedshift = state.expansionRedshift
     const swirlShare = spinLength > 0 ? state.orbitalSpinFollow * Math.pow(Math.min(spinLength, 1), state.orbitalSpinFollowCurve) : 0
     const toSpin = spinLength > 0 ? swirlShare / spinLength : 0
     const swirlX = sceneRight * toSpin
@@ -1889,7 +1879,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       jet.most = 1 + 1 / Math.max(state.jetLoading, 1e-6)
       jet.shape = state.jetShape
     }
-    settings.jetLength = state.jetLength
     // The last stable orbit of a disc round each hole (lastOrbit in kerr_orbit.ts), the inner edge of its heat:
     // of an orbit about the swirl's axis going the way Orbital Force turns, whose tilt from the spin's axis is
     // the spin's share along the swirl, as a cosine
@@ -1933,19 +1922,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     equator[6] = faceX
     equator[7] = faceY
     equator[8] = faceZ
-    settings.inertia = state.gravityInertia
-    settings.farZ = state.farZ
-    settings.depthFade = state.depthFade
-    settings.pulseSpeedMultiplier = state.pulseSpeedMultiplier
-    settings.pulseIntensity = state.pulseIntensity
-    settings.baseBrightness = state.baseBrightness
-    settings.minOpacity = state.minOpacity
-    settings.maxOpacity = state.maxOpacity
-    settings.redshift = state.gravityRedshift
-    settings.lightSpread = state.particleLightSpread
-    settings.sizeSpread = state.particleSizeSpread
-    settings.sheetOrbit = state.gridRideOrbit
-    settings.sheetReach = state.gridRideReach
     // A blast that bears the field (Births Field) shows a sphere round the blast's place, which goes on
     // growing after its matter front has left the screen, until it holds the whole field
     {
@@ -1958,7 +1934,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     settings.revealX = hole.x
     settings.revealY = hole.y
-    settings.revealFeather = state.revealFeather
     // and its matter front takes along the field it overtakes (blastSweep in step_blast.ts), a sphere round the same
     // place, in scene units at the hole's depth, at Matter Push of the speed it moves at through this step: its own
     // by the Blast Clock's seconds, times the seconds of that clock the step's own second took (a film's slow motion
@@ -2125,24 +2100,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The pull near the horizon, matter born in orbit and the light of a particle's own motion
     // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
     // and past a second hole's orbit round the main one, all in the main hole's radii
-    settings.relativity = state.gravityRelativity
-    settings.orbitShare = state.fieldOrbit
-    settings.orbitRadius = state.fieldOrbitRadius
-    settings.orbitSpread = state.fieldOrbitSpread
-    settings.orbitThick = state.fieldOrbitThick
-    settings.orbitScatter = state.fieldOrbitScatter
-    settings.orbitSecond = state.fieldOrbitSecond
     settings.orbitSense = state.orbitalStrength < 0 ? -1 : 1
-    settings.viscosity = state.fieldViscosity
-    settings.gasCollisions = state.fieldCollisions
-    settings.gasPressure = state.fieldPressure
     // The field has matter in orbit from the first frame a share of it is born there
     if (state.fieldOrbit > 0) settings.gasMatter = 1
-    settings.heat = state.fieldOrbitHeat
-    settings.doppler = state.particleDoppler
-    settings.beam = state.particleBeam
-    settings.shiftTint = state.particleDopplerTint
-    settings.discKelvin = state.discKelvin
     settings.burst = 0
     // How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
     // which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
@@ -2199,7 +2159,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // so its clock runs sqrt(-g_00) of theirs, exactly, and a body at rest beside it, whose light the step climbs out
     // of the same metric (pairLapse of step_light.ts), is seen unshifted
     let cameraClimb = 0
-    if (settings.holeRadius > 0 && settings.redshift > 0 && settings.holeWorldX === settings.holeWorldX) {
+    if (settings.holeRadius > 0 && settings.gravityRedshift > 0 && settings.holeWorldX === settings.holeWorldX) {
       const perPixel = pivot / settings.focal / SHADOW_RADII
       const atX = -(pose[0] * pose[9] + pose[3] * pose[10] + pose[6] * pose[11])
       const atY = -(pose[1] * pose[9] + pose[4] * pose[10] + pose[7] * pose[11])
@@ -2257,7 +2217,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         climbPlace[1] = atY
         climbPlace[2] = atZ
         pairMetric(climbPair, climbPlace, climbMetric)
-        cameraClimb = climbSeen(-climbMetric[0], settings.redshift)
+        cameraClimb = climbSeen(-climbMetric[0], settings.gravityRedshift)
       } else {
         for (let k = 0; k < 2; k++) {
           const rs = (k === 0 ? settings.holeRadius * settings.holeMass : settings.companionRadius) * perPixel
@@ -2281,7 +2241,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
           const pace = comovingClimb ? shellPace(dist / rs, settings.holeLift) : 0
           const well = comovingClimb ? pace * pace : k === 0 && spin > 0 && settings.spinGrowth > 0 ?
             grownRest(dist / rs, up, spin, settings.spinGrowth, settings.spinReach, settings.spinTop) : restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0)
-          cameraClimb += climbSeen(well, settings.redshift)
+          cameraClimb += climbSeen(well, settings.gravityRedshift)
         }
       }
     }
@@ -2499,10 +2459,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The orbiting stars move by the field's law of gravity, its knobs and all (bodyPull in orbiters.ts), and a
     // flow's Gravity Pace reads it, frozen frame or not
     orbitTuning.gravity = settings.gravityStrength
-    orbitTuning.falloff = state.gravityFalloff
-    orbitTuning.relativity = state.gravityRelativity
-    orbitTuning.drag = state.frameDrag
-    orbitTuning.dragFalloff = state.frameDragFalloff
+    copyOrbitTuning(orbitTuning, state)
     if (frame.updateScene) {
       // The renderer steps the field on the graphics card (field_step.ts) with the numbers gathered above;
       // what it leaves in the photon ring lands where the ring's pattern has turned to, and fades with it
@@ -2520,27 +2477,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       view.stepped = true
       // The orbiting stars circle the hole at its full size and light up as it forms. The renderer keeps
       // the stretches they fly and draws the traces from them, around the hole as it is this frame
-      orbitTuning.sizeSpread = state.orbitSizeSpread
-      orbitTuning.eccentricitySpread = state.orbitEccentricitySpread
-      orbitTuning.inclination = state.orbitInclination
-      orbitTuning.tiltSky = state.orbitTiltSky
-      orbitTuning.nodeSpread = state.orbitNodeSpread
-      orbitTuning.retrograde = state.orbitRetrograde
-      orbitTuning.closest = state.orbitClosest
-      orbitTuning.escape = state.orbitEscape
-      orbitTuning.fadeIn = state.orbitFadeIn
-      orbitTuning.flare = state.ringStarFlare
-      orbitTuning.flareSpread = state.ringStarSpread
-      orbitTuning.flareSides = state.ringStarSides
       // A star is torn where its size and mass say (tidal_debris.ts): Tidal Radius times its r_t round each hole,
       // the star's radius and mass a power of ten of the main hole's Schwarzschild radius and mass, carried
       // into the stars' unit, the hole as it has grown; Debris Spread times nature's spread of its debris's
       // energy. Its table of mass is solved anew when Star Index changes
-      orbitTuning.tidal = state.orbitTidal
       orbitTuning.starRadius = Math.pow(10, state.orbitStarRadius) / pair.growth
       orbitTuning.starMass = Math.pow(10, state.orbitStarMass) / pair.growth
-      orbitTuning.debrisSpread = state.orbitTidalSpread
-      orbitTuning.starIndex = state.orbitStarIndex
       orbitTuning.starTable = starIndexTable
       if (state.orbitStarIndex !== own.starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
         own.starIndexMade = state.orbitStarIndex
@@ -2960,7 +2902,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Growing space stretches its light as the stars' (E9): grownPerPixel's doublings a CSS pixel of the way, here a
     // Schwarzschild radius of the lens's hole, the camera's distance from the hole in CSS pixels (as far as the hole
     // stands on its slant, focal lengths over its scale, the field's measure) over that distance in those radii
-    const grown = grownPerPixel(settings.expansion, settings.farRedshift, settings.light)
+    const grown = grownPerPixel(settings.expansion, settings.expansionRedshift, settings.light)
     const holeLine = holeScale > 0 ? settings.focal * Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
     composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ? grown * composite.traceU * holeLine : 0
     // And the rings, the Horizon Grids, a white hole, a neutron star's surface and a planet, which the composite draws

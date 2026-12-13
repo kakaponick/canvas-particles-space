@@ -407,9 +407,9 @@ function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: num
 // Newton's own, Kottler's (circleTurn says why), 0 at the turnaround radius
 function circleAcross (r: number, mass: number, tuning: OrbitTuning) {
   const push = pathGrowth.push
-  if (!(push > 0)) return circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.relativity)
+  if (!(push > 0)) return circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.gravityRelativity)
   const newton = r * pathNewton(r, mass, tuning)
-  return Math.sqrt(Math.max(newton - push * r * r, 0) / Math.max(1 - 3 * tuning.relativity * newton, 0.1))
+  return Math.sqrt(Math.max(newton - push * r * r, 0) / Math.max(1 - 3 * tuning.gravityRelativity * newton, 0.1))
 }
 
 // Round a spin the field's matter in the spin's equator, as the step and the stars move it round one spinning body
@@ -444,9 +444,9 @@ function spunClock (r: number, tuning: OrbitTuning) {
   const size = spunBody[1]
   const inSize = 1 / size
   kerrTurn(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunTurned)
-  const dragFalloff = tuning.dragFalloff
-  const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(r, size), dragFalloff)
-  spunOut[1] = spunBody[5] * (drag * spunTurned[0] + tuning.relativity * spunTurned[1]) * inSize
+  const dragFalloff = tuning.frameDragFalloff
+  const drag = dragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(r, size), dragFalloff)
+  spunOut[1] = spunBody[5] * (drag * spunTurned[0] + tuning.gravityRelativity * spunTurned[1]) * inSize
   kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks, pathGrown[0] > 0 ? pathGrown : undefined)
   spunOut[2] = Math.max(spunClocks[0], 0)
 }
@@ -586,8 +586,8 @@ export function layPath (
   asked[4] = mass
   asked[5] = second
   asked[6] = tuning.gravity
-  asked[7] = tuning.falloff
-  asked[8] = tuning.relativity
+  asked[7] = tuning.gravityFalloff
+  asked[8] = tuning.gravityRelativity
   asked[9] = farClock
   asked[10] = Math.sign(swirl)
   asked[11] = viscosity
@@ -640,13 +640,13 @@ export function layPath (
   const reach = Math.max(spread, 0) / firstRadius * 0.5
   const still = swirl === 0
   const ring = Math.abs(Math.log(last / first)) <= 1e-6 || (!still && !(viscosity > 0 && thick > 0))
-  if (still && (ring || !(tuning.falloff > 1))) return false
+  if (still && (ring || !(tuning.gravityFalloff > 1))) return false
   // In a growing space the turnaround radius, where the field's pull on what stands still (Newton's by the knobs,
   // pathNewton, k / r^n past the body's radius) is the push, H^2 r: past it space carries all away and no circle or
   // fall stands, so the table reaches no farther out
   const pullAt = Math.max(first, last, mass)
-  const turnaround = push > 0 && tuning.falloff > -1 ?
-    Math.pow(pathNewton(pullAt, mass, tuning) * Math.pow(pullAt, tuning.falloff) / push, 1 / (tuning.falloff + 1)) : Infinity
+  const turnaround = push > 0 && tuning.gravityFalloff > -1 ?
+    Math.pow(pathNewton(pullAt, mass, tuning) * Math.pow(pullAt, tuning.gravityFalloff) / push, 1 / (tuning.gravityFalloff + 1)) : Infinity
   // The table's reach: a ring's band, or from past the farthest a particle of the band is born at, a tenth more, to
   // the photon sphere; in a growing space no farther out than the turnaround radius, nor nearer than where the grown
   // horizon takes
@@ -678,8 +678,8 @@ export function layPath (
     pace[3] = 1
     return true
   }
-  const relativity = tuning.relativity
-  const falloff = tuning.falloff
+  const relativity = tuning.gravityRelativity
+  const falloff = tuning.gravityFalloff
   // The inner edge, where the circles' L is least, and that L and the speed of sound there, by the matter's own clock
   let inner = near
   let held = 0

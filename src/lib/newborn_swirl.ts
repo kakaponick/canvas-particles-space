@@ -242,7 +242,7 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[CAPTURE] = step.captureRadius * unit
   into[REACH] = step.gravityReach * unit
   into[LIGHT] = fieldLight(step) * unit
-  into[CLOCK] = step.farClock
+  into[CLOCK] = step.gravityFarClock
   into[HOLE_X] = step.holeWorldX
   into[HOLE_Y] = step.holeWorldY
   into[HOLE_Z] = step.holeWorldZ
@@ -253,24 +253,24 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
   into[EDGE_SQ] = aside * aside + along * along
   into[SCALE] = step.orbitalStrength * 0.02
-  into[SWIRL] = step.swirlSpeed
+  into[SWIRL] = step.orbitalSwirlSpeed
   into[AXIS] = step.swirlZ > 0 ? 1 : -1
-  const inertia = Math.min(Math.max(step.inertia, 0), 1)
+  const inertia = Math.min(Math.max(step.gravityInertia, 0), 1)
   into[INERTIA] = inertia
   into[A] = inertia >= 1 || inertia <= 0 ? 0 : -Math.log(inertia)
   into[B] = into[A] > 0 ? into[A] / (1 - inertia) : 1
-  into[RELATIVITY] = step.relativity
+  into[RELATIVITY] = step.gravityRelativity
   // A spin along the line of flight (spinsAlong), as the step turns it: none with no pull or no light
   const spin = step.gravityStrength > 0 && into[LIGHT] > 0 ? Math.abs(step.spinToward) : 0
   into[SPIN] = spin
   into[SPIN_Z] = step.spinToward > 0 ? -1 : 1
   into[DRAG] = step.frameDrag
-  into[DRAG_FALLOFF] = step.dragFalloff
+  into[DRAG_FALLOFF] = step.frameDragFalloff
   into[HEAVY] = heavy
   // Every circle holds where the stream's speed is the circle's and nothing but Newton's pull pulls: a spin
   // turns nothing at Relativity 0 and Frame Drag 0
-  const plain = spin === 0 || (step.relativity === 0 && step.frameDrag === 0)
-  into[HELD] = inertia >= 1 && step.relativity === 0 && step.swirlSpeed === 1 && plain ? 1 : 0
+  const plain = spin === 0 || (step.gravityRelativity === 0 && step.frameDrag === 0)
+  into[HELD] = inertia >= 1 && step.gravityRelativity === 0 && step.orbitalSwirlSpeed === 1 && plain ? 1 : 0
   into[RINGS] = 0
   // The axes as they stand in the scene (stepSpace's swirl and spinFirst), for a body carried in three dimensions
   into[SWIRL_X] = step.swirlX
@@ -307,8 +307,8 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   // a body, Kerr's round a spin, and its horizon takes it at its capture radius, where its light is lost (floorOf,
   // as stepSpace's floor's loop: E31, E66)
   const spins = into[SPUN] + into[SECOND_SPUN]
-  into[EXACT] = second && step.relativity === 1 && n === 2 && step.gravityStrength === 1 && into[LIGHT] > 0 &&
-    (spins === 0 || (step.frameDrag === 1 && step.dragFalloff === 0)) ? 1 : 0
+  into[EXACT] = second && step.gravityRelativity === 1 && n === 2 && step.gravityStrength === 1 && into[LIGHT] > 0 &&
+    (spins === 0 || (step.frameDrag === 1 && step.frameDragFalloff === 0)) ? 1 : 0
   into[WHIRLED] = into[EXACT] > 0 && spins > 0 ? 1 : 0
 }
 
@@ -489,8 +489,8 @@ export function streamKind (step: StepSettings, spawn: SpawnSettings) {
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return STREAM_NONE
-  if (!(step.inertia >= 0) || step.expansion !== 0 || step.shape.held > 0) return STREAM_NONE
-  if ((step.gasCollisions > 0 || step.gasPressure > 0) && step.orbitShare > 0) return STREAM_NONE
+  if (!(step.gravityInertia >= 0) || step.expansion !== 0 || step.shape.held > 0) return STREAM_NONE
+  if ((step.fieldCollisions > 0 || step.fieldPressure > 0) && step.fieldOrbit > 0) return STREAM_NONE
   const plane = along(step.spinRight, step.spinUp, step.spinToward) && step.swirlZ !== 0 && along(step.swirlX, step.swirlY, step.swirlZ)
   setLaw(asked, step, spawn.radius, spawn.speedVariance)
   if (step.companionRadius > 0 && !pairCarried(step, spawn)) return STREAM_NONE

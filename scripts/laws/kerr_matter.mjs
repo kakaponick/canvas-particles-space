@@ -99,12 +99,12 @@ export default function kerrMatter ({ law }, m) {
     const { SCREEN_GAMMA } = m.shift_light
     const { STEP_SLOTS, STEP_VECTOR_COUNT } = m.field_step
     t.is('Event Horizon at the defaults, the real one', m.particle_store.useParticleStore.getState().horizonScale, 1)
-    t.is('Redshift the step is handed, nature\'s', frame.step.redshift, 1)
-    t.is('Beaming the step is handed, nature\'s', frame.step.beam, 4)
+    t.is('Redshift the step is handed, nature\'s', frame.step.gravityRedshift, 1)
+    t.is('Beaming the step is handed, nature\'s', frame.step.particleBeam, 4)
     t.is('the screen\'s gamma', SCREEN_GAMMA, 2.2)
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-    numbers[STEP_SLOTS.redshift] = frame.step.redshift
-    numbers[STEP_SLOTS.beam] = frame.step.beam
+    numbers[STEP_SLOTS.gravityRedshift] = frame.step.gravityRedshift
+    numbers[STEP_SLOTS.particleBeam] = frame.step.particleBeam
     const step = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     const still = readGlsl(cutFunction(step, 'climbed').text)
     const spun = readGlsl(`${cutFunction(step, 'kerrLapse').text}\n${cutFunction(step, 'climbedBy').text}`)
@@ -170,8 +170,8 @@ export default function kerrMatter ({ law }, m) {
     t.within('the climb on the axis where the step takes, over its top, over LEAST_CLIMB', axis(taken) / top / LEAST_CLIMB, 1, 1e-9)
     t.above('where the step takes, over the sphere Kerr\'s horizon takes at, less 1', taken / leastCapture(spin) - 1, 0.001)
     const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
-    numbers[STEP_SLOTS.redshift] = step.redshift
-    numbers[STEP_SLOTS.beam] = step.beam
+    numbers[STEP_SLOTS.gravityRedshift] = step.gravityRedshift
+    numbers[STEP_SLOTS.particleBeam] = step.particleBeam
     numbers[STEP_SLOTS.spinGrowth] = step.spinGrowth
     numbers[STEP_SLOTS.spinReach] = step.spinReach
     numbers[STEP_SLOTS.spinTop] = step.spinTop
@@ -271,7 +271,7 @@ export default function kerrMatter ({ law }, m) {
   // star read; Frame Drag `drag`, Far Clock `farClock`
   function createStar ({ spin = 0, farClock = 0, drag = 1 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
-    const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity, drag }
+    const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity, frameDrag: drag }
     const fly = seconds => stepOrbiters(
       orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1,
       1, 1, palette, null, tuning, TURN, farClock, createStarSecond()
@@ -487,7 +487,7 @@ export default function kerrMatter ({ law }, m) {
     // hole's; a star beside it moving across fast, flown a moment
     const passed = gap => {
       const orbiters = createOrbiters(createRandom(1))
-      const tuning = { ...createOrbitTuning(), sizeSpread: 0, eccentricitySpread: 0, inclination: 0, escape: Infinity }
+      const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
       const pair = { ...createStarSecond(), mass: 0.25, x: 50, radius: 0.25, nearest: 1, capture: second }
       const fly = seconds => stepOrbiters(
         orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1,

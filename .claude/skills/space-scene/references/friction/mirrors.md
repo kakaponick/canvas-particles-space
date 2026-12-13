@@ -90,8 +90,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/mirrors/glsl_run.mjs`, `starCube` and `debrisOffset` in `src/lib/step_birth.ts`.
 
 ### A mirror row's run that read a step number by its name (2026-12-10)
-- Wanted / got: E6's row `bodyPull`, the step's pull with Drag Falloff's push written `(1.0 + s_dragFalloff /
-  3.0)` in its `run`; the reader refused it, "the text names s_dragFalloff, which nothing it holds declares",
+- Wanted / got: E6's row `bodyPull`, the step's pull with Drag Falloff's push written `(1.0 + s_frameDragFalloff /
+  3.0)` in its `run`; the reader refused it, "the text names s_frameDragFalloff, which nothing it holds declares",
   though `dragAt`, which the same run calls, reads that number.
 - Cause: a step number is a #define of the cut text, which glsl_run.mjs puts in only where the text stands; a
   row's run is read apart from it.
