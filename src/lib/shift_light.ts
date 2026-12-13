@@ -57,6 +57,17 @@ export function restWell (r: number, cosTheta: number, spin: number, lift: numbe
 export const climbSeen = (well: number, redshift: number) => -0.5 * redshift * Math.log2(Math.max(well, LEAST_CLIMB))
 
 /**
+ * The doublings of its frequency light is stretched by for each CSS pixel of its way to the camera through space
+ * growing at `expansion`, a 60 Hz frame's share (the step's s_expansion), light running `light` CSS pixels a 60 Hz
+ * frame (the step's s_light): 1 + z = e^(H t), -H t / ln 2 doublings, t the way over the light (stretched of
+ * step_light.ts, E9), times Far Redshift (`farRedshift`), the multiple of the doublings, 1 nature's. Bluer alike
+ * while space shrinks; 0 with no growth, no Far Redshift or no light. The orbiting stars, the flows drawn as strokes
+ * and the traced disc take it over the straight line from where they are drawn to the camera.
+ */
+export const grownPerPixel = (expansion: number, farRedshift: number, light: number) =>
+  expansion !== 0 && farRedshift > 0 && light > 0 ? -farRedshift * expansion / light * Math.LOG2E : 0
+
+/**
  * A body's motion (`into`, three numbers: u in light's speed, its part along a hole's radius dr / dtau in
  * Schwarzschild's r) as the observer at rest beside that hole counts it, the one the climb out of its well is
  * taken by: the part along the radius from the hole to the body (`fromX`, `fromY`, `fromZ`), counted beside

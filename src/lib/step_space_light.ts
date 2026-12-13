@@ -136,8 +136,9 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       shown *= shiftLight(did.doppler, s_beam);
       did.shift += did.doppler;
     }
-    // and stretched by the growth over the time its light took to come (stretched, E9): the time its image's place was
-    // taken back by (seenStroke left it in lightLeft, counted from the frames every body shares, s_focal / s_light), no
+    // and stretched by the growth over the time its light took to come (stretched, E9), the flight's matter and matter
+    // in orbit alike: bound matter keeps its size as space grows, but its light crosses the same growing space to the
+    // camera. The time is the one its image's place was taken back by (seenStroke left it in lightLeft, counted from the frames every body shares, s_focal / s_light), no
     // less than the straight line's from where it is drawn, which a delay held at its line's reach (lineReach) falls short of.
     // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
     // taken as recommended), 13.12.2026, E9 of docs/physics_plan.md: the light is stretched as the camera that moves with
@@ -148,7 +149,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // Expansion 1.35 there, no static camera stands at all. What nature's law would cost: a dot product a particle, but the
     // static camera's own motion first, which the composite's lens, the lines and the scene's drawn motion do not take
     // either (F41's remainder for a shrinking space, E38 for a spin and a pair)
-    if (s_expansion != 0.0 && s_farRedshift > 0.0 && !orbiting) {
+    if (s_expansion != 0.0 && s_farRedshift > 0.0) {
       float came = length(seenTo) / light;
       if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);
       shown *= stretched(came, did.shift);

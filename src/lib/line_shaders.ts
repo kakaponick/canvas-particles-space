@@ -34,8 +34,10 @@ export const ORBIT_ROWS = {
   // The colour a star of the palette turns toward as its light comes bluer (the photon ring's Approaching
   // Side), and Doppler Tint, its turn per doubling
   toward: ['colour.r', 'colour.g', 'colour.b', 'tint'],
-  // The colour it turns toward as its light comes redder (Receding Side)
-  away: ['colour.r', 'colour.g', 'colour.b'],
+  // The colour it turns toward as its light comes redder (Receding Side), and the doublings growing space
+  // stretches its light by for each device pixel of the straight line from it to the camera (grownPerPixel of
+  // shift_light.ts, E9; 0 with no growth)
+  away: ['colour.r', 'colour.g', 'colour.b', 'growth'],
   // The main hole's spin as the stars move round it (stepOrbiters), which Kerr's ray of each image takes (F40;
   // starKerr): its unit axis in the scene's axes, turned round where the stars' time runs backwards, and chi (0:
   // none, the hole spins not or turns no space)
@@ -130,8 +132,10 @@ export const FLOW_ROWS = {
   orbit: ['spin', 'last', 'peak'],
   // The colour its light turns toward as it comes bluer (the photon ring's Approaching Side)
   toward: ['colour.r', 'colour.g', 'colour.b'],
-  // The colour it turns toward as it comes redder (Receding Side)
-  away: ['colour.r', 'colour.g', 'colour.b']
+  // The colour it turns toward as it comes redder (Receding Side), and the doublings growing space stretches
+  // its light by for each device pixel of the straight line from it to the camera (grownPerPixel of
+  // shift_light.ts, E9; 0 with no growth and on the traced disc's map, which the composite stretches)
+  away: ['colour.r', 'colour.g', 'colour.b', 'growth']
 } as const satisfies UniformRows
 
 // The packed uniforms a line program takes its side of the holes by (uniform_rows.ts), which sendSides in
@@ -648,8 +652,8 @@ ${ORBIT_GLSL}${LINE_LIGHT_GLSL}
   // scene's axes, and its climb out of their wells; orbiters.ts), "frame" that observer's own speed against the
   // far camera's frame (none in the program with no frame), "place" where it stood, device pixels from the hole. The climb at
   // Redshift (climbedAt) and the motion's Doppler shift at Particle Doppler along the way its light leaves for
-  // this image ("ray", seenMotion), with that observer's turn along the same way (seenFramed), as the field's
-  // particles' (step_space_light.ts)
+  // this image ("ray", seenMotion), with that observer's turn along the same way (seenFramed), and the growth's
+  // stretch on its way to the camera, as the field's particles' (step_space_light.ts)
   float starLight (vec4 left, vec3 frame, vec3 place, vec4 ray, inout float shifted) {
     float kept = 1.0;
     if (u_light_redshift > 0.0) kept = climbedAt(left.w, u_light_redshift, u_light_beam, shifted);
@@ -661,6 +665,27 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
 ` : ''}      float doppler = u_light_doppler * seen;
       kept *= shiftLight(doppler, u_light_beam);
       shifted += doppler;
+    }
+    // and stretched by the growth over the time its light took to come, 1 + z = e^(H t) (stretched of step_light.ts,
+    // E9), u_away_growth the doublings of a device pixel of the way: t the straight line's from where it is drawn.
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+    // is taken as recommended), 13.12.2026, E9 of docs/physics_plan.md; the flows drawn as strokes (flowCamera) and the
+    // traced disc (discLight of composite_bodies.ts) take it too. What it leaves out: the time the hole adds to the
+    // light's bent path beside the straight line's, Shapiro's delay, some 2 to 8 r_s / c for a place within ten r_s
+    // of the hole seen from the default camera's 29 r_s, and some 16 r_s / c more for each turn a second image's light
+    // winds round the photon sphere; and, as the flight's matter's stretch, the static camera's own motion where F41
+    // keeps one (its three facts over the call in step_space_light.ts). Where it stops holding: it misses H t of those
+    // times, 3 to 12 times g = H r_s / c doublings near the hole and 23 g a turn more (0.006 to 0.023 at Expansion
+    // 0.15 a second at the default Size, g 0.0019; 0.55 to 2.2 at Nariai's g, 0.19; worked out, not measured: the
+    // operator's word of 13.12.2026, no tests), and nothing far from the hole. What nature's law would cost: the light time of
+    // each image as seenStroke solves the field's (lightLeft), which the lines do not keep: the stars and the flows
+    // drawn where their light left them, their past places kept and solved a corner, and for the traced disc the
+    // time along each traced ray to each crossing, which discRadii's closed form does not give (a table of it, as
+    // Ray Image's light time has, a pass at each change of the hole)
+    if (u_away_growth != 0.0) {
+      float grown = u_away_growth * length(cameraOf(place));
+      kept *= shiftLight(grown, u_light_beam);
+      shifted += grown;
     }
     return kept;
   }
@@ -1142,6 +1167,13 @@ ${DISC_SHIFT_GLSL}
     return vec4(axis * ((u_path_wound < 0.0) == (u_orbit_spin > 0.0) ? 1.0 : -1.0), abs(u_orbit_spin));
   }
 
+  // A flow's matter at "place" (device pixels from its hole, in the flow's own axes) in the camera's frame, the
+  // picture's x and y and the depth, device pixels at its focal length
+  vec3 flowCamera (vec3 place) {
+    vec3 turned = u_turnX_to * place.x + u_turnY_to * place.y + u_turnZ_to * place.z;
+    return vec3(u_flowFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
+  }
+
   // The share of its light, in light, a flow's matter at "place" (device pixels from its hole, in the flow's
   // own axes; its orbit running "along") sends as it reaches the eye, the doublings of its frequency added
   // to "shifted": shifted as the traced disc's gas is (discShift, composite_bodies.ts), at Disc Doppler, which
@@ -1176,9 +1208,7 @@ ${DISC_SHIFT_GLSL}
     vec3 motion = normalize(along) * circling + place / dist * fall;
     motion = heldStill(motion, place, well, vec3(0.0));
     vec3 moving = u_turnX_to * motion.x + u_turnY_to * motion.y + u_turnZ_to * motion.z;
-    vec3 turned = u_turnX_to * place.x + u_turnY_to * place.y + u_turnZ_to * place.z;
-    vec3 point = vec3(u_flowFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
-    float doppler = u_shift_doppler * seenMotion(moving, -normalize(point), ray);
+    float doppler = u_shift_doppler * seenMotion(moving, -normalize(flowCamera(place)), ray);
     shifted += doppler;
     return shiftLight(doppler, u_heat_beam) * climbedAt(well, u_shift_doppler, u_heat_beam, shifted);
   }
@@ -1415,14 +1445,18 @@ ${DISC_SHIFT_GLSL}
     // the camera's own climb with it, in the screen's numbers. Under Disc Heat the gas is a black body at its
     // share of Disc Temperature, its whole light the fourth power of its heat, seen at its heat times g, as
     // bright to the eye at the hottest ring, unshifted, as the flow's own colour (heatColor; the traced disc's
-    // in composite_bodies.ts); without, the flow's colour turns toward the ring's two by Disc Tint
+    // in composite_bodies.ts); without, the flow's colour turns toward the ring's two by Disc Tint. Growing space
+    // stretches its light on the straight line from it to the camera, as the stars' (starLight, E9; its
+    // simplification's three facts there), at any Disc Doppler and round no hole too, as the traced disc's
     vec3 colour = u_light_colour;
-    if (u_shift_unit > 0.0) {
-      vec3 place = mix(placeOlder, placeNewer, share);
-      float shifted = u_shift_climb;
-      // At Disc Doppler 0 nothing is shifted, as the traced disc's light is not (discSeen)
-      float kept = u_shift_doppler > 0.0 ? flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted) : 1.0;
-      if (u_heat_share > 0.0) {
+    vec3 place = mix(placeOlder, placeNewer, share);
+    float grown = u_away_growth != 0.0 ? u_away_growth * length(flowCamera(place)) : 0.0;
+    if (u_shift_unit > 0.0 || grown != 0.0) {
+      float shifted = u_shift_climb + grown;
+      float kept = shiftLight(grown, u_heat_beam);
+      // At Disc Doppler 0 nothing else is shifted, as the traced disc's light is not (discSeen)
+      if (u_shift_unit > 0.0 && u_shift_doppler > 0.0) kept *= flowLight(place, mix(alongOlder, alongNewer, share), ray, shifted);
+      if (u_shift_unit > 0.0 && u_heat_share > 0.0) {
         // Its inner edge is the last stable orbit of its tilt round a spin (u_orbit), as the traced disc's is
         float heat = u_heat_share * (u_orbit_spin != 0.0
           ? discHeat(length(place) / u_shift_unit, SHADOW_RADII, u_orbit_last, u_orbit_peak)

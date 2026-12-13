@@ -40,6 +40,7 @@ universe.
 
 - The far field reddens by Hubble's law from `expansion` itself: `expansionRedshift` 1, the default, is
   nature's, and multiplies the doublings. A faint growth reddens little; raise `expansionRedshift` to show it.
+  Matter in orbit, the orbiting stars, the flows and the traced disc redden with it, as far as they stand.
 - While space shrinks the shift is blue and whitens a dense field: lower `expansionRedshift` for a
   contraction.
 - What leaves the field is made anew inside it, so the field stays full: a film that wants it to thin

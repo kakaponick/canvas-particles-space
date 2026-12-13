@@ -86,7 +86,7 @@ import {
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { compositeGrain } from './composite_film'
-import { SCREEN_GAMMA, shiftLight } from './shift_light'
+import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
@@ -206,6 +206,9 @@ export interface CompositeSettings {
   discLast: number
   discPeak: number
   discSpin: number
+  // The doublings growing space stretches the disc's light by for each of the lens's Schwarzschild radii of its way
+  // to the camera (grownPerPixel of shift_light.ts, E9), 0 with no growth
+  discGrowth: number
   // The hole's spin (a/M, 0 = none), the angle between its axis and the line to the camera and the turn
   // of the axis on the screen from up, radians; the outline of its shadow (kerr_shadow.ts)
   spin: number
@@ -2282,10 +2285,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const orbitUniforms = framed && orbitFramedUniforms ? orbitFramedUniforms : plainOrbitUniforms
     sendOrbit(orbitUniforms, frame, front)
     // A star's light is shifted as the field's particles' is: its motion at Particle Doppler, its climb at
-    // Redshift, its colour turned toward the ring's two by Doppler Tint (docs/scene/light.md)
+    // Redshift, the growth's stretch at Far Redshift (E9), its colour turned toward the ring's two by Doppler Tint
+    // (docs/scene/light.md)
     put4(gl, orbitUniforms.light, 'doppler', step.doppler, 'redshift', step.redshift, 'beam', step.beam, 'climb', step.cameraClimb)
     put4(gl, orbitUniforms.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b, 'tint', step.shiftTint)
-    put3(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
+    put4(gl, orbitUniforms.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
+      'growth', grownPerPixel(step.expansion, step.farRedshift, step.light) / ratio)
     setUniform1f(gl, orbitUniforms.cuts, cut ? 1 : 0)
     if (cut) {
       setUniform1f(gl, orbitUniforms.particles, trails)
@@ -2566,11 +2571,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     lendTitle(flowLookupTexture)
     setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
+    // and stretched by the growth on its way to the camera (E9), on the map not: the composite stretches the traced disc
     if (!onMap) {
       put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.beam)
       put3(gl, u.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b)
-      put3(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b)
     }
+    put4(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
+      'growth', onMap ? 0 : grownPerPixel(step.expansion, step.farRedshift, step.light) / ratio)
     setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {
@@ -3046,7 +3053,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'mapScale', 0.5 / (Math.max(settings.discReach, 0.01) * CRITICAL_IMPACT))
     if (settings.discShare > 0) {
       put4(gl, u.discLook, 'tint', settings.discTint, 'heat', settings.discHeat, 'kelvin', settings.discKelvin, 'scale', settings.discHeatScale)
-      put4(gl, u.discOrbit, 'last', settings.discLast, 'peak', settings.discPeak, 'spin', settings.discSpin, '', 0)
+      put4(gl, u.discOrbit, 'last', settings.discLast, 'peak', settings.discPeak, 'spin', settings.discSpin, 'growth', settings.discGrowth)
       const turn = settings.discTurn
       setUniform3f(gl, u.discX, turn[0], turn[1], turn[2])
       setUniform3f(gl, u.discY, turn[3], turn[4], turn[5])

@@ -16,7 +16,7 @@ import { lightTimeTable } from './light_time'
 import { bodyMass, captureCircle, massCamera, massEinstein, massWell, planetRadius, starRadius, starRim, stepMass } from './hole_stead'
 import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, starFrame } from './star_surface'
 import { blackBodyLight } from './black_body'
-import { climbSeen, heatScale, restWell } from './shift_light'
+import { climbSeen, grownPerPixel, heatScale, restWell } from './shift_light'
 import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
@@ -704,6 +704,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discLast: LAST_ORBIT,
       discPeak: discHeatPeak(LAST_ORBIT),
       discSpin: 0,
+      discGrowth: 0,
       spin: 0,
       spinTilt: 0,
       spinAxis: 0,
@@ -2876,6 +2877,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.discPeak = discHeatPeak(composite.discLast)
       composite.discSpin = discSpin(composite.discLast)
     }
+    // Growing space stretches its light as the stars' (E9): grownPerPixel's doublings a CSS pixel of the way, here a
+    // Schwarzschild radius of the lens's hole, the camera's distance from the hole in CSS pixels (as far as the hole
+    // stands on its slant, focal lengths over its scale, the field's measure) over that distance in those radii
+    composite.discGrowth = composite.discShare > 0 && composite.traceU > 0 ?
+      grownPerPixel(settings.expansion, settings.farRedshift, settings.light) * composite.traceU * settings.focal *
+        Math.sqrt(1 + slantX * slantX + slantY * slantY) / holeScale : 0
     // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt

@@ -459,4 +459,48 @@ export default function flight ({ law }, m) {
       }
     }
   })
+
+  // E9's rest: matter in orbit takes the flight's stretch (the step's call stretches the field's matter whatever it
+  // is, flying or held in orbit), and the orbiting stars, the flows drawn as strokes and the traced disc take it over
+  // the straight line from where each is drawn to the camera: grownPerPixel's doublings a CSS pixel of the way
+  // (shift_light.ts), which the renderer hands the line programs over the device pixel (u_away_growth) and the
+  // composite times the lens's Schwarzschild radius in CSS pixels (u_discOrbit_growth). It must be stretched's
+  // shift for light that took the way over c, on the numbers advance hands the step. The programs' text that reads
+  // them needs the card: `node scripts/lab.mjs shaders` builds them
+  law('Growing space reddens matter in orbit, the stars, the flows and the traced disc by the flight\'s law: the step\'s stretch takes matter in orbit, grownPerPixel times a way d CSS pixels long is stretched\'s shift for light d / c on the way within 1e-5 at Expansion 0.15, 1.2 and -1 and Far Redshift 1 and 2, nothing at Expansion 0, and the traced disc\'s growth a Schwarzschild radius is it times the camera\'s distance from the hole over that distance in the lens\'s radii', t => {
+    const { grownPerPixel } = m.shift_light
+    const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const call = /if \(s_expansion != 0\.0 && s_farRedshift > 0\.0([^)]*)\) \{\s*float came/.exec(stepText)
+    t.is('the step\'s stretch is called', call !== null, true)
+    t.is('and asks nothing of whether the matter is in orbit', call !== null && !call[1].includes('orbiting'), true)
+    const stretchText = cutFunction(stepText, 'stretched').text
+    const stretchRun = readGlsl(stretchText, CARD)
+    for (const expansion of [0.15, 1.2, -1]) {
+      for (const redshift of [1, 2]) {
+        const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion, expansionRedshift: redshift })
+        const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+        for (const key of ['expansion', 'farRedshift', 'beam']) numbers[STEP_SLOTS[key]] = step[key]
+        const perPixel = grownPerPixel(step.expansion, step.farRedshift, step.light)
+        for (const frames of [1, 30, 300]) {
+          const way = frames * step.light
+          const [shift] = stretchRun({ time: frames }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
+          t.within(`Expansion ${expansion}, Far Redshift ${redshift}: a way of ${frames} frames of light, grownPerPixel's doublings against stretched's`, perPixel * way, shift, 1e-5)
+        }
+      }
+    }
+    const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion: 0 })
+    t.is('Expansion 0: no doublings a pixel', grownPerPixel(step.expansion, step.farRedshift, step.light), 0)
+    // The traced disc: a flow in the equator seen through the lens, in a growing space and in a shrinking one
+    for (const expansion of [0.15, -1]) {
+      const frame = frameOf(m, { expansion, flowA: 1, flowTrace: 1, lensingEnabled: true })
+      const { composite, step: own } = frame
+      t.above(`Expansion ${expansion}: the traced disc drawn, its share`, composite.discShare, 0)
+      const slantX = (frame.orbitX - frame.vanishX) / frame.orbitFocal
+      const slantY = (frame.orbitY - frame.vanishY) / frame.orbitFocal
+      const away = frame.orbitDepth * Math.sqrt(1 + slantX * slantX + slantY * slantY)
+      const rs = away * composite.traceU
+      t.within(`Expansion ${expansion}: the disc's doublings a Schwarzschild radius of the lens's hole, against grownPerPixel's times its ${rs.toPrecision(3)} CSS pixels`,
+        composite.discGrowth, grownPerPixel(own.expansion, own.farRedshift, own.light) * rs, 1e-9)
+    }
+  })
 }

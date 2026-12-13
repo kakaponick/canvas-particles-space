@@ -236,8 +236,8 @@ export interface StepSettings {
   farClock: number
   // How far matter in orbit glows by the heat of a thin disc at its radius (Disc Heat): 1 is the law
   heat: number
-  // Expansion: the share of every distance space grows by in a 60 Hz frame (below 0 it shrinks), and the
-  // redshift of light from the far end of the field
+  // Expansion: the share of every distance space grows by in a 60 Hz frame (below 0 it shrinks), and Far
+  // Redshift, the multiple of the doublings growing space stretches light by (stretched in step_light.ts, E9)
   expansion: number
   farRedshift: number
   // A still hole's well in that space, which its clocks and light take (holeWell of units.ts): how far its

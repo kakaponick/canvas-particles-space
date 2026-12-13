@@ -26,8 +26,9 @@ export const DISC_ROWS = {
   discLook: ['tint', 'heat', 'kelvin', 'scale'],
   // The disc's gas: its inner edge, the last stable orbit of the disc's tilt round the spin, in Schwarzschild
   // radii; log2 of its hottest ring's flux (discHeatPeak in disc_heat.ts); the spin of the equator's disc with
-  // that edge, a / M along the axis the gas turns about (discSpin)
-  discOrbit: ['last', 'peak', 'spin', '']
+  // that edge, a / M along the axis the gas turns about (discSpin); the doublings growing space stretches its light
+  // by for each of the lens's Schwarzschild radii of the straight line from it to the camera (E9; 0 with no growth)
+  discOrbit: ['last', 'peak', 'spin', 'growth']
 } as const satisfies UniformRows
 
 // The bodies' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -376,8 +377,11 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       vec4 matter = texture2D(u_discMap, onMap);
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
         float r = radii[i];
-        // The doublings of g there
+        // The doublings of g there, and growing space's stretch over the straight line's time from the crossing to
+        // the camera, 1 / u_trace_camera behind the hole (stretched of step_light.ts, E9): the stars' simplification,
+        // its three facts over starLight in line_shaders.ts
         float shift = discSeen(r, momentum[i], climb[i], x0);
+        if (u_discOrbit_growth != 0.0) shift += u_discOrbit_growth * length(at + vec3(0.0, 0.0, 1.0 / u_trace_camera));
         // The map holds the screen's numbers, made light here
         if (u_discLook_heat > 0.0) {
           // Disc Heat: the gas there is a black body at that share of Disc Temperature, its whole light the

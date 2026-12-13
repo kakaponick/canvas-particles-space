@@ -238,8 +238,9 @@ ${DISC_HEAT_GLSL}
     return exp2(4.0 * heat);
   }
 
-  // The doublings of its frequency the light of the flight's matter is stretched by on its way through growing
-  // space to the camera that moves with the growth, its light having taken "time" 60 Hz frames to come (E9). Space
+  // The doublings of its frequency the light of the field's matter, the flight's and that in orbit, is stretched by
+  // on its way through growing space to the camera that moves with the growth, its light having taken "time" 60 Hz
+  // frames to come (E9; the stars, the flows and the traced disc by grownPerPixel of shift_light.ts). Space
   // grows at one steady H, Expansion (s_expansion, a 60 Hz frame's share), so its scale goes as a(t) = e^(H t), and
   // light between two places that move with the growth arrives a(now) / a(then) = e^(H time) longer in wave: 1 + z =
   // e^(H time), -H time / ln 2 doublings. "time" is by de Sitter's cosmic clock, which past a still hole's turnaround
