@@ -20,28 +20,47 @@ Sources: light 2.9.
 
 ### F9. Light round a ringing horizon is bent at its own distance
 
-Sources: shadow ringing to first order round a hole without spin (arXiv 2509.24479); `ring_modes.ts`, and the
-yes of 09.12.2026 over the oval in `composite_shader.ts`.
+Sources: shadow ringing to first order round a hole without spin (arXiv 2509.24479); light bent by the waves
+of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts`, `scripts/ringdown/bend.mjs`,
+and the yes of 09.12.2026 over the oval in `composite_shader.ts`.
 
 - **Now.** A ringing horizon is drawn by measuring every distance of the composite in its oval
   (`u_holeOval`): the shadow, the photon ring and the lens are stretched by the oval's share at every distance
-  from the hole. At the Einstein ring, some 1.7 shadow radii out at the default lens, nature's wobble is
-  several times smaller than the one drawn: some 5 px at the default Wobble Size on a 1080p frame, 15 px at its
-  top.
-- **Law.** Light that passes a ringing hole is bent by the ringing's own field along its path, to first order
-  in the squash; its wave, far out, bends none of it at the order of its strain (`docs/scene/waves.md`, "Every
-  gravitational wave"). At the shadow's edge the bend is the oval's share (arXiv 2509.24479); further out it is
-  the perturbed metric integrated along the ray, which falls as a quadrupole's field does. No paper gives it
-  past the shadow's edge: it is solved here, from the modes' own radial functions.
-- **Target.** For each of the five l = 2 modes and each spin, the first-order change of a ray's bend at each
-  distance and angle round the hole, solved ahead into a table as the magnetar's field is
-  (`magnetosphere_table.ts`), read by the composite a pixel while a hole rings in place of the uniform
-  stretch; the shadow's edge keeps the oval's share. `scripts/ringdown/strain.mjs` (F14) solves each tone's
-  Teukolsky functions and its psi_0 by the Teukolsky-Starobinsky identities, but only at the horizon and far
-  away: the metric along the ray is their reconstruction between, which this package adds.
-- **Done when.** A law: the table's change of the bend at the shadow's edge is the oval's share within 1% at
-  spins 0 and 0.9, and at 3 and 10 shadow radii it is its law's within 1%; a still of a struck hole at Wobble
-  Size 0.1 shows the Einstein ring wobbling by the table's share.
+  from the hole. The default Einstein ring stands 3.34 seen shadow radii out (b = 16.7 M, 3.2 shadow radii;
+  1.7, as this section had it before 13.12.2026, is no ring of HEAD's), 285 px from the hole on a 1080p frame,
+  and the default strike's oval swings to 0.77 of Wobble Size, so the ring is drawn wobbling by 7.7 px at the
+  default Wobble Size and 22.0 px at its top. **Size** (13.12.2026, `node scripts/ringdown/bend.mjs`): nature's
+  wobble there is 3.6% of the one drawn without spin, seen face on (the far law below: 0.28 px and 0.80), so the
+  picture leaves nature by 7.4 px at the default Wobble Size and 21.2 px at its top; at spin 0.9 the tone
+  against the spin (m = -2) gives 8.9% of the drawn, the one with it (m = 2) 1.2%.
+- **Landed, the far law** (13.12.2026, `scripts/ringdown/bend.mjs`): a tone's mass quadrupole is kappa times
+  its horizon's shape tensor (eps(n) = E_ij n^i n^j), kappa = -Q / (2 c_2 omega^2) M^3 from its own Q and tone
+  (10.15 e^{0.78 i} without spin; at spin 0.9 from 3.33 for m = 2 to 24.9 for m = -2). Far out a ray is bent by
+  it as by a still quadrupole at the time the ray passes the hole: inward by 8 T_nn / b^3 and across by 8 T_nt /
+  b^3, T its trace-free part on the plane square to the ray, a share 2 T_nn / b^2 of the hole's own bend; an
+  Einstein ring moves by half that share. The wave's own parts cancel along the ray, and the strike's front adds
+  nothing that hangs on b. The law (`scripts/laws/ringing.mjs`, "Far from a ringing hole") holds it against
+  each tone's whole linear field integrated along the ray, near zone and wave, struck and decaying, at spins 0
+  and 0.9, 3 and 10 shadow radii: within 4e-6.
+- **Law, the remainder.** Within some 3 shadow radii the far law leaves out the hole's own curvature along the
+  ray (a share of order M / b of the change, 0.06 at the default ring), the strain's phase over r* - r against
+  flat space's retarded time, and the shadow's edge. The edge is no instant's: an l = m = 2 pattern turns at
+  omega_R / 2 = 0.187 / M and light on the photon sphere at 0.192 / M, so a ray that lingers there, an
+  e-fold every 5.2 M, rides one phase of a wobble 17 M long. arXiv 2509.24479's dR / R_0 = (1/6) h^munu k_mu
+  k_nu at r = 3M is an instant's, in Regge and Wheeler's gauge, which a gauge moves; it says nothing of the
+  oval's share, which this section quoted it for before 13.12.2026.
+- **Target.** For each of the five l = 2 tones and each spin, the change of a ray's bend near the hole: the
+  metric along the ray reconstructed from the Teukolsky functions `scripts/ringdown/strain.mjs` (F14) solves
+  (the Hertz potential of each tone from psi_0 by the Teukolsky-Starobinsky constant, Chrzanowski, Cohen and
+  Kegeles' radiation gauge), the linearised geodesic integrated through it along Kerr's ray from the camera to
+  the sky, in time as the tone rings and decays, solved ahead into a table over b and the angle round the hole
+  as the magnetar's field is (`magnetosphere_table.ts`), joined to the far law where the two agree within 1%.
+  The composite reads it a pixel while a hole rings, radially and across, in place of the uniform stretch: one
+  more set of harmonics beside `u_holeOval`, the tones' quadrupole laid by `ringOval` with each term's kappa.
+- **Done when.** A law: the table at 3 and 10 shadow radii is the far law's within its share M / b, and at the
+  shadow's edge it is the bend of rays traced through the perturbed metric in time at spins 0 and 0.9 within
+  1%, at spin 0 too from Zerilli's function in a gauge flat far away; a still of a struck hole at Wobble Size
+  0.1 shows the Einstein ring wobbling by the table's share (0.8 px without spin, where 22 px are drawn).
 
 ### F25. A blast's light through the far field of a turning pair
 

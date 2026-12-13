@@ -420,12 +420,14 @@ ${HORIZON_GLSL}
     // distance. The ringing's field falls off away from the horizon, a quadrupole's faster than the mass's, so
     // in nature the shadow's edge and the photon ring wobble by the oval's share and the lensed sky further
     // out by less; here every distance is stretched by the same share. Where it stops holding: away from the
-    // shadow's edge. At the Einstein ring, some 1.7 shadow radii out at the default lens, nature's wobble is
-    // several times smaller than the one drawn, which at the default Wobble Size (0.035) on a 1080p frame is
-    // some 5 px of an oval nature would not draw there, and 15 px at Wobble Size's top. What nature's law would
-    // cost: light's first-order bend under each mode at every distance, from the ringing's own field along a
-    // ray, which no paper gives beyond the shadow's edge, solved ahead into a table over the distance, the spin
-    // and the mode (days of work), and one read of it a pixel while the hole rings
+    // shadow's edge. At the Einstein ring, 3.34 seen shadow radii out round the default hole, nature's wobble
+    // is 3.6% of the one drawn without spin (the far law of scripts/ringdown/bend.mjs: each tone's quadrupole
+    // bends a ray as a still one at the time it passes), which at the default Wobble Size (0.035) on a 1080p
+    // frame is 7.7 px drawn where nature has 0.28, and 22.0 px at Wobble Size's top where it has 0.8 (measured
+    // 13.12.2026). What nature's law would cost: the far law is solved; near the hole, light's first-order bend
+    // under each tone from the ringing's metric reconstructed along Kerr's ray, which no paper gives beyond the
+    // shadow's edge, solved ahead into a table over the distance, the spin and the tone (days of work), and one
+    // read of it a pixel while the hole rings
     if (u_holeOval_on > 0.0) {
       vec2 n = offset / max(dist, 0.0001);
       vec2 n2 = vec2(n.x * n.x - n.y * n.y, 2.0 * n.x * n.y);

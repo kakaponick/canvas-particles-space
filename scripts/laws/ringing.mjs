@@ -3,7 +3,8 @@
 // each tone's ratio of its wave to its shape (the table scripts/ringdown/strain.mjs solves from Teukolsky's
 // equation), and what `advance` hands the composite pass of it (src/lib/scene.ts, read through stand_in.mjs).
 import { frameOf } from './stand_in.mjs'
-import { zerilliRatio } from '../ringdown/strain.mjs'
+import { COS, swsh, zerilliRatio } from '../ringdown/strain.mjs'
+import { C2, SHADOW, contract, farAgainstRay, harmonicTensor, toneQuadrupole } from '../ringdown/bend.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
@@ -425,6 +426,40 @@ export default function ringing ({ law }, m) {
       const got = ringOval(ring, time, ...view.first, ...view.second, 1, new Float64Array(11), 0)
       const most = Math.max(...want.map(Math.abs))
       t.below(`spin 0.9, a slanting strike at ${time} s: the eleven harmonics against the tones' shape, the most apart, a share of the largest`, Math.max(...want.map((part, at) => Math.abs(got[at] - part))) / most, 1e-6)
+    }
+  })
+
+  // F9's far part (scripts/ringdown/bend.mjs): each tone's mass quadrupole is kappa times its horizon's shape,
+  // kappa = -Q / (2 c_2 omega^2) from the engine's own Q and tone, and far out a ray is bent by it as by a still
+  // quadrupole at the time the ray passes the hole
+  law('Far from a ringing hole light is bent by each tone\'s quadrupole as by a still one at the time the ray passes, the wave\'s own parts cancelling along the ray', t => {
+    // Y^{2m}_ij mbar^i mbar^j = c_2 -2Y_2m in Goldberg's signs, every m: the quadrupole kappa E sends the strain Q sets
+    for (const mode of [2, 1, 0, -1, -2]) {
+      const Y = harmonicTensor(mode)
+      let worst = 0
+      for (const j of [3, 20, 45, 60, 77, 101, 116]) {
+        const c = COS[j]
+        const s = Math.sqrt(1 - c * c)
+        const n = [[s, 0], [0, 0], [c, 0]]
+        const mbar = [[c / Math.SQRT2, 0], [0, -1 / Math.SQRT2], [-s / Math.SQRT2, 0]]
+        const y = contract(Y, n, n)
+        const y2 = contract(Y, mbar, mbar)
+        worst = Math.max(worst, Math.hypot(y[0] - swsh(0, 2, mode, j), y[1]), Math.hypot(y2[0] - C2 * swsh(-2, 2, mode, j), y2[1]))
+      }
+      t.below(`m = ${mode}: the STF tensor against Y_2m, and its mbar mbar against c_2 -2Y_2m, the most apart`, worst, 1e-14)
+    }
+    const terms = [2, 1, 0, -1, -2]
+    for (const spin of [0, 0.9]) {
+      const ring = struck(spin, unit(0.3, 1), STRIKES[1])
+      for (let term = 0; term < 5; term++) {
+        const tone = kerrTone(spin, 2, terms[term], { pitch: 0, fade: 0 })
+        const omega = [tone.pitch, -tone.fade]
+        const kappa = toneQuadrupole([ring.ratio[2 * term], ring.ratio[2 * term + 1]], omega)
+        for (const radii of [3, 10]) {
+          const { apart } = farAgainstRay(kappa, omega, terms[term], radii * SHADOW)
+          t.below(`spin ${spin}, m = ${terms[term]}, ${radii} shadow radii out: the bend along the ray through the tone's whole linear field against the closed form, apart`, apart, 0.01)
+        }
+      }
     }
   })
 }
