@@ -2,6 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### A falling body's dying end, made to read (2026-12-13)
+- Wanted / got: the cube's last light at the shadow's edge read as reddening, by camera, framing and
+  exposure; Exposure never reaches a body, which lies over the graded frame, and a white body is already at
+  the top of its colour, so at `redshift` 1 its end goes brown and out. Its key light, fixed in the space
+  round the hole, lit a face-on cube from below.
+- Missing: a body's own exposure (or the grade laid over the frame's bodies), and a key light the film
+  sets (craft/shapes.md gives the roll and the nearer camera meanwhile).
+- Where: `drawBody` and `LIGHT` in `src/lib/film_body.ts`, `gradeExposure`; `films/falling_cube`.
+
 ### A guide's table kept Base Speed in the unit D1 replaced (2026-12-10)
 - Wanted / got: every value beside a key held to its slider (C5); the table of field looks gave `baseSpeed`
   in the unit before D1, each value still on the slider, and jets of a field the GRMHD tables replaced.

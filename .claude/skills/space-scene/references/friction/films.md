@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### Several previews on one line, each behind the machine's turn (2026-12-13)
+- Wanted / got: four single frames of `films/falling_cube` in one `space.mjs preview` line, the browser
+  started once; each job asked for the turn anew, waited 80 to 190 s behind other agents' films and benches,
+  and one line of three jobs outran the shell's ten minutes.
+- Missing: one turn for every job of a line, or a still sheet of chosen seconds at the film's own size.
+- Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: one preview of every
+  second to read, and a single job for a frame wanted at full size).
+
 ### The film's guide waited in the machine's turn (2026-12-11)
 - Wanted / got: the shape of a one-still film for F7's stills; `space.mjs guide` printed nothing for two
   minutes, behind another agent's check, though the guide is a text; the shape was read off the skill's

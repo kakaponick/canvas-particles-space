@@ -15,7 +15,9 @@
 // whose meta.json names its file). "--input <file.json>" anywhere on the line is what a script reads as input.
 // check writes the JSON a script comes to when it is given a place.
 // Several jobs of one command may follow one another on one line (check a.js b.js, preview a.js a.jpg -
-// b.js b.jpg -); the browser is then started once, where each call starts its own (about a second). One
+// b.js b.jpg -); the browser is then started once, where each call starts its own (about a second), but
+// each job still takes the machine's turn by itself, and other agents' drawing comes between them: the
+// seconds to read go into one preview's list, and only a frame wanted at full size is a job of its own. One
 // line holds one command word: two commands, or two stills, are two calls. A seconds list of "-" leaves the choice of
 // frames to the film: a frame of each shot, or nine spread over it. A preview prints the timeline a check
 // does, so a film about to be previewed needs no check of its own. A script and one .json film on a line read

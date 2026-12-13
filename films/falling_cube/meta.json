@@ -1,0 +1,21 @@
+{
+  "title": "Куб, который не упал",
+  "about": "Куб падает в чёрную дыру: каждая точка по своей прямой к центру, он вытягивается в нить, а по часам камеры краснеет и гаснет у края тени, так его и не перейдя.",
+  "kind": "film",
+  "film": "falling_cube.js",
+  "created": "2026-12-13T02:55:56+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 subagent)",
+      "at": "2026-12-13",
+      "did": "wrote the film blind: no frame drawn, no tool run, every value from a source or named a guess"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "read the blind script back and drew it: the fall's closed form checked against the scene's sum, the approach and the retreat made camera moves under one lens, the picture rolled so the body's light falls from above, the captions moved onto what they name, the ring dimmed and the sky made denser; one film-review round applied; rendered"
+    }
+  ]
+}
