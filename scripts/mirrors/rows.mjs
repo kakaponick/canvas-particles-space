@@ -278,7 +278,7 @@ export function mirrorRows (m) {
   // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
-    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, lightFloor, movingLegFine,
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, heardBefore, lightFloor, movingLegFine,
     sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
   const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
@@ -1325,7 +1325,7 @@ export function mirrorRows (m) {
         glsl('echo sheet table', 'echoMovingLeg', {
           run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
           gives: ['length(vec3(tx, ty, tz)) + late'],
-          uniforms: input => sheetClockUniforms(clockOf(input), 0, 2 * input.slow * Math.hypot(400, 60, -40))
+          uniforms: input => sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(400, 60, -40), input.gap), 2 * input.slow * Math.hypot(400, 60, -40))
         }),
         ts('blast_echo_moving.ts', 'movingLegFine', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLegSeen(input)])
       ],

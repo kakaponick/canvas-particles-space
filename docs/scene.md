@@ -22,7 +22,8 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 | 3D's places and sky; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | 3D's places and sky; The cosmic web; The primordial plasma |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
-| the lens (Ray Traced, Kerr, Horizon Grid); the white hole; the blast's echo | [scene/lens.md](scene/lens.md) | The lens; The White Hole; A blast lights its dust when its light gets there |
+| the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |
+| the blast's echo (Dust Depth, Light Crossing, the dust's sheet) | [scene/echo.md](scene/echo.md) | A blast lights its dust when its light gets there |
 | the camera that moves with the growth (F41) | [scene/comoving_camera.md](scene/comoving_camera.md) | Its rays, sky and shadow; It sees a place carried with the growth where the place stood when its light left |
 | a planet in the hole's stead | [scene/planet.md](scene/planet.md) | A planet in the hole's stead; Its own mass, the hole's unit; It stands in the scene; Its map is handed over |
 | a neutron star in the hole's stead | [scene/neutron_star.md](scene/neutron_star.md) | A neutron star in the hole's stead; Its surface lies inside the rim seen, and takes what reaches it; Its face is bent by its own gravity; Its surface is as hot as its field lets heat out; Its light is a black body's, reddened by the climb and shifted by its turn; It turns about its spin's axis; Its dipole's loops; Its face is all of it that is drawn |

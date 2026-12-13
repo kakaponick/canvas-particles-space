@@ -22,7 +22,7 @@ worth (13.12.2026, its commit; F42).
   0.39 of the horizon's radius from the hole when light at c would get there, lit 7.7 r_s / c late, its light
   found by 48 shots on the place's side and 21 more spent on the other side's and opposite; (69, 34), 77 shots, 41
   of them from square to the place's side, its light 5.7 late; with spins (69, 32), 96 shots, 9.8 late.
-- **Law.** F26's, as the search finds it (docs/scene/lens.md, "A texel takes the first light to get there").
+- **Law.** F26's, as the search finds it (docs/scene/echo.md, "A texel takes the first light to get there").
 - **Target.** The texels a hole leaves as their light arrives found in fewer shots in a row: the table's time is
   its slowest lane's, so the searches of one texel (the place's side, the other, the squares) run side by side
   in lanes of their own and the first light is taken from them; or a texel's search starts from its found
@@ -76,7 +76,7 @@ found again, the bound past the depth).
   does not land near, and no fixed seeding finds it.
 - **The reference** (F42's second part, 13.12.2026). The sky's images missed light that goes round a hole (the finer
   the rings, the more they found); `lab.mjs sheet` now reads against the blast's light front over the sheet
-  (`scripts/lab/sheet_front.mjs`, docs/scene/lens.md, "A texel is judged by the blast's light front"): launches over
+  (`scripts/lab/sheet_front.mjs`, docs/scene/echo.md, "A texel is judged by the blast's light front"): launches over
   the whole sky followed past every row's sphere, every crossing kept, the triangles between them halved where they
   part, a light the search reads apart from it found again in the fine steps. At four halvings by the holes and five
   elsewhere (5.9 million rays, 33 minutes on 14 threads, the fine steps at 5 197 texels 15 more) it lights 1 338 of

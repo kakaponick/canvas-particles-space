@@ -37,8 +37,11 @@ export interface PairHoles {
 // each, the main hole's first; their sizes and floors; light's speed; and the velocity and acceleration of the
 // frame a body's place and velocity are counted from (none: the coordinates' own; the orbiting stars count
 // theirs from the main hole, which moves); and each hole's spin, chi along its axis. pairRow lays one from
-// PairHoles; the stars fill theirs in place
-export const PAIR_ROW = 41
+// PairHoles; the stars fill theirs in place. Last, the line from the main hole to the second and its rate where
+// the holes' places are not the two ends of it, 0 elsewhere: the blast's light far from a turning pair takes each
+// hole's field from where the hole stood at the light's retarded moment, moving on from there (F25,
+// blast_echo_moving.ts), and the terms the two share from the line as they stood apart
+export const PAIR_ROW = 47
 export const PAIR_PLACES = 0
 export const PAIR_SPEEDS = 6
 export const PAIR_FALLS = 12
@@ -49,6 +52,8 @@ export const PAIR_LIGHT = 28
 export const PAIR_FRAME_SPEED = 29
 export const PAIR_FRAME_FALL = 32
 export const PAIR_SPIN = 35
+export const PAIR_APART = 41
+export const PAIR_APART_RATE = 44
 
 /**
  * The row of `holes` with light's speed `light`, a body's place and velocity counted from a frame moving at
@@ -100,6 +105,18 @@ const COSINE = 23
 const SOLVE = 24
 // The line from the main hole to the second, e, and its rate
 const line = new Float64Array(6)
+// The vector from the main hole to the second and its rate (apartOf)
+const apart = new Float64Array(6)
+
+// The vector from the main hole to the second and its rate, into `apart`: the row's own line where it holds one
+// (PAIR_APART), else the places' and the speeds' differences
+function apartOf (row: ArrayLike<number>) {
+  const held = row[PAIR_APART] || row[PAIR_APART + 1] || row[PAIR_APART + 2]
+  for (let c = 0; c < 3; c++) {
+    apart[c] = held ? row[PAIR_APART + c] : row[PAIR_PLACES + 3 + c] - row[PAIR_PLACES + c]
+    apart[3 + c] = held ? row[PAIR_APART_RATE + c] : row[PAIR_SPEEDS + 3 + c] - row[PAIR_SPEEDS + c]
+  }
+}
 
 // The point of the field the body `body` (its place, then its velocity) stands at, into `point`. Written with each
 // division once, as its inverse: a star's frame works it out some ten thousand times
@@ -127,18 +144,19 @@ function pointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   const in2 = 1 / point[R + 1]
   const f1 = 1 - s1 * in1
   const f2 = 1 - s2 * in2
-  const ax = row[PAIR_PLACES + 3] - row[PAIR_PLACES]
-  const ay = row[PAIR_PLACES + 4] - row[PAIR_PLACES + 1]
-  const az = row[PAIR_PLACES + 5] - row[PAIR_PLACES + 2]
+  apartOf(row)
+  const ax = apart[0]
+  const ay = apart[1]
+  const az = apart[2]
   const inGap = 1 / Math.max(Math.sqrt(ax * ax + ay * ay + az * az), 0.000001)
   // The line from the main hole to the second, e, and its rate: the gauge's term is each hole's space laid on the
   // other's potential, less the part of it that would only move the other hole off its place
   const ex = ax * inGap
   const ey = ay * inGap
   const ez = az * inGap
-  const rx = row[PAIR_SPEEDS + 3] - row[PAIR_SPEEDS]
-  const ry = row[PAIR_SPEEDS + 4] - row[PAIR_SPEEDS + 1]
-  const rz = row[PAIR_SPEEDS + 5] - row[PAIR_SPEEDS + 2]
+  const rx = apart[3]
+  const ry = apart[4]
+  const rz = apart[5]
   const along = ex * rx + ey * ry + ez * rz
   line[0] = ex
   line[1] = ey
@@ -832,16 +850,17 @@ function spunPointOf (row: ArrayLike<number>, body: ArrayLike<number>) {
   }
   const r1 = labR[0]
   const r2 = labR[1]
-  const ax = row[PAIR_PLACES + 3] - row[PAIR_PLACES]
-  const ay = row[PAIR_PLACES + 4] - row[PAIR_PLACES + 1]
-  const az = row[PAIR_PLACES + 5] - row[PAIR_PLACES + 2]
+  apartOf(row)
+  const ax = apart[0]
+  const ay = apart[1]
+  const az = apart[2]
   const inGap = 1 / Math.max(Math.sqrt(ax * ax + ay * ay + az * az), 0.000001)
   const ex = ax * inGap
   const ey = ay * inGap
   const ez = az * inGap
-  const rx = row[PAIR_SPEEDS + 3] - row[PAIR_SPEEDS]
-  const ry = row[PAIR_SPEEDS + 4] - row[PAIR_SPEEDS + 1]
-  const rz = row[PAIR_SPEEDS + 5] - row[PAIR_SPEEDS + 2]
+  const rx = apart[3]
+  const ry = apart[4]
+  const rz = apart[5]
   const closing = ex * rx + ey * ry + ez * rz
   const eRateX = (rx - ex * closing) * inGap
   const eRateY = (ry - ey * closing) * inGap

@@ -171,7 +171,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a law of the front's seen radius in the blast's plane, ct = R for a far camera, read off the
   composite, and the matter front's on a sheet at depth, r + (Matter Speed)(tau - r): the law of the echo's
   gate (`scripts/laws/blast.mjs`, "A slow matter front") works it out beside the shader, not from its text.
-- Where: `BLAST_ECHO_MAIN` in `src/lib/composite_show.ts`, `docs/scene/lens.md`.
+- Where: `BLAST_ECHO_MAIN` in `src/lib/composite_show.ts`, `docs/scene/echo.md`.
 
 ### The census's sweeps hold the whole field inside the second hole (2026-12-09)
 - Wanted / got: E13b's check, a second hole's past in the census's four sweeps (`scripts/gl_calls.mjs`); in

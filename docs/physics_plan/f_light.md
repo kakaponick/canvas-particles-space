@@ -87,26 +87,29 @@ of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts` (
 
 ### F25. A blast's light through the far field of a turning pair
 
-Sources: F16 (11.12.2026, `blast_echo_moving.ts`; `docs/scene/lens.md`, "What the moving pair's light leaves");
-E17 (`pair_metric.ts`; `docs/scene/companion.md`, "The field of two holes").
+Sources: F16 (11.12.2026, `blast_echo_moving.ts`; `docs/scene/echo.md`, "What the moving pair's light leaves");
+E17 (`pair_metric.ts`; `docs/scene/companion.md`, "The field of two holes"); F25's first part (13.12.2026, its
+commit: `hearAt`, `lightRow`, `echoSwing`, `RETARDED_FROM` and its three facts, `PAIR_APART`; `docs/scene/echo.md`,
+"Far from a turning pair the light hears each hole from its retarded moment").
 
-- **Now.** The echo's light keeps the pair's metric at every distance, and that metric is the near zone's: its
-  motion terms turn with the holes in the same instant however far off the light stands. Past c / Omega from the
-  pair (13.6 r_s at Size 1 and Distance 2.2, 103 at Size 0.7 and Distance 8; the default camera stands 24 to 29)
-  light crosses a field that swings in place, the lapse's (n . v)² term by 0.022 r_s / r round the closest pair,
-  where nature's field left the holes a light-time before. The card's steps, which grow with the distance, do not
-  resolve the swing: a shot of the sheet's table stands up to 0.016 r_s from the fine light 400 r_s from the
-  closest pair, 4e-5 of its light-time, and the fine light follows a field nature does not have there.
-- **Law.** A moving body bends and delays light as the body it was at the retarded moment, t_r = t - |x - x_a(t_r)|
-  / c (Kopeikin and Schäfer 1999, the Liénard-Wiechert potentials of the linear field); the near zone's metric
-  is its expansion in that delay, good within c / Omega.
-- **Target.** Past a distance the law names, light's pull and clock take each hole where it stood at the light's
-  retarded moment on its circle (a round or two of the equation a pull), joined to the near zone's metric
-  without a step; the card's steps hold what swing is left. Whether the step's field for matter follows is its
-  own finding: matter stays in the frame, mostly within c / Omega.
-- **Done when.** A law holds the blast's light-time to places 50 to 1 000 r_s from the closest pair against the
-  retarded field followed finely, within the row's bar; the composite's and the sheet table's time against
-  master is in the commit.
+- **Built, unchecked** (F25's first part, 13.12.2026, under the operator's word of that day: no law, bench or still
+  run). Past half c / Omega of a hole the blast's light, the camera's ray and the camera's frame hear the hole from
+  its retarded moment, whole past c / Omega, as `docs/scene/echo.md` says; a still pair, a hole that does not turn
+  and light within half c / Omega of both holes take the text they took before. The Done when's laws are entered in
+  `scripts/laws/echo.mjs` ("Light hears each hole of a turning pair ...", "Far from a turning pair the card's steps
+  hold ..."), and the first law of the moving pair's light now holds the pull to the row the light hears.
+- **Left.**
+  - Whether the laws hold: the card's three rounds within 1e-4 r_s / c of the moment solved is an estimate (Newton's
+    second round from a start within the hole's circle, by the equation's curvature), and the card's steps far out,
+    now held to the distance's stride where the moment heard stands still along the light, are unmeasured.
+  - The composite's and the sheet table's time against master, and their programs' compile: a stage past half c /
+    Omega lays the pair up to six times more (`echoMovingHoles` in a loop of its own, inlined once more), and the
+    camera at 24 to 29 r_s from the closest pair stands past its c / Omega.
+  - A pair that merges while the light runs: once the two are one the merged hole turns no more and is heard as it
+    stands, so light far off hears the merger at once where nature's field still carries the pair's.
+  - Whether the step's field for matter follows is its own finding: matter stays in the frame, mostly within c /
+    Omega.
+- **Done when.** The laws entered hold; the composite's and the sheet table's time against master is in a commit.
 
 ### F26. A blast's light where a hole outruns it
 

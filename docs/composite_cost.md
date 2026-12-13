@@ -217,7 +217,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
   its march over the composite's, 171 components against 107, is the search's own state, and inside the spinning
   pull the most live, 354, over the 255 registers a thread of the RTX holds (whether its driver spills there is inferred, not measured). A cut of a long loop is read with
   `lab.mjs hlsl --loops` before its bench.
-  Since then the camera's rays are marched on a coarse grid (F30, docs/scene/lens.md), a quarter of them and the
+  Since then the camera's rays are marched on a coarse grid (F30, docs/scene/echo.md), a quarter of them and the
   pixels where they part: the composite round the spinning pair 0.26 to 0.27 of nature's every ray; the table stays.
 - **A wave moves no picture** (F6): the wave out of the composite is 61 µs cheaper with a struck hole and 32 with a
   merger.

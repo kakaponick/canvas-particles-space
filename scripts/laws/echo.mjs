@@ -44,22 +44,40 @@ export default function echo ({ law, waiting }, m) {
     ['two equal holes 5.7 r_s apart, their spins tilted', { spins: [[0.3, 0.2, 0.8], [0, -0.6, 0.5]] }]
   ]
 
-  law('Light round a pair that moves or spins runs on the null geodesic of the pair\'s metric at Light Crossing 1: the march\'s pull against -Gamma^i_(alpha beta) U^alpha U^beta of pairMetric worked out in differences, the holes where they stand at the light\'s time, with light and followed back against it, and its U null', t => {
+  // The row light at a place is pulled by (lightRow: each hole as the light hears it, F25) carried `dt` on along its
+  // own motion, each hole's place at its velocity, that at its acceleration, that at its rate, and the line between
+  // the holes at its rate: the field whose time's slope the march's symbols take
+  const carried = (row, dt) => {
+    const R = m.pair_metric
+    const out = Float64Array.from(row)
+    for (let c = 0; c < 6; c++) {
+      out[R.PAIR_PLACES + c] += dt * row[R.PAIR_SPEEDS + c]
+      out[R.PAIR_SPEEDS + c] += dt * row[R.PAIR_FALLS + c]
+      out[R.PAIR_FALLS + c] += dt * row[R.PAIR_JERKS + c]
+    }
+    if (row[R.PAIR_APART] || row[R.PAIR_APART + 1] || row[R.PAIR_APART + 2]) {
+      for (let c = 0; c < 3; c++) out[R.PAIR_APART + c] += dt * row[R.PAIR_APART_RATE + c]
+    }
+    return out
+  }
+
+  law('Light round a pair that moves or spins runs on the null geodesic of the pair\'s metric at Light Crossing 1: the march\'s pull against -Gamma^i_(alpha beta) U^alpha U^beta of pairMetric worked out in differences, each hole as the light at the place hears it (F25: where it stands near the pair, from its retarded moment far off) and carried on along its motion, with light and followed back against it, and its U null', t => {
     const out = new Float64Array(10)
     const pull = [0, 0, 0]
     for (const [name, what] of PAIRS) {
       const pair = pairOf(what)
-      const metric = X => {
-        m.pair_metric.pairMetric(E.layLightPair(pair, X[0], new Float64Array(m.pair_metric.PAIR_ROW)), [X[1], X[2], X[3]], out)
-        return [[out[0], out[1], out[2], out[3]], [out[1], out[4], out[5], out[6]], [out[2], out[5], out[7], out[8]], [out[3], out[6], out[8], out[9]]]
-      }
       let off = 0
       let lit = 0
       let asked = 0
       for (const x of [[3, 3, 0.4], [-6, 2, 1], [8, -1, -2], [0.5, 4, 0.2], [-6.4, 0.3, 0.4], [3.6, -0.1, 0.5], [40, 25, -10]]) {
+        const time = 7.1
+        const heard = E.lightRow(pair, x, time, new Float64Array(m.pair_metric.PAIR_ROW))
+        const metric = X => {
+          m.pair_metric.pairMetric(carried(heard, X[0] - time), [X[1], X[2], X[3]], out)
+          return [[out[0], out[1], out[2], out[3]], [out[1], out[4], out[5], out[6]], [out[2], out[5], out[7], out[8]], [out[3], out[6], out[8], out[9]]]
+        }
         for (const v of [[1, 0, 0], [0.3, -0.9, 0.2], [-0.5, 0.4, 0.7]]) {
           for (const sense of [1, -1]) {
-            const time = 7.1
             const clock = E.lightPull(pair, x, v, time, sense, pull)
             // Within a horizon there is no light to ask of
             if (clock < 0) continue
@@ -890,6 +908,94 @@ export default function echo ({ law, waiting }, m) {
     t.above(`an outrun of ${outrun}: places the blast's light reaches, of ${OUTRUN_PLACES.length}`, reached, OUTRUN_PLACES.length / 2)
     t.is(`an outrun of ${outrun}: of them dark`, dark, 0)
     t.below(`an outrun of ${outrun}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, widest, 0.02)
+  })
+
+  // The far field of a turning pair (F25): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c each,
+  // its c / Omega 13.6 r_s, light heard from each hole's retarded moment past half of it
+  law('Light hears each hole of a turning pair from where it stood at the light\'s retarded moment, |x - X(t - delay)| = delay, past c / Omega of it, as it stands within half of it, and the moment between joins the two without a step (F25): lightRow\'s rounds against the moment solved to the last digit', t => {
+    const R = m.pair_metric
+    const pair = pairOf()
+    const time = 7.1
+    const now = E.layLightPair(pair, time, new Float64Array(R.PAIR_ROW))
+    let solved = 0
+    let rounds = 0
+    let heard = 0
+    for (const x of [[40, 25, -10], [-300, 120, 60], [5, 900, -200], [14, -9, 3]]) {
+      const fine = E.lightRow(pair, x, time, new Float64Array(R.PAIR_ROW), 30)
+      const delays = [E.LIGHT_ROW_DELAYS[0], E.LIGHT_ROW_DELAYS[1]]
+      E.lightRow(pair, x, time, new Float64Array(R.PAIR_ROW))
+      const cardDelays = [E.LIGHT_ROW_DELAYS[0], E.LIGHT_ROW_DELAYS[1]]
+      for (let a = 0; a < 2; a++) {
+        if (Math.hypot(...[0, 1, 2].map(c => x[c] - now[R.PAIR_PLACES + 3 * a + c])) < 1 / pair[P.turn + 2]) continue
+        heard++
+        // Past c / Omega the whole retarded moment: the hole there, |x - X(t - delay)| against the delay, and heard
+        // at that place carried on at its velocity then for the delay
+        const then = E.layLightPair(pair, time - delays[a], new Float64Array(R.PAIR_ROW))
+        const place = [0, 1, 2].map(c => then[R.PAIR_PLACES + 3 * a + c])
+        solved = Math.max(solved, Math.abs(Math.hypot(x[0] - place[0], x[1] - place[1], x[2] - place[2]) - delays[a]))
+        solved = Math.max(solved, ...[0, 1, 2].map(c => Math.abs(fine[R.PAIR_PLACES + 3 * a + c] - place[c] - delays[a] * then[R.PAIR_SPEEDS + 3 * a + c])))
+        rounds = Math.max(rounds, Math.abs(cardDelays[a] - delays[a]))
+      }
+    }
+    t.above('places a hole is heard from past c / Omega', heard, 5)
+    t.below('the farthest the moment solved stands off its equation, r_s', solved, 1e-9)
+    t.below('the farthest the card\'s rounds leave the retarded moment off the one solved, r_s / c: within the ten-thousandth the sheet table\'s shape is rounded to', rounds, 1e-4)
+    // Within half c / Omega of both holes the light hears the pair as it stands
+    let near = 0
+    for (const x of [[2, 1, 0.4], [-3, 2, 1], [1, -2, -2]]) {
+      const card = E.lightRow(pair, x, time, new Float64Array(R.PAIR_ROW))
+      for (let k = 0; k < R.PAIR_ROW; k++) near = Math.max(near, Math.abs(card[k] - now[k]))
+    }
+    t.is('the most a row heard within half c / Omega differs from the pair as it stands', near, 0)
+    // Along a line out of the pair, 3 to 30 r_s from its centre, a hole heard moves with the place by no more than a
+    // few times the place's own step: no step where the moment heard leaves the light's own
+    let widest = 0
+    let before = null
+    for (let k = 0; k <= 3000; k++) {
+      const s = 3 + 27 * k / 3000
+      const row = E.lightRow(pair, [0.6 * s, 0.7 * s, 0.39 * s], time, new Float64Array(R.PAIR_ROW))
+      if (before) {
+        for (let c = 0; c < 6; c++) widest = Math.max(widest, Math.abs(row[R.PAIR_PLACES + c] - before[R.PAIR_PLACES + c]) / (27 / 3000))
+      }
+      before = row
+    }
+    t.below('the fastest a hole heard moves along the line, per r_s of it', widest, 5)
+  })
+
+  // F25's Done when: light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and
+  // 3, in the card's steps with the card's rounds of the retarded moment, against the same launches followed in steps
+  // forty times finer with the moment solved to the last digit; launches clear of the holes, in and off the orbit's
+  // plane and along its axis
+  law('Far from a turning pair the card\'s steps hold the blast\'s light through the field each hole sent at its retarded moment (F25): light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and 3, against the same launch followed in steps forty times finer with the retarded moment solved to the last digit, its light-time within the row\'s bar of 0.01 and its landing within the aim\'s miss of 0.002 of the distance', t => {
+    const card = new Float64Array(H.length)
+    const fine = new Float64Array(H.length)
+    const launches = [[0.3, 1, 0.1], [-0.4, -0.9, 0.3], [0.2, -0.3, 0.9], [0.05, 0.1, 1], [-0.6, 0.7, -0.4]]
+    try {
+      for (const slow of [1, 3]) {
+        const pair = pairOf({ slow })
+        let reached = 0
+        let late = 0
+        let missed = 0
+        for (const far of [50, 100, 200, 500, 1000]) {
+          for (const v of launches) {
+            E.RETARDED.rounds = 30
+            const own = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], far, E.MOVING_FINE, fine)
+            E.RETARDED.rounds = 3
+            const got = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], far, E.MOVING_LEG_CARD, card)
+            if (own !== 1) continue
+            reached++
+            t.is(`Light Crossing ${slow}, ${far} r_s, launched along ${v}: the card's light gets there`, got, 1)
+            late = Math.max(late, Math.abs(card[H.time] - fine[H.time]) / fine[H.time])
+            missed = Math.max(missed, Math.hypot(card[H.place] - fine[H.place], card[H.place + 1] - fine[H.place + 1], card[H.place + 2] - fine[H.place + 2]) / far)
+          }
+        }
+        t.above(`Light Crossing ${slow}: launches the fine light takes to their sphere, of 25`, reached, 20)
+        t.below(`Light Crossing ${slow}: the farthest the card's light-time stands off the fine light's, as a share of it`, late, 0.01)
+        t.below(`Light Crossing ${slow}: the farthest the card's landing stands off the fine light's, as a share of the distance`, missed, m.blast_echo.ECHO_LEG_AIM)
+      }
+    } finally {
+      E.RETARDED.rounds = 3
+    }
   })
 
   function dot (a, b) {
