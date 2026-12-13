@@ -12,14 +12,32 @@ Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutron
 - Colour: from some 100 000 K up every heat is one blue white, so `neutronHeat` changes the colour only below
   that (4000 K orange, 6500 K white, 20 000 K pale blue); above it only the heat's ratios across the face
   show: `neutronCaps` 2 is a soft cap, 4 a bright one on a dim star.
+- The climb changes the colour only under some 30 000 K: at a million a star squeezed from `neutronSurface`
+  1.4 to the photon sphere keeps its blue white and 0.71 of its light, while a pole of 6000 K seen from there
+  is a dim brown ball, since Neutron Star scales by the pole's light before the climb.
 - `neutronTilt` 30 to 60 pulses as the caps sweep round; 0 is steady. `neutronSpot` five times the pole's heat
-  is a white spot that saturates, twice a bright cap within the cap.
+  is a white spot that saturates, twice a bright cap within the cap. It is kelvin of its own, no multiple of
+  the pole's: lower it with `neutronHeat`, or a spot left at millions over a pole cooled to thousands burns
+  out as a white blot wider than the star. A spot crossing the middle of a face lit to white is lost in its
+  cap: Neutron Star at 1 with `neutronCaps` 4.5 and a spot of five times the pole's heat, 16 degrees in
+  radius, reads all the way round.
 - `neutronTurn` 0.2, the default, is once in 5 s, a magnetar's pace as it is. The turn's Doppler goes by
   `blackHoleSpin`, not `neutronTurn`: a magnetar shows none, so leave `blackHoleSpin` 0 for one; at 0.9 the
   star is near its breakup.
-- `neutronBend` 1 shows more than half the star (74% at `neutronSurface` 1.41, 64% at 2, all of it below
+- `neutronBend` 1 shows more than half the star (75% at `neutronSurface` 1.4, 64% at 2, all of it below
   1.03); it is the star's own, whatever `lensingEnabled` says. Its surface lies inside the rim seen (at 1.41
-  three Schwarzschild radii out, 1.15 shadow radii), and takes what reaches it as a horizon does.
+  three Schwarzschild radii out, 1.15 shadow radii), and takes what reaches it as a horizon does. A setting
+  lands on the slider's step of 0.05, so 1.03 is reached by a track's key alone.
+- The far side in a film (`films/far_side/far_side.js`): with `spinTilt` and `neutronTilt` equal, 52 each, the
+  spot goes from the middle of the face to 104 degrees round. From 33 Schwarzschild radii a plain ball
+  (`neutronBend` 0) shows 84 degrees round, so the spot sets, its core hidden 2.7 s of a ten-second turn; the
+  bent star at 1.4 shows 113, so the core stays on the face by the rim. Tilts of 55 put the spot 3 degrees
+  inside that rim, half of it past. Half a turn on, at 1.03, the other pole stands straight behind and is
+  drawn as a ring round the rim. The back's 30 degrees take the outer twentieth of the face, so the spot
+  needs its halo (Bloom, with `bloomThreshold` 1.8 so the face itself does not glow) to read there.
+- The turn has no key for its phase: it adds up while `neutronTurn` runs, from a start a tracer finds (at
+  equal tilts the spot is farthest round the back 0.26 of a turn in). A film puts the spot where it wants
+  it at a second by the pace it gives the turn while the picture is still dark.
 - The face is all of the star, as nature has it: no veins, no lit rim, no glow. A halo is Bloom's (bloom.md).
 - The sheet is drawn over the finished frame, star included: set `gridClearing` to `neutronSurface` and
   `gridClearingEdge` a little above it to keep the lines off its face. Its well closes in a round bottom

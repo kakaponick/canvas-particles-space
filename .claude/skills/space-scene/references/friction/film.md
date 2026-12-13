@@ -2,6 +2,39 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### A caption's share of a star worked out by hand (2026-12-13)
+- Wanted / got: the share of a neutron star the film's camera sees, for a caption and a counter; no tool gives
+  it, and the film's first round read it off `surfaceEdge`, a far camera's, 75% where its camera 19
+  Schwarzschild radii off saw 66% (the scene drew the face for a far camera too, until this round).
+- Missing: `measure()` reporting the share of the star the camera sees, from the scene's own law.
+- Where: `measure` in `src/lib/scene_api.ts`; knobs/neutron-star.md (the habit: the grazing ray followed
+  from the camera's distance); `SEEN` in `films/far_side/far_side.js`.
+
+### A star squeezed into a hole stops at the photon sphere (2026-12-13)
+- Wanted / got: a neutron star squeezed until its light goes out, reddening by the climb; Star Surface's climb
+  ends at the photon sphere, at 0.58 of the heat, so the film puts the light out by a hand on Neutron Star,
+  and inside 1.76 Schwarzschild radii the rays that wind round the star are held at the half turn, where the
+  film shows no lit frame.
+- Missing: a collapsing surface's light by its law: the redshift running on as the surface nears the horizon,
+  and the star's second image inside 1.76 Schwarzschild radii.
+- Where: `surfaceEdge` and `surfaceDepth` in `src/lib/ray_image.ts`, `neutronSeen` in
+  `src/lib/composite_bodies.ts`; `films/far_side/far_side.js`, the shot "its light goes out".
+
+### A star's turn cannot be told where to start (2026-12-13)
+- Wanted / got: the hot spot behind the star at the second its gravity comes on; the turn's phase is the
+  scene's own count from its first frame, found by a tracer and set by a pace of its own under the opening's
+  black.
+- Missing: a key for where the star's meridian stands, beside `neutronTurn`.
+- Where: `starFrame` in `src/lib/star_surface.ts`; knobs/neutron-star.md (the habit); `FIRST` in
+  `films/far_side/far_side.js`.
+
+### A guide's value off its slider's step (2026-12-13)
+- Wanted / got: the star at Star Surface 1.41, where neutron-star.md gave the share seen; the plan moved the
+  setting onto the slider's step, 1.4.
+- Missing: the audit holding a number beside a key to its slider's step, as it holds it to the range.
+- Where: `.claude/skills/space-scene/scripts/audit.mjs`, its section 12; knobs/neutron-star.md (now on the
+  step).
+
 ### A falling body's dying end, made to read (2026-12-13)
 - Wanted / got: the cube's last light at the shadow's edge read as reddening, by camera, framing and
   exposure; Exposure never reaches a body, which lies over the graded frame, and a white body is already at

@@ -1,0 +1,21 @@
+{
+  "title": "Обратная сторона",
+  "about": "Нейтронная звезда, чьё тяготение разворачивает к камере её обратную сторону: сжатая сильнее, она видна вся, а потом гаснет, и на её месте стоит чёрная дыра.",
+  "kind": "film",
+  "film": "far_side.js",
+  "created": "2026-12-13T02:29:46+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "wrote the film: a neutron star's face bent by its own gravity, squeezed until all of it is seen, then a hole"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "reviewed and redone: the camera 33 Schwarzschild radii off moved by Black Hole Size through one long lens, the share it sees, a ten-second turn the plain ball hides the spot in, the ring road at the ball's scale, the other pole named on two passes; rendered"
+    }
+  ]
+}

@@ -76,6 +76,11 @@ One law each, popular science in Russian, each with a frame of its own (the grad
 - `spin_cycle.js`: Magnetic Field's jets with Field Lines drawn over them, the hole held low by the camera's
   head, a sentence climbing the funnel's wall, the jet seen down its barrel, the spin slowed until the jets
   die (leave a disc in two jets).
+- `far_side.js`: a neutron star's portrait from 33 Schwarzschild radii through a long lens, the camera moved
+  by `blackHoleSize`: drawn as a plain ball its hot spot sets, with its own gravity bending its light the
+  spot stays on the face, and squeezed it shows all of its surface at once, a counter of the share that
+  camera sees, the other pole named by a line to it; then its light goes out and a hole stands on black,
+  shown by a dense sky alone (no field).
 
 The Ray Traced lens and spin:
 

@@ -25,6 +25,13 @@ Keys: `lensingEnabled` on; `lensingAbsorption`, its one knob (the dark zone roun
   lensed grid") shows exactly what the lens does; for the ring and its mirrored image in the sky itself, a
   nebula (`nebula` about 0.6) behind denser, larger stars (`starCell` about 14, `starsSize` about 2,
   `starsBrightness` about 2.5).
+- A hole on black, shown by stars alone: a sky as dense as `starCell` 8 with `starDensity` 0.25, at
+  `starsBrightness` 3 with no absorption, draws the shadow as a black disc inside a band of small mirrored
+  stars and the Einstein ring's arcs (`films/far_side/far_side.js`, its last shot); the default sky leaves
+  the frame empty there. A long lens magnifies the sky and thins it with the star: `skySize` the focal length
+  times `cameraZoom` (3120 at 3.25) keeps its stars as close on the frame as at Zoom 1. A contact sheet's
+  tiles lose the points: judge it in a still at the film's size, and keep Bloom off the sky, which swells
+  every star into a blot.
 - The thin photon rings inside are the whole sky squeezed: only a bright thing near the hole survives. Grid
   and stars turn to speckle there; orbiting stars with long traces (`orbitCount` 40, `orbitSize` 2.5,
   `orbitTrail` 20) give every ring a copy of their loops. The drawn photon ring sits on top: turn it off to
