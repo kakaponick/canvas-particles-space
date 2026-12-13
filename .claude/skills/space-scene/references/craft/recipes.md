@@ -27,6 +27,30 @@ The lens explained: `gridSky` on, `baseBrightness` down to about 0.3, then keyfr
 the camera nears, the ring, its mirrored image and the photon rings show as a still hole makes them (a film
 reads the ring as `einsteinRadius`); a cut of `lensingEnabled` shows the sky unbent beside it.
 
+A dolly zoom on the lens: the camera moves along `cameraMoveIn` while `cameraZoom` pays the move back, so
+the shadow keeps its size and the Einstein ring, which goes as the root of the distance, crosses the frame.
+- The camera stands half the long side over the shadow's radius away (knobs/three-d.md): 8.889 radii at
+  `blackHoleSize` 10 in 16:9. At a zoom of z it stands at that distance times (1 - z) on `cameraMoveIn`, both
+  keys driven by one function of the same second (`drive`), so the two never part.
+- Even steps of the zoom's root close the ring at a steady pace: at a zoom of 16 the ring is 10.8 shadow radii,
+  outside a 16:9 frame; at 1 it is 3.05.
+- `lensingAbsorption` 0, nature's: at its default the sky inside the ring is darkened into a black disc half
+  the ring wide, which passes for the lens's own work. The lens keeps a cloud's brightness, so inside the
+  ring stands the sky's second picture, turned over, and a frame is dark only where that sky is.
+- A thin sky with one cloud behind the hole (`nebulaSparseness` 0.8, the seed and the camera chosen at the
+  film's own size) is drawn out into a ring: wider than the frame from far off, its inner edge two walls of
+  light at the frame's sides, and whole round the hole from close by.
+- A subject at the hole holds with the shadow: a traced disc as a band on Kepler's circles (`flowAFrom`
+  equal to `flowATo`, `flowGravity` 1, `flowTraceHeat` 1), its stroke kept thin under the zoom
+  (knobs/camera.md). Out to 6.2 radii its light ends at 7% of its peak; it covers the ring's sides, as a real
+  disc seen near its plane does.
+- Pulled back past where the ring meets the frame's sides, the cloud's picture is wider than the frame: a
+  held lens farther back shows a field of haze round a dark spot, no ring, so a counter of the ring's width
+  runs while the ring is whole in the picture.
+- A glide with no speed at either end (a ramp of a fifth of the way each side of an even middle): a move
+  that lands at speed stops the subject's change in one frame.
+- `films/dolly_zoom/dolly_zoom.js`.
+
 A merger: its keys, ease and wave strengths are knobs/companion.md; show it on the sheet, and look at the
 frames half a second either side of the merger, where the hole is an oval and the wave peaks.
 

@@ -1,0 +1,27 @@
+{
+  "title": "Транстрав",
+  "about": "Камера летит к чёрной дыре и настолько же отпускает зум: дыра с диском стоит в кадре, а свет облака из-за неё смыкается в кольцо Эйнштейна.",
+  "kind": "film",
+  "film": "dolly_zoom.js",
+  "created": "2026-12-13T02:19:47+03:00",
+  "made": [
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "wrote the film: a dolly zoom on the lens, the hole held at one size from 370 to 23 Schwarzschild radii"
+    },
+    {
+      "model": "claude-fable-5-2",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "applied a review: Light Absorption 0 and a thin sky with one cloud behind the hole, so the dark and the ring are the lens's own; the disc on Kepler's circles under its heat; a glide at rest at both ends; the pull back run on to a zoom of 56 under a counter, the last line on black"
+    },
+    {
+      "model": "claude-opus-5-5",
+      "agent": "Claude Code (T3 Code)",
+      "at": "2026-12-13",
+      "did": "applied a second review: the hole at Black Hole Size 8 so the ring stands whole inside the scope bars at the stop, the words in the bars, the disc out to 6.2 radii, the pull back ending where the film opened with the counter while the ring is whole, the last line on black corrected to the Einstein radius"
+    }
+  ]
+}

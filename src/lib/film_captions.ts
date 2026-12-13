@@ -642,10 +642,13 @@ export function drawCaptions (
     const pointing = caption.at === 'hole' || caption.at === 'einstein' || caption.at === 'companion'
     if (caption.anchor && !pointing && caption.at !== 'bottom' && caption.at !== 'top' && caption.at !== 'center') ctx.textAlign = caption.anchor
 
-    // The words stay inside the frame, whatever they point at and however far the camera has moved in
+    // The words stay inside the frame, whatever they point at and however far the camera has moved in. Under a
+    // letterbox they keep inside the picture, but words given a place of their own in a bar keep it there, as
+    // a scope film's subtitles stand in its bar: the frame's safe margin alone holds them
     const left = ctx.textAlign === 'center' ? x - widest / 2 : ctx.textAlign === 'right' ? x - widest : x
     x += Math.max(margin - left, 0) - Math.max(left + widest - (width - margin), 0)
-    y = Math.min(Math.max(y, margin + blockHeight / 2), Math.max(height - margin - blockHeight / 2, margin + blockHeight / 2))
+    const room = Array.isArray(caption.at) ? SAFE_MARGIN * shortSide : margin
+    y = Math.min(Math.max(y, room + blockHeight / 2), Math.max(height - room - blockHeight / 2, room + blockHeight / 2))
     const blockLeft = ctx.textAlign === 'center' ? x - widest / 2 : ctx.textAlign === 'right' ? x - widest : x
     // Words that are there to be read are checked for what crowds them: other words, the shapes' strokes,
     // and the interface of each platform the film is made for

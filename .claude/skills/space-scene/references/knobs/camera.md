@@ -11,6 +11,9 @@ measured in").
 - The zoom is a longer lens, not a nearer camera: it widens every stroke with the rest (at `cameraZoom` 4.5 a
   disc close up is one pale mass). A close 3D shot whose strokes stay thin is `cameraMoveIn`. The title and
   a blast's dust are the two things that soften when magnified.
+- A traced disc (`flowTrace`) is magnified as a finished picture: from a zoom of 3 strokes of a pixel or more
+  stand in blocks along its rim (seen at 3.7 with strokes of 1.3 px and of 2.1 px), while `flowASize` 0.3, the
+  slider's lowest, stays smooth up to a zoom of 16.
 - The zoom goes no lower than the whole picture: for a wider sky, use the 3D camera's moves (three-d.md).
 - A blast's `cameraKick` (supernova.md) multiplies the zoom.
 - Labels and graphics that ride on the scene follow the camera.

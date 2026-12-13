@@ -87,6 +87,10 @@ The Ray Traced lens and spin:
 - `ray_closer.js`: the camera from 190 to 2.5 Schwarzschild radii by `blackHoleSize` alone.
 - `ray_deeper.js`: a dive to the photon rings at the shadow's edge, in a tall frame, lit by orbiting stars.
 - `kerr_around.js`: over a spinning hole from pole to pole, `ringSide` and `ringDoppler` following the spin.
+- `dolly_zoom.js`: a dolly zoom on the lens: the camera from 370 to 23 Schwarzschild radii on `cameraMoveIn`
+  while `cameraZoom` pays it back, the shadow and its traced disc (a band on Kepler's circles under its heat)
+  held at one size, the Einstein ring of a cloud behind the hole closing from the frame's sides; scope bars
+  (craft/recipes.md, "A dolly zoom on the lens").
 
 Real black holes:
 

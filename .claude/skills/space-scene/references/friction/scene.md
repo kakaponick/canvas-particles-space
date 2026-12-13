@@ -2,6 +2,18 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A traced disc's band past seven radii drawn as specks (2026-12-13)
+- Wanted / got: the traced disc out to where Novikov and Thorne's light falls to 3% (`flowAFrom` and `flowATo`
+  4.45, `flowASpread` 6.5, 1.2 to 7.7 radii, Black Hole Size 8, the camera from 11 to 180 radii); the disc
+  stood as faint specks, not traced, at every distance. 4.1 and 5.8 (to 7.0 radii) traced; the count (40 000
+  either way, the flow's capacity) and the trail made no difference.
+- Cause: not found; `discReach` (scene.ts) came to 7.85 radii, inside the map, and the flow's gate reads no
+  spread.
+- Missing: the cause, and a traced band as wide as its heat reaches; a band whose births thin out toward its
+  outer edge, so the disc ends where its light does and not at a cut.
+- Where: `flowASpread`, `flowTrace`, `drawDiscMap` (particle_renderer.ts), `discReach` (scene.ts);
+  `films/dolly_zoom`.
+
 ### A shift's size round a spinning hole read by a tracer of one's own (2026-12-13)
 - Wanted / got: F28's size, how far the step's shift leaves Kerr's on the frame; no lab reads a shift against
   Kerr's rays, so two scripts were written for it: rays followed back to the equator from a camera 29 r_s off

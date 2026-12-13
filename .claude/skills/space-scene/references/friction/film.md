@@ -2,6 +2,30 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on what a film shows and says: its looks, words, bodies, narration and the operator's notes, newest first.
 
+### The lens's dark zone taken for nature's (2026-12-13)
+- Wanted / got: a dolly zoom's sky as the lens gives it; a black disc half the ring wide, written into the
+  film's head and a recipe as the far side's faint second picture, until a reviewer named the knob.
+- Cause: a tracer stands on the page's defaults, where `lensingAbsorption` is 0.25, a look (knobs/lensing.md
+  says "0 nature's"; knobs.md gives the `Nature` preset for a film that claims a law).
+- Missing: a film's plan naming the knobs of the laws it draws that stand away from nature's value, as it
+  names the inert ones.
+- Where: `space.mjs check`, `plan.mjs`; SKILL.md, "The tracer"; `films/dolly_zoom`.
+
+### A sky chosen on a 720p tracer was another sky at 1080p (2026-12-13)
+- Wanted / got: a nebula for the lens to gather round the hole, chosen on a 720p sweep; the 1080p film's near
+  frame had one cloud, at its edge.
+- Cause: `nebulaScale` and `starCell` count pixels, so a larger frame holds more and smaller clouds; SKILL.md,
+  "The tracer", says what a 720p tracer judges of the field and nothing of the sky.
+- Missing: a sky sized by the frame (a share of its short side), so a tracer shows the film's sky.
+- Where: `nebulaScale`, `starCell`; knobs/nebula.md; `films/dolly_zoom`.
+
+### A traced disc held through a zoom stood in blocks (2026-12-13)
+- Wanted / got: the traced disc at one size and one grain while the zoom fell from 16 to 1; at a zoom of 3.7
+  its rim stood in rectangles, with strokes of 1.3 px and of 2.1 px alike.
+- Cause: the zoom magnifies the disc's finished picture, strokes and all.
+- Missing: the traced disc drawn at the zoom's own resolution, as the lens's sky is.
+- Where: `flowTrace`, `flowASize`, `cameraZoom`; knobs/camera.md; `films/dolly_zoom`.
+
 ### A caption's share of a star worked out by hand (2026-12-13)
 - Wanted / got: the share of a neutron star the film's camera sees, for a caption and a counter; no tool gives
   it, and the film's first round read it off `surfaceEdge`, a far camera's, 75% where its camera 19
