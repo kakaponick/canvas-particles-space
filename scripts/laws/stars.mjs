@@ -461,9 +461,10 @@ export default function stars ({ law }, m) {
   // stars' own pieces and at pieces 4 times finer (OrbitTuning's fine). Each frame is held to the pair's geodesic
   // followed by RK4 from where the frame started (pairMotion, the frame in 1 000 parts), as a share of its room, its
   // distance from the nearer horizon, until the geodesic comes within a fiftieth of a horizon's radius of one; its
-  // E^2 (pairEnergySq) until the floor takes it, 400 frames at most; and a star flown back as many frames as it flew
-  // forward before a surface took it, 100 at most, from where the frame before the first that came within 3 horizon
-  // radii started, as a share of its room there
+  // E^2 (pairEnergySq) until it comes inside a floor, 400 frames at most; and a star flown back as many frames as it
+  // flew forward before it came inside a floor or a surface took it, 100 at most, from where the frame before the
+  // first that came within 3 horizon radii started, as a share of its room there (inside a floor the hole's own law
+  // moves it to the frame's end, E66, which no frame run back from there mirrors)
   const WHIRLS = [
     { name: 'round the main hole at 0.9', spins: [[0, 0, 0.9], [0, 0, 0]], hole: 0 },
     { name: 'round the second at 0.998', spins: [[0, 0, 0], [0, 0, 0.998]], hole: 1 }
@@ -528,7 +529,7 @@ export default function stars ({ law }, m) {
       let flown = 0
       for (; flown < 100; flown++) {
         trial.fly(FRAME)
-        if (trial.age === 0) break
+        if (trial.age === 0 || Math.min(...away(stateOf(trial)).map((a, j) => a / horizons[j] + 1)) < PAIR_FLOOR) break
       }
       const again = made(near)
       for (let f = 0; f < flown; f++) again.fly(FRAME)
@@ -1133,5 +1134,141 @@ export default function stars ({ law }, m) {
     if (knobs.orbitStarRadius === undefined) return
     t.above(`${name}, Orbit Speed ${speed}: tearings in the minute`, tearings, 0)
     t.below(`${name}, Orbit Speed ${speed}: the fastest debris, in light's speed`, debris, 1)
+  })
+
+  // Inside PAIR_FLOOR of a horizon of a pair on its metric a star moves by that hole's own law in its frame (E66,
+  // ownStar of orbiters.ts), as the field's bodies do, and the hole takes it where its light is lost (leastCapture),
+  // not at the floor. Round the still close pair, the second hole spinning at 0.3 and 0.998 about z: a star let go at
+  // rest 4 of its r_s out along its axis takes the far camera's time of Kerr's axial geodesic from the floor to where
+  // its light is lost (birth.mjs's sum, "A fall along the axis of a spinning hole of a still pair"), within a tenth and
+  // a frame (the main hole, 20 of the second's r_s away, slows that clock some twentieth more); and stars sent past it
+  // from 8 of its r_s out at 0.6 c of proper speed, in its equator and 30 degrees off it, with the spin and against,
+  // aimed from straight at it to 3 of its r_s aside, are taken or gone out of the floor within 40 of its r_s / c of the
+  // far camera's time after they came into it: none circles there. Held at the floor, the stars were taken there (6.2
+  // and 13.5 frames of the scene early along the axis, E31's reading of the field), and held nearer, Kerr's field kept
+  // bodies circling where Kerr has no circle that holds
+  const floorStar = (spin, place, speed) => {
+    const star = createStar({
+      capture: LEAST, farClock: 1,
+      second: { mass: CLOSE.mass, x: CLOSE.apart, radius: CLOSE.mass, capture: leastCapture(spin), spinZ: spin }
+    })
+    ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => { star.orbiters[name][0] = c < 3 ? place[c] : speed[c - 3] })
+    return star
+  }
+  law('Inside the floor of a spinning hole of a still pair a star moves by Kerr\'s law and is taken where its light is lost: round the close pair, the second hole spinning at 0.3 and 0.998, a star let go at rest 4 of its r_s out along its axis takes the far camera\'s time of Kerr\'s axial geodesic from PAIR_FLOOR of its horizon, within a tenth and a frame, and none sent past it stays inside the floor for 40 of its r_s / c', t => {
+    const rs = CLOSE.mass
+    const frame = 0.02
+    for (const spin of [0.3, 0.998]) {
+      const outer = m.units.horizonRadius(spin)
+      const floor = PAIR_FLOOR * outer
+      const inside = star => Math.hypot(star.x - CLOSE.apart, star.y, star.orbiters.z[0]) < floor * rs
+      // The axial fall, by Kerr's geodesic along the axis summed over ln(r - r_+), in the hole's r_s
+      const a = 0.5 * spin
+      const inner = 1 - outer
+      const energy = Math.sqrt((16 - 4 + a * a) / (16 + a * a))
+      const from = Math.log(leastCapture(spin) - outer)
+      const to = Math.log(floor - outer)
+      let kerr = 0
+      for (let cell = 0; cell < 4000; cell++) {
+        const r = outer + Math.exp(from + (to - from) * (cell + 0.5) / 4000)
+        const wide = r * r + a * a
+        kerr += (to - from) / 4000 * wide ** 1.5 * energy / ((r - inner) * Math.sqrt(energy * energy * wide - (r - outer) * (r - inner)))
+      }
+      const fall = floorStar(spin, [CLOSE.apart, 0, 4 * rs], [0, 0, 0])
+      let entered = -1
+      let gone = -1
+      for (let f = 0; f < 20000 && gone < 0; f++) {
+        fall.fly(frame)
+        if (fall.age === 0) gone = f
+        else if (entered < 0 && inside(fall)) entered = f
+      }
+      t.above(`spin ${spin}: the frame the fall is taken in`, gone, 0)
+      t.above(`spin ${spin}: the frames it stood inside the floor before it was taken`, gone - entered, 1)
+      t.near(`spin ${spin}: the far camera's time from ${PAIR_FLOOR} of its horizon to where it is taken, ${(kerr * rs).toFixed(3)} r_s / c by Kerr's geodesic along its axis`,
+        (gone - entered) * frame, kerr * rs, 0.1 * kerr * rs + frame)
+      // The passes
+      let longest = 0
+      let came = 0
+      for (const tilt of [0, 30]) {
+        const way = [0, Math.cos(tilt * Math.PI / 180), Math.sin(tilt * Math.PI / 180)]
+        for (const sense of [1, -1]) {
+          for (const aside of [0, 0.5, 1, 1.5, 2, 2.5, 3]) {
+            const place = [CLOSE.apart + sense * aside * rs - 8 * rs * way[0], -8 * rs * way[1], -8 * rs * way[2]]
+            const star = floorStar(spin, place, way.map(c => 0.6 * c))
+            let within = 0
+            for (let f = 0; f < 4000; f++) {
+              star.fly(frame)
+              if (star.age === 0) break
+              if (inside(star)) {
+                if (within === 0) came++
+                within++
+                longest = Math.max(longest, within)
+              } else within = 0
+            }
+          }
+        }
+      }
+      t.above(`spin ${spin}: stars sent past that came inside the floor`, came, 0)
+      t.below(`spin ${spin}: the longest one stood inside the floor on end, in its r_s / c`, longest * frame / rs, 40)
+    }
+  })
+
+  // Round a moving pair the metric near either hole alone is its own boosted to its velocity (E36), whose geodesic in
+  // the hole's own frame is Schwarzschild's, slowed to nothing by the far camera's clock, t = gamma (t' + beta . x' /
+  // c) (birth.mjs, "A fall into a hole of a moving pair"). The default pair's holes, equal, 21 r_s apart, each at some
+  // 0.11 c (Size 1, Distance 8), turned between frames on their circle round their centre: a star let go at rest in
+  // either hole's own frame 4 r_s from it on the side away from the other takes that far time from the floor to where
+  // the hole takes it, within a tenth and a frame (the other hole slows that clock some 3% more). Held at the floor the
+  // field's bodies crossed it in 1.375 frames of the scene where the geodesic takes 6.19 (E67's reading)
+  law('A star falling into a hole of a moving pair takes the far camera\'s time of the hole\'s own boosted geodesic from PAIR_FLOOR of its horizon to where it is taken: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, within a tenth and a frame', t => {
+    const { pairBoostBy, ownPlace } = m.pair_metric
+    const apart = 21
+    // Their speed apart, sqrt(G (M1 + M2) / d), each hole at half of it about their centre, and the rate they turn at
+    const beside = Math.sqrt(2 * GM / apart)
+    const rate = beside / apart
+    const frame = 0.02
+    const holeAt = (k, time) => k === 0 ? [0, 0, 0] : [apart * Math.cos(rate * time), apart * Math.sin(rate * time), 0]
+    const holeSpeed = (k, time) => [-Math.sin(rate * time), Math.cos(rate * time), 0].map(c => (k === 0 ? -0.5 : 0.5) * beside * c)
+    for (const k of [0, 1]) {
+      const star = createStar({ capture: LEAST, farClock: 1, second: { mass: 1, x: apart, radius: 1, capture: LEAST } })
+      const boost = pairBoostBy(holeSpeed(k, 0), 1, [0, 0, 0, 1])
+      // At rest in the hole's frame 4 r_s out, away from the other (across its motion, where its frame's place is the
+      // stars'): u = gamma (V_k - V_main) dt' / dtau, dt' / dtau = 1 / sqrt(1 - 1 / 4)
+      const out = k === 0 ? -1 : 1
+      const own = boost[3] / Math.sqrt(0.75)
+      const speeds = [holeSpeed(k, 0), holeSpeed(0, 0)]
+      ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => {
+        star.orbiters[name][0] = c < 3 ? holeAt(k, 0)[c] + (c === 0 ? 4 * out : 0) : own * (speeds[0][c - 3] - speeds[1][c - 3])
+      })
+      const energySq = 1 - 1 / 4
+      const from = Math.log(LEAST - 1)
+      const to = Math.log(PAIR_FLOOR - 1)
+      let geodesic = 0
+      for (let cell = 0; cell < 4000; cell++) {
+        const room = Math.exp(from + (to - from) * (cell + 0.5) / 4000)
+        geodesic += (to - from) / 4000 * Math.sqrt(energySq) * (1 + room) / Math.sqrt(energySq - room / (1 + room))
+      }
+      const far = boost[3] * geodesic
+      let entered = -1
+      let gone = -1
+      for (let f = 0; f < 20000 && gone < 0; f++) {
+        const time = (f + 1) * frame
+        const second = holeAt(1, time)
+        star.second.x = second[0]
+        star.second.y = second[1]
+        star.fly(frame)
+        if (star.age === 0) gone = f
+        else if (entered < 0) {
+          const at = holeAt(k, time)
+          const there = ownPlace([star.x - at[0], star.y - at[1], star.orbiters.z[0] - at[2]], pairBoostBy(holeSpeed(k, time), 1, [0, 0, 0, 1]), [0, 0, 0])
+          if (Math.hypot(...there) < PAIR_FLOOR) entered = f
+        }
+      }
+      const name = k === 0 ? 'main' : 'second'
+      t.above(`the hole ${name}: the frame it is taken in`, gone, 0)
+      t.above(`the hole ${name}: the frames it stood inside the floor before it was taken`, gone - entered, 1)
+      t.near(`the hole ${name}: the far camera's time from ${PAIR_FLOOR} of its horizon to where it is taken, ${far.toFixed(3)} r_s / c by its own boosted geodesic`,
+        (gone - entered) * frame, far, 0.1 * far + frame)
+    }
   })
 }

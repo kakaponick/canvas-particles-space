@@ -75,7 +75,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_laws.ts`, `step_space.ts`, `scripts/laws/step_model.mjs` |
-| E66 | A star inside a floor of a pair moves by the hole's own law, and a spinning one takes it where one alone does | | `orbiters.ts`, `scripts/laws/stars.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |

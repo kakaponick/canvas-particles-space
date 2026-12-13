@@ -42,7 +42,8 @@ import { FIELD_PIECE, FIELD_STEPS } from './step_laws'
 import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './tidal_debris'
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
-  PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
+  PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
+  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairMotion, pairWhirled
 } from './pair_metric'
 
 // A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
@@ -283,6 +284,12 @@ export interface Orbiters {
   // Whether the stars' velocities are their own, dx / d tau, as the pair's metric moves them and every law where
   // nothing spins, or Kerr's w, as each spinning hole's own law moves them (carrySpeed)
   ownSpeeds: boolean
+  // Round a pair on its metric, the hole inside whose floor a star ended the frame (ownStar), -1 for none, and there
+  // its 4-velocity in that hole's own frame, u' = dx' / d tau (three numbers a star) and dt' / d tau, which the next
+  // frame goes on from: near a moving horizon two speeds of the frame give one in the stars' (E67)
+  ownHole: Int8Array
+  ownKept: Float64Array
+  ownTime: Float64Array
   // Every random draw of the orbits comes from here, so a seed repeats them
   random: Random
   // The settings the orbits were made for; a change makes them all again
@@ -317,6 +324,9 @@ export function createOrbiters (random: Random): Orbiters {
     secondWas: new Float64Array(3),
     secondKnown: false,
     ownSpeeds: true,
+    ownHole: new Int8Array(MAX_ORBITERS).fill(-1),
+    ownKept: new Float64Array(3 * MAX_ORBITERS),
+    ownTime: new Float64Array(MAX_ORBITERS),
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
@@ -555,6 +565,7 @@ function spawnOrbiter (
   orbiters.passing[i] = 0
   orbiters.lost.fill(0, 2 * i, 2 * i + 2)
   orbiters.tearAt.fill(0, 2 * i, 2 * i + 2)
+  orbiters.ownHole[i] = -1
   orbiters.color[i] = samplePaletteColor(palette, random)
   if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.relativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
@@ -737,8 +748,321 @@ function surfaceMet (kind: number) {
     sphereMove[c] = moveEnds[c] - bodyFrom[o + c] - bodyMove[o + c] * from
     sphereMove[3 + c] = moveEnds[3 + c] - bodyFrom[o + c] - bodyMove[o + c] * to
   }
+  if (kind < 2 && floorOwn[kind] > 0) boostMove(kind)
   sphereMove[6] = surfaces[kind]
   sphereMet(sphereMove)
+}
+
+// ---- Inside a floor of a pair on its metric: the hole's own law in its frame (E66) ----
+//
+// Round a pair on its metric the stars read it no nearer than either floor, PAIR_FLOOR of its horizon (units.ts says
+// why), as the field does. Inside a floor, read in the hole's own frame, a star moves by that hole's own law there, as
+// the field's bodies do (SPACE_OWN_LOOP_GLSL of step_space_pair.ts says the law, E31, E67 and E66): a still hole's frame
+// is the coordinates', a moving one's its own boosted (x' = x - X + kappa beta (beta . (x - X)), ownPlace of
+// pair_metric.ts), where its geodesic is Schwarzschild's (bodyPull at nature's knobs, by its own clock) or, round a
+// spinning hole, Kerr's, the stars' own Kerr law (its constants held through a substep, their pull, the turn of place
+// and speed about the axis, s at Sigma / r^2 of its own time: the substeps of a spin off the metric); the other hole's
+// pull beside it, Schwarzschild's from where it stands, less the hole's own fall, which the frame shares; its far clock
+// gamma (dt' + beta . dx' / c) (framePace), Far Clock's share of it. A star comes in where a substep's move or a whirled
+// piece's meets the floor (the surface of its hole, read in the frame: boostMove) or where it stands inside one as the
+// frame starts (floorHeld): its 4-velocity (c T, u) boosted into the frame (ownSpeedOf), T the pair's metric's there
+// (pairMotion), and round a spinning hole made Kerr's w (kerrBeside); and it moves there till the frame ends (ownStar),
+// as the field's floor's loop does, the hole taking it at its capture radius, where its light is lost (leastCapture
+// round a spin, bodyTaken), not at the floor. As the frame ends its 4-velocity in the frame is kept for the next
+// (Orbiters' ownKept and ownTime), its place and own speed handed back to the stars' frame (labPlace, labSpeedOf,
+// kerrMotion and kerrClock round a spin), which light and the rest read. The pair's metric is not read inside a floor.
+// Three simplifications, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+// taken as recommended), 13.12.2026, E66 of docs/physics_plan.md; the first two are the field's floor's own, whose
+// facts stand over SPACE_OWN_LOOP_GLSL, so a star and a body there move alike. What they leave out: the other hole's
+// spin inside a floor (its turn of space and its spin's share of its pull, some 3 a v / d of a pull itself (r / d)^2 of
+// the own hole's: some 1e-4 of the own pull at the floor at Distance 8); for the rest of the frame a star spends
+// outside the floor it came into, the terms the pair's metric shares beyond each hole's own (some r_s1 r_s2 / (r d) of
+// the lapse); and the turn of each hole's velocity over the frame in the floor's shape, read with the boost as the
+// frame starts (the floor's radius moved by some (gamma - 1) times the angle the pair turns in a frame, 1e-4 r_s at the
+// default pair). Where they stop holding: Distance toward the holes' meeting, below some 2 radii; a spin past 0.96,
+// where a star going round with it between the prograde circle of light and the floor climbs out within the frame; a
+// pair turning a large angle in a frame, which the stars' Orbit Speed and Distance's least do not reach. What nature's
+// law would cost: the other hole's Kerr constants held and turned beside the own hole's in each substep, and a floor
+// tested at each substep's end with the star handed back to the leapfrog or the whirl mid-frame, both on the main
+// thread for the few stars inside a floor; the field's text would part from the stars'
+const floorOwn = new Uint8Array(BODIES)
+// Each hole's boost as the frame starts (pairBoostBy: beta, then gamma), which a floor is read in
+const floorBoosts = new Float64Array(4 * BODIES)
+// The move in sphereMove, from hole `k`, read in its own frame as the frame started (floorBoosts): a line there too
+function boostMove (k: number) {
+  const b = 4 * k
+  const gamma = floorBoosts[b + 3]
+  const kappa = gamma * gamma / (gamma + 1)
+  for (let end = 0; end < 6; end += 3) {
+    const along = kappa * (floorBoosts[b] * sphereMove[end] + floorBoosts[b + 1] * sphereMove[end + 1] + floorBoosts[b + 2] * sphereMove[end + 2])
+    for (let c = 0; c < 3; c++) sphereMove[end + c] += floorBoosts[b + c] * along
+  }
+}
+
+// The hole of a pair on its metric inside whose floor the star at `tried`'s place stands as the frame starts, read in
+// its own frame, the main hole's first (pairOwnFloor's order), or -1
+function floorHeld () {
+  for (let k = 0; k < BODIES; k++) {
+    if (!(floorOwn[k] > 0)) continue
+    const o = 3 * k
+    for (let c = 0; c < 3; c++) {
+      sphereMove[c] = tried[c] - bodyFrom[o + c]
+      sphereMove[3 + c] = sphereMove[c]
+    }
+    boostMove(k)
+    const floor = surfaces[k]
+    if (sphereMove[0] * sphereMove[0] + sphereMove[1] * sphereMove[1] + sphereMove[2] * sphereMove[2] < floor * floor) return k
+  }
+  return -1
+}
+
+// The star inside the floor of hole `k`: its place x' and the speed it keeps there (u', or Kerr's w round a spin), each
+// three numbers, and both where a substep starts; the hole's boost where the bodies stand (ownLay), its unit axis, the
+// other hole's law with no spin, the star's Kerr constants while a substep is open; ds / dt (Far Clock's share of the
+// far camera's), s's pace against its own clock and dt' / d tau, from ownClockAt; and what is worked out in passing
+const ownP = new Float64Array(3)
+const ownV = new Float64Array(3)
+const ownFrom = new Float64Array(6)
+const ownBoost = new Float64Array(4)
+const ownAxis = new Float64Array(3)
+const ownLaw = new Float64Array(6)
+const ownHeld = new Float64Array(4)
+const ownPaces = new Float64Array(3)
+const ownU = new Float64Array(3)
+const ownLab = new Float64Array(3)
+// The star as it is handed to ownStar (its place and own speed in the stars' frame, then the share of the frame it
+// comes in at) and as ownStar hands it back (its place and own speed there)
+const ownIn = new Float64Array(7)
+const ownOut = new Float64Array(6)
+
+// The bodies where they stand at the share `share` of the frame, the pair's row there, and hole `k`'s boost
+function ownLay (k: number, share: number) {
+  flight[TO] = share
+  placeBodies(BODIES, TO)
+  layPair()
+  for (let c = 0; c < 3; c++) ownLab[c] = pairField[PAIR_SPEEDS + 3 * k + c]
+  pairBoostBy(ownLab, 1, ownBoost)
+}
+
+// Round hole `k` the star at ownP keeping ownV: its u' into ownU, dt' / d tau, s's pace against its own clock and ds /
+// dt into ownPaces (the far camera's clock at Far Clock's share, flight[FAR_CLOCK]): round a spin Kerr's clock with
+// its constants there (kerrClock, kerrMotion), else (1 - r_s / r) / E (ownPace), no nearer than its capture radius
+function ownClockAt (k: number, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const size = law[1]
+  const spin = law[2]
+  const placed = Math.sqrt(ownP[0] * ownP[0] + ownP[1] * ownP[1] + ownP[2] * ownP[2])
+  let own = 1
+  let sPace = 1
+  if (spin > 0) {
+    const inSize = 1 / size
+    kerrHeld(ownP[0] * inSize, ownP[1] * inSize, ownP[2] * inSize, ownV[0], ownV[1], ownV[2], law[3], law[4], law[5], spin, paceHeld)
+    kerrClock(ownP[0] * inSize, ownP[1] * inSize, ownP[2] * inSize, law[3], law[4], law[5], spin, paceHeld, clocks)
+    own = Math.max(clocks[0], 1e-9)
+    kerrMotion(ownP, ownV, paceHeld[0], ownAxis, spin, size, 1, ownU)
+    const away = Math.max(placed, leastCapture(spin) * size)
+    const lean = 0.5 * spin * size * (ownP[0] * law[3] + ownP[1] * law[4] + ownP[2] * law[5]) / (away * away)
+    sPace = 1 + tuning.relativity * lean * lean
+  } else {
+    const away = Math.max(placed, bodyTaken[k], 1e-12)
+    const climb = Math.max(1 - size / away, 1e-9)
+    const along = (ownP[0] * ownV[0] + ownP[1] * ownV[1] + ownP[2] * ownV[2]) / away
+    const alongSq = along * along
+    own = ownPace(climb, alongSq, Math.max(ownV[0] * ownV[0] + ownV[1] * ownV[1] + ownV[2] * ownV[2] - alongSq, 0))
+    for (let c = 0; c < 3; c++) ownU[c] = ownV[c]
+  }
+  const time = framePace(own, ownU, ownBoost, 1)
+  ownPaces[0] = (1 + flight[FAR_CLOCK] * (time - 1)) / sPace
+  ownPaces[1] = sPace
+  ownPaces[2] = 1 / own
+}
+
+// Kicks the star at ownP by `share` of s: the other hole's pull (Schwarzschild's, from where it stands in the stars'
+// frame) for half of it, then the own hole's with the frame's fall whole, then the other's again, so the kick is its
+// own mirror; what is per its own time counted in s by Sigma / r^2 (ownClockAt's, laid there)
+function ownKick (k: number, share: number, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const o = 3 * k
+  const other = 3 * (1 - k)
+  const sPace = ownPaces[1]
+  labPlace(ownP, ownBoost, ownLab)
+  for (let side = 0; side < 3; side++) {
+    if (side === 1) {
+      if (law[2] > 0) bodyPull(ownP[0], ownP[1], ownP[2], 0, 0, 0, law, ownHeld, tuning, pulled)
+      else bodyPull(ownP[0], ownP[1], ownP[2], ownV[0], ownV[1], ownV[2], law, ownHeld, tuning, pulled)
+      for (let c = 0; c < 3; c++) ownV[c] += (pulled[c] - pairField[PAIR_FALLS + o + c] * sPace) * share
+      continue
+    }
+    bodyPull(ownLab[0] + bodyAt[o] - bodyAt[other], ownLab[1] + bodyAt[o + 1] - bodyAt[other + 1], ownLab[2] + bodyAt[o + 2] - bodyAt[other + 2],
+      ownV[0], ownV[1], ownV[2], ownLaw, ownHeld, tuning, pulled)
+    for (let c = 0; c < 3; c++) ownV[c] += pulled[c] * 0.5 * share * sPace
+  }
+}
+
+// How fast spinning hole `k` turns the star at ownP with the constants ownHeld about its axis, radians a unit of s
+// (turnRate's, in the hole's frame), into turned[0]
+function ownTurnAt (k: number, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const size = law[1]
+  const inSize = 1 / size
+  kerrTurn(ownP[0] * inSize, ownP[1] * inSize, ownP[2] * inSize, law[3], law[4], law[5], law[2], ownHeld, turned)
+  const away = Math.sqrt(ownP[0] * ownP[0] + ownP[1] * ownP[1] + ownP[2] * ownP[2])
+  const drag = tuning.dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(away, size), tuning.dragFalloff)
+  turned[0] = (drag * turned[0] + tuning.relativity * turned[1]) * inSize
+}
+
+// Turns the star's place and the speed it keeps about the unit axis ownAxis through the hole by `angle`
+function ownTurned (angle: number) {
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const ax = ownAxis[0]
+  const ay = ownAxis[1]
+  const az = ownAxis[2]
+  for (let v = 0; v < 2; v++) {
+    const at = v === 0 ? ownP : ownV
+    const x = at[0]
+    const y = at[1]
+    const z = at[2]
+    const along = (ax * x + ay * y + az * z) * (1 - c)
+    at[0] = x * c + (ay * z - az * y) * s + ax * along
+    at[1] = y * c + (az * x - ax * z) * s + ay * along
+    at[2] = z * c + (ax * y - ay * x) * s + az * along
+  }
+}
+
+/**
+ * Star `i` of `orbiters`, handed in ownIn, flown inside the floor of hole `k` of a pair on its metric by that hole's
+ * own law in its frame from the share of the frame it comes in at to the frame's end (the section's head says the
+ * law), in leapfrog substeps as the stars' own: half a kick, the move, Kerr's turn round a spin, half a kick, each
+ * substep's length its frame time at the mean of the pace at its two ends; bounded by its room round the horizon as
+ * whirlStar's pieces are (pieceSpan of step_laws.ts), by MAX_STEP, and by flight[WHIRL_MOST] of them, the last what is
+ * left. `kept` where it goes on from the 4-velocity in the frame the frame before left it (Orbiters' ownKept). Leaves
+ * its place and own speed in the stars' frame in ownOut and returns 0, or k + 1 where the hole took it, ownOut its
+ * place there, or -1 where its numbers failed
+ */
+function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const o = 3 * k
+  const size = law[1]
+  const spin = law[2]
+  const spinning = spin > 0
+  const elapsed = flight[ELAPSED]
+  const whole = Math.abs(elapsed)
+  const way = elapsed < 0 ? -1 : 1
+  const capture = bodyTaken[k]
+  for (let c = 0; c < 6; c++) ownLaw[c] = c < 2 ? bodyLaw[1 - k][c] : 0
+  for (let c = 0; c < 3; c++) ownAxis[c] = law[3 + c]
+  // In: its place in the frame, and its 4-velocity there, kept from the frame before or boosted from the stars'
+  // (U = u + F T, F the stars' frame's velocity, T the pair's metric's), round a spin made Kerr's w
+  let share = ownIn[6]
+  ownLay(k, share)
+  for (let c = 0; c < 3; c++) ownLab[c] = ownIn[c] - bodyAt[o + c]
+  ownPlace(ownLab, ownBoost, ownP)
+  let time = 1
+  if (kept) {
+    for (let c = 0; c < 3; c++) ownU[c] = orbiters.ownKept[3 * i + c]
+    time = orbiters.ownTime[i]
+  } else {
+    for (let c = 0; c < 6; c++) pairBody[c] = ownIn[c]
+    pairMotion(pairField, pairBody, pairOut)
+    const T = 1 / Math.max(pairOut[3], 1e-9)
+    for (let c = 0; c < 3; c++) ownLab[c] = ownIn[3 + c] + pairField[PAIR_FRAME_SPEED + c] * T
+    ownSpeedOf(ownLab, T, ownBoost, 1, ownU)
+    time = ownBoost[3] * (T - (ownBoost[0] * ownLab[0] + ownBoost[1] * ownLab[1] + ownBoost[2] * ownLab[2]))
+  }
+  if (spinning) kerrBeside(ownP, ownU, time, ownAxis, spin, size, 1, ownV)
+  else for (let c = 0; c < 3; c++) ownV[c] = ownU[c]
+  const most = flight[WHIRL_MOST]
+  const horizon = size * bodyHorizon[2 * k + 1]
+  let left = whole * (1 - share)
+  ownClockAt(k, tuning)
+  let start = ownPaces[0]
+  let startBefore = start
+  for (let piece = 0; left > 0; piece++) {
+    // The substep opens: round a spin the constants it holds and the turn they give where it starts
+    let turnStart = 0
+    if (spinning) {
+      const inSize = 1 / size
+      kerrHeld(ownP[0] * inSize, ownP[1] * inSize, ownP[2] * inSize, ownV[0], ownV[1], ownV[2], law[3], law[4], law[5], spin, ownHeld)
+      ownTurnAt(k, tuning)
+      turnStart = turned[0]
+    }
+    const away = Math.max(Math.sqrt(ownP[0] * ownP[0] + ownP[1] * ownP[1] + ownP[2] * ownP[2]), 1e-12)
+    const room = Math.max(away - horizon, size * bodyRoom[k])
+    const along = Math.abs(ownP[0] * ownV[0] + ownP[1] * ownV[1] + ownP[2] * ownV[2]) / away
+    const fast = Math.sqrt(ownV[0] * ownV[0] + ownV[1] * ownV[1] + ownV[2] * ownV[2])
+    const pace = Math.max(start, 1e-9)
+    const bound = Math.min(FIELD_PIECE * Math.min(room / Math.max(along * pace, 1e-9), away / Math.max(fast * pace, 1e-9),
+      1 / Math.max(Math.abs(turnStart) * pace, 1e-9)), MAX_STEP) / flight[FINE]
+    const frame = piece < most - 1 ? Math.min(left, bound) : left
+    const to = Math.min(share + frame / Math.max(whole, 1e-12), 1)
+    let span = way * frame * Math.max(start + 0.5 * (start - startBefore), 0)
+    let end = start
+    let met = -1
+    for (let c = 0; c < 3; c++) {
+      ownFrom[c] = ownP[c]
+      ownFrom[3 + c] = ownV[c]
+    }
+    for (let round = 0; round < PACE_ROUNDS; round++) {
+      for (let c = 0; c < 3; c++) {
+        ownP[c] = ownFrom[c]
+        ownV[c] = ownFrom[3 + c]
+      }
+      ownLay(k, share)
+      ownClockAt(k, tuning)
+      ownKick(k, 0.5 * span, tuning)
+      // The move, tested against the horizon in the frame, where the hole stands still
+      for (let c = 0; c < 3; c++) {
+        sphereMove[c] = ownP[c]
+        ownP[c] += ownV[c] * span
+        sphereMove[3 + c] = ownP[c]
+      }
+      sphereMove[6] = capture
+      sphereMet(sphereMove)
+      met = sphereMove[7]
+      ownLay(k, to)
+      if (spinning) {
+        ownTurnAt(k, tuning)
+        ownTurned((turnStart + turned[0]) * 0.5 * span)
+      }
+      ownClockAt(k, tuning)
+      ownKick(k, 0.5 * span, tuning)
+      ownClockAt(k, tuning)
+      end = ownPaces[0]
+      const next = 0.5 * way * frame * (start + end)
+      const agreed = Math.abs(next - span) <= PACE_AGREED * Math.abs(next)
+      span = next
+      if (agreed) break
+    }
+    if (met >= 0) {
+      // Taken where its move met the horizon, its place there back in the stars' frame
+      for (let c = 0; c < 3; c++) ownP[c] = sphereMove[c] + (sphereMove[3 + c] - sphereMove[c]) * met
+      labPlace(ownP, ownBoost, ownLab)
+      for (let c = 0; c < 3; c++) {
+        ownOut[c] = bodyAt[o + c] + ownLab[c]
+        ownOut[3 + c] = ownFrom[3 + c]
+      }
+      return k + 1
+    }
+    if (ownP[0] !== ownP[0] || ownV[0] !== ownV[0]) return -1
+    startBefore = start
+    start = end
+    share = to
+    left -= frame
+  }
+  // Out where the frame ends: its 4-velocity in the frame kept for the next, its place and own speed in the stars'
+  ownLay(k, 1)
+  ownClockAt(k, tuning)
+  const own = ownPaces[2]
+  orbiters.ownHole[i] = k
+  for (let c = 0; c < 3; c++) orbiters.ownKept[3 * i + c] = ownU[c]
+  orbiters.ownTime[i] = own
+  const T = 1 / framePace(1 / own, ownU, ownBoost, 1)
+  labSpeedOf(ownU, own, ownBoost, 1, ownLab)
+  for (let c = 0; c < 3; c++) ownOut[3 + c] = ownLab[c] - pairField[PAIR_FRAME_SPEED + c] * T
+  labPlace(ownP, ownBoost, ownLab)
+  for (let c = 0; c < 3; c++) ownOut[c] = bodyAt[o + c] + ownLab[c]
+  return 0
 }
 
 /**
@@ -929,7 +1253,7 @@ function nearestPass (k: number, tuning: OrbitTuning) {
   const law = bodyLaw[k]
   const r0 = Math.sqrt(beside[0] * beside[0] + beside[1] * beside[1] + beside[2] * beside[2])
   const spinning = law[2] > 0
-  const floor = surfaces[k] > 0 ? surfaces[k] : law[1] * (spinning ? leastCapture(law[2]) : 1)
+  const floor = bodyTaken[k] > 0 ? bodyTaken[k] : law[1] * (spinning ? leastCapture(law[2]) : 1)
   if (spinning) {
     const held = bodyHeld[k]
     passLaw[KERR] = 1
@@ -1176,8 +1500,8 @@ const helixIn = new Float64Array(7)
 const helixOut = new Float64Array(6)
 // Each body's least room round its horizon (leastRoom of units.ts), laid once a frame
 const bodyRoom = new Float64Array(BODIES)
-// The star where whirlStar leaves it, place and own speed, and where along its last move it met what it met
-const whirlOut = new Float64Array(6)
+// The star where whirlStar leaves it, place and own speed, and the share of the frame where it met a hole's floor
+const whirlOut = new Float64Array(7)
 
 // The helix a velocity helixIn[0..2] that turns at helixIn[3..5] takes over the time helixIn[6]: how far it moves
 // and the velocity turned, into helixOut (streamMove of step_stream.ts, the step's)
@@ -1231,8 +1555,9 @@ function whirlTime (field: Float64Array) {
  * where one spins, on the pair's metric (stepOrbiters lays its row, its bodies and its surfaces): the field's step's
  * whirled pieces (step_space_whirl.ts), w kept and space's velocity ridden whole. Leaves the star's place and own
  * speed in whirlOut, and returns what it met (meeting of stepOrbiters: 0 nothing, 1 the main body's surface, 2 the
- * second hole's, 3 the main hole's tides, 4 the second's), -1 where it flew past Escape (flight[ESCAPE]), in
- * flight[WHIRL_MOST] pieces at most. Its numbers come in arrays, which box none of them
+ * second hole's, 3 the main hole's tides, 4 the second's; 5 and 6 the main hole's floor and the second's, inside which
+ * it goes on by that hole's own law from the share of the frame in whirlOut[6]: ownStar), -1 where it flew past
+ * Escape (flight[ESCAPE]), in flight[WHIRL_MOST] pieces at most. Its numbers come in arrays, which box none of them
  */
 function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: boolean) {
   const elapsed = flight[ELAPSED]
@@ -1290,12 +1615,17 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
           sy = ty
           sz = tz
         }
+        const ex = x - bodyFrom[o] - bodyMove[o] * flight[TO]
+        const ey = y - bodyFrom[o + 1] - bodyMove[o + 1] * flight[TO]
+        const ez = z - bodyFrom[o + 2] - bodyMove[o + 2] * flight[TO]
         sphereMove[0] = sx
         sphereMove[1] = sy
         sphereMove[2] = sz
-        sphereMove[3] = x - bodyFrom[o] - bodyMove[o] * flight[TO]
-        sphereMove[4] = y - bodyFrom[o + 1] - bodyMove[o + 1] * flight[TO]
-        sphereMove[5] = z - bodyFrom[o + 2] - bodyMove[o + 2] * flight[TO]
+        sphereMove[3] = ex
+        sphereMove[4] = ey
+        sphereMove[5] = ez
+        // (a hole's floor read in its own frame: E66)
+        if (kind < 2 && floorOwn[kind] > 0) boostMove(kind)
         sphereMove[6] = surfaces[kind]
         sphereMet(sphereMove)
         const share = sphereMove[7]
@@ -1305,23 +1635,25 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
           const bx = bodyFrom[o] + bodyMove[o] * flight[TO]
           const by = bodyFrom[o + 1] + bodyMove[o + 1] * flight[TO]
           const bz = bodyFrom[o + 2] + bodyMove[o + 2] * flight[TO]
-          whirlOut[0] = bx + sphereMove[0] + (sphereMove[3] - sphereMove[0]) * share
-          whirlOut[1] = by + sphereMove[1] + (sphereMove[4] - sphereMove[1]) * share
-          whirlOut[2] = bz + sphereMove[2] + (sphereMove[5] - sphereMove[2]) * share
+          whirlOut[0] = bx + sx + (ex - sx) * share
+          whirlOut[1] = by + sy + (ey - sy) * share
+          whirlOut[2] = bz + sz + (ez - sz) * share
         }
       }
       if (meeting > 0) {
         // It stands where it met it, keeping the speed the open piece's two ends give in that share, made its own
-        // speed by the field there
+        // speed by the field there; one that met a hole's floor goes on inside it by that hole's own law from that
+        // share of the frame (ownStar)
         whirlKept[0] = startX + (whirlKept[0] - startX) * first
         whirlKept[1] = startY + (whirlKept[1] - startY) * first
         whirlKept[2] = startZ + (whirlKept[2] - startZ) * first
+        whirlOut[6] = flight[FROM] + (flight[TO] - flight[FROM]) * first
         if (secondMoves) placeBodies(bodies, TO)
         layPair()
         pairFieldAt(pairField, whirlOut, whirlField)
         whirlTime(whirlField)
         for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
-        return meeting
+        return meeting <= 2 && floorOwn[meeting - 1] > 0 ? meeting + 4 : meeting
       }
       if (x * x + y * y + z * z > escape * escape || x !== x) {
         whirlOut[0] = x
@@ -1526,8 +1858,12 @@ export function kickOrbiters (orbiters: Orbiters, flight: number, light: number)
   if (!(before !== flight) || !Number.isFinite(before) || !(light > 0)) return
   const from = before / light
   const to = flight / light
-  const { vx, vy, vz } = orbiters
-  for (let i = 0; i < orbiters.count; i++) vz[i] = flightKick(vx[i], vy[i], vz[i], from, to, 1)
+  const { vx, vy, vz, ownHole, ownKept } = orbiters
+  for (let i = 0; i < orbiters.count; i++) {
+    vz[i] = flightKick(vx[i], vy[i], vz[i], from, to, 1)
+    // (and the speed a star inside a floor keeps in its hole's frame: ownStar)
+    if (ownHole[i] >= 0) ownKept[3 * i + 2] = flightKick(ownKept[3 * i], ownKept[3 * i + 1], ownKept[3 * i + 2], from, to, 1)
+  }
 }
 
 // Forgets the stars and the traces they left
@@ -1768,12 +2104,21 @@ export function stepOrbiters (
   orbiters.ownSpeeds = ownSpeeds
   const secondRadius = second.radius
   // The surfaces a move meets: each body's, and where each hole's tides tear a star, the second's by its own mass,
-  // outside its own surface. A hole of the pair's metric that spins takes a star at its floor, as the field's step
-  // did before it moved a body inside a floor by the hole's own law (stepSpace's floor's loop): nearer, a field held
-  // as it stands there would keep a star circling where Kerr has no circle that holds (E66 of docs/physics_plan.md,
-  // whose stars' part waits)
-  surfaces[0] = onPair && spun ? pairField[PAIR_FLOORS] : taken
-  surfaces[1] = paired ? (onPair && secondSpun ? pairField[PAIR_FLOORS + 1] : bodyTaken[1]) : 0
+  // outside its own surface. On the pair's metric a hole's surface is its floor, read in its own frame: a star that
+  // meets it goes on inside it by that hole's own law (ownStar, E66), which the hole takes it by at its capture
+  // radius; a floor that is the capture radius itself takes it there
+  surfaces[0] = onPair ? pairField[PAIR_FLOORS] : taken
+  surfaces[1] = paired ? (onPair ? pairField[PAIR_FLOORS + 1] : bodyTaken[1]) : 0
+  floorOwn[0] = onPair && pairField[PAIR_FLOORS] > bodyTaken[0] ? 1 : 0
+  floorOwn[1] = onPair && pairField[PAIR_FLOORS + 1] > bodyTaken[1] ? 1 : 0
+  if (onPair) {
+    layPair()
+    for (let k = 0; k < BODIES; k++) {
+      for (let c = 0; c < 3; c++) ownLab[c] = pairField[PAIR_SPEEDS + 3 * k + c]
+      pairBoostBy(ownLab, 1, ownBoost)
+      for (let c = 0; c < 4; c++) floorBoosts[4 * k + c] = ownBoost[c]
+    }
+  }
   const tidalSecond = paired ? tidalRadius(tuning.tidal, tuning.starRadius, tuning.starMass, second.mass) : 0
   // The pace is the same everywhere with no far camera's clock and no hole's own Kerr law: each substep is its
   // own time
@@ -1818,6 +2163,19 @@ export function stepOrbiters (
     let metVY = 0
     let metVZ = 0
     let escaped = false
+    // A star inside a floor of the pair's metric as the frame starts goes on there by that hole's own law (ownStar),
+    // from the 4-velocity in its frame the frame before left where it ended inside that floor; one that comes to a
+    // floor within the frame, from where and when it met it (`hand`, the hole, and the share of the frame)
+    const keptIn = orbiters.ownHole[i]
+    orbiters.ownHole[i] = -1
+    let hand = -1
+    let handShare = 0
+    if (onPair) {
+      tried[0] = sx
+      tried[1] = sy
+      tried[2] = sz
+      hand = floorHeld()
+    }
     // Leapfrog: half a kick, a drift, half a kick. It keeps an orbit's energy over thousands of turns and runs
     // backwards as well as forwards, which is how a negative speed reverses the orbits. Its substep is the
     // frame's share of the far camera's time at Far Clock's pace and of s's against the star's own, taken at
@@ -1826,7 +2184,7 @@ export function stepOrbiters (
     // constants held from the start of a substep part the two ways by the leapfrog's own order)
     let start = 1
     let startBefore = 1
-    if (paced && !whirled) {
+    if (paced && !whirled && hand < 0) {
       flight[FROM] = 0
       if (secondMoves) placeBodies(bodies, FROM)
       tried[0] = sx
@@ -1839,7 +2197,7 @@ export function stepOrbiters (
       start = clocks[0]
       startBefore = start
     }
-    for (let s = 0; s < (whirled ? 0 : steps); s++) {
+    for (let s = 0; s < (whirled || hand >= 0 ? 0 : steps); s++) {
       flight[FROM] = s / steps
       flight[TO] = (s + 1) / steps
       // The first length tried: the pace going on as it moved over the substep before
@@ -2107,6 +2465,11 @@ export function stepOrbiters (
         metVZ = uz
         metShare = 1
       }
+      // (a hole's floor met: inside it the hole's own law goes on from there)
+      if (meeting > 0 && meeting <= 2 && floorOwn[meeting - 1] > 0) {
+        hand = meeting - 1
+        handShare = (s + metShare) / steps
+      }
       if (meeting > 0) break
       const r = Math.sqrt(px * px + py * py + pz * pz)
       if (r > escape || r !== r) {
@@ -2114,10 +2477,14 @@ export function stepOrbiters (
         break
       }
     }
-    if (whirled) {
+    if (whirled && hand < 0) {
       const met = whirlStar(orbiters, i, bodies, secondMoves)
       escaped = met < 0
-      meeting = Math.max(met, 0)
+      meeting = met > 4 ? 0 : Math.max(met, 0)
+      if (met > 4) {
+        hand = met - 5
+        handShare = whirlOut[6]
+      }
       px = whirlOut[0]
       py = whirlOut[1]
       pz = whirlOut[2]
@@ -2133,7 +2500,9 @@ export function stepOrbiters (
           meeting = 0
         } else if (!passTear(orbiters, i, k, px, py, pz, ux, uy, uz, way, tuning)) meeting = 0
       }
-      if (meeting === 0 && !escaped && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
+      if (hand < 0 && meeting === 0 && !escaped && (orbiters.lost[2 * i] > 0 || orbiters.lost[2 * i + 1] > 0)) {
+        meeting = passTurned(orbiters, i, bodies, px, py, pz, ux, uy, uz, way, tuning)
+      }
     }
     // A star that met a surface or the tides stands where it met it, moving as it moved there
     if (meeting > 0 && !whirled) {
@@ -2143,6 +2512,26 @@ export function stepOrbiters (
       ux = metVX + (ux - metVX) * metShare
       uy = metVY + (uy - metVY) * metShare
       uz = metVZ + (uz - metVZ) * metShare
+    }
+    // Inside a hole's floor of the pair's metric the hole's own law moves it on to the frame's end, or till the hole
+    // takes it (ownStar, E66)
+    if (hand >= 0 && !escaped) {
+      ownIn[0] = px
+      ownIn[1] = py
+      ownIn[2] = pz
+      ownIn[3] = ux
+      ownIn[4] = uy
+      ownIn[5] = uz
+      ownIn[6] = handShare
+      const met = ownStar(orbiters, i, hand, handShare === 0 && keptIn === hand, tuning)
+      escaped = met < 0
+      meeting = Math.max(met, 0)
+      px = ownOut[0]
+      py = ownOut[1]
+      pz = ownOut[2]
+      ux = ownOut[3]
+      uy = ownOut[4]
+      uz = ownOut[5]
     }
     // A star a hole's tides tore whole is gone (passFate), and a new star takes its place
     if (meeting > 0 || escaped) {

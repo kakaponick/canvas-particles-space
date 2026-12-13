@@ -75,11 +75,11 @@ export function leastCapture (spin: number) {
 // spinning horizon its pieces must be as short as its room (fieldRoom in step_laws.ts), some 1 800 a frame
 // there. So a body of the field inside this sphere moves by that hole's own law, Schwarzschild's or Kerr's, which
 // the horizon takes it by where its light is lost (leastCapture), round a pair that moves or spins in the hole's own
-// frame (pairOwnFloor of step_space_pair.ts, E31, E67 and E66). A star inside it still moves on the field held as it
-// stands there, and a hole of the pair that spins takes a star at this sphere itself (the stars' surfaces in
-// orbiters.ts): held nearer, Kerr's field kept a body circling where it has no circle that holds, 5 of 1 500 round a
-// second hole spinning at 0.998 (E66 of docs/physics_plan.md, whose stars' part waits). Taken by E14 on the
-// operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended), 11.12.2026
+// frame (pairOwnFloor of step_space_pair.ts, E31, E67 and E66), and so does a star (ownStar of orbiters.ts) and a
+// newborn of the far end round the still pair its past stands in (floorOf of newborn_swirl.ts): held nearer, Kerr's
+// field kept a body circling where it has no circle that holds, 5 of 1 500 round a second hole spinning at 0.998.
+// Taken by E14 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended),
+// 11.12.2026
 export const PAIR_FLOOR = 1.05
 
 /**

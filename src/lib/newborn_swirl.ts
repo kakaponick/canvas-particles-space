@@ -46,8 +46,8 @@
 // model; the field placed so against the stationary field the model's own bodies make, and against itself
 // carried on by the model; a ring's basin against the model's far-end births.
 import { PAIR_FLOOR, SHADOW_RADII, horizonRadius } from './units'
-import { PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FLOORS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPIN, pairField, pairFieldTime, pairMotion, pairOwnTime,
-  pairWhirled } from './pair_metric'
+import { PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FLOORS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPIN, kerrBeside, kerrMotion, pairField, pairFieldTime,
+  pairMotion, pairOwnTime, pairWhirled } from './pair_metric'
 import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { bornLook } from './newborn_fall'
 import { fieldRoom } from './step_laws'
@@ -301,18 +301,13 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[SECOND_AY] = secondSpun > 0 ? -step.companionSpinUp / secondSpun : 0
   into[SECOND_AZ] = secondSpun > 0 ? -step.companionSpinToward / secondSpun : 0
   // Both pull by their metric at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and
-  // Drag Falloff 0 (stepSpace's exactPair); there a spinning hole takes what reaches its floor here, its capture
-  // radius no nearer than PAIR_FLOOR of its horizon, as stepSpace's captures did before E66, where the step moves a
-  // body inside a floor by the hole's own law and its horizon takes it where its light is lost
+  // Drag Falloff 0 (stepSpace's exactPair); inside either floor, PAIR_FLOOR of its horizon, the hole's own law moves
+  // a body, Kerr's round a spin, and its horizon takes it at its capture radius, where its light is lost (floorOf,
+  // as stepSpace's floor's loop: E31, E66)
   const spins = into[SPUN] + into[SECOND_SPUN]
   into[EXACT] = second && step.relativity === 1 && n === 2 && step.gravityStrength === 1 && into[LIGHT] > 0 &&
     (spins === 0 || (step.frameDrag === 1 && step.dragFalloff === 0)) ? 1 : 0
   into[WHIRLED] = into[EXACT] > 0 && spins > 0 ? 1 : 0
-  if (into[WHIRLED] > 0) {
-    const lightSq = into[LIGHT] * into[LIGHT]
-    if (into[SPUN] > 0) into[CAPTURE] = Math.max(into[CAPTURE], PAIR_FLOOR * 2 * into[K] / lightSq * horizonRadius(into[SPUN]))
-    if (into[SECOND_SPUN] > 0) into[SECOND_CAPTURE] = Math.max(into[SECOND_CAPTURE], PAIR_FLOOR * 2 * into[SECOND_K] / lightSq * horizonRadius(into[SECOND_SPUN]))
-  }
 }
 
 // The pair as pair_metric.ts reads it, the main hole at the origin, standing still as the past has it
@@ -1230,7 +1225,7 @@ function pushPair (x: number, y: number, z: number, ux: number, uy: number, uz: 
   const secondSq = sx * sx + sy * sy + sz * sz
   const byMain = mainSq < law[REACH] * law[REACH]
   const bySecond = secondSq < law[SECOND_REACH] * law[SECOND_REACH]
-  const paired = law[WHIRLED] > 0 ? beside : law[EXACT] > 0 && byMain && bySecond
+  const paired = law[WHIRLED] > 0 ? beside : law[EXACT] > 0 && byMain && bySecond && floorOf(x, y, z) < 0
   const light = law[LIGHT]
   let rate = 0
   let sPace = 1
@@ -1336,6 +1331,51 @@ function besideAt (x: number, y: number, z: number, into: boolean) {
   const sign = into ? 1 : -1
   for (let c = 0; c < 3; c++) free[UX + c] += sign * whirlField[PAIR_FIELD_CARRY + c] * time
   beside = into
+  return time
+}
+
+// The hole of a pair on its metric (EXACT) inside whose floor, PAIR_FLOOR of its horizon (pairHoles' floors), the body
+// at (x, y, z) stands, or -1: there the hole's own law moves it beside the other's pull (pushSpace off the metric, as
+// stepSpace's floor's loop does round the still pair the past stands in: E31, E66), Kerr's round a spin, whose
+// horizon takes it at its capture radius, where its light is lost
+function floorOf (x: number, y: number, z: number) {
+  if (!(law[EXACT] > 0)) return -1
+  const sx = x - law[SECOND_X]
+  const sy = y - law[SECOND_Y]
+  const sz = z - law[SECOND_Z]
+  if (x * x + y * y + z * z < pairHoles[PAIR_FLOORS] * pairHoles[PAIR_FLOORS]) return 0
+  return sx * sx + sy * sy + sz * sz < pairHoles[PAIR_FLOORS + 1] * pairHoles[PAIR_FLOORS + 1] ? 1 : -1
+}
+
+// The hole whose floor the body stood in as its last piece opened (floorOf), -1 for none
+let floorHole = -1
+const floorAt = new Float64Array(3)
+const floorAxis = new Float64Array(3)
+
+// Round a spinning hole `k` of a pair the speed kept inside its floor is Kerr's w, which the step's Kerr law keeps
+// (pushSpace's spinning branch): made from its own speed u and dt / dtau `time` coming in from the metric
+// (kerrBeside), and its own speed again going out to it (kerrMotion, with its energy where it stands: kerrHeld), as
+// stepSpace's floor's loop crosses (E66). Nothing round a hole that does not spin, whose own law keeps u as the
+// metric does
+function floorSpeed (x: number, y: number, z: number, k: number, into: boolean, time: number) {
+  const spin = law[k === 0 ? SPUN : SECOND_SPUN]
+  if (!(spin > 0)) return
+  const rs = law[k === 0 ? HORIZON : SECOND_HORIZON]
+  const light = law[LIGHT]
+  floorAt[0] = k === 0 ? x : x - law[SECOND_X]
+  floorAt[1] = k === 0 ? y : y - law[SECOND_Y]
+  floorAt[2] = k === 0 ? z : z - law[SECOND_Z]
+  floorAxis[0] = law[k === 0 ? SPIN_X : SECOND_AX]
+  floorAxis[1] = law[k === 0 ? SPIN_Y : SECOND_AY]
+  floorAxis[2] = law[k === 0 ? SPIN_ALONG : SECOND_AZ]
+  for (let c = 0; c < 3; c++) whirlKept[c] = free[UX + c]
+  if (into) kerrBeside(floorAt, whirlKept, time, floorAxis, spin, rs, light, whirlKept)
+  else {
+    kerrHeld(floorAt[0] / rs, floorAt[1] / rs, floorAt[2] / rs, whirlKept[0] / light, whirlKept[1] / light, whirlKept[2] / light, floorAxis[0], floorAxis[1],
+      floorAxis[2], spin, held)
+    kerrMotion(floorAt, whirlKept, held[0], floorAxis, spin, rs, light, whirlKept)
+  }
+  for (let c = 0; c < 3; c++) free[UX + c] = whirlKept[c]
 }
 
 // The pair's geodesic at (x, y, z) from the main hole keeping (ux, uy, uz), into `motion`: its acceleration by its
@@ -1385,7 +1425,7 @@ function pairPace (x: number, y: number, z: number, ux: number, uy: number, uz: 
   const byMain = x * x + y * y + z * z < law[REACH] * law[REACH]
   const bySecond = sx * sx + sy * sy + sz * sz < law[SECOND_REACH] * law[SECOND_REACH]
   if (!byMain && !bySecond) return alone
-  if (byMain && bySecond && law[EXACT] > 0 && law[WHIRLED] === 0) {
+  if (byMain && bySecond && law[EXACT] > 0 && law[WHIRLED] === 0 && floorOf(x, y, z) < 0) {
     pairStand(x, y, z, ux, uy, uz)
     return 1 + (motion[3] - 1) * clock
   }
@@ -1726,13 +1766,24 @@ function carrySpace (until: number, work = Infinity) {
     const x = free[PX]
     const y = free[PY]
     const z = free[PZ]
-    // (round a spinning pair's metric the speed kept is w within both reaches, as a piece opens: E51)
+    // (round a spinning pair's metric the speed kept is w within both reaches and outside both floors, as a piece
+    // opens: E51; inside a spinning hole's floor Kerr's w, crossed from the metric's and back by floorSpeed: E66)
     if (law[WHIRLED] > 0) {
       const ix = x - law[SECOND_X]
       const iy = y - law[SECOND_Y]
       const iz = z - law[SECOND_Z]
-      const both = x * x + y * y + z * z < law[REACH] * law[REACH] && ix * ix + iy * iy + iz * iz < law[SECOND_REACH] * law[SECOND_REACH]
-      if (both !== beside) besideAt(x, y, z, both)
+      const floor = floorOf(x, y, z)
+      const both = floor < 0 && x * x + y * y + z * z < law[REACH] * law[REACH] && ix * ix + iy * iy + iz * iz < law[SECOND_REACH] * law[SECOND_REACH]
+      if (both !== beside) {
+        if (beside) {
+          const time = besideAt(x, y, z, false)
+          if (floor >= 0) floorSpeed(x, y, z, floor, true, time)
+        } else {
+          if (floorHole >= 0) floorSpeed(x, y, z, floorHole, false, 0)
+          besideAt(x, y, z, true)
+        }
+      }
+      floorHole = floor
       if (beside) spent += WHIRLED_PIECE_WORK - SPACE_PIECE_WORK
     }
     if (damped) pacedSpace(x, y, z)
@@ -1883,6 +1934,7 @@ function standSpace (x: number, y: number) {
   free[T] = 0
   piecesTaken = 0
   beside = false
+  floorHole = -1
 }
 
 /**
