@@ -218,7 +218,10 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 - A neutron star, its variant: the face's law, a black body, is three `exp` and a fourth root a pixel; **The
   neutron star's show leaves the engine** took 72 µs more; the bend through Ray Image's table adds 11 to 35 µs
   (**A planet's and a neutron star's mass**); the lean of its twisted field, one texel a pixel, nothing the card
-  tells (**A neutron star's caps from its twisted field**).
+  tells (**A neutron star's caps from its twisted field**); the face seen from where the camera stands, its
+  ray's leg past the camera (`cameraLeg`) a pixel, 54 slots of 7204 and no temporary, nothing the card tells: the
+  pass with a star at Black Hole Size 7 and Zoom 3.25 read 1.270 and then 0.932 of master's, three runs each in
+  turn, master's runs spread 20% and 3.6% (13.12.2026).
 - Under the card's noise: the lens's sweep without the card's `asin` (B9) and from the pixel's lengths; the
   stylized lens taken out; the uniforms named by rows (**Names for the packed uniforms**: with the names put back
   every source reads as before, and `gl_calls.mjs` counts the same calls); the second hole's ring from where it

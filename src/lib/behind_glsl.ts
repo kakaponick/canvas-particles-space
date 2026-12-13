@@ -3,6 +3,24 @@ import { CLOSEST_CAMERA } from './lens_trace'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
 import { SHADOW_RADII } from './units'
 
+// The sweep of a ray past a camera near a hole, to where it leaves for ever: the step's and the line shaders'
+// (BEHIND_GLSL below), and a neutron star's face's (NEUTRON_GLSL of composite_bodies.ts), one text
+export const CAMERA_LEG_GLSL = `  // How far round a hole a ray of the impact parameter b sweeps from a camera "camera" from the hole, on its
+  // way out, to where it leaves for ever: the integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / camera,
+  // written with u = sin(t) / b as the integral of dt / sqrt(1 + b^2 u^3 / cos^2 t) from 0 to asin(b /
+  // camera), which is smooth to its end even where the camera stands at the ray's nearest point, and taken
+  // at Gauss-Legendre's four points: within 0.0019 radians of the sum from 12 r_s out, which holds the
+  // laws of scripts/laws/rays.mjs (six, 0.00017, cost the step as much).
+  // asin(b / camera) alone, the line's, put a point beside a camera 12 r_s off 13% from where its rays show it
+  float cameraLeg (float b, float camera) {
+    float middle = 0.5 * asin(min(b / camera, 1.0));
+    vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
+    vec4 u = sin(t) / b;
+    vec4 c = cos(t);
+    vec4 f = inversesqrt(1.0 + b * b * u * u * u / max(c * c, vec4(0.000001)));
+    return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451));
+  }`
+
 // In 3D what lies nearer the camera than the nearer black hole is drawn where it is, over the holes, and
 // what lies far behind it is seen through the lens. Between the two the share seen through the lens grows
 // with the depth behind the hole as a thin lens's bend does, d / (D + d) of the sky's for light from d
@@ -157,21 +175,7 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return vec2(slopes.x, SHADOW_RADII - held.x * both) * wound;
   }
 
-  // How far round a hole a ray of the impact parameter b sweeps from a camera "camera" from the hole, on its
-  // way out, to where it leaves for ever: the integral of du / sqrt(1 / b^2 - u^2 + u^3) from 0 to 1 / camera,
-  // written with u = sin(t) / b as the integral of dt / sqrt(1 + b^2 u^3 / cos^2 t) from 0 to asin(b /
-  // camera), which is smooth to its end even where the camera stands at the ray's nearest point, and taken
-  // at Gauss-Legendre's four points: within 0.0019 radians of the sum from 12 r_s out, which holds the
-  // laws of scripts/laws/rays.mjs (six, 0.00017, cost the step as much).
-  // asin(b / camera) alone, the line's, put a point beside a camera 12 r_s off 13% from where its rays show it
-  float cameraLeg (float b, float camera) {
-    float middle = 0.5 * asin(min(b / camera, 1.0));
-    vec4 t = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
-    vec4 u = sin(t) / b;
-    vec4 c = cos(t);
-    vec4 f = inversesqrt(1.0 + b * b * u * u * u / max(c * c, vec4(0.000001)));
-    return middle * dot(f, vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451));
-  }
+${CAMERA_LEG_GLSL}
 
   // cameraLeg (x) with its slope by b, the camera held (y): the integrand's own slope, f^3 b^2 u^3 / (2 b
   // cos^2 t), summed at the same four points, and the sum's end moving out with b, 1 / sqrt(camera^2 - b^2

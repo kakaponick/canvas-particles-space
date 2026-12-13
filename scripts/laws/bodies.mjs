@@ -174,7 +174,7 @@ export default function bodies ({ law }, m) {
     t.is('a second hole\'s ring beside a planet of no mass is the same', beside(0), beside(1))
   })
 
-  law('A neutron star hands the step its surface to take matter at, and the composite the depth its face is bent by', t => {
+  law('A neutron star hands the step its surface to take matter at, and the composite the depth its face is bent by and the camera it is seen from', t => {
     // Star Surface 1.4 on the slider, a rim seen 1.4 shadow radii out: the surface 2.96 r_s out, the radius
     // whose grazing ray, R / sqrt(1 - r_s / R), is seen there
     const STAR = { ...STRAIGHT, neutronStar: 1, neutronSurface: 1.4 }
@@ -198,6 +198,14 @@ export default function bodies ({ law }, m) {
     t.above('degrees round the star its rim shows', space.composite.neutronEdge * 180 / Math.PI, 115)
     t.is('the depth at Surface Bend 0, a flat ball', frameOf(m, { ...STAR, neutronBend: 0 }).composite.neutronDepth, 0)
     t.within('the depth at Surface Bend 0.5', frameOf(m, { ...STAR, neutronBend: 0.5 }).composite.neutronDepth, 0.5 * surfaceDepth(1.4), 1e-12)
+    // The camera it is seen from, the lens's (1 / traceU r_s off): the rim's ray reaches it at the sine
+    // b sqrt(1 - r_s / D) / D, so the rim stands at tan of that angle on the picture, as the shadow does at its own
+    const camera = space.composite.traceU
+    t.above('1 / the camera\'s distance the lens is handed, r_s', camera, 0)
+    const rimSine = 1.4 * SHADOW_RADII * camera * Math.sqrt(1 - camera)
+    t.within('tan of the angle the camera sees the rim at (u_neutronCamera_rim)', space.composite.neutronRim, Math.tan(Math.asin(rimSine)), 1e-12)
+    t.within('the rim\'s impact parameter over the camera\'s distance (u_neutronCamera_reach)', space.composite.neutronReach, 1.4 * SHADOW_RADII * camera, 1e-12)
+    t.within('the rim on the picture over the shadow there', space.composite.neutronRadius / space.composite.horizon, Math.tan(Math.asin(rimSine)) / Math.tan(shadowAngle(camera)), 1e-12)
     t.is('the mass the step is handed under a star, the whole', space.step.holeMass, 1)
   })
 

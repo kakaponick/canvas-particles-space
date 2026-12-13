@@ -24,10 +24,13 @@ Keys: the star `neutronStar`, `neutronSurface`; its heat `neutronHeat`, `neutron
 - `neutronTurn` 0.2, the default, is once in 5 s, a magnetar's pace as it is. The turn's Doppler goes by
   `blackHoleSpin`, not `neutronTurn`: a magnetar shows none, so leave `blackHoleSpin` 0 for one; at 0.9 the
   star is near its breakup.
-- `neutronBend` 1 shows more than half the star (75% at `neutronSurface` 1.4, 64% at 2, all of it below
-  1.03); it is the star's own, whatever `lensingEnabled` says. Its surface lies inside the rim seen (at 1.41
-  three Schwarzschild radii out, 1.15 shadow radii), and takes what reaches it as a horizon does. A setting
-  lands on the slider's step of 0.05, so 1.03 is reached by a track's key alone.
+- `neutronBend` 1 shows more than half the star (to a far camera 75% at `neutronSurface` 1.4, 64% at 2, all of
+  it below 1.03); it is the star's own, whatever `lensingEnabled` says. The camera sees it from where it stands,
+  less the nearer it is: at 1.4, 72% from 62 Schwarzschild radii (`blackHoleSize` 3.7), 69% from the default
+  hole's 29, 66% from 19 (`blackHoleSize` 12), whatever `cameraZoom`; a share for a caption is worked out for
+  the camera's distance (231 / `blackHoleSize` on a 16:9 frame, lensing.md). Its surface lies inside the rim
+  seen (at 1.41 three Schwarzschild radii out, 1.15 shadow radii), and takes what reaches it as a horizon does.
+  A setting lands on the slider's step of 0.05, so 1.03 is reached by a track's key alone.
 - The far side in a film (`films/far_side/far_side.js`): with `spinTilt` and `neutronTilt` equal, 52 each, the
   spot goes from the middle of the face to 104 degrees round. From 33 Schwarzschild radii a plain ball
   (`neutronBend` 0) shows 84 degrees round, so the spot sets, its core hidden 2.7 s of a ten-second turn; the

@@ -709,6 +709,83 @@ export default function rays ({ law }, m) {
     t.below('degrees a star 1.8 r_s deep shows', surfaceEdge(1 / 1.8) / DEGREE, 180)
   })
 
+  // The composite's neutron star (neutronPlace of NEUTRON_GLSL) as the card runs it, for a camera D r_s off:
+  // the place round the star a pixel d of the way from its middle to its rim shows, against the ray followed
+  // directly from that camera at the angle whose tan is d times the rim's, to where it meets the surface
+  const placeRun = readGlsl(cutFunction(m.webgl_shaders.compositeStarFragmentShaderSource, 'neutronPlace').text, { ...CARD, uniforms: imageTable })
+  const starCamera = (D, seen) => {
+    const uCamera = 1 / D
+    const rimSine = seen * CRITICAL_IMPACT * uCamera * Math.sqrt(1 - uCamera)
+    return { uCamera, reach: seen * CRITICAL_IMPACT * uCamera, rim: rimSine / Math.sqrt(1 - rimSine * rimSine) }
+  }
+  // Radians the ray from a camera at 1 / uCamera, theta from the star's direction, sweeps until it meets the
+  // surface at 1 / uSurface, the last stretch by Newton's step on u; NaN for a ray that passes it
+  const meetsSurface = (uCamera, theta, uSurface) => {
+    const ray = [uCamera, slopeFrom(uCamera, theta)]
+    let phi = 0
+    for (let i = 0; i < 1e6 && ray[1] > 0; i++) {
+      const before = ray.slice()
+      stepRay(ray, 1e-3)
+      if (ray[0] >= uSurface) {
+        ray[0] = before[0]
+        ray[1] = before[1]
+        for (let k = 0; k < 6; k++) {
+          const h = (uSurface - ray[0]) / ray[1]
+          stepRay(ray, h)
+          phi += h
+        }
+        return phi
+      }
+      phi += 1e-3
+    }
+    return NaN
+  }
+  // Radians the ray from the camera that grazes the surface, the rim's, sweeps to where it comes nearest
+  const grazes = (uCamera, theta) => {
+    const ray = [uCamera, slopeFrom(uCamera, theta)]
+    let phi = 0
+    while (ray[1] > 0) {
+      stepRay(ray, 1e-4)
+      phi += 1e-4
+    }
+    return phi
+  }
+
+  law('A neutron star seen from a camera near it shows less of itself: each pixel of its face shows the place the ray followed directly from the camera meets the surface, within 0.004 radians, and its rim the farthest place within 0.01, as near as the halving for a far camera finds it there (the mirror neutronSeen), from 12, 33 and 100 r_s; at Star Surface 1.4 from 33 r_s, 70% of it', t => {
+    for (const D of [12, 33, 100]) {
+      for (const seen of [1.1, 1.4, 2]) {
+        const u = surfaceDepth(seen)
+        const camera = starCamera(D, seen)
+        const uniforms = { u_neutronBend: [u, surfaceEdge(u)], u_neutronCamera: [camera.reach, camera.rim] }
+        for (const d of [0.1, 0.3, 0.5, 0.7, 0.9, 0.97]) {
+          const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], uniforms)
+          const direct = meetsSurface(camera.uCamera, Math.atan(d * camera.rim), u)
+          t.near(`radians round a star at Star Surface ${seen} a pixel ${d} of the way to its rim shows, from ${D} r_s`, Math.atan2(x, y), direct, 0.004)
+        }
+        const [x, y] = placeRun({ d: 1 }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], uniforms)
+        const edge = grazes(camera.uCamera, Math.atan(camera.rim))
+        t.near(`radians round a star at Star Surface ${seen} its rim shows, from ${D} r_s`, Math.atan2(x, y), edge, 0.01)
+        if (D === 33 && seen === 1.4) {
+          t.near('the share of the star at Star Surface 1.4 seen from 33 r_s, against the grazing ray', 0.5 * (1 - y), 0.5 * (1 - Math.cos(edge)), 0.005)
+          t.near('the share the grazing ray followed directly from 33 r_s shows', 0.5 * (1 - Math.cos(edge)), 0.70, 0.005)
+        }
+      }
+    }
+    // A ball that bends no light (Surface Bend 0), its radius R the rim's, seen from D: the straight line from
+    // the camera at the pixel's angle meets the sphere where |c + s v| = R, c the camera and v the way it looks
+    for (const D of [12, 33]) {
+      const R = 1.4 * CRITICAL_IMPACT
+      const rimTan = Math.tan(Math.asin(R / D))
+      for (const d of [0.2, 0.6, 0.9, 0.99]) {
+        const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], { u_neutronBend: [0, 0], u_neutronCamera: [R / D, rimTan] })
+        const theta = Math.atan(d * rimTan)
+        const s = D * Math.cos(theta) - Math.sqrt(R * R - (D * Math.sin(theta)) ** 2)
+        const place = Math.atan2(s * Math.sin(theta), D - s * Math.cos(theta))
+        t.near(`radians round a flat ball a pixel ${d} of the way to its rim shows, from ${D} r_s`, Math.atan2(x, y), place, 0.0005)
+      }
+    }
+  })
+
   // Ten rays from a camera 30 r_s from the hole, by their impact parameter in the shadow's: three that fall
   // in, the last within 1% of the shadow's edge, six that turn, the first within 1% of it, and one that
   // leaves facing away from the hole

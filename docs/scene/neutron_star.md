@@ -14,10 +14,11 @@ Changes with it:
 
 ## Its face is bent by its own gravity
 
-A pixel b from the star's middle shows the place psi where a point of a sphere of its radius is seen b from the centre, b(R, psi): Ray Image's law, read from its table (`neutronSeen` in `composite_bodies.ts`), so matter landing on the star is drawn on its surface.
+A ray of impact parameter b shows the place psi where a point of a sphere of its radius is seen b from the centre, b(R, psi), by a far camera: Ray Image's law, read from its table (`neutronSeen` in `composite_bodies.ts`), so matter landing on the star is drawn on its surface. The scene's camera is no far one, and sees the ray's place nearer the middle (`neutronPlace`).
 
 - b only grows from middle to rim, so psi is found by halving (`NEUTRON_HALVINGS` reads). The rim's ray leaves the surface `surfaceEdge` round (`u_neutronBend_edge`), past a flat ball's quarter turn.
-- Heat and light are read at psi. Light leaves at the angle whose sine is b / b_rim, so its cosine is the flat ball's `n.z`; its way along the surface toward the camera is that sine over sin(psi) (`lean`), which the turn's shift reads.
+- The camera stands where the lens's does (`cameraU`). A static camera D off sees the ray of impact parameter b at the angle whose sine is b sqrt(1 - r_s / D) / D, so the rim lies at tan of the rim's angle on the picture (`u_neutronCamera_rim`, the shadow's own law, a little more than Star Surface times the shadow up close), and a pixel's b over the rim's is its sine over the rim's. The ray still sweeps `cameraLeg` round the star past the camera before it leaves (the step's text, `CAMERA_LEG_GLSL` of `behind_glsl.ts`), so the place is the far camera's less that, and a nearer camera sees less of the star: at Star Surface 1.4, 74.8% from far off, 72% from 62 r_s, 69% from the default hole's 29, 66% from 19. A flat ball is seen the same way, asin(b / R) less asin(b / D).
+- Heat and light are read at psi. Light leaves at the angle whose sine is b / b_rim, whatever the light's bend; its way along the surface toward the camera is that sine over sin(psi) (`lean`), which the turn's shift reads.
 - Surface Bend (`neutronBend`) is the share of the depth drawn (`composite.neutronDepth`), the climb's reddening with it; the rim stays at Star Surface, and 0 is the flat, unreddened ball.
 - Nearer the photon sphere than 1.76 r_s rays wind round and show the star again: held at the table's half turn, the far point a ring at the rim.
 
@@ -31,11 +32,11 @@ Changes with it:
 
 Checked:
 
-- `pnpm test`: `scripts/laws/rays.mjs` (how much of the star is seen, its poles inside the picture) and `scripts/laws/bodies.mjs` (the capture sphere, depth and edge `advance` hands, with 3D on and off). Seen straight on at Surface Bend 1, the inner face is the flat ball's shrunk by sqrt(1 - r_s / R).
+- `pnpm test`: `scripts/laws/rays.mjs` (how much of the star is seen, its poles inside the picture; and from a camera near it, `neutronPlace` on the card against the ray followed directly from 12, 33 and 100 r_s, within 0.004 radians, the rim within 0.01 as the far camera's halving finds it, and a flat ball against the straight line) and `scripts/laws/bodies.mjs` (the capture sphere, depth, edge and camera `advance` hands, with 3D on and off). Seen straight on at Surface Bend 1, the inner face is the flat ball's shrunk by sqrt(1 - r_s / R).
 
 Gated:
 
-- With no star, or at Surface Bend 0, nothing runs but one comparison in the star's branch.
+- With no star nothing of it runs. At Surface Bend 0 a pixel of the face takes the flat ball's place, two arcsines.
 
 ## Its surface is as hot as its field lets heat out
 

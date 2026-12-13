@@ -264,13 +264,17 @@ export interface CompositeSettings {
   ringGlowSkirt: number
   ringGlowCoreShare: number
   ringGlowSkirtShare: number
-  // A neutron star in the hole's stead: its brightness (0: none), its radius in shadow radii
+  // A neutron star in the hole's stead: its brightness (0: none)
   neutron: number
-  neutronSurface: number
   // How deep in its well its surface lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
   // ball), and how far round it the rim's ray leaves the surface, in radians (ray_image.ts)
   neutronDepth: number
   neutronEdge: number
+  // The camera it is seen from: the rim's impact parameter over the camera's distance, tan of the angle the
+  // camera sees the rim at from its middle, and the rim's radius on the picture, px at the focal length
+  neutronReach: number
+  neutronRim: number
+  neutronRadius: number
   // Its frame as the camera sees it (right, up, toward it): its spin's axis and its magnetic north pole, which
   // has turned with it (star_surface.ts, starFrame)
   neutronSpin: Float64Array
@@ -2651,7 +2655,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
     put2(gl, u.neutron,
       'light', settings.horizon > 0 ? settings.neutron : 0,
-      'radius', Math.max(settings.neutronSurface, 1) * settings.horizon * ratio)
+      'radius', settings.neutronRadius * ratio)
     if (settings.neutron > 0) {
       const spin = settings.neutronSpin
       const magnet = settings.neutronMagnet
@@ -2663,6 +2667,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.neutronFace, 'speed', settings.neutronSpeed, 'doppler', settings.neutronDoppler, 'darkening', settings.neutronDarkening)
       // Its face bent by its own gravity reads Ray Image's table, sent the first time either needs it
       put2(gl, u.neutronBend, 'depth', settings.neutronDepth, 'edge', settings.neutronEdge)
+      put2(gl, u.neutronCamera, 'reach', settings.neutronReach, 'rim', settings.neutronRim)
       sendRayImage(settings.neutronDepth > 0)
     }
     // The planet stands where the hole is drawn, as large as the hole is drawn: none while there is no hole

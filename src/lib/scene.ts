@@ -727,9 +727,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       ringGlowCoreShare: 0.3,
       ringGlowSkirtShare: 0.12,
       neutron: 0,
-      neutronSurface: 0,
       neutronDepth: 0,
       neutronEdge: 0,
+      neutronReach: 0,
+      neutronRim: 0,
+      neutronRadius: 0,
       neutronSpin: new Float64Array([0, 1, 0]),
       neutronMagnet: new Float64Array([0, 1, 0]),
       neutronKelvin: 0,
@@ -2868,7 +2870,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     own.neutronTurned = (own.neutronTurned + dt * state.neutronTurn * 2 * Math.PI) % (2 * Math.PI)
     composite.neutron = state.neutronStar
     if (state.neutronStar > 0) {
-      composite.neutronSurface = state.neutronSurface
       // Its face as its own gravity bends it (Surface Bend of nature's): how deep in its well the surface
       // lies, and how far round the star the rim's ray reaches it, which is all of it seen
       const depth = surfaceDepth(starSeen)
@@ -2877,6 +2878,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.neutronDepth = bend
         composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
       }
+      // and the camera it is seen from, where the lens's stands (cameraU): the rim's ray, its impact parameter
+      // starSeen shadows', reaches it at the sine b sqrt(1 - r_s / D) / D, so the rim is drawn at tan of that
+      // angle, as the shadow is (shadowSeen), and the face as that camera sees it, less of it the nearer it is
+      const rimImpact = starSeen * CRITICAL_IMPACT
+      const rimSine = Math.min(rimImpact * cameraU * Math.sqrt(1 - cameraU), 0.999)
+      composite.neutronReach = rimImpact * cameraU
+      composite.neutronRim = rimSine / Math.sqrt(1 - rimSine * rimSine)
+      composite.neutronRadius = settings.focal * composite.neutronRim
       // Its own frame as the camera sees it (star_surface.ts): the spin's axis, the one the Horizon Grid and
       // Sheet Marks stand about, and the magnetic north pole Magnetic Tilt from the axis toward a meridian that
       // stood toward the scene's right, turned about the axis as far as the star has turned

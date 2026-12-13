@@ -6,6 +6,7 @@
 import { RING_BINS } from './ring_energy'
 import { DISC_GLSL } from './disc_glsl'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
+import { CAMERA_LEG_GLSL } from './behind_glsl'
 import { LEAN_CELLS } from './star_surface'
 import type { UniformRows } from './uniform_rows'
 
@@ -89,15 +90,18 @@ export const NEUTRON_ROWS = {
   // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
   // ball), how far round it the rim's ray leaves its surface, in radians
   neutronBend: ['depth', 'edge'],
+  // The camera the face is seen from: the rim's impact parameter over the camera's distance, and tan of the
+  // angle from the star's middle the camera sees the rim at
+  neutronCamera: ['reach', 'rim'],
 } as const satisfies UniformRows
 
 // A neutron star in the hole's stead, in the programs built for it alone (NEUTRON_STAR): a scene with no star
 // runs a pass that carries none of its code, since a branch the scene never takes still cost the pass
 // (docs/frame_cost.md)
 export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
-  // Where on a neutron star the ray through a pixel left its surface: the sine and cosine of the angle
-  // round the star's middle from the line to the camera, for a pixel "share" of the way from the middle to
-  // the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
+  // Where on a neutron star the ray to a far camera left its surface: the sine and cosine of the angle
+  // round the star's middle from the line to the camera, for a ray whose impact parameter is "share" of the
+  // rim's, which a far camera sees that share of the way from the middle to the rim. The star's own gravity bends the light of its face (u_neutronBend_depth: Schwarzschild radii in
   // its radius): the ray seen b from the middle left the sphere where a point of it is seen b from the
   // centre, b(R, psi), the law Ray Image draws matter by, read from its table (ray_image.ts: what the lens
   // adds to R sin(psi), as a multiple of the weak field's, the primary image's block of its rows), so matter
@@ -123,6 +127,34 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
     }
     float psi = 0.5 * (low + high);
     return vec2(sin(psi), cos(psi));
+  }
+
+${CAMERA_LEG_GLSL}
+
+  // Where on a neutron star the ray through a pixel "d" of the way from its middle to its rim on the picture
+  // left its surface, seen from where the camera stands: x and y the sine and cosine of the angle round the
+  // star's middle from the line to the camera, z the sine of the angle the light leaves the surface at. The
+  // camera is a static one u_neutronCamera_reach rim-rays' impact parameters off: it sees the ray of impact
+  // parameter b at an angle whose sine is b sqrt(1 - r_s / D) / D, and tan of that angle lies on the picture,
+  // u_neutronCamera_rim at the rim, so b over the rim's is the pixel's sine over the rim's. A far camera sees
+  // the place neutronSeen finds, a flat ball's asin(b / b_rim) at Surface Bend 0; this camera sees the ray
+  // before it has swept the last of that, what it sweeps from the camera out to where it leaves (cameraLeg,
+  // the flat ball's asin(b / D)), and so less of the star, a camera on the star's rim nothing past it
+  vec3 neutronPlace (float d) {
+    float rim = u_neutronCamera_rim;
+    float share = min(d * sqrt((1.0 + rim * rim) / (1.0 + d * d * rim * rim)), 1.0);
+    vec2 far = vec2(share, sqrt(max(1.0 - share * share, 0.0)));
+    float leg = asin(min(share * u_neutronCamera_reach, 1.0));
+    if (u_neutronBend_depth > 0.0) {
+      // The ray in the drawn star's Schwarzschild radii, the camera as many of its rims off
+      float u = u_neutronBend_depth;
+      float b = 1.0 / (u * sqrt(1.0 - u));
+      far = neutronSeen(share);
+      leg = cameraLeg(max(share * b, 0.000001), b / max(u_neutronCamera_reach, 0.000001));
+    }
+    float c = cos(leg);
+    float s = sin(leg);
+    return vec3(far.x * c - far.y * s, far.y * c + far.x * s, share);
   }
 
   // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c
@@ -163,25 +195,22 @@ export const NEUTRON_GLSL = `#ifdef NEUTRON_STAR
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
   // radius its rim is seen at, each pixel the light of the place of the surface whose ray reaches the camera
-  // there (neutronSeen, as the star's own gravity bends it), as hot as its field makes it, turning about the
-  // star's spin's axis (neutronLight), over the light behind it
+  // there (neutronPlace, as the star's own gravity bends it and as far off as the camera stands), as hot as
+  // its field makes it, turning about the star's spin's axis (neutronLight), over the light behind it
   vec3 neutronStar (vec3 color, vec2 fromHole, float px) {
     float d = length(fromHole) / u_neutron_radius;
     if (d >= 1.0) return color;
     float edge = 2.0 * px / u_neutron_radius;
-    vec2 p = fromHole / u_neutron_radius;
-    // The way the light leaves the surface: on a ball that bends no light the place facing the pixel, and
-    // the cosine of its angle to the normal is sqrt(1 - (b / b_rim)^2) whether the light is bent or not
-    vec3 n = vec3(p.x, -p.y, sqrt(max(1.0 - dot(p, p), 0.0)));
-    vec3 at = n;
-    float lean = 1.0;
-    if (u_neutronBend_depth > 0.0) {
-      vec2 place = neutronSeen(min(d, 1.0));
-      at = vec3(vec2(p.x, -p.y) * (place.x / max(d, 0.000001)), place.y);
-      lean = d / max(place.x, 0.000001);
-    }
+    // The place, on the pixel's side of the middle; the cosine of the angle the light leaves the surface at is
+    // sqrt(1 - (b / b_rim)^2) whether the light is bent or not, and its way along the surface toward the
+    // camera that sine over the place's
+    vec3 place = neutronPlace(d);
+    vec2 side = vec2(fromHole.x, -fromHole.y) / max(length(fromHole), 0.000001);
+    vec3 at = vec3(side * place.x, place.y);
+    float lean = place.z / max(place.x, 0.000001);
+    float mu = sqrt(max(1.0 - place.z * place.z, 0.0));
     // Neutron Star's brightness is a share of the screen's numbers, its light that share to the gamma
-    return mix(color, neutronLight(at, n.z, lean) * pow(u_neutron_light, SCREEN_GAMMA), smoothstep(1.0, 1.0 - edge, d));
+    return mix(color, neutronLight(at, mu, lean) * pow(u_neutron_light, SCREEN_GAMMA), smoothstep(1.0, 1.0 - edge, d));
   }
 #endif`.replace('NEUTRON_HALVINGS', String(NEUTRON_HALVINGS))
   .replace(/RAY_LAST/g, `${RAY_IMAGE_SIDE - 1}.0`)
