@@ -91,7 +91,7 @@ Packages that edit one file take turns; the rest run side by side.
 | G6 | `advance` in stages whose order is the code's | C4 | `scene.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | | many |
-| G10 | The scene's state in one place | | `scene.ts`, `space_grid.ts` |
+| G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
 
 ## Left as it is, with the reason
 

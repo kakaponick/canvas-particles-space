@@ -102,8 +102,11 @@ panel): what a viewer of any video player reaches for is there and works as it d
   what the main thread carries from step to step, copied whole by `state_copy.ts`; what the card keeps between
   frames, copied on the card; the film's settings and the title sprite in place.
 - **Anything new the scene or the renderer carries from one frame to the next joins the copy**, or a seek
-  shows another frame than the render. Check it with two live players, one with `keep: false`, compared pixel
-  for pixel after the same seeks (an overlay's picture differs on its first frames: Chrome's, not the scene's).
+  shows another frame than the render: on the main thread a field of `own` in `scene.ts` (`docs/render.md`,
+  "The scene's state is in one place"). `node scripts/lab.mjs seek` holds the scene's: a play and a seek from
+  a copy to one frame, its measure() and its bytes, in scenes where a memo, the merger and the sheet's marks
+  run. A film's player is checked with two live players, one with `keep: false`, compared pixel for pixel
+  after the same seeks (an overlay's picture differs on its first frames: Chrome's, not the scene's).
 - **Copies are kept every `KEEP_SECONDS`**, thinned past `KEEP_BYTES`, and taken further from the newest in
   what a tick leaves (`FILL_PAUSED_MS`, `FILL_PLAYING_MS`).
 - **Only a frame the film alone put there is kept**: none while the viewer turns the camera or tilts a phone,

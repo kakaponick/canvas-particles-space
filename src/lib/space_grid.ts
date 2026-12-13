@@ -243,20 +243,6 @@ export function createGridInstances (): Float32Array {
   return instances
 }
 
-// Kept at module level so that laying the sheet out allocates nothing: Well Shape and the sheet's edge in the
-// main well's throat radii, for the wells' depths (shapeWell)
-let shapeShare = 0
-let shapeRim = 1
-
-/**
- * Sets how the wells are drawn before the sheet is laid: `shape` of the way from slowed time to curved
- * space, the well of space cut at the sheet's edge, `rim` throat radii from the main hole
- */
-export function shapeWell (shape: number, rim: number) {
-  shapeShare = Math.min(Math.max(shape, 0), 1)
-  shapeRim = rim
-}
-
 /**
  * The pose the sheet is seen through with 3D off, into `out` (POSE_SLOTS of camera_pose.ts): the camera at
  * rest, which circles the point at `pivot` on the line of flight with no turn, turned about the main hole at
@@ -293,6 +279,8 @@ export function tiltedPose (tiltDegrees: number, pivot: number, holeX: number, h
  * deep enough to reach its hole
  * `bottom` of the way from its own depth (0); `star` is a star's surface in the main well's stead, and `spin`
  * the main hole's spin along the plane's normal, whose equator the main well is (a star's well keeps none).
+ * The wells are drawn `grid.shape` of the way from slowed time to curved space, the well of space cut at the
+ * sheet's edge, `rim` of the main well's throat radii from the main hole.
  */
 export function laySheet (
   grid: GridSettings,
@@ -325,7 +313,8 @@ export function laySheet (
   lift: number,
   bottom: number,
   star: number,
-  spin: number
+  spin: number,
+  rim: number
 ) {
   // The well goes down along the way the plane faces, on the side away from a camera that looks down the flight
   const down = equator[8] < 0 ? -1 : 1
@@ -349,7 +338,8 @@ export function laySheet (
   grid.spinSense = spin < 0 ? -1 : 1
   grid.depth = depthInRadii * horizon
   const spaceUnit = spaceScale(grid.wellWidth)
-  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, shapeRim, spaceUnit, grid.spin)
+  const shapeShare = Math.min(Math.max(grid.shape, 0), 1)
+  grid.holeDepth = grid.depth * lift * sheetDent(0, 1, star, shapeShare, rim, spaceUnit, grid.spin)
   // The well's bottom stands at the hole: the plane is lifted along the way it faces by the depth there, so
   // its flat part lies that much nearer a camera looking down the flight; by a share of it, the hole stands
   // that share of the way down the well
@@ -371,7 +361,7 @@ export function laySheet (
     // Its own depth, or as deep as its bottom must go to reach the hole: from the lifted plane, less what the
     // main well has dented there, down to the hole's height off the equator the way the well goes
     const height = onPlane(equator, 6, companionX - holeX, companionY - holeY, companionZ - holeZ) * down * scale
-    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, shapeRim * horizon, spaceUnit, grid.spin), 0)
+    const reached = Math.max(height + grid.holeDepth - grid.depth * sheetDent(Math.hypot(grid.well2X, grid.well2Y), horizon, star, shapeShare, rim * horizon, spaceUnit, grid.spin), 0)
     grid.depth2 = mix(depthInRadii * companionRadius, reached, bottom)
     grid.pairX = onPlane(equator, 0, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
     grid.pairY = onPlane(equator, 3, pairX - holeX, pairY - holeY, pairZ - holeZ) * scale
@@ -718,13 +708,11 @@ export function waveSheet (grid: GridSettings, waves: SheetWaveSource) {
   }
 }
 
-// Catmull-Rom's four samples of the merger's table, as mergerWave() reads them
-const mergerFour = new Float64Array(44)
-
 /**
  * sheetWave() of SHEET_GLSL: how far the waves of `grid` lift the sheet at a place of its plane, `alongX`,
  * `alongY` from the main hole in the plane's units, the merger's wave read from `table` (the table the
- * renderer sends, MERGER_ROWS rows of MERGER_SAMPLES texels)
+ * renderer sends, MERGER_ROWS rows of MERGER_SAMPLES texels). The laws read it, never a frame: it makes the
+ * four samples of the merger's table it reads, Catmull-Rom's, as mergerWave() reads them, each call
  */
 export function sheetWaveAt (grid: GridSettings, alongX: number, alongY: number, table: ArrayLike<number>) {
   const wave = grid.wave
@@ -753,6 +741,7 @@ export function sheetWaveAt (grid: GridSettings, alongX: number, alongY: number,
         if (at >= 1 && at <= MERGER_SAMPLES - 2) {
           const first = Math.floor(at)
           const rowFloats = MERGER_SAMPLES * 4
+          const mergerFour = new Float64Array(44)
           for (let sample = 0; sample < 4; sample++) {
             for (let part = 0; part < 11; part++) {
               mergerFour[sample * 11 + part] = table[(MERGER_SHEET_ROW + (part >> 2)) * rowFloats + (first - 1 + sample) * 4 + (part & 3)]

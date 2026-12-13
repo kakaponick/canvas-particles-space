@@ -37,7 +37,8 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   written as the compiler writes it, by its bits (`glsl_run.mjs`, `atan2`). `step` runs the field's
   step on made-up records, where a law of the step gets its numbers; `disc` fails a traced disc's map that is
   empty or holds its light in its middle, a texture the composite reads and no frame does, which stood empty
-  for a day while every other check passed.
+  for a day while every other check passed; `seek` fails a scene whose seek from a copy draws another frame or
+  gives another measure() than its play, which no other check reads.
 - **`node scripts/gl_calls.mjs` and `node scripts/shader_hash.mjs` read in Node what the renderer hands the
   card**: every call over fourteen scenes that send every row of the uniforms' tables, and the hash of every
   shader source. Equal lines before and after say a change to the renderer's code hands the card the same

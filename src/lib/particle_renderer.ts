@@ -79,7 +79,7 @@ import { SCREEN_GAMMA, shiftLight } from './shift_light'
 import { MERGER_ROWS, MERGER_SAMPLES } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
 import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
-import { traceBeams, type BeamSettings } from './beams'
+import { createBeamTrace, type BeamSettings } from './beams'
 import { createMarksDrawer, startMarksProgram, type MarksDrawer } from './marks_program'
 import type { SheetMarks } from './sheet_marks'
 import { traceFieldRing, type FieldRingSettings } from './field_ring'
@@ -3290,7 +3290,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (beamsShown) {
-        if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, traceBeams, false, takePhotonBuild())
+        if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, createBeamTrace(), false, takePhotonBuild())
         beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (ringShown) {

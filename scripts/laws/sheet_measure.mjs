@@ -178,7 +178,8 @@ export default function sheetMeasure ({ law }, m) {
     // summed by Simpson's rule over the plane, finely where the surface bends, and read back where it has run
     // as far as the table's place, within 0.002 radii. The well 4 radii deep at the throat, its shape slowed
     // time and curved space cut 200 radii out, the near beam 1.3 radii off the hole's line
-    const { traceBeams, createBeamSettings } = m.beams
+    const { createBeamTrace, createBeamSettings } = m.beams
+    const traceBeams = createBeamTrace()
     const { sheetDent } = m.space_grid
     t.is('Beam Run\'s end, against the run a table reaches (LONGEST_RUN)', specs.gridBeamRun.max <= LONGEST_RUN, true)
     const beams = createBeamSettings()

@@ -121,17 +121,21 @@ Sources: step 1.7, light 3.6, bodies 3.3.
 - **Done when.** Each number the three sources list is one of the three, and the passes the new uniforms join
   are no slower.
 
-### G10. The scene's state in one place
+### G17. A seek's frame of the merger over the sheet is the play's
 
-Sources: bodies 1.6, 1.9.
+Sources: G10's `node scripts/lab.mjs seek` (13.12.2026), its scene of the Merger preset, which waits for this.
 
-- **Now.** A film seeks by a copy of the scene: `carried`, a list of 32 objects, and `held`, 23 numbered
-  slots written by hand in `held` and `putHeld` for the closure's own `let`s. A new `let` without a slot comes
-  back wrong after a seek, in silence. Four modules pass results between their functions in variables of the
-  module (`space_grid.ts`: `flat`, `space`, `shapeShare`, `shapeRim`; `beams.ts`; `sheet_marks.ts`;
-  `lens_trace.ts`), shared by every scene of the thread; a film's render has two.
-- **Target.** The closure's numbers are fields of one object in `carried`, and `HELD`, `held` and `putHeld`
-  are gone (`state_copy.ts` copies a plain object all the way down). A module's scratch is made with the scene
-  and handed to its functions.
-- **Done when.** `HELD` is gone; the four modules declare no `let` and no object they write at their top
-  level; a seek and a play to one second give one `measure()`.
+- **Now.** The Merger preset (the sheet, no field), 1500 frames of 60 Hz at 1280 x 720, a copy put back after
+  frame 300 or after frame 1499, draws its last frame 20 to 31 bytes apart from the play's, 1 level at most,
+  scattered over x 31 to 1244 and y 161 to 632; every number of `measure()` and of `scene.frame` (33 613 of
+  them: the step's settings, the composite's, the merger's table) is the play's, on master and after G10 alike.
+  What differs is the card's or the renderer's: something a frame reads that `save` in `particle_renderer.ts`
+  leaves out (its `numbers`, 17 slots written by hand, the layers it keeps, a table it sends by a version), or a
+  pass that does not draw the same bytes twice. The count moved between five runs of one scene (31, 20, 21, 23, 25),
+  which the second asks first. A 6 s film of a closing pair over the sheet, Light Path and the photons on, renders
+  the same bytes by master's build and G10's.
+- **Size.** 20 to 31 of 3 686 400 bytes, 1 level of 255, in the frame a seek lands on.
+- **Target.** A seek's frame is the play's to the byte; what the renderer carries from one frame to the next is
+  one object its copy takes whole, as the scene's `own` is, in place of the 17 slots.
+- **Done when.** `lab.mjs seek` holds the Merger scene (its `waits` taken away), and two plays of it give the
+  same bytes.

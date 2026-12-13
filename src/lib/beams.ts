@@ -46,27 +46,18 @@ export function createBeamSettings (): BeamSettings {
 }
 
 // The depth of the sheet at a place, in throat radii, as SHEET_GLSL's sheetDepth gives it for the main hole
-function depthAt (x: number, y: number, depth: number, star: number) {
-  return depth * sheetDent(Math.hypot(x, y), 1, star, wellShape, wellRim, wellScale, wellSpin)
+// under `beams`' well
+function depthAt (x: number, y: number, beams: BeamSettings) {
+  return beams.depth * sheetDent(Math.hypot(x, y), 1, beams.star, beams.shape, beams.rim, beams.scale, beams.spin)
 }
 
-// The beams being walked: Well Shape, the sheet's edge in throat radii, the well of space's unit, the spin
-// whose equator the surface is and the throat's rim in throat radii
-let wellShape = 0
-let wellRim = 1
-let wellScale = spaceScale(1)
-let wellSpin = 0
-let throatRim = 1
-// The runs of the table being walked
-const ticks = new Float64Array(PHOTON_SAMPLES)
-
-// One beam into table row `row`: its place across the plane at every run of the table's clock along the
+// One beam into table row `row`: its place across the plane at each of the table's runs `ticks` along the
 // surface, starting at (start, lane) and running along the plane's first direction. A beam that meets the
-// throat stops there
-function walk (table: Float32Array, row: number, start: number, lane: number, depth: number, star: number) {
+// throat, `throatRim` throat radii from the hole, stops there
+function walk (table: Float32Array, row: number, start: number, lane: number, beams: BeamSettings, ticks: Float64Array, throatRim: number) {
   const base = row * PHOTON_COLUMNS * 2
   let x = start
-  let z = depthAt(x, lane, depth, star)
+  let z = depthAt(x, lane, beams)
   let run = 0
   let taken = -1
   table[base] = x
@@ -80,7 +71,7 @@ function walk (table: Float32Array, row: number, start: number, lane: number, de
         taken = run
         break
       }
-      const nextZ = depthAt(nextX, lane, depth, star)
+      const nextZ = depthAt(nextX, lane, beams)
       const step = Math.hypot(across, nextZ - z)
       // The last step is cut where the run reaches the sample, so the sample stands on it
       if (run + step >= target) {
@@ -105,18 +96,18 @@ function walk (table: Float32Array, row: number, start: number, lane: number, de
 }
 
 /**
- * Both beams into the table, on a clock centred where they cross the well's line and reaching LONGEST_RUN,
- * which it sets in `clock`: row 0 the near one, row 1 the far one on the other side of the hole, so it never
- * runs across the near one's dip on the screen
+ * What lays both beams into a table, on a clock centred where they cross the well's line and reaching
+ * LONGEST_RUN, which it sets in `clock`: row 0 the near one, row 1 the far one on the other side of the hole,
+ * so it never runs across the near one's dip on the screen. Each is made with the drawer that fills its table
+ * (the renderer's, or a law's), with the runs of the table being walked its own
  */
-export function traceBeams (table: Float32Array, count: number, beams: BeamSettings, clock: PhotonClock) {
-  wellShape = beams.shape
-  wellRim = beams.rim
-  wellScale = beams.scale
-  wellSpin = beams.spin
-  throatRim = beams.spin > 0 ? kerrSheetThroat(beams.spin) : 1
-  setClock(clock, -beams.start, LONGEST_RUN)
-  layTicks(clock, ticks)
-  walk(table, 0, beams.start, beams.near, beams.depth, beams.star)
-  if (count > 1) walk(table, 1, beams.start, -beams.far, beams.depth, beams.star)
+export function createBeamTrace () {
+  const ticks = new Float64Array(PHOTON_SAMPLES)
+  return (table: Float32Array, count: number, beams: BeamSettings, clock: PhotonClock) => {
+    const throatRim = beams.spin > 0 ? kerrSheetThroat(beams.spin) : 1
+    setClock(clock, -beams.start, LONGEST_RUN)
+    layTicks(clock, ticks)
+    walk(table, 0, beams.start, beams.near, beams, ticks, throatRim)
+    if (count > 1) walk(table, 1, beams.start, -beams.far, beams, ticks, throatRim)
+  }
 }

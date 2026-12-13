@@ -32,7 +32,7 @@
 // draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
 // foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
-import { FRONT_RS, createLightMedium, mediumFloor, mediumIn, mediumKerr, mediumOut, zoneIndexSlope, type LightMedium } from './light_front'
+import { FRONT_RS, mediumFloor, mediumIn, mediumKerr, mediumOut, zoneIndexSlope, type LightMedium } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
 import { KERR_THROAT_M, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSheetThroat } from './sheet_light'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -240,33 +240,52 @@ const MOST_STEPS = 20000
 // Halvings of the aim the shooting takes: the ray then lands on the observer to far below a pixel
 const AIM_HALVINGS = 40
 
-// The medium the path is being traced in, and its index and slope over the index, n and n'/n, at ρ
-// (zoneIndexSlope, light_front.ts)
-let medium = createLightMedium()
-const indexAt = new Float64Array(2)
-let indexN = 1
-let indexSlope = 0
-function index (rho: number) {
-  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, indexAt)
-  indexN = indexAt[0]
-  indexSlope = indexAt[1]
+// What the marks are worked out with, made with the scene (or by a law for its own calls) and handed down, so
+// a frame allocates nothing and two scenes share nothing: the medium's index and its slope over the index, n
+// and n'/n, at the ρ last asked (zoneIndexSlope, light_front.ts); a step's four slopes; the steps of the last
+// ray shot with `record`, x, y and the coordinate time a row, `count` of them; and the jets' field's lines
+// as they are laid (layJetLines)
+export interface MarksWork {
+  index: Float64Array
+  k: Float64Array
+  raw: Float64Array
+  count: number
+  psiColumn: Float64Array
+  sideLines: Float64Array
+  sideState: Float64Array
+  linesAt: Float64Array
+  sideLevel: Float64Array
+  pair: JetSpinPair
 }
 
-const k = new Float64Array(16)
-function slope (x: number, y: number, px: number, py: number, slot: number) {
+export function createMarksWork (): MarksWork {
+  return {
+    index: new Float64Array(2),
+    k: new Float64Array(16),
+    raw: new Float64Array(MOST_STEPS * 3 + 6),
+    count: 0,
+    psiColumn: new Float64Array(MOST_ANGLES),
+    sideLines: new Float64Array(SIDES * HALF * 4),
+    sideState: new Float64Array(SIDES * 9),
+    linesAt: new Float64Array(3),
+    sideLevel: new Float64Array(SIDES),
+    // The pair of spins the jets' field's lines are laid between, filled from the view, which hands a field
+    // only where its spin is covered
+    pair: { low: 0, high: 0, mix: 0, covered: true }
+  }
+}
+
+// A step's slopes into `k` from `slot` on, in `medium`, its index read into `index`
+function slope (medium: LightMedium, index: Float64Array, k: Float64Array, x: number, y: number, px: number, py: number, slot: number) {
   const rho = Math.sqrt(x * x + y * y)
-  index(rho)
-  const n = indexN
-  const pull = indexSlope / rho
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+  const n = index[0]
+  const pull = index[1] / rho
   k[slot] = px / (n * n)
   k[slot + 1] = py / (n * n)
   k[slot + 2] = pull * x
   k[slot + 3] = pull * y
 }
-
-// The steps of the last ray shot with `record`: x, y and the coordinate time, a step a row
-const raw = new Float64Array(MOST_STEPS * 3 + 6)
-let rawCount = 0
 
 /**
  * One ray from (sx, sy) heading at `aim`: how far from the hole it is, less `rhoO`, where it has swept `need`
@@ -274,13 +293,14 @@ let rawCount = 0
  * a ray through the observer. A ray the hole or a star's surface (`floor`) takes first gives -rhoO, one that
  * flies off first +Infinity: the farther from the hole a ray is aimed, the larger
  */
-function shoot (sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, record: boolean): number {
+function shoot (work: MarksWork, medium: LightMedium, sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, record: boolean): number {
   let x = sx
   let y = sy
+  const { index, k, raw } = work
   let rho = Math.sqrt(x * x + y * y)
-  index(rho)
-  let px = indexN * Math.cos(aim)
-  let py = indexN * Math.sin(aim)
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+  let px = index[0] * Math.cos(aim)
+  let py = index[0] * Math.sin(aim)
   let swept = 0
   let angle = Math.atan2(y, x)
   let t = 0
@@ -288,15 +308,15 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
     raw[0] = x
     raw[1] = y
     raw[2] = 0
-    rawCount = 1
+    work.count = 1
   }
   for (let step = 0; step < MOST_STEPS; step++) {
-    index(rho)
-    const h = Math.max(indexN * STEP_SHARE * (rho - HORIZON), 1e-5)
-    slope(x, y, px, py, 0)
-    slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
-    slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
-    slope(x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
+    zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+    const h = Math.max(index[0] * STEP_SHARE * (rho - HORIZON), 1e-5)
+    slope(medium, index, k, x, y, px, py, 0)
+    slope(medium, index, k, x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
+    slope(medium, index, k, x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
+    slope(medium, index, k, x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
     const lastX = x
     const lastY = y
     const lastRho = rho
@@ -309,8 +329,8 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
     rho = Math.sqrt(x * x + y * y)
     if (rho <= floor) return -rhoO
     // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
-    index(rho)
-    const fix = indexN / Math.sqrt(px * px + py * py)
+    zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+    const fix = index[0] / Math.sqrt(px * px + py * py)
     px *= fix
     py *= fix
     const now = Math.atan2(y, x)
@@ -322,18 +342,18 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
     if (swept >= need) {
       const share = (need - lastSwept) / Math.max(swept - lastSwept, 1e-12)
       if (record) {
-        raw[3 * rawCount] = lastX + (x - lastX) * share
-        raw[3 * rawCount + 1] = lastY + (y - lastY) * share
-        raw[3 * rawCount + 2] = t - h + h * share
-        rawCount++
+        raw[3 * work.count] = lastX + (x - lastX) * share
+        raw[3 * work.count + 1] = lastY + (y - lastY) * share
+        raw[3 * work.count + 2] = t - h + h * share
+        work.count++
       }
       return lastRho + (rho - lastRho) * share - rhoO
     }
     if (record) {
-      raw[3 * rawCount] = x
-      raw[3 * rawCount + 1] = y
-      raw[3 * rawCount + 2] = t
-      rawCount++
+      raw[3 * work.count] = x
+      raw[3 * work.count + 1] = y
+      raw[3 * work.count + 2] = t
+      work.count++
     }
     if (rho > far && x * px + y * py > 0) return Infinity
   }
@@ -347,7 +367,7 @@ function shoot (sx: number, sy: number, aim: number, side: number, need: number,
  * light runs round with the spin taking it. Its places and times stand on the sheet itself, and so does the
  * miss
  */
-function shootKerr (sx: number, sy: number, aim: number, side: number, need: number, seenO: number, far: number, spin: number, record: boolean): number {
+function shootKerr (work: MarksWork, sx: number, sy: number, aim: number, side: number, need: number, seenO: number, far: number, spin: number, record: boolean): number {
   const a = Math.abs(spin)
   const sense = spin < 0 ? -1 : 1
   const from = Math.atan2(sy, sx)
@@ -358,11 +378,12 @@ function shootKerr (sx: number, sy: number, aim: number, side: number, need: num
   let swept = 0
   let x = sx
   let y = sy
+  const raw = work.raw
   if (record) {
     raw[0] = x
     raw[1] = y
     raw[2] = 0
-    rawCount = 1
+    work.count = 1
   }
   for (let step = 0; step < MOST_STEPS; step++) {
     const lastX = x
@@ -381,18 +402,18 @@ function shootKerr (sx: number, sy: number, aim: number, side: number, need: num
     if (swept >= need) {
       const share = (need - lastSwept) / Math.max(swept - lastSwept, 1e-12)
       if (record) {
-        raw[3 * rawCount] = lastX + (x - lastX) * share
-        raw[3 * rawCount + 1] = lastY + (y - lastY) * share
-        raw[3 * rawCount + 2] = (lastTime + (kerrRay[3] - lastTime) * share) / KERR_THROAT_M
-        rawCount++
+        raw[3 * work.count] = lastX + (x - lastX) * share
+        raw[3 * work.count + 1] = lastY + (y - lastY) * share
+        raw[3 * work.count + 2] = (lastTime + (kerrRay[3] - lastTime) * share) / KERR_THROAT_M
+        work.count++
       }
       return lastSeen + (seen - lastSeen) * share - seenO
     }
     if (record) {
-      raw[3 * rawCount] = x
-      raw[3 * rawCount + 1] = y
-      raw[3 * rawCount + 2] = t
-      rawCount++
+      raw[3 * work.count] = x
+      raw[3 * work.count + 1] = y
+      raw[3 * work.count + 2] = t
+      work.count++
     }
     if (seen > far && kerrRayRate[0] > 0) return Infinity
   }
@@ -418,10 +439,12 @@ function shootKerr (sx: number, sy: number, aim: number, side: number, need: num
  * `clock` gets near, scale and w at both ends (lightPoint reads a time of the path by them). From ends 8
  * radii out to ends at the corner of their reach (1 556 radii), the path's nearest point stands within 0.03%
  * of its impact parameter, and its place at half its time within 0.001 radii of the ray followed directly
- * (scripts/laws/sheet_measure.mjs)
+ * (scripts/laws/sheet_measure.mjs). `work` is the scene's (createMarksWork); a law's call that gives none makes
+ * its own
  */
-export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, through: LightMedium, clock: Float64Array): number {
-  medium = through
+export function traceLightPath (table: Float32Array, row: number, sheetSX: number, sheetSY: number, sheetOX: number, sheetOY: number, side: number, through: LightMedium, clock: Float64Array,
+  work: MarksWork = createMarksWork()): number {
+  const raw = work.raw
   const spin = through.spin
   const size = Math.abs(spin)
   const kerr = mediumKerr(through)
@@ -447,7 +470,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   const toHole = Math.atan2(-sy, -sx)
   // Aimed `beta` off the hole, turned so the hole stays on the light's `side`
   const aimAt = (beta: number) => toHole + sense * beta
-  const fire = (aim: number, record: boolean) => kerr ? shootKerr(sx, sy, aim, sense, need, rhoO, far, spin, record) : shoot(sx, sy, aim, sense, need, rhoO, floor, far, record)
+  const fire = (aim: number, record: boolean) => kerr ? shootKerr(work, sx, sy, aim, sense, need, rhoO, far, spin, record) : shoot(work, through, sx, sy, aim, sense, need, rhoO, floor, far, record)
   let low = 0
   let high = Math.PI - 1e-9
   if (!(fire(aimAt(high), false) > 0)) return -1
@@ -458,15 +481,15 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   }
   const miss = fire(aimAt(high), true)
   // A root the halving closed on across a jump (the edge between taken and freed rays) reaches no observer
-  if (!(Math.abs(miss) < 1e-3 * Math.max(rhoO, 1)) || rawCount < 2) return -1
+  if (!(Math.abs(miss) < 1e-3 * Math.max(rhoO, 1)) || work.count < 2) return -1
   // The last point is the observer
-  raw[3 * (rawCount - 1)] = ox
-  raw[3 * (rawCount - 1) + 1] = oy
-  const total = raw[3 * (rawCount - 1) + 2]
+  raw[3 * (work.count - 1)] = ox
+  raw[3 * (work.count - 1) + 1] = oy
+  const total = raw[3 * (work.count - 1) + 2]
   // The clock: warped round the nearest approach, at the scale of its distance from the hole on the sheet
   let nearest = 0
   let least = Infinity
-  for (let step = 0; step < rawCount; step++) {
+  for (let step = 0; step < work.count; step++) {
     const rho = Math.hypot(raw[3 * step], raw[3 * step + 1])
     if (rho < least) {
       least = rho
@@ -490,7 +513,7 @@ export function traceLightPath (table: Float32Array, row: number, sheetSX: numbe
   for (let point = 0; point < MARK_POINTS; point++) {
     const warped = clock[2] + (clock[3] - clock[2]) * point / (MARK_POINTS - 1)
     const time = Math.min(Math.max(near + scale * Math.sinh(warped), 0), total)
-    while (at < rawCount - 2 && raw[3 * (at + 1) + 2] < time) at++
+    while (at < work.count - 2 && raw[3 * (at + 1) + 2] < time) at++
     const t0 = raw[3 * at + 2]
     const t1 = raw[3 * (at + 1) + 2]
     const share = t1 > t0 ? Math.min(Math.max((time - t0) / (t1 - t0), 0), 1) : 0
@@ -642,21 +665,16 @@ export function sheetDistance (seen: number, width: number, spin = 0): number {
 // Points of a line on each side of the equator, and the most cells of theta a table may have
 const HALF = MARK_POINTS / 2
 const MOST_ANGLES = 512
-// A radius's column of psi between the two spins' tables at the snapshot, a number a cell of theta
-const psiColumn = new Float64Array(MOST_ANGLES)
-// Each line's side (a foot's north, then its south): its points' distance from the axis, height off the
-// equator, turn round the axis and length along it (r_g), and what is carried along it point to point: its
-// angle, whether it still reaches its level, the table's edge (distance, height, pitch), the sum of its turn
-// rates near the hole and their count
+// The lines' sides, a foot's north and its south. What the lines are laid with (MarksWork): a radius's column
+// of psi between the two spins' tables at the snapshot, a number a cell of theta (psiColumn); each side's
+// points' distance from the axis, height off the equator, turn round the axis and length along it (r_g,
+// sideLines), and what is carried along it point to point (sideState): its angle, whether it still reaches its
+// level, the table's edge (distance, height, pitch), the sum of its turn rates near the hole and their count
 const SIDES = 2 * MAX_FIELD_FEET
-const sideLines = new Float64Array(SIDES * HALF * 4)
-const sideState = new Float64Array(SIDES * 9)
-const linesAt = new Float64Array(3)
-const sideLevel = new Float64Array(SIDES)
 
 // psi at the radius `x` (a fractional cell of ln r) of the snapshot `slice`, both spins' tables mixed, for each
 // cell of theta into psiColumn, as a share of the field's flux scale: linear between cells as jetLines reads
-function readPsiColumn (field: JetField, pair: JetSpinPair, slice: number, x: number) {
+function readPsiColumn (field: JetField, pair: JetSpinPair, slice: number, x: number, psiColumn: Float64Array) {
   const { radii, angles, times } = field
   const cells = radii * angles
   const column = Math.floor(x)
@@ -692,17 +710,19 @@ function readPsiColumn (field: JetField, pair: JetSpinPair, slice: number, x: nu
  * A row holds both sides, in the sheet's frame: its first half from the end of the side above the sheet in to
  * the body, the second from the body out to the end of the side below. `scale` is the throat radii in one
  * r_g, `below` 1 when the field's north points the way the wells go down (-1 otherwise) and `turn` the sign a
- * turn the field's way round its north takes on the plane
+ * turn the field's way round its north takes on the plane. `work` is the scene's (createMarksWork); a law's call
+ * that gives none makes its own
  */
 export function layJetLines (table: Float32Array, row: number, feet: number, rates: Float64Array, field: JetField, pair: JetSpinPair, slice: number,
-  from: number, to: number, shape: number, twist: number, scale: number, below: number, turn: number) {
+  from: number, to: number, shape: number, twist: number, scale: number, below: number, turn: number, work: MarksWork = createMarksWork()) {
+  const { psiColumn, sideLines, sideState, linesAt, sideLevel } = work
   const { radii, angles, inner, outer } = field
   const reach = Math.exp(outer)
   const spin = field.tables[pair.low].spin + (field.tables[pair.high].spin - field.tables[pair.low].spin) * pair.mix
   // The flux through each side's cap of the horizon, r_g (1 + sqrt(1 - a^2)) out: its most from that side's axis
   const horizon = 1 + Math.sqrt(Math.max(1 - spin * spin, 0))
   const cellOf = (r: number) => (Math.log(r) - inner) / (outer - inner) * radii - 0.5
-  readPsiColumn(field, pair, slice, cellOf(horizon))
+  readPsiColumn(field, pair, slice, cellOf(horizon), psiColumn)
   const end = psiColumn[angles - 1]
   let northMost = 0
   let southMost = 0
@@ -721,7 +741,7 @@ export function layJetLines (table: Float32Array, row: number, feet: number, rat
   for (let point = 0; point < HALF; point++) {
     const r = from * Math.pow(to / from, point / (HALF - 1))
     const inTable = r <= reach
-    if (inTable) readPsiColumn(field, pair, slice, cellOf(r))
+    if (inTable) readPsiColumn(field, pair, slice, cellOf(r), psiColumn)
     const last = psiColumn[angles - 1]
     for (let side = 0; side < sides; side++) {
       const s = side * 9
@@ -945,9 +965,6 @@ export function createMarksView (): MarksView {
 
 // A dash and its gap are as long as each other
 const DASH_SHARE = 0.5
-// The pair of spins the jets' field's lines are laid between, filled from the view, which hands a field only
-// where its spin is covered
-const marksPair: JetSpinPair = { low: 0, high: 0, mix: 0, covered: true }
 
 // One more draw of the frame: `copies` of a line, the first at `turn` about the hole and each next `between`
 // farther round, with the piece that starts at point `skip` left out (-1: none)
@@ -989,9 +1006,10 @@ function addDraw (marks: SheetMarks, row: number, from: number, to: number, widt
 /**
  * Lays this frame's lines out from the settings and the sheet as it lies (`grid`, laid out this frame), filling
  * the table again only where what a line is made from changed. With Light Path, Straight Path, Spin Axis Line,
- * Drag Rings and Field Lines all at 0, or no sheet, it draws nothing and does nothing else
+ * Drag Rings and Field Lines all at 0, or no sheet, it draws nothing and does nothing else. `work` is what the
+ * scene works them out with (createMarksWork)
  */
-export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: GridSettings, view: MarksView) {
+export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: GridSettings, view: MarksView, work: MarksWork) {
   marks.count = 0
   marks.lit = false
   marks.axis = false
@@ -1019,7 +1037,7 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     // The medium Light Front and the photons run in (light_front.ts)
     const medium = grid.medium
     if (keyChanged(marks.lightKey, sx, sy, ox, oy, traced ? side : 0, medium.strength, medium.zone, medium.even, medium.star, medium.spin)) {
-      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, medium, marks.lightClock) : -1
+      marks.lightTime = traced ? traceLightPath(table, MARK_ROW_LIGHT, sx, sy, ox, oy, side, medium, marks.lightClock, work) : -1
       marks.straightTime = layStraight(table, MARK_ROW_STRAIGHT, sx, sy, 0, ox, oy, 0)
       marks.version++
     }
@@ -1125,10 +1143,10 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
     const perSecond = view.shadow > 0 ? view.light / (view.shadow * gravitational) : 0
     if (view.jet !== marks.jetLaid || keyChanged(marks.jetKey, feet, view.jetLow * 16 + view.jetHigh, view.jetMix, slice, from, to, scale, view.jetShape,
       state.fieldLineTwist + 10 * below + 100 * turn)) {
-      marksPair.low = view.jetLow
-      marksPair.high = view.jetHigh
-      marksPair.mix = view.jetMix
-      layJetLines(table, MARK_ROW_FIELD, feet, marks.fieldRates, view.jet, marksPair, slice, from, to, view.jetShape, state.fieldLineTwist, scale, below, turn)
+      work.pair.low = view.jetLow
+      work.pair.high = view.jetHigh
+      work.pair.mix = view.jetMix
+      layJetLines(table, MARK_ROW_FIELD, feet, marks.fieldRates, view.jet, work.pair, slice, from, to, view.jetShape, state.fieldLineTwist, scale, below, turn, work)
       marks.jetLaid = view.jet
       marks.version++
     }

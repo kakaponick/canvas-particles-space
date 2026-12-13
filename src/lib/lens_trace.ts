@@ -106,7 +106,7 @@ export function cameraAt (rs: number, focal: number) {
 }
 
 // The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio, worked out again only when u
-// changes: a camera that stands still costs nothing. One for each hole the scene sees: a second hole that
+// changes: a camera that stands still costs nothing. One for each hole a scene sees, made with it: a second hole that
 // moves in depth works its ring out again each frame, some 17 microseconds
 export function createRingRatio () {
   let at = NaN
@@ -119,7 +119,6 @@ export function createRingRatio () {
     return ratio
   }
 }
-export const einsteinRatioAt = createRingRatio()
 
 // The Einstein ring a frame's lens draws, in its shadow's radii: what a film reads as "einsteinRadius" and
 // measure() as lens.einstein. 0 while there is no shadow

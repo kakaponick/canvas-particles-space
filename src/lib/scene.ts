@@ -30,12 +30,12 @@ import { stepSpring, type Spring2D } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
 export type { TitleSprite } from './title_sprite'
 import { clearRingEnergy, createRingEnergy, feedRing, stepRingEnergy } from './ring_energy'
-import { laySheet, orbitOnSheet, placeSheet, shapeWell, spaceScale, tiltedPose, TIME_WELL, waveSheet } from './space_grid'
+import { laySheet, orbitOnSheet, placeSheet, spaceScale, tiltedPose, TIME_WELL, waveSheet } from './space_grid'
 import { createPhotonSettings } from './photon_program'
 import { createPhotonTrace, followFlash } from './photons'
 import { copyMedium, mediumKerr } from './light_front'
 import { createBeamSettings } from './beams'
-import { createMarksView, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
+import { createMarksView, createMarksWork, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import type { Remnant } from './remnant_fit'
 import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
@@ -46,7 +46,7 @@ import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kic
 import { starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
-import { cameraAt, createRingRatio, einsteinRadius, einsteinRatioAt, shadowSeen } from './lens_trace'
+import { cameraAt, createRingRatio, einsteinRadius, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, turnaroundLift } from './units'
 import { lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
@@ -217,11 +217,10 @@ export interface ScenePointer {
 }
 
 // A copy of a scene at one step (save below): its renderer's, which alone can put it back; the objects it
-// carries, its loose numbers and the title it showed; what the card holds; the bytes it takes, mostly on the card
+// carries, its numbers among them, and the title it showed; what the card holds; the bytes it takes, mostly on the card
 export interface SceneCopy {
   renderer: ParticleRenderer
   numbers: StateCopy
-  held: Float64Array
   title: TitleSprite | null
   gpu: RendererCopy | null
   bytes: number
@@ -239,12 +238,12 @@ export interface Scene {
   // Seconds the scene has run
   time: number
   // Readouts of the last frame: flight speed, ringdown wobble
-  speed: number
-  ringdown: number
+  readonly speed: number
+  readonly ringdown: number
   // How far from its place in the scene the black hole shows on the screen, CSS pixels: the camera
   // looking beside it. The page lays a pointer over the hole with it
-  holeShiftX: number
-  holeShiftY: number
+  readonly holeShiftX: number
+  readonly holeShiftY: number
   // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
   // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
   // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
@@ -381,15 +380,63 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The merger's phases (merger_attach.ts), the main thread's, and no part of a copy either
   let mergerPhases: MergerPhases | null = null
   const jetHeld: (JetField | null)[] = JET_KINDS.map(() => null)
-  // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
-  // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
-  // between
-  let fieldTime = 0
-  // The main hole's distance from the scene's camera, in its Schwarzschild radii, as the last frame laid it (0
-  // with no hole seen), for measure()
-  let lensCamera = 0
-  // The same of the second hole, in its own Schwarzschild radii (companionU in advance)
-  let lensSecondCamera = 0
+  // The numbers the scene carries from one step to the next on the main thread, each a field of this one
+  // object, which a copy of the scene takes whole (carried, save): a number one step leaves for a later one is a
+  // field here, or a film's seek brings it back as it was last, not as it was at the copy's frame
+  const own = {
+    // Seconds the scene has run; the flight's speed and the ringdown's wobble its last frame read; how far from
+    // its place in the scene the black hole shows on the screen, CSS pixels (the Scene's time, speed, ringdown,
+    // holeShiftX and holeShiftY are these). The flight is the one the first field was made at, 0, until the
+    // first step works it out
+    time: 0,
+    speed: 0,
+    ringdown: 0,
+    holeShiftX: 0,
+    holeShiftY: 0,
+    // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
+    // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
+    // between
+    fieldTime: 0,
+    // The main hole's distance from the scene's camera, in its Schwarzschild radii, as the last frame laid it (0
+    // with no hole seen), and the second hole's in its own (companionU in advance), for measure()
+    lensCamera: 0,
+    lensSecondCamera: 0,
+    // The saved resting place of the black hole, in CSS pixels
+    anchorX: 0,
+    anchorY: 0,
+    // Where the sheet's fixed point stood from the hole (grid.anchorX/Y) when Light Front's flash went off, and
+    // the place it went off at: a flash stays where it went off on the sheet while the hole moves on. Taken
+    // again while Front Run is 0, while the flash is off and when its place changes; kept here, in the step
+    // every frame takes, so a film's frames that are stepped and not drawn move it too
+    flashAnchorX: 0,
+    flashAnchorY: 0,
+    flashPlaceX: NaN,
+    flashPlaceY: NaN,
+    // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
+    shakeLead: 0,
+    undertoneLead: 0,
+    // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
+    neutronTurned: 0,
+    // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
+    planetTurned: 0,
+    // Radians the horizon has turned, Omega_H times the hole's own time (holeTime, Horizon Pace times), and the
+    // second hole's
+    horizonTurned: 0,
+    companionTurned: 0,
+    // How many times the ringing of the hole a pair leaves was built (merged below), which the sheet's rows of
+    // its wave were laid for (sheetLaid)
+    mergerBuilt: 0,
+    // The law the merger's hole is read by (kickAsked below)
+    kickLaw: KICK_NONE,
+    // Whether the ring's feed was on: the frame it goes off, its light is cleared
+    ringWasFed: true,
+    // A tearing's own number, so each torn star takes another share of the field
+    tearings: 0,
+    // The Star Index the stars' table of mass was last written for (settings.starTable), NaN before it was
+    starIndexMade: NaN,
+    // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
+    metresWas: NaN
+  }
   const jetPair = createJetSpinPair()
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
   const shapeLibrary = new Map<string, ShapeTable | null>()
@@ -398,33 +445,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
-  // The saved resting place of the black hole, in CSS pixels
-  let anchorX = 0
-  let anchorY = 0
 
-  // Where the sheet's fixed point stood from the hole (grid.anchorX/Y) when Light Front's flash went off, and
-  // the place it went off at: a flash stays where it went off on the sheet while the hole moves on. Taken
-  // again while Front Run is 0, while the flash is off and when its place changes; kept here, in the step
-  // every frame takes, so a film's frames that are stepped and not drawn move it too
-  let flashAnchorX = 0
-  let flashAnchorY = 0
-  let flashPlaceX = NaN
-  let flashPlaceY = NaN
   // Where the flash's photons are traced from (photons.ts), moved on with every frame
   const photonTrace = createPhotonTrace()
   // The flash's distance from the main hole Light Front's field is solved for round a spin (fieldTrace below)
   const fieldTrace = createPhotonTrace()
-  // What of the frame Sheet Marks are laid from (sheet_marks.ts), filled each frame they are on
+  // What of the frame Sheet Marks are laid from (sheet_marks.ts), filled each frame they are on, and what they
+  // are worked out with, which no step leaves for the next
   const marksView = createMarksView()
-  // Seconds the shake's clock is ahead of the scene's, and its undertone's ahead of that
-  let shakeLead = 0
-  // How far the neutron star has turned, in radians: its turns a second, run up on the scene's clock
-  let neutronTurned = 0
-  // Its meridian and its magnetic north pole this frame (starFrame)
+  const marksWork = createMarksWork()
+  // The neutron star's meridian and its magnetic north pole this frame (starFrame)
   const starTurn = new Float64Array(6)
-  // How far a planet has turned about its axis, in degrees: Spin run up on the scene's clock
-  let planetTurned = 0
-  let undertoneLead = 0
 
   // What the Blast Clock and the title's two knobs give this frame
   const blast = createBlastFrame()
@@ -440,25 +471,23 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const ringNow = new Float64Array(6)
   // The ringing of the hole a pair leaves (merger_ring.ts), from the pair's numbers at the peak
   // (merger_fits.ts): built once the two are one, and again when what it was built from (`mergerFrom`, the
-  // frame's in `mergerAsked`) moves, `mergerBuilt` times so far. Its oval in the scene before that, a share of
+  // frame's in `mergerAsked`) moves, `own.mergerBuilt` times so far (the ring and what it was built from stay outside the copy of the scene: built from the same numbers it is the same ring). Its oval in the scene before that, a share of
   // its radius, drawn out along the line between the two as they close; the horizon's shape on the picture as
   // harmonics of the angle, the struck hole's and the pair's (`holeShape`)
   const mergerFits = createMergerFits()
   const merged = createMergerRing()
   const mergerAsked = new Float64Array(15)
   const mergerFrom = new Float64Array(15)
-  let mergerBuilt = 0
   // The kick of the hole they leave, and what the surrogate adds to its mass and its spin (kickPair), is worked
   // out once they are one and again only when what it is worked out from moves (`kickFrom`, the frame's in `kickAsked`: the second hole's mass, both spins, the
   // orbit's axis and the line they met on), or a copy of the scene is put back (`kickHeld` false): the
-  // surrogate's last 100 M and its sums over its runs are some 1.2 ms, 3.2 past q = 4. `kickLaw` is the law this merger's hole is
+  // surrogate's last 100 M and its sums over its runs are some 1.2 ms, 3.2 past q = 4. `own.kickLaw` is the law this merger's hole is
   // read by, taken the frame the two become one and kept while they are: KICK_FIT where the surrogate's table had not
   // come, KICK_SURROGATE where it had, so a table that comes in mid flight moves no hole; KICK_NONE while they
   // are two. It goes with a copy of the scene
   const kickAsked = new Float64Array(13)
   const kickFrom = new Float64Array(13)
   let kickHeld = false
-  let kickLaw = KICK_NONE
   const pairOval = new Float64Array(6)
   const holeShape = new Float64Array(11)
   // What the merger's table was laid for: the ring's build and the sheet's directions
@@ -468,11 +497,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   const random = createRandom(seed)
   const ringEnergy = createRingEnergy()
-  let ringWasFed = true
-  // Radians the horizon has turned, Omega_H times the hole's own time (holeTime, Horizon Pace times)
-  let horizonTurned = 0
-  // The radians the second hole's horizon has turned
-  let companionTurned = 0
   // CSS pixels of space the 3D sky's clouds have been read further along so far
   const nebulaSpace = [0, 0, 0]
   // The particles as they are born; once sent to the graphics card they are stepped there
@@ -484,6 +508,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const starSecond = createStarSecond()
   const pair = createPair()
   const shadowShape = createShadowShape()
+  // The Einstein ring of the main hole from where the camera stands (createRingRatio)
+  const einsteinRatioAt = createRingRatio()
   // The outline of the second hole's shadow, for its own spin, and its Einstein ring from where it stands
   const companionShape = createShadowShape()
   const companionRatioAt = createRingRatio()
@@ -550,13 +576,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // counted along, then the one it faces, which their orbit turns about
   const pairPlane = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1])
   // Where the two black holes stood when the field was last stepped, in scene units, so matter born round a
-  // hole moves with it, and how many holes it had (a cut where that changes, E57); a tearing's own number, so each torn star takes another share of the field
+  // hole moves with it, and how many holes it had (a cut where that changes, E57)
   const holeMotion = { stepped: false, holes: 0, x: 0, y: 0, z: 0, companionX: 0, companionY: 0, companionZ: 0 }
-  let tearings = 0
-  // The Star Index the stars' table of mass was last written for (settings.starTable), NaN before it was
-  let starIndexMade = NaN
-  // Frame Size at the last step, which Scale Flight reads the frame's pace from (NaN before the first)
-  let metresWas = NaN
   // A flow's own plane before its tilt: the equator leaned toward the pair's orbit, then toward the camera
   const flowLeaned = new Float64Array(9)
   const flowBase = new Float64Array(9)
@@ -963,7 +984,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const sheetAsked = new Float64Array(7)
   function layMergerRows (sheet: ArrayLike<number>) {
     for (let part = 0; part < 6; part++) sheetAsked[part] = sheet[part]
-    sheetAsked[6] = mergerBuilt
+    sheetAsked[6] = own.mergerBuilt
     let moved = false
     for (let part = 0; part < 7; part++) if (sheetAsked[part] !== sheetLaid[part]) moved = true
     if (!moved) return
@@ -981,18 +1002,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   // Where the black hole rests: its saved position
   function locateHole (state: SimulationSettings) {
-    anchorX = state.blackHoleX * scene.width
-    anchorY = state.blackHoleY * scene.height
+    own.anchorX = state.blackHoleX * scene.width
+    own.anchorY = state.blackHoleY * scene.height
   }
 
   function placeHole (from: SceneInput) {
     locateHole(from.settings)
-    hole.x = anchorX
-    hole.y = anchorY
+    hole.x = own.anchorX
+    hole.y = own.anchorY
     hole.vx = 0
     hole.vy = 0
-    pointer.x = anchorX
-    pointer.y = anchorY
+    pointer.x = own.anchorX
+    pointer.y = own.anchorY
   }
 
   function syncSpawn (state: SimulationSettings) {
@@ -1001,7 +1022,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     spawn.speedVariance = state.speedVariance
     spawn.radius = state.spawnRadius
     // The newborn are made at the flight the card's rebirth makes them at, the one the scene last worked out
-    spawn.speed = scene.speed
+    spawn.speed = own.speed
   }
 
   function useTitle (sprite: TitleSprite) {
@@ -1026,7 +1047,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   // The surrogate of the hole two leave is the main thread's: the next two to become one leave its hole
-  // (`kickLaw`)
+  // (`own.kickLaw`)
   function setRemnant (table: Remnant) {
     remnant = table
   }
@@ -1059,15 +1080,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function restart (from: SceneInput) {
-    flashPlaceX = NaN
+    own.flashPlaceX = NaN
     photonTrace.x = NaN
     photonTrace.lastX = NaN
     fieldTrace.x = NaN
     fieldTrace.lastX = NaN
-    shakeLead = 0
-    undertoneLead = 0
+    own.shakeLead = 0
+    own.undertoneLead = 0
     view.spin = 0
-    metresWas = NaN
+    own.metresWas = NaN
     field.count = 0
     settings.gasMatter = 0
     // The frame holds no field either, so a past under way goes with it (settle)
@@ -1088,7 +1109,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     carryNone(pair.carried)
     for (let slot = 0; slot < frame.flows.length; slot++) resetFlow(frame.flows[slot])
     // The field is made anew at the flight its settings give, which its first step flies on at
-    scene.speed = restingFlight(from.settings, scene.width, scene.height)
+    own.speed = restingFlight(from.settings, scene.width, scene.height)
     syncSpawn(from.settings)
     setParticleCount(field, from.settings.fieldEnabled ? from.settings.numParticles : 0, spawn)
     placeHole(from)
@@ -1216,8 +1237,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const viewportWidth = scene.width
     const viewportHeight = scene.height
 
-    scene.time += dt
-    const animationTime = scene.time
+    own.time += dt
+    const animationTime = own.time
 
     // The world's light first: everything that keeps time reads it (units.ts)
     const shortSide = Math.min(viewportWidth, viewportHeight)
@@ -1253,7 +1274,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // two to the step's start (orbitFloor), the way the pair turns the way Orbit Speed runs
     const floorSense = state.companionSpeed > 0 ? 1 : -1
     stepPair(
-      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, scene.time,
+      pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, own.time,
       state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin,
       spinAlong(pair.carried, CARRIED.first, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2]),
       spinAlong(pair.carried, CARRIED.second, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[3], spins[4], spins[5])
@@ -1297,7 +1318,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // or the spins move, and kept meanwhile, by the law the merger was first read by. Before the spin and the
     // mass below, which take what it adds to the closed forms the frame it is worked out
     if (pair.companion > 0 && pair.since >= 0) {
-      if (kickLaw === KICK_NONE) kickLaw = remnant ? KICK_SURROGATE : KICK_FIT
+      if (own.kickLaw === KICK_NONE) own.kickLaw = remnant ? KICK_SURROGATE : KICK_FIT
       const sense = state.companionSize <= 1 ? -1 : 1
       const cos = Math.cos(pair.mergedPhase)
       const sin = Math.sin(pair.mergedPhase)
@@ -1316,7 +1337,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         kickPair(
           pair, kickAsked[0], kickAsked[1], kickAsked[2], kickAsked[3], kickAsked[4], kickAsked[5], kickAsked[6],
           kickAsked[7], kickAsked[8], kickAsked[9], kickAsked[10], kickAsked[11], kickAsked[12],
-          kickLaw === KICK_SURROGATE ? remnant : null
+          own.kickLaw === KICK_SURROGATE ? remnant : null
         )
         kickHeld = true
       }
@@ -1329,7 +1350,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pair.spinOffY = 0
       pair.spinOffZ = 0
       kickHeld = false
-      kickLaw = KICK_NONE
+      own.kickLaw = KICK_NONE
     }
     // The spin the two leave as they become one, from their own spins as precession has turned them and the
     // orbit's angular momentum: a pair turning the way its plane's angles run (clockwise to the eye at no tilt)
@@ -1432,7 +1453,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         mergerAsked[12] = sense * lineZ
         mergerAsked[13] = pair.remnant
         mergerAsked[14] = mergerPhases ? 1 : 0
-        let moved = mergerBuilt === 0
+        let moved = own.mergerBuilt === 0
         for (let part = 0; part < mergerAsked.length; part++) {
           if (mergerAsked[part] !== mergerFrom[part]) moved = true
           mergerFrom[part] = mergerAsked[part]
@@ -1443,7 +1464,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
             merged, mergerFits, pair.remnant, pair.spin, pair.spinX, pair.spinY, pair.spinZ, axisX, axisY, axisZ,
             sense * lineX, sense * lineY, sense * lineZ
           )
-          mergerBuilt++
+          own.mergerBuilt++
         }
         mergerMost = most
         const since = sinceMerger / mergerUnit
@@ -1470,13 +1491,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the newborn are made at it. It is a speed in c, u by a particle's own clock, and the step keeps it in
     // the field's own measure (lightAtDepth). Scale Flight's pace is the mean over the step, so the flight
     // over a film's second is the metres its track moved, at any frame rate
-    const metresMoved = Number.isFinite(metresWas) ? state.frameMetres - metresWas : 0
-    metresWas = state.frameMetres
+    const metresMoved = Number.isFinite(own.metresWas) ? state.frameMetres - own.metresWas : 0
+    own.metresWas = state.frameMetres
     const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
     const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
     const flightU = heldFlight(flight) * blast.speedBoost
     const speed = flightU * lightAtDepth(state, viewportWidth, viewportHeight)
-    scene.speed = speed
+    own.speed = speed
 
     syncSpawn(state)
     // With the field off none of its particles is kept; turned on again it is made anew at every depth
@@ -1496,8 +1517,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const centerX = viewportWidth / 2
     const centerY = viewportHeight / 2
     if (!state.blackHoleFollowing && !pointer.holding) {
-      pointer.x = anchorX
-      pointer.y = anchorY
+      pointer.x = own.anchorX
+      pointer.y = own.anchorY
     }
     // The visible size and the radius of no return are set apart; both grow as the horizon forms.
     // The ringdown does not resize the horizon: it squashes it into an oval (composite.holeOval)
@@ -1570,9 +1591,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // still under reduced motion
       const hand = reducedMotion ? 0 : state.cameraFloat
       const pace = state.cameraFloatRate
-      roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(scene.time, 0.6 * pace, 1)) * DEGREE
-      lookYaw = (state.cameraLookYaw + 0.7 * hand * sway(scene.time, 0.45 * pace, 2)) * DEGREE
-      lookPitch = (state.cameraLookPitch + 0.5 * hand * sway(scene.time, 0.7 * pace, 0.5)) * DEGREE
+      roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(own.time, 0.6 * pace, 1)) * DEGREE
+      lookYaw = (state.cameraLookYaw + 0.7 * hand * sway(own.time, 0.45 * pace, 2)) * DEGREE
+      lookPitch = (state.cameraLookPitch + 0.5 * hand * sway(own.time, 0.7 * pace, 0.5)) * DEGREE
       // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
       const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
       moveRight = state.cameraMoveRight * moveUnit
@@ -1695,11 +1716,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     settings.companionSpinToward = secondToward * secondShare
     // With the feed off the simulation stops collecting light, and old light does not return later
     const ringFed = state.ringEnabled && state.ringFeedEnabled
-    if (ringWasFed && !ringFed) {
+    if (own.ringWasFed && !ringFed) {
       clearRingEnergy(ringEnergy)
       frame.ringClear = true
     }
-    ringWasFed = ringFed
+    own.ringWasFed = ringFed
     settings.ringEnergy = ringFed ? ringEnergy : null
     settings.ringCaptureEnergy = state.ringFeedCapture
     settings.ringSkimReach = state.ringFeedReach
@@ -1752,14 +1773,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const jetKind = Math.round(state.magnet)
     const jetLight = settings.light
     const gravitational = 0.5 * horizon * settings.holeMass / SHADOW_RADII
-    if (jetLight > 0 && gravitational > 0) fieldTime += frameScale * jetLight / gravitational
+    if (jetLight > 0 && gravitational > 0) own.fieldTime += frameScale * jetLight / gravitational
     // A spin the kind's tables do not cover (jetSpinPair: one whose table is missing) holds nothing
     const jetField = jetKind > 0 && jetKind < JET_KINDS.length ? jetHeld[jetKind] : null
     if (jetField) jetSpinPair(jetField, jetSpin * spinAlongSwirl * (state.orbitalStrength < 0 ? -1 : 1), jetPair)
     jet.on = gravity > 0 && horizon > 0 && jetField !== null && jetPair.covered ? 1 : 0
     settings.jetField = jet.on > 0 ? jetField : null
     if (jetField && jet.on > 0) {
-      const slice = jetSlice(jetField, fieldTime)
+      const slice = jetSlice(jetField, own.fieldTime)
       jet.low = jetLayer(jetField, jetPair.low, slice)
       jet.high = jetLayer(jetField, jetPair.high, slice)
       jet.mix = jetPair.mix
@@ -1988,13 +2009,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const holeSeen = horizon > 0 && holeScale > 0
     const slantX = (holeX - settings.vanishX) / settings.focal
     const slantY = (holeY - settings.vanishY) / settings.focal
-    lensCamera = 0
+    own.lensCamera = 0
     const cameraU = holeSeen ? cameraAt(horizon * holeScale / CRITICAL_IMPACT / Math.sqrt(1 + slantX * slantX + slantY * slantY), settings.focal) : FAR_CAMERA
     // The Einstein ring a camera there sees, in the shadow's radii, and the shadow itself: where a static camera
     // there sees the photon sphere's rays, F tan(asin(CRITICAL_IMPACT u sqrt(1 - u))) on the plane square to the
     // hole's direction, smaller than the projection of CRITICAL_IMPACT r_s by 1.4% at the default hole
     const einsteinRatio = holeSeen ? einsteinRatioAt(cameraU) : 0
-    if (holeSeen) lensCamera = 1 / cameraU
+    if (holeSeen) own.lensCamera = 1 / cameraU
     const shadowSeenPx = holeSeen ? settings.focal * shadowSeen(cameraU) : 0
     // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
     // from it in its own Schwarzschild radii, and its Einstein ring is the one those rays draw, narrower by
@@ -2018,7 +2039,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const companionU = companionHere ? cameraAt(companionRadius * companionScale / CRITICAL_IMPACT / companionSlant, settings.focal) : FAR_CAMERA
     const companionShadowPx = companionHere ? settings.focal * shadowSeen(companionU) : 0
     const companionRingPx = companionHere ? companionShadowPx * companionRatioAt(companionU) : 0
-    lensSecondCamera = companionHere ? 1 / companionU : 0
+    own.lensSecondCamera = companionHere ? 1 / companionU : 0
     updateShadowShape(companionShape, companionSpin, companionSpinTilt, companionU)
     // The pull near the horizon, matter born in orbit and the light of a particle's own motion
     // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
@@ -2157,7 +2178,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     shapeForm(ringNow, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5], ringRead, 0)
     const ringdown = state.ringdownAmplitude * 0.5 * (ringRead[0] - ringRead[2]) + ringing
     const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
-    scene.ringdown = ringdown
+    own.ringdown = ringdown
     // The horizon's shape on the picture as harmonics of its angle (holeShape: the mean, then h_1 to h_5): Wobble
     // Size times the struck hole's shape, its l = 2 and l = 4 parts about its spin (ringOval), the pair's oval as
     // they close, and once they are one the merger's modes, Merger Oval times their share of the radius
@@ -2193,7 +2214,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
       grid.shape = state.gridWellShape
       grid.wellWidth = wellWidth
-      shapeWell(state.gridWellShape, state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001))
+      const wellRim = state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001)
       // Wave Turn: the second hole along its orbit laid flat onto the equator
       const orbitShare = companionRadius > 0 ? state.gridWaveOrbit : 0
       let orbitX = 0
@@ -2215,7 +2236,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth * TIME_WELL / wellWidth,
         settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
         (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
-        pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar, sheetSpin
+        pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar, sheetSpin, wellRim
       )
       placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
       grid.waveLift = state.gridWaveLift
@@ -2338,8 +2359,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       orbitTuning.debrisSpread = state.orbitTidalSpread
       orbitTuning.starIndex = state.orbitStarIndex
       orbitTuning.starTable = settings.starTable
-      if (state.orbitStarIndex !== starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
-        starIndexMade = state.orbitStarIndex
+      if (state.orbitStarIndex !== own.starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
+        own.starIndexMade = state.orbitStarIndex
         starTable(state.orbitStarIndex, settings.starTable)
         settings.starTableMade++
       }
@@ -2391,7 +2412,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         settings.burstKickX = torn[9]
         settings.burstKickY = torn[10]
         settings.burstKickZ = torn[11]
-        settings.burstSeed = ++tearings % 65536
+        settings.burstSeed = ++own.tearings % 65536
         settings.gasMatter = 1
       }
       frame.orbitRowNew = orbiters.rowNew
@@ -2543,8 +2564,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // hole, and radii to the right and up) stands where the hole would. It is the zoom's fixed point that
     // moves, and it stays inside the frame, so the camera never looks past the picture the scene draws:
     // the farther in the zoom, the farther it can look, and at no zoom there is nowhere to look
-    scene.holeShiftX = 0
-    scene.holeShiftY = 0
+    own.holeShiftX = 0
+    own.holeShiftY = 0
     if (zoomed > 1e-6) {
       // In a pair the zoom holds their common centre still: towards the second hole above 0, the main one below
       const inPair = pair.companion > 0 ? state.cameraPair : 0
@@ -2555,8 +2576,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const stillY = zoomY
         zoomX = Math.min(Math.max(zoomX + lookX / zoomed, 0), viewportWidth)
         zoomY = Math.min(Math.max(zoomY + lookY / zoomed, 0), viewportHeight)
-        scene.holeShiftX = (stillX - zoomX) * (cameraZoom - 1)
-        scene.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
+        own.holeShiftX = (stillX - zoomX) * (cameraZoom - 1)
+        own.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
       }
     }
     let titleScale = 1 + state.titlePush
@@ -2712,13 +2733,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (composite.whiteHole > 0) readSceneColor(composite.whiteColor, state.whiteHoleColor)
     const horizonRate = spin / (2 * (1 + Math.sqrt(1 - spin * spin)))
     const horizonPace = reducedMotion ? 0 : state.gridHorizonPace
-    horizonTurned = (horizonTurned + horizonRate * holeTime(world, horizon) * horizonPace * dt) % (2 * Math.PI)
+    own.horizonTurned = (own.horizonTurned + horizonRate * holeTime(world, horizon) * horizonPace * dt) % (2 * Math.PI)
     if (composite.horizonGrid > 0) {
       composite.horizonGridU = cameraU
       composite.horizonGridScale = settings.focal
       composite.horizonTilt = Math.atan2(Math.sqrt(axisRight * axisRight + axisUp * axisUp), axisToward)
       composite.horizonAxis = horizonAxis
-      composite.horizonTurn = cameraLongitude - horizonTurned
+      composite.horizonTurn = cameraLongitude - own.horizonTurned
       composite.horizonRate = horizonRate
       composite.horizonCells = state.gridHorizonCells
       composite.horizonLine = state.gridHorizonLine
@@ -2737,7 +2758,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The second hole's horizon grid: seen from where it stands (companionU above), about its own spin's
     // axis, or the main grid's while it does not spin, its horizon turning at its own rate by its own time
     const companionRate = companionSpin / (2 * (1 + Math.sqrt(1 - companionSpin * companionSpin)))
-    companionTurned = (companionTurned + companionRate * holeTime(world, companionRadius) * horizonPace * dt) % FULL_TURN
+    own.companionTurned = (own.companionTurned + companionRate * holeTime(world, companionRadius) * horizonPace * dt) % FULL_TURN
     if (composite.horizonGrid > 0 && composite.companionRadius > 0) {
       composite.companionGridScale = settings.focal
       composite.companionGridU = companionU
@@ -2747,7 +2768,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const length = Math.sqrt(seenRight * seenRight + seenUp * seenUp + seenToward * seenToward)
         composite.companionGridTilt = companionSpinTilt
         composite.companionGridAxis = companionSpinAxis
-        composite.companionGridTurn = meridianLongitude(pose, seenRight / length, seenUp / length, seenToward / length, companionSpinAxis) - companionTurned
+        composite.companionGridTurn = meridianLongitude(pose, seenRight / length, seenUp / length, seenToward / length, companionSpinAxis) - own.companionTurned
       } else {
         composite.companionGridTilt = composite.horizonTilt
         composite.companionGridAxis = horizonAxis
@@ -2822,7 +2843,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     readSceneColor(composite.ringColor, state.ringColor)
     readSceneColor(composite.ringApproaching, state.ringColorApproaching)
     // The neutron star in the hole's stead, as its surface stands and its turn has run up
-    neutronTurned = (neutronTurned + dt * state.neutronTurn * 2 * Math.PI) % (2 * Math.PI)
+    own.neutronTurned = (own.neutronTurned + dt * state.neutronTurn * 2 * Math.PI) % (2 * Math.PI)
     composite.neutron = state.neutronStar
     if (state.neutronStar > 0) {
       composite.neutronSurface = state.neutronSurface
@@ -2840,7 +2861,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.neutronSpin[0] = axisRight
       composite.neutronSpin[1] = axisUp
       composite.neutronSpin[2] = axisToward
-      starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], neutronTurned, state.neutronTilt * DEGREE, starTurn)
+      starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
       composite.neutronMagnet[0] = starTurn[3]
       composite.neutronMagnet[1] = starTurn[4]
       composite.neutronMagnet[2] = starTurn[5]
@@ -2866,12 +2887,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     }
     // The planet in the hole's stead, as it stands in the scene, its turn run up on the scene's clock, seen
     // through this frame's pose and swung round by the viewer's tilt
-    planetTurned = (planetTurned + dt * state.planetSpin) % 360
+    own.planetTurned = (own.planetTurned + dt * state.planetSpin) % 360
     composite.planet = planetAt > 0 ? state.planet : 0
     if (planetAt > 0) {
       composite.planetSurface = planetAt
       const swingScale = reducedMotion ? 0 : state.planetParallax
-      composite.planetFacing = turnPlanet(seenTurn, state.planetLatitude, state.planetLongitude - planetTurned, state.planetRoll,
+      composite.planetFacing = turnPlanet(seenTurn, state.planetLatitude, state.planetLongitude - own.planetTurned, state.planetRoll,
         state.planetSunX, state.planetSunY, from.tilt.x * swingScale, from.tilt.y * swingScale, composite.planetTurn, composite.planetSun)
       composite.planetNight = state.planetNight
       composite.planetHaze = state.planetHaze
@@ -3211,10 +3232,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     frame.cutShift = state.cameraCutShift
     // The shake's own clock runs at Shake Rate; kept as its lead over the scene's, which is none at rate 1,
     // so the rate can move along a film without the tremor jumping
-    shakeLead += dt * (state.shakeRate - 1)
-    undertoneLead += dt * state.shakeRate * (state.shakeSecondRate - 1)
-    const shakeTime = animationTime + shakeLead
-    const undertoneTime = shakeTime + undertoneLead
+    own.shakeLead += dt * (state.shakeRate - 1)
+    own.undertoneLead += dt * state.shakeRate * (state.shakeSecondRate - 1)
+    const shakeTime = animationTime + own.shakeLead
+    const undertoneTime = shakeTime + own.undertoneLead
     const second = Math.max(state.shakeSecond, 0)
     composite.shakeX = shake * (Math.sin(shakeTime * SHAKE_X[0]) + second * Math.sin(undertoneTime * SHAKE_X[1])) / (1 + second)
     composite.shakeY = shake * state.shakeVertical * (Math.sin(shakeTime * SHAKE_Y[0] + 1.3) + second * Math.sin(undertoneTime * SHAKE_Y[1] + 0.4)) / (1 + second)
@@ -3266,16 +3287,16 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     let flashX = 0
     let flashY = 0
     if (flashing) {
-      if (state.gridFrontRun <= 0 || state.gridFrontX !== flashPlaceX || state.gridFrontY !== flashPlaceY) {
-        flashAnchorX = grid.anchorX
-        flashAnchorY = grid.anchorY
-        flashPlaceX = state.gridFrontX
-        flashPlaceY = state.gridFrontY
+      if (state.gridFrontRun <= 0 || state.gridFrontX !== own.flashPlaceX || state.gridFrontY !== own.flashPlaceY) {
+        own.flashAnchorX = grid.anchorX
+        own.flashAnchorY = grid.anchorY
+        own.flashPlaceX = state.gridFrontX
+        own.flashPlaceY = state.gridFrontY
       }
-      flashX = state.gridFrontX * grid.throat + grid.anchorX - flashAnchorX
-      flashY = -state.gridFrontY * grid.throat + grid.anchorY - flashAnchorY
+      flashX = state.gridFrontX * grid.throat + grid.anchorX - own.flashAnchorX
+      flashY = -state.gridFrontY * grid.throat + grid.anchorY - own.flashAnchorY
     } else {
-      flashPlaceX = NaN
+      own.flashPlaceX = NaN
     }
     // The sheet was laid out before the particles were stepped (above); here is what only its drawing reads
     grid.brightness = state.gridSheet
@@ -3446,7 +3467,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       marksView.jetLow = jetPair.low
       marksView.jetHigh = jetPair.high
       marksView.jetMix = jetPair.mix
-      marksView.jetSlice = settings.jetField ? jetSlice(settings.jetField, fieldTime) : 0
+      marksView.jetSlice = settings.jetField ? jetSlice(settings.jetField, own.fieldTime) : 0
       marksView.gravitational = 0.5 * settings.holeMass / SHADOW_RADII
       marksView.jetShape = state.jetShape
       // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
@@ -3463,7 +3484,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
           up = sceneUp / spinLength
           toward = sceneToward / spinLength
         }
-        starFrame(right, up, toward, 1, 0, 0, neutronTurned, state.neutronTilt * DEGREE, starTurn)
+        starFrame(right, up, toward, 1, 0, 0, own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
         marksView.meridianX = starTurn[0]
         marksView.meridianY = -starTurn[1]
         marksView.meridianZ = -starTurn[2]
@@ -3481,7 +3502,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         loop.b = (loop.b / brightest) ** SCREEN_ROOT
       }
     }
-    layMarks(frame.marks, state, grid, marksView)
+    layMarks(frame.marks, state, grid, marksView, marksWork)
     if (state.gridSheet > 0 || (settings.ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ring.brightness > 0 || marked) waveSheet(grid, composite)
 
     // The lattice stands in the scene around the black hole and is seen by the camera. Its cells are counted
@@ -3527,78 +3548,24 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     renderer.render(frame)
   }
 
-  // Everything the scene carries from one step to the next on the main thread: these objects whole, and the
-  // numbers of `held` below. What it is handed (the title's words, the shapes' places, the planet's map, the
-  // palette's colours) is kept by reference, and the particles as they were born, which only a newborn's step
-  // reads, by their count alone
+  // Everything the scene carries from one step to the next on the main thread, these objects whole, `own`'s
+  // numbers first. What it is handed (the title's words, the shapes' places, the planet's map, the palette's
+  // colours) is kept by reference, and so are the particles' records as they were born, which only a newborn's
+  // step reads: the field's count and capacity are copied with the arrays they were of
   const carried = [
-    hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
+    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
-    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown
+    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown, sheetLaid
   ]
-  const HELD = 23
-  const held = (into: Float64Array) => {
-    into[0] = anchorX
-    into[1] = anchorY
-    into[2] = flashAnchorX
-    into[3] = flashAnchorY
-    into[4] = flashPlaceX
-    into[5] = flashPlaceY
-    into[6] = shakeLead
-    into[7] = neutronTurned
-    into[8] = planetTurned
-    into[9] = undertoneLead
-    into[10] = ringWasFed ? 1 : 0
-    into[11] = horizonTurned
-    into[12] = companionTurned
-    into[13] = tearings
-    into[14] = metresWas
-    into[15] = scene.time
-    into[16] = scene.speed
-    into[17] = scene.ringdown
-    into[18] = scene.holeShiftX
-    into[19] = scene.holeShiftY
-    into[20] = field.count
-    into[21] = fieldTime
-    into[22] = kickLaw
-  }
-  const putHeld = (from: Float64Array) => {
-    anchorX = from[0]
-    anchorY = from[1]
-    flashAnchorX = from[2]
-    flashAnchorY = from[3]
-    flashPlaceX = from[4]
-    flashPlaceY = from[5]
-    shakeLead = from[6]
-    neutronTurned = from[7]
-    planetTurned = from[8]
-    undertoneLead = from[9]
-    ringWasFed = from[10] === 1
-    horizonTurned = from[11]
-    companionTurned = from[12]
-    tearings = from[13]
-    metresWas = from[14]
-    scene.time = from[15]
-    scene.speed = from[16]
-    scene.ringdown = from[17]
-    scene.holeShiftX = from[18]
-    scene.holeShiftY = from[19]
-    // Only the count: the particles below it went up to the card when they were born, and a step reads the
-    // main thread's copy only for those born in it
-    field.count = from[20]
-    fieldTime = from[21]
-    // A copy made by the surrogate's kick is put back only where the table is: it is never taken away
-    kickLaw = from[22]
-  }
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
-    const byReference = new Set<unknown>([field, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], magnetosphere, ...shapeLibrary.values(), ...jetHeld])
+    const records = Object.values(field).filter(value => ArrayBuffer.isView(value))
+    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], magnetosphere, ...shapeLibrary.values(), ...jetHeld])
     const numbers = copyState(carried, byReference)
-    const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, held: new Float64Array(HELD), title: null, gpu: null, bytes: 0 }
+    const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, title: null, gpu: null, bytes: 0 }
     if (into && copy !== into) drop(into)
     copy.numbers = numbers
-    held(copy.held)
     copy.title = titleSprite
     copy.gpu = renderer.save(copy.gpu)
     copy.bytes = copy.gpu.bytes + numbers.bytes
@@ -3608,7 +3575,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   function load (copy: SceneCopy) {
     if (!renderer || copy.renderer !== renderer || !copy.gpu || !renderer.load(copy.gpu)) return false
     putState(copy.numbers)
-    putHeld(copy.held)
     // The hole the pair put back left is read by its own law, worked out anew
     kickHeld = false
     if (copy.title && copy.title !== titleSprite) {
@@ -3626,12 +3592,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
 
   function measure (from?: number, to?: number, light?: readonly [number, number, number, number]) {
     const measured = measureScene(
-      scene.time, world, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to,
+      own.time, world, settings, pair, orbiters, frame.fieldTick, renderer ? renderer.readField() : new Float32Array(0), from, to,
       {
-        camera: lensCamera,
+        camera: own.lensCamera,
         shadow: frame.composite.horizon,
         einstein: einsteinRadius(frame.composite),
-        secondCamera: lensSecondCamera,
+        secondCamera: own.lensSecondCamera,
         secondShadow: frame.composite.companionRadius,
         secondEinstein: frame.composite.companionRadius > 0 ? frame.composite.companionEinstein / frame.composite.companionRadius : 0
       }
@@ -3648,12 +3614,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     width: 0,
     height: 0,
     pixelRatio: 1,
-    time: 0,
-    // The flight the first field was made at, until the first step works it out
-    speed: spawn.speed,
-    ringdown: 0,
-    holeShiftX: 0,
-    holeShiftY: 0,
+    get time () { return own.time },
+    set time (time: number) { own.time = time },
+    get speed () { return own.speed },
+    get ringdown () { return own.ringdown },
+    get holeShiftX () { return own.holeShiftX },
+    get holeShiftY () { return own.holeShiftY },
     ready: (wait = false) => {
       // Asked by a film's render or a lab, not by advance(), which makes the renderer the same way on the page
       if (wait && !whole) {
@@ -3712,7 +3678,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       if (renderer && planetMap) renderer.setPlanetMap(planetMap)
       // The field's particles were on the card that was lost: they go up again as they were born, at the
       // flight the scene flies now, which the step carries them through their past at
-      for (let i = 0; i < field.count; i++) field.vz[i] = -scene.speed * field.speedMultiplier[i]
+      for (let i = 0; i < field.count; i++) field.vz[i] = -own.speed * field.speedMultiplier[i]
       frame.fieldBorn = 0
       readBackground(from.settings)
       resize(scene.width, scene.height, scene.pixelRatio, true)

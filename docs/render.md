@@ -46,6 +46,16 @@ texture, program or per-particle value joins it.
 - **The modules the scene reaches are laws or show**: the kinds, the joints and what each may import are
   `scripts/scene_kinds.mjs`'s header and lists. A law that needs something of the show is handed it by a
   joint.
+- **The scene's state is in one place.** What a step leaves for a later one on the main thread is a field of
+  `own` or an object of `carried` in `createScene` (`scene.ts`), which a film's copy takes whole
+  (`state_copy.ts`, save); the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps
+  its key there too (`own.starIndexMade` beside `settings.starTable`, `sheetLaid` beside the merger's table),
+  or a seek finds the key of a later frame over the output of its own; one whose output it leaves out (the
+  merger's ring, the kick) is worked out again from the same numbers. A module the scene reaches keeps nothing
+  from one call to the next at its top level: what one function leaves for another is handed between them
+  (the well's rim to `laySheet`), and scratch a call fills is made with the scene (`createMarksWork`,
+  `createBeamTrace`, `createRingRatio`), so the two scenes of a film's render share none. `node scripts/lab.mjs
+  seek` holds a seek to its play.
 - **The per-frame path allocates nothing.** `frame`, `settings` and `composite` are made once with the scene,
   the page's `input` once in the effect, all mutated in place; new per-frame data is a field of them or a
   preallocated typed array, and no closure is made a frame. A number allocates too: V8 boxes one written to a

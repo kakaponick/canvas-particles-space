@@ -112,6 +112,18 @@
 // line for focal 0 taken out of line_shaders.ts (the bug) it covered 4 texels, all inside the horizon, its
 // far edge at 0.008 radii, and exited 1. About half a minute, most of it the scene's cold compile.
 //
+// seek holds a film's seek to its play (docs/film_rules/player.md, "Every film seeks"): it makes the scene as
+// disc does, from the page's defaults (--preset, then --set over them), steps it --frames frames of 60 Hz
+// (--then laid over the settings from frame --change on), keeps a copy after frame --at (save), and reads the
+// last frame's bytes, its measure() with the trails' light over the frame, and every number the scene handed
+// the renderer for it (scene.frame: the step's settings, the composite's, the tables it lays); then puts the
+// copy back (load), steps the same frames again and reads them again (lab/seek.js). It tells the numbers the
+// two leave apart, by their path, and the frame's bytes that differ, and fails on either. With no
+// --preset, --set or --then it runs SEEK_SCENES, each in a scene of its own: what a scene carries from one
+// step to the next and its copy leaves out shows in one of them. A copy taken the frame before a setting
+// changes is where a memo kept outside the copy is found: its key comes back as it was last, its output as
+// it was then. About a minute, most of it the scene's cold compile.
+//
 // hlsl reads what a shader costs the card without the card's clock: every program the scene builds (those
 // `shaders` builds, the step, the past and the composite's variants, the traced disc's among them), its text
 // as ANGLE writes it in HLSL (WEBGL_debug_shaders, in a Chrome started with --enable-privileged-webgl-extensions)
@@ -180,6 +192,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
+  'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
   'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
@@ -348,6 +361,70 @@ function tellStep (lines) {
 }
 
 // hlsl: the trees to read, each a checkout's folder or a commit, this checkout when none is named
+// The scenes seek runs when given none: the page's defaults; a star torn with its Star Index changed the
+// frame after the copy (the stars' table of mass and the index it was made for); the merger over the sheet,
+// copied before the two meet (the sheet's rows of the merged hole's wave and what they were laid for); the
+// sheet with its marks, beams and photons, which the module scratch of space_grid.ts, beams.ts and
+// sheet_marks.ts serves. A scene that `waits` for a package of docs/physics_plan.md is known not to hold until
+// it lands: it is told and fails nothing, and fails the run once it holds, so that package takes the wait away
+const SEEK_SCENES = [
+  { name: 'the defaults' },
+  { name: 'a torn star whose Star Index changes after the copy', preset: 'tidal-disruption', frames: 300, at: 150, change: 150, then: { orbitStarIndex: 1.5 } },
+  { name: 'the merger over the sheet, copied before the two meet', preset: 'merger', frames: 1500, at: 300, waits: 'G17' },
+  { name: 'the sheet with its marks, beams and photons', preset: 'gravity-well', settings: { lightPath: 1, lightPathStraight: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1, blackHoleSpin: 0.9 }, frames: 240, at: 100, change: 100, then: { gridBeamX: -8, gridFrontX: -6 } }
+]
+
+function seekOptions (args) {
+  const opts = {}
+  for (let i = 0; i < args.length; i++) {
+    const flag = args[i]
+    const name = flag.replace(/^--/, '')
+    if (['frames', 'at', 'change', 'seed'].includes(name)) {
+      opts[name] = Number(args[++i])
+      if (!Number.isInteger(opts[name])) throw new Error(`${flag} takes a whole number`)
+    } else if (name === 'preset') {
+      opts.preset = args[++i]
+    } else if (name === 'set' || name === 'then') {
+      try {
+        opts[name === 'set' ? 'settings' : 'then'] = JSON.parse(args[++i])
+      } catch {
+        throw new Error(`${flag} takes JSON`)
+      }
+    } else {
+      throw new Error(`seek has no option ${flag}`)
+    }
+  }
+  if ((opts.then === undefined) !== (opts.change === undefined)) throw new Error('--then and --change go together: what changes, and from which frame')
+  const own = opts.preset !== undefined || opts.settings !== undefined || opts.then !== undefined
+  return own ? [{ name: 'the scene given', ...opts }] : SEEK_SCENES.map(scene => ({ ...scene, seed: opts.seed, frames: opts.frames ?? scene.frames, at: opts.at ?? scene.at }))
+}
+
+function tellSeek (results) {
+  const wrong = []
+  for (const result of results) {
+    const told = `${result.name}: ${result.frames} frames, the copy after frame ${result.at}${result.change >= 0 ? `, ${JSON.stringify(result.then)} from frame ${result.change}` : ''}`
+    console.log(`${told}: ${result.numbers} numbers of measure() and the frame at second ${short(result.time)}`)
+    console.log(`  numbers apart: ${result.differ.length}; the frame's bytes apart: ${result.bytes}${result.bytes > 0 ? `, by ${result.most} at most, within x ${result.box[0]} to ${result.box[2]} and y ${result.box[1]} to ${result.box[3]} of the frame` : ''}`)
+    for (const { path, played, sought } of result.differ.slice(0, 12)) console.log(`    ${path}: played ${played}, sought ${sought}`)
+    if (result.differ.length > 12) console.log(`    and ${result.differ.length - 12} more`)
+    const apart = result.differ.length > 0 || result.bytes > 0
+    if (result.error !== 0) wrong.push(`${result.name}: the context said error ${result.error}`)
+    if (result.waits) {
+      console.log(`  waits for ${result.waits}${apart ? '' : ', and holds: take the wait away'}`)
+      if (!apart) wrong.push(`${result.name}: holds, and still waits for ${result.waits}`)
+    } else if (apart) {
+      wrong.push(`${result.name}: ${result.differ.length} numbers and ${result.bytes} bytes apart`)
+    }
+  }
+  if (wrong.length > 0) {
+    console.log(`VERDICT a seek shows another frame than the play: ${wrong.join('; ')}`)
+    return false
+  }
+  const waiting = results.filter(result => result.waits).length
+  console.log(`VERDICT a seek and a play give one measure() and one frame, in ${results.length - waiting} scenes${waiting > 0 ? ` (${waiting} waiting for its package)` : ''}`)
+  return true
+}
+
 function hlslOptions (args) {
   const opts = { trees: [], only: [], keep: null, loops: false }
   for (let i = 0; i < args.length; i++) {
@@ -564,7 +641,7 @@ async function hlsl (opts) {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (!['shaders', 'mirrors', 'step', 'disc', 'hlsl'].includes(command)) {
+if (!['shaders', 'mirrors', 'step', 'disc', 'seek', 'hlsl'].includes(command)) {
   console.log(USAGE)
   process.exit(command ? 1 : 0)
 }
@@ -582,7 +659,7 @@ try {
   const widest = names.includes('--widest') ? Number(names.splice(names.indexOf('--widest'), 2)[1]) : undefined
   if (widest !== undefined && !(widest >= 1)) throw new Error('--widest takes how many gaps to tell, 1 or more')
   if (names.some(name => name.startsWith('--'))) throw new Error(`mirrors has no option ${names.find(name => name.startsWith('--'))}`)
-  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' ? discOptions(rest) : null
+  const opts = command === 'step' ? stepOptions(rest) : command === 'disc' ? discOptions(rest) : command === 'seek' ? seekOptions(rest) : null
   const script = await bundle()
   const browser = await getReady(() => openBrowser())
   let release = null
@@ -597,6 +674,10 @@ try {
       ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
     } else if (command === 'disc') {
       ok = tellDisc({ ...JSON.parse(await browser.evaluate(`lab.run.disc(${JSON.stringify(opts)})`)), settings: opts.settings && JSON.stringify(opts.settings) })
+    } else if (command === 'seek') {
+      const results = []
+      for (const scene of opts) results.push({ ...JSON.parse(await browser.evaluate(`lab.run.seek(${JSON.stringify(scene)})`)), name: scene.name, waits: scene.waits })
+      ok = tellSeek(results)
     } else {
       ok = tellStep(JSON.parse(await browser.evaluate(`lab.run.step(${JSON.stringify(opts)})`)))
     }
