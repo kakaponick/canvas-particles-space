@@ -239,6 +239,126 @@ export function comovingCamera (u0: number, g0: number) {
   return { u: k * u0, g: k * g0 }
 }
 
+// A place carried with the growth (F43's remainder, which F41's camera takes into the frame): McVittie's comoving
+// observer round the still hole, which moves from it at dR / dtau = H R by its own clock. By McVittie's cosmic time t,
+// whose clock it carries (dtau = s dt, s = sqrt(1 - 1 / R)), dR / dt = g R s, so artanh(s) moves by g t / 2 along its
+// world line, a closed form. Returns the 1 / R it stood at "back" r_s / c of that time before it stood at 1 / "now",
+// or 1, the horizon, where its line goes back no farther (McVittie's comoving line leaves the hole's horizon at a
+// finite t)
+export function comovingPast (now: number, back: number, g: number) {
+  const s = Math.tanh(Math.atanh(Math.sqrt(1 - now)) - 0.5 * g * back)
+  return s > 0 ? 1 - s * s : 1
+}
+
+// The comoving camera's ray at theta from the hole's direction (at 1 / u, the growth g above 0) followed back from
+// the camera "sweep" radians round the hole: the 1 / R it stands at there and how long before reaching the camera
+// its light passed there, by McVittie's time t. Its path is Schwarzschild's of b' (comovingRay), u'' = 1.5 u^2 - u
+// in the angle sigma swept back, from the static direction's sine and cosine at the camera, u' = cosine / b'. Its
+// time: in McVittie's coordinates (t, R), where Kottler's metric is -f dt^2 - 2 g R / s dt dR + dR^2 / s^2 + R^2
+// dphi^2 (∂t its Killing vector, so E and L are Kottler's), dt / dlambda = L^2 / (b'^2 s (E s + g R dR / dlambda)),
+// so dt / dsigma = 1 / (u^2 b'^2 s (e s + g u' / u)), e = E / L: finite through the growth's horizon on a ray that
+// crosses it outward, and without end where the ray's past meets that horizon from the other side, its sky
+// (comovingSweep). RK4 in sigma, no step over 0.002 radians, a fiftieth of the distance's change and a twentieth of
+// what is left to the sky. Null for a ray whose sky comes first (within 1e-12 of a radian), { fell: true } for one that falls in
+export function comovingBack (theta: number, u: number, g: number, sweep: number) {
+  const sky = comovingSweep(theta, u, g)
+  if (!(sweep < sky)) return null
+  const s = Math.sqrt(1 - u)
+  const e = (s + g * Math.cos(theta) / u) * u / Math.sin(theta)
+  const bb = 1 / (e * e + g * g)
+  const ray = comovingRay(Math.sin(theta), Math.cos(theta), u, g)
+  const rate = (v: number, dv: number) => {
+    const q = Math.sqrt(1 - v)
+    return 1 / (v * v * bb * q * (e * q + g * dv / v))
+  }
+  let v = ray.cosine / Math.sqrt(bb)
+  let at = u
+  let time = 0
+  let swept = 0
+  while (swept < sweep) {
+    if (at >= 1) return { fell: true, at: 1, back: Infinity }
+    // At its sky to a float's last digits: a sweep that close to it is the sky's
+    if (!(sky - swept > 1e-12)) return null
+    const h = Math.min(0.002, 0.02 * at / Math.max(Math.abs(v), 1e-12), 0.05 * (sky - swept), sweep - swept)
+    const a1 = 1.5 * at * at - at
+    const r1 = rate(at, v)
+    const at2 = at + 0.5 * h * v
+    const v2 = v + 0.5 * h * a1
+    const a2 = 1.5 * at2 * at2 - at2
+    const r2 = rate(at2, v2)
+    const at3 = at + 0.5 * h * v2
+    const v3 = v + 0.5 * h * a2
+    const a3 = 1.5 * at3 * at3 - at3
+    const r3 = rate(at3, v3)
+    const at4 = at + h * v3
+    const v4 = v + h * a3
+    const a4 = 1.5 * at4 * at4 - at4
+    const r4 = rate(at4, v4)
+    at += h / 6 * (v + 2 * v2 + 2 * v3 + v4)
+    v += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+    time += h / 6 * (r1 + 2 * r2 + 2 * r3 + r4)
+    swept += h
+    if (!(at < 1 && time < Infinity)) return { fell: true, at: 1, back: Infinity }
+  }
+  return { fell: false, at, back: time }
+}
+
+// Where the camera that moves with the growth (at 1 / u, the growth g above 0) sees a place carried with the growth:
+// the image of its light that left it where it stood then, the primary ("other" false: the ray that sweeps psi round
+// the hole from the camera to it) or the second (2 pi - psi, the other way round, seen across the hole's centre).
+// The place stands at 1 / "now" on McVittie's slice of the camera's own moment (t the same), psi round the hole from
+// the camera's direction, on its comoving line (comovingPast); "still" holds it there instead, a place at rest at
+// 1 / now. The image is the ray of the camera's sky, theta from the hole, whose light passed where the place's line
+// stood when it left: comovingBack's 1 / R at that sweep is comovingPast's at its time. Found on 64 rays of the sky
+// read for where the two cross, halved 50 times there and taken where the crossing is a root, not the edge of the
+// rays that fall in (one in every place of the laws). Returns theta, which the picture draws F tan(theta) from the
+// hole's centre (on the place's side for the primary, across the centre for the second; past a quarter turn behind
+// the camera), the 1 / R its light left at and the delay by McVittie's time (the camera's own clock reads s of it),
+// or null where no light of the place reaches the camera: none at all where its line, taken back, leaves the hole's
+// horizon later than the light would have had to leave (round the default hole at Expansion 128 every place 26 r_s
+// off or nearer). No growth or a shrinking space: null, the static camera's (step_retarded.ts)
+export function comovingImage (u: number, g: number, now: number, psi: number, other: boolean, still = false) {
+  if (!(g > 0)) return null
+  const sweep = other ? 2 * Math.PI - psi : psi
+  const edge = Math.atan(comovingShadow(u, g))
+  if (!(edge < 0.5 * Math.PI)) return null
+  // The ray's 1 / R over the line's at the ray's time, in its log: above 0 where the ray passes nearer the hole than
+  // the line then stood; a ray that falls in first is taken above, one whose past ends first or that left before
+  // the place's line began below, and a crossing at any of them is no image
+  const miss = (theta: number) => {
+    const ray = comovingBack(theta, u, g, sweep)
+    if (!ray) return { miss: -1, ray }
+    if (ray.fell) return { miss: 1, ray: null }
+    const line = still ? now : comovingPast(now, ray.back, g)
+    if (line >= 1) return { miss: -1, ray: null }
+    return { miss: Math.log(ray.at / line), ray }
+  }
+  // The rays read: 16 inside the shadow, whose light passes what stands in front of the hole before it falls in, and
+  // 48 from its edge to the camera's back, closer together near the edge, where the second images stand
+  const rays = (i: number) => i <= 16 ? edge * i / 16.5 : edge + (Math.PI * (1 - 1e-9) - edge) * ((i - 16) / 48) ** 2
+  let low = rays(1)
+  let lowMiss = miss(low).miss
+  for (let i = 2; i <= 64; i++) {
+    const high = rays(i)
+    const highMiss = miss(high).miss
+    if (lowMiss > 0 !== highMiss > 0) {
+      let a = low
+      let b = high
+      for (let k = 0; k < 50; k++) {
+        const middle = 0.5 * (a + b)
+        if (miss(middle).miss > 0 === lowMiss > 0) a = middle
+        else b = middle
+      }
+      const theta = 0.5 * (a + b)
+      const found = miss(theta)
+      if (found.ray && Math.abs(found.miss) < 1e-6) return { theta, at: found.ray.at, delay: found.ray.back }
+    }
+    low = high
+    lowMiss = highMiss
+  }
+  return null
+}
+
 // The Einstein ring in shadow radii for a camera at 1 / u, as ringRatio, worked out again only when u
 // changes: a camera that stands still costs nothing. One for each hole a scene sees, made with it: a second hole that
 // moves in depth works its ring out again each frame, some 17 microseconds
