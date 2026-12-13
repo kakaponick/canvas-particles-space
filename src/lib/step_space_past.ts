@@ -14,7 +14,7 @@
 //
 // What a step does between its loop and the next is done here as main and the loop's end do it, so the next step
 // is the same arithmetic and writes the same record: the speed kept beside space's own made its own again
-// (step_space_whirl.ts), the record's place and speed, main's chance for the step's number (rebirth draws from
+// (step_space_whirl.ts), the record's place and speed and the root of its clock (E49), main's chance for the step's number (rebirth draws from
 // it), and the loop's start. What that end would write and the next step throw away (the stroke, its light, the
 // ring's) is not worked out. It goes on only where nothing else between two steps reads the step: matter that
 // keeps its speed, not held by the jets' field, in a past with no passes, no tear, no shape, no gas, no Expansion
@@ -23,7 +23,8 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // The past goes on to the step after this one where nothing but the loop reads it (step_space_past.ts)
         bool onward = inertial && !magnetic && tied == (place.w <= LINE_PLACE) && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
           s_burst <= 0.0 && shape_held <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
-        vec3 own = beside ? kept - carry * pairOwnTime(kept, hx, hy, hz, lapse, light) : kept;
+        float ownTime = beside ? pairOwnTime(kept, hx, hy, hz, lapse, light) : 0.0;
+        vec3 own = beside ? kept - carry * ownTime : kept;
         if (onward) onward = !(at.z <= 0.0 || (at.z > s_farZ && own.z > 0.0)) && !(hasHole && !orbiting && leftAside(at, hole, own));
         if (onward && orbiting && hasHole) {
           bool bySecond = hasSecond && dot(at - second, at - second) < dot(at - hole, at - hole);
@@ -43,6 +44,8 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         if (!onward) break;
         place.xyz = at;
         drift.xyz = own;
+        // and the root of the coordinates' clock it is on, which the next step's first round reads (E49)
+        drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0);
         pastTaken++;
         seed = (uint(gl_VertexID) * 2654435761u) ^ ((u_tick + pastTaken) * 2246822519u + 3266489917u);
         chance();

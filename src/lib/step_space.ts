@@ -267,7 +267,8 @@ ${SPACE_OWN_FLOOR_GLSL}
       // kept is made w as it comes into both holes' reach (at its first round by its momentum where the pair stood, made or last stepped there), and u again as it leaves
       bool whirled = paired && pairWhirls(pair);
       if (whirled || beside || entering) {
-        vec3 pull = pairWhirl(at, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom), shut, flow,
+        vec3 pull = pairWhirl(at, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom),
+          i == 0 && drift.w >= ROOT_WORD, shut, flow,
           force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0, carry, lapse, turnHere, hx, hy, hz);
         if (!whirled) {
           float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
@@ -372,8 +373,9 @@ ${SPACE_RING_GLSL}
     // frame's length: the far end of Size 44 at Depth 0 stood still at 60 Hz and fell at 10 Hz (docs/scene.md,
     // "The field is born as the stream")
     if (inertial) drift.xyz = kept;
-    // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no still hole's frame is
-    if (s_holeLift <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
+    // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no still hole's frame is, and else the
+    // root of the coordinates' clock it is on (E49)
+    if (s_holeLift <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0);
 
     // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
     lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *

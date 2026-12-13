@@ -305,11 +305,12 @@ const solved = new Float64Array(6)
 /**
  * The geodesic's acceleration by the body's own clock, of the body `body` (its place, then its velocity by its own
  * clock, counted from the row's frame), into `out` from 0, in that frame; and the rate of a far camera's clock at
- * which its own runs, into `out[3]`.
+ * which its own runs, into `out[3]`. Where a hole spins or moves, `root` picks the root of its clock as pairClockFrom's
+ * does (E49): a path that carries its dt / dtau keeps the root it is on, which pairTimeRate moves on.
  */
-export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
+export function pairMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[], root = 0) {
   if (spins(row) || moves(row)) {
-    spunMotion(row, body, out)
+    spunMotion(row, body, out, 0, root)
     return
   }
   pointOf(row, body)
@@ -927,7 +928,7 @@ function spunSolve (from: ArrayLike<number>, at: number, to: Float64Array, toAt:
 // (L c^2 - 2 B . F - F h F) T^2 - 2 T (B . u + F h u) - (c^2 + u h u) = 0. Its root is (c^2 + u h u) / (sqrt(D) -
 // B . u - F h u), which holds inside a spin's ergosphere, where L is below 0 (pairTime of step_pair.ts says how it
 // is written and held)
-function spunTime (row: ArrayLike<number>, body: ArrayLike<number>) {
+function spunTime (row: ArrayLike<number>, body: ArrayLike<number>, root: number) {
   const lightSq = row[PAIR_LIGHT] * row[PAIR_LIGHT]
   let uhu = 0
   let fhf = 0
@@ -950,9 +951,7 @@ function spunTime (row: ArrayLike<number>, body: ArrayLike<number>) {
   if (along > 0) {
     const held = Math.max(lead, 0.000001 * lightSq)
     time = (along + Math.sqrt(along * along + held * free)) / held
-  } else {
-    time = free / Math.max(Math.sqrt(Math.max(along * along + lead * free, 0)) - along, 0.000001 * lightSq)
-  }
+  } else time = rootOf(lead, along, free, lightSq, root)
   for (let c = 0; c < 3; c++) moving[c] = body[3 + c] + row[PAIR_FRAME_SPEED + c] * time
   moving[3] = time
 }
@@ -962,13 +961,13 @@ const timeRate = new Float64Array(1)
 
 // The geodesic's acceleration where a hole spins or moves (pairMotion's): Q_l = Gamma_l(alpha beta) U U, each hole's
 // Lambda Q' with the rate of its boost, and the interaction's from L_I. Its dt / dtau is `time` where that is given
-// (above 0), else the root spunTime takes
-function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[], time = 0) {
+// (above 0), else the root spunTime takes, by `root` (pairClockFrom's)
+function spunMotion (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[], time = 0, root = 0) {
   spunPointOf(row, body)
   if (time > 0) {
     for (let c = 0; c < 3; c++) moving[c] = body[3 + c] + row[PAIR_FRAME_SPEED + c] * time
     moving[3] = time
-  } else spunTime(row, body)
+  } else spunTime(row, body, root)
   const light = row[PAIR_LIGHT]
   const lightSq = light * light
   const T = moving[3]
@@ -1044,10 +1043,13 @@ export function pairMotionTimed (row: ArrayLike<number>, body: ArrayLike<number>
   out[4] = timeRate[0]
 }
 
+/** d^2 t / dtau^2 where pairMotion last worked out the motion of a pair that spins or moves (0 before it ever did) */
+export const pairTimeRate = () => timeRate[0]
+
 // pairMomenta where a hole spins
 function spunMomenta (row: ArrayLike<number>, body: ArrayLike<number>, out: Float64Array | number[]) {
   spunPointOf(row, body)
-  spunTime(row, body)
+  spunTime(row, body, 0)
   const T = moving[3]
   let bu = 0
   for (let c = 0; c < 3; c++) bu += spun[S_SHIFT + c] * moving[c]
@@ -1174,9 +1176,11 @@ export function pairOwnTime (field: ArrayLike<number>, light: number, speed: Arr
 
 /**
  * dt / dtau of a body in the field `field` moving at the three numbers of `u` at `at` by its own clock (pairTime of
- * step_pair.ts), light's speed pairClock's; into pairClock
+ * step_pair.ts), light's speed pairClock's; into pairClock. With `root` below 0 the other root that runs forward
+ * (pairRoot of step_pair.ts, E49), and above 0 the root nearest it, a dt / dtau the body's path carries; where there is
+ * no other, pairTime's
  */
-export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, at: number) {
+export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, at: number, root = 0) {
   const light = pairClock[PAIR_CLOCK_LIGHT]
   const lightSq = light * light
   let uhu = 0
@@ -1191,7 +1195,47 @@ export function pairClockFrom (field: ArrayLike<number>, u: ArrayLike<number>, a
     pairClock[PAIR_CLOCK_TIME] = (along + Math.sqrt(along * along + held * lightSq * free)) / (held * lightSq)
     return
   }
-  pairClock[PAIR_CLOCK_TIME] = free / Math.max(Math.sqrt(Math.max(along * along + field[F_L] * lightSq * free, 0)) - along, 0.000001 * lightSq)
+  pairClock[PAIR_CLOCK_TIME] = rootOf(field[F_L] * lightSq, along, free, lightSq, root)
+}
+
+/**
+ * The root of L c^2 T^2 - 2 T a - f = 0 that runs forward, `lead` L c^2, `along` a (B . u and what a frame adds, not
+ * above 0 here), `free` f: pairTime's, (c^2 + u h u) / (sqrt(D) - a), or by `root` the other, (a - sqrt(D)) / (L c^2),
+ * which runs forward where L is below 0 too (pairRoot of step_pair.ts, E49): `root` below 0 that one, above 0 the one
+ * nearer it
+ */
+function rootOf (lead: number, along: number, free: number, lightSq: number, root: number) {
+  const D = Math.sqrt(Math.max(along * along + lead * free, 0))
+  const time = free / Math.max(D - along, 0.000001 * lightSq)
+  if (root === 0 || !(lead < 0) || !(along < 0)) return time
+  const other = (along - D) / Math.min(lead, -0.000001 * lightSq)
+  return root < 0 || Math.abs(other - root) < Math.abs(time - root) ? other : time
+}
+
+/**
+ * Whether a body keeping `w` (three numbers at `at`) in the field `field`, its dt / dtau `time`, light's speed `light`, has
+ * its clock on the other root of the coordinates' (pairRootOther of step_pair_whirl.ts, E49): -c U_0 = c^2 N^2 T - B . w
+ * below 0
+ */
+export function pairRootOther (field: ArrayLike<number>, light: number, w: ArrayLike<number>, at: number, time: number) {
+  let along = 0
+  for (let i = 0; i < 3; i++) along += field[F_SHIFT + i] * w[at + i]
+  return light * light * field[F_LAPSE] * time < along
+}
+
+/**
+ * The same of a body leaving a moving hole's floor (ownRootOther of step_pair_whirl.ts, which says the law and the
+ * simplification): at `at` from the hole, keeping `w` there (u' round a hole that does not spin), its energy `energy`,
+ * the hole spinning at `spin`, r_s `rs`, its boost `boost`
+ */
+export function ownRootOther (at: ArrayLike<number>, w: ArrayLike<number>, energy: number, spin: number, rs: number, boost: ArrayLike<number>, light: number) {
+  const placed = Math.max(Math.hypot(at[0], at[1], at[2]), 0.000001)
+  const r = placed / rs
+  const a = 0.5 * spin
+  const radial = (at[0] * w[0] + at[1] * w[1] + at[2] * w[2]) / placed * (r * r / Math.max(r * r - r + a * a, 0.000001) - 1) / placed
+  let sum = light * energy
+  for (let c = 0; c < 3; c++) sum += boost[c] * (w[c] + at[c] * radial)
+  return sum < 0
 }
 
 /** pairClockFrom's dt / dtau, light's speed `light` */
@@ -1303,10 +1347,11 @@ const stillField = new Float64Array(PAIR_FIELD)
  * the field alone. `own` says that `kept` comes as the body's own speed u, which is made w in place; with `fresh`
  * a newborn's, made where the pair stood still, which keeps its momentum as the pair sets off: w = h^-1 p, p = h u
  * where neither hole spins (pairStillMomentum, E53), and where one does p = h u + B T of the still pair's field,
- * T by its root, the row's speeds, falls and jerks 0 (E54).
+ * T by its root, the row's speeds, falls and jerks 0 (E54). `root` picks the root of u's clock as pairClockFrom's
+ * does (E49).
  */
 export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept: number[] | Float64Array, own: boolean, closing: ArrayLike<number>, flow: ArrayLike<number>,
-  rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[], fresh = false) {
+  rest: ArrayLike<number>, turned: ArrayLike<number>, rounds: number, field: Float64Array, out: Float64Array | number[], fresh = false, root = 0) {
   // (the still field first: pairField lays the field's own and boosted parts in this module's numbers)
   const still = own && fresh && spins(row) && moves(row)
   if (still) {
@@ -1326,7 +1371,7 @@ export function pairWhirled (row: ArrayLike<number>, at: ArrayLike<number>, kept
   } else if (still) {
     fieldSolve(field, whirlSpeed, 0, kept, 0)
   } else if (own) {
-    pairClockFrom(field, kept, 0)
+    pairClockFrom(field, kept, 0, root)
     for (let c = 0; c < 3; c++) kept[c] += field[F_CARRY + c] * pairClock[PAIR_CLOCK_TIME]
   }
   out[0] = 0

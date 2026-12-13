@@ -15,6 +15,16 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md`, "A new package" (the habit, beside E60's); `comovingSeen` in
   `src/lib/lens_trace.ts`.
 
+### A word the record keeps from frame to frame, written at one frame's end of two (2026-12-13)
+- Wanted / got: E49, the root of a body's clock kept in its alpha where a frame ends; the step of the newborn's past
+  ends a frame and opens the next inside the loop (`SPACE_PAST_GLSL`), which the package's sources did not name, so
+  the word was written at `stepSpace`'s end alone until a reading of the past's block found it.
+- Cause: a frame's end stands in two texts, `stepSpace`'s after the loop and the past's inside it, each writing the
+  record its own way.
+- Missing: one block of a frame's end both join, or a line in `docs/render.md`, "How a per-particle value joins
+  the record", naming the past's block beside main's.
+- Where: `src/lib/step_space_past.ts` (the habit: a value the record keeps is written in both ends), `step_space.ts`.
+
 ### A bound of the step's piece with no room beside pieceSpan's twin (2026-12-13)
 - Wanted / got: E64's `dragSpan`, a piece's bound under Inertia's drag, written in TypeScript beside `pieceSpan`
   in `step_laws.ts` for the step's model and a mirror row; that part stands at 399 of the 400 lines

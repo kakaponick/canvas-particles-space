@@ -1843,7 +1843,7 @@ export function mirrorRows (m) {
       law: 'the field of two holes where either spins, still or moving, and the rate in it of the speed a body keeps beside space\'s own, w = u + b T, at the speed a closing kick leaves and less the turn its piece\'s ride gives it: each hole\'s own field Kerr\'s in Boyer and Lindquist\'s r, laid together as pairPull lays Schwarzschild\'s; with it b = h^-1 B, N^2, the turn of space and the body\'s dt / dtau',
       sides: [
         glsl('step', 'pairWhirled', {
-          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, false, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 2, carry, lapse, turn, hx, hy, hz);`,
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, false, false, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 2, carry, lapse, turn, hx, hy, hz);`,
           gives: ['a.x', 'a.y', 'a.z', 'carry.x', 'carry.y', 'carry.z', 'lapse', 'turn.x', 'turn.y', 'turn.z', 'pairOwnTime(kept, hx, hy, hz, lapse, light)']
         }),
         ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, false, 2))
@@ -1857,7 +1857,7 @@ export function mirrorRows (m) {
       law: 'a body that comes into both holes\' reach where either spins: its own speed u made the speed beside space\'s own, w = u + b T, T its dt / dtau by the root of g u u = -c^2 that holds inside an ergosphere, and the field asked alone, as a piece\'s middle asks it',
       sides: [
         glsl('step', 'pairWhirled', {
-          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, false, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
           gives: ['a.x', 'a.y', 'a.z', 'kept.x', 'kept.y', 'kept.z', 'lapse']
         }),
         ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, true, 0))
@@ -1872,7 +1872,7 @@ export function mirrorRows (m) {
       law: 'a newborn of a pair that spins neither hole, made where the pair stood still, as the pair sets off: its momentum there, p = h u of the static space, kept, and made the speed beside the moving space\'s own, w = h^-1 p; still, w = u (E53)',
       sides: [
         glsl('step', 'pairWhirled', {
-          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, true, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, vec3(0.0), vec3(0.0), vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, true, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, vec3(0.0), vec3(0.0), vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
           gives: ['kept.x', 'kept.y', 'kept.z', 'lapse']
         }),
         ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, true, 0, true).slice(3))
@@ -1889,7 +1889,7 @@ export function mirrorRows (m) {
       law: 'a newborn of a pair where a hole spins, made where the pair stood still, as the pair sets off: its momentum there, p = h u + B T of the still pair\'s field, T by its root, kept, and made the speed beside the moving space\'s own, w = h^-1 p; still, w = u + b T as a body that comes in (E54)',
       sides: [
         glsl('step', 'pairWhirled', {
-          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, true, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
+          run: PAIR_RUN + ` vec3 kept = vec3(vx, vy, vz); vec3 carry; float lapse; vec3 turn; vec3 hx; vec3 hy; vec3 hz; vec3 a = pairWhirled(vec3(x, y, z), kept, true, true, false, ${WHIRL_KICK}, p1, p2, v1, v2, w1, w2, ${PAIR_SPINS}, vec4(s1, s2, f1, f2), light, 2, 0, carry, lapse, turn, hx, hy, hz);`,
           gives: ['kept.x', 'kept.y', 'kept.z', 'lapse']
         }),
         ts('pair_metric.ts', 'pairWhirled', input => whirledOf(input, true, 0, true).slice(3))

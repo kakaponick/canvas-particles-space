@@ -43,7 +43,7 @@ import { LOSS_REACH, STAR_TABLE, massLost, remnantStar, tidalRadius } from './ti
 import {
   PAIR_CLOCK_LIGHT, PAIR_CLOCK_TIME, PAIR_FALLS, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FLOORS, PAIR_FRAME_FALL, PAIR_FRAME_SPEED, PAIR_JERKS,
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
-  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMotion, pairSeen, pairWhirled
+  ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMotion, pairSeen, pairTimeRate, pairWhirled
 } from './pair_metric'
 
 // A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
@@ -310,6 +310,10 @@ export interface Orbiters {
   ownHole: Int8Array
   ownKept: Float64Array
   ownTime: Float64Array
+  // Round a pair on its metric that moves or spins, the dt / d tau a star's path carried where the frame ended, 0 for
+  // none: where -g_00 is below 0 one velocity has two clocks that run forward, and the next frame takes the one its path
+  // is on (E49, starClock)
+  clockKept: Float64Array
   // Every random draw of the orbits comes from here, so a seed repeats them
   random: Random
   // The settings the orbits were made for; a change makes them all again
@@ -347,6 +351,7 @@ export function createOrbiters (random: Random): Orbiters {
     ownHole: new Int8Array(MAX_ORBITERS).fill(-1),
     ownKept: new Float64Array(3 * MAX_ORBITERS),
     ownTime: new Float64Array(MAX_ORBITERS),
+    clockKept: new Float64Array(MAX_ORBITERS),
     fromX: new Float64Array(MAX_ORBITERS),
     fromY: new Float64Array(MAX_ORBITERS),
     fromZ: new Float64Array(MAX_ORBITERS),
@@ -586,6 +591,7 @@ function spawnOrbiter (
   orbiters.lost.fill(0, 2 * i, 2 * i + 2)
   orbiters.tearAt.fill(0, 2 * i, 2 * i + 2)
   orbiters.ownHole[i] = -1
+  orbiters.clockKept[i] = 0
   orbiters.color[i] = samplePaletteColor(palette, random)
   if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.relativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
@@ -984,8 +990,8 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
     time = orbiters.ownTime[i]
   } else {
     for (let c = 0; c < 6; c++) pairBody[c] = ownIn[c]
-    pairMotion(pairField, pairBody, pairOut)
-    const T = 1 / Math.max(pairOut[3], 1e-9)
+    starMotion(0)
+    const T = starClock[2]
     for (let c = 0; c < 3; c++) ownLab[c] = ownIn[3 + c] + pairField[PAIR_FRAME_SPEED + c] * T
     ownSpeedOf(ownLab, T, ownBoost, 1, ownU)
     time = ownBoost[3] * (T - (ownBoost[0] * ownLab[0] + ownBoost[1] * ownLab[1] + ownBoost[2] * ownLab[2]))
@@ -1078,6 +1084,7 @@ function ownStar (orbiters: Orbiters, i: number, k: number, kept: boolean, tunin
   for (let c = 0; c < 3; c++) orbiters.ownKept[3 * i + c] = ownU[c]
   orbiters.ownTime[i] = own
   const T = 1 / framePace(1 / own, ownU, ownBoost, 1)
+  orbiters.clockKept[i] = T
   labSpeedOf(ownU, own, ownBoost, 1, ownLab)
   for (let c = 0; c < 3; c++) ownOut[3 + c] = ownLab[c] - pairField[PAIR_FRAME_SPEED + c] * T
   labPlace(ownP, ownBoost, ownLab)
@@ -1441,14 +1448,15 @@ function carryStar (orbiters: Orbiters, i: number, bodies: number, tuning: Orbit
 // the distance no nearer than the body's surface, so nothing moves at a horizon or inside it, and in a growing
 // space the body's well (holeWell) stands for 1 - r_s / r; round a spinning
 // one Kerr's (kerrClock). Each body's clock counts the slowing its speed alone gives, which with two is taken
-// once, as the step takes it; on the pair's own metric the pace is its own, 1 / (dt / d tau) (pairPace's)
-function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
+// once, as the step takes it; on the pair's own metric the pace is its own, 1 / (dt / d tau) (pairPace's), its clock
+// on the root its path is on, `since` the own time from where its substep opened (starMotion)
+function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning, since = 0) {
   const farClock = flight[FAR_CLOCK]
   let pace = 1
   if (farClock > 0 && flight[ON_PAIR] > 0) {
     layPair()
     for (let c = 0; c < 6; c++) pairBody[c] = state[c]
-    pairMotion(pairField, pairBody, pairOut)
+    starMotion(since)
     pace = 1 + farClock * (pairOut[3] - 1)
     for (let c = 0; c < 3; c++) pairKicks[3 + c] = pairOut[c]
   } else if (farClock > 0) {
@@ -1491,6 +1499,29 @@ function paceAt (state: Float64Array, bodies: number, tuning: OrbitTuning) {
   clocks[0] = pace / clocks[1]
 }
 const paceHeld = new Float64Array(4)
+
+// The dt / d tau a star's path carries on a pair's metric that moves or spins (E49): where -g_00 is below 0 (beside a
+// hole moving at 0.21 c along its motion out to 1.066 r_s, a spin's ergosphere) g U U = -c^2 has two roots that run
+// forward for one velocity by its own clock, which meet where U_0 is 0, and a path keeps the one it is on: pairMotion
+// takes the one nearest the dt / d tau it carried, moved on by its rate, d^2 t / d tau^2, over the own time since.
+// [0] and [1] where the substep opened, [2] and [3] where pairMotion last worked them out; [0] 0 for none (pairMotion's
+// own root, pairTime's of step_pair.ts)
+const starClock = new Float64Array(4)
+
+// pairMotion of the star in pairBody on the pair's field, its clock on the root its path is on, `since` the own time
+// from where its substep opened
+function starMotion (since: number) {
+  const near = starClock[0] > 0 ? Math.max(starClock[0] + starClock[1] * since, 0) : 0
+  pairMotion(pairField, pairBody, pairOut, near)
+  starClock[2] = 1 / Math.max(pairOut[3], 1e-9)
+  starClock[3] = pairTimeRate()
+}
+
+// The next substep opens where pairMotion last worked its clock out
+function starOpens () {
+  starClock[0] = starClock[2]
+  starClock[1] = starClock[3]
+}
 
 // Between two holes where one spins a star keeps, inside a frame, its speed beside space's own, w = u + b T, and
 // rides space's velocity where a piece opens, as the field's step does (E33; pairWhirled of pair_metric.ts, the
@@ -1672,6 +1703,9 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
         layPair()
         pairFieldAt(pairField, whirlOut, whirlField)
         whirlTime(whirlField)
+        starClock[0] = clocks[0]
+        starClock[1] = 0
+        orbiters.clockKept[i] = clocks[0]
         for (let c = 0; c < 3; c++) whirlOut[3 + c] = whirlKept[c] - whirlField[PAIR_FIELD_CARRY + c] * clocks[0]
         return meeting <= 2 && floorOwn[meeting - 1] > 0 ? meeting + 4 : meeting
       }
@@ -1683,7 +1717,8 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
       }
     }
     // The pair's field where the round stands and the rate of w in it, at the speed the closing kick leaves, less
-    // the turn of the piece it closes; the speed kept is made w at the frame's first round
+    // the turn of the piece it closes; the speed kept is made w at the frame's first round, its clock on the root its path
+    // carried from the frame before (E49)
     if (secondMoves) placeBodies(bodies, TO)
     layPair()
     whirlAt[0] = x
@@ -1692,7 +1727,7 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
     whirlShut[0] = 1
     whirlShut[1] = 0
     whirlShut[2] = closeSpan
-    pairWhirled(pairField, whirlAt, whirlKept, !beside, whirlShut, whirlNone, whirlNone, whirlTurned, 2, whirlField, whirlRate)
+    pairWhirled(pairField, whirlAt, whirlKept, !beside, whirlShut, whirlNone, whirlNone, whirlTurned, 2, whirlField, whirlRate, false, beside ? 0 : orbiters.clockKept[i])
     beside = true
     // The half kick that closes the piece before
     for (let c = 0; c < 3; c++) whirlKept[c] += whirlRate[c] * closeSpan
@@ -1847,8 +1882,9 @@ function whirlStar (orbiters: Orbiters, i: number, bodies: number, secondMoves: 
     closeSpan = 0.5 * lived
     left -= span
   }
-  // What it kept beside space's own is its own speed again where the frame ends
+  // What it kept beside space's own is its own speed again where the frame ends, its dt / d tau kept for the next (E49)
   whirlTime(whirlField)
+  orbiters.clockKept[i] = clocks[0]
   whirlOut[0] = x
   whirlOut[1] = y
   whirlOut[2] = z
@@ -2221,6 +2257,9 @@ export function stepOrbiters (
     // floor within the frame, from where and when it met it (`hand`, the hole, and the share of the frame)
     const keptIn = orbiters.ownHole[i]
     orbiters.ownHole[i] = -1
+    // and its clock on the root its path carried from the frame before (E49)
+    starClock[0] = onPair ? orbiters.clockKept[i] : 0
+    starClock[1] = 0
     let hand = -1
     let handShare = 0
     if (onPair) {
@@ -2247,6 +2286,7 @@ export function stepOrbiters (
       tried[4] = svy
       tried[5] = svz
       paceAt(tried, bodies, tuning)
+      starOpens()
       start = clocks[0]
       startBefore = start
     }
@@ -2270,7 +2310,8 @@ export function stepOrbiters (
           pairBody[3] = svx
           pairBody[4] = svy
           pairBody[5] = svz
-          pairMotion(pairField, pairBody, pairOut)
+          starMotion(0)
+          starOpens()
           for (let c = 0; c < 3; c++) pairKicks[c] = pairOut[c]
         }
       }
@@ -2334,7 +2375,7 @@ export function stepOrbiters (
             pairBody[3] = hx + pairKicks[0] * half
             pairBody[4] = hy + pairKicks[1] * half
             pairBody[5] = hz + pairKicks[2] * half
-            pairMotion(pairField, pairBody, pairOut)
+            starMotion(span)
             ux = hx + pairOut[0] * half
             uy = hy + pairOut[1] * half
             uz = hz + pairOut[2] * half
@@ -2466,7 +2507,7 @@ export function stepOrbiters (
         tried[3] = ux
         tried[4] = uy
         tried[5] = uz
-        paceAt(tried, bodies, tuning)
+        paceAt(tried, bodies, tuning, span)
         end = clocks[0]
         const next = 0.5 * step * (start + end)
         const agreed = Math.abs(next - span) <= PACE_AGREED * Math.abs(next)
@@ -2475,6 +2516,7 @@ export function stepOrbiters (
       }
       startBefore = start
       start = end
+      starOpens()
       sx = px
       sy = py
       sz = pz
@@ -2530,6 +2572,7 @@ export function stepOrbiters (
         break
       }
     }
+    orbiters.clockKept[i] = onPair ? starClock[0] : 0
     if (whirled && hand < 0) {
       const met = whirlStar(orbiters, i, bodies, secondMoves)
       escaped = met < 0
@@ -2709,7 +2752,8 @@ export function stepOrbiters (
         pairBody[3] = vx[i]
         pairBody[4] = vy[i]
         pairBody[5] = vz[i]
-        pairMotion(pairField, pairBody, pairOut)
+        // (its clock on the root its path is on: E49)
+        pairMotion(pairField, pairBody, pairOut, orbiters.clockKept[i])
         time = 1 / Math.max(pairOut[3], 1e-9)
         for (let c = 0; c < 3; c++) seenU[c] = pairBody[3 + c] + pairField[PAIR_FRAME_SPEED + c] * time
       }

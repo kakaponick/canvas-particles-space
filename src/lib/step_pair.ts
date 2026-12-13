@@ -68,6 +68,18 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     return (lightSq + stretched) / max(sqrt(max(along * along + lapseSq * lightSq * (lightSq + stretched), 0.0)) - along, 0.000001 * lightSq);
   }
 
+  // pairTime's root, or with "other" the other root that runs forward (E49). Where L and B . v are both below 0 (beside a
+  // moving hole along its motion, out to 1.066 r_s at 0.21 c) both roots, (B . v +- sqrt(D)) / (L c^2), are above 0, and
+  // L c^2 T - B . v = -c U_0 tells them apart: pairTime's, which a body come from outside is on, has -U_0 above 0. They
+  // meet where U_0 is 0, which a path crosses onto the other, and a path keeps the root it is on (the record's word,
+  // alphaOf). Where there is no other root the root is pairTime's
+  float pairRoot (float lapseSq, vec3 shift, vec3 velocity, float stretched, float light, bool other) {
+    float along = dot(shift, velocity);
+    if (!other || lapseSq >= 0.0 || along >= 0.0) return pairTime(lapseSq, shift, velocity, stretched, light);
+    float lightSq = light * light;
+    return (along - sqrt(max(along * along + lapseSq * lightSq * (lightSq + stretched), 0.0))) / min(lapseSq * lightSq, -0.000001 * lightSq);
+  }
+
   // What hole "n" (r from it, "size" across, its space's stretch and slope) asks of a body moving at "velocity"
   // ("speedSq" its square) by its own clock, "time" its dt / dtau: the space's own Gamma on v v; and where the
   // hole moves at "v", the space's rate where it stands, -(v . grad)(A n n) v, and the shift's curl on v, with
@@ -238,9 +250,9 @@ ${PAIR_WHIRL_GLSL}  // Whether a hole of the pair spins or moves, which asks the
 
 ${PAIR_HOLDS_GLSL}
   // pairWhirled of the pair as the loop carries it
-  vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, bool fresh, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light, int two,
-    int rounds, out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
-    return pairWhirled(at, kept, own, fresh, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
+  vec3 pairWhirl (vec3 at, inout vec3 kept, bool own, bool fresh, bool other, vec3 closing, vec3 flow, vec3 rest, vec3 turned, Pair pair, vec4 sizes, float light,
+    int two, int rounds, out vec3 carry, out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
+    return pairWhirled(at, kept, own, fresh, other, closing, flow, rest, turned, pair.first, pair.second, pair.firstSpeed, pair.secondSpeed, pair.firstFall, pair.secondFall,
       pair.firstSpin, pair.secondSpin, sizes, light, two, rounds, carry, lapse, turn, hx, hy, hz);
   }
 

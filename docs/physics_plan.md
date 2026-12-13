@@ -70,7 +70,6 @@ Packages that edit one file take turns; the rest run side by side.
 | D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
-| E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_kerr.ts`, `step_space_clock.ts`, `step_space_whirl.ts`, `scripts/laws/step_model.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |

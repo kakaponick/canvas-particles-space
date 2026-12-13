@@ -13,6 +13,33 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
     return sqrt(light * light + dot(beside, hx * beside.x + hy * beside.y + hz * beside.z)) / (light * sqrt(max(lapse, 0.000001)));
   }
 
+  // Whether a body that keeps "beside" (w) where the field is "carry" (b), "lapse" (N^2) and the rows "hx", "hy", "hz", its
+  // dt / dtau "time", has its clock on the other root of the coordinates' (pairRoot, E49): -c U_0 = c^2 N^2 T - B . w below
+  // 0, B = h b. Read where the frame ends, the record keeps it (alphaOf) for the next frame to make w of u by
+  bool pairRootOther (vec3 beside, vec3 carry, vec3 hx, vec3 hy, vec3 hz, float lapse, float time, float light) {
+    return light * light * lapse * time < dot(hx * carry.x + hy * carry.y + hz * carry.z, beside);
+  }
+
+  // The same of a body leaving a moving hole's floor (step_space_pair.ts), by that hole's own field boosted (E36): in its
+  // frame -U_0' = c E' and U_i' = p', the body's energy and covariant momentum by its own clock, and in the coordinates
+  // -U_0 = gamma (c E' + beta . p'). Its w "w" round a hole spinning at "spin" (u' at none), "at" from the hole, r_s
+  // "schwarzschild", its energy "energy", the hole's boost "boost": p' is w with its part along the radius r^2 / Delta of
+  // w's, Sigma / Delta dr / dtau (kerrBeside lays w so).
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken
+  // as recommended), 13.12.2026, E49 of docs/physics_plan.md. What it leaves out: the other hole's lapse and shift at the
+  // body and what the two share, some r_s2 / d of the own hole's terms (1 / 21 at the default Distance 8, worked out, not
+  // measured), so the word may differ from the pair's metric's only where -U_0 is within that share of 0, where the two
+  // roots lie within it of each other. Where it stops holding: as Distance falls toward the holes' meeting. What nature's
+  // law would cost: the pair's field read at the floor before the loop, pairWhirl's text written out a second time in
+  // the step and its cold compile
+  bool ownRootOther (vec3 at, vec3 w, float energy, float spin, float schwarzschild, vec4 boost, float light) {
+    float placed = max(length(at), 0.000001);
+    vec3 n = at / placed;
+    float r = placed / schwarzschild;
+    float a = 0.5 * spin;
+    return light * energy + dot(boost.xyz, w + n * (dot(n, w) * (r * r / max(r * r - r + a * a, 0.000001) - 1.0))) < 0.0;
+  }
+
   // The momentum p = h u of a body "at" moving at "velocity" by its own clock where a pair that spins neither hole
   // stands still at "first" and "second" (sizes as pairPull's): its static space, the identity stretched by
   // A = r_s / (r - r_s) along each hole's radius, r read no nearer than the hole's floor (E53)
@@ -46,11 +73,12 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
   // newborn's, made where the pair stood still through its past (settleStepNumbers), which a moving pair's lapse
   // and shift give no root where -g_00 is below 0 and B . u above it (E53): it keeps its momentum as the pair sets
   // off, w = h^-1 p, the one root the moving space gives it, p = h u where neither hole spins (pairStillMomentum)
-  // and p = h u + B T of the still pair's field where one does (E54). Into
+  // and p = h u + B T of the still pair's field where one does (E54). "other" says that u's clock is on the other
+  // root of the coordinates' (pairRoot, E49), the one the frame before ended it on or it left a moving hole's floor on. Into
   // "carry" b, "lapse" N^2, "turn" the turn of space (each hole's own, summed) and "hx", "hy", "hz" the space's
   // rows. Each hole's part is worked out in a loop to "two", 2, a count the compiler is not told, so Kerr's terms
   // are written out once and not for each hole (docs/step_cost.md, "The step's cold compile")
-  vec3 pairWhirled (vec3 at, inout vec3 kept, bool own, bool fresh, vec3 closing, vec3 flow, vec3 rest, vec3 turned, vec3 first, vec3 second, vec3 firstSpeed,
+  vec3 pairWhirled (vec3 at, inout vec3 kept, bool own, bool fresh, bool other, vec3 closing, vec3 flow, vec3 rest, vec3 turned, vec3 first, vec3 second, vec3 firstSpeed,
     vec3 secondSpeed, vec3 firstFall, vec3 secondFall, vec3 firstSpin, vec3 secondSpin, vec4 sizes, float light, int two, int rounds, out vec3 carry,
     out float lapse, out vec3 turn, out vec3 hx, out vec3 hy, out vec3 hz) {
     float lightSq = light * light;
@@ -117,7 +145,7 @@ export const PAIR_WHIRL_GLSL = `  // dt / dtau of a body whose speed beside spac
     lapse = lapseSq + dot(carry, shift) / lightSq;
     if (own && fresh && (spinless || still)) kept = pairSolve(spinless ? pairStillMomentum(at, kept, first, second, sizes) :
       stillStretched + stillShift * pairTime(stillLapse, stillShift, kept, dot(kept, stillStretched), light), hx, hy, hz);
-    else if (own) kept += carry * pairTime(lapseSq, shift, kept, dot(kept, hx * kept.x + hy * kept.y + hz * kept.z), light);
+    else if (own) kept += carry * pairRoot(lapseSq, shift, kept, dot(kept, hx * kept.x + hy * kept.y + hz * kept.z), light, other);
     vec3 pull = vec3(0.0);
     for (int pass = 0; pass < rounds; pass++) {
       vec3 beside = pass == 0 ? kept : kept * closing.x + flow * closing.y + (rest + pull) * closing.z;

@@ -109,9 +109,12 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // speed beside the hole and the growth pushes it out by H^2 r (stepSpace), where space's carry and Hubble's drag
   // are the flat space's beyond. Which frame a record's kept speed is in rides the sign of its alpha (drift.w): below
   // 0 the hole's, -1 - alpha (round a pair, where no still hole of a growing space stands, a moving hole's own inside
-  // its floor: E67, step_space_pair.ts). The alpha itself
+  // its floor: E67, step_space_pair.ts). Round a pair a kept u whose clock is on the other root of the coordinates'
+  // (E49, pairRoot of step_pair.ts) has its alpha above ROOT_WORD, alpha + ROOT_WORD, an alpha being 1 at most. The
+  // alpha itself
+  const float ROOT_WORD = 2.0;
   float alphaOf (float w) {
-    return w < 0.0 ? -1.0 - w : w;
+    return w < 0.0 ? -1.0 - w : (w >= ROOT_WORD ? w - ROOT_WORD : w);
   }
 
   // A kept speed "u" handed over between the two frames, "toStill" into the hole's, at "from" the hole whose shadow

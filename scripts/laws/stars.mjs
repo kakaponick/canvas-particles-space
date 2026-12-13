@@ -1272,6 +1272,59 @@ export default function stars ({ law }, m) {
     }
   })
 
+  // Near a moving hole a star keeps its clock's root from one frame to the next (E49), as a field's body does (birth.mjs,
+  // "Near a hole of a pair that moves a body keeps its clock's root"): beside a hole moving at 0.21 c -g_00 is below 0
+  // along its motion out to 1.066 r_s, where one velocity by a star's own clock has two clocks, which meet where U_0 is 0,
+  // and a star that falls past there is on the other. Its path carries its dt / d tau (Orbiters' clockKept, starClock),
+  // and pairMotion takes the root nearest it. Two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, the
+  // closest pair's speed: a star let go at rest in the second hole's own frame 3, 2 and 1.5 r_s ahead of it along its
+  // motion falls through that band to the floor. Its dt / d tau where each frame ends moves on smoothly from the one the
+  // frame before ended with, where the other root lies 0.66 off it at the most (E43's measure)
+  law('Near a hole of the closest pair a falling star keeps its clock\'s root from one frame to the next: round two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, a star let go at rest in the second hole\'s own frame 3, 2 and 1.5 r_s ahead of it along its motion, read each 200th of r_s / c to where the hole takes it, its dt / d tau where a frame ends lies within a tenth of the one the frame before ended with, and it stands outside the floor within 1.066 r_s ahead of the hole for some of those frames', t => {
+    const { pairBoostBy, ownPlace, labPlace } = m.pair_metric
+    const apart = 5.7
+    const beside = Math.sqrt(2 * GM / apart)
+    const rate = beside / apart
+    const frame = 0.005
+    const holeAt = (k, time) => k === 0 ? [0, 0, 0] : [apart * Math.cos(rate * time), apart * Math.sin(rate * time), 0]
+    const holeSpeed = (k, time) => [-Math.sin(rate * time), Math.cos(rate * time), 0].map(c => (k === 0 ? -0.5 : 0.5) * beside * c)
+    let band = 0
+    for (const ahead of [3, 2, 1.5]) {
+      const star = createStar({ capture: LEAST, farClock: 1, second: { mass: 1, x: apart, radius: 1, capture: LEAST } })
+      const boost = pairBoostBy(holeSpeed(1, 0), 1, [0, 0, 0, 1])
+      const motion = holeSpeed(1, 0).map(c => c / Math.hypot(...holeSpeed(1, 0)))
+      const start = labPlace(motion.map(c => ahead * c), boost, [0, 0, 0])
+      // At rest in the hole's frame: u = gamma (V_2 - V_main) dt' / dtau, dt' / dtau = 1 / sqrt(1 - 1 / r)
+      const own = boost[3] / Math.sqrt(1 - 1 / ahead)
+      const speeds = [holeSpeed(1, 0), holeSpeed(0, 0)]
+      ;['x', 'y', 'z', 'vx', 'vy', 'vz'].forEach((name, c) => {
+        star.orbiters[name][0] = c < 3 ? holeAt(1, 0)[c] + start[c] : own * (speeds[0][c - 3] - speeds[1][c - 3])
+      })
+      let before = 0
+      let most = 0
+      let frames = 0
+      for (let f = 0; f < 40000; f++) {
+        const time = (f + 1) * frame
+        const second = holeAt(1, time)
+        star.second.x = second[0]
+        star.second.y = second[1]
+        star.fly(frame)
+        if (star.age === 0) break
+        const clock = star.orbiters.clockKept[0]
+        if (before > 0) most = Math.max(most, Math.abs(clock / before - 1))
+        before = clock
+        frames++
+        const towards = pairBoostBy(holeSpeed(1, time), 1, [0, 0, 0, 1])
+        const there = ownPlace([star.x - second[0], star.y - second[1], star.orbiters.z[0] - second[2]], towards, [0, 0, 0])
+        const away = Math.hypot(...there)
+        if (away > PAIR_FLOOR && away < 1.066 && there[0] * towards[0] + there[1] * towards[1] + there[2] * towards[2] > 0) band++
+      }
+      t.above(`${ahead} r_s ahead: the frames read before the hole took it`, frames, 10)
+      t.below(`${ahead} r_s ahead: the most its dt / d tau moved from one frame's end to the next, as a share`, most, 0.1)
+    }
+    t.above('the frames a star stood outside the floor within 1.066 r_s ahead of the hole', band, 0)
+  })
+
   // Round a pair on its metric that moves or spins a star's light reads its motion in the holes' own frames, as a field's
   // body's does (F47, pairSeen of pair_metric.ts; birth.mjs, "Outside the floor of a hole of a moving pair a falling body
   // is seen shifted as its speed in the hole's own frame says"). The pair of the law above: a star let go at rest in a

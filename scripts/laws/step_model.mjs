@@ -87,6 +87,9 @@
 
 // A record: place (x, y, z and the speed share) and drift (the speed kept, x, y, z, and alpha)
 export const RECORD = 8
+// Round a pair a kept u whose clock is on the other root of the coordinates' has its alpha above this, alpha + ROOT_WORD
+// (E49, alphaOf of step_expansion.ts: an alpha is 1 at most)
+export const ROOT_WORD = 2
 
 // A number in [0, 1) from a word, as the card draws one (drawn in step_chance.ts)
 function drawn (word) {
@@ -186,7 +189,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // (E67, E66, stepSpace's ownHole: step_space_pair.ts), Kerr's round a spinning hole: the hole that holds it
   // (ownFloor, -1 for none), the hole's boost, the body's place there and where its last move there started, and
   // vectors to work in
-  const { pairBoostBy, ownPlace, labPlace, ownSpeedOf, labSpeedOf, ownPace, kerrBeside, kerrMotion } = m.pair_metric
+  const { pairBoostBy, ownPlace, labPlace, ownSpeedOf, labSpeedOf, ownPace, kerrBeside, kerrMotion, pairRootOther, ownRootOther } = m.pair_metric
+  // The alpha itself (alphaOf of step_expansion.ts, ROOT_WORD's)
+  const alphaOf = w => w < 0 ? -1 - w : w >= ROOT_WORD ? w - ROOT_WORD : w
   const ownBoost = [0, 0, 0, 1]
   const ownAt = [0, 0, 0]
   const ownFrom = [0, 0, 0]
@@ -772,6 +777,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   let seenLit = false
   // (its 4-velocity's T in the pair's coordinates where it ended the frame counted beside space's own: whirl)
   let seenTime = -1
+  // The w the record last stepped ended the frame with, counted beside space's own (whirl), and the w its first round
+  // made of its u, and whether it had each (E49: `whirls` of run)
+  const wEnd = [0, 0, 0]
+  const wOpen = [0, 0, 0]
+  let wEnded = false
+  let wOpened = false
   // Whether the record being stepped is a newborn's at its first step, made where the pair stood still (the step's
   // s_newbornFrom): where a moving pair whirls it its first round makes w of its momentum (pairWhirled's `fresh`, E53)
   let newborn = false
@@ -889,7 +900,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       kx = handed[0] * light
       ky = handed[1] * light
       kz = handed[2] * light
-      const alpha = records[o + 7] < 0 ? -1 - records[o + 7] : records[o + 7]
+      const alpha = alphaOf(records[o + 7])
       records[o + 7] = still ? -1 - alpha : alpha
     }
     // Past it, or in a frame the static one does not hold, it keeps its speed in McVittie's comoving frame (E61): Hubble's
@@ -943,6 +954,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     if (pairMoves) placePair(pair, scale, scale)
     // Whether it keeps its speed in a moving hole's own frame, on alpha's sign (stepSpace's ownHole)
     let owned = holes.length === 2 && inertial && records[o + 7] < 0
+    // and the root of the coordinates' clock its u is on, which the round that makes w of it reads (E49, stepSpace's
+    // first round): the frame before's, or the one it leaves a moving hole's floor on
+    let rootIn = records[o + 7] >= ROOT_WORD
     let ownHole = 0
     if (owned) {
       ownHole = (x - holes[1].at[0]) ** 2 + (y - holes[1].at[1]) ** 2 + (z - holes[1].at[2]) ** 2 < (x - holes[0].at[0]) ** 2 + (y - holes[0].at[1]) ** 2 + (z - holes[0].at[2]) ** 2 ? 1 : 0
@@ -1057,7 +1071,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           kerrMotion(ownAt, [kx, ky, kz], frameHeld[0], axis, size, rs, light, ownMotion)
           kerrO.kerrClock(ownAt[0] / rs, ownAt[1] / rs, ownAt[2] / rs, axis[0], axis[1], axis[2], size, frameHeld, oClock, spunGrown)
           own = 1 / oClock[0]
-        } else own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
+          rootIn = ownRootOther(ownAt, [kx, ky, kz], frameHeld[0], size, rs, ownBoost, light)
+        } else {
+          own = 1 / ownClock(ownAt[0], ownAt[1], ownAt[2], Math.hypot(ownAt[0], ownAt[1], ownAt[2]), kx, ky, kz, holes[ownHole].shadow)
+          const rs = holes[ownHole].shadow / SHADOW_RADII
+          rootIn = ownRootOther(ownAt, [kx, ky, kz], (1 - rs / Math.max(Math.hypot(ownAt[0], ownAt[1], ownAt[2]), rs)) * own, 0, rs, ownBoost, light)
+        }
         labSpeedOf(ownMotion, own, ownBoost, light, ownWork)
         kx = ownWork[0]
         ky = ownWork[1]
@@ -1184,7 +1203,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         shutRest[0] = fx + ax
         shutRest[1] = fy + ay
         shutRest[2] = fz + az
-        pairWhirled(pair.row, spot, keptAs, (whirled || entering) && inertial && !whirl, shut, shutFlow, shutRest, turnedBy, whirled ? 2 : 0, fieldAt, pairOut, newborn && i === 0)
+        pairWhirled(pair.row, spot, keptAs, (whirled || entering) && inertial && !whirl, shut, shutFlow, shutRest, turnedBy, whirled ? 2 : 0, fieldAt, pairOut, newborn && i === 0,
+          rootIn ? -1 : 0)
+        if (i === 0 && whirled && inertial && !whirl) {
+          for (let c = 0; c < 3; c++) wOpen[c] = keptAs[c]
+          wOpened = true
+        }
         if (!whirled) {
           const time = pairOwnTime(fieldAt, light, keptAs, 0)
           for (let c = 0; c < 3; c++) keptAs[c] -= fieldAt[PAIR_FIELD_CARRY + c] * time
@@ -1233,6 +1257,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       // Round a spinning hole its pull is Kerr's, the piece it came in by closed with its constants as it comes in, and
       // the fall is counted in s (E66, stepSpace's floor's loop)
       owned = ownNow
+      rootIn = false
       if (owned) {
         const away = Math.max(Math.hypot(ownAt[0], ownAt[1], ownAt[2]), 1)
         const fall = pair.falls[ownHole]
@@ -1615,12 +1640,16 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       left -= span
     }
     livedLast = livedAll
-    // What it keeps beside space's own is its own speed again where the frame ends
+    // What it keeps beside space's own is its own speed again where the frame ends, the root its clock is on kept (E49)
+    let rootOther = false
     if (whirl) {
       keptAs[0] = kx
       keptAs[1] = ky
       keptAs[2] = kz
       const time = pairOwnTime(fieldAt, light, keptAs, 0)
+      rootOther = pairRootOther(fieldAt, light, keptAs, 0, time)
+      for (let c = 0; c < 3; c++) wEnd[c] = keptAs[c]
+      wEnded = true
       spaceSpeed = Math.sqrt(Math.max(time * time * fieldAt[PAIR_FIELD_LAPSE] - 1, 0))
       seenTime = time
       kx -= fieldAt[PAIR_FIELD_CARRY] * time
@@ -1719,9 +1748,10 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       records[o + 6] = kz
     }
     // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no still hole's frame is
+    // and else the root of the coordinates' clock it is on (E49)
     if (!(lift > 0)) {
-      const alpha = records[o + 7] < 0 ? -1 - records[o + 7] : records[o + 7]
-      records[o + 7] = owned ? -1 - alpha : alpha
+      const alpha = alphaOf(records[o + 7])
+      records[o + 7] = owned ? -1 - alpha : alpha + (rootOther ? ROOT_WORD : 0)
     }
     return 0
   }
@@ -2102,10 +2132,12 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // `lived` of the own time each one of the flight that its step kept counted, over the step's far time; `seen` of
     // the motion its light reads where it ends a step round a pair that moves or spins (F47: pairSeen of
     // pair_metric.ts, in light's speed in the camera's frame) and the turn of the observers beside a spinning hole
-    // (framed's `frame`), two arrays the model writes again, where it reads them. With
+    // (framed's `frame`), two arrays the model writes again, where it reads them; `whirls` of the w each one's first
+    // round made of its u and the w it ended the step with, where it counted its speed beside space's own (null where
+    // not), two arrays the model writes again (E49). With
     // `from`, the records from that one to `count` alone: a body is stepped by its own record, number, step and seed,
     // so its steps are the same bits whichever others are run beside it
-    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0, seen = null } = {}) {
+    run (records, count, steps, scale, tick = 0, { spreadFrom = 0, spread = 0, born = null, rushes = null, took = null, space = null, lived = null, redrawFrom = 0, redrawSpan = 0, redrawPasses = 0, newbornFrom = Infinity, from = 0, seen = null, whirls = null } = {}) {
       // Steps of another length than the frame's round a pair that moves are a past the card never steps: its past
       // stands the pair still (`past`), and a frame moves it by the frame's own length (E58)
       if (pairStirs && scale !== step.frameScale) throw new Error(`the step's model ran ${scale} frames a step round a moving pair, whose frame is ${step.frameScale}: a past round a pair is run with \`past\``)
@@ -2156,6 +2188,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           spaceSpeed = -1
           seenLit = false
           seenTime = -1
+          wEnded = false
+          wOpened = false
           const how = onSheet(i) !== sheetPlace ? 1 : sheetPlace ? stepSheet(records, o, scale) : stepOne(records, o, scale, i)
           if (how > 0) {
             rebirth(records, o, how, i, tick + s, how === 2 ? takenBy : 0)
@@ -2165,6 +2199,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           if (took) took(i, ran)
           if (space && how === 0 && spaceSpeed >= 0) space(i, spaceSpeed)
           if (seen && how === 0 && seenLit) seen(i, seenMotion, seenFrame)
+          if (whirls && how === 0) whirls(i, wOpened ? wOpen : null, wEnded ? wEnd : null)
           if (lived && how === 0 && !sheetPlace) lived(i, livedLast / scale)
         }
       }

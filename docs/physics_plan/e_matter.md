@@ -63,29 +63,6 @@ Sources: E32 (11.12.2026): `growthOf`, `noReturn`, `turnaroundLift` and `spunGro
   camera's time of Kerr and de Sitter's geodesic; round a still pair at Expansion 3 a fall into either hole ends at
   its grown sphere with its light under half a level.
 
-### E49. Near a moving hole a body keeps its clock's root from one frame to the next
-
-Sources: E43 (12.12.2026): the frame's end in `stepSpace` (`step_space.ts`, "What it kept beside space's own is its
-own speed again"), `pairTime` (`step_pair.ts`), the record (`step_record.ts`); the stars' `pairMotion` (`orbiters.ts`);
-`scripts/laws/pair.mjs`, "Beside a hole of a pair moving at 0.21 c".
-
-- **Now.** Within a frame a whirled piece keeps w, whose clock has one root; the record keeps u, the velocity by the
-  body's own clock, and the next frame makes w of it by `pairTime`'s root, the one a body come from outside is on.
-  Beside a hole moving at 0.21 c -g_00 is below 0 along its motion out to 1.066 r_s, where one u has two roots, and a
-  body that falls past where the two meet is on the other. On the step's model over 60 frames of 1 500 particles, of
-  the frame ends where -g_00 is below 0, 68 of 626, 72 of 907 and 17 of 168 round the close pair (Size 1, Distance
-  2.2), the same with both spinning at 0.9, and Size 0.7 leave a u whose root is not the body's: its dt / dtau, and
-  its w with it, up to 0.66, 0.66 and 0.77 off when the next frame opens. The orbiting stars keep u and take
-  `pairMotion`'s root at every call `[inferred: not measured]`.
-- **Law.** A body's state is its place and momentum; its velocity by its own clock leaves its dt / dtau unsaid where
-  -g_00 is below 0, and a path carries its root on.
-- **Target.** What the record keeps of a body where both holes pull names its root: w in place of u where a frame
-  ends whirled, or the root's word beside u. The record holds 34 floats (F43's four of 13.12.2026, when each image's light left), and every reader of its speed (the
-  stroke, the light, `measure()`) takes u: a float more, or a sign that carries the word, is weighed by the step's
-  bandwidth at 200 000 (`docs/step_cost.md`). The stars carry their dt / dtau (`pairMotionTimed`).
-- **Done when.** A law on the step's model: over 60 frames of the three pairs no frame opens with a w other than the
-  one the frame before ended with; the stars the same through a close pass of the closest pair.
-
 ### E64. Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks
 
 Sources: E30, deleted as untrue on 13.12.2026 (the drag's own integral in the move left the field farther from the

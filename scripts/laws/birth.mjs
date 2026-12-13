@@ -19,7 +19,7 @@ import { cutFunction } from '../mirrors/cut.mjs'
 import { CARD, readGlsl } from '../mirrors/glsl_run.mjs'
 import { NONE, chanceFaster, chancePast, countsOf, joinBins } from './chance.mjs'
 import { frameOf, sceneOf } from './stand_in.mjs'
-import { RECORD, stepModel } from './step_model.mjs'
+import { RECORD, ROOT_WORD, stepModel } from './step_model.mjs'
 
 export default function birth ({ law }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
@@ -2814,10 +2814,10 @@ export default function birth ({ law }, m) {
         const pace = 1 / y[6]
         return [y[3] * pace, y[4] * pace, y[5] * pace, out[0] * pace, out[1] * pace, out[2] * pace, out[4] * pace]
       }
-      // The geodesic from y over the frame, its clock where it starts the one the step takes (pairMotion's), or null
-      // where it nears a horizon within a fiftieth of it
-      const geodesic = start => {
-        P.pairMotion(rows[0], start, out)
+      // The geodesic from y over the frame, its clock where it starts the one the step takes (pairMotion's, on the root
+      // the record's word names: E49), or null where it nears a horizon within a fiftieth of it
+      const geodesic = (start, root) => {
+        P.pairMotion(rows[0], start, out, root)
         let y = [...start, 1 / out[3]]
         const h = 1 / PARTS
         for (let i = 0; i < PARTS; i++) {
@@ -2842,7 +2842,7 @@ export default function birth ({ law }, m) {
         if (near > 3 || near < m.units.PAIR_FLOOR) continue
         const start = stateOf(before, o)
         if (Math.min(away(start, places[0][0]) / horizons[0], away(start, places[0][1]) / horizons[1]) < m.units.PAIR_FLOOR) continue
-        const exact = geodesic(start)
+        const exact = geodesic(start, before[o + 7] >= ROOT_WORD ? -1 : 0)
         if (!exact) continue
         ends++
         worst = Math.max(worst, Math.hypot(y[0] - exact[0], y[1] - exact[1], y[2] - exact[2]) / Math.min(away(exact, e1) - horizons[0], away(exact, e2) - horizons[1]))
@@ -2850,6 +2850,59 @@ export default function birth ({ law }, m) {
     }
     t.above(`${JSON.stringify(settings)}: the steps that ended within 3 horizon radii of a hole`, ends, 100)
     t.below('the farthest a step ended from the moving holes\' geodesic, as a share of its room', worst, 0.25)
+  })
+
+  // Beside a hole moving at 0.21 c -g_00 is below 0 along its motion out to 1.066 r_s, where one velocity by a body's
+  // own clock has two clocks, and a body that falls past where they meet is on the other (E43). Within a frame the step
+  // keeps w, whose clock has one; the record keeps u and the root's word beside it (alphaOf of step_expansion.ts), read
+  // off -U_0 where the frame ends, and the next frame makes w of u on that root (pairRoot of step_pair.ts). Before
+  // (E49, 12.12.2026), of the frame ends where -g_00 is below 0, 68 of 626, 72 of 907 and 17 of 168 round these three
+  // pairs left a u whose root the next frame did not take, its dt / dtau, and its w with it, up to 0.66, 0.66 and 0.77
+  // off. The pair the frame ended at is the one the next opens at, so the two w differ by rounding alone
+  law('Near a hole of a pair that moves a body keeps its clock\'s root from one frame to the next: on the step\'s model over 60 frames of a pair\'s first 1 500 particles, every frame that opens counting a body\'s speed beside space\'s own opens with the w the frame before ended with, within a thousandth of it (of light\'s speed at least), round the close pair (Size 1, Distance 2.2), the same with both spinning at 0.9, and Size 0.7; and some open on the root a body come from outside is not on', [
+    { companionSize: 1, companionDistance: 2.2 },
+    { companionSize: 1, companionDistance: 2.2, blackHoleSpin: 0.9, companionOwnSpin: 0.9 },
+    { companionSize: 0.7 }
+  ], (t, settings) => {
+    const count = 1500
+    const { scene, input } = sceneOf(m, { ...settings, numParticles: count })
+    scene.advance(0, input, false)
+    let frame = scene.frame
+    const records = new Float64Array(count * RECORD)
+    const speed = new Float32Array(3)
+    for (let i = 0, o = 0; i < count; i++, o += RECORD) {
+      bornSpeed(frame.step, frame.field, i, speed, 0)
+      records.set([frame.field.x[i], frame.field.y[i], frame.field.z[i], frame.field.speedMultiplier[i], speed[0], speed[1], speed[2], frame.field.alpha[i]], o)
+    }
+    // The w each one ended the frame before with, whether it did, and whether its record named the other root
+    const ended = new Float64Array(3 * count)
+    const has = new Uint8Array(count)
+    const word = new Uint8Array(count)
+    let [opened, other, worst] = [0, 0, 0]
+    for (let s = 0; s < 60; s++) {
+      scene.advance(1 / 60, input)
+      frame = scene.frame
+      const step = frame.step
+      const light = fieldLight(step) * step.holeDepth / step.focal
+      for (let i = 0, o = 0; i < count; i++, o += RECORD) word[i] = records[o + 7] >= ROOT_WORD ? 1 : 0
+      const model = stepModel(m, step, { spawnRadius: frame.spawnRadius, speedVariance: frame.speedVariance })
+      model.run(records, count, 1, 1, s, {
+        born: i => { has[i] = 0 },
+        whirls: (i, open, end) => {
+          if (open && has[i]) {
+            const before = ended.subarray(3 * i, 3 * i + 3)
+            opened++
+            other += word[i]
+            worst = Math.max(worst, Math.hypot(open[0] - before[0], open[1] - before[1], open[2] - before[2]) / Math.max(Math.hypot(...before), light))
+          }
+          has[i] = end ? 1 : 0
+          if (end) ended.set(end, 3 * i)
+        }
+      })
+    }
+    t.above(`${JSON.stringify(settings)}: the frames that opened counting a body's speed beside space's own`, opened, 1000)
+    t.above('of them, those that opened on the root a body come from outside is not on', other, 0)
+    t.below('the farthest such a frame opened from the w the frame before ended with, as a share of it', worst, 1e-3)
   })
   // On the step's model over 40 steps of a still close pair's first particles at `settings`: how many steps took
   // their last piece past its bound at the step's own pieces; the farthest a step ending within 3 horizon radii of
