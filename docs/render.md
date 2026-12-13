@@ -14,7 +14,10 @@ texture, program or per-particle value joins it.
    carries through their past (`settle`; docs/scene.md, "The field is born as the stream").
 3. `render` draws the strokes from that buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
    frame, which the fade's one draw adds into the persistent scene FBO of trails (half floats, linear light);
-   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew, and while something can
+   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew (a flow whose image the
+   rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts`: a buffer a feedback
+   writes is named by no vertex attribute meanwhile, enabled or not, or ANGLE refuses the draw and writes
+   nothing), and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
    the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of

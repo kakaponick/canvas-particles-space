@@ -65,7 +65,7 @@ import {
 } from './gl_uniforms'
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
-import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
+import { FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_INDEX_COUNT, FLOW_CUT_WORDS, FLOW_INDEX_COUNT, FLOW_SEED_FLOATS, PIECE_SLICES, createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
@@ -1002,8 +1002,9 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     }),
     flow: startProgram(gl, flowVertexShaderSource, lineFragmentShaderSource, {
       a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
-      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
-    }),
+      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed,
+      a_flowCuts: ATTRIBUTE_LOCATIONS.flowCuts
+    }, ['v_cuts']),
     bloomBright: startProgram(gl, compositeVertexShaderSource, bloomBrightFragmentShaderSource, position),
     bloomDown: startProgram(gl, compositeVertexShaderSource, bloomDownFragmentShaderSource, position),
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
@@ -1144,7 +1145,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
 
   const flowUniforms = {
     ...getUniforms(gl, flowProgram, [
-      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen'
+      'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'cuts'
     ] as const),
     ...rowUniforms(gl, flowProgram, FLOW_ROWS),
     ...rowUniforms(gl, flowProgram, RIDE_ROWS),
@@ -1474,6 +1475,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const flowCornerBuffer = gl.createBuffer()
   const flowIndexBuffer = gl.createBuffer()
   let flowFilled = false
+  // The slices of every piece of a flow's trails at both images (trailCuts in line_shaders.ts), four numbers a
+  // particle, kept by a transform feedback of the flow program once a flow is drawn where the rays sweep its
+  // image, and read by its quads as an instanced attribute
+  const flowCutBuffer = gl.createBuffer()
+  const flowCutFeedback = gl.createTransformFeedback()
+  let flowCutsMade = false
   // A stretch of an orbit's trace is drawn by indices of its own, four corners to each of its slices
   // (pieceSlice), which the vertex shader tells apart by gl_VertexID: the flows' first quads, one a slice
   const stretchIndexBuffer = gl.createBuffer()
@@ -2152,7 +2159,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // that lies on it
     const step = frame.step
     const images = onMap ? 1 : imagesDrawn(step, front)
-    const indices = FLOW_INDEX_COUNT * (onMap ? 1 : slicesDrawn(step, front))
+    // Where the rays sweep the pieces' images, a pass works out each trail's slices first (trailCuts) and the
+    // trails' spares are drawn with the pieces
+    const cut = !onMap && slicesDrawn(step, front) > 1
+    const indices = cut ? FLOW_CUT_INDEX_COUNT : FLOW_INDEX_COUNT
+    if (cut && !flowCutsMade) {
+      flowCutsMade = true
+      gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, FLOW_CAPACITY * FLOW_CUT_WORDS * 4, gl.DYNAMIC_COPY)
+      gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowCuts, 1)
+    }
+    setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     if (!onMap) {
       put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.beam)
@@ -2219,6 +2236,28 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
       put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
+      if (cut) {
+        // One point a particle, drawing nothing, its trail's slices kept by the transform feedback. The buffer
+        // they are kept in is named by no attribute meanwhile, enabled or not (ANGLE refuses the draw), so the
+        // cuts' attribute names the seeds' buffer, bound here
+        gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
+        gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCuts, FLOW_CUT_WORDS, gl.FLOAT, false, 0, 0)
+        setUniform1f(gl, u.cuts, 2)
+        gl.enable(gl.RASTERIZER_DISCARD)
+        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer)
+        gl.beginTransformFeedback(gl.POINTS)
+        gl.drawArraysInstanced(gl.POINTS, 0, 1, flow.count)
+        gl.endTransformFeedback()
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
+        gl.disable(gl.RASTERIZER_DISCARD)
+        setUniform1f(gl, u.cuts, 1)
+        gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
+        gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCuts, FLOW_CUT_WORDS, gl.FLOAT, false, 0, 0)
+        gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+        gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
+      }
       gl.drawElementsInstanced(gl.TRIANGLES, indices, gl.UNSIGNED_SHORT, 0, flow.count)
       if (images > 1) {
         setUniform1f(gl, u.second, 1)
@@ -2229,6 +2268,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.blendEquation(gl.FUNC_ADD)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
     gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowSeed)
+    gl.disableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCuts)
     gl.bindBuffer(gl.ARRAY_BUFFER, null)
   }
 
@@ -3732,6 +3772,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteBuffer(flowSeedBuffer)
     gl.deleteBuffer(flowCornerBuffer)
     gl.deleteBuffer(flowIndexBuffer)
+    gl.deleteBuffer(flowCutBuffer)
+    gl.deleteTransformFeedback(flowCutFeedback)
     gl.deleteBuffer(stretchIndexBuffer)
     for (const program of programs) gl.deleteProgram(program)
     for (let variant = 1; variant < VARIANT_SOURCES.length; variant++) {

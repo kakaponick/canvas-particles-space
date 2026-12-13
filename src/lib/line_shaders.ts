@@ -3,7 +3,7 @@
 // shader is a line's (lineFragmentShaderSource in stroke_shaders.ts), kept as the brighter of two
 
 import { LATTICE_SEGMENTS } from './space_lattice'
-import { FLOW_SEGMENTS, PIECE_SLICES } from './flows'
+import { FLOW_SEGMENTS, MOST_SLICES, PIECE_SLICES, TRAIL_SPARES } from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
@@ -148,9 +148,10 @@ const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
   // The most slices a piece is cut into where its image sweeps round a hole (pieceSlice), and the most a slice
-  // turns round the hole's centre below that many, a twenty-fourth of a turn: the straight slice of an arc that
-  // turns that far stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc
-  // 116 px out. Precision and frame time hold it, as PIECE_SLICES's comment says
+  // turns round the hole's centre, a twenty-fourth of a turn: the straight slice of an arc that turns that far
+  // stands off the arc by 0.86% of its distance from the centre at most, under a pixel of an arc 116 px out.
+  // A star's stretch takes PIECE_SLICES at most, as its comment says
+  const float MOST_SLICES = ${MOST_SLICES}.0;
   const float PIECE_SLICES = ${PIECE_SLICES}.0;
   const float SLICE_TURN = ${(2 * Math.PI / 24).toFixed(8)};
 ${BEHIND_GLSL}
@@ -238,39 +239,48 @@ ${BEHIND_GLSL}
   // A piece of a line whose image the holes' rays sweep round a ring (docs/scene/front.md, "The image"): the
   // image of a path is the curve of its points' images, each on the line from the hole's centre through the
   // point on the picture, so a piece is drawn in slices cut where its path turns round that centre, at even
-  // turns, as many as keep each within a twenty-fourth of a turn (SLICE_TURN) and PIECE_SLICES at most; each
+  // turns, each within a twenty-fourth of a turn (SLICE_TURN) as far as the slices it is given reach; each
   // slice is then a piece between two points of the path, drawn as pieceImage draws one, and the slices meet
-  // where their images do. "from", "to" and "away" come in as the piece's ends on the picture and their
-  // distances from the camera, and go out as slice "slice"'s; "share" comes back how far along the piece's own
-  // path each of the slice's ends lies (x the first's, y the last's: 0 at "from", 1 at "to"). The path is
-  // straight in the scene, so its picture is a straight line, along which one over the distance from the camera
-  // runs evenly. The centre is the hole's whose image the piece is (imagedBy); a primary image is cut only
-  // where the piece reaches the depth of the hole's shadow, what stands nearer barely moved, a second image
-  // wherever it stands. Comes back false for a slice the piece does not need: all but the first where Ray
-  // Image ("image", its share) moves nothing.
-  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
-  // decision is taken as recommended), 13.12.2026, F24 of docs/physics_plan.md: PIECE_SLICES at most. What it
-  // leaves out: a piece whose path turns more than four twenty-fourths of a turn round the centre (60 degrees)
-  // is drawn in four slices, each turning a quarter of that, not a twenty-fourth. Where it stops holding: a
-  // piece whose path passes behind a hole within about its own length of the sight through the centre; a piece
-  // 1 r_s long 0.05 r_s off it, 3 r_s behind the hole, turns 168.6 degrees, and its slices stand off the image's
-  // arc by up to 6.7% of the arc's distance from the centre (7.0 px at a focal length of 1000 px from 29 r_s,
-  // 16.6 from 12; the second image 8.0 and 18.9), where a twenty-fourth would hold 0.86%. What nature's law would
-  // cost: twelve slices a piece; every slice past the first is four corners of every piece of every particle
-  // while the rays move the lines, some 1 160 us a frame each for the Traced Disc preset's 30 000 at 1080p on the
-  // RTX 3070 (three took 3 480), 2 020 of the three spent by corners that leave at once: twelve would take some
-  // 12 800 more, where the pass takes 2 740 on master. It waits for F39, the pieces' slices drawn where an image
-  // sweeps alone
-  bool pieceSlice (float slice, bool other, float image, vec4 main, vec4 second, vec3 eye, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
+  // where their images do. pieceTurn says how far a piece's path turns round that centre where its image
+  // sweeps, 0 where it does not: the centre is the hole's whose image the piece is (imagedBy); a primary image
+  // sweeps only where the piece reaches the depth of the hole's shadow, what stands nearer barely moved, a
+  // second image wherever it stands, and nothing does where Ray Image ("image", its share) moves nothing.
+  // slicesAsked is the slices that turn asks.
+  // pieceSlice cuts slice "slice" of the slices "given" (below 0: as many as the turn asks, -"given" at most): "from", "to" and "away" come in as the piece's ends on the
+  // picture and their distances from the camera, and go out as the slice's; "share" comes back how far along
+  // the piece's own path each of the slice's ends lies (x the first's, y the last's: 0 at "from", 1 at "to").
+  // The path is straight in the scene, so its picture is a straight line, along which one over the distance
+  // from the camera runs evenly. Comes back false for a slice past "slices", and for all but the first where
+  // nothing sweeps.
+  // A star's stretch is given what it asks, PIECE_SLICES at most; a flow's piece what its trail's spares give it
+  // (trailCuts)
+  float pieceTurn (bool other, float image, vec4 main, vec4 second, vec3 eye, vec2 from, vec2 to, vec2 away) {
+    if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return 0.0;
+    vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
+    vec2 first = from - hole.xy;
+    vec2 last = to - hole.xy;
+    bool swept = other || max(away.x, away.y) > hole.w * (1.0 - hole.z / eye.z);
+    return swept ? abs(atan(first.x * last.y - first.y * last.x, dot(first, last))) : 0.0;
+  }
+
+  float slicesAsked (float turn) {
+    return clamp(ceil(turn / SLICE_TURN), 1.0, MOST_SLICES);
+  }
+
+  bool pieceSlice (float slice, float given, bool other, float image, vec4 main, vec4 second, vec3 eye, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
     share = vec2(0.0, 1.0);
     if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return slice < 0.5;
+    if (slice >= abs(given)) return false;
     vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
     vec2 first = from - hole.xy;
     vec2 last = to - hole.xy;
     float across = first.x * last.y - first.y * last.x;
     float turn = atan(across, dot(first, last));
-    bool swept = other || max(away.x, away.y) > hole.w * (1.0 - hole.z / eye.z);
-    float slices = swept ? clamp(ceil(abs(turn) / SLICE_TURN), 1.0, PIECE_SLICES) : 1.0;
+    float slices = given;
+    if (given < 0.0) {
+      bool swept = other || max(away.x, away.y) > hole.w * (1.0 - hole.z / eye.z);
+      slices = swept ? min(slicesAsked(abs(turn)), -given) : 1.0;
+    }
     if (slice >= slices) return false;
     if (slices < 1.5) return true;
     // Where along the piece's picture the path stands at each end's turn round the centre from its first end,
@@ -378,12 +388,20 @@ ${BEHIND_GLSL}
     return lit;
   }
 
-  // The slice of a piece this corner draws (pieceSlice, at the image this draw is of, u_second), "imaged" as
-  // pieceSide takes it: false for one the piece does not need, and the piece's whole where nothing is moved
-  bool sliceSide (float slice, float imaged, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
+  // How far a piece's path turns round the centre where its image sweeps at the image "other" names (pieceTurn),
+  // "imaged" as pieceSide takes it
+  float turnSide (bool other, float imaged, vec2 from, vec2 to, vec2 away) {
+    if (u_side_on <= 0.0) return 0.0;
+    return pieceTurn(other, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away);
+  }
+
+  // Slice "slice" of the slices "given" a piece is cut into (pieceSlice, at the image this draw is of,
+  // u_second), "imaged" as pieceSide takes it: false for one past them, and the piece's whole where nothing is
+  // moved
+  bool sliceSide (float slice, float given, float imaged, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
     share = vec2(0.0, 1.0);
     if (u_side_on <= 0.0) return slice < 0.5;
-    return pieceSlice(slice, u_second > 0.0, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away, share);
+    return pieceSlice(slice, given, u_second > 0.0, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away, share);
   }
 `
 
@@ -496,11 +514,22 @@ ${SIDE_GLSL}${LINE_LIGHT_GLSL}
     int corner = gl_VertexID % 4;
     vec2 position = vec2(float(corner & 1), float(corner >> 1)) * 2.0 - 1.0;
     float toLast = position.x * 0.5 + 0.5;
-    // The slice of the stretch this corner draws, where the rays sweep its image round a ring (pieceSlice),
-    // and how far along the stretch its end lies
+    // The slice of the stretch this corner draws, where the rays sweep its image round a ring (pieceSlice): as
+    // many as its turn asks, PIECE_SLICES at most; and how far along the stretch its end lies.
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+    // decision is taken as recommended), 13.12.2026, F24 of docs/physics_plan.md: PIECE_SLICES at most. What it
+    // leaves out: a stretch whose path turns more than four twenty-fourths of a turn round the centre (60
+    // degrees) is drawn in four slices, each turning a quarter of that, not a twenty-fourth. Where it stops
+    // holding: a stretch whose path passes behind a hole within about its own length of the sight through the
+    // centre; one 1 r_s long 0.05 r_s off it, 3 r_s behind the hole, turns 168.6 degrees, and its slices stand
+    // off the image's arc by up to 6.7% of the arc's distance from the centre (7.0 px at a focal length of
+    // 1000 px from 29 r_s, 16.6 from 12; the second image 8.0 and 18.9), where a twenty-fourth would hold 0.86%.
+    // What nature's law would cost: twelve slices a stretch, every slice four corners of every stretch while the
+    // rays move the lines (128 stars at Trail 10 took 982 us against 797 with four, on the RTX 3070); a trail's
+    // spares, as a flow's (trailCuts), wait for the stretches to be cut by their rows (F39's remainder)
     vec2 away = vec2(awayOf(from), awayOf(to));
     vec2 slice;
-    if (!sliceSide(float(gl_VertexID / 4), 1.0, first, last, away, slice)) {
+    if (!sliceSide(float(gl_VertexID / 4), -PIECE_SLICES, 1.0, first, last, away, slice)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -660,12 +689,14 @@ ${DENT_GLSL}
 // is the stretch of the same path it has just come along, in pieces. Nothing about a particle is kept from
 // one frame to the next
 export const flowVertexShaderSource = MODERN_VERTEX + `
-  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back; w: the slice of it (pieceSlice)
+  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back, or the spare among the trail's; w: 0 a piece's own quad, 1 a spare (trailCuts)
   attribute vec4 a_flowSeed;    // the particle's own numbers, 0 to 1: when in a life, where round the hole, where across the band, how bright
+  attribute vec4 a_flowCuts;    // the slices of its trail's pieces at both images (trailCuts), while u_cuts is 1
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
+  uniform float u_cuts;         // 0: each piece drawn whole; 1: in the slices a_flowCuts gives, the trail's spares drawn; 2: the pass that works them out (trailCuts)
 ${RIDE_GLSL}${SIDE_GLSL}${LINE_LIGHT_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
@@ -673,9 +704,13 @@ ${DISC_HEAT_GLSL}
   varying float v_across;
   varying float v_halfWidth;
   varying vec4 v_color;
+  varying vec4 v_cuts;          // what the pass that works out a trail's slices keeps (trailCuts), by transform feedback
 
   const float PI = 3.14159265359;
   const float PIECES = ${FLOW_SEGMENTS}.0;
+  const int PIECE_COUNT = ${FLOW_SEGMENTS};
+  const float TRAIL_SPARES = ${TRAIL_SPARES}.0;
+  const int SPARE_COUNT = ${TRAIL_SPARES};
 
   // A point of the flow, in device pixels from the black hole along its own three directions, where the
   // camera draws it, and how far from the camera it lies as a share of the black hole's distance. Each point
@@ -763,11 +798,133 @@ ${DISC_HEAT_GLSL}
     return smoothstep(0.0, u_draw_appear, age) * (1.0 - smoothstep(1.0 - u_draw_leave, 1.0, age));
   }
 
+  // Point "k" of a particle's trail (0 the particle, PIECES the end of its tail) as a corner places it before the
+  // holes' rays move it: on the layer at the camera's zoom (xy), how far from the camera as a share of the black
+  // hole's distance (z), and 1 where Particles on Sheet lays it, which the rays then do not move (w)
+  vec4 trailPoint (float age, float k, float band, float turn, vec2 lift) {
+    vec3 along;
+    vec3 place = placeAt(max(age - k * u_age_piece, 0.0), band, turn, lift, along);
+    vec3 at = seen(place);
+    float laid = u_ride_share > 0.0 && rideShare(dot(u_inPlaneH_step, place) + u_inPlaneH_centre) > 0.0 ? 1.0 : 0.0;
+    return vec4(u_zoom_centre + (at.xy - u_zoom_centre) * u_zoom_zoom, at.z, laid);
+  }
+
+  // The slices of a trail's pieces at one image, from how far each piece's path turns round the centre where its
+  // image sweeps (pieceTurn, 0 where it does not or the piece is not drawn), into "count" (shareSlices), and packed
+  // four bits a piece, six pieces a number of 24 bits, which a float holds whole (shareCuts). The trail has TRAIL_SPARES slices past one a piece to
+  // give: each piece first takes what it asks as far as PIECE_SLICES, as a star's stretch is drawn, and the rest go a slice at a time to the piece whose
+  // slices then turn the most, as far as each asks (slicesAsked), so every slice is within a twenty-fourth of a
+  // turn wherever the spares reach. Where a trail's pieces ask more than the spares for their first
+  // PIECE_SLICES, the spares go a slice at a time the same way, PIECE_SLICES a piece at most; at TRAIL_SPARES
+  // 36 they never do.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
+  // is taken as recommended), 13.12.2026, F39 of docs/physics_plan.md: TRAIL_SPARES a trail. What it leaves out:
+  // a trail whose pieces ask more than PIECE_SLICES each and more slices in all than its pieces and spares draw
+  // is drawn with fewer, every piece at least as finely as a star's stretch, the slices that turn the most cut
+  // first. Where it stops holding: a trail that winds round the centre on the picture behind a hole, as the
+  // inner edge of a disc seen near edge on would, past what the Traced Disc preset asks (its still at Traced Disc 0
+  // the same bytes at 36 spares as at 132, every ask drawn). What nature's law would cost: every spare is four
+  // corners of every particle at each image, some 118 us a frame each on the preset (RTX 3070, 1080p): every ask
+  // drawn everywhere, 132 spares, some 11 300 more
+  void shareSlices (float turns[${FLOW_SEGMENTS}], out float count[${FLOW_SEGMENTS}]) {
+    float most[${FLOW_SEGMENTS}];
+    float first = 0.0;
+    for (int p = 0; p < PIECE_COUNT; p++) {
+      most[p] = min(slicesAsked(turns[p]), PIECE_SLICES);
+      first += most[p] - 1.0;
+    }
+    bool fits = first <= TRAIL_SPARES;
+    float left = fits ? TRAIL_SPARES - first : TRAIL_SPARES;
+    for (int p = 0; p < PIECE_COUNT; p++) {
+      count[p] = fits ? most[p] : 1.0;
+      if (fits) most[p] = slicesAsked(turns[p]);
+    }
+    for (int s = 0; s < SPARE_COUNT; s++) {
+      if (left < 0.5) break;
+      int best = -1;
+      float widest = 0.0;
+      for (int p = 0; p < PIECE_COUNT; p++) {
+        float each = turns[p] / count[p];
+        if (count[p] < most[p] && each > widest) {
+          widest = each;
+          best = p;
+        }
+      }
+      if (best < 0) break;
+      count[best] += 1.0;
+      left -= 1.0;
+    }
+  }
+
+  vec2 shareCuts (float turns[${FLOW_SEGMENTS}]) {
+    float count[${FLOW_SEGMENTS}];
+    shareSlices(turns, count);
+    vec2 words = vec2(0.0);
+    for (int p = PIECE_COUNT - 1; p >= 0; p--) words[p / 6] = words[p / 6] * 16.0 + count[p];
+    return words;
+  }
+
+  // The slices each piece of a particle's trail is drawn in at both images (shareCuts; x and y the primary's, z
+  // and w the second's), worked out once a frame by a pass of their own (u_cuts 2) and kept by transform
+  // feedback, so a corner reads its piece's from a_flowCuts. A piece not drawn (before the particle's birth, or
+  // gone near the camera) or laid on the sheet sweeps nothing
+  vec4 trailCuts (float age, float band, float turn, vec2 lift) {
+    float primary[${FLOW_SEGMENTS}];
+    float second[${FLOW_SEGMENTS}];
+    vec4 newer = trailPoint(age, 0.0, band, turn, lift);
+    for (int p = 0; p < PIECE_COUNT; p++) {
+      vec4 older = trailPoint(age, float(p + 1), band, turn, lift);
+      bool drawn = u_turnY_depth >= 0.0 && present(max(age - float(p) * u_age_piece, 0.0)) > 0.0 && min(older.z, newer.z) > u_style_fadeTo;
+      float imaged = drawn && older.w + newer.w <= 0.0 ? 1.0 : 0.0;
+      vec2 away = vec2(older.z, newer.z);
+      primary[p] = turnSide(false, imaged, older.xy, newer.xy, away);
+      second[p] = turnSide(true, imaged, older.xy, newer.xy, away);
+      newer = older;
+    }
+    return vec4(shareCuts(primary), shareCuts(second));
+  }
+
+  // The slices piece "piece" of this particle's trail is drawn in at the image this draw is of (trailCuts)
+  float cutsOf (int piece) {
+    float word = u_second > 0.0 ? a_flowCuts[2 + piece / 6] : a_flowCuts[piece / 6];
+    float above = floor(word * exp2(-4.0 * float(piece - 6 * (piece / 6))));
+    return above - 16.0 * floor(above * 0.0625);
+  }
+
   void main () {
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
+    v_cuts = vec4(0.0);
+
+    // The piece this quad draws and its slice (pieceSlice): a piece's own quad its first slice, a spare the
+    // slice past the first it comes to, counted along the trail's pieces; a spare no piece takes leaves at once
+    float piece = a_flowCorner.z;
+    float slice = 0.0;
+    float slices = 1.0;
+    if (u_cuts > 0.5 && u_cuts < 1.5) {
+      if (a_flowCorner.w > 0.5) {
+        float spare = a_flowCorner.z;
+        slices = 0.0;
+        for (int p = 0; p < PIECE_COUNT; p++) {
+          float cuts = cutsOf(p);
+          if (spare < cuts - 1.0) {
+            piece = float(p);
+            slice = spare + 1.0;
+            slices = cuts;
+            break;
+          }
+          spare -= cuts - 1.0;
+        }
+        if (slices < 0.5) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+      } else {
+        slices = cutsOf(int(piece));
+      }
+    }
 
     // Which life the particle is in and how far into it; every life starts at another place
     float turns = u_age_phase + a_flowSeed.x;
@@ -795,14 +952,19 @@ ${DISC_HEAT_GLSL}
       2.0 * PI * u_draw_phase * fract(a_flowSeed.y * 11.0 + a_flowSeed.w * 5.0 + drawn * 0.2360680));
     float even = pow(max(lift.x, 0.000001), u_shape_bend);
     lift.x = u_shape_bell > 0.0 ? mix(even, 0.5 * sqrt(-2.0 * log(max(1.0 - lift.x, 0.0001))), u_shape_bell) : even;
+    if (u_cuts > 1.5) {
+      v_cuts = trailCuts(age, band, turn, lift);
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
 
     // The piece runs from where the particle was to where it was a little later; before its birth it was nowhere
-    float newer = max(age - a_flowCorner.z * u_age_piece, 0.0);
-    float older = max(age - (a_flowCorner.z + 1.0) * u_age_piece, 0.0);
+    float newer = max(age - piece * u_age_piece, 0.0);
+    float older = max(age - (piece + 1.0) * u_age_piece, 0.0);
     // The trail dims toward its tail as a power of what is left of it (the square by default), so the
     // particle itself stands out
-    float leftNewer = 1.0 - a_flowCorner.z / PIECES;
-    float leftOlder = 1.0 - (a_flowCorner.z + 1.0) / PIECES;
+    float leftNewer = 1.0 - piece / PIECES;
+    float leftOlder = 1.0 - (piece + 1.0) / PIECES;
     float lightNewer = present(newer) * pow(max(leftNewer, 0.000001), u_style_trail);
     float lightOlder = present(older) * pow(max(leftOlder, 0.000001), u_style_trail);
     if (lightNewer <= 0.0 || u_turnY_depth < 0.0) {
@@ -882,12 +1044,12 @@ ${DISC_HEAT_GLSL}
     // The slice of the piece this corner draws, where the rays sweep its image round a ring (pieceSlice), and
     // how far along the piece its end lies
     vec2 away = vec2(awayOlder, awayNewer);
-    vec2 slice;
-    if (!sliceSide(a_flowCorner.w, imaged, start, finish, away, slice)) {
+    vec2 cut;
+    if (!sliceSide(slice, slices, imaged, start, finish, away, cut)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    float share = mix(slice.x, slice.y, toNewer);
+    float share = mix(cut.x, cut.y, toNewer);
     vec4 moved;
     vec2 front;
     vec4 shape;

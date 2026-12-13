@@ -168,28 +168,29 @@ Sources: F31 (13.12.2026, `blast_echo_moving.ts`: `movingLeg`, the sheet table's
   `lab.mjs sheet`) no texel the sky lights is dark and none the bound of 96 lights is lost; the sheet table's
   time against master in the commit, near 32 shots' (1.38 and 1.17 of master's).
 
-### F39. A piece of a line is cut in slices only where its image sweeps
+### F39. A trail's spare slices are drawn only where a trail asks for them
 
-Sources: F24 (13.12.2026, `line_shaders.ts`: `pieceSlice`, `sliceSide`; `flows.ts`: `PIECE_SLICES`; the bench and
-stills in its commit).
+Sources: F24 (13.12.2026, `pieceSlice`); F39's first part (13.12.2026, `line_shaders.ts`: `trailCuts`,
+`shareSlices`; `flows.ts`: `TRAIL_SPARES`; the bench and stills in its commit).
 
-- **Size.** 3 480 us a frame: the Traced Disc preset at Traced Disc 0 (30 000 particles, 1080p, RTX 3070), its
-  flow's pass 6 224 us against master's 2 746 (two runs each, alternated); 128 stars' traces at Trail 10, 982
-  against 797. At the defaults 0: no flow and no star is drawn. The picture: a piece that turns more than 60
-  degrees round a hole's centre is drawn in four slices, not a twenty-fourth of a turn each: one turning 168.6
-  degrees stands off its arc by up to 6.7% of the arc's distance from the centre, 7.0 px at a focal length of
-  1 000 px from 29 r_s and 16.6 from 12, where a twenty-fourth holds 0.86%.
-- **Now.** While Ray Image moves the lines every piece of every particle is four quads (`slicesDrawn`); a slice
-  the piece does not need is four corners that leave at once. Those corners alone took 2 020 us of the 3 480 (a
-  build whose extra slices left at the vertex shader's first line: 4 759 against 2 740), the cost of a corner
-  being its run and its triangles, not its arithmetic; the pieces whose image sweeps are a few in a trail.
+- **Size.** 3 630 us a frame: the Traced Disc preset at Traced Disc 0 (30 000 particles, 1080p, RTX 3070), its
+  flow's pass 6 396 and 6 389 us against 2 756 and 2 774 before F24 (two runs each, alternated, 13.12.2026); 128
+  stars' traces at Trail 10, 1 004 to 1 032 against F24's 816 to 1 004 in the same runs (797 before F24). At the
+  defaults 0: no flow and no star is drawn. The picture holds the law on the preset (its still the same bytes at
+  36 spares as at 132, every ask drawn); a star's stretch is still four slices at most (the three facts over its
+  call of `sliceSide`).
+- **Now.** Since F39's first part a flow's trail is cut once a frame (a pass of points kept by transform feedback)
+  and each particle draws its 12 pieces and 36 spares at each image, a spare no piece takes leaving at once after
+  reading its trail's cuts: 118 us a spare on the preset (4 spares 3 434 and 3 463, 8 3 904 and 3 933, 36 6 396
+  and 6 389). Thirty-six are what every piece's first four ask; 8 drew 877 pixels of the preset's arc over the
+  shadow coarser than F24's four (by more than 16 levels of 255), 4 10 301.
 - **Law.** F24's: the image of a path is the curve of its points' images (docs/scene/front.md, "The image").
-- **Target.** Corners for the slices a piece needs alone: a flow's trail worked out once a frame (its 13 points a
-  particle into a texture, where the corners now work out 96, both images' draws reading them), and a trail's
-  few spare slices handed to the pieces that sweep, each slice within a twenty-fourth of a turn, its cost the
-  pass's own; the orbits' traces the same way by their rows.
-- **Done when.** The Traced Disc preset at Traced Disc 0: the flows' pass within master's scatter of 2 746 us or
-  under, and F24's law holding with every slice within a twenty-fourth of a turn of the centre.
+- **Target.** Spares drawn for the trails that ask for them alone: the trails' asks summed across the flow (a
+  prefix of the cut pass's counts, in passes over a texture of them) and one draw of the spares the flow asks in
+  all, each finding its trail and piece by that sum, so a spare is a corner only where some trail takes it; the
+  orbits' stretches the same way by their rows.
+- **Done when.** The Traced Disc preset at Traced Disc 0: the flows' pass within the scatter of 2 756 us before
+  F24 plus what the slices drawn cost, its still the same as at 132 spares, and no piece coarser than F24's four.
 
 ### F41. In a growing space the camera sees the scene as one moving with the growth does
 

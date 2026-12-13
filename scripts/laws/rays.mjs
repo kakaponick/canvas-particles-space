@@ -525,18 +525,19 @@ export default function rays ({ law }, m) {
   // A piece of a line cut in slices where its image sweeps round the ring (pieceSlice of line_shaders.ts, as a
   // card runs it), for the same hole and camera: a piece of a path in the scene, ends in the camera's frame
   // (r_s, z its depth), drawn slice by slice. What comes back for each slice it draws: its ends on the picture,
-  // their depths and their shares of the way along the path
+  // their depths and their shares of the way along the path. The piece is given the slices its turn asks, as
+  // many as a flow's piece takes wherever its trail's spares reach (shareSlices, the law after)
   const sliceRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceSlice').text, { ...CARD, uniforms: imageTable })
-  const { PIECE_SLICES } = m.flows
+  const { MOST_SLICES, PIECE_SLICES, TRAIL_SPARES, FLOW_SEGMENTS } = m.flows
   const shaderSlices = (D, start, end, other) => {
     const seen = point => [FOCAL * point[0] / point[2], FOCAL * point[1] / point[2]]
     const [ax, ay] = seen(start)
     const [bx, by] = seen(end)
     const inputs = { ax, ay, az: start[2], bx, by, bz: end[2], hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
     const slices = []
-    for (let slice = 0; slice < PIECE_SLICES; slice++) {
+    for (let slice = 0; slice < MOST_SLICES; slice++) {
       const [drawn, fx, fy, tx, ty, fz, tz, sx, sy] = sliceRun({ ...inputs, slice },
-        `vec2 from = vec2(ax, ay); vec2 to = vec2(bx, by); vec2 away = vec2(az, bz); vec2 share = vec2(0.0); bool drawn = pieceSlice(slice, ${other}, 1.0, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), from, to, away, share);`,
+        `vec2 from = vec2(ax, ay); vec2 to = vec2(bx, by); vec2 away = vec2(az, bz); vec2 share = vec2(0.0); bool drawn = pieceSlice(slice, -MOST_SLICES, ${other}, 1.0, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), from, to, away, share);`,
         ['drawn ? 1.0 : 0.0', 'from.x', 'from.y', 'to.x', 'to.y', 'away.x', 'away.y', 'share.x', 'share.y'])
       if (drawn > 0) slices.push({ from: { x: fx, y: fy, away: fz }, to: { x: tx, y: ty, away: tz }, share: [sx, sy] })
     }
@@ -551,7 +552,7 @@ export default function rays ({ law }, m) {
     start: [-0.5 * length, beside, D + behind - 0.05 * length], end: [0.5 * length, beside, D + behind + 0.05 * length]
   })))
 
-  law('A piece of a line whose image the rays sweep round a hole\'s ring is drawn in slices along its path, none dropped: each slice\'s ends are points of the path seen where the scene sees them, to a thousandth of a pixel and 1e-5 of their depth, the slices run from the piece\'s first end to its last and meet, they turn evenly round the hole\'s centre, each a twenty-fourth of a turn or less where four slices reach, and the image of every point of the path stands off the slices drawn by no more than 1.15 times what an arc of that turn round the centre stands off its chord, and 0.05% of its distance from the centre, by both images (the second image\'s distance from the centre grows toward the sight\'s line, which bends it up to a ninth more than that arc)', t => {
+  law('A piece of a line whose image the rays sweep round a hole\'s ring is drawn in slices along its path, none dropped: each slice\'s ends are points of the path seen where the scene sees them, to a thousandth of a pixel and 1e-5 of their depth, the slices run from the piece\'s first end to its last and meet, they turn evenly round the hole\'s centre, each a twenty-fourth of a turn or less, and the image of every point of the path stands off the slices drawn by no more than 1.15 times what an arc of that turn round the centre stands off its chord at the primary image, 1.65 times at the second, and 0.05% of its distance from the centre (the second image\'s distance from the centre is least on the sight\'s line, so a slice across it bends up to 1.6 times that arc), at most 1.2% of that distance where four slices left 6.7%', t => {
     const SLICE_TURN = 2 * Math.PI / 24
     for (const { D, where, start, end } of SWEPT) {
       const pointAt = share => [0, 1, 2].map(i => start[i] + share * (end[i] - start[i]))
@@ -561,7 +562,7 @@ export default function rays ({ law }, m) {
       for (const other of [false, true]) {
         const image = other ? 'second image' : 'primary image'
         const slices = shaderSlices(D, start, end, other)
-        t.is(`${where}, its ${image}: slices drawn, as many as hold a twenty-fourth of its ${(whole / DEGREE).toFixed(1)} degrees round the centre, four at most`, slices.length, Math.min(Math.max(Math.ceil(whole / SLICE_TURN), 1), PIECE_SLICES))
+        t.is(`${where}, its ${image}: slices drawn, as many as hold a twenty-fourth of its ${(whole / DEGREE).toFixed(1)} degrees round the centre`, slices.length, Math.min(Math.max(Math.ceil(whole / SLICE_TURN), 1), MOST_SLICES))
         t.near('the first slice\'s first end, its share of the path', slices[0].share[0], 0, 0)
         t.near('the last slice\'s last end\'s', slices[slices.length - 1].share[1], 1, 0)
         const drawnPath = []
@@ -582,8 +583,10 @@ export default function rays ({ law }, m) {
         })
         // The image of the path, its points' images as the rays followed directly show them, against the
         // slices' images drawn: each point by the slice nearest it, past what an arc of that slice's turn
-        // round the centre stands off its chord
+        // round the centre stands off its chord, and in all
         let worst = -Infinity
+        let widest = 0
+        let nearest = Infinity
         for (let k = 0; k <= 64; k++) {
           const [x, y] = seen(pointAt(k / 64))
           const place = directPlace(D, x, y, pointAt(k / 64)[2], other)
@@ -593,11 +596,61 @@ export default function rays ({ law }, m) {
             const ab = [b[0] - a[0], b[1] - a[1]]
             const along = Math.min(Math.max(((place[0] - a[0]) * ab[0] + (place[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2), 0), 1)
             const gap = Math.hypot(place[0] - a[0] - along * ab[0], place[1] - a[1] - along * ab[1])
-            off = Math.min(off, gap / distance - 1.15 * (1 - Math.cos(0.5 * turned)))
+            off = Math.min(off, gap / distance - (other ? 1.65 : 1.15) * (1 - Math.cos(0.5 * turned)))
+            nearest = Math.min(nearest, gap / distance)
           }
           worst = Math.max(worst, off)
+          widest = Math.max(widest, nearest)
+          nearest = Infinity
         }
-        t.below(`${image}: the most a point of the path's image stands off the slices drawn, past 1.15 times what an arc of the slice's turn round the centre does, as a share of its distance from the centre`, worst, 5e-4)
+        t.below(`${image}: the most a point of the path's image stands off the slices drawn, past ${other ? 1.65 : 1.15} times what an arc of the slice's turn round the centre does, as a share of its distance from the centre`, worst, 5e-4)
+        t.below(`${image}: the most a point of the path's image stands off the slices drawn, as a share of its distance from the centre`, widest, 0.012)
+      }
+    }
+  })
+
+  // A flow's trail hands its spare slices to its pieces whose image sweeps (shareSlices of line_shaders.ts, as a
+  // card runs it): each piece's turn round the centre in, its slices out
+  const shareRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'shareSlices').text, CARD)
+  const shared = turns => shareRun(Object.fromEntries(turns.map((turn, p) => [`t${p}`, turn])),
+    `float turns[${FLOW_SEGMENTS}]; ${turns.map((_, p) => `turns[${p}] = t${p};`).join(' ')} float count[${FLOW_SEGMENTS}]; shareSlices(turns, count);`,
+    turns.map((_, p) => `count[${p}]`))
+  // Trails as a disc's far side draws them, degrees round the centre a piece: a piece or two that sweep, a trail
+  // whose pieces sweep a little each, one that winds round the centre, and one that does not sweep
+  const TRAILS = [
+    [0, 0, 0, 0, 3, 170, 40, 0, 0, 0, 0, 0],
+    [16, 20, 31, 46, 61, 61, 46, 31, 20, 16, 10, 5],
+    [50, 120, 170, 120, 50, 20, 50, 120, 170, 120, 50, 20],
+    [10, 12, 14, 9, 3, 1, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  ]
+  law(`A flow's trail hands its ${TRAIL_SPARES} spare slices to its pieces whose image sweeps: each piece is given at least one and at most what its turn asks (a slice a twenty-fourth of a turn at most), at least what a star's stretch is given (${PIECE_SLICES} at most) wherever the spares reach that for every piece, and what its turn asks wherever they reach that; no spare is given past them; and where they fall short a spare goes to the piece whose slices turn the most`, t => {
+    const SLICE_TURN = 2 * Math.PI / 24
+    for (const degrees of TRAILS) {
+      const turns = degrees.map(d => d * DEGREE)
+      const asked = turns.map(turn => Math.min(Math.max(Math.ceil(turn / SLICE_TURN - 1e-6), 1), MOST_SLICES))
+      const star = asked.map(n => Math.min(n, PIECE_SLICES))
+      const extra = list => list.reduce((sum, n) => sum + n - 1, 0)
+      const count = shared(turns)
+      const where = `a trail turning ${degrees.join(', ')} degrees a piece`
+      t.below(`${where}: spares given, past the ${TRAIL_SPARES}`, extra(count), TRAIL_SPARES + 0.5)
+      count.forEach((n, p) => {
+        t.is(`piece ${p + 1}: a whole number of slices`, Number.isInteger(n), true)
+        t.below(`piece ${p + 1}: slices past what its turn asks`, n, asked[p] + 0.5)
+        t.below(`piece ${p + 1}: no slice`, 0.5, n)
+        if (extra(star) <= TRAIL_SPARES) t.below(`piece ${p + 1}: slices short of a star's stretch's, where the spares reach them all`, star[p], n + 0.5)
+        if (extra(asked) <= TRAIL_SPARES) t.is(`piece ${p + 1}: slices, where the spares reach every piece's ask`, n, asked[p])
+      })
+      if (extra(asked) > TRAIL_SPARES) {
+        t.is(`${where}: spares given, where the pieces ask more`, extra(count), TRAIL_SPARES)
+        // Every spare handed a slice at a time went to a piece whose slices then turned at least as much as
+        // those of any piece left short: the least a slice turned, among those pieces, before its last slice
+        // came, against the most a slice of a piece left short turns
+        const first = extra(star) <= TRAIL_SPARES ? star : asked.map(() => 1)
+        const cap = extra(star) <= TRAIL_SPARES ? asked : star
+        const given = count.flatMap((n, p) => n > first[p] ? [turns[p] / (n - 1)] : [])
+        const short = count.flatMap((n, p) => n < cap[p] ? [turns[p] / n] : [])
+        if (given.length > 0 && short.length > 0) t.below(`${where}: the most a slice of a piece left short turns, over the least a piece turned a slice when it was given its last`, Math.max(...short) / Math.min(...given), 1 + 1e-6)
       }
     }
   })

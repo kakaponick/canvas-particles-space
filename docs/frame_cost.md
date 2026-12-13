@@ -115,7 +115,10 @@ strokes under Disc Heat 0.25, 2 747 and 2 799 (master 2 607 and 2 660), 1.05 of 
 In slices where an image sweeps (F24, 13.12.2026, against master `d503babf`, two runs each, alternated): the flow
 as strokes 6 251 and 6 197 (master 2 751 and 2 741), 2.27 of it, 2 020 of that the corners of slices a piece does
 not need, which leave at once (a build whose extra slices left at the shader's first line read 4 761 and 4 758
-against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. F39 owes it.
+against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. A trail cut once a frame and its 36
+spares handed to the pieces that ask (F39's first part, 13.12.2026, against `66422c94~1`, two runs each,
+alternated): the flow 6 396 and 6 389 (2 756 and 2 774 before F24; F24 6 228 and 6 255), every slice within a
+twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). F39 owes the rest.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -136,9 +139,11 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   row; Drag Rings 6 draws; a flow's particle a quad of four corners by six indices. Field Lines' rows are laid
   once while the hole grows on the screen.
 - A whole step leaves the flows out (a frame not shown skips them): a flow is timed by its draws.
-- **A piece of a line is four slices while Ray Image moves the lines** (F24, `slicesDrawn`): four quads a piece
+- **A star's stretch is four slices while Ray Image moves the lines** (F24, `slicesDrawn`): four quads a stretch
   however few it needs, a corner of a slice it does not need costing by its run and its triangles (some 0.23 ns
-  a corner on the RTX 3070), not its arithmetic. With Ray Image off a piece is one quad, as before.
+  a corner on the RTX 3070), not its arithmetic. **A flow's particle is its 12 pieces and 36 spares** (F39): a
+  pass of a point a particle cuts its trail first, and a spare no piece takes leaves after reading the cuts, some
+  0.49 ns a corner. With Ray Image off a piece is one quad and nothing is cut, as before.
 - **A line's second image is a draw more** (F19) while Ray Image is on; a thin line costs by its pieces. A corner
   solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
   was 0.04 of a flow's pass.

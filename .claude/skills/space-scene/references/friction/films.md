@@ -19,6 +19,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `review.mjs`, the film-review agent; meanwhile a still at the film's size (`space.mjs preview` with
   one second) is read beside the sheet.
 
+### A still of a change that drew nothing, its GL error unsaid (2026-12-13)
+- Wanted / got: F39's first still of the Traced Disc preset, its flow cut by a pass of transform feedback; the
+  still showed the ring alone, after a 10-minute wait for the turn, and said nothing of why: the feedback's draw
+  was refused (its buffer still named by a disabled attribute), so every piece read no slice.
+- Missing: `space.mjs still` and `preview` printing the GL errors the page met while drawing (`gl.getError()` read
+  once a frame in the film mode, with the draw it followed), so a refused draw is named in the still's output.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`; docs/render.md (the habit, in "Frame pipeline": a
+  buffer a feedback writes is named by no attribute).
+
 ### The film's guide waited in the machine's turn (2026-12-11)
 - Wanted / got: the shape of a one-still film for F7's stills; `space.mjs guide` printed nothing for two
   minutes, behind another agent's check, though the guide is a text; the shape was read off the skill's
