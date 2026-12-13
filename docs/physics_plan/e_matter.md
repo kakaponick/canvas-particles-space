@@ -161,6 +161,34 @@ drag's equation, its commit says by how much); the law waiting for this in `scri
 - **Done when.** The law waiting for this holds and is entered as a law; the size measured where the card runs a
   past under drag; the past's rounds against master's in the commit.
 
+### E67. Inside the floor of a moving hole of a pair a body moves by that hole's boosted law
+
+Sources: E31 (13.12.2026, split under the operator's standing word of 09.12.2026): `pairHolds` in
+`step_space_pair.ts`, `paired` in `stepModel`; E36's boosted field (`step_pair_boost.ts`, `pairHole` there).
+
+- **Now.** Round a pair whose holes move (Orbit Speed above 0, the default) a body is read on the pair's metric no
+  nearer than `PAIR_FLOOR` (1.05) of either horizon, held nearer as it stands there, so it crosses the last
+  twentieth with the clock it had at the floor. Round a still pair it moves there by the hole's own law (E31); the
+  step has no one-hole law of a moving hole: its lone hole's law takes no motion of the hole.
+- **Size.** Measured round the still pair, by E31's reading (13.12.2026: a body let go at rest 4 r_s from the
+  second hole of Size 1, Distance 8, by eighths of a frame against the hole's own geodesic): the held body crosses
+  in 11 eighths where the geodesic takes 6.0 frames, each under half a level at the defaults (0.48 and 0.32 at the
+  floor), 0.63 px apart at most; at Redshift 0 3.0 levels (5.2 at Distance 4, 8.0 round Black Hole Size 102), at
+  Beaming 0 255 levels for 4.75 frames more, at Exposure +8 1.9 to 5.5 and at +21.5 83 to 255; round Size 102 8.5 px
+  apart. Round the moving pair, each hole at some 0.18 c at those knobs, not read. The default pair moves (Orbit
+  Speed 1), so these are E67's to repair, E31's 255 levels at Beaming 0 and 8.5 px round Size 102 among them: E31
+  repaired them round a still pair alone (6.5 frames from the floor to where the hole takes a body, against the
+  geodesic's 6.15), and in a film of the default pair they stand until this lands.
+- **Law.** Near a moving hole alone the pair's metric is the hole's own boosted to its velocity (E36,
+  `scripts/laws/pair.mjs`), whose geodesic in the hole's own frame is Schwarzschild's.
+- **Target.** Inside a moving hole's floor the body moves by the hole's own law in the hole's frame: its 4-velocity
+  boosted there from u (handed back from w by `pairOwnTime`), the pull and the clock of `wellPull`, `ownClock`
+  and `ownSpan` there, the far camera's time and the place boosted back, the other's pull beside it; the hole
+  takes it at `leastCapture`. The size read first round the moving pair.
+- **Done when.** A law on the step's model: a fall into a hole of the default pair moving at its own speed takes
+  the far camera's time of the boosted geodesic from `PAIR_FLOOR` to where it is taken, within a frame; the step's
+  time round a moving pair against master's in the commit.
+
 ### E66. A spinning hole of a pair takes a body where one alone does
 
 Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 09.12.2026): `captures` in
@@ -178,40 +206,17 @@ Sources: E31 (13.12.2026, its Size; split under the operator's standing word of 
   own geodesic by the far camera's clock, lit white on a 1920 x 1080 frame at a gamma of 2.2): the geodesic goes on
   from the floor to `leastCapture` 6.2 frames at spin 0.3 and 13.5 at 0.998. At the defaults 0 levels (16 are the
   climb's alone, before the motion's shift); at Redshift 0 5.5 levels (0.3) to 0.65 (0.998) the eighth after the
-  floor, at Beaming 0 255 levels, seen up to 1.6 px inside the floor. The stars' not read.
+  floor, at Beaming 0 255 levels, seen up to 1.6 px inside the floor. The stars' not read. E31's 255 levels for 4.75
+  frames at Beaming 0 and 8.5 px round Black Hole Size 102, read round a hole that does not spin, are E67's to repair:
+  the default pair moves.
 - **Law.** Round a spinning hole of a pair, near it alone, the metric is Kerr's (`scripts/laws/birth.mjs`, "Near
   either hole alone"), whose geodesic the step follows to `leastCapture` round a hole alone.
 - **Target.** Inside either floor of a pair one of whose holes spins a body moves by that hole's own law of the step,
-  Kerr's or Schwarzschild's, beside the other's pull, as round a still pair since E31 (`pairHolds`), its speed handed back from w (`pairOwnTime`) going in and made w again
-  coming out, and the hole takes it at `leastCapture`; the same for the stars (`surfaces`, the floors of
+  Kerr's or Schwarzschild's, beside the other's pull, as round a still pair since E31 (`pairHolds`), its speed
+  handed back from w (`pairOwnTime`) going in and made w again coming out, and the hole takes it at `leastCapture`; the same for the stars (`surfaces`, the floors of
   `orbiters.ts`), whose still pair's floors take a star's own law too. Near a spinning horizon its pieces shrink
   with its room, which the one-hole law bounds already.
 - **Done when.** A law on the step's model: a fall along the axis of a spinning hole of a still pair (0.3 and
   0.998) takes the far camera's time of Kerr's geodesic from `PAIR_FLOOR` to `leastCapture` within a frame, and no
   first particle of the 0.998 pair circles inside the floor; the stars the same through a close pass; the step's
   time round a spinning pair against master's in the commit.
-
-### E67. Inside the floor of a moving hole of a pair a body moves by that hole's boosted law
-
-Sources: E31 (13.12.2026, split under the operator's standing word of 09.12.2026): `pairHolds` in
-`step_space_pair.ts`, `paired` in `stepModel`; E36's boosted field (`step_pair_boost.ts`, `pairHole` there).
-
-- **Now.** Round a pair whose holes move (Orbit Speed above 0, the default) a body is read on the pair's metric no
-  nearer than `PAIR_FLOOR` (1.05) of either horizon, held nearer as it stands there, so it crosses the last
-  twentieth with the clock it had at the floor. Round a still pair it moves there by the hole's own law (E31); the
-  step has no one-hole law of a moving hole: its lone hole's law takes no motion of the hole.
-- **Size.** Measured round the still pair, by E31's reading (13.12.2026: a body let go at rest 4 r_s from the
-  second hole of Size 1, Distance 8, by eighths of a frame against the hole's own geodesic): the held body crosses
-  in 11 eighths where the geodesic takes 6.0 frames, each under half a level at the defaults (0.48 and 0.32 at the
-  floor), 0.63 px apart at most; at Redshift 0 3.0 levels (5.2 at Distance 4, 8.0 round Black Hole Size 102), at
-  Beaming 0 255 levels for 4.75 frames more, at Exposure +8 1.9 to 5.5 and at +21.5 83 to 255; round Size 102 8.5 px
-  apart. Round the moving pair, each hole at some 0.18 c at those knobs, not read.
-- **Law.** Near a moving hole alone the pair's metric is the hole's own boosted to its velocity (E36,
-  `scripts/laws/pair.mjs`), whose geodesic in the hole's own frame is Schwarzschild's.
-- **Target.** Inside a moving hole's floor the body moves by the hole's own law in the hole's frame: its 4-velocity
-  boosted there from u (handed back from w by `pairOwnTime`), the pull and the clock of `wellPull`, `ownClock`
-  and `ownSpan` there, the far camera's time and the place boosted back, the other's pull beside it; the hole
-  takes it at `leastCapture`. The size read first round the moving pair.
-- **Done when.** A law on the step's model: a fall into a hole of the default pair moving at its own speed takes
-  the far camera's time of the boosted geodesic from `PAIR_FLOOR` to where it is taken, within a frame; the step's
-  time round a moving pair against master's in the commit.
