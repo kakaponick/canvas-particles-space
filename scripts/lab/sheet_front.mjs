@@ -1,0 +1,496 @@
+// The blast's light front over the sheet (F26's law, F42's reference): a place is lit at the least of its images'
+// times wherever light reaches it. The front is the blast's light cone, its null geodesics through the pair's
+// metric (blast_echo_moving.ts: lightPull, the march's own pull and clock, the holes where they stand at the
+// light's time), launched over the whole sky and followed in time past every sphere a row of the sheet's table
+// stands on, each crossing kept, outward and inward, however often the light has gone round a hole.
+//
+// The launches are a triangulated sky (an icosahedron's faces halved `base` times), and a triangle is halved again
+// where its three rays do not cross a row's sphere alike (a hole took one, or one came back in past it), or land
+// farther apart than `spread` radians and than `stretch` times their launches or `widest`: by the holes (rows within
+// twice the holes' reach and 12 r_s of the blast) down to `deep` halvings more, finest where launches skim a hole's
+// photon sphere and the landings fan out, elsewhere `far`. A triangle a row's halvings are spent on, its rays crossing
+// it alike, is that row's landing triangle, unless its landings stand wider than `rough` (straddling a photon sphere,
+// its flat landings stood over texels its launches do not reach): each texel of the row inside it (its direction a sum
+// of the three landings' with weights of one sign, `slack` of the sum below 0 to close the seams halved and unhalved
+// neighbours leave) is lit at the weighted time, and the least of all its crossings is its first light. A light is
+// then found again by Newton's steps from that launch, on the same crossing, in the fine steps (`polish`), so a
+// texel's light is the light's own, not the table's.
+//
+// The ray is the march's equation stepped by Runge and Kutta's four stages in its affine parameter, the light-time a
+// fourth number of the state: a step's length the still pair's stride from the nearer hole over light's speed, held
+// to the hole's own run within 8 radii of its circle and to a radian's turn of each hole at the card's share, short of
+// the merger (movingMarch's bounds); its share `share` of the stride the card's for the triangles (0.3; against the
+// fine steps a ray's landings stood within 0.008 rad and 0.05 r_s / c round the pair held still with spins 0.9 and
+// 0.7, 40 rays to 512 r_s), MOVING_FINE's for `polish`. A ray ends where a hole takes it, where it has left the last sphere outward
+// past 8 times the holes' reach from the centre, or at `late` r_s / c past the last sphere's light-time.
+
+const ICOSA = (() => {
+  const g = (1 + Math.sqrt(5)) / 2
+  const raw = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]]
+  const faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+  return { points: raw.map(p => p.map(c => c / Math.hypot(...p))), faces }
+})()
+
+const unit = v => {
+  const l = Math.hypot(v[0], v[1], v[2])
+  return [v[0] / l, v[1] / l, v[2] / l]
+}
+
+// The sky's triangles after `base` halvings: their corners as unit launches, each a list of three
+const baseSky = base => {
+  let points = ICOSA.points.map(p => [...p])
+  let faces = ICOSA.faces.map(f => [...f])
+  for (let level = 0; level < base; level++) {
+    const middles = new Map()
+    const middle = (a, b) => {
+      const key = a < b ? `${a},${b}` : `${b},${a}`
+      if (!middles.has(key)) {
+        middles.set(key, points.length)
+        points.push(unit([points[a][0] + points[b][0], points[a][1] + points[b][1], points[a][2] + points[b][2]]))
+      }
+      return middles.get(key)
+    }
+    faces = faces.flatMap(([a, b, c]) => {
+      const ab = middle(a, b)
+      const bc = middle(b, c)
+      const ca = middle(c, a)
+      return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]
+    })
+  }
+  return { points, faces }
+}
+
+/**
+ * The front's tools for one pair `pair` (LIGHT_PAIR, the blast at its centre, the origin) and the sheet's table
+ * `shape` (ECHO_SHEET), the modules `m` the survey bundles: the spheres of the rows `rows`, a ray's march to every
+ * crossing of them, the front over them, and Newton's steps that find a texel's image again.
+ */
+export function frontOf (m, pair, shape, { rows = null, share = 0.3, fine = null, late = 64, base = 3, deep = 4, far = 5, spread = 0.03, stretch = 1.25, widest = 0.25, rough = 0.5, slack = 0.02, most = 40000, hover = 16 } = {}) {
+  const E = m.blast_echo_moving
+  const B = m.blast_echo
+  const M = m.pair_metric
+  const { clockMerger } = m.pair_clock
+  const P = E.LIGHT_PAIR
+  const ANGLES = E.ECHO_SHEET_ANGLES
+  const RADII = B.ECHO_TABLE_RADII
+  const fineShare = fine ?? E.MOVING_FINE.step
+  const slow = pair[P.slow]
+  // The rows followed and their spheres' radii, the texels' directions on them
+  const chosen = (rows ?? Array.from({ length: RADII }, (_, k) => k)).filter(row => {
+    const at = [0, 0, 0]
+    E.sheetPlace(at, shape, 0, row)
+    return Math.hypot(...at) > 1e-9
+  })
+  const radius = new Float64Array(chosen.length)
+  const texel = new Float64Array(chosen.length * ANGLES * 3)
+  const at = [0, 0, 0]
+  chosen.forEach((row, j) => {
+    for (let column = 0; column < ANGLES; column++) {
+      E.sheetPlace(at, shape, column, row)
+      const r = Math.hypot(...at)
+      radius[j] = r
+      for (let c = 0; c < 3; c++) texel[3 * (j * ANGLES + column) + c] = at[c] / r
+    }
+  })
+  // The spheres in order of their radii (rows' radii grow with the row)
+  const outer = radius[radius.length - 1]
+  let reach = 0
+  for (const from of [P.first, P.second]) reach = Math.max(reach, Math.hypot(pair[from], pair[from + 1], pair[from + 2]))
+  // Rows within `nearby` of the blast, by the holes, are refined `deep` halvings, the rest `far`
+  const nearby = 2 * reach + 12
+  const merger = clockMerger(pair, P.clock)
+
+  const rowBuf = new Float64Array(M.PAIR_ROW)
+  const pull = [0, 0, 0]
+  const k1 = new Float64Array(7)
+  const k2 = new Float64Array(7)
+  const k3 = new Float64Array(7)
+  const k4 = new Float64Array(7)
+  const y = new Float64Array(7)
+  const s = new Float64Array(7)
+  const xs = [0, 0, 0]
+  const vs = [0, 0, 0]
+  // The state's rate: (v, the pull, light's clock), false at a horizon
+  const rate = (state, out) => {
+    xs[0] = state[0]; xs[1] = state[1]; xs[2] = state[2]
+    vs[0] = state[3]; vs[1] = state[4]; vs[2] = state[5]
+    const clock = E.lightPull(pair, xs, vs, slow * state[6], 1, pull)
+    if (clock < 0) return false
+    out[0] = state[3]; out[1] = state[4]; out[2] = state[5]
+    out[3] = pull[0]; out[4] = pull[1]; out[5] = pull[2]
+    out[6] = clock
+    return true
+  }
+  // A step's length at the state y: the march's own bounds (movingMarch), at the share asked; whether the light
+  // stands within 1.5 horizons of a hole into `hovering`
+  let hovering = false
+  const stepAt = (state, clock, part) => {
+    hovering = false
+    const time = slow * state[6]
+    E.layLightPair(pair, time, rowBuf)
+    const speed = Math.hypot(state[3], state[4], state[5])
+    let h = Infinity
+    let turning = Infinity
+    for (let a = 0; a < 2; a++) {
+      if (!(rowBuf[M.PAIR_SIZES + a] > 0)) continue
+      const near = Math.hypot(state[0] - rowBuf[M.PAIR_PLACES + 3 * a], state[1] - rowBuf[M.PAIR_PLACES + 3 * a + 1], state[2] - rowBuf[M.PAIR_PLACES + 3 * a + 2])
+      const run = Math.hypot(rowBuf[M.PAIR_SPEEDS + 3 * a], rowBuf[M.PAIR_SPEEDS + 3 * a + 1], rowBuf[M.PAIR_SPEEDS + 3 * a + 2])
+      const fall = Math.hypot(rowBuf[M.PAIR_FALLS + 3 * a], rowBuf[M.PAIR_FALLS + 3 * a + 1], rowBuf[M.PAIR_FALLS + 3 * a + 2])
+      const circle = Math.hypot(rowBuf[M.PAIR_PLACES + 3 * a] - pair[P.centre], rowBuf[M.PAIR_PLACES + 3 * a + 1] - pair[P.centre + 1], rowBuf[M.PAIR_PLACES + 3 * a + 2] - pair[P.centre + 2])
+      const swift = Math.max(1, slow * run)
+      if (near < 1.5 * rowBuf[M.PAIR_FLOORS + a]) hovering = true
+      h = Math.min(h, B.pairStride(near, rowBuf[M.PAIR_FLOORS + a] / 1.0001) / (near < 8 * circle ? swift : 1))
+      if (run > 0 && fall > 0) turning = Math.min(turning, run / fall)
+    }
+    h *= part / speed
+    const paced = Math.max(slow * clock, 1e-6)
+    h = Math.min(h, part / 0.3 * turning / paced)
+    const ahead = merger - time
+    if (ahead > 0) h = Math.min(h, (ahead > 0.001 ? 0.9 * ahead : 0.002) / paced)
+    return h
+  }
+  // One RK4 step of length h from y into s; false where a stage met a horizon
+  const rk4 = h => {
+    if (!rate(y, k1)) return false
+    for (let c = 0; c < 7; c++) s[c] = y[c] + 0.5 * h * k1[c]
+    if (!rate(s, k2)) return false
+    for (let c = 0; c < 7; c++) s[c] = y[c] + 0.5 * h * k2[c]
+    if (!rate(s, k3)) return false
+    for (let c = 0; c < 7; c++) s[c] = y[c] + h * k3[c]
+    if (!rate(s, k4)) return false
+    for (let c = 0; c < 7; c++) s[c] = y[c] + h / 6 * (k1[c] + 2 * k2[c] + 2 * k3[c] + k4[c])
+    return true
+  }
+
+  const H = [0, 0, 0]
+  // Where the step's cubic (Hermite's, from y and s with their rates k1 and the end's, `endV`) stands at u, into H
+  const cubic = (u, h, endV) => {
+    const u2 = u * u
+    const u3 = u2 * u
+    for (let c = 0; c < 3; c++) H[c] = (2 * u3 - 3 * u2 + 1) * y[c] + (u3 - 2 * u2 + u) * h * y[3 + c] + (3 * u2 - 2 * u3) * s[c] + (u3 - u2) * h * endV[c]
+    return Math.hypot(H[0], H[1], H[2])
+  }
+  const endV = [0, 0, 0]
+
+  /**
+   * A ray launched along the unit `d` at share `part`: each crossing of a followed sphere, in order of time, as
+   * [sphere's index, landing's unit direction (3), light-time, 1 outward or -1 inward] in `crossings`, stopped once
+   * `stop(j, count)` says so after a crossing; its end: 1 left outward, -1 a hole took it, 0 out of time or steps.
+   */
+  const march = (d, part = share, stop = null, cap = outer) => {
+    const ends = Math.max(1.05 * cap, 8 * reach)
+    const crossings = []
+    y[0] = 0; y[1] = 0; y[2] = 0
+    y[3] = d[0]; y[4] = d[1]; y[5] = d[2]
+    y[6] = 0
+    let r = 0
+    let counts = null
+    if (stop) counts = new Int32Array(chosen.length)
+    // Light by a horizon winds round it ever faster in Boyer and Lindquist's angle as it nears it, in ever shorter
+    // steps that never meet the floor: past `hover` r_s / c of its light-time within 1.5 horizons of a hole (some two
+    // turns of a still hole's photon sphere: light that then gets out is so much later than its distance at c), or its
+    // speed past a million, it is the hole's, as the card's march counts light within 1.5 r_s that its steps leave there
+    let near = 0
+    for (let i = 0; i < most; i++) {
+      if (!rate(y, k1)) return { crossings, end: -1 }
+      const h = stepAt(y, k1[6], part)
+      if (hovering && (near += h * k1[6]) > hover) return { crossings, end: -1 }
+      // Where the horizon's angle winds the light's speed past a million it is the hole's too
+      if (!(h > 0) || !(Math.abs(y[3]) + Math.abs(y[4]) + Math.abs(y[5]) < 1e6)) return { crossings, end: -1 }
+      if (!rk4(h)) return { crossings, end: -1 }
+      const r1 = Math.hypot(s[0], s[1], s[2])
+      endV[0] = s[3]; endV[1] = s[4]; endV[2] = s[5]
+      // The spheres between r and r1, in the order the light meets them
+      const lo = Math.min(r, r1)
+      const hi = Math.max(r, r1)
+      if (hi > radius[0] && lo < outer) {
+        let first = 0
+        let last = radius.length - 1
+        while (first < radius.length && radius[first] < lo) first++
+        while (last >= 0 && radius[last] > hi) last--
+        const out = r1 > r
+        for (let n = 0; n <= last - first; n++) {
+          const j = out ? first + n : last - n
+          const R = radius[j]
+          // The cut by the false position's secants (Illinois)
+          let a = 0
+          let b = 1
+          let ga = r - R
+          let gb = r1 - R
+          let side = 0
+          let u = 0
+          for (let it = 0; it < 30; it++) {
+            u = (a * gb - b * ga) / (gb - ga)
+            const g = cubic(u, h, endV) - R
+            if (Math.abs(g) < 1e-12 * R) break
+            if ((g < 0) === (ga < 0)) {
+              a = u; ga = g
+              if (side === -1) gb *= 0.5
+              side = -1
+            } else {
+              b = u; gb = g
+              if (side === 1) ga *= 0.5
+              side = 1
+            }
+          }
+          const l = cubic(u, h, endV)
+          crossings.push(j, H[0] / l, H[1] / l, H[2] / l, y[6] + u * (s[6] - y[6]), out ? 1 : -1)
+          if (stop) {
+            counts[j]++
+            if (stop(j, counts[j])) return { crossings, end: 2 }
+          }
+        }
+      }
+      for (let c = 0; c < 7; c++) y[c] = s[c]
+      r = r1
+      if (r > ends && y[0] * y[3] + y[1] * y[4] + y[2] * y[5] > 0) return { crossings, end: 1 }
+      if (y[6] > cap + late) return { crossings, end: 0 }
+    }
+    return { crossings, end: 0 }
+  }
+
+  // A ray's crossings by sphere: for each followed row, its count and where they start in the list ordered by row
+  const rayOf = (d, cap = outer) => {
+    const { crossings, end } = march(d, share, null, cap)
+    const n = crossings.length / 6
+    const count = new Uint16Array(chosen.length)
+    for (let i = 0; i < n; i++) count[crossings[6 * i]]++
+    const start = new Uint32Array(chosen.length + 1)
+    for (let j = 0; j < chosen.length; j++) start[j + 1] = start[j] + count[j]
+    const fill = start.slice(0, chosen.length)
+    const sorted = new Float32Array(5 * n)
+    const times = new Float64Array(n)
+    for (let i = 0; i < n; i++) {
+      const j = crossings[6 * i]
+      const k = fill[j]++
+      sorted[5 * k] = crossings[6 * i + 1]
+      sorted[5 * k + 1] = crossings[6 * i + 2]
+      sorted[5 * k + 2] = crossings[6 * i + 3]
+      sorted[5 * k + 3] = crossings[6 * i + 5]
+      times[k] = crossings[6 * i + 4]
+    }
+    return { d, count, start, sorted, times, end, cap }
+  }
+
+  /**
+   * The front over the followed rows from the base sky's triangles `faces` (all by default): each texel's first
+   * light, how much later than its distance at c (-1 none), the launch and the crossing it came by; and the rays
+   * marched.
+   */
+  const front = (faces = null) => {
+    const sky = baseSky(base)
+    const firstLight = new Float64Array(chosen.length * ANGLES).fill(-1)
+    const seed = new Float64Array(chosen.length * ANGLES * 4)
+    let rays = 0
+    let levelNow = 0
+    const byLevel = []
+    let leaves = 0
+    let deepest = 0
+    const known = new Map()
+    const rayAt = index => {
+      if (!known.has(index)) {
+        known.set(index, rayOf(sky.points[index]))
+        rays++
+      }
+      return known.get(index)
+    }
+    const middles = new Map()
+    let ids = sky.points.length
+    const middle = (a, b, cap) => {
+      const key = a.id < b.id ? `${a.id},${b.id}` : `${b.id},${a.id}`
+      const kept = middles.get(key)
+      if (kept) {
+        middles.delete(key)
+        if (kept.cap >= cap) return kept
+      }
+      const ray = rayOf(unit([a.d[0] + b.d[0], a.d[1] + b.d[1], a.d[2] + b.d[2]]), cap)
+      ray.id = ids++
+      rays++
+      byLevel[ray.level = levelNow] = (byLevel[levelNow] ?? 0) + 1
+      middles.set(key, ray)
+      return ray
+    }
+    const angleOf = (p, q, r) => {
+      const dot = (u, v) => Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]))
+      return Math.max(Math.acos(dot(p, q)), Math.acos(dot(q, r)), Math.acos(dot(r, p)))
+    }
+    const L = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+    const landing = (ray, k, into) => {
+      into[0] = ray.sorted[5 * k]
+      into[1] = ray.sorted[5 * k + 1]
+      into[2] = ray.sorted[5 * k + 2]
+      return into
+    }
+    // Whether the triangle's rays cross row j's sphere alike, outward or inward each time, their landings no farther
+    // apart than `spread` radians, or than `stretch` times their launches where no wider than `widest`
+    const alike = (a, b, c, j, launched) => {
+      const n = a.count[j]
+      if (b.count[j] !== n || c.count[j] !== n) return false
+      for (let i = 0; i < n; i++) {
+        const ka = a.start[j] + i
+        const kb = b.start[j] + i
+        const kc = c.start[j] + i
+        if (a.sorted[5 * ka + 3] !== b.sorted[5 * kb + 3] || a.sorted[5 * ka + 3] !== c.sorted[5 * kc + 3]) return false
+        const landed = angleOf(landing(a, ka, L[0]), landing(b, kb, L[1]), landing(c, kc, L[2]))
+        if (landed > spread && (landed > stretch * launched || landed > widest)) return false
+      }
+      return true
+    }
+    const inverse = new Float64Array(9)
+    const step = 2 * Math.PI / ANGLES
+    // The texels inside the triangle's landings on each sphere its rays cross alike, lit at the weighted time
+    const invert = (a, b, c, j) => {
+      {
+        const n = a.count[j]
+        if (b.count[j] !== n || c.count[j] !== n) return
+        for (let i = 0; i < n; i++) {
+          const ka = a.start[j] + i
+          const kb = b.start[j] + i
+          const kc = c.start[j] + i
+          if (a.sorted[5 * ka + 3] !== b.sorted[5 * kb + 3] || a.sorted[5 * ka + 3] !== c.sorted[5 * kc + 3]) continue
+          const p = landing(a, ka, L[0])
+          const q = landing(b, kb, L[1])
+          const r = landing(c, kc, L[2])
+          // A triangle its last halving leaves spread wider than `rough` is no landing triangle: straddling a hole's
+          // photon sphere, its flat landings stood over texels its launches do not reach, at times they do not take
+          if (angleOf(p, q, r) > rough) continue
+          // The inverse of the matrix whose columns are the three landings
+          const c0 = q[1] * r[2] - q[2] * r[1]
+          const c1 = q[2] * r[0] - q[0] * r[2]
+          const c2 = q[0] * r[1] - q[1] * r[0]
+          const det = p[0] * c0 + p[1] * c1 + p[2] * c2
+          if (!(Math.abs(det) > 1e-18)) continue
+          inverse[0] = c0 / det; inverse[1] = c1 / det; inverse[2] = c2 / det
+          inverse[3] = (r[1] * p[2] - r[2] * p[1]) / det; inverse[4] = (r[2] * p[0] - r[0] * p[2]) / det; inverse[5] = (r[0] * p[1] - r[1] * p[0]) / det
+          inverse[6] = (p[1] * q[2] - p[2] * q[1]) / det; inverse[7] = (p[2] * q[0] - p[0] * q[2]) / det; inverse[8] = (p[0] * q[1] - p[1] * q[0]) / det
+          // The columns the landings' angles round the sheet's normal span
+          const fa = Math.atan2(p[1], p[0])
+          let fb = Math.atan2(q[1], q[0])
+          let fc = Math.atan2(r[1], r[0])
+          fb += Math.round((fa - fb) / (2 * Math.PI)) * 2 * Math.PI
+          fc += Math.round((fa - fc) / (2 * Math.PI)) * 2 * Math.PI
+          const lo = Math.min(fa, fb, fc)
+          const hi = Math.max(fa, fb, fc)
+          const all = hi - lo > Math.PI
+          const from = all ? 0 : Math.floor(lo / step) - 1
+          const to = all ? ANGLES - 1 : Math.ceil(hi / step) + 1
+          for (let cc = from; cc <= to; cc++) {
+            const column = ((cc % ANGLES) + ANGLES) % ANGLES
+            const t = 3 * (j * ANGLES + column)
+            const tx = texel[t]
+            const ty = texel[t + 1]
+            const tz = texel[t + 2]
+            const wa = c0 / det * tx + c1 / det * ty + c2 / det * tz
+            const wb = inverse[3] * tx + inverse[4] * ty + inverse[5] * tz
+            const wc = inverse[6] * tx + inverse[7] * ty + inverse[8] * tz
+            const sum = wa + wb + wc
+            if (!(sum > 0) || wa < -slack * sum || wb < -slack * sum || wc < -slack * sum) continue
+            const time = (wa * a.times[ka] + wb * b.times[kb] + wc * c.times[kc]) / sum
+            const lateBy = Math.max(time - radius[j], 0)
+            const o = j * ANGLES + column
+            if (firstLight[o] < 0 || lateBy < firstLight[o]) {
+              firstLight[o] = lateBy
+              const launch = unit([wa * a.d[0] + wb * b.d[0] + wc * c.d[0], wa * a.d[1] + wb * b.d[1] + wc * c.d[1], wa * a.d[2] + wb * b.d[2] + wc * c.d[2]])
+              seed.set([...launch, i], 4 * o)
+            }
+          }
+        }
+      }
+    }
+    // A triangle's rows still to be refined, as far as each row's depth; the rest inverted
+    const refine = (a, b, c, level, pending) => {
+      deepest = Math.max(deepest, level)
+      const launched = angleOf(a.d, b.d, c.d)
+      const rest = []
+      for (const j of pending) {
+        if (level >= (radius[j] <= nearby ? deep : far) || alike(a, b, c, j, launched)) {
+          leaves++
+          invert(a, b, c, j)
+        } else rest.push(j)
+      }
+      if (!rest.length) return
+      const cap = radius[rest[rest.length - 1]]
+      levelNow = level + 1
+      const ab = middle(a, b, cap)
+      const bc = middle(b, c, cap)
+      const ca = middle(c, a, cap)
+      refine(a, ab, ca, level + 1, rest)
+      refine(b, bc, ab, level + 1, rest)
+      refine(c, ca, bc, level + 1, rest)
+      refine(ab, bc, ca, level + 1, rest)
+    }
+    const every = chosen.map((_, j) => j)
+    for (const f of faces ?? sky.faces.map((_, k) => k)) {
+      const [a, b, c] = sky.faces[f].map(index => {
+        const ray = rayAt(index)
+        ray.id = index
+        return ray
+      })
+      refine(a, b, c, 0, every)
+    }
+    return { firstLight, seed, rays, leaves, deepest, byLevel }
+  }
+
+  // Newton's steps from the launch `d` on the `k`-th crossing (from 0) of the sphere of followed row j, to the texel
+  // at `column`, in the fine steps: how late its light (-1 where it lands no nearer than `landed` of the radius)
+  const polish = (j, column, d, k, landed = 1e-9) => {
+    const t = 3 * (j * ANGLES + column)
+    const to = [texel[t], texel[t + 1], texel[t + 2]]
+    const wide = Math.abs(to[0]) < 0.9
+    const e1 = unit(wide ? [0, to[2], -to[1]] : [-to[2], 0, to[0]])
+    const e2 = [to[1] * e1[2] - to[2] * e1[1], to[2] * e1[0] - to[0] * e1[2], to[0] * e1[1] - to[1] * e1[0]]
+    const shot = launch => {
+      const { crossings } = march(launch, fineShare, (row, count) => row === j && count > k)
+      for (let i = 0, seen = 0; i < crossings.length / 6; i++) {
+        if (crossings[6 * i] !== j) continue
+        if (seen++ < k) continue
+        const u = [crossings[6 * i + 1], crossings[6 * i + 2], crossings[6 * i + 3]]
+        return { off: u[0] * e1[0] + u[1] * e1[1] + u[2] * e1[2], out: u[0] * e2[0] + u[1] * e2[1] + u[2] * e2[2], ahead: u[0] * to[0] + u[1] * to[1] + u[2] * to[2], time: crossings[6 * i + 4] }
+      }
+      return null
+    }
+    let launch = unit(d)
+    const NUDGE = 1e-7
+    for (let round = 0; round < 25; round++) {
+      const here = shot(launch)
+      if (!here || here.ahead < 0) return -1
+      const miss = Math.hypot(here.off, here.out)
+      if (miss < landed) return Math.max(here.time - radius[j], 0)
+      const w = Math.abs(launch[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]
+      const u = unit([launch[1] * w[2] - launch[2] * w[1], launch[2] * w[0] - launch[0] * w[2], launch[0] * w[1] - launch[1] * w[0]])
+      const v = [launch[1] * u[2] - launch[2] * u[1], launch[2] * u[0] - launch[0] * u[2], launch[0] * u[1] - launch[1] * u[0]]
+      const byU = shot(unit(launch.map((c, i) => c + NUDGE * u[i])))
+      const byV = shot(unit(launch.map((c, i) => c + NUDGE * v[i])))
+      if (!byU || !byV) return -1
+      const offA = (byU.off - here.off) / NUDGE
+      const outA = (byU.out - here.out) / NUDGE
+      const offB = (byV.off - here.off) / NUDGE
+      const outB = (byV.out - here.out) / NUDGE
+      const whole = offA * outB - offB * outA
+      if (!(Math.abs(whole) > 1e-14)) return -1
+      let da = -(outB * here.off - offB * here.out) / whole
+      let db = -(offA * here.out - outA * here.off) / whole
+      const reach = Math.hypot(da, db)
+      if (reach > 0.05) {
+        da *= 0.05 / reach
+        db *= 0.05 / reach
+      }
+      let part = 1
+      let next = null
+      for (; part > 1e-3; part *= 0.5) {
+        const tried = unit(launch.map((c, i) => c + part * (da * u[i] + db * v[i])))
+        const there = shot(tried)
+        if (there && there.ahead > 0 && Math.hypot(there.off, there.out) < miss) {
+          next = tried
+          break
+        }
+      }
+      if (!next) return -1
+      launch = next
+    }
+    return -1
+  }
+
+  return { rows: chosen, radius, march, front, polish, faces: baseSky(base).faces.length }
+}

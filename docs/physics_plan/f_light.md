@@ -192,7 +192,8 @@ worth (13.12.2026, its commit; F42).
 ### F42. A texel of the sheet table by a hole takes the light that goes round it
 
 Sources: F38's chase (13.12.2026, its commit: `movingMarch`'s half turn, F31's survey of 22 tables); F42's first
-part (13.12.2026, its commit: the size, `node scripts/lab.mjs sheet`, the searches tried).
+part (13.12.2026, its commit: the size, `node scripts/lab.mjs sheet`, the searches tried); its second (13.12.2026,
+its commit: the blast's light front over the sheet, `scripts/lab/sheet_front.mjs`, the survey's judge).
 
 - **Size.** 0 with no blast and edge on. Face on, the sheet through the blast and the holes crossing it, the
   survey's frames (1920 x 1080, focal length 960, the camera 75 r_s from the blast; every pixel's ray followed by
@@ -223,26 +224,38 @@ part (13.12.2026, its commit: the size, `node scripts/lab.mjs sheet`, the search
   found in itself, 16 at most (115 shots a texel), 22 of the 119; from 17 seeds round the hole's cone, 16 steps
   each (454 shots), 55. None is a path: light that goes round a moving hole lies in a sliver of launches a seed
   does not land near, and no fixed seeding finds it.
-- **The reference.** The sky's images miss light that goes round a hole (above: the finer, the more), so it cannot
-  show a texel dark in nature. In the card's steps alone it holds images no light has: round the wide pair at
-  Light Crossing 3, (213, 34), an image 3.2 r_s / c before its distance at c, a ray the card's steps carry past the
-  second hole 1.095 of its horizon's radius off, the hole moving at 0.36 of the slowed light, which the fine
-  light's hole takes; its time carried along its heading to the place came out early. `movingLegFine`, which finds
-  each image again in the fine steps, leaves it out (its first image there 7.53 late, the card's steps' 2.88 left
-  too), and `lab.mjs sheet` reads against it. A search that lit that texel from the card's steps would read it 0 late
-  (`landed` holds a light-time at 0 at least).
+- **The reference** (F42's second part, 13.12.2026). The sky's images missed light that goes round a hole (the finer
+  the rings, the more they found); `lab.mjs sheet` now reads against the blast's light front over the sheet
+  (`scripts/lab/sheet_front.mjs`, docs/scene/lens.md, "A texel is judged by the blast's light front"): launches over
+  the whole sky followed past every row's sphere, every crossing kept, the triangles between them halved where they
+  part, a light the search reads apart from it found again in the fine steps. At four halvings by the holes and five
+  elsewhere (5.9 million rays, 33 minutes on 14 threads, the fine steps at 5 197 texels 15 more) it lights 1 338 of
+  the search's 2 751 dark texels by light found again in the fine steps, 3.2 to 27.1 r_s / c late (the sky's rings of
+  8: 157), all face on, 0 to 300 a table; it reads 60 of the search's lights later than its own,
+  and 1 413 texels dark to both. It is not yet complete: at 1 199 texels the search's light comes before the front's
+  first or where the front has none (most by the holes, all face on but two edge on round the wide pair; at four halvings the
+  triangles that straddle a photon sphere are dropped, and with them light the search finds), and 3 687 of its lights
+  the fine steps did not find again from its launch (743 round the closest pair edge on, 1 120 round the close spinning
+  pair face on: a launch interpolated in a triangle the map folds lands off the image). Deeper halvings find more
+  (row 22 round the close spinning pair face on: three leave 31 of 256 dark, four none), at twice the rays a halving
+  by a photon sphere: five took 81 minutes by the projection of the first tenth. So the 1 413 are not shown dark in
+  nature, and the 1 199 are the front's to find before it judges the search. In the card's steps alone the sky held
+  an image no light has (round the wide pair at Light Crossing 3, (213, 34), a ray the card's steps carry 1.095 of
+  the second hole's horizon off, the fine light's hole takes it), which the fine steps leave out.
 - **Law.** F26's: a place is lit at the least of its images' times wherever light reaches it. Light reaches every
   place a hole has left: such a place lies in the blast's future, whose edge is light from the blast (its null
   geodesics), so it has a first light. Only a place inside a hole for good stays dark.
-- **Target.** First a reference that finds the light that goes round a hole, F26's front followed over the sheet
-  in time (the launches over the whole sky kept as a table of landings, every crossing of the place's sphere and
-  not the first alone, finest where launches skim a hole's photon sphere), in the fine steps, in `lab.mjs sheet`;
-  then the search on the card held to it: the half turn left only once light is in hand that turned less, the light
-  that goes round the hole the place stands by sought there, and the misses under half a turn above found (the
-  planes' turn by a bracket where the secant swings, the bracket's low end below a fold); or the card's table laid
-  from that front itself, which lights such a place as it lights one a hole outran.
-- **Done when.** `node scripts/lab.mjs sheet` holds against that front: over every texel of the survey's 22 tables
-  none dark but inside a hole for good, none later; the sheet table's time against master in the commit (a trace
+- **Target.** First the front made complete where it judges: a triangle halved by a photon sphere only while a
+  texel's first light could still come from it (a bound on its rays' times by the hole they skim: the light-time
+  there and the distance on to the texel), so the halvings go as deep as the light that goes round the hole needs
+  and the survey stays within an hour; and the fine steps' Newton started from each corner of the triangle as well
+  as from its weighted launch. Then the search on the card held to it: the half turn left only once light is in hand
+  that turned less, the light that goes round the hole the place stands by sought there, and the misses under half a
+  turn above found (the planes' turn by a bracket where the secant swings, the bracket's low end below a fold); or the
+  card's table laid from that front itself, which lights such a place as it lights one a hole outran.
+- **Done when.** `node scripts/lab.mjs sheet` holds against that front, complete (no texel where the search's light
+  comes first or the front has none): over every texel of the survey's 22 tables none dark but inside a hole for
+  good, none later; the law waiting for F42 in `scripts/laws/echo.mjs` holds; the sheet table's time against master in the commit (a trace
   past twice master's is brought to the agent that sent the package before it lands: the decision of 13.12.2026).
 
 ### F39. A trail's spare slices are drawn only where a trail asks for them

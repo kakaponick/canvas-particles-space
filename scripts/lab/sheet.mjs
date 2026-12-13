@@ -4,21 +4,20 @@
 // texel, and its time follows its slowest texels (F31, F38 of docs/physics_plan.md); the mirror rows sample a few
 // places a pair and the hard texels stand within a few tenths of a radian of a hole's direction, so a table is read
 // whole here. Each table's every texel (every `every`-th each way) is searched by the card's twin (movingLeg, in
-// doubles), its light, shots and march stages kept (MOVING_TALLY), in worker threads. Against it the reference
-// (movingLegFine: every image of the blast at the place, by Newton's steps from `rings` rings of launches over the
-// whole sky, found again in steps forty times finer) at every `sky`-th texel each way and at every texel the search
-// leaves dark, its march leaving light past `turns` radians of turn (nature's law leaves none: Infinity, the
-// default; the card's march half a turn, F42). It tells, a table a line: the texels lit and dark, the shots, the
-// slowest lit and dark texels by stages; against the reference the texels it reaches, those the search leaves
-// dark, lights later (past the echo's bar of 0.02 of the light-time from the blast) or earlier, and how many of the
-// search's dark texels it lights.
+// doubles), its light, shots and march stages kept (MOVING_TALLY), in worker threads. Against it the blast's light
+// front over the sheet (sheet_front.mjs: F26's law, a place lit at the least of its images' times wherever light
+// reaches it; launches over the whole sky followed past every row's sphere, every crossing kept, halved where they
+// part), its sky shared out among the threads in base triangles; and every texel the two read apart (the front's
+// light earlier past the echo's bar of 0.02 of the light-time from the blast, or where the search leaves it dark)
+// found again by Newton's steps from the front's launch in the fine steps. It tells, a table a line: the texels lit
+// and dark, the shots, the slowest lit and dark texels by stages; against the front the texels it reaches, those the
+// search leaves dark, lights later or earlier, those dark to both, and the front's lights the fine steps did not find
+// again (no light it vouches for: the search's stands).
 //
-// The reference finds an image only where a launch of its rings lands near it: the finer the rings, the more light
-// that goes round a hole it finds (F42: of the 943 texels that run to the bound dark, 95 at rings of 8 and 119 at
-// 16 with the half turn left out), so a texel it leaves dark is not shown dark in nature, and a count of its is read
-// at the rings it was taken at. Its images are found again in the fine steps: the card's steps alone gave round the
-// wide pair at Light Crossing 3 an image 3.2 r_s / c before its distance at c, a ray they carried past the second
-// hole that the fine light's hole takes (p3-face (213, 34), 13.12.2026).
+// The front finds light that goes round a hole only as finely as its triangles are halved there (`--deep`): the
+// deeper, the more (round the close spinning pair face on, row 22, three halvings leave 31 texels of 256 dark, four
+// none), so a texel it leaves dark is dark in nature only as far as that depth tells, and its counts are read at the
+// depth they were taken at.
 //
 // The tables, 22 round ten pairs (F31's survey, 13.12.2026): the five of the mirror rows' moving pairs, two held
 // still with spins, three wider, each with the blast 75 r_s off and 25 r_s / c old, edge on with the sheet 13 r_s
@@ -31,6 +30,8 @@ import process from 'node:process'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { frontOf } from './sheet_front.mjs'
+import { sceneOf } from '../laws/stand_in.mjs'
 
 const ANGLES = 256
 const RADII = 128
@@ -63,10 +64,10 @@ export const SHEET_TABLES = [
 ]
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MODULES = ['blast_echo_moving', 'blast_echo', 'pair_clock', 'companion', 'scene', 'merger_attach']
+const MODULES = ['blast_echo_moving', 'blast_echo', 'pair_clock', 'pair_metric', 'companion', 'scene', 'merger_attach']
 
 // The modules bundled with the esbuild Vite carries, as the laws bundle them, into a temporary folder
-async function bundle () {
+export async function bundle () {
   const source = (name, folder = 'lib') => JSON.stringify(path.join(root, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   const entry = [...MODULES.map(name => `export * as ${name} from ${source(name)}`), `export * as particle_store from ${source('particle_store', 'store')}`].join('\n')
   const fromRoot = createRequire(path.join(root, 'package.json'))
@@ -110,7 +111,7 @@ function clockOf (m, input, normal) {
 }
 
 // A table's shape and the pair its shots march through
-async function layTable (m, table) {
+export function layTable (m, table) {
   const E = m.blast_echo_moving
   const { ECHO_PAIR_FRAME: F, echoPairFrame } = m.blast_echo
   const frame = new Float64Array(F.length)
@@ -119,7 +120,6 @@ async function layTable (m, table) {
   let since
   if (table.settings) {
     // The bench's frame, laid as the renderer lays it from what `advance` hands it (echo.mjs, the coarse grid's law)
-    const { sceneOf } = await import(pathToFileURL(path.join(root, 'scripts', 'laws', 'stand_in.mjs')).href)
     const width = 1920
     const height = 1080
     const { scene, input } = sceneOf(m, table.settings, { width, height })
@@ -158,17 +158,27 @@ async function layTable (m, table) {
 }
 
 if (!isMainThread) {
-  const { folder, jobs, rings, turns } = workerData
+  const { folder, jobs, front } = workerData
   const m = await import(pathToFileURL(path.join(folder, 'modules.mjs')).href)
   const E = m.blast_echo_moving
   const laid = new Map()
+  const fronts = new Map()
   const at = [0, 0, 0]
-  for (const [t, column, row, kind] of jobs) {
+  for (const [t, column, row, kind, more] of jobs) {
     if (!laid.has(t)) laid.set(t, await layTable(m, SHEET_TABLES[t]))
     const { shape, pair } = laid.get(t)
-    if (kind === 'sky') {
-      E.sheetPlace(at, shape, column, row)
-      parentPort.postMessage([t, column, row, E.movingLegFine(pair, at[0], at[1], at[2], rings, turns)])
+    if (kind === 'front' || kind === 'polish') {
+      if (!fronts.has(t)) fronts.set(t, frontOf(m, pair, shape, front))
+      const F = fronts.get(t)
+      if (kind === 'front') {
+        // A share of the sky's base triangles: the first light each texel takes of their launches
+        const { firstLight, seed, rays } = F.front(more)
+        parentPort.postMessage([t, F.rows, firstLight, seed, rays])
+      } else {
+        // A texel's light found again in the fine steps from the front's launch, on the same crossing
+        const j = F.rows.indexOf(row)
+        parentPort.postMessage([t, column, row, F.polish(j, column, more.slice(0, 3), more[3])])
+      }
       continue
     }
     // A warp's texels from (column, row): each one's light, shots and stages
@@ -210,12 +220,12 @@ const pad = (value, width) => String(value).padStart(width)
 const where = texel => (texel ? `(${texel.column}, ${texel.row}) ${texel.shots} shots ${texel.stages} stages` : 'none')
 
 /**
- * The survey over the tables named (all 22 by default): every `every`-th texel each way searched, the reference
- * at every `sky`-th (0, the default: none) and at every texel the search leaves dark, in `rings` rings, its light left past
- * `turns` radians; `keep` a file the run's texels are written to as JSON. True where the search left no texel the
- * reference lights dark, and lit none later or earlier.
+ * The survey over the tables named (all 22 by default): every `every`-th texel each way searched, against the
+ * blast's light front over every row (frontOf, sheet_front.mjs, its options `front`), each texel the two read apart
+ * found again in the fine steps; `keep` a file the run's texels are written to as JSON. True where the search left
+ * no texel the front lights dark, and lit none later or earlier.
  */
-export async function sheetSurvey ({ tables = null, every = 1, sky = 0, rings = 8, turns = Infinity, keep = null } = {}) {
+export async function sheetSurvey ({ tables = null, every = 1, keep = null, front = {}, chunk = 20 } = {}) {
   const chosen = SHEET_TABLES.map((table, k) => k).filter(k => !tables || tables.includes(SHEET_TABLES[k].name))
   if (tables) {
     const unknown = tables.filter(name => !SHEET_TABLES.some(table => table.name === name))
@@ -230,7 +240,7 @@ export async function sheetSurvey ({ tables = null, every = 1, sky = 0, rings = 
     for (const t of chosen) {
       for (let row = 0; row < RADII; row += WARP[1] * every) for (let column = 0; column < ANGLES; column += WARP[0] * every) searchJobs.push([t, column, row, 'search'])
     }
-    await share(folder, searchJobs, { rings, turns }, ([t, , , texels]) => {
+    await share(folder, searchJobs, {}, ([t, , , texels]) => {
       const run = runs.get(t)
       for (const [column, row, late, shots, stages, dist] of texels) {
         if (column % every || row % every) continue
@@ -242,28 +252,50 @@ export async function sheetSurvey ({ tables = null, every = 1, sky = 0, rings = 
       }
     }, 'the search, warps')
     const searched = Date.now()
-    // The reference at every sky-th texel each way and at every dark one
-    const refs = new Map(chosen.map(t => [t, new Map()]))
-    const skyJobs = []
+    // The front, each table's sky shared out in `chunk` base triangles a job: each texel's first light and its launch
+    const options = { ...front, rows: Array.from({ length: Math.ceil(RADII / every) }, (_, k) => k * every) }
+    const faces = 20 * 4 ** (options.base ?? 3)
+    const fronts = new Map(chosen.map(t => [t, { light: new Map(), seed: new Map(), rays: 0 }]))
+    const frontJobs = []
     for (const t of chosen) {
-      for (const [key, late] of runs.get(t).late) {
-        const column = key % ANGLES
-        const row = Math.floor(key / ANGLES)
-        // Every sky-th searched texel each way, offset two of them into the table as F31's survey laid them
-        const step = sky * every
-        if ((sky > 0 && column % step === (2 * every) % step && row % step === (2 * every) % step) || late < 0) skyJobs.push([t, column, row, 'sky'])
+      for (let f = 0; f < faces; f += chunk) frontJobs.push([t, 0, 0, 'front', Array.from({ length: Math.min(chunk, faces - f) }, (_, k) => f + k)])
+    }
+    await share(folder, frontJobs, { front: options }, ([t, rows, firstLight, seed, rays]) => {
+      const got = fronts.get(t)
+      got.rays += rays
+      rows.forEach((row, j) => {
+        for (let column = 0; column < ANGLES; column += every) {
+          const late = firstLight[j * ANGLES + column]
+          const key = row * ANGLES + column
+          if (late < 0 || (got.light.has(key) && got.light.get(key) <= late)) continue
+          got.light.set(key, late)
+          got.seed.set(key, Array.from(seed.subarray(4 * (j * ANGLES + column), 4 * (j * ANGLES + column) + 4)))
+        }
+      })
+    }, 'the front, shares of the sky')
+    const fronted = Date.now()
+    // Each texel the front lights that the search leaves dark or lights later, found again in the fine steps
+    const polished = new Map(chosen.map(t => [t, new Map()]))
+    const polishJobs = []
+    for (const t of chosen) {
+      const run = runs.get(t)
+      for (const [key, late] of fronts.get(t).light) {
+        const got = run.late.get(key)
+        if (got === undefined) continue
+        if (got < 0 || (got - late) / Math.max(1, run.dist.get(key) + late) > BAR) polishJobs.push([t, key % ANGLES, Math.floor(key / ANGLES), 'polish', fronts.get(t).seed.get(key)])
       }
     }
-    await share(folder, skyJobs, { rings, turns }, ([t, column, row, first]) => refs.get(t).set(row * ANGLES + column, first), 'the reference, texels')
+    await share(folder, polishJobs, { front: options }, ([t, column, row, late]) => polished.get(t).set(row * ANGLES + column, late), 'the fine steps, texels')
     const ended = Date.now()
-    console.log(`the search over ${searchJobs.length} warps of ${WARP[0]} x ${WARP[1]} texels in ${((searched - started) / 1000).toFixed(0)} s; the reference (${rings} rings, light left past ${turns === Infinity ? 'no turn' : `${turns.toFixed(3)} rad`}) at ${skyJobs.length} texels in ${((ended - searched) / 1000).toFixed(0)} s`)
+    console.log(`the search over ${searchJobs.length} warps of ${WARP[0]} x ${WARP[1]} texels in ${((searched - started) / 1000).toFixed(0)} s; the front (${JSON.stringify(front)}) over ${chosen.length} tables in ${((fronted - searched) / 1000).toFixed(0)} s; the fine steps at ${polishJobs.length} texels in ${((ended - fronted) / 1000).toFixed(0)} s`)
     let wrong = 0
     let reachedAll = 0
     const kept = {}
     for (const t of chosen) {
       const table = SHEET_TABLES[t]
       const run = runs.get(t)
-      const ref = refs.get(t)
+      const ref = fronts.get(t)
+      const fine = polished.get(t)
       let dark = 0
       let shots = 0
       let most = 0
@@ -280,28 +312,44 @@ export async function sheetSurvey ({ tables = null, every = 1, sky = 0, rings = 
           if (!slowDark || texel.stages > slowDark.stages) slowDark = texel
         }
       }
-      // Against the reference: where it reaches, the search's light dark, later or earlier
+      // Against the front: where it reaches, the search's light dark, later or earlier; a texel the two read apart
+      // by its light found again in the fine steps, or the front's own where the fine steps found none
       let reached = 0
-      let darkThere = 0
+      let darkLit = 0
       let later = 0
       let earlier = 0
-      let darkLit = 0
+      let unfound = 0
+      let bothDark = 0
       const named = []
-      for (const [key, first] of ref) {
-        const got = run.late.get(key)
+      for (const [key, got] of run.late) {
         const column = key % ANGLES
         const row = Math.floor(key / ANGLES)
-        if (got < 0 && first >= 0) {
-          darkLit++
-          named.push(`(${column}, ${row}) dark, its light ${first.toFixed(2)}`)
+        const dist = run.dist.get(key)
+        let first = ref.light.has(key) ? ref.light.get(key) : -1
+        if (fine.has(key)) {
+          // The front's light where the fine steps found it again; where they did not, no light it can vouch for, and
+          // the search's stands
+          if (fine.get(key) >= 0) first = fine.get(key)
+          else {
+            unfound++
+            if (got >= 0) continue
+            first = -1
+          }
         }
-        if (first < 0) continue
-        reached++
-        if (got < 0) {
-          darkThere++
+        if (first < 0) {
+          if (got < 0) bothDark++
+          else if (dist > 0) {
+            earlier++
+            named.push(`(${column}, ${row}) ${got.toFixed(2)} late, the front dark`)
+          }
           continue
         }
-        const dist = run.dist.get(key)
+        reached++
+        if (got < 0) {
+          darkLit++
+          named.push(`(${column}, ${row}) dark, its light ${first.toFixed(2)}`)
+          continue
+        }
         const off = (got - first) / Math.max(1, dist + first)
         if (off > BAR) {
           later++
@@ -314,15 +362,14 @@ export async function sheetSurvey ({ tables = null, every = 1, sky = 0, rings = 
       wrong += darkLit + later + earlier
       reachedAll += reached
       console.log(`${table.name.padEnd(10)} ${pad(run.late.size, 5)} texels: ${pad(dark, 4)} dark, shots ${(shots / run.late.size).toFixed(2)} on the mean, ${most} at most; the slowest lit ${where(slowLit)}, dark ${where(slowDark)}`)
-      console.log(`${''.padEnd(10)} the reference reaches ${reached} of its ${ref.size}: the search ${darkThere} dark there, ${later} later, ${earlier} earlier; it lights ${darkLit} of the search's ${dark} dark texels` +
+      console.log(`${''.padEnd(10)} the front (${ref.rays} rays) reaches ${reached}: the search ${darkLit} dark there, ${later} later, ${earlier} earlier; ${bothDark} dark to both; ${unfound} of the front's lights not found again in the fine steps` +
         (named.length ? `\n${''.padEnd(10)} ${named.slice(0, 6).join('; ')}${named.length > 6 ? `; ${named.length - 6} more` : ''}` : ''))
-      if (keep) kept[table.name] = { said: table.said, late: Object.fromEntries(run.late), shots: Object.fromEntries(run.shots), stages: Object.fromEntries(run.stages), sky: Object.fromEntries(ref) }
+      if (keep) kept[table.name] = { said: table.said, late: Object.fromEntries(run.late), shots: Object.fromEntries(run.shots), stages: Object.fromEntries(run.stages), front: Object.fromEntries(ref.light), fine: Object.fromEntries(fine) }
     }
     if (keep) fs.writeFileSync(keep, JSON.stringify(kept))
-    console.log(`${wrong ? 'NOT HELD' : 'HELD'}: ${wrong} texels of the ${reachedAll} the reference reaches and the search's dark ones it lights stand dark, later or earlier`)
+    console.log(`${wrong ? 'NOT HELD' : 'HELD'}: ${wrong} texels of the ${reachedAll} the front reaches, and those the search lights where it reaches none, stand dark, later or earlier`)
     return wrong === 0
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
 }
-

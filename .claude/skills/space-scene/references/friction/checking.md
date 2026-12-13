@@ -14,6 +14,21 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
   `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's and E67's Size in `docs/physics_plan/e_matter.md`.
 
+### A reference ray that never met a spinning horizon, and a front an hour deep (2026-12-13)
+- Wanted / got: F42's light front over the sheet, rays launched over the whole sky through the pair's metric. A ray
+  by the hole of Spin 0.9 ran to the 40 000 steps' end, 13 s a ray, its speed 10^141 r_s a step and then NaN: in Boyer
+  and Lindquist's angle light winds round a horizon ever faster as it nears it, and the stride, a share of the
+  distance from the horizon, never meets the floor. And the triangles halved where launches skim a photon sphere
+  double their rays each halving: four rows by the close pair took 82 000 rays at seven halvings and did not end;
+  the survey at four took 33 minutes, five some 80, and four still leaves 1 199 texels where the search's light comes
+  first.
+- Missing: a bound on the times a triangle's rays can take at a texel (the light-time by the hole they skim and the
+  distance on), so a triangle is halved only while some texel's first light could come from it; and Newton's steps
+  from a triangle's corners where the weighted launch lands off the image (3 687 of the survey's lights not found
+  again).
+- Where: `scripts/lab/sheet_front.mjs` (the habit, in its march: light 16 r_s / c within 1.5 horizons, or past a
+  million a step, is the hole's), `node scripts/lab.mjs sheet --deep`, F42 of docs/physics_plan/f_light.md.
+
 ### A change to a module the scene imports runs every law again (2026-12-13)
 - Wanted / got: a law whose inputs did not move left alone; a kept law is keyed by its subject, and 21 of 27
   subjects build a scene, whose module imports 109 of the bundle's 116 files: over twenty landings a kept run

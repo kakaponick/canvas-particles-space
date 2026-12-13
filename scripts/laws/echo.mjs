@@ -12,6 +12,8 @@ import { christoffel, FOUR } from './pair.mjs'
 import { sceneOf } from './stand_in.mjs'
 import { CARD, readGlsl, table as glslTable } from '../mirrors/glsl_run.mjs'
 import { cutFunction } from '../mirrors/cut.mjs'
+import { layTable, SHEET_TABLES } from '../lab/sheet.mjs'
+import { frontOf } from '../lab/sheet_front.mjs'
 
 export default function echo ({ law, waiting }, m) {
   const E = m.blast_echo_moving
@@ -819,6 +821,42 @@ export default function echo ({ law, waiting }, m) {
     t.below(`${name}: the farthest a pixel read between the grid's rays stands from its own ray's place, r_s`, place, 0.02)
     t.below(`${name}: and from its own ray's light-time, r_s / c`, time, 0.02)
     t.below(`${name}: the share read dark whose own ray meets the sheet`, darkLit / facing, 0.001)
+  })
+
+  // The blast's light front over the sheet (scripts/lab/sheet_front.mjs, F42's reference): round the close spinning
+  // pair turning face on with the sheet through the blast (the survey's p2-face), its row 22, 2.5 r_s from the blast
+  // by the main hole's circle; its texel 80 a place 1.1 r_s from the main hole's
+  // centre as the star exploded, inside a still hole's photon sphere, which the hole leaves as the pair turns, and
+  // whose light goes round the hole as it leaves: out past the place's sphere, back in and out again
+  const FRONT_TABLE = 'p2-face'
+  const FRONT_ROW = 22
+  const FRONT_COLUMN = 80
+  // Its light as that front found it (13.12.2026: 7.638 r_s / c after its distance at c, in the fine steps from the
+  // front's launch at three halvings by the holes; four leave the fine light where it was, and the card's search dark)
+  const FRONT_LIGHT = 7.638
+  law('Light that goes round a hole lights a place the hole has left: round the close spinning pair turning face on, the blast\'s light front over the sheet lights a texel inside the main hole\'s photon sphere as the star exploded, which the search leaves dark, by light that crosses the place\'s sphere a third time, found again in the fine steps (F42)', t => {
+    const { shape, pair } = layTable(m, SHEET_TABLES.find(table => table.name === FRONT_TABLE))
+    const front = frontOf(m, pair, shape, { rows: [FRONT_ROW], deep: 3 })
+    const { firstLight, seed } = front.front()
+    const at = [0, 0, 0]
+    E.sheetPlace(at, shape, FRONT_COLUMN, FRONT_ROW)
+    const fromHole = Math.hypot(at[0] - pair[P.first], at[1] - pair[P.first + 1], at[2] - pair[P.first + 2])
+    const s = seed.subarray(4 * FRONT_COLUMN, 4 * FRONT_COLUMN + 4)
+    const fine = firstLight[FRONT_COLUMN] >= 0 ? front.polish(0, FRONT_COLUMN, [s[0], s[1], s[2]], s[3]) : -1
+    let lit = 0
+    for (let column = 0; column < E.ECHO_SHEET_ANGLES; column++) if (firstLight[column] >= 0) lit++
+    t.below('the place\'s distance from the main hole as the star exploded, r_s (a still hole\'s photon sphere 1.5 r_s)', fromHole, 1.5)
+    t.is('the crossing of the place\'s sphere its light comes by, from the first', s[3], 2)
+    t.within('its light found again in the fine steps, r_s / c after its distance at c', fine, FRONT_LIGHT, 0.01)
+    t.above('the row\'s texels the front lights, of 256', lit, 220)
+  })
+  waiting('F42', 'The sheet table\'s search lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the texel by the main hole that the blast\'s light front lights 7.638 r_s / c after its distance at c, within the echo\'s bar of 0.02 of the light-time from the blast', t => {
+    const { shape, pair } = layTable(m, SHEET_TABLES.find(table => table.name === FRONT_TABLE))
+    const at = [0, 0, 0]
+    E.sheetPlace(at, shape, FRONT_COLUMN, FRONT_ROW)
+    const got = E.movingLeg(pair, at[0], at[1], at[2])
+    t.above('the search\'s light, r_s / c after its distance at c (-10000: dark)', got, 0)
+    t.below('off the front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
   })
 
   function dot (a, b) {

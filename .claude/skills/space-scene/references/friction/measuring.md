@@ -34,8 +34,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   which texels are slowest.
 - Missing: the card's side of `node scripts/lab.mjs sheet`: a table of the scene's (`--set '<json>'`) traced on
   the card with each texel's shots and stages read back, so the warps' cost is the card's and not the twin's
-  stages. The Node side, every texel of the survey's 22 tables searched by the twin with its shots and stages
-  and against the reference with or without the half turn, is `lab.mjs sheet` since F42's first part
+  stages. The Node side, every texel of the survey's 22 tables searched by the twin with its shots and stages,
+  is `lab.mjs sheet` since F42's first part, judged by the blast's light front over the sheet since its second
   (13.12.2026).
 - Where: `ECHO_MOVING_SHOTS` in `src/lib/blast_echo_moving.ts` (the habit: a change to the sheet table's search is
   benched against master with its bound unchanged first, read whole by `node scripts/lab.mjs sheet` before and
