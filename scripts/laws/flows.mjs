@@ -23,9 +23,9 @@ export default function flows ({ law }, m) {
   const { SHADOW_RADII, PHOTON_SPHERE } = m.units
   // The path laid for the knobs given, read back off its table: the radius row's radii in r_s, the seconds (r_s / c)
   // and radians from the farthest at each
-  const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0 } = {}) => {
+  const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0, growth = 0 } = {}) => {
     const flow = createFlowSettings()
-    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(), gravity, falloff, relativity }, farClock, swirl, alpha, thick, 1, spin)
+    const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(), gravity, falloff, relativity }, farClock, swirl, alpha, thick, 1, spin, growth)
     const far = flow.track[0]
     const near = flow.track[1]
     const radius = i => SHADOW_RADII * Math.exp(far + i * (near - far) / (PATH_TEXELS - 1))
@@ -92,6 +92,29 @@ export default function flows ({ law }, m) {
       }
     }
     t.is('at Pull Falloff 1, no path', lay({ falloff: 1, swirl: 0 }).laid, false)
+  })
+
+  // In a growing space, H r_s / c 0.01: the hole's turnaround radius stands at (G M / H^2)^(1/3), 17.1 r_s, inside the
+  // flow's twelve radii, and Kottler's g_tt is f = 1 - r_s / r - (H r / c)^2
+  law('In a growing space a flow\'s path is Kottler\'s: with Swirl 0 it falls from rest at the turnaround radius R at sqrt(f(R) - f(r)) f(r) / f(R) by the camera\'s clock with Relativity, so its pace is 0 at the grown horizon, and a ring turns at sqrt(G M / r^3 - H^2) / sqrt(f(R)); its table reaches no farther out than R and ends at the photon sphere (E38)', t => {
+    const { grownHorizon, holeWell, turnaroundLift, turnaroundRadius } = m.units
+    const growth = 0.01
+    const R = turnaroundRadius(growth)
+    const f = r => 1 - 1 / r - (growth * r) ** 2
+    const path = lay({ relativity: 1, farClock: 1, swirl: 0, growth })
+    t.is('a path stands', path.laid, true)
+    t.within('its farthest radius, the turnaround radius, in the flow\'s radii', path.flow.track[0], Math.log(R / SHADOW_RADII), 1e-9)
+    t.within('its nearest, the photon sphere', path.flow.track[1], Math.log(PHOTON_SPHERE / SHADOW_RADII), 1e-9)
+    for (const r of [4, 8]) {
+      const { r: at, fall, turn } = between(path, texelAt(path, r))
+      t.within(`its speed in at ${at.toFixed(2)} r_s by the camera's clock`, fall, Math.sqrt(f(R) - f(at)) * f(at) / f(R), 0.01)
+      t.within('its turn', turn, 0, 1e-12)
+    }
+    t.within('the well its clock reads at the grown horizon, where its pace is 0', holeWell(grownHorizon(growth), turnaroundLift(growth)), 0, 1e-9)
+    const ring = lay({ relativity: 1, farClock: 1, from: 4, to: 4, growth })
+    const i = PATH_TEXELS >> 1
+    const r = ring.radius(i)
+    t.within(`a ring's turn at ${r.toFixed(2)} r_s, radians in r_s / c`, ring.flow.path[i * 4 + 2], Math.sqrt(GM / r ** 3 - growth * growth) / Math.sqrt(f(R)), 0.01)
   })
 
   law('A life under Gravity Pace is the path\'s seconds from the flow\'s first radius to its last at the band\'s middle, in for a fall and out for a rise; a ring keeps its own', t => {

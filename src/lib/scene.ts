@@ -2609,12 +2609,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // them follows Frame Size, so a Kepler pace would change with the zoom
       if (pace > 0 && state[keys.brightness] > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || around > 0)) {
         // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
-        // mass its size
-        const paceMass = around > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(around, 1) : massShare
+        // mass its size. Round a lone hole in a growing space it is the comoving camera's lighter hole the step pulls
+        // with (F41), whose growth, H r_s / c, is the path's (E38: layPath takes its grown well)
+        const paceMass = around > 0 ? massShare + (companionRadius / horizon - massShare) * Math.min(around, 1) : massShare * lighter
         const schwarzschild = horizon / SHADOW_RADII
         const laid = layPath(
           flow, state[keys.from], state[keys.to], state[keys.spread], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
-          orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare], orbit[0]
+          orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare], orbit[0],
+          around <= -1 ? aloneGrowth : 0
         )
         flow.pace[0] = laid ? pace : 0
         // A ring turns its own life on its circles; a fall's life is the path's at Gravity Pace's share

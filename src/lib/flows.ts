@@ -29,7 +29,7 @@ import { circularSpeed } from './orbit_age'
 import { STRETCH_FLOATS, TRACE_CAPACITY, bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
 import { createSceneColor, type SceneColor } from './scene_color'
-import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII, grownCapture, holeWell, spunGrowth, turnaroundLift } from './units'
 
 export const FLOW_SLOTS = ['A', 'B', 'C'] as const
 export type FlowSlot = typeof FLOW_SLOTS[number]
@@ -114,7 +114,7 @@ export const PATH_FLOATS = 2 * PATH_TEXELS * 4
 export const PATHS_FROM = FLOW_LOOKUP_HEIGHT
 export const RECORDS_FROM = PATHS_FROM + 2 * FLOW_SLOTS.length
 // The numbers a flow's path is laid from (layPath)
-const PATH_KEY = 15
+const PATH_KEY = 16
 export const STRETCH_TEXELS = STRETCH_FLOATS / 4
 export const RECORDS_ACROSS = FLOW_LOOKUP_WIDTH / STRETCH_TEXELS
 // The nearest the hole's centre a flow is followed to, in black hole radii: an orbit's rate has no end there
@@ -355,6 +355,13 @@ const pathAsked = new Float64Array(PATH_KEY)
 // the farthest and of a fine step, the flow's radius and the seconds of r_s / c, and the body and knobs a ring's
 // circles are worked from
 const pathLaid = { far: 1, near: 1, logFar: 0, logStep: 0, unit: 1, second: 1, mass: 1, farClock: 0, tuning: null as OrbitTuning | null }
+// The growing space the path last laid stands in (layPath's `growth`, E38 of docs/physics_plan.md): the growth's push
+// (H r_s / c)^2 in the main hole's Schwarzschild radius, 0 with none; round a body that does not spin how far its
+// turnaround radius stands past the photon sphere in its own Schwarzschild radii (turnaroundLift, holeWell's), 0 with
+// none; round a spin Kerr and de Sitter's well as kerrClock takes it ((H r_s / c)^2 in the body's own radius, the
+// turnaround radius on the axis and the top: spunGrowth of units.ts), its [0] 0 with none
+const pathGrowth = { push: 0, lift: 0 }
+const pathGrown = new Float64Array(3)
 
 // The field's pull at `r` from a body of `mass` that does not spin, on what stands still there (bodyPull, the
 // stars' law and the step's: Gravity and Pull Falloff; Relativity's term asks a speed across the radius)
@@ -365,9 +372,22 @@ function pathNewton (r: number, mass: number, tuning: OrbitTuning) {
   return -pathPull[0]
 }
 
+// The square of the rate a clock at rest `r` from a body of `mass` that does not spin keeps against the camera's:
+// 1 - r_s / r, and in a growing space Kottler's well over its value at the turnaround radius (holeWell), 0 at the
+// grown horizon, where a far camera sees the path's pace end
+const pathWell = (r: number, mass: number) => pathGrowth.lift > 0 ? holeWell(r / mass, pathGrowth.lift) : 1 - mass / r
+
+// In a growing space, how much longer Kottler's static space is along the radius within the turnaround radius: 1 /
+// f_0, f_0 = lift / R the top of g_tt, by which a speed along the radius counts more in a body's clock (the stars'
+// paceAt, wellTop of step_laws.ts); 1 with no growth
+const pathStretch = () => pathGrowth.lift > 0 ? (PHOTON_SPHERE + pathGrowth.lift) / pathGrowth.lift : 1
+
 // The turn, radians in r_s / c of the far camera's time, of the field's matter on its circle at `r`: its own
 // speed there (circularSpeed, with Relativity's term), at Far Clock's share of the pace of its own clock. Round a
-// spin (spunBody) Kerr's circle in the spin's equator by the same knobs (spunCircle)
+// spin (spunBody) Kerr's circle in the spin's equator by the same knobs (spunCircle). In a growing space the growth
+// pushes it out by H^2 r: in Kottler's metric a circle's r dphi / dtau squared is (G M / r - (H r)^2) / (1 - 3 G M /
+// (c^2 r)) exactly, Relativity's term the mass's alone, so Newton's term is taken less the push and the share is
+// Newton's own; and its clock is the grown well's
 function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
   if (spunBody[2] > 0) {
     // Where the field holds no circle (a ring inside light's), Kerr's speed of one a tenth of the way out from it
@@ -376,8 +396,18 @@ function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: num
     spunField(r, 0, across, tuning)
     return (across / r + spunOut[1]) * (1 + farClock * (spunOut[2] - 1))
   }
-  const speed = circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.relativity)
-  return speed / r * (1 + farClock * (ownPace(1 - mass / r, 0, speed * speed) - 1))
+  const speed = circleAcross(r, mass, tuning)
+  return speed / r * (1 + farClock * (ownPace(pathWell(r, mass), 0, speed * speed) - 1))
+}
+
+// The speed round (r dphi / dtau, c) of the field's circle `r` out from a body of `mass` that does not spin
+// (circularSpeed); in a growing space Newton's term less the push, H^2 r times r, over 1 less Relativity's share of
+// Newton's own, Kottler's (circleTurn says why), 0 at the turnaround radius
+function circleAcross (r: number, mass: number, tuning: OrbitTuning) {
+  const push = pathGrowth.push
+  if (!(push > 0)) return circularSpeed(r, pathNewton(r, mass, tuning), 1, tuning.relativity)
+  const newton = r * pathNewton(r, mass, tuning)
+  return Math.sqrt(Math.max(newton - push * r * r, 0) / Math.max(1 - 3 * tuning.relativity * newton, 0.1))
 }
 
 // Round a spin the field's matter in the spin's equator, as the step and the stars move it round one spinning body
@@ -394,18 +424,20 @@ const spunClocks = new Float64Array(2)
 const spunOut = new Float64Array(3)
 
 // The pull on matter `r` out in the spin's equator (r_s) moving in at `along` and round the way the flow turns at
-// `across` (Kerr's w, c), with the constants that speed holds there, into spunOut[0]
+// `across` (Kerr's w, c), with the constants that speed holds there, into spunOut[0]; in a growing space less the
+// growth's push, H^2 r (pathGrowth)
 function spunPull (r: number, along: number, across: number, tuning: OrbitTuning) {
   const inSize = 1 / spunBody[1]
   // The place (r, 0, 0) in the flow's own frame, where the way round is its y
   kerrHeld(r * inSize, 0, 0, -along, across, 0, 0, 0, spunBody[5], spunBody[2], spunHeld)
   bodyPull(r, 0, 0, -along, across, 0, spunBody, spunHeld, tuning, pathPull)
-  spunOut[0] = -pathPull[0]
+  spunOut[0] = -pathPull[0] - pathGrowth.push * r
 }
 
 // The turn and the clock at that place with the constants spunHeld holds (spunPull's, or a fall's from rest), into
 // spunOut[1] and spunOut[2]: Frame Drag's share of space's own turn, falling by Drag Falloff's powers more, and
-// Relativity's of the rest (turnRate of orbiters.ts), signed by the way the flow turns; Kerr's dtau / dt
+// Relativity's of the rest (turnRate of orbiters.ts), signed by the way the flow turns; Kerr's dtau / dt, in a
+// growing space with Kerr and de Sitter's alpha (kerrClock's grown, the step's simplification it dates)
 function spunClock (r: number, tuning: OrbitTuning) {
   const size = spunBody[1]
   const inSize = 1 / size
@@ -413,7 +445,7 @@ function spunClock (r: number, tuning: OrbitTuning) {
   const dragFalloff = tuning.dragFalloff
   const drag = dragFalloff === 0 ? tuning.drag : tuning.drag * Math.pow(SHADOW_RADII * size / Math.max(r, size), dragFalloff)
   spunOut[1] = spunBody[5] * (drag * spunTurned[0] + tuning.relativity * spunTurned[1]) * inSize
-  kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks)
+  kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks, pathGrown[0] > 0 ? pathGrown : undefined)
   spunOut[2] = Math.max(spunClocks[0], 0)
 }
 
@@ -507,6 +539,24 @@ function fineAt (values: Float64Array, r: number, logFar: number, logStep: numbe
  * the step takes them, and turns at L / r^2 and the hole's turn; a flow with Swirl 0 falls from rest at infinity
  * with no L, at 2 G M / r (1 + a^2 / r^2) squared at nature's knobs, and is turned by the hole alone; the table ends
  * at light's circle there (photonCircle). The lay is the main thread's when the spin changes, nothing a frame.
+ * In a growing space (`growth`, the body's H r_s / c, growthOf of units.ts: E38 of docs/physics_plan.md) the body's
+ * well is the grown one, as the step's and the stars' are: round a body that does not spin Kottler's, the growth
+ * pushing the matter out by H^2 r in the body's static frame (its circles, its plunge, and a fall with Swirl 0 from rest
+ * at the turnaround radius), its clock the grown well's (holeWell), with the static space's stretch along the radius;
+ * round a spin Kerr's pull less the same push, and Kerr and de Sitter's clock (kerrClock's grown, whose simplification
+ * the step's kerrClock dates); so the pace of the path's matter by a far camera's clock is 0 at the grown horizon,
+ * not at r_s. The table reaches no farther out than the turnaround radius, past which space carries all away, nor
+ * nearer than the sphere the grown horizon takes at (noReturn); the inner edge is the first least L from the photon
+ * sphere out, past which the circles' L rises and falls to 0 at the turnaround radius.
+ * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+ * taken as recommended), 13.12.2026, E38 of docs/physics_plan.md, so the path moves as the step round a spinning hole
+ * does until it takes Kerr and de Sitter's geodesic: round a spin in a growing space the path's pull is Kerr's less
+ * the push H^2 r, and its clock kerrClock's grown one. What it leaves out: Kerr and de Sitter's terms of (a H / c)^2 in
+ * the equator's geodesic (Delta_r's a^2 (H r / c)^2, Xi), and the gamma of the clock's Kerr and de Sitter's. Where it
+ * stops holding: exact at Expansion 0 and, Kottler's, at Spin 0; it parts as (a H / c)^2 grows, 0.013 at Spin 0.9 and
+ * Expansion 10 round the default hole. What nature's law would cost: the circles and the plunge laid from Carter's R
+ * with Delta_r and Xi, a lay on the main thread when a knob of the path changes, nothing a frame; it waits for the
+ * step's own (E38), which the path moves as.
  * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
  * taken as recommended), 13.12.2026, E10 of docs/physics_plan.md, as the traced disc and the flow's light take it
  * (the yes of 11.12.2026 over disc_heat.ts): a flow tilted out of the spin's equator runs on the circles of the
@@ -521,7 +571,7 @@ function fineAt (values: Float64Array, r: number, logFar: number, logStep: numbe
  */
 export function layPath (
   flow: FlowSettings, from: number, to: number, spread: number, unit: number, mass: number, second: number, tuning: OrbitTuning,
-  farClock: number, swirl: number, viscosity: number, thick: number, flare: number, spin = 0
+  farClock: number, swirl: number, viscosity: number, thick: number, flare: number, spin = 0, growth = 0
 ): boolean {
   // The spin held to a millionth, which precision holds: the flow's tilt round the spin comes through the camera's
   // turn (discAxisOfSpin in scene.ts), whose last digits move with the camera, and would lay the path anew each frame
@@ -542,6 +592,7 @@ export function layPath (
   asked[12] = thick
   asked[13] = flare
   asked[14] = spun
+  asked[15] = growth
   const key = flow.pathKey
   let same = true
   for (let i = 0; i < PATH_KEY; i++) {
@@ -560,7 +611,26 @@ export function layPath (
   spunBody[2] = mass > 0 ? Math.min(Math.abs(spun), 1) : 0
   spunBody[5] = spun < 0 ? -1 : 1
   const spinning = spunBody[2] > 0
-  const least = photonCircle(spinning ? spun : 0) * mass
+  // In a growing space (`growth`, H r_s / c in the body's own Schwarzschild radius) the growth's push and the body's
+  // grown well, Kottler's or Kerr and de Sitter's, and the sphere its grown horizon takes at, in its own radii
+  const own = mass > 0 && growth > 0 ? growth : 0
+  pathGrowth.push = own > 0 ? (own / mass) * (own / mass) : 0
+  pathGrowth.lift = own > 0 && !spinning ? turnaroundLift(own) : 0
+  pathGrown[0] = 0
+  let taken = 0
+  if (own > 0 && spinning) {
+    const grownWell = spunGrowth(spunBody[2], own)
+    if (grownWell[2] > 0) {
+      pathGrown[0] = own * own
+      pathGrown[1] = grownWell[2]
+      pathGrown[2] = grownWell[3]
+    }
+    taken = grownWell[5]
+  } else if (own > 0) {
+    taken = grownCapture(own)
+  }
+  const push = pathGrowth.push
+  const least = Math.max(photonCircle(spinning ? spun : 0), taken) * mass
   const firstRadius = Math.max(from, FLOW_NEAREST)
   const first = firstRadius * unit
   const last = Math.max(to, FLOW_NEAREST) * unit
@@ -569,9 +639,16 @@ export function layPath (
   const still = swirl === 0
   const ring = Math.abs(Math.log(last / first)) <= 1e-6 || (!still && !(viscosity > 0 && thick > 0))
   if (still && (ring || !(tuning.falloff > 1))) return false
+  // In a growing space the turnaround radius, where the field's pull on what stands still (Newton's by the knobs,
+  // pathNewton, k / r^n past the body's radius) is the push, H^2 r: past it space carries all away and no circle or
+  // fall stands, so the table reaches no farther out
+  const pullAt = Math.max(first, last, mass)
+  const turnaround = push > 0 && tuning.falloff > -1 ?
+    Math.pow(pathNewton(pullAt, mass, tuning) * Math.pow(pullAt, tuning.falloff) / push, 1 / (tuning.falloff + 1)) : Infinity
   // The table's reach: a ring's band, or from past the farthest a particle of the band is born at, a tenth more, to
-  // the photon sphere
-  const far = ring ? first * (1 + reach) : Math.max(first, last) * (1 + reach) * 1.1
+  // the photon sphere; in a growing space no farther out than the turnaround radius, nor nearer than where the grown
+  // horizon takes
+  const far = Math.min(ring ? first * (1 + reach) : Math.max(first, last) * (1 + reach) * 1.1, turnaround)
   const near = ring ? Math.max(first * Math.max(1 - reach, 0.05), least) : least
   if (!(far > near * 1.000001) || !(second > 0)) return false
   const logFar = Math.log(far)
@@ -607,12 +684,28 @@ export function layPath (
   let sound = 0
   if (!still) {
     let leastMomentum = Infinity
-    for (let k = 0; k <= PATH_FINE; k++) {
-      const r = Math.exp(logFar + k * logStep)
-      const momentum = r * (spinning ? spunCircle(r, tuning) : circularSpeed(r, pathNewton(r, mass, tuning), 1, relativity))
-      if (momentum < leastMomentum) {
-        leastMomentum = momentum
-        inner = r
+    if (push > 0) {
+      // In a growing space the circles' L rises past the inner edge, is greatest at the outer edge of the stable
+      // circles and falls to 0 at the turnaround radius, where the push holds what the pull does (Stuchlik and Hledik
+      // 1999): the inner edge is the first least L from the photon sphere out
+      for (let k = PATH_FINE; k >= 0; k--) {
+        const r = Math.exp(logFar + k * logStep)
+        const momentum = r * (spinning ? spunCircle(r, tuning) : circleAcross(r, mass, tuning))
+        if (momentum < leastMomentum) {
+          leastMomentum = momentum
+          inner = r
+        } else if (momentum > leastMomentum) {
+          break
+        }
+      }
+    } else {
+      for (let k = 0; k <= PATH_FINE; k++) {
+        const r = Math.exp(logFar + k * logStep)
+        const momentum = r * (spinning ? spunCircle(r, tuning) : circularSpeed(r, pathNewton(r, mass, tuning), 1, relativity))
+        if (momentum < leastMomentum) {
+          leastMomentum = momentum
+          inner = r
+        }
       }
     }
     // Round a spin under knobs whose field holds no circle in the table's reach, no path stands
@@ -625,6 +718,16 @@ export function layPath (
   const spinOwn = 0.5 * spunBody[2]
   // The speed along the radius squared at the last fine step's start, which a plunge's constants are taken from
   let alongBefore = sound * sound
+  // A fall with no L, its speed along the radius by its own clock squared: from rest at infinity the work of Newton's
+  // pull, with Relativity's share of Kerr's 3 a^2 E^2 / r^2 more round a spin; in a growing space from rest at the
+  // turnaround radius R, less that work there and the push's, H^2 (R^2 - r^2), so Kottler's (dr / dtau)^2 = f(R) -
+  // f(r) at nature's knobs, which a body's clock reads in the static space's stretch (pathStretch)
+  const fallFrom = (r: number) => {
+    const pull = pathNewton(r, mass, tuning)
+    return spinning ? 2 * pull * r / (falloff - 1) + 6 * relativity * spinLength * spinLength * pull / (r * (falloff + 1)) : 2 * pull * r / (falloff - 1)
+  }
+  const fallTop = still && push > 0 ? fallFrom(turnaround) + push * turnaround * turnaround : 0
+  const stretch = pathStretch()
   // The path summed inward, a fine step at a time at its middle radius
   fineTime[0] = 0
   fineTurn[0] = 0
@@ -638,20 +741,25 @@ export function layPath (
     let turn = 0
     if (still && spinning) {
       // From rest at infinity with no L round a spin: E 1, and the work of Newton's pull with Relativity's share of
-      // Kerr's 3 a^2 E^2 / r^2 more, so 2 G M / r (1 + a^2 / r^2) at nature's knobs; the hole turns it as it falls
-      const pull = pathNewton(r, mass, tuning)
-      const speedSq = 2 * pull * r / (falloff - 1) + 6 * relativity * spinLength * spinLength * pull / (r * (falloff + 1))
-      spunHeld[0] = 1
-      spunHeld[1] = 0
-      spunHeld[2] = spinOwn * spinOwn
-      spunHeld[3] = 0
+      // Kerr's 3 a^2 E^2 / r^2 more, so 2 G M / r (1 + a^2 / r^2) at nature's knobs; the hole turns it as it falls.
+      // In a growing space from rest at the turnaround radius, Kerr's constants taken from that speed, as the step
+      // takes them (kerrHeld)
+      const speedSq = push > 0 ? Math.max(fallFrom(r) - fallTop + push * r * r, 0) : fallFrom(r)
+      if (push > 0) {
+        kerrHeld(r / mass, 0, 0, -Math.sqrt(speedSq), 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld)
+      } else {
+        spunHeld[0] = 1
+        spunHeld[1] = 0
+        spunHeld[2] = spinOwn * spinOwn
+        spunHeld[3] = 0
+      }
       spunClock(r, tuning)
       const clock = 1 + farClock * (spunOut[2] - 1)
       speed = Math.sqrt(speedSq) * clock
       turn = spunOut[1] * clock
     } else if (still) {
-      const speedSq = 2 * pathNewton(r, mass, tuning) * r / (falloff - 1)
-      speed = Math.sqrt(speedSq) * (1 + farClock * (ownPace(1 - mass / r, speedSq, 0) - 1))
+      const speedSq = push > 0 ? Math.max(fallFrom(r) - fallTop + push * r * r, 0) : fallFrom(r)
+      speed = Math.sqrt(speedSq) * (1 + farClock * (ownPace(pathWell(r, mass), speedSq * stretch, 0) - 1))
     } else if (r > inner) {
       turn = circleTurn(r, mass, tuning, farClock)
       const height = heightAt(r, first, thick, flare)
@@ -671,14 +779,16 @@ export function layPath (
       speed = Math.sqrt(alongSq) * clock
       turn = (across / r + spunOut[1]) * clock
     } else {
-      // Inside the edge: E - V(r), the work of the pull and the turn from the edge in, with the edge's L
+      // Inside the edge: E - V(r), the work of the pull and the turn from the edge in, with the edge's L; in a growing
+      // space less the push, H^2 r, Kottler's radial law exactly (its terms of H^2 L^2 fall out), and the clock the
+      // grown well's
       const momentumSq = held * held
-      const pull = pathNewton(r, mass, tuning) * (1 + 3 * relativity * momentumSq / (r * r)) - momentumSq / (r * r * r)
+      const pull = pathNewton(r, mass, tuning) * (1 + 3 * relativity * momentumSq / (r * r)) - momentumSq / (r * r * r) - push * r
       const middle = work + pull * (outer - r)
       work += pull * step
       const alongSq = sound * sound + 2 * Math.max(middle, 0)
       const across = held / r
-      const clock = 1 + farClock * (ownPace(1 - mass / r, alongSq, across * across) - 1)
+      const clock = 1 + farClock * (ownPace(pathWell(r, mass), alongSq * stretch, across * across) - 1)
       speed = Math.sqrt(alongSq) * clock
       turn = across / r * clock
     }
