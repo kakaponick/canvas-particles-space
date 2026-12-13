@@ -74,7 +74,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
-| E39 | A far camera sees a hole's shadow in a growing space as Kottler's metric draws it | | `units.ts`, `scene.ts`, `composite_shader.ts`, `kerr_trace.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E62 | A field law of six seeds reads its bar at a chance it names | | `scripts/laws/birth.mjs` |
 | **`f_light.md`** | | | |
@@ -86,6 +85,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F40 | Round a spinning hole the orbiting stars and the flows drawn as strokes take the observer who turns with space, and each image's light leaves along Kerr's ray | | `orbiters.ts`, `shift_light.ts`, `line_shaders.ts`, `behind_glsl.ts`, `step_stroke.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F38 | A texel of the sheet table that no light reaches stops, and one the search misses is lit | | `blast_echo_moving.ts` |
+| F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `composite_bodies.ts`, `composite_lens.ts` |
 | G3 | A particle's kind has a name | | `step_record.ts`, the step's parts |

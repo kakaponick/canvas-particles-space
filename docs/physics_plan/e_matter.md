@@ -197,28 +197,6 @@ that grows is Kottler's".
   by the step's own text; round a still pair at Expansion 3 a fall into either hole ends at its grown sphere with
   its light under half a level; a flow's pace is 0 at the grown horizon.
 
-### E39. A far camera sees a hole's shadow in a growing space as Kottler's metric draws it
-
-Sources: E32 (11.12.2026): `SHADOW_RADII` and `layHole` in `units.ts`; the composite's shadow and lens
-(`composite_shader.ts`, `kerr_trace.ts`); F4 of this plan.
-
-- **Now.** Black Hole Size is the shadow's radius and r_s that over `SHADOW_RADII`, light's critical impact
-  parameter round Schwarzschild's hole, whatever Expansion; so the growth H r_s / c grows without end with
-  Expansion times Size and is held at `GROWN_MOST` (0.3843, Expansion times Size 119.8), short of Nariai's 0.3849.
-- **Law.** In Kottler's metric light keeps Schwarzschild's orbit equation with 1 / b^2 + (H / c)^2 for 1 / b^2
-  (Islam 1983): the photon sphere stays at 1.5 r_s and the critical impact parameter is (3 sqrt(3) / 2) r_s /
-  sqrt(1 - 27 (H r_s / c)^2 / 4), endless at Nariai's growth. A camera at rest D from the hole sees the shadow's
-  angular radius b_c sqrt(g_tt(D)) / D; one moving with the growth b_c (1 / D + H / c) where D is many r_s
-  (Perlick, Tsupko and Bisnovatyi-Kogan 2018), which tends to (3 sqrt(3) / 2) r_s H / c far away.
-- **Target.** Black Hole Size stays the shadow a far camera at rest sees; r_s is worked out from it with the
-  growth, a closed form, (H r_s / c)^2 = k^2 / (1 + 27 k^2 / 4) with k = H R / (SHADOW_RADII c), R the shadow's
-  radius, which keeps every growth under Nariai's however large Expansion is; the lens bends a ray by the
-  impact parameter b / sqrt(1 + (H b / c)^2). The camera's own motion through the growth waits for F4.
-- **Done when.** A law: at Expansion 10 round the default hole the world's r_s against the closed form, and the
-  lens's bend at 3, 6 and 20 r_s against Kottler's null geodesic followed directly within 1%; at Expansion 128
-  the growth under Nariai's; `GROWN_MOST` holds only the step's precision, written so over it.
-
-
 ### E49. Near a moving hole a body keeps its clock's root from one frame to the next
 
 Sources: E43 (12.12.2026): the frame's end in `stepSpace` (`step_space.ts`, "What it kept beside space's own is its

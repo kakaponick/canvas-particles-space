@@ -1699,10 +1699,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // the held H, Expansion 15 at the default Size whatever Expansion asks up to its ends (128, 8.55 times as fast,
     // and -215, 14.4), from 1.17 at Size 102; with no hole, a spinning one or a pair space grows at Expansion. Where
     // it stops holding: Expansion times Size past 119.8. Nature's law: past Nariai's no hole stands still in the
-    // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so); E39, Black
-    // Hole Size the shadow a far camera sees in Kottler's metric, keeps the growth under Nariai's at any Expansion and
-    // lifts this hold round all but the largest holes. Taken by E59 on the operator's standing word (CLAUDE.md,
-    // "Working here": a decision is taken as recommended), 13.12.2026
+    // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). The scene's
+    // camera sees the hole with no growth between them, so Black Hole Size is the shadow's own radius, SHADOW_RADII
+    // r_s at any growth (Kottler's rays keep Schwarzschild's paths in the hole's measure, laws/rays.mjs); F41 of
+    // docs/physics_plan.md, a camera moving with the growth, whose shadow is under the frame only below Nariai's, lifts
+    // this hold. Taken by E59 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as
+    // recommended), 13.12.2026
     const spaceRate = mainGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
       Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
     const mainTaken = noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainGrowth)

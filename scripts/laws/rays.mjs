@@ -736,6 +736,70 @@ export default function rays ({ law }, m) {
     }
   })
 
+  law('In a growing space a ray round a still hole keeps the path the Ray Traced lens sweeps: Kottler\'s null geodesic, followed directly in the hole\'s own measure with every term of the growth, goes as far round from its nearest point as traceSweep of the same nearest point does, to 1e-6 of it, at the growth Expansion 1.2 and 10 give the default hole and at the most (GROWN_MOST)', t => {
+    // Kottler's metric, f = 1 - r_s / r - (H r / c)^2, in r_s and c: a ray's energy E and angular momentum L are
+    // held, and its radius moves by the geodesic's own Christoffel symbols, each with the growth g = H r_s / c in
+    // it. The growth leaves the path's shape in r and phi (Islam 1983): the scene draws its places in that
+    // measure, so the lens's sweep of the ray's nearest point stands for every growth. Followed in RK4 from the
+    // nearest point out to where f falls to a twentieth of its top, inside the growth's own horizon
+    const followed = (g, near) => {
+      const f = r => 1 - 1 / r - g * g * r * r
+      const slope = r => 1 / (r * r) - 2 * g * g * r
+      const energy = Math.sqrt(f(near)) / near
+      const pull = (r, dr) => {
+        const dt = energy / f(r)
+        const dphi = 1 / (r * r)
+        return -0.5 * f(r) * slope(r) * dt * dt + 0.5 * slope(r) / f(r) * dr * dr + r * f(r) * dphi * dphi
+      }
+      let top = 0
+      let edge = near
+      for (; f(edge) > 0 && edge < 100 * near; edge *= 1.0001) top = Math.max(top, f(edge))
+      // Some twenty points along the way, however narrow the space a ray may stand still in
+      const stride = (edge / near) ** 0.05
+      const points = []
+      const h = 2e-4 * near * near
+      let r = near * (1 + 1e-10)
+      let dr = 0
+      let phi = 0
+      let mark = near * stride
+      while (f(r) > 0.05 * top || r < near * 1.001) {
+        const a1 = pull(r, dr)
+        const a2 = pull(r + 0.5 * h * dr, dr + 0.5 * h * a1)
+        const a3 = pull(r + 0.5 * h * (dr + 0.5 * h * a1), dr + 0.5 * h * a2)
+        const a4 = pull(r + h * (dr + 0.5 * h * a2), dr + h * a3)
+        const r2 = r + 0.5 * h * dr
+        const r3 = r + 0.5 * h * (dr + 0.5 * h * a1)
+        const r4 = r + h * (dr + 0.5 * h * a2)
+        phi += h / 6 * (1 / (r * r) + 2 / (r2 * r2) + 2 / (r3 * r3) + 1 / (r4 * r4))
+        r += h / 6 * (dr + 2 * (dr + 0.5 * h * a1) + 2 * (dr + 0.5 * h * a2) + dr + h * a3)
+        dr += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4)
+        if (r >= mark) {
+          points.push([r, phi])
+          mark *= stride
+        }
+      }
+      return points
+    }
+    // The lens's sweep from the nearest point out to r: what it sweeps from the nearest point less what it sweeps
+    // from r facing away, the ray's impact parameter in Schwarzschild's form, b^-2 = u0^2 (1 - u0)
+    const swept = (near, r) => {
+      const b = near / Math.sqrt(1 - 1 / near)
+      const u = 1 / r
+      return traceSweep(0.5 * Math.PI, 1 / near) - traceSweep(Math.PI - Math.asin(b * u * Math.sqrt(1 - u)), u)
+    }
+    // The default hole, Size 8% of a 1920 x 1080 frame: r_s / c is 0.08 / (CRITICAL_IMPACT 1.2) s
+    const crossing = 0.08 / (CRITICAL_IMPACT * 1.2)
+    for (const [name, g, nears] of [['Expansion 1.2', 1.2 * crossing, [3, 6, 20]], ['Expansion 10', 10 * crossing, [1.6, 2, 3]], ['the most', m.units.GROWN_MOST, [1.505, 1.52]]]) {
+      for (const near of nears) {
+        const points = followed(g, near)
+        t.above(`${name}, growth ${g.toFixed(4)}, nearest ${near} r_s: points followed`, points.length, 2)
+        let worst = 0
+        for (const [r, phi] of points) worst = Math.max(worst, Math.abs(swept(near, r) / phi - 1))
+        t.below(`${name}, growth ${g.toFixed(4)}, nearest ${near} r_s: the lens's sweep off the geodesic's, out to ${points[points.length - 1][0].toFixed(3)} r_s`, worst, 1e-6)
+      }
+    }
+  })
+
   law('The lens sees the hole from the scene\'s own camera, as far off as the frame draws it, and hands the shadow where the ray followed directly from there falls in, within a pixel: smaller than the projection of SHADOW_RADII r_s near the hole, and that projection far off', t => {
     // On a 1920 x 1080 frame, whose focal length is half its long side; the hole's direction off the camera's
     // axis makes it farther than its depth

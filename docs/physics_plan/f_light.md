@@ -190,3 +190,37 @@ stills in its commit).
   pass's own; the orbits' traces the same way by their rows.
 - **Done when.** The Traced Disc preset at Traced Disc 0: the flows' pass within master's scatter of 2 746 us or
   under, and F24's law holding with every slice within a twenty-fourth of a turn of the centre.
+
+### F41. In a growing space the camera sees the scene as one moving with the growth does
+
+Sources: E39 (11.12.2026; deleted 13.12.2026 as untrue, its commit); `cameraAt`, `shadowSeen` and `traceSweep`
+(`lens_trace.ts`), the composite's lens (`composite_lens.ts`), the projection of the field's strokes, the stars,
+the flows and the sheet; `spaceRate` and `GROWN_MOST` (E59); Perlick, Tsupko and Bisnovatyi-Kogan 2018.
+
+- **Size.** 0 at the defaults (Expansion 0). The default hole's shadow (Size 8%, 1920 x 1080, F 960 px, 28.9 r_s
+  off) is drawn 85.2 px in radius at any Expansion; a camera moving with the growth there sees it 163 px at
+  Expansion 1.2, 286 at 3, 1 025 at 10 and 29 355 at the held growth (from Expansion 15; -215 the same). Size
+  0.1%: 1.1 px against 104 at Expansion 128 and 176 at -215. Size 30%: 318 against 693 at 1.2. Everything near
+  the hole is seen larger with it, by some 1 + H D / c, 0.74 Expansion on that frame whatever Size. A camera at
+  rest stands only inside the growth's horizon (Expansion under 1.35 there), and sees the default shadow 36 px
+  at 1.2.
+- **Now.** The scene draws its places in the hole's own measure through a flat camera D = F / r_s off, and its
+  lens bends each pixel's ray along Kottler's path of its nearest straight line, which is Schwarzschild's (Islam
+  1983; `scripts/laws/rays.mjs`, "In a growing space a ray round a still hole keeps the path the Ray Traced lens
+  sweeps", 5.5e-8): the picture of a camera with no growth between it and the hole. Black Hole Size is the
+  shadow's own radius, SHADOW_RADII r_s, so Expansion times Size past 119.8 asks a still hole past Nariai's
+  growth, which `spaceRate` holds (E59).
+- **Law.** A camera moving with the growth D from the hole (McVittie's comoving observer, dR / dtau = H R) sees
+  the ray of b = L / E at sin(theta) = b f / (D (s - (H D / c) sqrt(1 - b^2 f / D^2))), f = 1 - r_s / D - (H D /
+  c)^2, s = sqrt(1 - r_s / D): b' (1 / D + H / c) where the ray is weak, b' = b / sqrt(1 + (H b / c)^2) its
+  nearest straight line; the shadow, b' = SHADOW_RADII r_s, tends to sin(theta) = SHADOW_RADII H r_s / c far
+  off, under 90 degrees while the growth is under Nariai's.
+- **Target.** The scene's camera moves with the growth: the lens takes each pixel's ray by that camera's sky,
+  and every image of a place is drawn where its ray reaches that camera. Black Hole Size stays the shadow it
+  sees, r_s worked out from it with the growth, which keeps the growth under Nariai's for any shadow under the
+  frame and lifts E59's hold. Expansion 0 costs nothing. The places as they stood when their light left wait
+  for F4.
+- **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
+  camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
+  camera's ray from it arrives, within half a pixel; at Expansion 128 and Size 102 the growth under Nariai's,
+  with `GROWN_MOST` holding only precision, written so over it.
