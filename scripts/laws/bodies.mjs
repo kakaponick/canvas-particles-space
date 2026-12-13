@@ -209,6 +209,35 @@ export default function bodies ({ law }, m) {
     t.is('the mass the step is handed under a star, the whole', space.step.holeMass, 1)
   })
 
+  law('In a growing space a neutron star in the hole\'s stead is seen from the camera that moves with the growth, as the hole is (F41): at Expansion 3 advance hands the step the lighter hole\'s mass, the lens its growth, the face the camera as many of that hole\'s r_s off, its rim where comovingSeen carries the static sine of Star Surface\'s path, the camera\'s g D / s and that sine, and the surface\'s climb by the far clock with its (H R / c)^2; with no growth none of it', t => {
+    const { holeWell } = m.units
+    const { comovingSeen } = m.lens_trace
+    const STAR = { ...STRAIGHT, neutronStar: 1, neutronSurface: 1.4, neutronHeat: 1e6 }
+    const grown = frameOf(m, { ...STAR, expansion: 3 })
+    const lighter = grown.step.holeMass
+    const g = grown.step.lensGrowth
+    t.above('the growth the lens is handed, H r_s / c', g, 0)
+    t.below('the mass the step is handed, a share of Size\'s', lighter, 1)
+    t.above('the mass the step is handed, above none', lighter, 0)
+    // The lens's camera, in the lighter hole's r_s, as the hole's is (seenU of advance)
+    const u = grown.composite.traceU
+    const s = Math.sqrt(1 - u)
+    const sine = 1.4 * SHADOW_RADII * u * s
+    t.within('the rim\'s impact parameter over the camera\'s distance, in that hole\'s r_s', grown.composite.neutronReach, 1.4 * SHADOW_RADII * u, 1e-12)
+    t.within('the static camera\'s sine of the rim\'s path (u_neutronCamera_sine)', grown.composite.neutronSine, sine, 1e-12)
+    const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
+    t.within('tan of the angle the comoving camera sees the rim at (u_neutronCamera_rim)', grown.composite.neutronRim, seen.sine / seen.cosine, 1e-12)
+    t.within('the camera\'s g D / s (u_neutronCamera_carry)', grown.composite.neutronCarry, g / (u * s), 1e-12)
+    const depth = surfaceDepth(1.4)
+    t.within('the surface\'s (H R / c)^2 (u_neutronBend_growth)', grown.composite.neutronGrowth, (g / depth) ** 2, 1e-12)
+    t.within('the pole\'s heat seen from the far clock, by the surface\'s well in the growth', grown.composite.neutronKelvin, 1e6 * Math.sqrt(holeWell(1 / depth, grown.step.holeLift)), 1e-6)
+    t.within('the sphere the step takes matter at, the surface Star Surface puts in that hole\'s r_s, in Size\'s shadow radii', grown.step.captureRadius / grown.step.holeRadius, lighter * starRadius(1.4), 1e-12)
+    const still = frameOf(m, STAR)
+    t.is('with no growth: the step\'s mass, the whole', still.step.holeMass, 1)
+    t.is('with no growth: the camera\'s g D / s', still.composite.neutronCarry, 0)
+    t.is('with no growth: the surface\'s (H R / c)^2', still.composite.neutronGrowth, 0)
+  })
+
   // A neutron star's surface (star_surface.ts): its heat under its dipole, its light's climb, its limb and its
   // turn, each against the law it stands for
   const { GREY_LIMB, LEAN_CELLS, dipoleLean, equatorSpeed, inertiaShare, limbLight, poleScale, starFrame, starRedshift, surfaceHeat, surfaceLight } = m.star_surface

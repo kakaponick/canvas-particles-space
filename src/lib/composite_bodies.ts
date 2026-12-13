@@ -98,11 +98,13 @@ export const NEUTRON_ROWS = {
   // nature's, how much its limb darkens
   neutronFace: ['speed', 'doppler', 'darkening'],
   // The neutron star's own gravity on the light of its face: Schwarzschild radii in its radius (0 = a flat
-  // ball), how far round it the rim's ray leaves its surface, in radians
-  neutronBend: ['depth', 'edge'],
-  // The camera the face is seen from: the rim's impact parameter over the camera's distance, and tan of the
-  // angle from the star's middle the camera sees the rim at
-  neutronCamera: ['reach', 'rim'],
+  // ball), how far round it the rim's ray leaves its surface, in radians, and while the camera moves with the growth
+  // (F41) (H R / c)^2 at the drawn surface, 0 else
+  neutronBend: ['depth', 'edge', 'growth'],
+  // The camera the face is seen from: the rim's impact parameter over the camera's distance, tan of the angle
+  // from the star's middle the camera sees the rim at, and while it moves with the growth (F41) its g D / s (0 for
+  // a static camera) and the sine a static camera there sees the rim's path at
+  neutronCamera: ['reach', 'rim', 'carry', 'sine'],
 } as const satisfies UniformRows
 
 // A neutron star in the hole's stead, in the programs built for it alone (NEUTRON_STAR): a scene with no star
@@ -149,10 +151,19 @@ ${CAMERA_LEG_GLSL}
   // u_neutronCamera_rim at the rim, so b over the rim's is the pixel's sine over the rim's. A far camera sees
   // the place neutronSeen finds, a flat ball's asin(b / b_rim) at Surface Bend 0; this camera sees the ray
   // before it has swept the last of that, what it sweeps from the camera out to where it leaves (cameraLeg,
-  // the flat ball's asin(b / D)), and so less of the star, a camera on the star's rim nothing past it
+  // the flat ball's asin(b / D)), and so less of the star, a camera on the star's rim nothing past it.
+  // A camera that moves with the growth (u_neutronCamera_carry, its g D / s, above 0; comovingRay of lens_trace.ts)
+  // sees at theta the path a static camera there sees at the sine t / sqrt(t^2 + (1 + carry sqrt(1 + t^2))^2), t =
+  // tan(theta): s sin(theta) over the length of (s sin(theta), g D + s cos(theta)). That path is Schwarzschild's of
+  // b', the static camera's sine of it b' s / D, so its b' over the rim's is that sine over the rim's (u_neutronCamera_sine)
   vec3 neutronPlace (float d) {
     float rim = u_neutronCamera_rim;
     float share = min(d * sqrt((1.0 + rim * rim) / (1.0 + d * d * rim * rim)), 1.0);
+    if (u_neutronCamera_carry > 0.0) {
+      float t = d * rim;
+      float along = 1.0 + u_neutronCamera_carry * sqrt(1.0 + t * t);
+      share = min(t * inversesqrt(t * t + along * along) / u_neutronCamera_sine, 1.0);
+    }
     vec2 far = vec2(share, sqrt(max(1.0 - share * share, 0.0)));
     float leg = asin(min(share * u_neutronCamera_reach, 1.0));
     if (u_neutronBend_depth > 0.0) {
@@ -164,7 +175,16 @@ ${CAMERA_LEG_GLSL}
     }
     float c = cos(leg);
     float s = sin(leg);
-    return vec3(far.x * c - far.y * s, far.y * c + far.x * s, share);
+    // In a growing space (u_neutronBend_growth, (H R / c)^2 at the surface, above 0) the observer at rest on the
+    // surface sees the path of b' leave at the sine of b' sqrt(f) / (R sqrt(1 - (H b' / c)^2)), f = 1 - r_s / R - (H R /
+    // c)^2 (Kottler's b = b' / sqrt(1 - (H b' / c)^2)): with w = 1 - r_s / R, x = b' over the rim's, x sqrt((w - (H R /
+    // c)^2) / (w - (H R / c)^2 x^2)), 1 at the rim, x at no growth
+    float leaves = share;
+    if (u_neutronBend_growth > 0.0) {
+      float w = 1.0 - u_neutronBend_depth - u_neutronBend_growth;
+      leaves = share * sqrt(max(w, 0.0) / max(w + u_neutronBend_growth * (1.0 - share * share), 0.000001));
+    }
+    return vec3(far.x * c - far.y * s, far.y * c + far.x * s, leaves);
   }
 
   // (T / T_pole)^4 at a place of a neutron star's surface whose cosine from the magnetic north pole is c

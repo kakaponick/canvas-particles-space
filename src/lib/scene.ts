@@ -49,8 +49,8 @@ import { clearOrbiters, createOrbitTuning, createOrbiters, createStarSecond, kic
 import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
-import { cameraAt, comovingCamera, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
+import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, holeWell, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -763,8 +763,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       neutron: 0,
       neutronDepth: 0,
       neutronEdge: 0,
+      neutronGrowth: 0,
       neutronReach: 0,
       neutronRim: 0,
+      neutronCarry: 0,
+      neutronSine: 0,
       neutronRadius: 0,
       neutronSpin: new Float64Array([0, 1, 0]),
       neutronMagnet: new Float64Array([0, 1, 0]),
@@ -1738,9 +1741,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
     // one a static camera there would see that shadow round, the camera as many metres off (H D / c stays). So the
     // step pulls with that mass and takes its growth, the lens sees from that camera, and a 3D camera that moves
-    // nearer the hole meets the same hole. A planet or a neutron star in the hole's stead, whose surface is what
-    // Size draws, keeps the static camera, as a shrinking space does (comovingCamera takes a growth above 0 alone)
-    const comovingAt = lone && state.expansion > 0 && horizon > 0 && planetAt <= 0 && starAt <= 0 && crossing > 0
+    // nearer the hole meets the same hole. A neutron star in the hole's stead takes the same camera: it has the
+    // hole's mass, Size the shadow a hole of it would cast, and Star Surface its rim in that hole's shadow radii, so
+    // it lies as deep in its well whatever the growth (F41's last part). A planet, whose own mass is Planet Mass of
+    // the hole's, keeps the static camera, as a shrinking space does (comovingCamera takes a growth above 0 alone)
+    const comovingAt = lone && state.expansion > 0 && horizon > 0 && planetAt <= 0 && crossing > 0
     const pivotU = comovingAt ? cameraAt(horizon / CRITICAL_IMPACT, settings.focal) : 0
     const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
     const lighter = comoving && comoving.g > 0 ? comoving.u / pivotU : 1
@@ -1771,8 +1776,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const lensHorizon = lensGrowth > 0 ? growthHorizon(lensGrowth) : 0
     settings.lensMass = lighter
     settings.lensGrowth = lensGrowth > 0 && lensHorizon > 0 ? lensGrowth : 0
-    // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface
-    const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII / lighter, aloneGrowth)
+    // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface, a neutron
+    // star's as many of that hole's r_s out as Star Surface puts it (a planet keeps lighter 1)
+    const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, aloneGrowth)
     const secondTaken = noReturn(state.horizonScale, companionSpin)
     settings.holeLift = turnaroundLift(mainGrowth)
     settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
@@ -2960,12 +2966,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // And the rings, the Horizon Grids, a white hole, a neutron star's surface and a planet, which the composite draws
     // at the holes: the straight line from each hole to the camera, the main one's as above and the second's on its
     // own slant, times grownPerPixel's doublings a CSS pixel; and for the face of a star or a planet in the main
-    // hole's stead its radius over that line, both in the hole's Schwarzschild radii (cameraU, the neutron star's
-    // camera), by which each place of its face stands nearer or farther than its middle
+    // hole's stead its radius over that line, both in the hole's Schwarzschild radii (seenU, the neutron star's
+    // camera, the comoving camera's lighter hole's while the camera moves with the growth; cameraU else, as a
+    // planet's always), by which each place of its face stands nearer or farther than its middle
     composite.stretchMain = grown !== 0 && holeSeen ? grown * holeLine : 0
     composite.stretchCompanion = grown !== 0 && companionHere ? grown * settings.focal * companionSlant / companionScale : 0
-    composite.stretchStar = composite.stretchMain !== 0 ? starAt * SHADOW_RADII * cameraU : 0
-    composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * cameraU : 0
+    composite.stretchStar = composite.stretchMain !== 0 ? starAt * SHADOW_RADII * seenU : 0
+    composite.stretchPlanet = composite.stretchMain !== 0 ? planetAt * SHADOW_RADII * seenU : 0
     // Spin bends the outline of the shadow and the photon ring, and the light itself round the hole
     composite.spin = spin
     composite.spinTilt = spinTilt
@@ -3104,13 +3111,26 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.neutronDepth = bend
         composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
       }
-      // and the camera it is seen from, where the lens's stands (cameraU): the rim's ray, its impact parameter
-      // starSeen shadows', reaches it at the sine b sqrt(1 - r_s / D) / D, so the rim is drawn at tan of that
-      // angle, as the shadow is (shadowSeen), and the face as that camera sees it, less of it the nearer it is
+      // and the camera it is seen from, where the lens's stands (seenU, the lens's camera in the star's own r_s):
+      // the rim's ray, its impact parameter starSeen shadows', reaches a static camera there at the sine b sqrt(1 -
+      // r_s / D) / D, so the rim is drawn at tan of that angle, as the shadow is (shadowSeen), and the face as that
+      // camera sees it, less of it the nearer it is.
+      // While the camera moves with the growth (F41) it sees the rim's path, Schwarzschild's of that b', where
+      // comovingSeen carries the static camera's sine (the shadow's own law, comovingShadow), Infinity's stand-in
+      // FAR_SHADOW where that is a hemisphere or more or past the camera's cone; the composite reads each pixel's
+      // path back by the camera's g D / s (neutronCarry) and over the static sine of the rim's (neutronSine)
       const rimImpact = starSeen * CRITICAL_IMPACT
-      const rimSine = Math.min(rimImpact * cameraU * Math.sqrt(1 - cameraU), 0.999)
-      composite.neutronReach = rimImpact * cameraU
-      composite.neutronRim = rimSine / Math.sqrt(1 - rimSine * rimSine)
+      const rimSine = Math.min(rimImpact * seenU * Math.sqrt(1 - seenU), 0.999)
+      composite.neutronReach = rimImpact * seenU
+      composite.neutronSine = rimSine
+      if (settings.lensGrowth > 0) {
+        const rimSeen = comovingSeen(rimSine, Math.sqrt(1 - rimSine * rimSine), seenU, settings.lensGrowth)
+        composite.neutronRim = rimSeen && rimSeen.cosine > 0 ? Math.min(rimSeen.sine / rimSeen.cosine, FAR_SHADOW) : FAR_SHADOW
+        composite.neutronCarry = settings.lensGrowth / (seenU * Math.sqrt(1 - seenU))
+      } else {
+        composite.neutronRim = rimSine / Math.sqrt(1 - rimSine * rimSine)
+        composite.neutronCarry = 0
+      }
       composite.neutronRadius = settings.focal * composite.neutronRim
       // Its own frame as the camera sees it (star_surface.ts): the spin's axis, the one the Horizon Grid and
       // Sheet Marks stand about, and the magnetic north pole Magnetic Tilt from the axis toward a meridian that
@@ -3127,8 +3147,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // contrast; how far the field leans from the normal, at the surface's true depth, the dipole's in the
       // star's gravity and, with Field Twist, its magnetosphere's twisted field's once its table is handed
       // over; the hot spot round the magnetic north pole, whole to half its size
+      // In a growing space, while the camera moves with the growth (F41), the surface stands at rest in Kottler's
+      // well, its clock sqrt(holeWell) of the step's far clock, which the camera's own climb is counted against
+      // (cameraClimb), and its light leaves at the angle the composite works out with (H R / c)^2 there
+      // (neutronGrowth); a surface past the growth's horizon, where nothing stands at rest, has no clock (holeWell 0)
       const poleKelvin = Math.max(state.neutronHeat, 0)
-      composite.neutronKelvin = poleKelvin * starClimb(bend)
+      const surfaceGrown = settings.lensGrowth > 0 && bend > 0
+      composite.neutronKelvin = poleKelvin * (surfaceGrown ? Math.sqrt(holeWell(1 / bend, settings.holeLift)) : starClimb(bend))
+      composite.neutronGrowth = surfaceGrown ? (settings.lensGrowth / bend) ** 2 : 0
       composite.neutronScale = poleScale(poleKelvin)
       composite.neutronChi = Math.max(state.neutronCaps, 1) ** -4
       updateStarLean(starLean, magnetosphere, depth, Math.max(state.neutronTwist, 0))

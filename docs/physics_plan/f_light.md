@@ -177,7 +177,7 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   frame at Expansion 3), and the light it is seen by left it 2.3 to 7.8 times nearer the hole; at 128, the camera
   2 815 r_s off, a place 26 r_s off or nearer sends it no light, one 35 r_s off is seen 17.0 px from the centre, its
   light 141.8 r_s / c on its way from 1.01 r_s, where at rest it stood 723.2 px off.
-- **Now** (F41's wiring and its remainder's first and second parts, 13.12.2026). Round a lone still hole in a growing
+- **Now** (F41's wiring and its remainder's parts, to 13.12.2026). Round a lone still hole in a growing
   space the frame takes the comoving camera: `advance` works r_s out from the shadow Size draws from the pivot's
   distance (`comovingCamera`, `lighter`), the step pulls with that mass and takes its growth (`holeMass`,
   `s_lensMass`), the orbiting stars circle the same hole (their mass, well, lift and push that hole's), the field
@@ -198,24 +198,48 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   clock, `shellPace` of its distance (`cameraClimb`), whichever way the light comes: the Doppler of its carry against
   the static frame is the light's stretch over its way (E9), so a term of the direction, s / E(theta), would count
   it twice; a body carried with the growth climbs by its comoving frame's pace as well (`step_space_light.ts`), so
-  one carried beside the camera is seen unshifted. The traced disc, the Horizon Grid and a ringing hole's bend follow
-  each pixel's path as the static camera's of the direction `comovingStill` gives, the grid seen from the comoving
-  camera (`u_horizonGrowth`). The laws "The light of an image takes by McVittie's clock ...", "The step draws a place
-  carried with the growth where comovingImage sees it" (now from the step's slice, at Expansion 3 and 10), "The camera
-  that moves with the growth climbs by its own clock against the far one" (`scripts/laws/light.mjs`) and "In a
-  growing space the orbiting stars circle the comoving camera's lighter hole" (`scripts/laws/stars.mjs`) and the
-  mirror rows `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` are written and not run,
-  nor any still (the operator's word of 13.12.2026, no tests). Expansion 0, a shrinking space, a spin, a pair, a
-  planet and a neutron star take the static camera, gated.
+  one carried beside the camera is seen unshifted. That is the coordinator's decision of 13.12.2026 on the operator's
+  standing word of 09.12.2026: `shellPace` stays and s / E(theta) is dropped, as e29d3cb2's finding argues. The
+  traced disc, the Horizon Grid and a ringing hole's bend follow each pixel's path as the static camera's of the
+  direction `comovingStill` gives, the grid seen from the comoving camera (`u_horizonGrowth`).
+  A neutron star in the hole's stead takes the same camera (13.12.2026): Size is the shadow its mass would cast and
+  Star Surface its rim in that lighter hole's shadow radii, so it lies as deep in its well whatever the growth; the
+  step takes matter at that surface, the lens is the comoving camera's, and the face (`neutronPlace`) reads each
+  pixel's path back by the camera's g D / s (`u_neutronCamera_carry`) over the static sine of the rim's path
+  (`u_neutronCamera_sine`), the rim where `comovingSeen` carries that sine. The surface stands at rest in Kottler's
+  well: its heat is seen from the far clock by sqrt(`holeWell`) of its depth, and its light leaves at the sine x
+  sqrt((w - (H R / c)^2) / (w - (H R / c)^2 x^2)), w = 1 - r_s / R, x the path's b' over the rim's
+  (`u_neutronBend_growth`). Written and not run (the operator's word of 13.12.2026, no tests): the laws "The light
+  of an image takes by McVittie's clock ...", "The step draws a place carried with the growth where comovingImage
+  sees it" (from the step's slice, at Expansion 3 and 10), "The camera that moves with the growth climbs by its own
+  clock against the far one" (`scripts/laws/light.mjs`), "In a growing space the orbiting stars circle the comoving
+  camera's lighter hole" (`scripts/laws/stars.mjs`), "A camera that moves with the growth sees a neutron star's face
+  where its rays followed directly meet the surface" (`scripts/laws/rays.mjs`) and "In a growing space a neutron star
+  in the hole's stead is seen from the camera that moves with the growth" (`scripts/laws/bodies.mjs`), and the mirror
+  rows `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead`; nor any still. Expansion 0, a
+  shrinking space, a spin, a pair and a planet take the static camera, gated.
+- **A shrinking space** (read 13.12.2026). McVittie's comoving observer stands there: McVittie's metric at a steady H
+  below 0 is Kottler's sliced the other way in time, its observer moving in at dR / dtau = H R. Turning time keeps a
+  ray's E, L and path, so within the growth's horizon (u^2 (1 - u) = g^2, as in a growing space) it sees the ray of b'
+  where `comovingRay` carries the static camera's direction with g below 0, a boost toward the hole that shows the
+  shadow smaller, and its sky lies again at the growth's horizon past the hole. Size's shadow then asks a heavier hole
+  (`comovingCamera`'s k above 1, which its halving in (0, 1] does not seek), whose own growth moves the camera nearer
+  the horizon. Past the growth's horizon a shrinking space is the past region: everything there, light too, moves in,
+  so no light that has passed the hole reaches the camera, which sees no shadow, only sky from the past's infinity.
+  The static camera stands only within the horizon (Expansion above -1.33 round the default hole): past it it is no
+  observer nature has. Not drawn yet (Remainder).
 - **Remainder** (13.12.2026):
   - The body's own move beside the carry is its line's third order carried back whole (the three facts over
     `pastPlace`); the camera's own clock, s of McVittie's, does not enter the stroke's span.
   - Each solve of a place past the cone starts from `MCVITTIE_LOST` and finds its place over the frames that follow,
     the secant held within the line's reach; not measured.
-  - The neutron star's face and the echo's rays read the lens's camera as a static one; a neutron star in the hole's
-    stead keeps the static camera (`comovingAt` takes none).
+  - The echo's rays read the lens's camera as a static one: they wait for F25, which rewrites `blast_echo_moving.ts`.
+  - A neutron star's surface past the growth's horizon, where nothing stands at rest, is drawn dark at a flat leaving
+    angle (`holeWell` 0); the comoving camera keeps g at 0.0337 or under, so its horizon stays past 29 r_s.
   - A shrinking space keeps the static camera and E59's hold (`comovingCamera` and `comovingImage` take a growth
-    above 0 alone).
+    above 0 alone): its comoving camera, read above, waits, with a heavier hole's halving, the sweep, shadow, ring
+    and images at g below 0 (the field's light time and slice with time turned), and a sky with no hole past the
+    horizon.
 - **Law.** A camera moving with the growth D from the hole (McVittie's comoving observer, dR / dtau = H R) sees
   the ray of b = L / E at sin(theta) = b f / (D (s - (H D / c) sqrt(1 - b^2 f / D^2))), f = 1 - r_s / D - (H D /
   c)^2, s = sqrt(1 - r_s / D); its path is Schwarzschild's of b' = b / sqrt(1 + (H b / c)^2); the shadow, b' =
@@ -223,8 +247,8 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   growth's horizon, past the hole for E above 0, from outside for E below: with no hole that is the camera's own
   direction (a comoving camera sees the growing space unbent).
 - **Target.** The body's own move beside the carry by its geodesic in McVittie's comoving frame (F43's Target); the
-  camera's own clock in the stroke's span; the neutron star's face and the echo's rays from the comoving camera; a
-  shrinking space's comoving camera. Expansion 0 costs nothing.
+  camera's own clock in the stroke's span; the echo's rays from the comoving camera; a shrinking space's comoving
+  camera, read above. Expansion 0 costs nothing.
 - **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
   camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
   camera's ray from it arrives, within half a pixel, and the card's image of a place carried with the growth past
@@ -233,7 +257,10 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   `comovingBack`'s), "The step draws a place carried with the growth where comovingImage sees it" (half a pixel, from
   the step's slice), "The camera that moves with the growth climbs by its own clock against the far one" (1e-5
   doublings) and "In a growing space the orbiting stars circle the comoving camera's lighter hole" (2^-10) holding;
-  the mirror rows `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` holding on the card.
+  "A camera that moves with the growth sees a neutron star's face where its rays followed directly meet the surface"
+  (0.004 radians, its light's leaving sine within 0.002, at Expansion 1.2, 10 and 128) and "In a growing space a
+  neutron star in the hole's stead is seen from the camera that moves with the growth" holding; the mirror rows
+  `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` holding on the card.
 
 ### F43. Every image of a field particle is drawn where the particle stood when its light left: a long past
 

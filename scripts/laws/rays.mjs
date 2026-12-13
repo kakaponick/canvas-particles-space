@@ -1685,7 +1685,7 @@ export default function rays ({ law, waiting }, m) {
       for (const seen of [1.1, 1.4, 2]) {
         const u = surfaceDepth(seen)
         const camera = starCamera(D, seen)
-        const uniforms = { u_neutronBend: [u, surfaceEdge(u)], u_neutronCamera: [camera.reach, camera.rim] }
+        const uniforms = { u_neutronBend: [u, surfaceEdge(u), 0], u_neutronCamera: [camera.reach, camera.rim, 0, 0] }
         for (const d of [0.1, 0.3, 0.5, 0.7, 0.9, 0.97]) {
           const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], uniforms)
           const direct = meetsSurface(camera.uCamera, Math.atan(d * camera.rim), u)
@@ -1706,7 +1706,7 @@ export default function rays ({ law, waiting }, m) {
       const R = 1.4 * CRITICAL_IMPACT
       const rimTan = Math.tan(Math.asin(R / D))
       for (const d of [0.2, 0.6, 0.9, 0.99]) {
-        const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], { u_neutronBend: [0, 0], u_neutronCamera: [R / D, rimTan] })
+        const [x, y] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y'], { u_neutronBend: [0, 0, 0], u_neutronCamera: [R / D, rimTan, 0, 0] })
         const theta = Math.atan(d * rimTan)
         const s = D * Math.cos(theta) - Math.sqrt(R * R - (D * Math.sin(theta)) ** 2)
         const place = Math.atan2(s * Math.sin(theta), D - s * Math.cos(theta))
@@ -1965,6 +1965,53 @@ export default function rays ({ law, waiting }, m) {
         worst = Math.max(worst, FRAME_FOCAL * Math.abs(seen.sine / seen.cosine - Math.tan(direct)))
       }
       t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, g D ${(g * D).toFixed(3)}: the image off the ray's arrival, px`, worst, 0.5)
+    }
+  })
+
+  // A neutron star in the hole's stead seen from the camera that moves with the growth (F41's last part): the face as
+  // the card draws it (neutronPlace, advance's numbers: the rim's static sine carried to that camera's sky by
+  // comovingSeen, its g D / s and the surface's (H R / c)^2) against Kottler's null geodesic followed directly from
+  // the comoving observer to where it meets the surface, and the angle its light leaves the surface at as the
+  // observer at rest there counts it, sqrt(f(R)) L / (R E), E and L the ray's own
+  law('A camera that moves with the growth sees a neutron star\'s face where its rays followed directly meet the surface: at Expansion 1.2, 10 and 128 round a star in the default hole\'s stead (Size 8%), r_s worked out from the shadow Size draws, Star Surface 1.1, 1.4 and 2, each pixel of the face shows the place the comoving observer\'s ray meets the surface at within 0.004 radians, its light leaving there at the sine the observer at rest on the surface counts within 0.002, and a ray a thousandth inside the rim\'s angle meets the surface while one a thousandth outside passes it, as a card rounds it', t => {
+    const u0 = cameraOf(8)
+    for (const expansion of [1.2, 10, 128]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const D = 1 / u
+      const s = Math.sqrt(1 - u)
+      for (const seen of [1.1, 1.4, 2]) {
+        const depth = surfaceDepth(seen)
+        const R = 1 / depth
+        const f = 1 - depth - g * g * R * R
+        t.above(`Expansion ${expansion}, Star Surface ${seen}: the surface inside the growth's horizon, f there`, f, 0)
+        const sine = Math.min(seen * CRITICAL_IMPACT * u * s, 0.999)
+        const rimSeen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
+        const rim = rimSeen.sine / rimSeen.cosine
+        const uniforms = { u_neutronBend: [depth, surfaceEdge(depth), (g * R) ** 2], u_neutronCamera: [seen * CRITICAL_IMPACT * u, rim, g / (u * s), sine] }
+        // The ray seen at theta followed back to where it first stands R from the star's middle; past it to 1e9 r_s
+        const meets = theta => comovingFollowed(theta, D, g, (next, before, measure) => measure ? { miss: next[0] - R, rate: next[1] } :
+          next[0] <= R ? { share: (before[0] - R) / (before[0] - next[0]) } : null)
+        let worstPlace = 0
+        let worstLeaving = 0
+        for (const d of [0.1, 0.3, 0.5, 0.7, 0.9, 0.97]) {
+          const theta = Math.atan(d * rim)
+          const [x, y, z] = placeRun({ d }, 'vec3 place = neutronPlace(d);', ['place.x', 'place.y', 'place.z'], uniforms)
+          const end = meets(theta)
+          if (!end || !(end[0] <= R * (1 + 1e-9))) {
+            t.is(`Expansion ${expansion}, Star Surface ${seen}: the ray ${d} of the way to the rim meets the surface`, false, true)
+            continue
+          }
+          worstPlace = Math.max(worstPlace, Math.abs(Math.atan2(x, y) - end[2]))
+          const leaving = Math.sqrt(f) * D * Math.sin(theta) / (R * (s + g * D * Math.cos(theta)))
+          worstLeaving = Math.max(worstLeaving, Math.abs(z - leaving))
+        }
+        t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off, Star Surface ${seen}: radians the face's places stand off the rays'`, worstPlace, 0.004)
+        t.below(`Expansion ${expansion}, Star Surface ${seen}: the sine the light leaves the surface at, off the observer at rest's`, worstLeaving, 0.002)
+        const inside = meets(Math.atan(0.999 * rim))
+        const outside = meets(Math.atan(1.001 * rim))
+        t.is(`Expansion ${expansion}, Star Surface ${seen}: a ray a thousandth inside the rim's angle meets the surface`, Boolean(inside) && inside[0] <= R * (1 + 1e-9), true)
+        t.is(`Expansion ${expansion}, Star Surface ${seen}: a ray a thousandth outside it passes`, Boolean(outside) && outside[0] > R, true)
+      }
     }
   })
 

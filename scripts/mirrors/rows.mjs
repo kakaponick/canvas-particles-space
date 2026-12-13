@@ -2065,7 +2065,7 @@ export function mirrorRows (m) {
         glsl('composite with the neutron star', 'neutronSeen', {
           run: 'vec2 place = neutronSeen(share);',
           gives: ['place.x', 'place.y'],
-          uniforms: ({ u, edge }) => ({ u_neutronBend: [u, edge], u_rayImage: rayTable() })
+          uniforms: ({ u, edge }) => ({ u_neutronBend: [u, edge, 0], u_rayImage: rayTable() })
         }),
         ts('ray_image.ts', 'rayImpact', ({ psi }) => [Math.sin(psi), Math.cos(psi)])
       ],
