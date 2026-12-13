@@ -77,7 +77,7 @@ import {
   FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LOOKUP_TRAILS, ORBIT_SPARES, PATH_TEXELS, PATHS_FROM, RECORDS_ACROSS,
   RECORDS_FROM, STRETCH_TEXELS,
   createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
-import { DISC_MAP_SIZE } from './disc_trace'
+import { DISC_CROSSINGS, DISC_MAP_SIZE } from './disc_trace'
 import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
   ECHO_SHEET, ECHO_SHEET_ANGLES, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetOutrun, echoSheetOutrunShaderSource,
@@ -85,7 +85,7 @@ import {
   sheetHere
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
-import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
+import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { compositeGrain } from './composite_film'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
 import { MERGER_LEAN_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
@@ -1563,6 +1563,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   gl.useProgram(flowProgram)
   gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
+  // the light time's table, which each end of a flow is drawn where its light left by (F4)
+  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_lightTime'), TEXTURE_UNITS.lightTime)
   // and the table its spares find their trails in, on its own unit
   gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
 
@@ -2507,8 +2509,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // the vertex shader from the flow's clock, the brighter of a stroke and what is there; `front` as for the
   // orbits, and a second draw of each flow for its second images, as theirs. A flow the traced disc takes is
   // drawn here only by the share it leaves, and `onMap` draws the flows it takes into its map instead
-  // (drawDiscMap), where no ray moves them
-  function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false) {
+  // (drawDiscMap), where no ray moves them, the map of a crossing (`crossing`) each where it stood when the light of
+  // that crossing's image left it.
+  // Each end of a stroke is drawn where its particle stood when the light of its image left it (F4, seenEnd in
+  // line_shaders.ts): the light's speed a life in the measure the ends are timed in, and the lives every body's light
+  // shares, from the pivot's depth straight ahead (focal / c, the field's step's)
+  function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false, crossing = 0) {
     if (!flowFilled) {
       flowFilled = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
@@ -2524,6 +2530,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       gl.bufferData(gl.ARRAY_BUFFER, createFlowSeeds(flowSeeded), gl.STATIC_DRAW)
     }
     const u = flowUniforms
+    // The light time's table, which the ends are timed by round a hole in front of the camera and on the map
+    sendLightTime(frame.step.frontAway > 0 || onMap)
     gl.useProgram(flowProgram)
     // The map: the equator straight on, its centre the hole, DISC_MAP_SIZE texels across twice its reach; a
     // stroke as wide in black hole radii as it is drawn on the screen at the hole's distance
@@ -2635,6 +2643,22 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         put4(gl, u.track, 'far', track[0], 'near', track[1], 'end', track[2], 'rest', track[3])
       }
       put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
+      // The scene's light, CSS pixels a second: as strokes in the flow's centre's distance a life, on the map in the
+      // hole's Schwarzschild radii (Size over SHADOW_RADII) a life, from the lens's camera's distance
+      const light = step.light * REFERENCE_FPS * flow.seconds
+      const shared = light > 0 ? step.focal / light : 0
+      if (onMap) {
+        const radius = composite.horizon / SHADOW_RADII
+        const turn = flow.turn
+        put4(gl, u.delay, 'light', radius > 0 && composite.traceU > 0 ? light / radius : 0, 'shared', shared, 'order', crossing, 'camera', composite.traceU > 0 ? 1 / composite.traceU : 0)
+        put4(gl, u.mapX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'unit', SHADOW_RADII / mapUnit)
+        put4(gl, u.mapY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'growth', composite.traceGrowth)
+        put3(gl, u.mapZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8])
+        const orbit = flow.orbit
+        put3(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2])
+      } else {
+        put4(gl, u.delay, 'light', flow.depth > 0 ? light / flow.depth : 0, 'shared', shared, 'order', 0, 'camera', 0)
+      }
       if (cut) cutFlow(flow.count, slot, target)
       // Each image's pieces, then the spares its trails ask, FLOW_SEGMENTS an instance, each reading its
       // particle's numbers from the table, so the seeds' attribute is left out of their draw
@@ -2659,13 +2683,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // The traced disc's map, drawn anew with the flows: it starts empty, without coverage, and the flows the
-  // disc takes are drawn into it, the brighter of a stroke and what is there and the coverage of both.
+  // disc takes are drawn into it, the brighter of a stroke and what is there and the coverage of both. One map a
+  // crossing of the disc's plane the composite reads (DISC_CROSSINGS, side by side in one texture, discLight), each
+  // with the flows where they stood when the light of that crossing's image left them (F4).
   // Leaves the screen bound
   function drawDiscMap (frame: FrameInput) {
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
     if (!discSized) {
       discSized = true
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DISC_MAP_SIZE, DISC_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
       // Seen nearly edge on, the disc is squeezed across its orbits many times more than along them: the map
       // is read from its levels of detail, DISC_ANISOTROPY samples along the squeeze (16 cost the traced
       // disc a third of its frame rate)
@@ -2676,10 +2702,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, discFramebuffer)
-    gl.viewport(0, 0, DISC_MAP_SIZE, DISC_MAP_SIZE)
+    gl.viewport(0, 0, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
-    drawFlows(frame, 0, discFramebuffer, true)
+    for (let crossing = 0; crossing < DISC_CROSSINGS; crossing++) {
+      gl.viewport(crossing * DISC_MAP_SIZE, 0, DISC_MAP_SIZE, DISC_MAP_SIZE)
+      drawFlows(frame, 0, discFramebuffer, true, crossing)
+    }
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)
@@ -3979,7 +4008,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     copy.frontLinesLit = frontLines.lit
     if (frontLines.lit) copy.frontLines = keepLayer(copy.frontLines, frontLines.framebuffer, width, height)
     copy.discKept = discSized
-    if (discSized) copy.disc = keepLayer(copy.disc, discFramebuffer, DISC_MAP_SIZE, DISC_MAP_SIZE)
+    if (discSized) copy.disc = keepLayer(copy.disc, discFramebuffer, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
     copy.field = field.save(copy.field)
     copy.traceRoom = traceRoom
     if (rowCount > 0 && traceRoom > 0) {
@@ -4025,7 +4054,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (copy.frontLinesLit && copy.frontLines) copyPixels(gl, copy.frontLines.framebuffer, frontLines.framebuffer, width, height)
     frontLines.lit = copy.frontLinesLit
     if (copy.discKept && copy.disc) {
-      copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_MAP_SIZE, DISC_MAP_SIZE)
+      copyPixels(gl, copy.disc.framebuffer, discFramebuffer, DISC_CROSSINGS * DISC_MAP_SIZE, DISC_MAP_SIZE)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.discMap)
       gl.generateMipmap(gl.TEXTURE_2D)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)

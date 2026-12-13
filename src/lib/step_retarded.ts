@@ -29,11 +29,78 @@
 import { CLOSEST_CAMERA } from './lens_trace'
 import { SHADOW_RADII } from './units'
 
-export const RETARDED_GLSL = `  // The main hole's spin while the field's images are solved round it (F45): its unit axis in the camera's frame and
+// The main hole's spin the light's time of an image is taken round (F45), which retardedEnds sets in the step and
+// the flows' program sets from the spin its gas turns round (flowKerrWay of line_shaders.ts)
+const IMAGE_KERR_GLSL = `  // The main hole's spin while the field's images are solved round it (F45): its unit axis in the camera's frame and
   // chi, which retardedEnds sets; 0 round the second hole, which does not spin in Ray Image, and at Spin 0
   vec4 imageKerr = vec4(0.0);
 
-  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
+`
+
+// The light's time of an image along its own ray (lightDelay): the field's step joins it in RETARDED_GLSL, and the
+// flows' program, whose particles are drawn where they stood when their light left (F4), joins it alone
+// (LIGHT_DELAY_GLSL), so one text times both
+const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place "at" of the camera's measure takes to the camera: its time
+  // along that image's ray ("other": the second's) round the hole "hole" (its centre on the picture, its
+  // shadow's radius there, its distance from the camera; eye: the vanishing point and the focal length), its b
+  // solved as imageShift solves it from "seed" (the b of a place beside it, 0 for none, coming back this
+  // one's). With no hole in front of the camera, the straight line's time.
+  // The light of a primary image from a place behind the camera (on the far side of the plane through the
+  // camera square to the hole) reaches the camera on its way in toward the hole, where the table's ray, a far
+  // camera's, is on its way out: the same ray run the other way, from the camera out to the place, is one, so
+  // its time is the table's with the two ends traded (a static field's light takes the same time either way)
+  float lightDelay (vec3 at, vec4 hole, vec3 eye, float light, bool other, inout float seed) {
+    if (hole.z <= 0.0) return length(at) / light;
+    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
+    vec3 from = at - centre;
+    // in r_s of the hole's own mass, as imageShift's (imageMass)
+    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
+    float size = length(from);
+    // no nearer than the horizon's hundredth, where the climb out of the well is finite
+    float far = max(size / unit, 1.01);
+    float apart = length(centre);
+    float camera = max(apart / unit, ${CLOSEST_CAMERA.toFixed(1)});
+    float psi = angleOf(length(cross(from, centre)), -dot(from, centre));
+    // The thin lens's b of the image, where the secant starts (imageShift): the straight line's b, a floor
+    // under it for a place on the sight itself, whose radial ray is that b's limit
+    float straight = max(camera * length(cross(at, centre)) / max(length(at) * apart, 0.000001), 0.0001);
+    float behind = -far * cos(psi);
+    float ring = behind > 0.0 ? 2.0 * behind * camera / (camera + behind) : 0.0;
+    float root = sqrt(straight * straight + 4.0 * ring);
+    float start = other ? max(0.5 * (root - straight), ${SHADOW_RADII.toFixed(8)}) : 0.5 * (straight + root);
+    // the two ends traded behind the camera, in one solve the compiler writes out once
+    bool traded = !other && dot(at, centre) < 0.0;
+    float point = traded ? camera : far;
+    float seen = traded ? far : camera;
+    float sweep = other ? 6.2831853 - psi : psi;
+    // A seed is taken while it lies within a factor two of the thin lens's b: one of another geometry (a cut, a
+    // hole the image passed to) sent the secant of b to another root, which its next step's seed then kept
+    float begin = traded ? straight : start;
+    float b = imageImpact(point, sweep, seen, seed > 0.5 * begin && seed < 2.0 * begin ? seed : 0.0, begin);
+    seed = b;
+    float swept = sweep + cameraLeg(b, seen);
+    float time = imageTime(point, swept, b, seen);
+    // Round a spinning hole Kerr's (F45): chi cos i of the ray's plane, the light's angular momentum about the hole
+    // toward the spin's pole above 0. It runs from the place round to the camera the short way for a primary image,
+    // along cross(centre, from), and the long way for the second; the table's ray from the camera out to a place
+    // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it
+    if (imageKerr.w > 0.0) {
+      vec3 turn = cross(centre, from);
+      float turning = length(turn);
+      float spin = turning > 0.000001 * apart * size ? imageKerr.w * dot(turn, imageKerr.xyz) / turning : 0.0;
+      if (other || traded) spin = -spin;
+      if (spin != 0.0) time = kerrImageTime(point, sweep, swept, seen, spin);
+    }
+    // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
+    if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
+    return time * unit / light;
+  }
+
+`
+
+export const LIGHT_DELAY_GLSL = IMAGE_KERR_GLSL + LIGHT_DELAY_TEXT
+
+export const RETARDED_GLSL = `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
   // camera's time, light's speed "light": the geodesic d^2x / dt^2 = c^2 / r_s (n (-f / (2 r^2) + 3 (v_r / c)^2 /
   // (2 r^2 f) - (v_side / c)^2 / r^2) + (v_side / c)(v_r / c) / (r^2 f)), r in r_s, f = 1 - 1 / r, v_r along the
   // radius n and v_side square to it (a circle's rate is sqrt(r_s c^2 / (2 r^3)), Kepler's in the far time),
@@ -93,63 +160,7 @@ export const RETARDED_GLSL = `  // The main hole's spin while the field's images
     return at + s * (-speed + s * (0.5 * pull - s * rate / 6.0));
   }
 
-  // How many frames the light of an image of a place "at" of the camera's measure takes to the camera: its time
-  // along that image's ray ("other": the second's) round the hole "hole" (its centre on the picture, its
-  // shadow's radius there, its distance from the camera; eye: the vanishing point and the focal length), its b
-  // solved as imageShift solves it from "seed" (the b of a place beside it, 0 for none, coming back this
-  // one's). With no hole in front of the camera, the straight line's time.
-  // The light of a primary image from a place behind the camera (on the far side of the plane through the
-  // camera square to the hole) reaches the camera on its way in toward the hole, where the table's ray, a far
-  // camera's, is on its way out: the same ray run the other way, from the camera out to the place, is one, so
-  // its time is the table's with the two ends traded (a static field's light takes the same time either way)
-  float lightDelay (vec3 at, vec4 hole, vec3 eye, float light, bool other, inout float seed) {
-    if (hole.z <= 0.0) return length(at) / light;
-    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
-    vec3 from = at - centre;
-    // in r_s of the hole's own mass, as imageShift's (imageMass)
-    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
-    float size = length(from);
-    // no nearer than the horizon's hundredth, where the climb out of the well is finite
-    float far = max(size / unit, 1.01);
-    float apart = length(centre);
-    float camera = max(apart / unit, ${CLOSEST_CAMERA.toFixed(1)});
-    float psi = angleOf(length(cross(from, centre)), -dot(from, centre));
-    // The thin lens's b of the image, where the secant starts (imageShift): the straight line's b, a floor
-    // under it for a place on the sight itself, whose radial ray is that b's limit
-    float straight = max(camera * length(cross(at, centre)) / max(length(at) * apart, 0.000001), 0.0001);
-    float behind = -far * cos(psi);
-    float ring = behind > 0.0 ? 2.0 * behind * camera / (camera + behind) : 0.0;
-    float root = sqrt(straight * straight + 4.0 * ring);
-    float start = other ? max(0.5 * (root - straight), ${SHADOW_RADII.toFixed(8)}) : 0.5 * (straight + root);
-    // the two ends traded behind the camera, in one solve the compiler writes out once
-    bool traded = !other && dot(at, centre) < 0.0;
-    float point = traded ? camera : far;
-    float seen = traded ? far : camera;
-    float sweep = other ? 6.2831853 - psi : psi;
-    // A seed is taken while it lies within a factor two of the thin lens's b: one of another geometry (a cut, a
-    // hole the image passed to) sent the secant of b to another root, which its next step's seed then kept
-    float begin = traded ? straight : start;
-    float b = imageImpact(point, sweep, seen, seed > 0.5 * begin && seed < 2.0 * begin ? seed : 0.0, begin);
-    seed = b;
-    float swept = sweep + cameraLeg(b, seen);
-    float time = imageTime(point, swept, b, seen);
-    // Round a spinning hole Kerr's (F45): chi cos i of the ray's plane, the light's angular momentum about the hole
-    // toward the spin's pole above 0. It runs from the place round to the camera the short way for a primary image,
-    // along cross(centre, from), and the long way for the second; the table's ray from the camera out to a place
-    // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it
-    if (imageKerr.w > 0.0) {
-      vec3 turn = cross(centre, from);
-      float turning = length(turn);
-      float spin = turning > 0.000001 * apart * size ? imageKerr.w * dot(turn, imageKerr.xyz) / turning : 0.0;
-      if (other || traded) spin = -spin;
-      if (spin != 0.0) time = kerrImageTime(point, sweep, swept, seen, spin);
-    }
-    // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
-    if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
-    return time * unit / light;
-  }
-
-  // The most the delay can change along the line at "s" frames before the frame's end, by a frame: the body's
+${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" frames before the frame's end, by a frame: the body's
   // speed there over the speed of light where it stands, which in Schwarzschild's time is c (1 - r_s / r) along
   // the radius and more across it, so no image's light time changes faster than v / (c (1 - r_s / r)); under
   // light's own however near the horizon, where the line itself no longer holds

@@ -691,7 +691,7 @@ export default function rays ({ law, waiting }, m) {
                 // The flow's place in its own axes (device pixels) and the way its orbit runs there, a positive Swirl's
                 const own = [dot(offset, flowTurn.u_turnX), dot(offset, flowTurn.u_turnY), dot(offset, flowTurn.u_turnZ)].map(v => v * unit)
                 const [flowShift] = leaveFlow({ ...inputs, px: own[0], py: own[1], pz: own[2] },
-                  `float shifted = 0.0; vec3 n = ${leave} flowKerrWay(), vec3(tx, ty, tz)); float kept = flowLight(vec3(px, py, pz), vec3(py, -px, 0.0), vec4(n, 1.0), shifted);`, ['shifted'],
+                  `float shifted = 0.0; vec3 n = ${leave} flowKerrWay(u_turnX_to, u_turnY_to), vec3(tx, ty, tz)); float kept = flowLight(vec3(px, py, pz), vec3(py, -px, 0.0), vec4(n, 1.0), shifted);`, ['shifted'],
                   { ...flowTurn, u_orbit: [along, last, discHeatPeak(last)] })
                 t.within(`${where}: flowLight, g`, 2 ** flowShift, direct, 0.01)
               }
@@ -933,6 +933,38 @@ export default function rays ({ law, waiting }, m) {
       }
     }
     t.above('rays reached their radius', reached, 0)
+  })
+
+  // F4: the traced disc's map of each crossing draws the flows where they stood when that crossing's light left them
+  // (mapDelay of line_shaders.ts, seenEnd's time on the map). A clump of a flow in the disc's plane seen edge on from
+  // the default camera, beside the hole (90 degrees round from the camera's way): the card's time of its primary
+  // image and its second, as a card rounds it, against the rays followed directly (lightTimeTo), and near the photon
+  // sphere the lag of the second, where its ray goes half round the sphere more than the primary's, b_c pi = 16 GM /
+  // c^3, in r_s / c (the scene's own light, world.light, times its life the lives the map is drawn back by).
+  // Written on 13.12.2026 and not run (the operator's word of that day, no tests); the third crossing's map (2 pi +
+  // psi) is not held here, since lightTimeTo's halving of the camera's angle finds no single ray that winds so far
+  const mapRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'mapDelay').text, { ...CARD, uniforms: timeTables })
+  law('A clump of a traced flow is drawn on each crossing\'s map where it stood when that crossing\'s light left it: seen edge on from the default camera (Size 8%, 28.9 r_s off) beside the hole, 1.6 to 6 r_s out, the second image\'s light lags the primary\'s by what the rays followed directly give, to 1% of the lag, and 1.6 r_s out, where the second\'s ray goes half round the photon sphere more, by 16 GM / c^3 within 10%, in the scene\'s own light', t => {
+    const D = DEFAULT_CAMERA
+    // The disc seen edge on: the flow's x the camera's right, its y ahead, the way its plane faces up the picture; a
+    // texel a Schwarzschild radius, and light a Schwarzschild radius a life, so the lives are r_s / c
+    const rows = {
+      u_delay: [1, 0, 0, D], u_mapX: [1, 0, 0, 1], u_mapY: [0, 0, 1, 0], u_mapZ: [0, -1, 0],
+      u_orbit: [0, 1.5, 0], u_path: [1, 1, 0, 1]
+    }
+    for (const r of [1.6, 2, 3, 6]) {
+      const lags = []
+      for (const order of [0, 1]) {
+        const sweep = order ? 1.5 * Math.PI : 0.5 * Math.PI
+        const followed = lightTimeTo(1 / D, 1 / r, sweep)
+        const [time] = mapRun({ x: r, order }, 'float time = mapDelay(vec3(x, 0.0, 0.0), order);', ['time'], rows)
+        lags.push({ card: time, direct: followed.time })
+      }
+      const card = lags[1].card - lags[0].card
+      const direct = lags[1].direct - lags[0].direct
+      t.within(`a clump ${r} r_s out beside the hole: the second image's lag behind the primary on the card, r_s / c`, card, direct, 0.01)
+      if (r === 1.6) t.within('a clump 1.6 r_s out: the second image\'s lag by the rays followed directly, against 16 GM / c^3 (8 r_s / c)', direct, 8, 0.1)
+    }
   })
 
   // Where each image of a field particle is drawn (step_retarded.ts): the place on its world line where the light

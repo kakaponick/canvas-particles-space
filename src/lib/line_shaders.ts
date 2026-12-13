@@ -15,6 +15,9 @@ import { SHIFT_GLSL } from './shift_light'
 import { MOTION_LIGHT_GLSL } from './step_light'
 import { DISC_HEAT_GLSL, DISC_SHIFT_GLSL } from './disc_glsl'
 import { discHeatPeak } from './disc_heat'
+import { CLOSEST_CAMERA } from './lens_trace'
+import { LIGHT_TIME_GLSL } from './light_time'
+import { LIGHT_DELAY_GLSL } from './step_retarded'
 import { LAST_ORBIT, LEAST_CLIMB, SHADOW_RADII } from './units'
 
 // The traces' packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -135,7 +138,19 @@ export const FLOW_ROWS = {
   // The colour it turns toward as it comes redder (Receding Side), and the doublings growing space stretches
   // its light by for each device pixel of the straight line from it to the camera (grownPerPixel of
   // shift_light.ts, E9; 0 with no growth and on the traced disc's map, which the composite stretches)
-  away: ['colour.r', 'colour.g', 'colour.b', 'growth']
+  away: ['colour.r', 'colour.g', 'colour.b', 'growth'],
+  // Each end drawn where its particle stood when the light of its image left it (F4, seenEnd): the speed of light a
+  // life in the measure the ends are timed in (as strokes the flow's centre's distance from the camera, on the traced
+  // disc's map a Schwarzschild radius; 0: none), the lives every body's light shares (from the pivot's depth straight
+  // ahead), on the map the image whose crossing it is drawn for (0 the primary, 1 the second, 2 the third) and the
+  // lens's camera's distance from the hole in Schwarzschild radii
+  delay: ['light', 'shared', 'order', 'camera'],
+  // On the traced disc's map, the flow's own three directions in the camera's frame (right, down, ahead): its x and the
+  // Schwarzschild radii in a texel of the map, its y and the growth H r_s / c of the camera that moves with it (F41, 0
+  // for the static camera), the way its plane faces
+  mapX: ['to.x', 'to.y', 'to.z', 'unit'],
+  mapY: ['to.x', 'to.y', 'to.z', 'growth'],
+  mapZ: ['to.x', 'to.y', 'to.z']
 } as const satisfies UniformRows
 
 // The packed uniforms a line program takes its side of the holes by (uniform_rows.ts), which sendSides in
@@ -987,7 +1002,7 @@ export const flowVertexShaderSource = MODERN_VERTEX + `
 ${declareRows(FLOW_ROWS)}
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
   uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
-${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}
+${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
 ${DISC_SHIFT_GLSL}
@@ -1162,10 +1177,12 @@ ${DISC_SHIFT_GLSL}
   // The spin the flow's gas turns round (flowKerrLight) as Kerr's ray of each image takes it (pieceSide, kerrLeaving
   // of BEHIND_GLSL, F40): about the flow's own axis at the spin u_orbit_spin, the way its orbit turns where that is
   // above 0, so the ray and the gas take one hole, the observer who turns with space round it seeing both; none at
-  // Spin 0. Its tilt out of the hole's own equator is the traced disc's agreed simplification (flowKerrLight)
-  vec4 flowKerrWay () {
+  // Spin 0. Its tilt out of the hole's own equator is the traced disc's agreed simplification (flowKerrLight).
+  // "x" and "y" are the flow's own two directions in the camera's frame: as strokes its turn, on the traced disc's
+  // map the turn the map stands for (u_mapX, u_mapY), whose light's time it takes the spin of too (mapDelay)
+  vec4 flowKerrWay (vec3 x, vec3 y) {
     if (u_orbit_spin == 0.0) return vec4(0.0);
-    vec3 axis = normalize(cross(u_turnX_to, u_turnY_to));
+    vec3 axis = normalize(cross(x, y));
     return vec4(axis * ((u_path_wound < 0.0) == (u_orbit_spin > 0.0) ? 1.0 : -1.0), abs(u_orbit_spin));
   }
 
@@ -1221,48 +1238,224 @@ ${DISC_SHIFT_GLSL}
     return smoothstep(0.0, u_draw_appear, age) * (1.0 - smoothstep(1.0 - u_draw_leave, 1.0, age)) * onPath(age, band);
   }
 
-  // Point "k" of a particle's trail (0 the particle, PIECES the end of its tail) as a corner places it before the
-  // holes' rays move it: on the layer at the camera's zoom (xy), how far from the camera as a share of the black
-  // hole's distance (z), and 1 where Particles on Sheet lays it, which the rays then do not move (w)
-  vec4 trailPoint (float age, float k, float band, float turn, vec2 lift) {
+  // A particle's life at "turns" of its flow's clock (the flow's, its own share of a life added: seed.x): how far into
+  // the life it is (x) and which life it is (y), and what that life draws it with: where across the band ("band"),
+  // the angle it appeared at ("turn"), its share of the disc's height and its orbit's phase ("lift"). Every life
+  // starts at another place
+  vec2 lifeAt (float turns, vec4 seed, out float band, out float turn, out vec2 lift) {
+    float life = floor(turns);
+    float age = turns - life;
+    float lives = u_age_lives + life;
+    turn = 2.0 * PI * fract(seed.y + lives * 0.6180340);
+    band = max(1.0 + (fract(seed.z + lives * 0.7548777) - 0.5) * u_path_spread, 0.05);
+    if (u_arms_count > 0.5) {
+      // Born on one of the arms, spread over its share of the gap to the next; the fall and the turn then
+      // carry every particle born there along one streamline, so each arm is drawn as the spiral the flow's
+      // own path winds. The arms stand still while the matter runs along them
+      float arm = floor(fract(seed.y * 7.0 + lives * 0.3819660) * u_arms_count);
+      float across = fract(seed.y + lives * 0.6180340) - 0.5;
+      // An arm with a pitch is a logarithmic spiral: born farther out, born turned back by its wind
+      turn = 2.0 * PI * (arm + across * u_arms_width) / u_arms_count + u_arms_turn + u_arms_wind * log(band);
+    }
+    // Its share of the disc's height and its orbit's phase, drawn from its own numbers anew every life, or
+    // once for good: the share evenly from 0 to the whole, bent by the draw's power and blended toward a
+    // bell (the heights of orbits whose tips follow a Rayleigh law fall as a Gaussian, about half the
+    // thickness wide), the phase over the share of a turn Phase Spread gives
+    float drawn = lives * u_draw_anew;
+    lift = vec2(
+      fract(seed.w * 13.0 + seed.z * 7.0 + drawn * 0.4142136),
+      2.0 * PI * u_draw_phase * fract(seed.y * 11.0 + seed.w * 5.0 + drawn * 0.2360680));
+    float even = pow(max(lift.x, 0.000001), u_shape_bend);
+    lift.x = u_shape_bell > 0.0 ? mix(even, 0.5 * sqrt(-2.0 * log(max(1.0 - lift.x, 0.0001))), u_shape_bell) : even;
+    return vec2(age, life);
+  }
+
+  // A point of a particle's trail as one image's light shows it (seenEnd): its place (device pixels from the hole,
+  // in the flow's own axes), the way its orbit runs there (placeAt's "along"), where the camera draws it (seen),
+  // its age in its life and its band, which its light is told by (present), and the life it is of
+  struct FlowEnd {
+    vec3 place;
     vec3 along;
-    vec3 place = placeAt(max(age - k * u_age_piece, 0.0), band, turn, lift, along);
-    vec3 at = seen(place);
-    float laid = u_ride_share > 0.0 && rideShare(dot(u_inPlaneH_step, place) + u_inPlaneH_centre) > 0.0 ? 1.0 : 0.0;
-    return vec4(u_zoom_centre + (at.xy - u_zoom_centre) * u_zoom_zoom, at.z, laid);
+    vec3 seen;
+    float age;
+    float band;
+    float life;
+  };
+
+  // Point "k" of the trail (0 the particle, PIECES the end of its tail) of the particle whose clock stands at
+  // "turns": where it stood k pieces of a life before, in the life its clock is in; before that life's birth it
+  // was nowhere, so a point older than the birth stands at it
+  FlowEnd endAt (float turns, float k, vec4 seed) {
+    float band;
+    float turn;
+    vec2 lift;
+    vec2 life = lifeAt(turns, seed, band, turn, lift);
+    FlowEnd end;
+    end.age = max(life.x - k * u_age_piece, 0.0);
+    end.place = placeAt(end.age, band, turn, lift, end.along);
+    end.seen = seen(end.place);
+    end.band = band;
+    end.life = life.y;
+    return end;
+  }
+
+  // How many lives the light of image "order" (0 the primary, 1 the second, 2 the third) takes from a place of the
+  // traced disc's map ("place": texels from the hole, in the flow's own axes) to the lens's camera, u_delay_camera
+  // Schwarzschild radii from the hole on the way the camera's frame looks ahead (right, down, ahead: the frame
+  // u_mapX, u_mapY and u_mapZ give the flow's axes in, as the composite's u_discX and u_discY read the map). The
+  // composite follows each pixel's ray through the disc's plane nearest first (discLight), a half turn round the hole
+  // a crossing, so the map of crossing "order" holds the place at its image of that order: the ray from the camera
+  // that sweeps psi round the hole to it, its angle from the camera's way (the primary), 2 pi - psi the other way
+  // round (the second), 2 pi + psi (the third, once round the photon sphere). Its b is solved as imageShift and
+  // lightDelay solve it (imageImpact), from the thin lens's b of that image, the third's from the second's, and
+  // its time is the light time's table's (imageTime), Kerr's round a spin (kerrImageTime: the spin the flow's gas
+  // turns round, flowKerrWay, the light's angular momentum about it of the way the image goes round, the second's
+  // the other way), McVittie's clock while the camera moves with the growth (mcVittieTime, F41), as lightDelay takes
+  // each. The light leaves the camera ahead, so no place on the map lies behind it, which lightDelay trades
+  float mapDelay (vec3 place, float order) {
+    vec3 at = (u_mapX_to * place.x + u_mapY_to * place.y + u_mapZ_to * place.z) * u_mapX_unit;
+    float camera = max(u_delay_camera, ${CLOSEST_CAMERA.toFixed(1)});
+    float size = length(at);
+    // no nearer than the horizon's hundredth, where the climb out of the well is finite
+    float far = max(size, 1.01);
+    float psi = angleOf(length(at.xy), -at.z);
+    // The thin lens's b of the image, the straight line's from the camera with a floor under it for a place on the
+    // sight itself (lightDelay's)
+    float straight = max(camera * length(at.xy) / max(length(at + vec3(0.0, 0.0, camera)), 0.000001), 0.0001);
+    float behind = -far * cos(psi);
+    float ring = behind > 0.0 ? 2.0 * behind * camera / (camera + behind) : 0.0;
+    float root = sqrt(straight * straight + 4.0 * ring);
+    float start = order < 0.5 ? 0.5 * (straight + root) : max(0.5 * (root - straight), SHADOW_RADII);
+    float sweep = order < 0.5 ? psi : (order < 1.5 ? 6.2831853 - psi : 6.2831853 + psi);
+    float b = imageImpact(far, sweep, camera, 0.0, start);
+    float swept = sweep + cameraLeg(b, camera);
+    float time = imageTime(far, swept, b, camera);
+    vec4 kerr = imageGrowth > 0.0 ? vec4(0.0) : flowKerrWay(u_mapX_to, u_mapY_to);
+    if (kerr.w > 0.0) {
+      vec3 turn = cross(vec3(0.0, 0.0, camera), at);
+      float turning = length(turn);
+      float spin = turning > 0.000001 * camera * size ? kerr.w * dot(turn, kerr.xyz) / turning : 0.0;
+      if (order > 0.5 && order < 1.5) spin = -spin;
+      if (spin != 0.0) time = kerrImageTime(far, sweep, swept, camera, spin);
+    }
+    if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, false);
+    return time / u_delay_light;
+  }
+
+  // How many lives the light of image "order" takes from the end "end" to the camera, less those every body's light
+  // shares (u_delay_shared, the light from the pivot's depth straight ahead, as the field's step counts it): as
+  // strokes along that image's own ray round the hole whose image it is, the one it stands nearer in that hole's own
+  // radii, by the field's own text (lightDelay of step_retarded.ts), the straight line's with no hole in front of the
+  // camera; on the traced disc's map along the ray of its crossing from the lens's camera (mapDelay)
+  float endDelay (FlowEnd end, float order) {
+    if (u_turnX_focal <= 0.0) return mapDelay(end.place, order) - u_delay_shared;
+    vec3 eye = vec3(u_sideEye_vanish, u_sideEye_focal);
+    vec2 at = u_zoom_centre + (end.seen.xy - u_zoom_centre) * u_zoom_zoom;
+    float away = end.seen.z;
+    vec4 hole = vec4(0.0);
+    imageKerr = vec4(0.0);
+    if (u_side_on > 0.0 && (u_sideMain.z > 0.0 || u_sideSecond.z > 0.0)) {
+      int which = imagedBy(at, away, u_sideMain, u_sideSecond, eye);
+      hole = which == 0 ? u_sideMain : u_sideSecond;
+      // Round the main hole while it spins, Kerr's time round the spin the flow's gas turns round, as its ray's way
+      // (pieceImage's kerrLeaving); the camera that moves with a growth stands round a still hole alone
+      if (which == 0 && imageGrowth <= 0.0) imageKerr = flowKerrWay(u_turnX_to, u_turnY_to);
+    }
+    float seed = 0.0;
+    return lightDelay(vec3((at - eye.xy) * (away / eye.z), away), hole, eye, u_delay_light, order > 0.5, seed) - u_delay_shared;
+  }
+
+  // The root s = d(s) of the line through two of the solve's points (s0, d0) and (s1, d1), its slope held within
+  // light's own (retardedDelay's); one point alone (s1 = s0), the delay itself
+  float delayRoot (float s0, float d0, float s1, float d1) {
+    float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -0.999, 0.999) : 0.0;
+    return (d1 - slope * s1) / (1.0 - slope);
+  }
+
+  // Point "k" of the trail of the particle whose clock stands at "turns", drawn where it stood when the light of
+  // image "order" the camera sees now left it (F4 of docs/physics_plan.md): the crossing of its path with the
+  // camera's past light cone, s = d(s), s the lives before now and d the light's lives from where it stood then
+  // (endDelay), less those every body's light shares. A flow has no state: placeAt puts a particle at any time, in
+  // whichever life its clock is in then, so its past is its own path and no line to an order (the field's
+  // worldLine). The solve is the field's for a particle with no kept solve (retardedDelay of step_retarded.ts): the
+  // light's time at its place now, at the place that time puts it and at the secant of those two, then the secant
+  // of the last two, each slope held within light's own; a flow that runs faster than the scene's light, whose path
+  // the cone may cross more than once, is drawn at that secant's root. In one loop whose count the compiler is not
+  // told, so it writes the light's time and placeAt out once. With no light's speed (u_delay_light 0) the point
+  // where it stands now
+  FlowEnd seenEnd (float turns, float k, vec4 seed, float order) {
+    float s0 = 0.0;
+    float d0 = 0.0;
+    float s1 = 0.0;
+    float d1 = 0.0;
+    FlowEnd end;
+    int rounds = u_delay_light > 0.0 ? 4 : 1;
+    for (int i = 0; i < rounds; i++) {
+      float s = i > 0 ? delayRoot(s0, d0, s1, d1) : 0.0;
+      end = endAt(turns - s, k, seed);
+      if (i + 1 < rounds) {
+        s0 = s1;
+        d0 = d1;
+        s1 = s;
+        d1 = endDelay(end, order);
+      }
+    }
+    return end;
+  }
+
+  // A point of a trail (seenEnd) as a corner places it before the holes' rays move it: on the layer at the camera's
+  // zoom (xy), how far from the camera as a share of the black hole's distance (z), and 1 where Particles on Sheet
+  // lays it, which the rays then do not move (w)
+  vec4 trailPoint (FlowEnd end) {
+    float laid = u_ride_share > 0.0 && rideShare(dot(u_inPlaneH_step, end.place) + u_inPlaneH_centre) > 0.0 ? 1.0 : 0.0;
+    return vec4(u_zoom_centre + (end.seen.xy - u_zoom_centre) * u_zoom_zoom, end.seen.z, laid);
   }
 
   // A particle's trail cut once a frame, by a pass of points that draws nothing (u_cuts 2): how far each piece's
   // path turns round the centre where its image sweeps at each image (pieceTurn, 0 where it does not, where the
-  // piece is not drawn, before the particle's birth or gone near the camera, and where it is laid on the sheet),
-  // kept by transform feedback with the slices past one a piece those turns ask (slicesAsked), which the flow's
-  // spares are drawn for (flowLookupVertexShaderSource)
-  void trailCuts (float age, float band, float turn, vec2 lift) {
-    float primary[${FLOW_SEGMENTS}];
-    float second[${FLOW_SEGMENTS}];
+  // piece is not drawn, before the particle's birth, across a rebirth or gone near the camera, and where it is laid
+  // on the sheet), kept by transform feedback with the slices past one a piece those turns ask (slicesAsked), which
+  // the flow's spares are drawn for (flowLookupVertexShaderSource). Each image's points stand where the light of
+  // that image left them (seenEnd): the primary's, then the second's, in one loop whose count the compiler is not
+  // told
+  void trailCuts (float turns, vec4 seed) {
+    float turnsAt[${2 * FLOW_SEGMENTS}];
+    for (int p = 0; p < 2 * PIECE_COUNT; p++) turnsAt[p] = 0.0;
     vec2 asks = vec2(0.0);
-    vec4 newer = trailPoint(age, 0.0, band, turn, lift);
-    for (int p = 0; p < PIECE_COUNT; p++) {
-      vec4 older = trailPoint(age, float(p + 1), band, turn, lift);
-      bool drawn = u_turnY_depth >= 0.0 && present(max(age - float(p) * u_age_piece, 0.0), band) > 0.0 && min(older.z, newer.z) > u_style_fadeTo;
-      float imaged = drawn && older.w + newer.w <= 0.0 ? 1.0 : 0.0;
-      vec2 away = vec2(older.z, newer.z);
-      primary[p] = turnSide(false, imaged, older.xy, newer.xy, away);
-      second[p] = turnSide(true, imaged, older.xy, newer.xy, away);
-      asks += vec2(slicesAsked(primary[p]), slicesAsked(second[p])) - 1.0;
+    FlowEnd newer = FlowEnd(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
+    int points = (PIECE_COUNT + 1) * (u_cuts > 1.5 ? 2 : 1);
+    for (int j = 0; j < points; j++) {
+      int image = j / (PIECE_COUNT + 1);
+      int k = j - image * (PIECE_COUNT + 1);
+      FlowEnd older = seenEnd(turns, float(k), seed, float(image));
+      if (k > 0) {
+        vec4 from = trailPoint(older);
+        vec4 to = trailPoint(newer);
+        bool drawn = u_turnY_depth >= 0.0 && newer.life == older.life && present(newer.age, newer.band) > 0.0 && min(from.z, to.z) > u_style_fadeTo;
+        float imaged = drawn && from.w + to.w <= 0.0 ? 1.0 : 0.0;
+        float turned = turnSide(image > 0, imaged, from.xy, to.xy, vec2(from.z, to.z));
+        turnsAt[image * PIECE_COUNT + k - 1] = turned;
+        if (image > 0) asks.y += slicesAsked(turned) - 1.0;
+        else asks.x += slicesAsked(turned) - 1.0;
+      }
       newer = older;
     }
-    v_turns0 = vec4(primary[0], primary[1], primary[2], primary[3]);
-    v_turns1 = vec4(primary[4], primary[5], primary[6], primary[7]);
-    v_turns2 = vec4(primary[8], primary[9], primary[10], primary[11]);
-    v_turns3 = vec4(second[0], second[1], second[2], second[3]);
-    v_turns4 = vec4(second[4], second[5], second[6], second[7]);
-    v_turns5 = vec4(second[8], second[9], second[10], second[11]);
+    v_turns0 = vec4(turnsAt[0], turnsAt[1], turnsAt[2], turnsAt[3]);
+    v_turns1 = vec4(turnsAt[4], turnsAt[5], turnsAt[6], turnsAt[7]);
+    v_turns2 = vec4(turnsAt[8], turnsAt[9], turnsAt[10], turnsAt[11]);
+    v_turns3 = vec4(turnsAt[12], turnsAt[13], turnsAt[14], turnsAt[15]);
+    v_turns4 = vec4(turnsAt[16], turnsAt[17], turnsAt[18], turnsAt[19]);
+    v_turns5 = vec4(turnsAt[20], turnsAt[21], turnsAt[22], turnsAt[23]);
     v_asks = vec4(asks, 0.0, 0.0);
   }
 
   void main () {
     sideCamera();
+    // The traced disc's map is timed from the lens's camera, which moves with the growth by its own (mapDelay)
+    if (u_turnX_focal <= 0.0) {
+      imageMass = 1.0;
+      imageGrowth = max(u_mapY_growth, 0.0);
+    }
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;
@@ -1293,59 +1486,42 @@ ${DISC_SHIFT_GLSL}
       slices = cutsOf(lookupOf(gl_InstanceID, 1), int(piece));
     }
 
-    // Which life the particle is in and how far into it; every life starts at another place
+    // Its clock: which life it is in and how far into it (lifeAt)
     float turns = u_age_phase + seed.x;
-    float life = floor(turns);
-    float age = turns - life;
-    float lives = u_age_lives + life;
-    float turn = 2.0 * PI * fract(seed.y + lives * 0.6180340);
-    float band = max(1.0 + (fract(seed.z + lives * 0.7548777) - 0.5) * u_path_spread, 0.05);
-    if (u_arms_count > 0.5) {
-      // Born on one of the arms, spread over its share of the gap to the next; the fall and the turn then
-      // carry every particle born there along one streamline, so each arm is drawn as the spiral the flow's
-      // own path winds. The arms stand still while the matter runs along them
-      float arm = floor(fract(seed.y * 7.0 + lives * 0.3819660) * u_arms_count);
-      float across = fract(seed.y + lives * 0.6180340) - 0.5;
-      // An arm with a pitch is a logarithmic spiral: born farther out, born turned back by its wind
-      turn = 2.0 * PI * (arm + across * u_arms_width) / u_arms_count + u_arms_turn + u_arms_wind * log(band);
-    }
-    // Its share of the disc's height and its orbit's phase, drawn from its own numbers anew every life, or
-    // once for good: the share evenly from 0 to the whole, bent by the draw's power and blended toward a
-    // bell (the heights of orbits whose tips follow a Rayleigh law fall as a Gaussian, about half the
-    // thickness wide), the phase over the share of a turn Phase Spread gives
-    float drawn = lives * u_draw_anew;
-    vec2 lift = vec2(
-      fract(seed.w * 13.0 + seed.z * 7.0 + drawn * 0.4142136),
-      2.0 * PI * u_draw_phase * fract(seed.y * 11.0 + seed.w * 5.0 + drawn * 0.2360680));
-    float even = pow(max(lift.x, 0.000001), u_shape_bend);
-    lift.x = u_shape_bell > 0.0 ? mix(even, 0.5 * sqrt(-2.0 * log(max(1.0 - lift.x, 0.0001))), u_shape_bell) : even;
     if (u_cuts > 1.5 && u_cuts < 2.5) {
-      trailCuts(age, band, turn, lift);
+      trailCuts(turns, seed);
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
 
-    // The piece runs from where the particle was to where it was a little later; before its birth it was nowhere
-    float newer = max(age - piece * u_age_piece, 0.0);
-    float older = max(age - (piece + 1.0) * u_age_piece, 0.0);
+    // The piece runs from where the particle was to where it was a little later, before its birth nowhere, each end
+    // where it stood when the light of this draw's image left it (seenEnd; on the traced disc's map, the image of
+    // the crossing the map is drawn for), in one loop whose count the compiler is not told
+    float order = u_turnX_focal <= 0.0 ? u_delay_order : u_second;
+    FlowEnd ends[2];
+    int endCount = u_second > 1.5 ? 1 : 2;
+    for (int e = 0; e < endCount; e++) ends[e] = seenEnd(turns, piece + float(e), seed, order);
+    FlowEnd newerEnd = ends[0];
+    FlowEnd olderEnd = ends[1];
     // The trail dims toward its tail as a power of what is left of it (the square by default), so the
     // particle itself stands out
     float leftNewer = 1.0 - piece / PIECES;
     float leftOlder = 1.0 - (piece + 1.0) / PIECES;
-    float lightNewer = present(newer, band) * pow(max(leftNewer, 0.000001), u_style_trail);
-    float lightOlder = present(older, band) * pow(max(leftOlder, 0.000001), u_style_trail);
-    if (lightNewer <= 0.0 || u_turnY_depth < 0.0) {
+    float lightNewer = present(newerEnd.age, newerEnd.band) * pow(max(leftNewer, 0.000001), u_style_trail);
+    float lightOlder = present(olderEnd.age, olderEnd.band) * pow(max(leftOlder, 0.000001), u_style_trail);
+    // A piece whose two ends' light left in two lives joins two particles: it is not drawn
+    if (lightNewer <= 0.0 || u_turnY_depth < 0.0 || newerEnd.life != olderEnd.life) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
 
     // A stroke that comes near the camera fades out and is gone before it would cross the whole frame
-    vec3 alongOlder;
-    vec3 alongNewer;
-    vec3 placeOlder = placeAt(older, band, turn, lift, alongOlder);
-    vec3 placeNewer = placeAt(newer, band, turn, lift, alongNewer);
-    vec3 from = seen(placeOlder);
-    vec3 to = seen(placeNewer);
+    vec3 alongOlder = olderEnd.along;
+    vec3 alongNewer = newerEnd.along;
+    vec3 placeOlder = olderEnd.place;
+    vec3 placeNewer = newerEnd.place;
+    vec3 from = olderEnd.seen;
+    vec3 to = newerEnd.seen;
     float nearest = min(from.z, to.z);
     // How far each end stands, as a share of the black hole's distance, which its side is told by
     float awayOlder = from.z;
@@ -1421,7 +1597,7 @@ ${DISC_SHIFT_GLSL}
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(start, finish, away, toNewer, imaged, width, flowKerrWay(), moved, front, shape, ray);
+    float lit = pieceSide(start, finish, away, toNewer, imaged, width, flowKerrWay(u_turnX_to, u_turnY_to), moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;

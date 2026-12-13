@@ -264,6 +264,8 @@ export interface FlowSettings {
   lives: number
   // The share of a life one piece of a trail spans
   piece: number
+  // The seconds a life spans, which the light's time from each place is counted in (F4: seenEnd in line_shaders.ts)
+  seconds: number
   // Width of a stroke, in CSS pixels
   size: number
   // The disc's half height as a share of the radius at the first radius, the power of the radius it grows
@@ -328,7 +330,7 @@ export interface FlowSettings {
 export function createFlowSettings (): FlowSettings {
   const path = new Float32Array(PATH_FLOATS)
   return {
-    brightness: 0, count: 0, from: 1, to: 1, spread: 0, wound: 0, law: new Float32Array([2 / 3, 1.5, 0, 1]), phase: 0, lives: 0, piece: 0, size: 1,
+    brightness: 0, count: 0, from: 1, to: 1, spread: 0, wound: 0, law: new Float32Array([2 / 3, 1.5, 0, 1]), phase: 0, lives: 0, piece: 0, seconds: 1, size: 1,
     shape: new Float32Array([0, 1, 0, 1]), draw: new Float32Array([1, 1, 0.06, 0.06]), style: new Float32Array([0.4, 2, 0.5, 0.2]),
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
     color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0,
@@ -895,6 +897,7 @@ export function stepFlow (
   shape[1] = flare
   shape[2] = Math.min(Math.max(bell, 0), 1)
   flow.piece = trail / seconds / FLOW_SEGMENTS
+  flow.seconds = seconds
   flow.arms = Math.max(Math.round(arms), 0)
   flow.armWidth = Math.min(Math.max(armWidth, 0), 1)
   flow.armTurn = armTurn * Math.PI / 180

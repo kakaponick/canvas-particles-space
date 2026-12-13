@@ -302,6 +302,8 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
   // The traced disc seen through a pixel "offset" from the hole, "dist" from it in the lens's measure: the
   // ray the Ray Traced lens follows for the pixel crosses the disc's plane at most DISC_CROSSINGS times, and
   // at each the map of the flows that lie there (u_discMap) is read, nearest the camera first, each crossing
+  // its own map, side by side in the texture, of the flows where they stood when the light of that crossing's
+  // image left them (the primary, the second, the third; F4, drawDiscMap), each crossing
   // hiding what lies behind it by its own coverage times u_disc_hide. Returns the light the disc sends, to be
   // added, and in w the share of what lies behind it that comes through.
   // The lens's camera looks at the hole: hole to camera is -ahead. Round a hole that does not spin the ray's
@@ -399,7 +401,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
       // where it is and inside the map
       vec3 at = i == 0 ? at0 : (i == 1 ? at1 : at2);
       vec2 onMap = 0.5 + vec2(dot(at, u_discX), dot(at, u_discY)) * u_disc_mapScale;
-      vec4 matter = texture2D(u_discMap, onMap);
+      vec4 matter = texture2D(u_discMap, vec2((float(i) + onMap.x) / float(DISC_CROSSINGS), onMap.y));
       if (there[i] > 0.0 && abs(onMap.x - 0.5) < 0.5 && abs(onMap.y - 0.5) < 0.5 && matter.a > 0.0) {
         float r = radii[i];
         // The doublings of g there, and growing space's stretch over the straight line's time from the crossing to

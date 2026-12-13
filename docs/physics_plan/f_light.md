@@ -7,16 +7,8 @@ it its own way.
 
 Sources: light 2.9.
 
-- **Now.** Every image reads the scene as it stands this frame. A ray that goes half round the photon sphere
-  arrives about 16 GM / c³ later than the direct one; only the Horizon Grid and the light on the sheet count a
-  delay. The tilt of the camera's present a change of frame gives (relativity of simultaneity) waits for
-  light that takes its time (`docs/scene/flight.md`, "A change of the flight pushes everything at once", its
-  three facts).
-- **Target.** The flows have no state: `placeAt` gives a particle's place at any time. The traced disc draws
-  its map of the equator at the time each crossing's light left, one map a crossing. The field's is F43's,
-  worked out from each particle's motion.
-- **Done when.** A film of a single bright clump in a traced flow: its second image lags its first by 16
-  GM / c³ within 10%, in the scene's own light (`world.light`).
+- **Landed** (13.12.2026). A flow's strokes and the traced disc's map are drawn where their matter stood when its light left: each end of a stroke at the crossing of its particle's path with the camera's past light cone, by each image's own light time (`seenEnd` in `line_shaders.ts`, the field's `lightDelay`, Kerr's round a spin), the flow's stateless `placeAt` giving the place at any time in whichever life; the map one a crossing, side by side in its texture, each drawn at its crossing's image's light time from the lens's camera (`mapDelay`: the primary, the second, the third once round the photon sphere). The law "A clump of a traced flow is drawn on each crossing's map where it stood when that crossing's light left it" (`scripts/laws/rays.mjs`) is the Done when's, written and not run (no tests, 13.12.2026).
+- **Left.** The tilt of the camera's present a change of frame gives (relativity of simultaneity) is not drawn (`docs/scene/flight.md`, "A change of the flight pushes everything at once", its three facts). The third crossing's map is held by no law: `lightTimeTo` finds no single ray that winds 2 pi + psi. The frame's cost of three light times an end, a trail's 26 points cut at both images and three map draws is not measured.
 
 ### F9. Light round a ringing horizon is bent at its own distance: near the shadow
 
