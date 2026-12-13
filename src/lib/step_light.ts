@@ -67,7 +67,8 @@ export const MOTION_LIGHT_GLSL = `
   // leaving along "toEye" (kerrSeen's "frame"): log2(1 + frame . n), 0 with no spin. Light that turns so far
   // against space that it has no energy far away never reaches the eye; a way handed in that has it so (the
   // straight line, or a still hole's ray, near a horizon) is held at LEAST_CLIMB, the least a horizon leaves.
-  // The way each image's light leaves round a spin is still a still hole's ray (F40 of docs/physics_plan.md).
+  // The way each image's light leaves round a spin is Kerr's ray of its pixel as that observer sees it (kerrLeaving of
+  // behind_glsl.ts, F40).
   // The step's and the orbiting stars' (starLight of line_shaders.ts, their frame kerrSeen's of shift_light.ts)
   float framed (vec3 frame, vec3 toEye) {
     return frame == vec3(0.0) ? 0.0 : log2(max(1.0 + dot(frame, toEye), LEAST_CLIMB));

@@ -293,7 +293,12 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // by: the motion's shift is taken anew along each ray, the primary's by Ray Image's share of the way, as
       // its place is moved, the second's whole, as it has no straight line (0 for no motion: motionShift of
       // none is 0, as is the loop's doppler then); round a spinning hole with the turn of the observer who
-      // counts the motion (framed, of the frame did hands on)
+      // counts the motion (framed, of the frame did hands on), along Kerr's ray of the image's pixel as that observer
+      // sees it (kerrLeaving, F40): "kerr" the main hole's spin while it turns space, the step's spins[0] and axes[0]
+      // in the camera's frame, none at Spin 0
+      vec3 spinning = vec3(s_spinRight, -s_spinUp, -s_spinToward);
+      float chi = s_gravityStrength > 0.0 ? length(spinning) : 0.0;
+      vec4 kerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
       float secondShift = 0.0;
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
@@ -307,6 +312,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         vec2 at = primary ? (fromStart ? start : end) : (fromStart ? secondStart : secondEnd);
         float depth = primary ? (fromStart ? away.x : away.y) : (fromStart ? secondAway.x : secondAway.y);
         vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch, leaving);
+        if (!fromStart && by == which && which == 0 && near.y > 0.0 && kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, mainHole, eye, kerr, leaving);
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;

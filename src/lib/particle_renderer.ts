@@ -764,6 +764,9 @@ export interface FrameInput extends FieldInput {
   // pixels (below 0: behind the camera, not drawn), which the flows are set at too
   orbitTurn: Float32Array
   orbitFocal: number
+  // The main hole's spin as the stars move round it: its unit axis in the scene's axes, turned round where their time
+  // runs backwards, and chi (0: none), which Kerr's ray of each image takes (starKerr of line_shaders.ts, F40)
+  orbitSpin: Float32Array
   orbitDepth: number
   doppler: number
   // The tint that shift gives the particles: its colours round the vanishing point and toward the edges,
@@ -2228,6 +2231,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
     put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', frame.orbitDepth * ratio)
     setUniform3f(gl, u.turnZ, turn[6], turn[7], turn[8])
+    const spin = frame.orbitSpin
+    put4(gl, u.starSpin, 'axis.x', spin[0], 'axis.y', spin[1], 'axis.z', spin[2], 'chi', spin[3])
     // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
     setUniform2f(gl, u.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
   }

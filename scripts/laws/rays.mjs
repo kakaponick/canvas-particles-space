@@ -589,6 +589,122 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // F40: each image's light leaves a body along Kerr's ray of the image's pixel (kerrLeaving of BEHIND_GLSL): the
+  // photon's lambda and eta read off the pixel as the lens reads them, its p_r and p_theta at the body's r and theta,
+  // their signs as Ray Image's still ray hands them, turned into the way the observer who turns with space sees it.
+  // Edge on from 29 r_s in the programs' camera frame (x right, y down, the depth), the hole straight ahead, r_s 1 in
+  // the camera's measure, spinning about the picture's up, or its down for a flow going against the spin (a flow
+  // keeps its own turn, flowKerrWay giving the spin it turns round): a body on Kerr's circle in the equator is set
+  // where the ray of a pixel along the equator's line crosses its radius (kerrReach), on either side of the hole and
+  // on the ray's way to its nearest point and past it, so by its primary image and its second. Each program is handed
+  // the body's place, that pixel and the still ray's signs (here the ray's own), and its g is held to 1 / (-p . u) of
+  // that photon and the body: the step's stroke (kerrSeen's motion and frame, motionShift and framed along the way),
+  // starLight (the star's motion and frame as kerrSeen of shift_light.ts counts them) and flowLight (the traced disc's
+  // gas). The pixel handed is Kerr's own image of the body; the frame reads Ray Image's, kerrLeaving's simplification
+  const leaveStep = readGlsl(cutFunction(stepText, 'framed', ['kerrSeen', 'motionShift', 'climbedBy', 'kerrLapse', 'kerrLeaving']).text, CARD)
+  const leaveStar = readGlsl(cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starLight', ['kerrLeaving']).text, CARD)
+  const leaveFlow = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowLight', ['kerrLeaving', 'flowKerrWay']).text, CARD)
+  law('Round a spinning hole each image\'s light leaves a body along Kerr\'s ray of its pixel: matter on Kerr\'s circles in the equator going with the spin and against it, at spins 0.5 and 0.9, seen edge on from 29 r_s by both images, the step\'s stroke, starLight and flowLight each handed the way kerrLeaving reads off the image\'s pixel, as the null geodesics followed directly shift them, each g to 1%, as a card rounds it', t => {
+    const { lastOrbit } = m.kerr_orbit
+    const { discHeatPeak, discSpin } = m.disc_heat
+    const { kerrSeen } = m.shift_light
+    const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+    numbers[m.field_step.STEP_SLOTS.redshift] = 1
+    numbers[m.field_step.STEP_SLOTS.beam] = 4
+    const D = 29
+    const camera = 1 / (2 * D)
+    const focal = 1000
+    const unit = 100
+    const leave = `kerrLeaving(vec2(atx, aty), away, vec2(sx, sy), vec4(0.0, 0.0, ${(m.units.SHADOW_RADII * focal / D).toFixed(6)}, ${D.toFixed(1)}), vec3(0.0, 0.0, ${focal.toFixed(1)}),`
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+    // The flow's own axes in the camera's frame: x right, y toward the camera's back, so a positive Swirl turns it
+    // about the picture's down
+    const flowTurn = { u_turnX: [1, 0, 0, focal], u_turnY: [0, 0, -1, focal], u_turnZ: [0, 1, 0, 1], u_flowFrom: [0, 0], u_path: [1, 1, 0, 1], u_shift: [unit, 1, 0, 0], u_heat: [0, 0, 0, 4] }
+    let reached = 0
+    for (const spin of [0.5, 0.9]) {
+      const a = spin
+      for (const sense of [1, -1]) {
+        const going = sense > 0 ? 'with' : 'against'
+        const last = lastOrbit(spin, sense)
+        const along = discSpin(last)
+        // The hole's frame in the camera's: x toward the camera, z the spin's axis, y = z x x the static camera's right
+        const zh = [0, -sense, 0]
+        const xh = [0, 0, -1]
+        const yh = cross(zh, xh)
+        const edge = 2 * last
+        for (const r of [1.1 * edge, 1.5 * edge, 3 * edge]) {
+          const root = Math.sqrt(r)
+          const below = r ** 0.75 * Math.sqrt(r * root - 3 * root + 2 * sense * a)
+          const E = (r * root - 2 * root + sense * a) / below
+          const L = sense * (r * r - 2 * sense * a * root + a * a) / below
+          const delta = r * r - 2 * r + a * a
+          const big = (r * r + a * a) ** 2 - a * a * delta
+          const P = E * (r * r + a * a) - a * L
+          const ut = ((r * r + a * a) * P / delta - a * (a * E - L)) / (r * r)
+          const uphi = ((L - a * E) + a * P / delta) / (r * r)
+          const what = `spin ${spin}, the circle ${(r / 2).toFixed(2)} r_s out going ${going} it`
+          let seen = 0
+          for (const chi of [0, Math.PI]) {
+            for (const shadows of [1.1, 1.5, 2.5, 4]) {
+              for (const crossing of [0, 1]) {
+                const psi = Math.asin(Math.min(shadows * 3 * Math.sqrt(3) * camera, 1))
+                const ray = kerrReach(psi, chi, spin, Math.PI / 2, camera, 1 / r, crossing)
+                if (!ray) continue
+                seen++
+                // On a circle nothing moves along the radius: 1 / (-p . u) = 1 / (u^t - lambda u^phi)
+                const direct = 1 / (ut - ray.lambda * uphi)
+                // The body in the camera's frame, r_s from the hole, its ways there, and where the camera sees it
+                const sine = Math.sin(ray.theta)
+                const outward = [0, 1, 2].map(k => sine * (Math.cos(ray.phi) * xh[k] + Math.sin(ray.phi) * yh[k]) + Math.cos(ray.theta) * zh[k])
+                const offset = outward.map(v => v * r / 2)
+                const place = [offset[0], offset[1], D + offset[2]]
+                const turning = cross(zh, outward)
+                const turnSize = Math.hypot(...turning)
+                const around = turning.map(v => v / turnSize)
+                const south = cross(around, outward)
+                // Its motion as it keeps it (w): L / r round the axis, none along the radius on a circle
+                const w = around.map(v => v * L / r)
+                // The pixel of the ray, and the still ray's signs
+                const look = [0, 1, 2].map(k => Math.cos(psi) * [0, 0, 1][k] + Math.sin(psi) * (Math.cos(chi) * yh[k] + Math.sin(chi) * zh[k]))
+                const still = [0, 1, 2].map(k => Math.sign(ray.pr) * outward[k] + Math.sign(ray.ptheta) * south[k])
+                const inputs = {
+                  atx: place[0] * focal / place[2], aty: place[1] * focal / place[2], away: place[2],
+                  sx: look[0] * focal / look[2], sy: look[1] * focal / look[2], tx: still[0], ty: still[1], tz: still[2]
+                }
+                const where = `${what}, by the ray of the pixel ${shadows} shadows out on the ${chi ? 'left' : 'right'}${crossing ? ' past its nearest point' : ''}`
+                const [stepShift] = leaveStep({ ...inputs, ox: offset[0], oy: offset[1], oz: offset[2], wx: w[0], wy: w[1], wz: w[2], ax: zh[0], ay: zh[1], az: zh[2], spin, rs: r / 2, cosine: Math.cos(ray.theta) }, [
+                  'vec3 axis = vec3(ax, ay, az); vec3 frame = vec3(0.0);',
+                  'vec3 motion = kerrSeen(vec3(wx, wy, wz), vec3(ox, oy, oz), 1.0, axis, spin, vec3(0.0), frame);',
+                  'float shifted = 0.0; float kept = climbedBy(kerrLapse(rs, cosine, spin), shifted);',
+                  `vec3 toEye = ${leave} vec4(axis, spin), vec3(tx, ty, tz));`
+                ].join(' '), ['shifted + motionShift(motion, toEye) + framed(frame, toEye)'], { u_step: numbers })
+                t.within(`${where}: the step's stroke, g`, 2 ** stepShift, direct, 0.01)
+                const frame = new Float64Array(3)
+                const motion = kerrSeen(Float64Array.from(w), offset[0], offset[1], offset[2], 1, zh[0], zh[1], zh[2], spin, 0, 0, 0, frame)
+                const sigma = r * r + a * a * Math.cos(ray.theta) ** 2
+                const climb = sigma * delta / ((r * r + a * a) ** 2 - a * a * delta * sine * sine)
+                const [starShift] = leaveStar({ ...inputs, mx: motion[0], my: motion[1], mz: motion[2], climb, fx: frame[0], fy: frame[1], fz: frame[2], ax: zh[0], ay: zh[1], az: zh[2], spin },
+                  `float shifted = 0.0; vec3 n = ${leave} vec4(ax, ay, az, spin), vec3(tx, ty, tz)); float kept = starLight(vec4(mx, my, mz, climb), vec3(fx, fy, fz), vec3(0.0), vec4(n, 1.0), shifted);`, ['shifted'],
+                  { u_turnX: [1, 0, 0, focal], u_turnY: [0, 1, 0, focal], u_turnZ: [0, 0, 1], u_orbitFrom: [0, 0], u_light: [1, 1, 4, 0] })
+                t.within(`${where}: starLight, g`, 2 ** starShift, direct, 0.01)
+                // The flow's place in its own axes (device pixels) and the way its orbit runs there, a positive Swirl's
+                const own = [dot(offset, flowTurn.u_turnX), dot(offset, flowTurn.u_turnY), dot(offset, flowTurn.u_turnZ)].map(v => v * unit)
+                const [flowShift] = leaveFlow({ ...inputs, px: own[0], py: own[1], pz: own[2] },
+                  `float shifted = 0.0; vec3 n = ${leave} flowKerrWay(), vec3(tx, ty, tz)); float kept = flowLight(vec3(px, py, pz), vec3(py, -px, 0.0), vec4(n, 1.0), shifted);`, ['shifted'],
+                  { ...flowTurn, u_orbit: [along, last, discHeatPeak(last)] })
+                t.within(`${where}: flowLight, g`, 2 ** flowShift, direct, 0.01)
+              }
+            }
+          }
+          t.above(`rays reached ${what}`, seen, 0)
+          reached += seen
+        }
+      }
+    }
+    t.above('rays reached the bodies', reached, 0)
+  })
+
   // F29: the camera stands at rest D r_s from the hole, where its clock runs sqrt(1 - r_s / D) as fast as a far
   // one's, so a photon of energy E far away reaches it E / sqrt(1 - r_s / D). Each program that shifts light is
   // read with the number advance hands it for the camera's own climb: the step's (seenClimbing, after the

@@ -649,6 +649,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     orbitWidth: 1,
     orbitTurn: new Float32Array(9),
     orbitFocal: 0,
+    orbitSpin: new Float32Array(4),
     orbitDepth: 1,
     doppler: 0,
     tintAhead: createSceneColor(),
@@ -2516,6 +2517,17 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       frame.orbitRowNew = orbiters.rowNew
       frame.orbitDimmed = orbiters.dimmed
       frame.orbitFramed = orbiters.dimmed <= orbiters.framedTill
+      // The main hole's spin as the stars move round it (stepOrbiters' own: with gravity on and a mass to pull them),
+      // its axis turned round where their time runs backwards, as their motion's is: Kerr's ray of each image takes it
+      // (starKerr of line_shaders.ts, F40)
+      const starSpin = massShare * holeGrowth > 0 && orbitTuning.gravity > 0
+        ? Math.sqrt(settings.spinRight * settings.spinRight + settings.spinUp * settings.spinUp + settings.spinToward * settings.spinToward)
+        : 0
+      const starAxis = starSpin > 0 ? (state.orbitSpeed * dt < 0 ? -1 : 1) / starSpin : 0
+      frame.orbitSpin[0] = settings.spinRight * starAxis
+      frame.orbitSpin[1] = -settings.spinUp * starAxis
+      frame.orbitSpin[2] = -settings.spinToward * starAxis
+      frame.orbitSpin[3] = starSpin
       frame.orbitX = holeX
       frame.orbitY = holeY
       frame.orbitUnit = shadowRadius / SHADOW_RADII

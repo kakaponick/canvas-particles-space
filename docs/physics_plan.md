@@ -78,11 +78,10 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
-| F40 | Round a spinning hole each image's light leaves along Kerr's ray | | `behind_glsl.ts`, `step_stroke.ts`, `line_shaders.ts`, `particle_renderer.ts` |
 | F34 | Round a pair a particle's climb and the camera's are the pair's lapse | | `step_space_light.ts`, `step_sheet.ts`, `scene.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_stroke.ts` |
-| F45 | Round a spinning hole each image's light takes its time along Kerr's ray | F40 | `light_time.ts`, `kerr_trace.ts` |
+| F45 | Round a spinning hole each image's light takes its time along Kerr's ray | | `light_time.ts`, `kerr_trace.ts` |
 | F47 | Round a moving pair the light law reads a body's motion, not the coordinates' u: the stars | | `orbiters.ts` |
 | **`f_sheet.md`** | | | |
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts`, `scripts/lab/sheet.mjs` |

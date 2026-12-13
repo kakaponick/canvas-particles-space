@@ -1,7 +1,7 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { CLOSEST_CAMERA } from './lens_trace'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE } from './ray_image'
-import { SHADOW_RADII } from './units'
+import { LEAST_CLIMB, SHADOW_RADII } from './units'
 
 // The sweep of a ray past a camera near a hole, to where it leaves for ever: the step's and the line shaders'
 // (BEHIND_GLSL below), and a neutron star's face's (NEUTRON_GLSL of composite_bodies.ts), one text
@@ -375,6 +375,86 @@ ${CAMERA_LEG_GLSL}
     }
     if (other) return -outward * (reach * rayTan.x) - across;
     return outward * (reach * (rayTan.x - seenTan(straight, camera)));
+  }
+
+  // The way an image's light leaves a body round a spinning hole along Kerr's ray (F40), as the observer who
+  // turns with space there sees it: the observer whose count of the body's motion the caller holds (kerrSeen of
+  // step_light.ts and shift_light.ts, and the flows' gas, flowKerr of line_shaders.ts), so that 1 / (-p . u) is
+  // (alpha + omega sqrt(g_phi_phi) n_phi) / (gamma (1 - v . n)) with this n. The body stands at "at", "away" from the
+  // camera (fromHole's), its image is seen at "seen" on the picture, and "kerr" is the hole's spin, its unit axis in
+  // the camera's frame and chi (a / M), "still" the way imageShift handed back, a still hole's ray. In M, Boyer and
+  // Lindquist's coordinates, the photon of energy 1 far away: its lambda and eta are the pixel's (kerrAim of
+  // kerr_trace.ts, the static camera's, as the lens reads them; round a spin the camera is static, imageGrowth
+  // being a still hole's), its p_r = sqrt(R) / Delta and p_theta = sqrt(Theta) at the body's r and theta, and that
+  // observer counts its parts sqrt(R / (Sigma Delta)), sqrt(Theta / Sigma) and lambda sqrt(Sigma / A) / sin(theta)
+  // of its energy (1 - omega lambda) / alpha, which the unit way leaves out. The signs are the still hole's ray's:
+  // outward past the ray's nearest point, inward before it, and toward the equator's side the ray swings to, which
+  // its plane through the hole, the body and the camera gives; where they part from Kerr's, near a turning point,
+  // its part there is near 0. r is held no nearer than leastCapture, as kerrSeen holds it.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 13.12.2026, F40 of docs/physics_plan.md. What it leaves out: Kerr's own image of the body,
+  // the pixel whose ray passes through it; the pixel read is where Ray Image draws the image, a still hole's ray in
+  // the measure of the spinning hole's outline, and where that pixel's Kerr ray never reaches the body's r (R < 0)
+  // or its theta (Theta < 0), the way is the ray's at its turning point there, that part 0. Where it stops holding:
+  // as the spin grows and the image nears the shadow's edge, the second image most, where Ray Image's place stands
+  // farthest from Kerr's; in front of the shadow and far from the hole the two pixels meet [inferred: from the
+  // outline's stretch alone, not measured]. What nature's law would cost: Kerr's image solve for every image of
+  // every body a frame, a secant over Kerr's ray integrals (kerrRayFrom's Carlson integrals and Jacobi's functions,
+  // some hundreds of operations a step) where Ray Image's takes a table's read a step
+  vec3 kerrLeaving (vec2 at, float away, vec2 seen, vec4 hole, vec3 eye, vec4 kerr, vec3 still) {
+    vec4 from = fromHole(at, away, hole, eye);
+    vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
+    vec3 centre = point - from.xyz;
+    float unit = from.w * imageMass / SHADOW_RADII;
+    float apart = length(centre);
+    float size = length(from.xyz);
+    if (apart <= 0.0 || size <= 0.0 || unit <= 0.0) return still;
+    vec3 axis = kerr.xyz;
+    float a = kerr.w;
+    float a2 = a * a;
+    // The camera at rest 2 / u M from the hole, looking at it: forward to the hole, up toward the spin's pole
+    // square to forward, right = forward x up, the static frame's e_phi (kerrAim's)
+    float rr = 2.0 * max(apart / unit, CLOSEST_CAMERA);
+    vec3 forward = centre / apart;
+    float ci = -dot(forward, axis);
+    vec3 upward = axis + forward * ci;
+    float across = length(upward);
+    // On the axis any way square to forward is up, lambda 0
+    vec3 up = across > 0.000001 ? upward / across : normalize(cross(forward, abs(forward.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+    float si = max(across, 0.00001);
+    vec3 right = cross(forward, up);
+    vec3 look = normalize(vec3((seen - eye.xy) / eye.z, 1.0));
+    float sigmaCamera = rr * rr + a2 * ci * ci;
+    float rest = sigmaCamera - 2.0 * rr;
+    float ell = -(dot(look, right) * sqrt(rr * rr - 2.0 * rr + a2) * sigmaCamera + 2.0 * a * rr * si) / rest;
+    float lambda = si * ell;
+    float polar = sigmaCamera * dot(look, up) / sqrt(rest);
+    float eta = polar * polar + ci * ci * (ell * ell - a2);
+    // The body: its r, held no nearer than leastCapture, and its theta, with the ways of its own frame
+    vec3 outward = from.xyz / size;
+    float kept = ${1 - LEAST_CLIMB};
+    float r = max(2.0 * size / unit, (1.0 + sqrt(max(1.0 - kept * kept * a2, 0.0))) / kept);
+    float cosTheta = dot(outward, axis);
+    vec3 turning = cross(axis, outward);
+    float sinTheta = length(turning);
+    if (sinTheta < 0.0001) return still;
+    vec3 around = turning / sinTheta;
+    vec3 south = cross(around, outward);
+    float r2 = r * r;
+    float cos2 = cosTheta * cosTheta;
+    float sigma = r2 + a2 * cos2;
+    float delta = r2 - r - r + a2;
+    float spread = r2 + a2;
+    float big = spread * spread - a2 * delta * sinTheta * sinTheta;
+    float lead = spread - a * lambda;
+    float radial = lead * lead - delta * (eta + (lambda - a) * (lambda - a));
+    float swing = eta + cos2 * (a2 - lambda * lambda / (sinTheta * sinTheta));
+    float alongR = sqrt(max(radial, 0.0) / (sigma * delta));
+    float alongTheta = sqrt(max(swing, 0.0) / sigma);
+    vec3 n = outward * (dot(still, outward) < 0.0 ? -alongR : alongR) + south * (dot(still, south) < 0.0 ? -alongTheta : alongTheta) +
+      around * (lambda * sqrt(sigma / big) / sinTheta);
+    float length2 = dot(n, n);
+    return length2 > 0.0 ? n * inversesqrt(length2) : still;
   }
 
   // The light a hole's image of a point "across" from the hole's centre on the picture carries, as a multiple

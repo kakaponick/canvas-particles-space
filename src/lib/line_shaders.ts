@@ -35,7 +35,11 @@ export const ORBIT_ROWS = {
   // Side), and Doppler Tint, its turn per doubling
   toward: ['colour.r', 'colour.g', 'colour.b', 'tint'],
   // The colour it turns toward as its light comes redder (Receding Side)
-  away: ['colour.r', 'colour.g', 'colour.b']
+  away: ['colour.r', 'colour.g', 'colour.b'],
+  // The main hole's spin as the stars move round it (stepOrbiters), which Kerr's ray of each image takes (F40;
+  // starKerr): its unit axis in the scene's axes, turned round where the stars' time runs backwards, and chi (0:
+  // none, the hole spins not or turns no space)
+  starSpin: ['axis.x', 'axis.y', 'axis.z', 'chi']
 } as const satisfies UniformRows
 
 // The lattice's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -216,12 +220,14 @@ ${BEHIND_GLSL}
   // second image where Ray Image draws none. In "ray" the way the light of this corner's end leaves it along
   // the image's own ray (xyz, the camera's frame: imageShift's "leaving") and the share of its shift taken
   // along it (w: Ray Image's share for the primary, the whole for the second, 0 for none solved), as the
-  // field's stroke takes a particle's (rayShift in step_stroke.ts)
+  // field's stroke takes a particle's (rayShift in step_stroke.ts). Round a spinning hole ("kerr": its unit axis in the
+  // camera's frame and chi, none for a hole that does not spin) the ray of the main hole's image is Kerr's, as the
+  // observer who turns with space sees it (kerrLeaving, F40)
   // Every solve is one call in one loop, so the card's compiler writes imageShift out once
   // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, this
   // corner's end by the hole whose image it is with its stretch. The ends are solved with no seed, so two
   // pieces of a line meet at one place
-  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, out vec4 moved, out vec4 shape, out vec4 ray) {
+  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, vec4 kerr, out vec4 moved, out vec4 shape, out vec4 ray) {
     moved = vec4(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
     ray = vec4(0.0);
@@ -255,6 +261,7 @@ ${BEHIND_GLSL}
         ray.xyz = leaving;
       }
     }
+    if (which == 0 && kerr.w > 0.0) ray.xyz = kerrLeaving(end, last ? away.y : away.x, end + ownMove, hole, eye, kerr, ray.xyz);
     // A step outward goes along the line from the centre by the image's stretch there; a step across the
     // line from the centre turns round it with the image, by no more than carries "least" as far as the
     // image stands from the centre, or than the line's own where that is the more
@@ -406,12 +413,13 @@ ${BEHIND_GLSL}
   // last's), and where the holes' rays move it (Ray Image, by "imaged" of it: 0 for what is laid on the
   // sheet, which is drawn on a diagram's surface), its ends' moves and the rays' map beside this corner's
   // end (pieceImage; "width" the line's, in the layer's pixels), at the image this draw is of (u_second),
-  // and the ray this corner's end's light leaves along there (pieceImage's "ray").
+  // and the ray this corner's end's light leaves along there (pieceImage's "ray"; round a spinning hole, "kerr",
+  // Kerr's).
   // Comes back the share of its light the piece is drawn with, 0 for one not drawn.
   // The rays stretch a line's width no farther than a twelfth of a turn round its hole's centre, as a piece
   // is drawn no farther round it than a sixth (rayTorn): "least" is its half width over the tangent of that,
   // and what an end nearer the centre sweeps round the ring past it is not drawn
-  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, out vec4 moved, out vec2 front, out vec4 shape, out vec4 ray) {
+  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, vec4 kerr, out vec4 moved, out vec2 front, out vec4 shape, out vec4 ray) {
     moved = vec4(0.0);
     front = vec2(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
@@ -421,7 +429,7 @@ ${BEHIND_GLSL}
     vec2 spin = vec2(u_sideShape_spins, u_sideShape_spinTurn);
     float image = u_sideEye_rayImage * imaged;
     float near = rayNear(u_sideMain, u_sideSecond, image);
-    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, moved, shape, ray);
+    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, kerr, moved, shape, ray);
     // A second image stands in front of the holes whole, and so does what Ray Image takes whole
     front = vec2(1.0);
     if (!other && near < 1.0) {
@@ -626,6 +634,14 @@ ${ORBIT_GLSL}${LINE_LIGHT_GLSL}
     return vec3(u_orbitFrom * (u_turnY_depth / max(u_turnX_focal, 1.0)) + turned.xy, u_turnY_depth + turned.z);
   }
 
+  // The main hole's spin as Kerr's ray of each image takes it (pieceSide, kerrLeaving of BEHIND_GLSL): its unit axis
+  // turned into the camera's frame and chi, none with no spin. Only the program with the frame reads it, as only it
+  // counts a star's motion as the observer who turns with space does (orbitFramed)
+  vec4 starKerr () {
+    if (u_starSpin_chi <= 0.0) return vec4(0.0);
+    return vec4(u_turnX_to * u_starSpin_axis.x + u_turnY_to * u_starSpin_axis.y + u_turnZ * u_starSpin_axis.z, u_starSpin_chi);
+  }
+
   // The share of its light, in light, a star sends from one end of a stretch as it reaches the eye, the
   // doublings of its frequency added to "shifted": "left" the light it left with there (its motion as the
   // observers at rest beside the holes count it, or round a spin the observer who turns with space, in the
@@ -726,7 +742,7 @@ ${framed ? `      frameAt = more.yzw;
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(first, last, away, toLast, 1.0, width, moved, front, shape, ray);
+    float lit = pieceSide(first, last, away, toLast, 1.0, width, ${framed ? 'starKerr()' : 'vec4(0.0)'}, moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -1083,8 +1099,8 @@ ${DISC_SHIFT_GLSL}
   // sqrt(g_phi_phi) n_phi) and its p_r sqrt(Sigma / Delta) n_r over the same, in that equator (Sigma = r^2, the
   // place's distance its r: a particle off the flow's plane by its height is on an orbit tipped by as much,
   // flowKerr). Along the straight
-  // line and the image's ray, by the share ray.w of the way, as seenMotion takes them; the way each image's light
-  // leaves is still a still hole's ray (F40). Its tilt out of the spin's equator is the traced disc's agreed
+  // line and the image's ray, by the share ray.w of the way, as seenMotion takes them, the image's ray Kerr's
+  // (flowKerrWay, kerrLeaving). Its tilt out of the spin's equator is the traced disc's agreed
   // simplification (disc_heat.ts, 11.12.2026: the equator's spin with the inner edge of its tilt); at Spin 0 it
   // is flowLight's own law. Inside the horizon, nothing reaches the eye
   float flowKerrLight (vec3 place, vec3 along, float dist, float r, vec4 ray, inout float shifted) {
@@ -1114,6 +1130,16 @@ ${DISC_SHIFT_GLSL}
     float doppler = u_shift_doppler * shift;
     shifted += doppler;
     return shiftLight(doppler, u_heat_beam);
+  }
+
+  // The spin the flow's gas turns round (flowKerrLight) as Kerr's ray of each image takes it (pieceSide, kerrLeaving
+  // of BEHIND_GLSL, F40): about the flow's own axis at the spin u_orbit_spin, the way its orbit turns where that is
+  // above 0, so the ray and the gas take one hole, the observer who turns with space round it seeing both; none at
+  // Spin 0. Its tilt out of the hole's own equator is the traced disc's agreed simplification (flowKerrLight)
+  vec4 flowKerrWay () {
+    if (u_orbit_spin == 0.0) return vec4(0.0);
+    vec3 axis = normalize(cross(u_turnX_to, u_turnY_to));
+    return vec4(axis * ((u_path_wound < 0.0) == (u_orbit_spin > 0.0) ? 1.0 : -1.0), abs(u_orbit_spin));
   }
 
   // The share of its light, in light, a flow's matter at "place" (device pixels from its hole, in the flow's
@@ -1363,7 +1389,7 @@ ${DISC_SHIFT_GLSL}
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(start, finish, away, toNewer, imaged, width, moved, front, shape, ray);
+    float lit = pieceSide(start, finish, away, toNewer, imaged, width, flowKerrWay(), moved, front, shape, ray);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;

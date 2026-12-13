@@ -112,38 +112,6 @@ Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`
   sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
   master is in the commit.
 
-### F40. Round a spinning hole each image's light leaves along Kerr's ray
-
-Sources: F28 (13.12.2026: `kerrSeen` and `framed` in `step_light.ts`, the law "Round a spinning hole a particle's
-light is shifted by its motion as the observer who turns with space counts it" in `scripts/laws/rays.mjs`);
-F40's first part (13.12.2026: the orbiting stars, `kerrSeen` of `shift_light.ts`, `seenFramed` in
-`line_shaders.ts`, the law "Round a spinning hole an orbiting star's light is shifted"); F40's second part
-(13.12.2026: the flows drawn as strokes, `flowKerrLight` in `line_shaders.ts`, the law "Round a spinning hole a
-flow drawn as strokes is shifted as the traced disc's gas"); `imageShift` in `behind_glsl.ts`; the lens's
-`kerrAim` (`kerr_glsl.ts`).
-
-- **Size.** At the defaults 0: Spin 0. Edge on from 29 r_s, near the last stable orbit going with the spin
-  (measured against Kerr's rays followed back to the orbit, `kerrReach` of `scripts/laws/direct.mjs`, 13.12.2026):
-  a field particle's shift, F28's law, handed a still hole's ray through its place in place of Kerr's (what Ray
-  Image hands each image round a spin) is off by 3.8%, 18% and 80% at Spin 0.5, 0.9 and 0.998, in front of the
-  shadow, and an orbiting star's and a flow's by as much, since F40's first and second parts gave them the same
-  law of the body's motion.
-- **Now.** The field's particles, the orbiting stars and the flows drawn as strokes take their motion as the
-  observer who turns with space counts it (the flows as the traced disc's gas, Kerr's circle and plunge), but the
-  way each image's light leaves is Ray Image's, a still hole's ray in the measure of the spinning hole's outline.
-- **Law.** g = 1 / (-p . u) for a photon of energy 1 far away: with the observer who turns with space, (alpha +
-  omega sqrt(g_phi_phi) n_phi) / (gamma (1 - v . n)), v the body's speed that observer counts and n the way
-  Kerr's ray to the camera leaves the body, as that observer sees it.
-- **Target.** Each image's way from Kerr's ray through the body (the lens's `kerrAim` read at the image's place,
-  or Kerr's own image solve), for the field's stroke, the stars' and the flows' lines: the photon's lambda and
-  eta of the image's pixel, its p_r and p_theta at the body's r and theta (their signs by which side of its
-  nearest point and of the equator the body stands on the way), turned into n as that observer sees it, gated on
-  the spin so Spin 0 keeps its bytes. A pixel whose Kerr ray never reaches the body's r, where Ray Image's place
-  is a still hole's, is read first: how far the still hole's image stands from Kerr's at the Size's places.
-- **Done when.** A law: edge on from 29 r_s at spins 0.5 and 0.9, matter on Kerr's circles by both images, the
-  way each program hands its shift (the step's stroke, `starLight`, `flowLight`) against `kerrReach`, each g to
-  1%; the step's and the lines' microseconds at Spin 0.9 before and after in `docs/step_cost.md`.
-
 ### F34. Round a pair a particle's climb and the camera's are the pair's lapse
 
 Sources: F29 (12.12.2026, the yes over `cameraClimb` in `scene.ts`); `pair_metric.ts` (`pairMetric`).
@@ -273,7 +241,8 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
 ### F45. Round a spinning hole each image's light takes its time along Kerr's ray
 
 Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image's ray); `shadowToward`
-(`behind_glsl.ts`: a spinning hole takes Ray Image's table in the measure of its own outline); F40; `kerrReach`
+(`behind_glsl.ts`: a spinning hole takes Ray Image's table in the measure of its own outline); F40 (13.12.2026:
+`kerrLeaving` of `behind_glsl.ts`, each image's way from Kerr's ray of its pixel); `kerrReach`
 (`scripts/laws/direct.mjs`).
 
 - **Size** (13.12.2026: Spin 0.9, the camera 28.9 r_s off in the equator, rays in the equator followed directly in
@@ -285,9 +254,8 @@ Sources: F44 (13.12.2026: `light_time.ts`, Schwarzschild's time along each image
   the measure of the hole's outline, with neither Kerr's dragging of the ray nor its shape.
 - **Law.** Along Kerr's null geodesic of the image, in Mino time with E = 1, dt / dgamma = (r^2 + a^2)(r^2 + a^2 -
   a lambda) / Delta + a (lambda - a sin^2 theta), from the place to the camera at rest.
-- **Target.** The time of each image's Kerr ray (F40's) over a closed form, tabulated by the spin as the light
+- **Target.** The time of each image's Kerr ray (F40's, `kerrLeaving`'s lambda and eta) over a closed form, tabulated by the spin as the light
   of a spin's disc is, read beside F44's.
-- **Waits for.** F40 (each image's ray round a spin, Kerr's).
 - **Done when.** A law: round spins 0.5, 0.9 and 0.998 the time read against Kerr's ray followed directly, within
   what moves an image half a pixel at Base Speed 0.044 c and on the fall, from the default camera in the equator
   and off it; the mirror rows of what is written twice.
