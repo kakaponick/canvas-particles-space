@@ -38,7 +38,7 @@ is the next free on master: several agents write packages at once, so name it af
 list`), where a package not yet landed may hold the next number, and look again after the rebase. An operator's decision on a package
 is written in its section, dated; a simplification's yes goes over its code (CLAUDE.md). A stand-in its Target
 takes (one state standing for another, a closed form for a solve) is marked `[inferred]` until a number says
-what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t; F41's static places reach a camera past that horizon only within asin(s / (g D)) of the hole, none farther from it than the camera), and a law's reference keeps every body of the scene the law runs in. A range its Done when asks that another open package owes (E59's held growth past `GROWN_MOST`, in E61's) is named as waiting for that package. What nature's law
+what it leaves out, so whoever takes the package measures it before building on it (step 3); it is read first over the range its own Done when asks (E60's static clock ended at the growth's own horizon, inside its 3 R_t; F41's static places reach a camera past that horizon only within asin(s / (g D)) of the hole, none farther from it than the camera), and a law's reference keeps every body of the scene the law runs in. A range its Done when asks that another open package owes (E59's held growth past `GROWN_MOST`, in E61's) is named as waiting for that package. A Target that makes a step exact where a closed form holds (a pull held over a piece) is read before it is entered on the step's model at its own pieces and at finer ones, over a field of the scene: the case it makes exact does not judge it (E30's drag integral, exact to 3e-10 in a held pull, left the field's paths farther from the equation). What nature's law
 would cost is read off what the law needs, not off its data's file: of NRSur7dq4's 17.5 MB the last 100 M of its
 dynamics are 0.27 (E27).
 
@@ -69,11 +69,11 @@ Packages that edit one file take turns; the rest run side by side.
 | E9 | Expansion's redshift follows from Expansion | | `field_step.ts` |
 | E10 | The blast and the flows keep what gravity keeps | | `blast.ts`, `flows.ts`, `field_step.ts` |
 | E22 | Orbital Force's past where a ring holds matter round a spin whose axis is not the swirl's | | `newborn_swirl.ts`, `field_feedback.ts` |
-| E30 | Under Inertia below 1 a piece moves a body by the drag's own integral | | `step_space.ts`, `step_stream.ts` |
 | E31 | Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law | | `step_space.ts`, `step_pair.ts`, `orbiters.ts` |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E49 | Near a moving hole a body keeps its clock's root from one frame to the next | | `step_record.ts`, `step_space.ts`, `step_pair_whirl.ts`, `orbiters.ts` |
 | E62 | A field law of six seeds reads its bar at a chance it names | | `scripts/laws/birth.mjs` |
+| E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_laws.ts`, `step_space.ts`, `scripts/laws/step_model.mjs` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance | | `composite_shader.ts`, a table as `magnetosphere_table.ts` |

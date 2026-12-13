@@ -82,28 +82,6 @@ under E22; `layStream`, `carrySpace` and `ringsOf` in `newborn_swirl.ts`, `redra
   only some births settle, the rest made anew until one does.
 - **Done when.** E22's waiting law holds and is entered as a law; the page's wait where it changes is in
   `docs/past_cost.md`.
-### E30. Under Inertia below 1 a piece moves a body by the drag's own integral
-
-Sources: E14's finding of 11.12.2026 (the law waiting for this in `scripts/laws/birth.mjs`); `kickOver` and
-`inertiaOver` in `step_laws.ts`, a piece of `stepSpace`.
-
-- **Now.** A piece is a half kick, a move, a half kick. Under Inertia below 1 each kick solves the drag's
-  equation for a pull held over it, and the move is taken whole at the speed the opening kick leaves: a body
-  let go at rest is carried 1 + a S / 12 of the equation's way in a piece S long, a = −ln Inertia a frame,
-  0.9% more in a 60 Hz frame at Inertia 0.9 and 4.8% in a step of the past, six frames. On the step's model a
-  fall dragged at Inertia 0.9 meets the horizon at 0.7046 c in the past's steps, where the fall worked out
-  exactly gives 0.7038 and pieces four times finer 0.7037. The law of the placed field tells since E14: a
-  body stands by the far camera's clock down to 1.001 of the horizon, enough of them at that speed (8 of the
-  whole past's faster than the placed field's fastest, where two draws of one stream give 7 once in 128).
-- **Law.** dv/dτ = a (flow − v) + b F (`docs/scene/step.md`, "A step is a half kick, the move and a half
-  kick"): for a pull held over a piece its place has a closed form, as its speed has.
-- **Target.** The move takes the drag's own integral: the speed the opening kick leaves, and
-  (sinh x / x − 1) / (e^x − 1) of what that kick changed given back, x the drag's rate times half the piece;
-  the stream's turn (`streamMove`) with it. A few operations a piece under Inertia below 1, no pass.
-- **Done when.** The law waiting for this holds and is entered as a law; a law: a body let go at rest in a
-  steady pull under Inertia 0.5 and 0.9 stands where the equation puts it after a piece of one frame and of
-  six, within 1e-6.
-
 ### E31. Inside a twentieth of its horizon's radius a hole of a pair moves a body by its own law
 
 Sources: E14 (11.12.2026: `PAIR_FLOOR` in `units.ts`, the law waiting for this in `scripts/laws/birth.mjs`);
@@ -209,3 +187,33 @@ law there under E62.
   (`fieldSeed` times 0x9e3779b1), wherever a model's draw adds seeds.
 - **Done when.** The waiting law of `scripts/laws/birth.mjs` under E62 holds at the bar chosen, its chance written in
   the laws' comments; E22's, E47's and E55's field laws hold at it.
+
+### E64. Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks
+
+Sources: E30, deleted as untrue on 13.12.2026 (the drag's own integral in the move left the field farther from the
+drag's equation, its commit says by how much); the law waiting for this in `scripts/laws/birth.mjs`; `pieceSpan` in
+`step_laws.ts` and its bound in `stepSpace`.
+
+- **Now.** On the step's model a fall dragged at Inertia 0.9 meets the horizon at 0.7046 c in the past's steps of six
+  frames, where the fall worked out exactly gives 0.7038 and pieces four times finer 0.7037; the move by the drag's
+  own integral leaves it at 0.7046, so the speed is the pieces', not the move's. The law of the placed field tells
+  since E14: a body stands by the far camera's clock down to 1.001 of the horizon, enough of them at that speed (8 of
+  the whole past's faster than the placed field's fastest, where two draws of one stream give 7 once in 128). A
+  piece is bounded by the body's own motion and its room (`pieceSpan`), and a dragged body is slower than a free one
+  where the pull grows as steeply `[inferred: the cause]`.
+- **Size.** Measured on the step's model (13.12.2026): 600 bodies of the waiting law's field (Base Speed 0, a column
+  2 000 deep, the hole at its middle, a birth disc of 300, Inertia 0.9) over 3 600 frames, its pieces against
+  pieces four times finer, projected on a 1920 x 1080 frame. In the past's steps of six frames a frame's offsets are
+  0.020 px at the 95th percentile and 0.12 at the 99th, a body's farthest over its life 0.54 px for 90% and 0.66 for
+  99%, 92 of 600 past half a pixel at some step; in 60 Hz frames 0.016 px for 99%. The main thread places this field
+  by its exact fall and hands the card no past: a past the card runs under drag (round a spin, a second hole,
+  Gravity below 0) shows its last step on the first frame, not measured there, nor the light of the bodies at the
+  horizon, whose lapse is some 0.03 at 1.001 of it. Measured there under half a pixel and a step of an 8-bit
+  channel, this goes under "Left as it is" with its law.
+- **Law.** dv/dτ = a (flow − v) + b F: the step's pieces at their own fineness meet the horizon at the fall's speed,
+  as pieces finer do.
+- **Target.** The cause read on the model first: the pieces near the horizon under Inertia 0.9 against Inertia 1's
+  at one place; then, if it is the bound, a bound that reads the pull's change along the piece beside the body's
+  motion. Its rounds in the past (`took`) against master's.
+- **Done when.** The law waiting for this holds and is entered as a law; the size measured where the card runs a
+  past under drag; the past's rounds against master's in the commit.

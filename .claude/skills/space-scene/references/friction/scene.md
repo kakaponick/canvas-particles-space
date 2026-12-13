@@ -25,6 +25,19 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `momentum` in `src/lib/scene_measure.ts`, `scripts/measure.mjs`; the habit: a ring's loss is read with
   `node scripts/lab.mjs step --engine --shader-birth --set '{"orbitSpread":0}'`, whose ring line reads one ring.
 
+### A package's Target judged by the one case it makes exact (2026-12-13)
+- Wanted / got: E30, the move of a dragged piece by the drag's own integral, exact for a pull held over the piece
+  (3e-10, where the move at the opening kick's speed is 0.86% to 5.2% off); built in the step's model, it left the
+  default field's paths farther from the drag's equation than master (bodies past half a pixel in 30 s at Inertia
+  0.5, 18 against 27), and the fall its waiting law reads still met the horizon at 0.7046 c. The package was deleted.
+- Cause: the move's own drag error, S³ g d'/24 a piece, takes a quarter off the leapfrog's S³ b F'/6 where a body
+  rides its terminal speed in a pull that changes; the Target took the one and left the other whole. Its Now named
+  the error the held case shows, not the field's.
+- Missing: a lab command that runs a change of the step's model against master's model and against pieces finer,
+  over a field of a scene, and prints each body's offset on the frame (median, 90%, 99%, and how many pass half a
+  pixel); the scripts that did it stood outside the repository.
+- Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs` (`fine`).
+
 ### A traced disc's band past seven radii drawn as specks (2026-12-13)
 - Wanted / got: the traced disc out to where Novikov and Thorne's light falls to 3% (`flowAFrom` and `flowATo`
   4.45, `flowASpread` 6.5, 1.2 to 7.7 radii, Black Hole Size 8, the camera from 11 to 180 radii); the disc

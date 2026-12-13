@@ -314,7 +314,7 @@ export default function birth ({ law, waiting }, m) {
   const BANDS = [0, 2, 5, 10, 20, 40, 70, 100]
   const COUNTED = 6000
 
-  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4, and dragged at Inertia 0.9 (the placed against the whole past\'s fastest; the other way waits for E30) and 0 (at Gravity 4, a quarter of the fall)', t => {
+  law('Where every newborn falls from rest toward one hole, the field its fall places is the one the step\'s whole past leaves, on a model of the step at the step\'s own pieces: within 2 r_s, by the bands of distance out to 100 r_s and at the far end, each within three standard deviations of the two counts\' noise, and by the fastest, at Pull Falloff 2 and 4, and dragged at Inertia 0.9 (the placed against the whole past\'s fastest; the other way waits for E64) and 0 (at Gravity 4, a quarter of the fall)', t => {
     for (const extra of [{ gravityFalloff: 2 }, { gravityFalloff: 4 }, DRAGGED_FALL, { gravityInertia: 0, gravityStrength: 4 }]) {
       const gravityFalloff = JSON.stringify(extra)
       const { steps, one, other } = fallField(extra)
@@ -332,13 +332,11 @@ export default function birth ({ law, waiting }, m) {
     }
   })
 
-  // E30: under Inertia below 1 a piece moves a body at one speed, the one its opening kick leaves, where the
-  // drag's own equation slows it along the way: a body let go at rest is carried 1 + a S / 12 of the equation's
-  // way in a piece S long, a = -ln Inertia a frame, 5% in the past's steps of six frames at Inertia 0.9. So a
-  // dragged fall meets a horizon 0.1% too fast there (0.7046 c against the placed field's 0.7038; 0.7037 at
-  // pieces four times finer), and since a body stands by the far camera's clock down to the nearest a horizon
-  // takes (E14), enough of them stand at that speed to tell
-  waiting('E30', 'Dragged at Inertia 0.9, where every newborn falls from rest toward one hole, the step\'s whole past leaves no more bodies faster than the placed field\'s fastest than two draws of one stream give, fewer than 7 but once in 128, on a model of the step at the step\'s own pieces', t => {
+  // E64: a dragged fall meets a horizon 0.1% too fast in the past's steps of six frames at Inertia 0.9 (0.7046 c
+  // against the placed field's 0.7038; 0.7037 at pieces four times finer), the pieces' and not the move's: the
+  // move by the drag's own integral (E30, deleted 13.12.2026) left it at 0.7046. Since a body stands by the far
+  // camera's clock down to the nearest a horizon takes (E14), enough of them stand at that speed to tell
+  waiting('E64', 'Dragged at Inertia 0.9, where every newborn falls from rest toward one hole, the step\'s whole past leaves no more bodies faster than the placed field\'s fastest than two draws of one stream give, fewer than 7 but once in 128, on a model of the step at the step\'s own pieces', t => {
     const { one, other } = fallField(DRAGGED_FALL)
     t.below(`the whole past's faster than the placed field's fastest, ${one.fastest.toFixed(4)} c, the whole past's own ${other.fastest.toFixed(4)} c`, fasterThan(other.speeds, one.fastest), 7)
   })
