@@ -79,7 +79,7 @@ Packages that edit one file take turns; the rest run side by side.
 | E66 | A spinning hole of a pair takes a body where one alone does | | `step_space_pair.ts`, `scripts/laws/step_model.mjs`, `orbiters.ts` |
 | **`f_light.md`** | | | |
 | F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
-| F9 | Light round a ringing horizon is bent at its own distance: near the hole (the far law landed) | | `scripts/ringdown/bend.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
+| F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | F39 | A trail's spare slices are drawn only where a trail asks for them | | `line_shaders.ts`, `flows.ts`, `particle_renderer.ts` |
 | F25 | A blast's light through the far field of a turning pair | | `pair_metric.ts`, `blast_echo_moving.ts` |
 | F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |

@@ -21,7 +21,7 @@ import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, sampleBlast } from './blast'
 import { RINGDOWN_PHYSICAL_DECAY, RINGDOWN_PHYSICAL_FREQUENCY, getRingdownTiming, type RingdownTiming } from './ringdown'
-import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringShape, shapeForm, strikeRing } from './ring_modes'
+import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringQuadrupole, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain, type MergerPhases } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
 import { createTitleLife, sampleTitle } from './title_life'
@@ -493,6 +493,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   let kickHeld = false
   const pairOval = new Float64Array(6)
   const holeShape = new Float64Array(11)
+  // The struck hole's part of it, and its mass quadrupole in the scene and then in the camera's right, down and
+  // ahead (ringQuadrupole), which the composite bends light by (ringBend)
+  const struckShape = new Float64Array(11)
+  const struckQuad = new Float64Array(6)
   // What the merger's table was laid for: the ring's build and the sheet's directions
   const sheetLaid = new Float64Array(7)
   // A shape read along two directions (shapeForm)
@@ -794,6 +798,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       remnantDeep: 0.6,
       remnantDim: 0.7,
       holeOval: new Float32Array(11),
+      ringBend: new Float32Array(11),
       ringSheet: new Float32Array(RING_TONES * RING_TERM_FLOATS),
       mergerTable: new Float32Array(MERGER_ROWS * MERGER_SAMPLES * 4),
       mergerVersion: 0,
@@ -2221,7 +2226,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     if (mergerMost !== 0) {
       mergerShape(merged, sinceMerger / mergerUnit, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], mergerMost, holeShape, 0)
     }
-    ringOval(struck, sinceRing, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], state.ringdownAmplitude, holeShape, 0)
+    struckShape.fill(0)
+    ringOval(struck, sinceRing, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], state.ringdownAmplitude, struckShape, 0)
+    for (let part = 0; part < holeShape.length; part++) holeShape[part] += struckShape[part]
     // xx n.x^2 + xy n.x n.y + yy n.y^2 = (xx + yy) / 2 + Re((xx - yy - i xy) / 2 (n.x + i n.y)^2)
     shapeForm(pairOval, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
     holeShape[0] += 0.5 * (ringRead[0] + ringRead[2])
@@ -3198,6 +3205,33 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     for (let part = 0; part < holeShape.length; part++) shaped += Math.abs(holeShape[part])
     const oval = horizon > 0 && shaped > MIN_HOLE_OVAL
     for (let part = 0; part < holeShape.length; part++) composite.holeOval[part] = oval ? holeShape[part] : 0
+    // The struck hole's quadrupole in the camera's right, down and ahead, Wobble Size times its own, M^3 (xx,
+    // yy, zz, then xy, xz, yz), and its part of the oval (the mean, h_2 and h_4), which the composite lets go
+    // where the quadrupole's bend takes over (ringBend in ring_modes.ts); all nought while it does not ring
+    const bent = composite.ringBend
+    bent.fill(0)
+    if (oval && struck.rings && sinceRing > 0 && state.ringdownAmplitude !== 0) {
+      ringQuadrupole(struck, sinceRing, struckQuad)
+      const q = struckQuad
+      for (let row = 0; row < 3; row++) {
+        for (let col = row; col < 3; col++) {
+          const ax = seenTurn[3 * row]
+          const ay = seenTurn[3 * row + 1]
+          const az = seenTurn[3 * row + 2]
+          const bx = seenTurn[3 * col]
+          const by = seenTurn[3 * col + 1]
+          const bz = seenTurn[3 * col + 2]
+          const value = state.ringdownAmplitude * (
+            ax * (q[0] * bx + q[1] * by + q[2] * bz) + ay * (q[1] * bx + q[3] * by + q[4] * bz) + az * (q[2] * bx + q[4] * by + q[5] * bz))
+          bent[row === col ? row : row + col + 2] = value
+        }
+      }
+      bent[6] = struckShape[0]
+      bent[7] = struckShape[3]
+      bent[8] = struckShape[4]
+      bent[9] = struckShape[7]
+      bent[10] = struckShape[8]
+    }
     // The gravitational wave is that wobble carried outward at the world's speed of light: every point shows
     // the wobble the horizon had when the wave left it. It is off once its last ripples are past the far
     // corner and its longest tone has faded

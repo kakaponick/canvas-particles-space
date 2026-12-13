@@ -5,10 +5,11 @@
 import { frameOf } from './stand_in.mjs'
 import { COS, swsh, zerilliRatio } from '../ringdown/strain.mjs'
 import { C2, SHADOW, contract, farAgainstRay, harmonicTensor, toneQuadrupole } from '../ringdown/bend.mjs'
+import { leaningField, tracedBend, vacuumResidual } from '../ringdown/bend_curved.mjs'
 
 export default function ringing ({ law }, m) {
   const { kerrTone, RINGDOWN_PHYSICAL_FREQUENCY, RINGDOWN_PHYSICAL_DECAY, getRingdownTiming } = m.ringdown
-  const { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringOval, ringShape, ringTone, shapeForm, strikeRing } = m.ring_modes
+  const { RING_TERM_FLOATS, RING_TONES, createRing, ringBend, ringForms, ringOval, ringQuadrupole, ringShape, ringTone, shapeForm, strikeRing } = m.ring_modes
 
   // The fundamental l = 2 modes of a hole of spin a, M omega, as Berti, Cardoso and Starinets (2009) publish
   // them: n1l2m<m>.dat and n1l2mm<-m>.dat of their tables of l = 2 (centra.tecnico.ulisboa.pt/grit,
@@ -459,6 +460,62 @@ export default function ringing ({ law }, m) {
           const { apart } = farAgainstRay(kappa, omega, terms[term], radii * SHADOW)
           t.below(`spin ${spin}, m = ${terms[term]}, ${radii} shadow radii out: the bend along the ray through the tone's whole linear field against the closed form, apart`, apart, 0.01)
         }
+      }
+    }
+  })
+  law('Near a ringing hole light is bent by each tone\'s quadrupole as by a still one round the hole at the time the ray passes, as the composite reads it from 1.25 shadow radii out', t => {
+    // The still l = 2 field of bend_curved.mjs is a vacuum to first order: its Ricci tensor over the field's own
+    // scale, by differences of the whole metric's (4.8e-6 to 1.6e-5 between 4.6 and 6.2 M)
+    for (const x of [[4, 1, 2], [3, -3, 2], [5, 2, -3]]) {
+      t.below(`the still field's first-order Ricci tensor at r = ${Math.hypot(...x).toFixed(2)}, of H / r^2`, vacuumResidual(leaningField(), x), 1e-4)
+    }
+    // Each tone's kappa, read with Q, is bend.mjs's -Q / (2 c_2 omega^2) at nature's tone, and the quadrupole
+    // rings as the shape does, kappa times each term
+    const terms = [2, 1, 0, -1, -2]
+    for (const spin of [0, 0.9]) {
+      const ring = struck(spin, unit(0.3, 1), STRIKES[1])
+      const quad = new Float64Array(6)
+      for (let term = 0; term < 5; term++) {
+        const tone = kerrTone(spin, 2, terms[term], { pitch: 0, fade: 0 })
+        const kappa = toneQuadrupole([ring.ratio[2 * term], ring.ratio[2 * term + 1]], [tone.pitch, -tone.fade])
+        t.below(`spin ${spin}, m = ${terms[term]}: kappa against bend.mjs's, apart`, Math.hypot(ring.kappa[2 * term] - kappa[0], ring.kappa[2 * term + 1] - kappa[1]) / Math.hypot(...kappa), 1e-12)
+      }
+      for (const time of [0.05, 0.31, 1.7]) {
+        ringQuadrupole(ring, time, quad)
+        let worst = 0
+        let size = 0
+        for (let part = 0; part < 6; part++) {
+          let sum = 0
+          for (let term = 0; term < 5; term++) {
+            const at = term * 12
+            const fade = Math.exp(-ring.fade[term] * time)
+            const z = [fade * Math.cos(ring.pitch[term] * time), -fade * Math.sin(ring.pitch[term] * time)]
+            const kE = [ring.kappa[2 * term] * ring.shape[at + part] - ring.kappa[2 * term + 1] * ring.shape[at + 6 + part],
+              ring.kappa[2 * term] * ring.shape[at + 6 + part] + ring.kappa[2 * term + 1] * ring.shape[at + part]]
+            sum += kE[0] * z[0] - kE[1] * z[1]
+          }
+          worst = Math.max(worst, Math.abs(quad[part] - sum))
+          size = Math.max(size, Math.abs(sum))
+        }
+        t.below(`spin ${spin}, ${time} s on: the quadrupole against Re sum kappa E e^{-i w t}, of its largest part`, worst / size, 1e-12)
+      }
+    }
+    // The composite's law (ringBend) against the ray followed through Schwarzschild's metric with a still field,
+    // five fields leaning every way: from a camera 10^5 M out the fit's own reach, within 1.3% from 1.25 shadow
+    // radii out; from the default camera, 28.87 r_s out, out to the default Einstein ring (3.34 shadow radii),
+    // within 2.4%, the camera standing in the field's incoming leg the rest
+    const fields = [leaningField(), leaningField(1.2, 2.1, -0.8), leaningField(0.2, -1.0, 1.4), leaningField(2.5, 0.3, 0.9), leaningField(-0.6, 1.7, 2.6)]
+    const out = [0, 0]
+    for (const [D, reach, bar, where] of [[1e5, [1.25, 1.5, 2, 3, 5, 10], 0.015, 'from 10^5 M'], [57.735026918962575, [1.25, 1.5, 2, 3, 3.34], 0.03, 'from the default camera']]) {
+      for (const radii of reach) {
+        let worst = 0
+        for (const E of fields) {
+          const traced = tracedBend(E, D, radii)
+          // The engine's quadrupole: right, down and ahead are the trace's x, y and z, I = E (xx, xy, xz, yy, yz, zz)
+          ringBend(Math.sin(traced.theta), Math.cos(traced.theta), 2 / D, 1, 0, [E[0], E[1], E[2], E[4], E[5], E[8]], out)
+          worst = Math.max(worst, Math.hypot(traced.inward - out[0], traced.across - out[1]) / Math.hypot(traced.inward, traced.across))
+        }
+        t.below(`${where}, ${radii} shadow radii out: the composite's bend against the traced, the most apart of five fields`, worst, bar)
       }
     }
   })

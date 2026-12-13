@@ -7,7 +7,10 @@ before and after go into its commit), the machine's turn and the cards are `docs
 
 ## The composite
 
-**Now.** RTX by its clock, µs a frame, two runs each (10.12.2026, F13 on `0c32ab38`): the default scene 404 to 471;
+**Now.** A struck hole ringing at Wobble Size 0.1 (Ringdown Clock held at 0.3 s), its quadrupole bending the
+lensed light past 1.5 shadow radii (F9 on `806d8df9`, 13.12.2026, three runs each in turn): 476.1 (452.2 to 493.3)
+against master's oval alone, 478.4 (359.0 to 492.7), 0.995 of it, within the card's scatter; the bend stands in two
+branches the hole's ringing opens (`lab.mjs hlsl`: temps 28 as before, slots +114, div +9). RTX by its clock, µs a frame, two runs each (10.12.2026, F13 on `0c32ab38`): the default scene 404 to 471;
 a second hole of Size 0.7, 454 to 501; a blast's light out round one hole (the `BLAST_ECHO` variant), 612 to 629;
 round that pair, 1 439 to 1 495, where master read the pair's dust on the lensed sky for 489 to 491. Round that
 pair with the gauge's term in the light's field and the table read by its lit texels (E17 on `dc41dc5f`, two runs

@@ -352,6 +352,10 @@ export interface CompositeSettings {
   // its angle: the mean, then h_1 to h_5 (real, imaginary), mean + sum_k Re(h_k (n.x + i n.y)^k); zeros leave it
   // round
   holeOval: Float32Array
+  // A struck hole's mass quadrupole in the camera's right, down and ahead, M^3 (xx, yy, zz, xy, xz, yz), and its
+  // part of holeOval (the mean, h_2, h_4), which the composite bends far light by (ringBend in ring_modes.ts);
+  // zeros while it does not ring
+  ringBend: Float32Array
   // The gravitational waves, which the sheet draws (waveSheet in space_grid.ts) and the composite does not: a
   // wave moves no picture across its path (docs/scene.md, "Every gravitational wave"). The terms of a struck
   // hole whose wave is out (ring_modes.ts), RING_TERM_FLOATS each, along the sheet's two directions (ringForms)
@@ -2690,6 +2694,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (oval) {
       put4(gl, u.holeOvalTwo, 'two.x', shape[3], 'two.y', shape[4], 'three.x', shape[5], 'three.y', shape[6])
       put4(gl, u.holeOvalFour, 'four.x', shape[7], 'four.y', shape[8], 'five.x', shape[9], 'five.y', shape[10])
+    }
+    const bent = settings.ringBend
+    const bends = oval && (bent[0] !== 0 || bent[1] !== 0 || bent[2] !== 0 || bent[3] !== 0 || bent[4] !== 0 || bent[5] !== 0)
+    put4(gl, u.ringBend, 'xx', bent[0], 'yy', bent[1], 'zz', bent[2], 'on', bends ? 1 : 0)
+    if (bends) {
+      put4(gl, u.ringBendRest, 'xy', bent[3], 'xz', bent[4], 'yz', bent[5], 'mean', bent[6])
+      put4(gl, u.ringOval, 'two.x', bent[7], 'two.y', bent[8], 'four.x', bent[9], 'four.y', bent[10])
     }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
     setUniform1f(gl, u.absorption, settings.absorption)

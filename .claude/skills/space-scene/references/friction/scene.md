@@ -15,6 +15,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md`, "A new package" (the habit, beside E60's); `comovingSeen` in
   `src/lib/lens_trace.ts`.
 
+### A law's uniform for the composite sent only by the renderer, a file another package held (2026-12-13)
+- Wanted / got: F9's near part, a struck hole's quadrupole read by the composite; its three rows could join the
+  pass only through `particle_renderer.ts` (the settings' type and a `put4` a row), which the brief had left to
+  F40, so the work stood until F40 had landed.
+- Missing: rows of the composite put from the scene's composite object by their names, so a law's uniforms join
+  the pass with no line of the renderer.
+- Where: `src/lib/particle_renderer.ts`, where holeOval's rows are put; a package that adds a uniform of a pass
+  names the renderer among the files it edits (`docs/physics_plan.md`, Order).
+
 ### A ring's lost angular momentum read off a disc the horizon feeds (2026-12-13)
 - Wanted / got: E4's size, the angular momentum a ring in orbit loses to Viscosity 0.01 over a film; `measure()`'s
   `momentum` held within 0.32% over 3 600 steps under that drag, since what the horizon takes is born again in its

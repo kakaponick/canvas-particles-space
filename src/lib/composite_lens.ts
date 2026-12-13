@@ -4,6 +4,7 @@
 // docs/scene.md, "The lens"
 
 import { KERR_GLSL } from './kerr_glsl'
+import { RING_BEND_GLSL } from './ring_modes'
 import type { UniformRows } from './uniform_rows'
 
 // The lens's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -94,6 +95,29 @@ export const LENS_GLSL = `  // The scene's camera, which the lens sees through (
     float reach = 100.0 * u_skyLens_focal * u_pixelRatio;
     if (dot(fromCompanion, fromCompanion) > reach * reach) return vec2(0.0);
     return companionPoint(fromCompanion + companionBend(fromCompanion)) - seen;
+  }
+
+${RING_BEND_GLSL}
+
+  // The way a ray escapes, look in the camera's frame, turned by weight of the bend a ringing hole's
+  // quadrupole gives it (ringBend): toward the hole's direction within its plane, and across that plane. The
+  // quadrupole comes in the camera's right, down and ahead and is read in the hole's own frame
+  vec3 ringBent (vec3 look, vec2 psi, vec2 side, float weight) {
+    // I's rows, and I times each of the hole's own directions
+    vec3 Ix = vec3(u_ringBend_xx, u_ringBendRest_xy, u_ringBendRest_xz);
+    vec3 Iy = vec3(u_ringBendRest_xy, u_ringBend_yy, u_ringBendRest_yz);
+    vec3 Iz = vec3(u_ringBendRest_xz, u_ringBendRest_yz, u_ringBend_zz);
+    vec3 Ir = vec3(dot(Ix, u_holeRight), dot(Iy, u_holeRight), dot(Iz, u_holeRight));
+    vec3 Id = vec3(dot(Ix, u_holeDown), dot(Iy, u_holeDown), dot(Iz, u_holeDown));
+    vec3 Ia = vec3(dot(Ix, u_holeAhead), dot(Iy, u_holeAhead), dot(Iz, u_holeAhead));
+    vec2 turn = weight * ringBend(psi, u_trace_camera, side, vec3(dot(Ir, u_holeRight), dot(Id, u_holeDown), dot(Ia, u_holeAhead)),
+      vec3(dot(Ir, u_holeDown), dot(Ir, u_holeAhead), dot(Id, u_holeAhead)));
+    vec3 outward = side.x * u_holeRight + side.y * u_holeDown;
+    vec3 across = side.x * u_holeDown - side.y * u_holeRight;
+    float outPart = dot(look, outward);
+    float aheadPart = dot(look, u_holeAhead);
+    vec3 away = (aheadPart * outward - outPart * u_holeAhead) / max(length(vec2(outPart, aheadPart)), 0.000001);
+    return normalize(look - turn.x * away + turn.y * across);
   }
 
   // Carlson's symmetric elliptic integral R_F(x, y, z), by duplication: seven steps hold to float precision
@@ -227,13 +251,16 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
             look = u_holeAhead;
           }
           vec3 own = psi.y * u_holeAhead + psi.x * (side.x * u_holeRight + side.y * u_holeDown);
-          samplePx = cameraPoint(mix(own, look, u_trace_share));
+          look = mix(own, look, u_trace_share);
         } else {
           // The angle from the hole's direction the ray comes from, shown by Lens Formed's share of the bend
           float cameFrom = mix(theta, PI - traceSweep(psi, u_trace_camera), u_trace_share);
           look = cos(cameFrom) * u_holeAhead + sin(cameFrom) * (side.x * u_holeRight + side.y * u_holeDown);
-          samplePx = cameraPoint(look);
         }
+        // A ringing hole's quadrupole turns the way out further, by Lens Formed's share too, far from the shadow
+        // (ringLet), unless the ray fell in
+        if (ringLet > 0.0 && fallen == 0.0) look = ringBent(look, psi, side, ringLet * u_trace_share);
+        samplePx = cameraPoint(look);
       }
     }
 

@@ -18,6 +18,7 @@ import { SKY_ROWS, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLS
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
+import { RING_BEND_JOIN } from './ring_modes'
 import { SHIFT_GLSL } from './shift_light'
 
 // The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
@@ -39,7 +40,13 @@ const LAYER_ROWS = {
   // its angle: mean + sum_k Re(h_k (n.x + i n.y)^k) to k = 5 (scene.ts); on, 1 while it is not round
   holeOval: ['mean', 'one.x', 'one.y', 'on'],
   holeOvalTwo: ['two.x', 'two.y', 'three.x', 'three.y'],
-  holeOvalFour: ['four.x', 'four.y', 'five.x', 'five.y']
+  holeOvalFour: ['four.x', 'four.y', 'five.x', 'five.y'],
+  // The struck hole's mass quadrupole in the camera's right, down and ahead, M^3, which bends light far from it
+  // (ringBend in ring_modes.ts): its diagonal, on 1 while it rings, then the rest; and its part of the oval above
+  // (the mean, h_2 and h_4), let go where the quadrupole's bend takes over
+  ringBend: ['xx', 'yy', 'zz', 'on'],
+  ringBendRest: ['xy', 'xz', 'yz', 'mean'],
+  ringOval: ['two.x', 'two.y', 'four.x', 'four.y']
 } as const satisfies UniformRows
 
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
@@ -265,6 +272,8 @@ ${declareRows(FILM_ROWS)}
   // degrees or more off the camera's axis has no place on it (cameraPoint in composite_lens.ts)
   const float TRACE_FAR = 64.0;
   const float SHADOW_SAMPLES = ${SHADOW_SAMPLES}.0;
+  // Shadow radii out to which a struck hole's part of the oval is let go for its quadrupole's bend (ring_modes.ts)
+  const float RING_BEND_JOIN = ${RING_BEND_JOIN.toFixed(2)};
 
 ${HASH_GLSL}
 
@@ -413,21 +422,27 @@ ${HORIZON_GLSL}
     // the horizon's shape as the camera sees it (the struck hole's tones and the merger's modes, worked out on
     // the main thread as harmonics of the angle: mean + sum_k Re(h_k (n.x + i n.y)^k), to k = 5). First
     // order holds to 1% of the radius while the squash is within 0.1 of it (Wobble Size's top).
-    // The shadow, the lens and the photon ring all measure their distance in that oval, so they wobble
-    // together: a simplification, taken on 09.12.2026 by the operator's standing word (CLAUDE.md, "Working
-    // here": a decision is taken as recommended), until F9 of docs/physics_plan.md bends light round a ringing
-    // horizon at every distance. What it leaves out: the bend the ringing adds to light at the light's own
-    // distance. The ringing's field falls off away from the horizon, a quadrupole's faster than the mass's, so
-    // in nature the shadow's edge and the photon ring wobble by the oval's share and the lensed sky further
-    // out by less; here every distance is stretched by the same share. Where it stops holding: away from the
-    // shadow's edge. At the Einstein ring, 3.34 seen shadow radii out round the default hole, nature's wobble
-    // is 3.6% of the one drawn without spin (the far law of scripts/ringdown/bend.mjs: each tone's quadrupole
-    // bends a ray as a still one at the time it passes), which at the default Wobble Size (0.035) on a 1080p
-    // frame is 7.7 px drawn where nature has 0.28, and 22.0 px at Wobble Size's top where it has 0.8 (measured
-    // 13.12.2026). What nature's law would cost: the far law is solved; near the hole, light's first-order bend
-    // under each tone from the ringing's metric reconstructed along Kerr's ray, which no paper gives beyond the
-    // shadow's edge, solved ahead into a table over the distance, the spin and the tone (days of work), and one
-    // read of it a pixel while the hole rings
+    // The shadow, its photon ring, the horizon's grid, the traced disc and the lens near the shadow measure
+    // their distance in that oval, so they wobble together. Farther out a struck hole's light is bent by its
+    // tones' quadrupole at the light's own distance (ringBend, read in LENS_MAIN: each tone's quadrupole bends a
+    // ray as a still one round a hole without spin at the time it passes), and the struck hole's part of the
+    // oval is let go from the shadow's edge to RING_BEND_JOIN shadow radii, the law taking over as it goes
+    // (ringLet). Inside RING_BEND_JOIN this is a simplification, taken 13.12.2026 by the operator's standing
+    // word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as recommended), until F9 of
+    // docs/physics_plan.md. What it leaves out: the bend the ringing gives light near the shadow, which only
+    // the ringing's metric reconstructed along Kerr's ray says; the shadow's edge wobbles by the oval's share
+    // and the law is blended in from the edge. Where it stops holding: within 1.5 shadow radii of the hole at
+    // every Wobble Size and spin, where the still law itself grows past 5 times flat space's toward the photon
+    // sphere and a ray lingers there through a phase of the ringing (docs/physics_plan/f_light.md, F9). What
+    // nature's law would cost: the ringing's metric reconstructed from the Teukolsky functions along Kerr's
+    // ray, the linearised geodesic through it in time, solved ahead into a table over b, the angle round the
+    // hole, the spin and the tone (days of work), and one read of it a pixel while the hole rings.
+    // The merger's modes and the closing pair's oval keep the stretch at every distance by the yes of
+    // 09.12.2026 (a simplification taken by the same standing word): what it leaves out is their own bend at the
+    // light's distance, which falls off faster than the oval; it stops holding away from the shadow's edge (at
+    // the default Einstein ring a struck hole's far law is 3.6% of the stretch without spin); nature's law
+    // would cost each merger mode's quadrupole beside the struck tones' and the same read
+    float ringLet = 0.0;
     if (u_holeOval_on > 0.0) {
       vec2 n = offset / max(dist, 0.0001);
       vec2 n2 = vec2(n.x * n.x - n.y * n.y, 2.0 * n.x * n.y);
@@ -436,6 +451,13 @@ ${HORIZON_GLSL}
       vec2 n5 = vec2(n4.x * n.x - n4.y * n.y, n4.x * n.y + n4.y * n.x);
       float shape = u_holeOval_mean + dot(u_holeOval_one, vec2(n.x, -n.y)) + dot(u_holeOvalTwo_two, vec2(n2.x, -n2.y))
         + dot(u_holeOvalTwo_three, vec2(n3.x, -n3.y)) + dot(u_holeOvalFour_four, vec2(n4.x, -n4.y)) + dot(u_holeOvalFour_five, vec2(n5.x, -n5.y));
+      if (u_ringBend_on > 0.0 && u_einstein > 0.0 && u_trace_camera > 0.0) {
+        // The ray's b in shadow radii, b = D sin(theta) / sqrt(1 - r_s / D) against b_c
+        float slope = dist / u_trace_scale;
+        float seenB = slope / (sqrt(1.0 + slope * slope) * u_trace_camera * sqrt(1.0 - u_trace_camera) * CRITICAL_IMPACT);
+        ringLet = smoothstep(1.0, RING_BEND_JOIN, seenB);
+        shape -= ringLet * (u_ringBendRest_mean + dot(u_ringOval_two, vec2(n2.x, -n2.y)) + dot(u_ringOval_four, vec2(n4.x, -n4.y)));
+      }
       dist /= 1.0 + shape;
     }
     // A spinning hole's shadow is not round: its edge in this direction, from the outline the main thread

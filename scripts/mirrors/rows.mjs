@@ -477,7 +477,7 @@ export function mirrorRows (m) {
   const { tickAt, tickTime, setClock, createPhotonClock, photonCore, LONGEST_RUN } = m.photons
   const { mediumRadius, sheetRadius } = m.light_front
   const { kerrSheetSeen } = m.sheet_kerr
-  const { ringTone } = m.ring_modes
+  const { ringTone, ringBend } = m.ring_modes
   const { mergerSum } = m.merger_ring
   // Four samples of the merger's table, eleven harmonics each, by name: as the GLSL's texels hold them, three
   // to a sample with the last one's fourth float 0, and as mergerSum takes them, 44 in turn
@@ -1504,6 +1504,35 @@ export function mirrorRows (m) {
           [0, 0.7, 1.9, 3.5, 5.6].map(angle => ({ pitch, fade, xxRe, xxIm, xyRe, xyIm, yyRe, yyIm, angle, t }))))),
       // Forms of order 1: a card's single floats hold the phase, up to 5 600 radians here, to some 3e-4 of a
       // radian, and the tone to as much of its size
+      tolerance: 0.001
+    },
+    {
+      name: 'ringBend',
+      law: 'the turn a ringing hole\'s quadrupole gives a ray far from the shadow, toward the hole\'s direction within its plane and across it: flat space\'s closed form at the place it passes nearest, times the still quadrupole\'s factors round a hole without spin',
+      sides: [
+        glsl('composite', 'ringBend', {
+          gives: ['b3 * ringBend(vec2(sinT, cosT), u, vec2(cos(angle), sin(angle)), vec3(xx, yy, zz), vec3(xy, xz, yz)).x',
+            'b3 * ringBend(vec2(sinT, cosT), u, vec2(cos(angle), sin(angle)), vec3(xx, yy, zz), vec3(xy, xz, yz)).y']
+        }),
+        ts('ring_modes.ts', 'ringBend', ({ sinT, cosT, u, angle, xx, yy, zz, xy, xz, yz, b3 }) => {
+          const out = ringBend(sinT, cosT, u, Math.cos(angle), Math.sin(angle), [xx, xy, xz, yy, yz, zz], [0, 0])
+          return [b3 * out[0], b3 * out[1]]
+        })
+      ],
+      // The default camera (28.87 r_s out) and one a thousand r_s out, rays inside the fit's reach (held there),
+      // at it, at the default Einstein ring and far out as far as the camera sees, in five directions, on a
+      // quadrupole along the hole's direction, one across it and one leaning every way, of the sizes a struck
+      // hole's takes (kappa some 10 to 25 M^3 times Wobble Size); the turn times b^3, of order 1
+      inputs: [1 / 28.867513459481284, 0.001].flatMap(u => [1.1, 1.25, 1.5, 3.34, 10, 60].flatMap(radii => {
+        const sinT = radii * m.units.CRITICAL_IMPACT * u * Math.sqrt(1 - u)
+        if (sinT > 0.9) return []
+        const cosT = Math.sqrt(1 - sinT * sinT)
+        const b3 = (2 * radii * m.units.CRITICAL_IMPACT) ** 3
+        return [[-0.5, -0.5, 1, 0, 0, 0], [0.8, -0.3, -0.5, 0.6, 0, 0], [0.31, -1.12, 0.81, -0.47, 1.9, 0.66]].flatMap(([xx, yy, zz, xy, xz, yz]) =>
+          [0, 0.7, 1.9, 3.5, 5.6].map(angle => ({ sinT, cosT, u, angle, xx, yy, zz, xy, xz, yz, b3 })))
+      })),
+      // Terms of order 1 to 10 in single floats, and the lean's cosine and sine of 2M / b: a factor changed by a
+      // thousandth moves the turn by as much
       tolerance: 0.001
     },
     {

@@ -60,6 +60,7 @@
 // work a pixel. A merger's ringing (merger_ring.ts) is SEOBNRv5HM's, whose ansatz shapes each mode from the
 // peak to its fundamental tone in place of the overtones, fitted to numerical relativity.
 import { kerrTone, readSpinNodes } from './ringdown'
+import { CRITICAL_IMPACT } from './units'
 import { KERR_TONE_NODES } from './ringdown_table'
 import { RING_SHAPE_SHARES, RING_STRAIN_RATIOS } from './ring_strain_table'
 
@@ -77,6 +78,9 @@ import { RING_SHAPE_SHARES, RING_STRAIN_RATIOS } from './ring_strain_table'
 // ring, the push's is taken whose wave is electric, the TT part of a real tensor as the sheet draws it (without
 // spin a polar wave, Zerilli's; the other, magnetic, leaves a hole without spin round and twists it alone)
 const ratio = new Float64Array(2)
+// The STF tensor of Y_2m against mbar mbar is c_2 -2Y_2m for every m (scripts/ringdown/bend.mjs): a tone whose
+// horizon's shape is E sends Q times it, so its mass quadrupole is kappa E, kappa = -Q / (2 c_2 omega^2)
+const C_2 = Math.sqrt(6) / 2
 
 // A tone moves the horizon's shape in Y_4m beside Y_2m, by its own share (RING_SHAPE_SHARES, which
 // scripts/ringdown/strain.mjs solves beside Q from the same curvature): a spinning hole's horizon is not round,
@@ -102,6 +106,9 @@ export interface Ring {
   // Each term's Q (real, imaginary), and the spin it was read at
   ratio: Float64Array
   ratioSpin: number
+  // Each term's mass quadrupole over its horizon's shape, kappa = -Q / (2 c_2 omega^2) M^3 (real, imaginary), its
+  // tone omega nature's for the spin whatever Wobble Pitch and Length make of it: read with Q
+  kappa: Float64Array
   // Each term's shape as the scalar harmonics hold it about the spin, in the frame `frame` (e1, e2 and the
   // spin's axis in the scene, three parts each): its part in Y_2m (complex, `level`), m its tone's, and its
   // share in Y_4m against that (complex, `share`, read at ratioSpin); whether it rings at all
@@ -119,6 +126,7 @@ export function createRing (): Ring {
     wave: new Float64Array(RING_TONES * 12),
     ratio: new Float64Array(RING_TONES * 2),
     ratioSpin: NaN,
+    kappa: new Float64Array(RING_TONES * 2),
     level: new Float64Array(RING_TONES * 2),
     share: new Float64Array(RING_TONES * 2),
     frame: new Float64Array(9),
@@ -249,6 +257,15 @@ export function strikeRing (
       readSpinNodes(RING_SHAPE_SHARES, 2 * KERR_TONE_NODES * term, spin, ratio)
       ring.share[2 * term] = ratio[0]
       ring.share[2 * term + 1] = ratio[1]
+      // kappa = -Q / (2 c_2 omega^2), omega = pitch - i fade in M
+      kerrTone(spin, 2, RING_M[term], tone)
+      const wRe = tone.pitch * tone.pitch - tone.fade * tone.fade
+      const wIm = -2 * tone.pitch * tone.fade
+      const size = 2 * C_2 * (wRe * wRe + wIm * wIm)
+      const qRe = ring.ratio[2 * term]
+      const qIm = ring.ratio[2 * term + 1]
+      ring.kappa[2 * term] = -(qRe * wRe + qIm * wIm) / size
+      ring.kappa[2 * term + 1] = -(qIm * wRe - qRe * wIm) / size
     }
     ring.ratioSpin = spin
   }
@@ -350,6 +367,138 @@ export function ringShape (ring: Ring, t: number, out: Float64Array) {
   }
   return out
 }
+
+/**
+ * The struck hole's mass quadrupole `t` seconds after the strike, in M^3 for a strike of unit squash, as a real
+ * symmetric tensor into `out` (xx, xy, xz, yy, yz, zz): Re sum kappa E e^{-i w t}, each term's shape E times its
+ * kappa, ringing at the term's tone as the shape does; nought before the strike.
+ */
+export function ringQuadrupole (ring: Ring, t: number, out: Float64Array) {
+  out.fill(0)
+  if (!ring.rings || !(t > 0)) return out
+  for (let term = 0; term < RING_TONES; term++) {
+    const fade = Math.exp(-ring.fade[term] * t)
+    const cos = fade * Math.cos(ring.pitch[term] * t)
+    const sin = fade * Math.sin(ring.pitch[term] * t)
+    const kRe = ring.kappa[2 * term]
+    const kIm = ring.kappa[2 * term + 1]
+    const at = term * 12
+    for (let part = 0; part < 6; part++) {
+      const sRe = ring.shape[at + part]
+      const sIm = ring.shape[at + 6 + part]
+      out[part] += (kRe * sRe - kIm * sIm) * cos + (kRe * sIm + kIm * sRe) * sin
+    }
+  }
+  return out
+}
+
+// How a still quadrupole round a hole without spin bends a ray, against flat space's closed form, as five
+// functions of w = M / b, measured by following rays through Schwarzschild's metric with the still l = 2 field
+// that falls off (scripts/ringdown/bend_curved.mjs, a camera 10^5 M out): the ray's turn toward the hole is
+// (4 (2 A I_nn + C I_kk) + 8 P I_nk) / b^3 and across its plane 8 (S I_nt + R I_kt) / b^3, n where it passes
+// nearest, k its heading there and t square to both, and A, C and S are 1 in flat space and P and R nought. Each
+// is 1 + c_0 w + c_1 w^2 + c_2 g + c_3 g^2 (A, C, S) or the same less the 1 (P, R), g = w / (w_c - w) the photon
+// sphere's pole, w_c = M / b_c; least squares from 1.25 shadow radii out, within 0.37% of the traced there
+// (scripts/laws/ringing.mjs, "Near a ringing hole"). In the order A, C, S, P, R
+export const RING_BEND_FIT = [
+  -3.5279, -12.1336, 2.3337, 0.0915,
+  -7.0227, -24.0562, 3.3854, 0.2245,
+  1.8033, 14.2141, 0.7313, -0.1353,
+  -0.8125, -4.4602, -0.0310, -0.0057,
+  -5.2672, -19.8932, 1.2213, -0.0365
+] as const
+// The fit's reach: from here in, toward the shadow, the law's factors are held at their value here
+export const RING_BEND_LEAST = 1.25
+// Shadow radii from which the law alone bends a struck hole's light: inside, toward the shadow's edge, the oval's
+// stretch takes over (composite_shader.ts, the yes over the oval). The still law is 5.4 times flat space's there
+export const RING_BEND_JOIN = 1.5
+// The shadow's radius b_c in M, and M / b_c
+const SHADOW_M = 2 * CRITICAL_IMPACT
+const BEND_POLE = 1 / SHADOW_M
+
+function bendPart (k: number, w: number, g: number) {
+  return RING_BEND_FIT[4 * k] * w + RING_BEND_FIT[4 * k + 1] * w * w + RING_BEND_FIT[4 * k + 2] * g + RING_BEND_FIT[4 * k + 3] * g * g
+}
+
+/**
+ * The turn a ringing hole's quadrupole gives the ray through a pixel, in radians: into `out`, toward the hole's
+ * direction within the ray's plane (inward), and along t square to that plane (across). The ray leaves the
+ * camera theta from the hole (sinT, cosT), `u` = r_s over the camera's distance, along the unit direction
+ * (sideX, sideY) of the plane square to the hole's direction (the picture's right and down); I is the
+ * quadrupole in M^3 in that plane's right and down and the hole's direction (xx, xy, xz, yy, yz, zz). It passes
+ * nearest the hole at b = D sin(theta) / sqrt(1 - 2M / D) along n, leaning from the plane toward the camera
+ * by theta less half the hole's own weak bend, 2M / b, and heading along k there. The GLSL's twin
+ * (RING_BEND_GLSL), which the mirror row ringBend holds to it.
+ */
+export function ringBend (
+  sinT: number, cosT: number, u: number, sideX: number, sideY: number, I: ArrayLike<number>, out: Float64Array | number[]
+) {
+  const b = 2 * sinT / (u * Math.sqrt(1 - u))
+  const half = 2 / b
+  const cosHalf = Math.cos(half)
+  const sinHalf = Math.sin(half)
+  const cl = cosT * cosHalf + sinT * sinHalf
+  const sl = sinT * cosHalf - cosT * sinHalf
+  // n, k and t in the plane's right, down and the hole's direction
+  const n0 = cl * sideX
+  const n1 = cl * sideY
+  const n2 = -sl
+  const k0 = sl * sideX
+  const k1 = sl * sideY
+  const k2 = cl
+  const t0 = -sideY
+  const t1 = sideX
+  const In0 = I[0] * n0 + I[1] * n1 + I[2] * n2
+  const In1 = I[1] * n0 + I[3] * n1 + I[4] * n2
+  const In2 = I[2] * n0 + I[4] * n1 + I[5] * n2
+  const Ik0 = I[0] * k0 + I[1] * k1 + I[2] * k2
+  const Ik1 = I[1] * k0 + I[3] * k1 + I[4] * k2
+  const Ik2 = I[2] * k0 + I[4] * k1 + I[5] * k2
+  const nn = In0 * n0 + In1 * n1 + In2 * n2
+  const kk = Ik0 * k0 + Ik1 * k1 + Ik2 * k2
+  const nk = In0 * k0 + In1 * k1 + In2 * k2
+  const nt = In0 * t0 + In1 * t1
+  const kt = Ik0 * t0 + Ik1 * t1
+  const w = Math.min(1 / b, BEND_POLE / RING_BEND_LEAST)
+  const g = w / (BEND_POLE - w)
+  const b3 = b * b * b
+  out[0] = (4 * (2 * (1 + bendPart(0, w, g)) * nn + (1 + bendPart(1, w, g)) * kk) + 8 * bendPart(3, w, g) * nk) / b3
+  out[1] = 8 * ((1 + bendPart(2, w, g)) * nt + bendPart(4, w, g) * kt) / b3
+  return out
+}
+
+const fitText = (k: number) => `${RING_BEND_FIT[4 * k].toFixed(4)} * w + ${RING_BEND_FIT[4 * k + 1].toFixed(4)} * w * w + ${RING_BEND_FIT[4 * k + 2].toFixed(4)} * g + ${RING_BEND_FIT[4 * k + 3].toFixed(4)} * g * g`
+
+// ringBend in GLSL: psi = (sin theta, cos theta), u = r_s over the camera's distance, side the unit direction on
+// the plane square to the hole's direction, the quadrupole I as its diagonal (xx, yy, zz) and the rest (xy, xz,
+// yz) in that plane's right and down and the hole's direction; the turn inward and across, in radians
+export const RING_BEND_GLSL = `  // The turn a ringing hole's quadrupole gives a ray (ringBend in ring_modes.ts): toward the hole's direction
+  // within the ray's plane, and across it, in radians; I in M^3 in the plane's right and down and the hole's
+  // direction, its diagonal and its rest (xy, xz, yz)
+  vec2 ringBend (vec2 psi, float u, vec2 side, vec3 diag, vec3 rest) {
+    float b = 2.0 * psi.x / (u * sqrt(1.0 - u));
+    float halfBend = 2.0 / b;
+    float cosHalf = cos(halfBend);
+    float sinHalf = sin(halfBend);
+    float cl = psi.y * cosHalf + psi.x * sinHalf;
+    float sl = psi.x * cosHalf - psi.y * sinHalf;
+    vec3 n = vec3(cl * side, -sl);
+    vec3 k = vec3(sl * side, cl);
+    vec3 t = vec3(-side.y, side.x, 0.0);
+    // I's rows
+    vec3 Ix = vec3(diag.x, rest.x, rest.y);
+    vec3 Iy = vec3(rest.x, diag.y, rest.z);
+    vec3 Iz = vec3(rest.y, rest.z, diag.z);
+    vec3 In = vec3(dot(Ix, n), dot(Iy, n), dot(Iz, n));
+    vec3 Ik = vec3(dot(Ix, k), dot(Iy, k), dot(Iz, k));
+    float w = min(1.0 / b, ${(BEND_POLE / RING_BEND_LEAST).toFixed(8)});
+    float g = w / (${BEND_POLE.toFixed(8)} - w);
+    float b3 = b * b * b;
+    float inward = (4.0 * (2.0 * (1.0 + ${fitText(0)}) * dot(In, n) + (1.0 + ${fitText(1)}) * dot(Ik, k))
+      + 8.0 * (${fitText(3)}) * dot(In, k)) / b3;
+    float across = 8.0 * ((1.0 + ${fitText(2)}) * dot(In, t) + (${fitText(4)}) * dot(Ik, t)) / b3;
+    return vec2(inward, across);
+  }`
 
 // The struck hole's shape at a moment about its spin: for m = 0, 1 and 2 the complex W_lm of its l = 2 and 4
 // parts, Re sum W_lm Y_lm, each pair of terms m and -m in one (W_m = w_m + (-1)^m conj w_-m), real then imaginary
