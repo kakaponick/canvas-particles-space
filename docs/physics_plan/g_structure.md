@@ -43,29 +43,6 @@ Sources: step 1.5, light 1.1.
 - **Done when.** `scene.ts`'s stages hold calls and no law's arithmetic, and no law's GLSL reads a uniform the
   show declares.
 
-### G17. A seek's frame of the merger over the sheet is the play's
-
-Sources: G10's `node scripts/lab.mjs seek` (13.12.2026), its scene of the Merger preset, which waits for this.
-
-- **Now.** The Merger preset (the sheet, no field), 1500 frames of 60 Hz at 1280 x 720, a copy put back after
-  frame 300 or after frame 1499, draws its last frame 20 to 31 bytes apart from the play's, 1 level at most,
-  scattered over x 31 to 1244 and y 161 to 632; every number of `measure()` and of `scene.frame` (33 613 of
-  them: the step's settings, the composite's, the merger's table) is the play's, on master and after G10 alike.
-  The count moved between five runs of one scene (31, 20, 21, 23, 25), which the second asks first. A 6 s film
-  of a closing pair over the sheet, Light Path and the photons on, renders the same bytes by master's build and
-  G10's. Its first part landed 13.12.2026: what the renderer carries from one frame to the next is its `own`,
-  which its copy takes whole in place of the 17 slots (`docs/render.md`, "The renderer's state is in one place
-  too"); a load traces the echo's tables, solves the flash's field and sends the ring's energy again from the
-  keys put back, and forgets every table sent by a version, the merger's and the flows' paths now too. Read, not
-  run (no tests, 13.12.2026): of what this adds to the copy the Merger preset reaches only the merger's version,
-  whose table a seek sent again before unless its version had not moved, so the bytes are left to a pass that
-  does not draw the same bytes twice, as the moving count says, and the scene keeps its `waits`.
-- **Size.** 20 to 31 of 3 686 400 bytes, 1 level of 255, in the frame a seek lands on.
-- **Target.** A seek's frame is the play's to the byte: the pass that draws other bytes from one play to the
-  next found (two plays of the scene, the frame's bytes compared pass by pass) and made to draw the same.
-- **Done when.** `lab.mjs seek` holds the Merger scene (its `waits` taken away), and two plays of it give the
-  same bytes.
-
 ### G18. Every texture on a unit of its own
 
 Sources: the decision of 13.12.2026 (the agent the operator talks to, under the operator's standing word of

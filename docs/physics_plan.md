@@ -75,7 +75,6 @@ Packages that edit one file take turns; the rest run side by side.
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `orbiters.ts` |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
-| G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
 | G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |
 
 ## Left as it is, with the reason
@@ -156,3 +155,8 @@ stand unrun, their laws and rows in place:
   `outrunSky`, the outrun table's time and compile, `sheetHere`'s on the main thread, and whether the bound of 20
   holds light slowed past it. Light in a sliver of launches between two of a ring's is not sought; that law says
   whether a place is left dark by it. No tests, the operator's word of 13.12.2026.
+- **G17, a seek's frame of the merger over the sheet.** Built 13.12.2026: what the renderer carries from one
+  frame to the next is its `own`, which its copy takes whole; a load sends every table again from the keys put
+  back. Left: finding the pass that draws other bytes from one play to the next (20 to 31 of 3 686 400 bytes, 1
+  level, in the Merger preset's frame a seek lands on) asks two plays compared pass by pass, which only a run
+  shows; `lab.mjs seek`'s Merger scene keeps its `waits: 'G17'`. No tests, the operator's word of 13.12.2026.
