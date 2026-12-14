@@ -505,7 +505,9 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // The shift of the light leaving a turning horizon toward the camera, its frequency there over its own:
   // 1 / (1 - Omega_H lambda), lambda the ray's angular momentum about the axis over its energy. That is the
   // part the horizon's turn gives, the side turning toward the camera blue, the other red; the part its
-  // depth gives would redden all of it without end, since no light leaves a real horizon, and is left out
+  // depth gives would redden all of it without end, since no light leaves a real horizon, and is left out. The
+  // floor 0.2 is precision's (G9): light that leaves toward a far camera has 1 - Omega_H lambda above 0, and only
+  // the grid's sampled aim reaches 0 there, where the division would have no answer
   float horizonShift (vec2 offset, float dist) {
     vec2 psi;
     vec2 chi;
@@ -535,7 +537,7 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // is Thickness of the shadow's radius "radius" added to a floor of pixels of the screen "px", so every step of
   // Thickness shows; its glow is the light a camera spreads round a line this bright, a tight core and a faint wide
   // skirt, which scales with the hole and is gone well inside the reach the ring is drawn to (u_ringLine_reach).
-  // Doppler beaming: g is 1 + Contrast / 2 times the cosine of its angle "angle" from the bright side "side", its
+  // Doppler beaming (the half and the square below are Contrast's unit, G9): g is 1 + Contrast / 2 times the cosine of its angle "angle" from the bright side "side", its
   // light g^Beaming, scaled so the bright side peaks at the ring's light seen from far, as clipping to white would
   // thicken the line; "shift" brings the doublings all its light takes (the camera's climb, the growth's stretch
   // from the hole). Its colour, which has no heat, turns by the square of the contrast: a mild one only brightens

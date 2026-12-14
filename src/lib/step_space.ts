@@ -61,7 +61,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
 ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
     float secondReach = orbiting ? 1.0e18 : reach * b_size(1) / max(s_holeRadius, 0.000001);
-    float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
+    float orbitScale = orbiting ? 0.0 : s_orbitalStrength * ORBIT_FORCE_UNIT;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
     float light = lightIn(worldPerPixel);
     // The flight is the motion of the camera's and the holes' frame through the matter, so a change of it since
@@ -356,7 +356,7 @@ ${SPACE_RING_GLSL}
           float radial = dot(kept, outward);
           vec3 around = kept - outward * radial;
           float turned = length(around) / away * lived;
-          kept = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
+          kept = outward * radial + around * max(1.0 - s_fieldViscosity * turned, VISCOUS_KEEP);
         }
       }
       if (length(at - hole) > s_jetLength * radius) {

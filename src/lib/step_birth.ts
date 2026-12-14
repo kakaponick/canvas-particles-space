@@ -9,6 +9,7 @@ import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
 import { STREAMS, streamGlslBy } from './step_chance'
 import { STAR_INDEX_MOST, STAR_TABLE } from './tidal_debris'
+import { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL, SPEED_LEAST, SPEED_MOST } from './step_bounds'
 
 // The marks of a past run in passes on the flight's speed share live with the kinds (KINDS_GLSL in step_record.ts)
 export { STREAM_KEPT, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW } from './step_record'
@@ -159,8 +160,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // at 0 straight down the well
   float sheetBorn (out vec2 outward, out vec2 along, out float scatter) {
     vec2 well = sheetWell();
-    float inner = max(s_sheetLastOrbit / SHADOW_RADII, well.y * 1.2);
-    float outer = max(s_gridRideReach, inner * 1.5);
+    float inner = max(s_sheetLastOrbit / SHADOW_RADII, well.y * ${BIRTH_OFF_WELL});
+    float outer = max(s_gridRideReach, inner * ${BIRTH_BAND_LEAST});
     float r = mix(inner, outer, chance());
     float angle = chance() * TWO_PI;
     outward = vec2(cos(angle), sin(angle));
@@ -217,7 +218,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       float outer = max(s_fieldOrbitRadius + 0.5 * s_fieldOrbitSpread, inner);
       float radii = sqrt(mix(inner * inner, outer * outer, chance()));
       // CSS pixels at the hole's distance, held outside the capture
-      float dist = max(radii * shadow, capture * 1.05 + 0.5);
+      float dist = max(radii * shadow, capture * ${BIRTH_OFF_CAPTURE} + ${BIRTH_CAPTURE_PAD});
       float angle = chance() * TWO_PI;
       float lift = s_fieldOrbitThick * dist * (chance() + chance() - 1.0);
       scatter = 1.0 + s_fieldOrbitScatter * (2.0 * chance() - 1.0);
@@ -359,11 +360,14 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       rgb = u_palette[i].rgb;
       if (target <= u_palette[i].w) break;
     }
-    float alpha = 0.3 + chance() * 0.7;
+    // Its own light, even from Glow Floor to 1
+    float alpha = s_particleGlowLeast + chance() * (1.0 - s_particleGlowLeast);
     float phase = chance() * TWO_PI;
-    // 99% of particles stay near the base speed, 1% reach up to 100x
+    // Its speed's share of Speed Variance's spread, SPEED_LEAST to SPEED_MOST (step_laws.ts), r to the power Speed
+    // Tail: at 5, 99% of particles stay near the base speed and 1% reach up to 100x
     float r = chance();
-    float share = 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0);
+    float tail = s_speedVarianceTail == 5.0 ? r * r * r * r * r : pow(r, s_speedVarianceTail);
+    float share = 1.0 + s_speedVariance * (${SPEED_LEAST.toFixed(1)} + tail * ${(SPEED_MOST - SPEED_LEAST).toFixed(1)});
     // Made anew, it is the field's: no shape has a claim on it
     look = vec3(phase, NO_CLAIM, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
     if (onSheet || (s_hasHole > 0.5 && s_fieldOrbit > 0.0 && ownOrbit() < s_fieldOrbit && s_gravityStrength > 0.0)) {

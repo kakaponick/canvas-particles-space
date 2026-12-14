@@ -245,6 +245,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         float burnRim = 0.0;
         if (u_titleBurn > 0.0) {
           float fuel = mix(u_titleBurnEdge_large * valueNoise(cssPx / u_titleBurnShape_grain) + u_titleBurnEdge_rest * valueNoise(cssPx / u_titleBurnShape_fine), 1.0 - abs(local.x), u_titleBurnShape_ends);
+          // Burn's unit (G9): at 1 the front stands past the fuel's top, so the title burns away whole
           float burnt = u_titleBurn * 1.15;
           keep *= smoothstep(burnt - u_titleBurnEdge_soft, burnt, fuel);
           burnRim = 1.0 - smoothstep(burnt, burnt + max(u_titleBurnRimWidth, 0.001), fuel);

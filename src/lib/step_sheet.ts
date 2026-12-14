@@ -27,7 +27,8 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   const int SHEET_STEPS = 96;
   const float SHEET_PIECE = 0.04;
   const float SHEET_ROOM = 0.4;
-  // A particle on the sheet that flies this many times Disc Reach from the hole is made anew
+  // A particle on the sheet that flies this many times Disc Reach from the hole is made anew: held by memory (the
+  // field's particles are a fixed number; SHEET_ESCAPE of orbit_age.ts, its twin, says why)
   const float SHEET_ESCAPE = 1.6;
 
   // ---- Particles on Sheet: matter that lives in the main hole's equator ----
@@ -343,7 +344,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         float radial = dot(speed, outward);
         vec2 around = speed - outward * radial;
         float turned = length(around) / away * s_frameScale;
-        speed = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
+        speed = outward * radial + around * max(1.0 - s_fieldViscosity * turned, VISCOUS_KEEP);
       }
     }
     place.xy = at;

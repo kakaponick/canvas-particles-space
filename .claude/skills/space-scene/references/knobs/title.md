@@ -10,7 +10,7 @@ three ways need no blast.
 | Arriving and leaving, and the ways | `title`, `titleLeave`, `titleEntrance`, `titleExit` |
 | Type: place, size, weight, spacing, lines | `titleOffset`, `titleSize`, `titleWeight`, `titleTracking`, `titleLineHeight`, `titleMaxWidth`, `titleMargin`, `colorTitle` |
 | Light: glow, flash, dust, push-in, halo, streak, fringe | `titleGlow`, `titleFlash`, `titleCooling`, `titleDust`, `titleDustSize`, `titleDustClumps`, `titleDustLow`, `titleDustHigh`, `titlePush`, `titleHalo`, `titleHaloRadius`, `titleStreak`, `titleFringe` |
-| Arriving's curves | `titleInOversize`, `titleInEase`, `titleRiseEase`, `titleRiseLitBy` |
+| Arriving's curves | `titleInOversize`, `titleInEase`, `titleRiseEase`, `titleRiseLitBy`, `titleRiseLitEase` |
 | Leaving past the camera or by fading | `titleFlyGrowth`, `titleFlyEase`, `titleFlyFadeAt`, `titleOutGrowth`, `titleOutEase` |
 | The fall into the hole | `titleGrain`, `titleFallEase`, `titleFallFadeAt`, `titleDrift`, `titleTidal`, `titleSwirl`, `titleSpiral`, `titleSpread`, `titleStream`, `titleOrder`, `titlePullLimit`, `titleSpeckSize`, `titleCurrentSize`, `titleCurrentContrast`, `titleBeyondSpeed`, `titleWink`, `titleOrderReach`, `titleCaptureEdge`, `titleReachFade`, `titleSpiralRadius`, `titleSpiralMin`, `titleSpiralMax` |
 | The fall's light | `titleTrail`, `titleTrailCopies`, `titleTrailLag`, `titleHeat`, `titleRedshift` |

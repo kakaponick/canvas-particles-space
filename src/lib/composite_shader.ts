@@ -237,7 +237,8 @@ ${declareRows(LAYER_ROWS)}
 ${declareRows(FILM_ROWS)}
 
   const float PI = 3.14159265359;
-  // A blur spreads the letters' light thin; this brings the glow back to a visible level
+  // A blur spreads the letters' light thin; this brings the glow back to a visible level. A number that only
+  // scales a knob is that knob's unit, Title Halo's here and Dust Pull's below (G9)
   const float TITLE_HALO_GAIN = 1.5;
   // Dust Pull is the distance a letter standing that far from the hole would be drawn; this turns
   // it into the pull that draws the whole title in
@@ -253,7 +254,8 @@ ${declareRows(FILM_ROWS)}
   const float CRITICAL_IMPACT = ${CRITICAL_IMPACT};
   const float SHADOW_RADII = ${SHADOW_RADII};
   // Farthest a traced ray reads the scene, in focal lengths across the picture: a ray that comes from 90
-  // degrees or more off the camera's axis has no place on it (cameraPoint in composite_lens.ts)
+  // degrees or more off the camera's axis has no place on it (cameraPoint in composite_lens.ts): precision, the
+  // tangent's end, not a look (G9)
   const float TRACE_FAR = 64.0;
   const float SHADOW_SAMPLES = ${SHADOW_SAMPLES}.0;
   // Shadow radii out to which a struck hole's part of the oval is let go for its quadrupole's bend (ring_modes.ts)

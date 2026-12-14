@@ -58,7 +58,6 @@ export function createTitleLife (): TitleLife {
 }
 
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
-const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3)
 const smoothstep = (x: number) => x * x * (3 - 2 * x)
 // Fast at first and settling, the harder the higher the power; 1 is an even pace
 const easeOut = (x: number, n: number) => 1 - Math.pow(1 - x, n)
@@ -94,7 +93,7 @@ export function sampleTitle (state: SimulationSettings, life: TitleLife) {
       life.dissolve = 1 - arrived
       life.fall = Math.pow(1 - arrived, state.titleRiseEase)
       life.grain = entrance === 2 ? 1 : 0
-      alpha = easeOutCubic(Math.min(arrived / state.titleRiseLitBy, 1))
+      alpha = easeOut(Math.min(arrived / state.titleRiseLitBy, 1), state.titleRiseLitEase)
     }
   }
   if (leaving > 0) {

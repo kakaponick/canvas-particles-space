@@ -66,18 +66,29 @@ Sources: light 1.2, 1.3; bodies 1.4; registry 4.
 
 ### G9. Numbers that shape the picture have a name
 
-Sources: step 1.7, light 3.6, bodies 3.3.
+Sources: light 3.6, bodies 3.3.
 
-- **Now.** Some sixty numbers the three sources list are neither a knob nor a constant with its reason
-  (CLAUDE.md: "A number that shapes the picture is a knob").
-- **Do.** Sort each into one of three: a knob (a spec whose default is the number, a row in its category's
-  Fine Tuning, the audit); a constant that frame time, memory or precision holds, with the comment that says
-  which; a consequence of a law, taken from `units.ts` or worked out. A number of the step joins `STEP_KEYS`;
-  an effect's own goes in the effect's packed uniform, sent while it is on.
+- **Now.** Sorted 14.12.2026, read, not run (no tests, 13.12.2026). Knobs: Glow Floor (`particleGlowLeast`, a
+  newborn's least light, 0.3) and Speed Tail (`speedVarianceTail`, the power 5 of Speed Variance's spread), both
+  the step's (`STEP_COPIES`) and the main thread's births'; Gathering Light Curve (`titleRiseLitEase`, the cubic
+  the title's light comes on by); Field Line Dashes and Field Line Fill (`gridFrontFieldDashes` 56,
+  `gridFrontFieldDash` 0.55). Constants with the reason in their comment: `EXPANSE_SIDE`, `EXPANSE_MIDDLE` and
+  `SHEET_ESCAPE` (memory), `VISCOUS_KEEP`, the newborn's guards `BIRTH_*` and the floor of `circularSpeed`
+  (precision, in `step_bounds.ts`, a part of the step's own, which the births, the orbits' census and the
+  step's model read), `rayTorn`'s bounds (frame time), `ZONE_EASE` (precision), the floor of `horizonShift`,
+  `1.00001`, `TRACE_FAR`, the ring's tent of bins and the Lensed Grid's decades fading in (precision),
+  `FIELD_FLOOR` (the photon sphere's), `DISC_MAP_SIZE` (frame time). A number that only scales a knob is that
+  knob's unit, named so: `ORBIT_FORCE_UNIT`, `SPEED_LEAST` and `SPEED_MOST` (Speed Variance's),
+  `ZONE_EVEN_AT` (Light Field Even's), the ring's half and square of Contrast, `TITLE_HALO_GAIN`,
+  `TITLE_FALL_GAIN` and Burn's 1.15, the reduced motion's half (the reader's, which no film reaches). Gone from
+  the code since the audit: `magnetise`, `MOST_BETA`, the waves' lens core and near zone, `MERGED_SPIN_MAX`,
+  `3 * band`, `0.1 * pivot`, the camera's jump (Cut at Turn, Cut at Move), the window of `sheet_marks.ts`,
+  `TAKEN_AT`, `2.03`/`0.6`; `climbed`'s floor is `LEAST_CLIMB` (`units.ts`). Left: the two numbers of light 3.6
+  and bodies 3.3, which a knob of their effect's packed uniform (the planet's) or of the camera's would take.
 - **Read first.** `docs/composite_cost.md`, "Constants that stay constants", and the header of
   `scripts/bench.mjs`: a constant turned into a uniform is not free, gated or not.
-- **Done when.** Each number the three sources list is one of the three, and the passes the new uniforms join
-  are no slower.
+- **Done when.** Each number the two sources still list is one of the three, and the passes the new uniforms
+  join are no slower, measured when the operator lifts the word of 13.12.2026.
 
 ### G17. A seek's frame of the merger over the sheet is the play's
 

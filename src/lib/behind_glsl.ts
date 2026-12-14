@@ -487,7 +487,9 @@ ${CAMERA_LEG_GLSL}
   // A stroke whose two ends the rays move apart round a hole: what passes straight behind a hole is seen
   // sweeping round its ring, and a straight stroke between two places far apart on that ring would cross
   // the shadow. True when the two moves ("from", "to") stand more than a sixth of a turn apart and both are
-  // longer than a quarter of the shadow's radius "radius"; what passes in front of the hole is barely moved
+  // longer than a quarter of the shadow's radius "radius"; what passes in front of the hole is barely moved.
+  // Both bounds are held by frame time (G9): a stroke is one straight capsule, and one whose ends the rays part
+  // further would have to be bent along the ring in pieces, a stroke drawn many times; it is dropped instead
   bool rayTorn (vec2 from, vec2 to, float radius) {
     float least = 0.25 * radius;
     float fromSq = dot(from, from);

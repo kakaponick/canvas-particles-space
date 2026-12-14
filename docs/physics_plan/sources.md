@@ -17,13 +17,6 @@ numbers or on a still.
 - **1.5 Not physics, in the step.** `stepShape` with `SHAPE_SPOT_GLSL`, `claimRank` and the census shaders;
   the reveal behind a blast (`s_revealRadius`); the pulse; the light a capture and a skim leave in the ring
   (`s_ringFeedCapture`, `s_ringFeedSkim`).
-- **1.7 Numbers with no name and no knob.** `0.02`, Orbital Force's multiplier; `0.5`, the least a frame's
-  Viscosity leaves of the speed round the hole; in `magnetise` `0.9` and `1.1` of the last stable orbit,
-  `0.8` and `1.2` of the lever, `0.5` and `2.0` of Field Height, `0.25` of the distance; `0.05`, the scatter
-  of a torn star's debris; a newborn's alpha `0.3 + 0.7` and speed `2 + r^5 * 98`; the floors `0.1` in
-  `circularSpeed` and `0.004` in `climbed`; `1.2` and `1.5` in `sheetBirth`, `1.05` and `0.5` in
-  `orbitBirth`; `EXPANSE_SIDE`, `EXPANSE_MIDDLE`, `SHEET_ESCAPE`, `MOST_BETA`, named with no word on whether
-  frame time, memory or precision holds them.
 - **2.8 The last stable orbit is 3 r_s whatever the spin**, in `magnetise` and in `discHeat`.
 - **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_fieldViscosity * turned,
   0.5)`.
@@ -75,13 +68,8 @@ numbers or on a still.
   Doppler.
 - **3.5 "One medium for light" is a convention**: three copies of the medium and three strengths
   (`gridFrontStrength`, held at 1 or more; `lightPathStrength`; none for the photons).
-- **3.6 Numbers of the picture with no knob.** `rayTorn`'s quarter radius and sixth of a turn; the lens's
-  core for the waves `0.5 * u_horizon`; the wave's near zone `share * share`; the ring's Doppler (0.5, the
-  cube, the squared contrast); `shiftedLight`'s octave either way and floor `max(…, 0.2)`; the Lensed Grid's
-  decades; Light Front's zone (its outer tenth and
-  "halfway"); `FIELD_RING_DASHES`, `FIELD_RING_FILL`; the ring's blur and saturation (`ring_energy.ts`); the
-  planet's terminator; `TITLE_HALO_GAIN`, `TITLE_FALL_GAIN`, `* 1.15`. Keeping the rule, with a comment on
-  cost or precision: `TRACE_FAR`, `1.00001`, `TAKEN_AT`, `FIELD_FLOOR`, `2.03`/`0.6`, `DISC_MAP_SIZE`.
+- **3.6 Numbers of the picture with no knob**: the planet's twilight, the band `smoothstep(-0.3, 0.6, sun)` its
+  air's haze is lit over (`composite_bodies.ts`).
 
 ## bodies
 
@@ -112,11 +100,8 @@ numbers or on a still.
   agree; no L kept, no viscous drift v_r ~ α (H/R)² v_K, no pressure, no last stable orbit, no second hole.
   Gravity Pace ties Swirl to sqrt(GM/r³) / 2π and Life to the time of the fall, 0 by default and inert on a
   flow measured in metres.
-- **3.3 Numbers of the picture with no knob**: the shape of Camera Float; `3 * band`, `2 * (pair.gap +
-  band)`; the threshold of half a radius a frame; `0.1 * pivot`; `0.5` under reduced motion; where the merger
-  starts and its curve, `MERGED_SPIN_MAX` (`companion.ts`); a newborn's `0.3 + r * 0.7` and `2 + r^5 * 98`
-  (`particle_simulation.ts`); `easeOutCubic` (`title_life.ts`); the window 0.9 to 1.1 of the last stable
-  orbit (`sheet_marks.ts`).
+- **3.3 Numbers of the picture with no knob**: the shape of Camera Float, `sway` and its three axes' sizes, paces
+  and phases (`scene.ts`).
 - **3.4 Defaults in two homes**: the `frame` literal (`scene.ts`), `createStepSettings` and
   `createOrbitTuning` repeat `particle_store.ts`'s, dead, overwritten every frame.
 - **3.8 What hangs on the frame rate**: the stars' substeps and capture tests, the spring, `view.swing`, and

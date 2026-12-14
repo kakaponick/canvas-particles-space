@@ -51,7 +51,8 @@ const HORIZON = FRONT_RS / 4
 export const SPHERE_RHO = FRONT_RS * (PHOTON_SPHERE - 0.5 + Math.sqrt(PHOTON_SPHERE * (PHOTON_SPHERE - 1))) / 2
 
 // The innermost radius solved, in throat radii: inside the photon sphere, where no ray from outside turns
-// back out, so nothing of the sheet is reached through what lies within
+// back out, so nothing of the sheet is reached through what lies within: a consequence of the law, under
+// SPHERE_RHO (0.359) by a margin the solve's grid needs (G9)
 const FIELD_FLOOR = 0.3
 
 // The radius the flash's nodes are set within by the straight way, in nodes' spacings: far enough out for the
@@ -165,7 +166,12 @@ export const MEASURE_GLSL = `  // The sheet's measure for light (light_front.ts)
 // its outer tenth, so outside it light runs free. With a zone, `even` (0 to 1) spreads that share of the
 // slowing evenly across it, at the excess the hole has halfway out: light slows as soon as it enters, as
 // through a ball of glass, which is how the textbook draws it. Into `out` the index and its slope over it,
-// n and n'(ρ) / n, what a ray's equation reads (photons.ts, sheet_marks.ts)
+// n and n'(ρ) / n, what a ray's equation reads (photons.ts, sheet_marks.ts).
+// ZONE_EASE, the outer share the zone eases over, is held by precision (G9): a zone's edge is a step of the index,
+// whose slope a ray's equation reads, and a step has none a march can take; over a tenth the slope stays within
+// what a ray's steps resolve. ZONE_EVEN_AT is `even`'s unit: the share of the zone whose excess `even` spreads
+export const ZONE_EASE = 0.1
+export const ZONE_EVEN_AT = 0.5
 export function zoneIndexSlope (rho: number, strength: number, zone: number, even: number, out: Float64Array) {
   const u = HORIZON / rho
   const own = (1 + u) * (1 + u) * (1 + u) / (1 - u)
@@ -179,12 +185,12 @@ export function zoneIndexSlope (rho: number, strength: number, zone: number, eve
   }
   let excessSlope = ownSlope
   if (even > 0) {
-    excess += even * (frontIndex(0.5 * zone) - 1 - excess)
+    excess += even * (frontIndex(ZONE_EVEN_AT * zone) - 1 - excess)
     excessSlope *= 1 - even
   }
-  const share = Math.min(Math.max((rho - 0.9 * zone) / (0.1 * zone), 0), 1)
+  const share = Math.min(Math.max((rho - (1 - ZONE_EASE) * zone) / (ZONE_EASE * zone), 0), 1)
   const kept = 1 - share * share * (3 - 2 * share)
-  const keptSlope = share > 0 && share < 1 ? -6 * share * (1 - share) / (0.1 * zone) : 0
+  const keptSlope = share > 0 && share < 1 ? -6 * share * (1 - share) / (ZONE_EASE * zone) : 0
   out[0] = 1 + strength * excess * kept
   out[1] = strength * (excessSlope * kept + excess * keptSlope) / out[0]
 }

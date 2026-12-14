@@ -8,7 +8,7 @@ Keys: the flash `gridFront`, `gridFrontX`, `gridFrontY`, `gridFrontRun`, `gridFr
 `gridFrontColor`; its ghost `gridFrontGhost`, `gridFrontGhostColor`; a train `gridFrontPulses`,
 `gridFrontPulseGap`; a field larger than life for all the light on the sheet (the flash, the photons and
 sheet-marks.md's `lightPath`) `gridFrontStrength`, `gridFrontField`, `gridFrontFieldEven`,
-`gridFrontFieldLine`, `gridFrontFieldWidth`, `gridFrontFieldColor`; photons `gridFrontPhotons`,
+`gridFrontFieldLine`, `gridFrontFieldWidth`, `gridFrontFieldDashes`, `gridFrontFieldDash`, `gridFrontFieldColor`; photons `gridFrontPhotons`,
 `gridPhotonCount`, `gridPhotonTrail`, `gridPhotonWidth`, `gridPhotonFade`, `gridPhotonColor`; beams
 `gridBeams`, `gridBeamX`, `gridBeamNear`, `gridBeamFar`, `gridBeamRun`, `gridBeamTrail`, `gridBeamWidth`,
 `gridBeamFade`, `gridBeamColor`.

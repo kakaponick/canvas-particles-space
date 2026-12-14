@@ -14,6 +14,8 @@
 //                    a move crosses a horizon), inertiaOver, kickOver (Inertia and Orbital Force's medium over a
 //                    kick), flightKick (the push a change of the flight gives); holeWell and wellOf (a still hole's
 //                    well in a growing space)
+//   step_bounds.ts   the step's units and bounds (the expanse, Orbital Force's unit, Viscosity's least), joined
+//                    into step_laws.ts's text
 //   step_expansion.ts expanded, shellPace, comoving, comovingClock, comovingPull and comovingMove (McVittie's
 //                    comoving frame past a still hole's turnaround radius), handOver, expandHalf and expand, hubbleDrag,
 //                    leftAside and leftSpace (what left the field out of its side or through a shrinking space's horizon):

@@ -8,7 +8,7 @@ import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
 import { createJetStep, type JetField, type JetStep } from './jet_table'
 import type { ShapeTable } from './shape_spec'
-import { EXPANSE_MIDDLE, EXPANSE_SIDE } from './step_laws'
+import { EXPANSE_MIDDLE, EXPANSE_SIDE, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 import { REFERENCE_FPS, SHADOW_RADII } from './units'
 import { STAR_TABLE } from './tidal_debris'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
@@ -132,6 +132,9 @@ export interface SpawnSettings {
   paletteDraws: Random
   farZ: number
   speedVariance: number
+  // Speed Tail, the power of Speed Variance's spread, and Glow Floor, the least of a newborn's own light (G9)
+  speedTail: number
+  glowLeast: number
   // Particles spawn in a disc of this radius, so the tunnel reads round on every aspect ratio. The
   // radius sets how many bright strokes pass close to the camera
   radius: number
@@ -422,12 +425,13 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   field.vx[i] = 0
   field.vy[i] = 0
   field.color[i] = samplePaletteColor(spawn.palette, spawn.paletteDraws)
-  field.alpha[i] = 0.3 + nextRandom(random) * 0.7
+  field.alpha[i] = spawn.glowLeast + nextRandom(random) * (1 - spawn.glowLeast)
   field.pulsePhase[i] = nextRandom(random) * Math.PI * 2
 
-  // 99% of particles stay near the base speed, 1% reach up to 100x
+  // Its share of Speed Variance's spread (rebirth of step_birth.ts): at Speed Tail 5, 99% of particles stay near the
+  // base speed, 1% reach up to 100x
   const r = nextRandom(random)
-  field.speedMultiplier[i] = 1 + spawn.speedVariance * (2 + r * r * r * r * r * 98)
+  field.speedMultiplier[i] = 1 + spawn.speedVariance * (SPEED_LEAST + speedTail(r, spawn.speedTail) * (SPEED_MOST - SPEED_LEAST))
   field.vz[i] = -spawn.speed * field.speedMultiplier[i]
 }
 
@@ -935,7 +939,7 @@ function dampedCrossings (step: StepSettings, spawn: SpawnSettings) {
   if (!(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0 || hasSecond(step) ||
     spinning || !placed) return NaN
   const unit = step.holeDepth / step.focal
-  const slowest = step.speed * Math.min(1 + 2 * spawn.speedVariance, 1 + 100 * spawn.speedVariance)
+  const slowest = step.speed * Math.min(1 + SPEED_LEAST * spawn.speedVariance, 1 + SPEED_MOST * spawn.speedVariance)
   const heavy = step.holeRadius * unit * step.holeMass
   const light = fieldLight(step) * unit
   // The pull's pace at the shadow's edge of a hole as heavy, scene units a frame
@@ -1033,7 +1037,7 @@ function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
   // nearest the hole and the angular momentum of a birth at its edge farthest aside
-  const slowest = step.speed * Math.min(1 + 2 * spawn.speedVariance, 1 + 100 * spawn.speedVariance)
+  const slowest = step.speed * Math.min(1 + SPEED_LEAST * spawn.speedVariance, 1 + SPEED_MOST * spawn.speedVariance)
   const nearestAside = Math.max(Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) - spawn.radius, 0)
   const nearestAlong = step.farZ - step.holeWorldZ
   const most = birth[ASIDE] * slowest

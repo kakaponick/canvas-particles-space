@@ -223,6 +223,7 @@ function SettingsBody () {
           <SettingsFine>
             <SettingSlider field="fieldAtHole" />
             <SettingSlider field="scaleFlight" />
+            <SettingSlider field="speedVarianceTail" />
             <SettingSlider field="expansionRedshift" />
             <SettingSlider field="particleSizeMin" />
             <SettingsGroup label="Orbiting Matter">
@@ -296,6 +297,7 @@ function SettingsBody () {
             <SettingSlider field="pulseSpeedMultiplier" />
           </SettingsGroup>
           <SettingsFine>
+            <SettingSlider field="particleGlowLeast" />
             <SettingsGroup label="Shift">
               <SettingSlider field="particleBeam" />
               <SettingSlider field="particleDopplerTint" />
@@ -820,6 +822,7 @@ function SettingsBody () {
               <SettingSlider field="titleInEase" />
               <SettingSlider field="titleRiseEase" />
               <SettingSlider field="titleRiseLitBy" />
+              <SettingSlider field="titleRiseLitEase" />
             </SettingsGroup>
             <SettingsGroup label="Leaving">
               <SettingSlider field="titleFlyGrowth" />
@@ -999,6 +1002,8 @@ function SettingsBody () {
               <SettingSlider field="gridFrontFieldEven" />
               <SettingSlider field="gridFrontFieldLine" />
               <SettingSlider field="gridFrontFieldWidth" />
+              <SettingSlider field="gridFrontFieldDashes" />
+              <SettingSlider field="gridFrontFieldDash" />
               <SettingColor field="gridFrontFieldColor" />
             </SettingsGroup>
             <SettingsGroup label="Photons">

@@ -48,7 +48,8 @@ export const STEP_COPIES = [
   'particleLightSpread', 'particleSizeSpread', 'gridRideOrbit', 'gridRideReach', 'revealFeather',
   'gravityRelativity', 'fieldOrbit', 'fieldOrbitRadius', 'fieldOrbitSpread', 'fieldOrbitThick',
   'fieldOrbitScatter', 'fieldOrbitSecond', 'fieldViscosity', 'fieldCollisions', 'fieldPressure',
-  'fieldOrbitHeat', 'particleDoppler', 'particleBeam', 'particleDopplerTint', 'discKelvin'
+  'fieldOrbitHeat', 'particleDoppler', 'particleBeam', 'particleDopplerTint', 'discKelvin',
+  'particleGlowLeast', 'speedVarianceTail'
 ] as const
 export type StepCopy = typeof STEP_COPIES[number]
 // The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)

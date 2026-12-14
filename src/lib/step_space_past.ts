@@ -38,7 +38,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
               float radial = dot(own, outward);
               vec3 around = own - outward * radial;
               float turned = length(around) / away * lived;
-              own = outward * radial + around * max(1.0 - s_fieldViscosity * turned, 0.5);
+              own = outward * radial + around * max(1.0 - s_fieldViscosity * turned, VISCOUS_KEEP);
             }
           }
           onward = length(at - hole) <= s_jetLength * radius;

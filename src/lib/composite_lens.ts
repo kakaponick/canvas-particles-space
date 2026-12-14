@@ -174,6 +174,8 @@ ${RING_BEND_GLSL}
   float traceSweep (vec2 psi, float u) {
     float b = psi.x / (u * sqrt(1.0 - u));
     bool inward = psi.y > 0.0;
+    // A ray aimed at or inside the photon sphere is taken a hair outside it: at its b the sweep's integral has
+    // no end, so 1.00001 is precision's (G9), and the shadow covers what it moves
     if (inward) b = max(b, CRITICAL_IMPACT * 1.00001);
     if (b > CRITICAL_IMPACT) {
       float u1;

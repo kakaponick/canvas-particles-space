@@ -86,7 +86,9 @@ export const GRID_MAIN = `    if (u_gridSky > 0.0) {
           // Every power of ten of the cell at once, each level lit and widened by its own cells' size on the
           // screen alone, so a cell that shrinks tenfold and is set ten times larger again draws the same
           // picture: a line shared by several levels takes the brightest. Four levels cover a cell of 2% to
-          // 40% of the short side, from the one that has faded to a single line through the middle
+          // 40% of the short side, from the one that has faded to a single line through the middle. A level fades in
+          // as its cells grow from 0.6% to 6% of the side, a few pixels to some tens: precision, as finer lines alias
+          // (G9); its widening from 6% to 60% is the form of Grid Decades, which sets how much of it shows
           float decades = 0.0;
           float level = 0.1;
           for (int i = 0; i < 4; i++) {

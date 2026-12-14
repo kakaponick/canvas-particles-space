@@ -118,7 +118,7 @@ function sheetNumber (m, name) {
  */
 export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, seed = 1, turn: turns = true, past = false } = {}) {
   const { SHADOW_RADII } = m.units
-  const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan } = m.step_laws
+  const { FIELD_STEPS, fieldRoom, pieceSpan, ownSpan, farSpan, ORBIT_FORCE_UNIT, VISCOUS_KEEP, BIRTH_OFF_CAPTURE, BIRTH_CAPTURE_PAD, BIRTH_OFF_WELL, BIRTH_BAND_LEAST, SPEED_LEAST, SPEED_MOST, speedTail } = m.step_laws
   const { dragSpan } = m.step_kerr
   const { handOver } = m.base_speed
   // Where Far Clock slows a body's clock, a piece's far time is taken in s by its pace's slope (ownSpan)
@@ -749,7 +749,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const ay = oKept[1] - oAt[1] / awayEnd * radial
       const az = oKept[2] - oAt[2] / awayEnd * radial
       const turned = Math.hypot(ax, ay, az) / awayEnd * lived
-      const share = Math.max(1 - step.fieldViscosity * turned, 0.5)
+      const share = Math.max(1 - step.fieldViscosity * turned, VISCOUS_KEEP)
       oKept[0] = oAt[0] / awayEnd * radial + ax * share
       oKept[1] = oAt[1] / awayEnd * radial + ay * share
       oKept[2] = oAt[2] / awayEnd * radial + az * share
@@ -824,7 +824,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Orbital Force: a medium moving with the flight and turning about the swirl's axis through each hole at
     // Swirl Speed of the pull's circular rate there, drawing the flight's matter toward its speed at Orbital
     // Force / 50 of that rate (stepSpace)
-    const orbitScale = orbiting ? 0 : step.orbitalStrength * 0.02
+    const orbitScale = orbiting ? 0 : step.orbitalStrength * ORBIT_FORCE_UNIT
     // A kick of `span` frames under Inertia and that medium at `rate` (kickOver of step_laws.ts): the share of the
     // speed kept, the flight's, and the push's, the medium's rate times its speed with it
     const kick = (span, rate, out) => {
@@ -1673,7 +1673,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         const ay = ky - oy / away * radial
         const az = kz - oz / away * radial
         const turned = Math.hypot(ax, ay, az) / away * livedAll
-        const share = Math.max(1 - step.fieldViscosity * turned, 0.5)
+        const share = Math.max(1 - step.fieldViscosity * turned, VISCOUS_KEEP)
         kx = ox / away * radial + ax * share
         ky = oy / away * radial + ay * share
         kz = oz / away * radial + az * share
@@ -1799,11 +1799,11 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     }
     // its colour
     chance()
-    const alpha = 0.3 + chance() * 0.7
+    const alpha = step.particleGlowLeast + chance() * (1 - step.particleGlowLeast)
     // its phase
     chance()
     const u = chance()
-    const share = 1 + speedVariance * (2 + u * u * u * u * u * 98)
+    const share = 1 + speedVariance * (SPEED_LEAST + speedTail(u, step.speedVarianceTail) * (SPEED_MOST - SPEED_LEAST))
     if (onSheet(i)) {
       sheetBirth(records, o, chance, alpha)
       return
@@ -1830,7 +1830,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     const inner = Math.max(step.fieldOrbitRadius - 0.5 * step.fieldOrbitSpread, 0)
     const outer = Math.max(step.fieldOrbitRadius + 0.5 * step.fieldOrbitSpread, inner)
     const radii = Math.sqrt(inner * inner + (outer * outer - inner * inner) * chance())
-    const dist = Math.max(radii * step.holeRadius, step.captureRadius * 1.05 + 0.5)
+    const dist = Math.max(radii * step.holeRadius, step.captureRadius * BIRTH_OFF_CAPTURE + BIRTH_CAPTURE_PAD)
     const angle = chance() * 2 * Math.PI
     const lift = step.fieldOrbitThick * dist * (chance() + chance() - 1)
     const scatter = 1 + step.fieldOrbitScatter * (2 * chance() - 1)
@@ -2006,7 +2006,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const radial = (vx * x + vy * y) / r
       const ax = vx - x / r * radial
       const ay = vy - y / r * radial
-      const share = Math.max(1 - step.fieldViscosity * Math.hypot(ax, ay) / r * scale, 0.5)
+      const share = Math.max(1 - step.fieldViscosity * Math.hypot(ax, ay) / r * scale, VISCOUS_KEEP)
       vx = x / r * radial + ax * share
       vy = y / r * radial + ay * share
     }
@@ -2075,7 +2075,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const radial = (vx * x + vy * y) / r
       const ax = vx - x / r * radial
       const ay = vy - y / r * radial
-      const share = Math.max(1 - step.fieldViscosity * Math.hypot(ax, ay) / r * scale, 0.5)
+      const share = Math.max(1 - step.fieldViscosity * Math.hypot(ax, ay) / r * scale, VISCOUS_KEEP)
       vx = x / r * radial + ax * share
       vy = y / r * radial + ay * share
     }
@@ -2088,8 +2088,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // A birth on the sheet (sheetBorn and orbitBirth of step_birth.ts): evenly in radius over its band, round
   // the hole the way Orbital Force turns at Sheet Orbit of the circle's speed, scattered by Orbit Scatter
   function sheetBirth (records, o, chance, alpha) {
-    const inner = Math.max(step.sheetLastOrbit / SHADOW_RADII, bottom * 1.2)
-    const outer = Math.max(step.gridRideReach, inner * 1.5)
+    const inner = Math.max(step.sheetLastOrbit / SHADOW_RADII, bottom * BIRTH_OFF_WELL)
+    const outer = Math.max(step.gridRideReach, inner * BIRTH_BAND_LEAST)
     const r = inner + (outer - inner) * chance()
     const angle = chance() * 2 * Math.PI
     const scatter = 1 + step.fieldOrbitScatter * (2 * chance() - 1)

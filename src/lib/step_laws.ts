@@ -11,7 +11,10 @@ import { KERR_GLSL } from './step_kerr'
 import { PAIR_GLSL } from './step_pair'
 import { EXPANSION_GLSL } from './step_expansion'
 import { STREAM_GLSL } from './step_stream'
+import { BOUNDS_GLSL } from './step_bounds'
 import { LAST_ORBIT, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, horizonRadius, leastRoom } from './units'
+// The step's units and bounds, for the modules and the step's model that read them here (step_bounds.ts)
+export { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL, EXPANSE_MIDDLE, EXPANSE_SIDE, ORBIT_FORCE_UNIT, SPEED_LEAST, SPEED_MOST, VISCOUS_KEEP, speedTail } from './step_bounds'
 
 // The most pieces a particle that keeps its speed is stepped in off the sheet for each 60 Hz frame its step
 // is long (a bound the shader's time holds: a frame of frameScale 6 takes 768, run only by a particle that
@@ -53,12 +56,6 @@ export function farSpan (own: number, start: number, slope: number) {
   if (x <= -1) return 1e18
   return own / start * (x === 0 ? 1 : Math.log1p(x) / x)
 }
-// Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side, and,
-// while space shrinks, within this share of Field Depth of the middle it shrinks toward (expand; the step's
-// model reads them too)
-export const EXPANSE_SIDE = 1
-export const EXPANSE_MIDDLE = 0.02
-
 // A hole's own measure, which the step and the gas's census both read: Schwarzschild radii in the radius of
 // the shadow, the least a climb leaves before the picture loses a body and the photon sphere (units.ts), the speed of light and
 // the pull at the shadow's edge, the well of a hole that does not spin in a growing space, a body's energy
@@ -247,11 +244,8 @@ ${HOLE_GLSL}
   // distance from the nearer hole a piece may carry it in its own time
   const int FIELD_STEPS = ${FIELD_STEPS};
   const float FIELD_PIECE = ${FIELD_PIECE};
-  // Expansion: a particle of the flight is out of the field past this many birth discs' radii to the side,
-  // and, while space shrinks, within this share of Field Depth of the middle it shrinks toward
-  const float EXPANSE_SIDE = ${EXPANSE_SIDE.toFixed(1)};
-  const float EXPANSE_MIDDLE = ${EXPANSE_MIDDLE};
-
+  // The expanse, Orbital Force's unit and the least a frame's Viscosity leaves (step_bounds.ts, which says why)
+${BOUNDS_GLSL}
   // How the pull falls with distance, from the square of radius / distance: that square itself at Pull
   // Falloff 2, Newton's law, and the power the knob names otherwise
   float pullFall (float ratioSq) {
@@ -281,7 +275,8 @@ ${HOLE_GLSL}
   // born in orbit starts at: v^2 = r g (1 + 3 v^2 / c^2), so v^2 = r g / (1 - 3 r g / c^2), a third of
   // the speed of light squared on the last stable orbit. Held near the photon sphere, inside which no
   // orbit is a circle. Relativity's share is handed in ("relativity", s_gravityRelativity), so its twin
-  // (circularSpeed of orbit_age.ts) is held to it with no step's numbers (scripts/mirrors/rows.mjs)
+  // (circularSpeed of orbit_age.ts) is held to it with no step's numbers (scripts/mirrors/rows.mjs). The floor
+  // 0.1 is precision's, not a look: at and inside the photon sphere 1 - share reaches 0 and below (G9)
   float circularSpeed (float dist, float pull, float light, float relativity) {
     float newton = dist * pull;
     float share = light > 0.0 ? 3.0 * relativity * newton / (light * light) : 0.0;

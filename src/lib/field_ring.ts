@@ -7,9 +7,8 @@
 import { PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
-// How many dashes go round the circle, and the share of each dash's place they fill
-export const FIELD_RING_DASHES = 56
-export const FIELD_RING_FILL = 0.55
+// How many dashes go round the circle and the share of each dash's place they fill are knobs (Field Line Dashes,
+// Field Line Fill: gridFrontFieldDashes, gridFrontFieldDash), which the scene reads (G9)
 
 export interface FieldRingSettings extends PhotonSettings {
   // The circle's radius, in throat radii from the hole

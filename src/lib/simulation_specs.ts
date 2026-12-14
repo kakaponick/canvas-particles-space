@@ -469,6 +469,10 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, one speed; 3, where the picture stops: the spread of speeds is 43 times, near its most (50), and
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles', { default: 0.15, gate: ['fieldEnabled'] }), 2),
+    // The power of the speeds' tail (G9): a particle flies at 1 + Speed Variance x (2 + 98 u^this), u even in 0 to 1.
+    // Ends: 1, an even spread of speeds; 20, where the picture stops: past half the top speed 3.4% of particles fly
+    // (1 - 0.5^(1/20)), and a higher power leaves only the base share, which Speed Variance already sets
+    speedVarianceTail: spec('Speed Tail', 1, 20, 0.1, plain(1), 'Higher: fewer of the fastest particles', { default: 5, gate: ['fieldEnabled', 'speedVariance'] }),
     trailIntensity: curved(spec('Trail Fade', 0, 1, 0.01, share(0), 'Higher: shorter trails', { default: 0.15, gate: ['fieldEnabled'] }), 2),
     // Ends: 0.3, where the picture stops: 0.15 moves the frame 15% as much as the default to 0.3 does; 4,
     // where the picture stops: a particle is a body Size wide at the hole's depth, so from 5 the camera stands
@@ -608,6 +612,9 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: -4, where the picture stops: -8 moves the frame 16% as much as the default to -4 does; 8, where
     // the picture stops: 16 moves it 13% as much as the default to 8 does (1080p stills at Size 1.5)
     depthFade: spec('Depth Fade', -4, 8, 0.05, times(2), 'Inverse square\'s power; 1 = nature', { default: 1.0, real: 1, gate: ['fieldEnabled', 'lightEnergy'] }),
+    // A newborn's own light, drawn evenly from this share to 1 (G9). Ends: 0 and 1, its own range: 1 lights every
+    // newborn alike
+    particleGlowLeast: spec('Glow Floor', 0, 1, 0.01, share(0), 'Dimmest a newborn\'s own light starts', { default: 0.3, gate: ['fieldEnabled', 'lightEnergy'] }),
     minOpacity: spec('Min Opacity', 0, 1, 0.01, share(0), 'Floor for the faintest particles', { default: 0.02, gate: ['fieldEnabled', 'lightEnergy'] }),
     maxOpacity: spec('Max Opacity', 0, 1, 0.01, share(0), 'Ceiling for the brightest particles', { default: 1.0, gate: ['fieldEnabled', 'lightEnergy'] }),
     // Ends: 0, none; 40, where the picture stops: 80 moves the frame 22% as much as the default to 10 does
@@ -1360,6 +1367,9 @@ export const SIMULATION_SETTING_SPECS = {
     titleFallFadeAt: spoken(spec('Fall Dims From', 0, 1, 0.01, share(0), 'Share of the fall when it starts to dim', { default: 0.6, gate: ['title'] }), 'Title Fall Dims From'),
     titleFlyFadeAt: spoken(spec('Fly-Past Dims From', 0, 1, 0.01, share(0), 'Share of the flight when it starts to dim', { default: 0.55, gate: ['title'] }), 'Title Fly-Past Dims From'),
     titleRiseLitBy: spoken(spec('Gathering Lit By', 0, 1, 0.01, share(0), 'Share of the arrival by which it is lit', { default: 0.4, gate: ['title'] }), 'Title Gathering Lit By'),
+    // The power its light comes on by over Gathering Lit By (G9), as Gathering Curve's. Ends: 1, an even pace; 8,
+    // Gathering Curve's own end
+    titleRiseLitEase: spoken(spec('Gathering Light Curve', 1, 8, 0.1, plain(1), 'Higher: lit at once, then settles', { default: 3, gate: ['title', 'titleRiseLitBy'] }), 'Title Gathering Light Curve'),
     // Ends: 0, none: every current the same speed; 6, where the picture stops: 12 moves the frame 24% as much as
     // the default to 6 does (a 1080p still halfway through the fall)
     titleCurrentContrast: spoken(spec('Stream Contrast', 0, 6, 0.1, times(1), 'Higher: streams differ more in speed', { default: 1.8, gate: ['title'] }), 'Title Stream Contrast'),
@@ -1663,6 +1673,11 @@ export const SIMULATION_SETTING_SPECS = {
     // 1 733, frame time: past it the field's dashed circles alone take longer than a 60 Hz frame (16.7 ms), 15.4
     // ms at 1 600 px and 23.4 at 2 400, at Light Field 6 (bench.mjs passes at 1080p, read back on an RTX 3070;
     // docs/frame_cost.md)
+    // Ends: 4, the fewest that still trace a circle; 360, where the picture stops: a dash a degree, the line's own
+    // width at the default and more already closing the gaps (a row of a photon table each, field_ring.ts) (G9)
+    gridFrontFieldDashes: spoken(spec('Field Line Dashes', 4, 360, 1, count, 'How many dashes go round the circle', { default: 56, gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Light Field Line Dashes'),
+    // Ends: 0.01, a dash a hundredth of its place; 1, its own range: the dashes close into one line (G9)
+    gridFrontFieldDash: spoken(spec('Field Line Fill', 0.01, 1, 0.01, share(0), 'Share of each dash\'s place it fills', { default: 0.55, gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Light Field Line Fill'),
     gridFrontFieldWidth: curved(spoken(spec('Field Line Width', 0.25, 1733, 0.05, px(2), 'Width of the field\'s dashed circle', { default: 2, gate: ['gridFrontField', 'gridFrontFieldLine'] }), 'Sheet Light Field Line Width'), 4)
   }),
   ...within('sheet-marks', {

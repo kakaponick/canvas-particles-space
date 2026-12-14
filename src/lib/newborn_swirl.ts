@@ -53,6 +53,7 @@ import { PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FLOORS, PAIR_LIGHT, PAIR_PLACES, PAI
 import { SETTLE_SCALE, bornSpeed, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { bornLook } from './newborn_fall'
 import { fieldRoom } from './step_laws'
+import { ORBIT_FORCE_UNIT } from './step_bounds'
 import { COLOR_KEPT } from './step_record'
 import { kerrClock, kerrHeld, kerrPull, kerrTurn } from './kerr_orbit'
 import { STREAMS, streamWord, streamWordBy } from './step_chance'
@@ -99,7 +100,7 @@ const RING_SAMPLES = 32
 
 // The law's numbers, in place (a number handed to a function or returned by one the engine does not fold into
 // its caller is a box made at each call: docs/render.md, "The per-frame path allocates nothing")
-const LAW_NUMBERS = 53
+const LAW_NUMBERS = 55
 const law = new Float64Array(LAW_NUMBERS)
 // The same, worked out for a frame's question (streamKind), which leaves a placing under way alone
 const asked = new Float64Array(LAW_NUMBERS)
@@ -165,6 +166,9 @@ const SECOND_AX = 49
 const SECOND_AY = 50
 const SECOND_AZ = 51
 const WHIRLED = 52
+// A newborn's look (bornLook): Speed Tail and Glow Floor
+const TAIL = 53
+const GLOW = 54
 
 // The body carried, in the hole's meridian plane: its distance from the swirl's axis and height along it from
 // the hole, its speeds along them, its angular momentum about the axis (the way the axis turns), its angle
@@ -250,10 +254,12 @@ function setLaw (into: Float64Array, step: StepSettings, disc: number, variance:
   into[FAR] = step.farZ
   into[DISC] = disc
   into[VARIANCE] = variance
+  into[TAIL] = step.speedVarianceTail
+  into[GLOW] = step.particleGlowLeast
   const aside = Math.sqrt(step.holeWorldX * step.holeWorldX + step.holeWorldY * step.holeWorldY) + disc
   const along = Math.max(step.holeWorldZ, step.farZ - step.holeWorldZ)
   into[EDGE_SQ] = aside * aside + along * along
-  into[SCALE] = step.orbitalStrength * 0.02
+  into[SCALE] = step.orbitalStrength * ORBIT_FORCE_UNIT
   into[SWIRL] = step.orbitalSwirlSpeed
   into[AXIS] = step.swirlZ > 0 ? 1 : -1
   const inertia = Math.min(Math.max(step.gravityInertia, 0), 1)
@@ -999,14 +1005,14 @@ export function placeSwirl (step: StepSettings, field: ParticleField, i: number,
       if (law[HELD] > 0) {
         if (!settles) {
           settledBirth()
-          bornLook(out, bits, at, palette, law[VARIANCE], chance)
+          bornLook(out, bits, at, palette, law[VARIANCE], law[TAIL], law[GLOW], chance)
         }
       } else if (settles) onRing(ringNear(body[R]))
       else {
         // Made anew at the far end until a birth settles: on a ring the far end's births settle on, drawn by the
         // share of the disc each takes
         onRing(settledRing())
-        bornLook(out, bits, at, palette, law[VARIANCE], chance)
+        bornLook(out, bits, at, palette, law[VARIANCE], law[TAIL], law[GLOW], chance)
       }
       body[ANGLE] = chance() * Math.PI * 2
       writeBody(out, at)
@@ -1025,7 +1031,7 @@ export function placeSwirl (step: StepSettings, field: ParticleField, i: number,
       // The last draw is taken at its birth
       atFarEnd(Math.cos(angle) * r, Math.sin(angle) * r)
     }
-    bornLook(out, bits, at, palette, law[VARIANCE], chance)
+    bornLook(out, bits, at, palette, law[VARIANCE], law[TAIL], law[GLOW], chance)
     writeBody(out, at)
     return
   }
@@ -2365,7 +2371,7 @@ function ringAt (k: number, share: number) {
  */
 export function placeStream (i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
   word[0] = streamWordBy(STREAMS.chance, i + 1, seed | 0)
-  bornLook(out, bits, at, palette, law[VARIANCE], chance)
+  bornLook(out, bits, at, palette, law[VARIANCE], law[TAIL], law[GLOW], chance)
   // A birth drawn evenly among those that settle, and its ring
   let pick = Math.min(Math.floor(chance() * settledNodes), settledNodes - 1)
   let ring = 0

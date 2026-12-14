@@ -25,6 +25,7 @@
 import { edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings } from './particle_simulation'
 import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL } from './step_bounds'
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
 import { kerrSheetTaken } from './sheet_kerr'
 import { STREAMS, streamWord } from './step_chance'
@@ -291,7 +292,7 @@ export function prepareOrbits (step: StepSettings) {
   jetReach = step.jetLength * radius
   inner = Math.max(step.fieldOrbitRadius - 0.5 * step.fieldOrbitSpread, 0)
   outer = Math.max(step.fieldOrbitRadius + 0.5 * step.fieldOrbitSpread, inner)
-  lowest = step.captureRadius * 1.05 + 0.5
+  lowest = step.captureRadius * BIRTH_OFF_CAPTURE + BIRTH_CAPTURE_PAD
   thick = step.fieldOrbitThick
   scatter = step.fieldOrbitScatter
   sense = step.orbitSense
@@ -1009,7 +1010,8 @@ function * orbitTime (viscosity: number): Generator<void, number, void> {
 // ---- Matter on the sheet (Particles on Sheet, E13d): the same law in the main hole's equator, in its radii ----
 
 // A particle on the sheet that flies this many times Disc Reach from the hole is made anew (SHEET_ESCAPE in
-// step_sheet.ts)
+// step_sheet.ts): held by memory, not a look (G9), as the field's particles are a fixed number, and one flown past
+// where the sheet is drawn is one the picture loses
 export const SHEET_ESCAPE = 1.6
 
 // The sheet's band (sheetBorn in step_birth.ts) and Sheet Orbit, in the hole's radii
@@ -1074,8 +1076,8 @@ export function prepareSheet (step: StepSettings) {
   kAxis = spin < 0 ? -1 : 1
   kPrograde = -step.orbitSense * kAxis > 0 ? 1 : -1
   closed = n === 2 && rel === 0 && ka === 0
-  sheetInner = Math.max(step.sheetLastOrbit / SHADOW_RADII, capture * 1.2)
-  sheetOuter = Math.max(step.gridRideReach, sheetInner * 1.5)
+  sheetInner = Math.max(step.sheetLastOrbit / SHADOW_RADII, capture * BIRTH_OFF_WELL)
+  sheetOuter = Math.max(step.gridRideReach, sheetInner * BIRTH_BAND_LEAST)
   sheetOrbit = step.gridRideOrbit
   scatter = step.fieldOrbitScatter
   sense = step.orbitSense

@@ -9,7 +9,7 @@ lighting.md.
 | What | Keys |
 |---|---|
 | How many, how deep, how wide, round what point | `numParticles`, `farZ`, `spawnRadius`, `fieldAtHole` |
-| How fast and which way | `baseSpeed`, `speedVariance`, `flightDirection`, `scaleFlight` |
+| How fast and which way | `baseSpeed`, `speedVariance`, `speedVarianceTail`, `flightDirection`, `scaleFlight` |
 | Space growing between its matter, the far end's redshift | `expansion`, `expansionRedshift` |
 | Width at the hole's depth and the least drawn, how particles differ, the trails | `particleSize`, `particleSizeMin`, `particleSizeSpread`, `trailIntensity` |
 | Colours; the field itself | `colorPalette`, `fieldEnabled` (the sky behind: `backgroundR`, `backgroundG`, `backgroundB`, stars.md) |

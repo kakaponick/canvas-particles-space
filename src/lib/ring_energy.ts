@@ -27,7 +27,9 @@ export function clearRingEnergy (ring: RingEnergy) {
   ring.fed = 0
 }
 
-// Adds energy in the direction (x, y) from the black hole, spread over three neighbouring bins
+// Adds energy in the direction (x, y) from the black hole, spread over three neighbouring bins: a half and a
+// quarter each side, the tent that keeps a deposit from showing the bins' edges, held by precision (the ring's
+// RING_BINS directions, G9), not a look
 export function depositRingEnergy (ring: RingEnergy, x: number, y: number, amount: number) {
   const turns = (Math.atan2(y, x) - ring.phase) / FULL_TURN
   const index = Math.floor((turns - Math.floor(turns)) * RING_BINS) & BIN_MASK

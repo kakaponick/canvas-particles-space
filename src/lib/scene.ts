@@ -43,7 +43,7 @@ import { createBeamSettings } from './beams'
 import { createMarksView, createMarksWork, createSheetMarks, layMarks, marksFieldShown } from './sheet_marks'
 import { updateStarLean, type Magnetosphere } from './magnetosphere'
 import type { Remnant } from './remnant_fit'
-import { FIELD_RING_DASHES, FIELD_RING_FILL, createFieldRingSettings } from './field_ring'
+import { createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, layPath, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
@@ -578,6 +578,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     paletteDraws: streams.fieldColours,
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
+    speedTail: input.settings.speedVarianceTail,
+    glowLeast: input.settings.particleGlowLeast,
     radius: input.settings.spawnRadius,
     speed: 0
   }
@@ -1309,6 +1311,8 @@ function syncSpawn (p: SceneParts, state: SimulationSettings) {
   if (state.colorPalette !== spawn.palette.source) spawn.palette = createPaletteSampler(state.colorPalette)
   spawn.farZ = state.farZ
   spawn.speedVariance = state.speedVariance
+  spawn.speedTail = state.speedVarianceTail
+  spawn.glowLeast = state.particleGlowLeast
   spawn.radius = state.spawnRadius
   // The newborn are made at the flight the card's rebirth makes them at, the one the scene last worked out
   spawn.speed = own.speed
@@ -3474,6 +3478,8 @@ function layTitle (
   // A fast flight tints the particles: from Flight Tint From, growing evenly to its fullest at Flight Tint Full,
   // both in c as the flight is
   const tintSpan = Math.max(state.flightTintFull - state.flightTintFrom, MIN_TINT_SPAN)
+  // Halved under the page's reduced motion, which is the reader's, not the picture's: a film's render runs
+  // without it, so no knob of a film reaches it (G9)
   frame.doppler = Math.min(Math.max((flightU - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
   readSceneColor(frame.tintAhead, state.flightTintAhead)
   readSceneColor(frame.tintEdge, state.flightTintEdge)
@@ -4433,12 +4439,12 @@ function laySheetLight (
   const ring = frame.fieldRing
   ring.brightness = grid.throat > 0 && state.gridFrontField > 0 ? state.gridFrontFieldLine : 0
   if (ring.brightness > 0) {
-    ring.count = FIELD_RING_DASHES
+    ring.count = state.gridFrontFieldDashes
     ring.x = 0
     ring.y = 0
     ring.traceX = 0
     ring.traceY = 0
-    const dash = FIELD_RING_FILL * 2 * Math.PI * state.gridFrontField / FIELD_RING_DASHES
+    const dash = state.gridFrontFieldDash * 2 * Math.PI * state.gridFrontField / state.gridFrontFieldDashes
     ring.run = dash
     ring.trail = dash
     ring.width = state.gridFrontFieldWidth

@@ -14,7 +14,7 @@
 
 | What | Keys |
 |---|---|
-| A particle's light, its own brightness, how particles differ | `lightEnergy`, `baseBrightness`, `particleLightSpread` |
+| A particle's light, its own brightness, how particles differ | `lightEnergy`, `baseBrightness`, `particleLightSpread`, `particleGlowLeast` |
 | The well's redshift; the Doppler shift of its own motion; how bright every shifted light is (Beaming, one knob for the field, the traced disc, the rings, the Horizon Grid and a neutron star) | `gravityRedshift`, `particleDoppler`, `particleBeam`, `particleDopplerTint` |
 | The heat of a disc's hottest ring, whose black body Orbit Heat and Disc Heat colour its gas by | `discKelvin` |
 | Depth and twinkle | `depthFade`, `minOpacity`, `maxOpacity`, `pulseIntensity`, `pulseSpeedMultiplier` |

@@ -37,6 +37,7 @@ import { SETTLE_SCALE, edgePull, fieldLight, type PaletteSampler, type ParticleF
 import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
 import { STREAMS, streamWord, streamWordBy } from './step_chance'
 import { COLOR_KEPT } from './step_record'
+import { SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 
 // The cells each node's two tables are laid on: the fall's far half in sigma = sqrt(1 - r / r0), its near half
 // in mu, the log of the way from the horizon's radius. Precision sets them, with the nodes below: a fall's time
@@ -85,7 +86,7 @@ const DAMPED_WORK = 3
 // The past's numbers, in place: a number handed to a function or returned by one that the engine does not
 // fold into its caller is a box made at each call (docs/render.md, "The per-frame path allocates
 // nothing")
-const fall = new Float64Array(19)
+const fall = new Float64Array(21)
 // The law's: the pull's constant k (the pull is k r^-n), its power n, the radius whose lapse is 0 (the mass's
 // Schwarzschild radius), the capture radius, Gravity Reach, the speed of light, Far Clock
 const K = 0
@@ -110,6 +111,9 @@ const SPEED = 16
 // Inertia, and the rate its share a frame fades what a body keeps, -ln I (Infinity at 0)
 const INERTIA = 17
 const GAMMA = 18
+// A newborn's look (bornLook): Speed Tail and Glow Floor
+const TAIL = 19
+const GLOW = 20
 
 // The tables: for each node a height a fall begins from, and eight rows of CELLS + 1, the far half's time from
 // the start over the fall's scale and its slope, the near half's time left to the capture radius and its
@@ -826,6 +830,8 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
   fall[FAR] = step.farZ
   fall[DISC] = disc
   fall[VARIANCE] = variance
+  fall[TAIL] = step.speedVarianceTail
+  fall[GLOW] = step.particleGlowLeast
   fall[PAST] = steps * SETTLE_SCALE
   const reach = fall[REACH]
   const capture = fall[CAPTURE]
@@ -858,10 +864,11 @@ export function prepareFall (step: StepSettings, disc: number, variance: number,
 /**
  * Writes the look a body made anew at the far end is drawn, as the step draws one (rebirth in step_birth.ts),
  * into the record in `out` and `bits` (a view of the same floats) from `at` on: its colour from `palette` by
- * weight, alpha, phase and speed share (Speed Variance `variance`), from the draws `draw` gives, and no claim.
+ * weight, alpha (Glow Floor `glowLeast` to 1), phase and speed share (Speed Variance `variance`, Speed Tail `tail`),
+ * from the draws `draw` gives, and no claim.
  * Its place and speed are the caller's.
  */
-export function bornLook (out: Float32Array, bits: Uint32Array, at: number, palette: PaletteSampler, variance: number, draw: () => number) {
+export function bornLook (out: Float32Array, bits: Uint32Array, at: number, palette: PaletteSampler, variance: number, tail: number, glowLeast: number, draw: () => number) {
   const target = draw() * palette.totalWeight
   const colors = Math.min(palette.colors.length, FIELD_PALETTE)
   let color = 0xffffff
@@ -869,17 +876,17 @@ export function bornLook (out: Float32Array, bits: Uint32Array, at: number, pale
     color = palette.colors[c]
     if (target <= palette.cumulativeWeights[c]) break
   }
-  out[at + 7] = 0.3 + draw() * 0.7
+  out[at + 7] = glowLeast + draw() * (1 - glowLeast)
   out[at + 8] = draw() * Math.PI * 2
   const r = draw()
-  out[at + 3] = 1 + variance * (2 + r * r * r * r * r * 98)
+  out[at + 3] = 1 + variance * (SPEED_LEAST + speedTail(r, tail) * (SPEED_MOST - SPEED_LEAST))
   out[at + 9] = 0
   bits[at + 10] = (color & 0xffffff) | COLOR_KEPT
 }
 
 // Writes the record of a body at the far end, freshly born at (x, y): at rest, with a look of its own (bornLook)
 function bornAt (out: Float32Array, bits: Uint32Array, at: number, x: number, y: number, palette: PaletteSampler) {
-  bornLook(out, bits, at, palette, fall[VARIANCE], chance)
+  bornLook(out, bits, at, palette, fall[VARIANCE], fall[TAIL], fall[GLOW], chance)
   out[at] = x
   out[at + 1] = y
   out[at + 2] = fall[FAR]
