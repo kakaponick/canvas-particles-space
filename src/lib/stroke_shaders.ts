@@ -270,7 +270,7 @@ export const particleFragmentShaderSource = `#version 300 es
   // A disc wider than WIDE_DISC device pixels across takes its rows' areas by Gauss and Legendre's three
   // points, never as a difference of two areas: those are r^2 large where a row's is r, and a card's float
   // keeps seven digits and Direct3D's asin four, so a disc a hundred pixels across lost a share of its rows
-  // and one a thousand across drew noise. A body near the camera is that wide (footprint, step_stroke.ts)
+  // and one a thousand across drew noise. A body near the camera is that wide (footprint, step_disc.ts)
   const float WIDE_DISC = 4.0;
   // The band within a pixel of the disc's edge, where the chord's square root bends: there u = r - t^2, so
   // the integral of the chord is of 2 t^2 sqrt(2 r - t^2), smooth in t

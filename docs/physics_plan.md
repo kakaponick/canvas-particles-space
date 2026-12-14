@@ -65,7 +65,6 @@ Packages that edit one file take turns; the rest run side by side.
 |---|---|---|---|
 | **`f_light.md`** | | | |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_past.ts`, `step_stroke.ts` |
 | **`g_structure.md`** | | | |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
 
@@ -222,3 +221,17 @@ stand unrun, their laws and rows in place:
   (`scripts/laws/kerr_matter.mjs`), "In a growing space a flow's path is Kottler's" (`scripts/laws/flows.mjs`), "In a
   growing space a pair's holes take a body at their grown spheres" (`scripts/laws/birth.mjs`), the step's frame at
   Expansion 0 (`step_pair.mjs same`) and its cost within the pair's frame. No tests, the operator's word of 13.12.2026.
+- **F43, every image of a field particle where it stood when its light left.** Built 13 and 14.12.2026: each image at
+  the crossing of its world line with the camera's past light cone (`worldLine`, `retardedDelay`, `retardedEnds` in
+  `step_retarded.ts`), the line's third order where it holds to half a pixel (its yes over `RETARDED_GLSL`) and the
+  body's own geodesic stepped back over the delay elsewhere (`pastStep`, `seeLine`, `pastSeen` in `step_past.ts`), a
+  body born in place drawn from its birth, and the second image of a place behind the camera drawn where its ray
+  leaves the camera, near the far edge of the ring (`seenStroke`, `imageShift`; `docs/scene/front.md`). The stepped
+  past is a simplification with its three facts over `PAST_GLSL` (14.12.2026, the standing word): it leaves out the
+  holes' motion over the delay, a pair's exact metric, Orbital Force's medium, Inertia below 1 and Expansion where the
+  camera does not move with the growth. Unrun: the law waiting for F43 at Base Speed 0.3 (24 px), the falls and
+  circles from 2 r_s and a newborn in orbit drawn nothing before its birth (`scripts/laws/rays.mjs`), whose text for
+  the stepped past is not written, since `RETARDED_STEPPED_GLSL` reads the step's numbers and laws (`LAWS_GLSL`,
+  `u_step`) that no stand-in hands; `lab.mjs hlsl` and a bench of the step's cost at the defaults (`bench.mjs
+  passes`: the cursor's pieces within 6 r_s, two pulls a piece, `kerrSeen` written out twice more); a still of a
+  place behind the camera and its second image. No tests, the operator's word of 13.12.2026.

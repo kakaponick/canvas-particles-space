@@ -249,7 +249,8 @@ ${KINDS_GLSL}
     vec3 horizonAt;
     float horizonRadius;
     // The stroke a particle seen on the picture is to draw, its disc where it stood still: its ends on the
-    // screen and how far each is from the camera (x its start's, y its end's), CSS pixels seen straight on
+    // screen and how far each is from the camera (x its start's, y its end's), CSS pixels seen straight on,
+    // below 0 behind the camera, its ends then the picture's points opposite, for its second image alone (seenStroke)
     bool drawn;
     vec2 start;
     vec2 end;

@@ -4,64 +4,15 @@
 // (RIDE_GLSL of sheet_glsl.ts), cuts it to the picture and sorts it into the layer in front of the
 // holes or behind them (BEHIND_GLSL). Both take what the particle's loop hands on, Stepped of step_record.ts
 
-export const STROKE_GLSL = `  // A stroke is cut to the picture and at least this margin round it, in CSS pixels, wide enough to hide
-  // its ends
-  const float MIN_CLIP_MARGIN = 4.0;
-  // Strokes are cut where they pass this close in front of the camera, in scene units
+export const STROKE_GLSL = `  // Strokes are cut where they pass this close in front of the camera, in scene units
   const float NEAR = 1.0;
-
-  // A particle's disc on the screen, as a body seen from afar: its width goes as 1 / z from the camera, and
-  // at a steady brightness its light as its area, the inverse square. "size" is its width at the hole's
-  // depth (s_holeDepth) straight ahead, CSS pixels; "away" its depth at the two ends of its move, in shares
-  // of the hole's; "seen" where its end stands off the picture's middle, in focal lengths. Over a move at a
-  // steady pace from z0 to z1 the inverse square's mean is 1 / (z0 z1), so the disc is that wide, and lays
-  // the light of the frame whole. Off the middle a flat picture stretches a body's image along the line from
-  // its middle by D / z, D its distance: its area goes as D / z^3, and the disc takes that area.
-  // A simplification, yes of 11.12.2026 by the operator's standing word of 09.12.2026: the disc is drawn
-  // round, of the ellipse's area, where the picture's stretch makes it an ellipse D / z as long along the
-  // line from its middle as across. What it leaves out: the ellipse's shape, its light whole; where it stops
-  // holding: off the middle, the stretch 1.52 at the corners of a 16:9 frame (the focal length half its long
-  // side), seen only on a disc some pixels wide; nature's would cost the stamp (stroke_shaders.ts) an ellipse
-  // turned to each stroke, its fragment's chords taken through a stretched disc on every pixel, and two
-  // floats more a particle.
-  // Depth Fade (fade) is the power of the inverse square in multiples of nature's, 1 nature's: the light
-  // of each pixel of the disc goes as its area to the power fade - 1, read as the share of the hole's depth.
-  // A disc narrower than "least" (Min Size) is drawn that wide, its light spread over it, as the stamp does
-  // below a pixel: a body smaller than the least footprint keeps its light. Gives the width drawn, the
-  // share of the light Depth Fade gives each pixel, and the share the spread leaves (law: scripts/laws/
-  // light.mjs, "A particle's light falls as the inverse square of its distance")
-  vec3 footprint (vec2 away, vec2 seen, float size, float least, float fade) {
-    float width = size * inversesqrt(max(away.x * away.y, 1e-12) * inversesqrt(1.0 + dot(seen, seen)));
-    float bright = 1.0;
-    if (fade != 1.0) bright = pow(width / size, 2.0 * (fade - 1.0));
-    float wide = max(width, least);
-    return vec3(wide, bright, width < wide ? (width / wide) * (width / wide) : 1.0);
-  }
-
-  // The disc a particle "did" draws, its move ending at "end" on the screen and standing "away" (CSS
-  // pixels seen straight on) at its ends: its own width (Size Spread) at its depth (footprint)
-  vec3 discOf (vec2 away, vec2 end) {
-    float size = s_particleSize;
-    // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
-    if (s_particleSizeSpread > 0.0) size *= exp2(s_particleSizeSpread * (2.0 * ownWidth() - 1.0));
-    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, size, s_particleSizeMin, s_depthFade);
-  }
-
-  // Whether a stroke from "start" to "end" on the screen, "width" wide, lies off the picture past one of
-  // its edges, by the margin stroke clips to: stroke would clip all of it away, so a loop that finds it so
-  // leaves its light, its shifts and its image alone
-  bool offPicture (vec2 start, vec2 end, float width) {
-    float margin = max(MIN_CLIP_MARGIN, width * 0.5 + 2.0);
-    vec2 least = min(start, end);
-    vec2 most = max(start, end);
-    return most.x < -margin || most.y < -margin || least.x > s_width + margin || least.y > s_height + margin;
-  }
 
   // How the camera sees a particle that went from "from" to "at" in this step: its stroke from where it
   // stood, through the camera of the frame before, to where it stands, through this one, cut where it
   // crosses the near plane; a particle that stood still on the screen draws its disc there. Writes the
   // stroke's ends and its distances into "did", what the loop hands on, and gives where the particle stands
-  // as this camera sees it; false for a stroke that is not seen or lies off the picture
+  // as this camera sees it; false for a stroke that is not seen or lies off the picture. A move behind the camera
+  // comes back with its distances below 0, for its second image alone
   bool seenStroke (vec3 from, vec3 at, inout Stepped did, out vec3 seenTo) {
     float pivot = s_holeDepth;
     vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
@@ -93,15 +44,23 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         if (kept.x > did.lineAge) return false;
         if (did.lineAge > max(kept.x, lightLeft.z) + 2.0 * did.lineSpan) did.lineAge = -1.0;
       }
-      // What stood behind the camera when the light this camera sees left it is out of its view, as a body
-      // that has flown past it: the near plane below cuts the stroke there and its share of the light
+      // What stood behind the camera when the light this camera sees left it is out of its primary image's view,
+      // as a body that has flown past it: the near plane below cuts the stroke there and its share of the light
       seenTo = to * (pivot / s_focal);
       seenFrom = back * (pivot / s_focal);
     }
     else lightLeft = vec4(0.0);
-    // The move nearer than the near plane is cut away, and with it its share of the particle's light
+    // The move nearer than the near plane is cut away, and with it its share of the particle's light. A move wholly
+    // past the near plane on the camera's far side shows nothing of its primary image, whose light passed the
+    // camera, but a hole's second image of it, its light come round the hole, may stand in view (stroke): its ends
+    // are taken through the camera's centre, at the picture's point opposite the place, which imageShift reads back
+    // to the place by its depth below 0. Its disc is drawn as wide as a body's at its distance seen straight on, and
+    // carries the light of the disc footprint gives the point opposite, the area its depth and its stretch off the
+    // picture's middle give it: the second image's gain reads the place in that flat measure (imageGain), whose
+    // stretch the area takes back, as in front, so the image carries its share of the inverse square of the distance
     float kept = 1.0;
-    if (seenFrom.z < NEAR || seenTo.z < NEAR) {
+    bool behind = did.retarded && seenFrom.z <= -NEAR && seenTo.z <= -NEAR && s_rayImage > 0.0 && s_frontAway > 0.0;
+    if (!behind && (seenFrom.z < NEAR || seenTo.z < NEAR)) {
       if (seenFrom.z < NEAR && seenTo.z < NEAR) return false;
       float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
       if (seenFrom.z < NEAR) {
@@ -116,29 +75,15 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
     vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
     vec2 away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
-    vec3 disc = discOf(away, end);
-    if (offPicture(start, end, disc.x)) return false;
+    vec3 disc = behind ? discOf(vec2(length(seenFrom), length(seenTo)) / (pivot / s_focal), vanish) : discOf(away, end);
+    if (behind) disc.z *= length(seenFrom) * length(seenTo) * length(vec3((end - vanish) / s_focal, 1.0)) / (seenFrom.z * seenTo.z);
+    else if (offPicture(start, end, disc.x)) return false;
     did.drawn = true;
     did.start = start;
     did.end = end;
     did.away = away;
     did.kept = kept;
     did.disc = disc;
-    return true;
-  }
-
-  // Liang-Barsky: narrows the share of a stroke that is kept ("span", from and to) by one edge of the
-  // picture. False when nothing of the stroke is left
-  bool clipAgainst (float p, float q, inout vec2 span) {
-    if (p == 0.0) return q >= 0.0;
-    float t = q / p;
-    if (p < 0.0) {
-      if (t > span.y) return false;
-      span.x = max(span.x, t);
-    } else {
-      if (t < span.x) return false;
-      span.y = min(span.y, t);
-    }
     return true;
   }
 
@@ -158,7 +103,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
   // sides crosses to the other layer where the boundary passes between them. With Ray Image every end is
   // drawn in front whatever its depth, where the holes' rays show it: its primary
   // image (imageShift in BEHIND_GLSL; ray_image.ts holds the law), and a particle's second image as a stroke
-  // of its own (secondStroke, secondLight), each with the light its area holds. What a shape holds is laid
+  // of its own (secondStroke, secondLight), each with the light its area holds, the second's of a place behind the
+  // camera too, which draws nothing else (seenStroke: "away" below 0). What a shape holds is laid
   // on the screen where the shape has it, and what lives on the sheet on a diagram's surface: the rays move
   // neither
   void stroke (Stepped did) {
@@ -171,6 +117,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     float seenShift = did.shift;
     float shown = did.shown * seenClimbing(seenShift);
     float fromBlast = did.fromBlast;
+    // A place behind the camera, where only a hole's second image shows it
+    bool behindCamera = away.y < 0.0;
     // Its pulse, each particle on its own beat
     float pulse = s_pulseIntensity != 0.0
       ? 1.0 + sin(s_time * (0.5 + 1.5 * ownPulse()) * s_pulseSpeedMultiplier + look.x) * s_pulseIntensity * distanceFactor
@@ -235,7 +183,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     float margin = max(MIN_CLIP_MARGIN, lineWidth * 0.5 + 2.0);
     vec2 low = vec2(-margin);
     vec2 high = vec2(s_width, s_height) + margin;
-    if (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high))) {
+    if (!behindCamera && (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high)))) {
       vec2 delta = end - start;
       vec2 span = vec2(0.0, 1.0);
       if (!clipAgainst(-delta.x, start.x - low.x, span) || !clipAgainst(delta.x, high.x - start.x, span) ||
@@ -261,14 +209,19 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // share of it that is theirs, which is drawn in front
       bool imaged = s_rayImage > 0.0 && !did.sheetLaid && !isClaimed(look);
       vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
-      // The share of each end's place that is the image's (rayNear), Ray Image's own for both
-      vec2 near = vec2(0.0);
-      if (imaged) near = vec2(rayNear(mainHole, secondHole, s_rayImage));
+      // The share of each end's place that is the image's (rayNear), Ray Image's own for both, none behind the
+      // camera; and whether the second image is drawn, at that share of the particle's light
+      float rayShare = imaged ? rayNear(mainHole, secondHole, s_rayImage) : 0.0;
+      vec2 near = vec2(behindCamera ? 0.0 : rayShare);
+      bool second = rayShare > 0.0;
+      if (behindCamera && !second) return;
       // The hole whose second image the particle has
       int which = imagedBy(end, away.y, mainHole, secondHole, eye);
       vec4 hole = which == 0 ? mainHole : secondHole;
       // The second image's ends stand where the particle stood when the light of that image left it, which went
-      // the other way round the hole (retardedEnds); behind the near plane it is not drawn
+      // the other way round the hole (retardedEnds); with an end on each side of the near plane, or between it and
+      // the camera's own plane, it is not drawn. Behind the camera it stands where its ray leaves the camera, near
+      // the far edge of the ring: imageShift takes the place by its depth below 0
       vec2 secondStart = start;
       vec2 secondEnd = end;
       vec2 secondAway = away;
@@ -276,15 +229,16 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // block took the primary's (step_space_light.ts); else the motion the loop handed on
       vec3 secondMotion = did.motion;
       vec3 secondFrame = did.frame;
-      if (did.retarded && near.y > 0.0) {
+      if (did.retarded && second) {
         vec3 to;
         vec3 back;
         vec2 kept = lightLeft.zw;
         retardedEnds(did, hole, true, kept, to, back);
         lightLeft.zw = kept;
-        if (!(min(to.z, back.z) * (s_holeDepth / s_focal) >= NEAR)) near.y = 0.0;
+        float unit = s_holeDepth / s_focal;
+        if (!(min(to.z, back.z) * unit >= NEAR || max(to.z, back.z) * unit <= -NEAR)) second = false;
         // nothing of a young body before its birth (seenStroke)
-        if (did.lineAge >= 0.0 && kept.x > did.lineAge) near.y = 0.0;
+        if (did.lineAge >= 0.0 && kept.x > did.lineAge) second = false;
         if (pastShifted) secondMotion = pastSeen(secondFrame);
         secondStart = back.xy * (s_focal / back.z) + eye.xy;
         secondEnd = to.xy * (s_focal / to.z) + eye.xy;
@@ -299,8 +253,8 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // two images by the hole whose image it is come with their stretch along the line from its centre
       // (imageGain)
       int holes = secondHole.z > 0.0 ? 2 : 1;
-      int pairs = near.x > 0.0 || near.y > 0.0 ? 2 * holes : 0;
-      int jobs = pairs + (near.y > 0.0 ? 2 : 0);
+      int pairs = near.x > 0.0 ? 2 * holes : 0;
+      int jobs = pairs + (second ? 2 : 0);
       vec2 primaryTo = vec2(0.0);
       vec2 secondFrom = vec2(0.0);
       vec2 secondTo = vec2(0.0);
@@ -330,8 +284,10 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         vec3 leaving;
         vec2 at = primary ? (fromStart ? start : end) : (fromStart ? secondStart : secondEnd);
         float depth = primary ? (fromStart ? away.x : away.y) : (fromStart ? secondAway.x : secondAway.y);
-        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, !fromStart && by == which && near.y > 0.0, stretch, leaving);
-        if (!fromStart && by == which && which == 0 && near.y > 0.0 && kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, mainHole, eye, kerr, leaving);
+        // The end of each image by the hole whose image it is comes with its stretch and its own ray
+        bool solved = !fromStart && by == which;
+        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, solved, stretch, leaving);
+        if (solved && which == 0 && kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, mainHole, eye, kerr, leaving);
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;
@@ -353,7 +309,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         float image = i == 0 ? near.x : near.y;
         // An end that is the image's whole is in front whatever the lens would take of it
         float share = 0.0;
-        if (image < 1.0) share = behindShare(i == 0 ? away.x : away.y, i == 0 ? start : end, mainHole, secondHole, band, spin) * (1.0 - image);
+        if (image < 1.0 && !behindCamera) share = behindShare(i == 0 ? away.x : away.y, i == 0 ? start : end, mainHole, secondHole, band, spin) * (1.0 - image);
         if (i == 0) behind.x = share;
         else behind.y = share;
       }
@@ -363,18 +319,24 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       // a disc is no narrower than a CSS pixel for it
       float least = 0.25 * max(lineWidth, 1.0);
       float gain = 1.0;
-      if (near.y > 0.0) {
+      if (second) {
         vec2 seenFrom = secondStart + secondFrom - hole.xy;
         vec2 seenTo = secondEnd + secondTo - hole.xy;
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
           secondStroke = vec4(secondStart + secondFrom, secondEnd + secondTo);
           float secondTone = seenShift + secondShift;
-          secondLight = vec2(opacity * near.y * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_particleBeam),
+          secondLight = vec2(opacity * rayShare * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_particleBeam),
             did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_particleDopplerTint);
         }
-        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
       }
+      // Behind the camera the second image is all it draws: its width the second stamp reads, no light of its own
+      if (behindCamera) {
+        style = vec4(lineWidth, 0.0, 0.0, 0.0);
+        heat = did.hot ? s_discKelvin * exp2(did.heat + seenShift) : 0.0;
+        return;
+      }
+      if (near.y > 0.0) gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
       if (imaged && rayTorn(shifted.xy, shifted.zw, max(b_seen(0), b_seen(1)))) return;
       start += shifted.xy;

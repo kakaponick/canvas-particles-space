@@ -76,6 +76,8 @@
 //                    hold, and imagingHole (LINE_SEEN_GLSL, after it)
 //   step_retarded.ts lineOf, the world line a body came along, and retardedEnds: each image's ends where the
 //                    body stood when their light left it (the light's time of light_time.ts, joined after BEHIND_GLSL)
+//   step_disc.ts     footprint and discOf, a particle's disc by its depth, and offPicture and clipAgainst, the
+//                    picture's edges
 //   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light
 // The show
@@ -107,6 +109,7 @@ import { BIRTH_GLSL } from './step_birth'
 import { BLAST_GLSL } from './step_blast'
 import { CHANCE_GLSL, DRAWN_GLSL, STREAMS, streamGlslBy } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
+import { DISC_GLSL } from './step_disc'
 import { GAS_STEP_GLSL } from './step_gas'
 import { JET_GLSL } from './step_jet'
 import { LAWS_GLSL } from './step_laws'
@@ -186,6 +189,7 @@ ${MCVITTIE_PAST_GLSL}
 ${PAST_GLSL}
 ${RETARDED_STEPPED_GLSL}
 ${LINE_SEEN_GLSL}
+${DISC_GLSL}
 ${STROKE_GLSL}
 ${GAS_STEP_GLSL}
 ${SHAPE_SPOT_GLSL}

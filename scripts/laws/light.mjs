@@ -7,7 +7,7 @@
 // strokes of half a frame lay on every pixel what the stroke of the whole frame lays. The pixels here lie
 // square to the stroke, which is where a sum over them is the integral itself; on a stroke at a slant the
 // sum is the integral's on a slanted grid. A particle's disc by its depth is footprint of the field's step
-// (step_stroke.ts), cut out the same way: its light, each pixel's times the area drawn, falls as the inverse
+// (step_disc.ts), cut out the same way: its light, each pixel's times the area drawn, falls as the inverse
 // square of its distance, under Min Size too. What the trails hold is read off the scene itself on the stand-in
 // (stand_in.mjs): the light a frame's stroke is given and the share of the trails a frame's fade takes, as
 // the renderer sends them (u_energy, u_fade), at frame rates from 30 to 240 a second. The light on the card,
@@ -59,7 +59,7 @@ export default function light ({ law }, m) {
   })
 
   // A disc past WIDE_DISC takes its rows by Gauss and Legendre (rowChord): a body near the camera is
-  // hundreds to thousands of device pixels across (footprint, step_stroke.ts). Its pixels are too many to sum
+  // hundreds to thousands of device pixels across (footprint, step_disc.ts). Its pixels are too many to sum
   // whole, so its rows are summed across and one row's pixels along, which multiply to the sum over all
   const rowText = cutFunction(m.webgl_shaders.particleFragmentShaderSource, 'rowChord').text
   const rows = { exact: readGlsl(rowText), card: readGlsl(rowText, CARD) }
@@ -106,7 +106,7 @@ export default function light ({ law }, m) {
     }
   })
 
-  // A particle's disc by its depth: footprint of the field's step (step_stroke.ts), cut out by name and worked
+  // A particle's disc by its depth: footprint of the field's step (step_disc.ts), cut out by name and worked
   // out as the stamp lays it. The light a particle lays on the frame is each pixel's light (its brightness by
   // depth times the spread of a disc drawn wider than it is) times the area drawn, which the law above holds
   // the stamp to; a disc the step draws under a device pixel the stamp draws a pixel wide, its light spread

@@ -188,7 +188,8 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);
       shown *= stretched(came, did.shift);
     }
-    did.farShare = min(seenTo.z / s_farZ, 1.0);
+    // (none of the way for a place behind the camera, whose second image alone is drawn: seenStroke)
+    did.farShare = clamp(seenTo.z / s_farZ, 0.0, 1.0);
     did.shown = shown;
     // A blast reveals the field by the true distance from it, which happened at the hole's depth where the
     // camera at rest shows it, in CSS pixels at that depth

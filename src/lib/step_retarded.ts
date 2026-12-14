@@ -198,8 +198,8 @@ ${stepped ? '    if (pastOn) place = pastAt;\n' : ''}    float far = max(length(
   }
 
   // Where the world line put the body "s" frames before the frame's end (linePlace), while the camera moves with the
-  // growth (F41, imageGrowth above 0) "s" of McVittie's clock, which the image's light time is counted by
-  // (mcVittieTime): the body's own move beside the growth's carry, to the line's order by the step's far clock, then
+  // growth (F41, imageGrowth not 0, below 0 in a shrinking space) "s" of McVittie's clock, which the image's light
+  // time is counted by (mcVittieTime): the body's own move beside the growth's carry, to the line's order by the step's far clock, then
   // the place carried back along McVittie's comoving line (comovingPast), as comovingImage of lens_trace.ts takes a
   // place carried with the growth. The step's place stands on its far clock's slice of the frame's end, which here
   // is sliceFrames later by McVittie's clock than the camera's moment, so it is taken back s and that. The carry is

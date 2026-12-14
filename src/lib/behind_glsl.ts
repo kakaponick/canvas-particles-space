@@ -284,7 +284,8 @@ ${CAMERA_LEG_GLSL}
 
   // From a hole's centre to a point seen at "at" on the picture, "away" from the camera, in the measure of
   // "away" (hole: its centre on the picture, its shadow's radius there, its distance from the camera; eye:
-  // the vanishing point on the picture and the focal length there). w is the shadow's radius in that measure
+  // the vanishing point on the picture and the focal length there). w is the shadow's radius in that measure.
+  // A point behind the camera, "away" below 0, is read back from the picture's point opposite it all the same
   vec4 fromHole (vec2 at, float away, vec4 hole, vec3 eye) {
     vec3 point = vec3((at - eye.xy) * (away / eye.z), away);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
@@ -340,7 +341,10 @@ ${CAMERA_LEG_GLSL}
     vec2 rayTan = imageGrowth != 0.0 ? comovingTan(b, camera) : vec2(seenTan(b, camera), seenTanSlope(b, camera));
     vec2 across = at - hole.xy;
     float offset = length(across);
-    vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);
+    // A place behind the camera ("away" below 0) is read at the picture's point opposite it through the camera's
+    // centre, the hole's centre between that point and the place's own side: its images lie the other way, its
+    // second on that point's side, where its ray leaves the camera near the far edge of the ring
+    vec2 outward = (offset > 0.0001 ? across / offset : vec2(1.0, 0.0)) * (away < 0.0 ? -1.0 : 1.0);
     float reach = shadowToward(other ? -outward : outward, eye.z, spin);
     stretch = 1.0;
     leaving = -point / max(length(point), 0.000001);
