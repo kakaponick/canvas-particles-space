@@ -64,7 +64,7 @@ Packages that edit one file take turns; the rest run side by side.
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`e_matter.md`** | | | |
-| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_expansion.ts`, `step_pair.ts`, `units.ts` |
+| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_expansion.ts`, `step_space_carry.ts`, `step_pair.ts`, `units.ts`, `step_model.mjs` |
 | **`f_light.md`** | | | |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |

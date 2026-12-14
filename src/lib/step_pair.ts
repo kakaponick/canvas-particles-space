@@ -126,10 +126,13 @@ export const PAIR_PULL_GLSL = `  // The space, the identity stretched by a1 and 
     float k = dot(n1, n2);
     float inverseSq = 1.0 / (r1 * r1) + 1.0 / (r2 * r2);
     vec3 line = -apart / gap;
-    // The lapse squared and its gradient where the body stands
-    float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2));
+    // The lapse squared and its gradient where the body stands, with the growth's term within the pair's static frame
+    // in a growing space (pairGrown, E38)
+    vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
+    float lapseSq = f1 * f2 + shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
+      pairGrown.x * dot(grown, grown);
     vec3 gradient = pairOwn(n1, n2, r1, sizes.x, f2, shared, across, k, inverseSq, line, -1.0) + pairOwn(n2, n1, r2, sizes.y, f1, shared, across, k, inverseSq,
-      line, 1.0);
+      line, 1.0) - 2.0 * pairGrown.x * grown;
     float along1 = dot(n1, velocity);
     float along2 = dot(n2, velocity);
     float speedSq = dot(velocity, velocity);
@@ -167,6 +170,8 @@ export const PAIR_PACE_GLSL = `  // The rate of a far camera's clock at which th
       0.5 * sizes.x * sizes.y * (dot(n1, n2) * (1.0 / (r1 * r1) + 1.0 / (r2 * r2)) + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
       sizes.x / r1 * (dot(firstSpeed, firstSpeed) + 0.5 * q1 * q1) / lightSq - 0.5 * sizes.x * dot(n1, firstFall) / lightSq -
       sizes.y / r2 * (dot(secondSpeed, secondSpeed) + 0.5 * q2 * q2) / lightSq - 0.5 * sizes.y * dot(n2, secondFall) / lightSq;
+    vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
+    lapseSq -= pairGrown.x * dot(grown, grown);
     vec3 shift = -sizes.x / r1 * (firstSpeed + q1 * n1) - sizes.y / r2 * (secondSpeed + q2 * n2);
     float stretched = dot(velocity, velocity) + sizes.x / (r1 - sizes.x) * along1 * along1 + sizes.y / (r2 - sizes.y) * along2 * along2;
     return 1.0 / pairTime(lapseSq, shift, velocity, stretched, light);

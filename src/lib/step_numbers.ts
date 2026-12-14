@@ -83,7 +83,9 @@ const BLAST_KEYS = ['blastPush', 'blastSpeed', 'blastFront'] as const satisfies 
 const LENS_KEYS = ['lensMass', 'lensGrowth'] as const satisfies readonly (keyof StepSettings)[]
 // A lone spinning hole's well in a growing space, Kerr and de Sitter's (E38), after them all for the same reason
 const SPUN_KEYS = ['spinGrowth', 'spinReach', 'spinTop', 'spinCapture'] as const satisfies readonly (keyof StepSettings)[]
-const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS])
+// A pair's static frame in a growing space (E38), after them all for the same reason
+const PAIR_GROWN_KEYS = ['pairTurn', 'pairMainLift', 'pairSecondLift'] as const satisfies readonly (keyof StepSettings)[]
+const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS])
 
 // The bodies (G2 of docs/physics_plan.md): the holes as a list, the main one first, BODIES of them, each a row of
 // vec4s of the bodies' table, which goes up after the step's numbers in u_step itself, so every program that reads
@@ -146,6 +148,7 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (const key of BLAST_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of LENS_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of SPUN_KEYS) out[STEP.slot[key]] = finite(settings[key])
+  for (const key of PAIR_GROWN_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (let at = 0; at < BODY_TABLE.length; at++) {
     const [, ...from] = BODY_TABLE[at]
     for (let k = 0; k < BODIES; k++) {

@@ -7,7 +7,23 @@
 // "A hole that moves carries its own field"), scripts/mirrors/rows.mjs holds the two together, and
 // scripts/laws/pair.mjs that a body can move with a moving hole wherever it can round the boosted hole.
 
-export const PAIR_BOOST_GLSL = `  // The gradient of the still lapse squared through hole "n", r from it and "size" across: its own lapse times
+export const PAIR_BOOST_GLSL = `  // Within a pair's static frame in a growing space (E38) the growth's term of the lapse squared, -(H R / c)^2, R the
+  // distance from that frame's centre, to the order the pair's own metric is taken: x (H / c)^2 in the scene's units,
+  // y and z the shares the main hole's and the second's places take in that centre (their masses' shares about the
+  // pair's centre, or 1 for the hole whose own turnaround radius holds the body); 0 elsewhere. stepSpace sets it as a
+  // body's frame opens (step_space_carry.ts), and the pair's lapse takes it (pairShared, pairPull, pairPace), so every
+  // other loop and program, which never sets it, keeps the metric with no growth.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 14.12.2026, E38 of docs/physics_plan.md: the growth's term stands in the lapse alone. What it
+  // leaves out: its term in the space, Kottler's g_rr = 1 / (1 - r_s / r - (H r / c)^2) beside each hole's
+  // Schwarzschild stretch, the radial length longer by some (H r / c)^2 / (1 - r_s / r) of itself. Where it stops
+  // holding: it grows with the growth and toward a grown horizon, worked out, not measured, some 4% of the radial
+  // length (9% of g_rr) 1.1 r_s from the main hole of the default pair at Expansion 3, and nothing at Expansion 0. What nature's
+  // law would cost: a third stretch about the frame's centre in the space's rows (spaceSolve's two become a 3 by 3
+  // solve, pairWhirled's rows a term more), some dozens of operations a piece within the frame
+  vec3 pairGrown = vec3(0.0);
+
+  // The gradient of the still lapse squared through hole "n", r from it and "size" across: its own lapse times
   // the other's ("other" its f), Einstein, Infeld and Hoffmann's "shared" term and the gauge's "across" term,
   // with the radii's cosine k and the sum of their inverse squares, less its part along the line "line" from the
   // main hole to the second ("sign" -1 for the main hole, 1 for the second)
@@ -230,12 +246,14 @@ export const PAIR_BOOST_GLSL = `  // The gradient of the still lapse squared thr
     vec3 lineRate = (secondSpeed - firstSpeed - line * dot(line, secondSpeed - firstSpeed)) / gap;
     vec3 through1 = pairOwn(n1, n2, r1, 0.0, 0.0, shared, across, k, inverseSq, line, -1.0) - 0.5 * sizes.x / (lightSq * r1) * (firstFall - n1 * dot(n1, firstFall));
     vec3 through2 = pairOwn(n2, n1, r2, 0.0, 0.0, shared, across, k, inverseSq, line, 1.0) - 0.5 * sizes.y / (lightSq * r2) * (secondFall - n2 * dot(n2, secondFall));
-    gradient = held.y * heldGrad1 + held.x * heldGrad2 + through1 + through2;
-    rate = (-shared * dot(apart, firstSpeed - secondSpeed) / (gap * gap) * (1.0 / r1 + 1.0 / r2) + across * (dot(n2, lineRate) / (r2 * r2) -
+    // and the growth's term about the static frame's centre, which moves with the holes (pairGrown)
+    vec3 grown = at - pairGrown.y * first - pairGrown.z * second;
+    gradient = held.y * heldGrad1 + held.x * heldGrad2 + through1 + through2 - 2.0 * pairGrown.x * grown;
+    rate = (2.0 * pairGrown.x * dot(grown, pairGrown.y * firstSpeed + pairGrown.z * secondSpeed) - shared * dot(apart, firstSpeed - secondSpeed) / (gap * gap) * (1.0 / r1 + 1.0 / r2) + across * (dot(n2, lineRate) / (r2 * r2) -
       dot(n1, lineRate) / (r1 * r1)) - dot(firstSpeed, through1) - dot(secondSpeed, through2) - 0.5 * (sizes.x * dot(n1, firstJerk) +
       sizes.y * dot(n2, secondJerk)) / lightSq + held.y * heldRates.x + held.x * heldRates.y) / light;
     return shared * (1.0 / r1 + 1.0 / r2) - across * (k * inverseSq + dot(line, n1) / (r1 * r1) - dot(line, n2) / (r2 * r2)) -
-      0.5 * (sizes.x * dot(n1, firstFall) + sizes.y * dot(n2, secondFall)) / lightSq;
+      0.5 * (sizes.x * dot(n1, firstFall) + sizes.y * dot(n2, secondFall)) / lightSq - pairGrown.x * dot(grown, grown);
   }
 
   // A hole's own part of -g_00, A = (Lambda H' Lambda)_00 = l0 H' l0 with l0 = Lambda e0 = (gamma, -gamma beta),

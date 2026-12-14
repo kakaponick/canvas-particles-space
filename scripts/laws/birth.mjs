@@ -884,6 +884,42 @@ export default function birth ({ law }, m) {
     }
   })
 
+  // E38: round a pair in a growing space its static frame holds what stands within the turnaround radius of the pair's
+  // whole mass about its centre, or within a hole's own about it (step_space_carry.ts), and each hole takes a body at
+  // its own grown sphere, Kottler's by H r_s / c of its own mass (noReturn of units.ts, scene.ts's secondTaken), where
+  // its light, which climbs out of that hole's grown well (holeWell, the step's lifts), is under half a level of the
+  // screen. A body let go at rest within a hole's own sphere is not carried, so it falls as the pair's metric moves it
+  // and is taken there. The step's model carries the pair's frame once E38's section says it does (written 14.12.2026,
+  // not run: the operator's word of 13.12.2026)
+  law('In a growing space a pair\'s holes take a body at their grown spheres: round a still pair at Expansion 3 (Companion Size 0.5) the sphere the frame hands the step for each hole is the larger of its grown horizon and the sphere its grown well leaves its light under half a level at, by the growth of its own mass, past the sphere it takes at with no growth; and a body let go at rest 1.1 and 1.2 r_s from either hole, within that hole\'s own turnaround radius, is taken within 600 frames on the step\'s model, standing a frame before no more than a tenth of an r_s past that sphere, with its light there under half a level', t => {
+    const { LEAST_CLIMB, PHOTON_SPHERE, grownHorizon, grownCapture, holeWell, noReturn } = m.units
+    const settings = { companionSize: 0.5, expansion: 3 }
+    const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
+    scene.advance(0, input, false)
+    const step = scene.frame.step
+    t.above('Expansion 3: the pair\'s turnaround radius, its whole mass\'s r_s', step.pairTurn, 0)
+    const holes = [
+      { name: 'main', lift: step.pairMainLift, sphere: step.captureRadius * SHADOW_RADII / (step.holeRadius * step.holeMass) },
+      { name: 'second', lift: step.pairSecondLift, sphere: step.companionCapture * SHADOW_RADII / step.companionRadius }
+    ]
+    holes.forEach((hole, k) => {
+      t.above(`the ${hole.name} hole's own well`, hole.lift, 0)
+      // its growth from its lift: R_t = PHOTON_SPHERE + lift, (H r_s / c)^2 R_t^3 = 1 / 2
+      const turn = PHOTON_SPHERE + hole.lift
+      const growth = Math.sqrt(0.5 / (turn * turn * turn))
+      t.near(`the ${hole.name} hole's sphere against its grown one, r_s`, hole.sphere, Math.max(grownHorizon(growth), grownCapture(growth)), 1e-6)
+      t.above(`the ${hole.name} hole's sphere past its sphere with no growth, r_s`, hole.sphere, noReturn(1, 0))
+      t.below(`the ${hole.name} hole's light at its sphere, its grown well over LEAST_CLIMB`, holeWell(hole.sphere, hole.lift) / LEAST_CLIMB, 1 + 1e-6)
+      for (const out of [1.1, 1.2]) {
+        t.below(`let go ${out} r_s from the ${hole.name} hole: within its own turnaround radius, r_s`, out, turn)
+        const fall = fallToHorizon(settings, k, out, 1)
+        const what = `${JSON.stringify(settings)}, let go ${out} r_s from the ${hole.name} hole`
+        t.below(`${what}: the frames it stands before it is made anew`, fall.frames, 600)
+        t.below(`${what}: how far past the hole's sphere it stood a frame before that, r_s`, fall.last - hole.sphere, 0.1)
+      }
+    })
+  })
+
   // E32: round a still hole in a growing space the metric is Kottler's, g_tt = 1 - r_s / r - (H r / c)^2, its clocks
   // against one at rest at the turnaround radius (holeWell of units.ts). The growth a frame's numbers give, H r_s / c,
   // worked out from them alone: Expansion a 60 Hz frame, the main hole's r_s and the field's light a 60 Hz frame

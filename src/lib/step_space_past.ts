@@ -47,7 +47,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         place.xyz = at;
         drift.xyz = own;
         // and the root of the coordinates' clock it is on, which the next step's first round reads (E49)
-        drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0);
+        drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0) + stillHeld;
         pastTaken++;
         seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', '(u_tick + pastTaken)')};
         chance();

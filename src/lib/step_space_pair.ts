@@ -82,7 +82,7 @@ export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel
         } else time = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
         // and the root of the coordinates' clock it leaves on, which its first round reads off its alpha (E49)
         drift.w = alphaOf(drift.w) + (ownRootOther(at, kept, spins[ownHole] > 0.0 ? constants.x : (1.0 - schwarzschild / max(length(at), schwarzschild)) * time,
-          spins[ownHole], schwarzschild, ownBoostOf(pair, ownHole, light), light) ? ROOT_WORD : 0.0);
+          spins[ownHole], schwarzschild, ownBoostOf(pair, ownHole, light), light) ? ROOT_WORD : 0.0) + stillHeld;
         kept = labSpeedOf(own, time, ownBoostOf(pair, ownHole, light), light);
         at = labAt;
         ownHole = -1;

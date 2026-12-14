@@ -254,6 +254,9 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
         if (!paired && (spins[k] > 0.0 || !ownIt)) force -= bodyPull(k, from, away, kept, spins[k], axes[k], held[k], opened[k], inertial, pushed, worldPerPixel, light, sPace, closeForce);
       }
+      // Within a pair's static frame in a growing space the growth's push about the frame's centre, H^2 R (E38), which on
+      // the pair's metric its lapse gives (pairGrown)
+      if (!paired && pairGrown.x > 0.0) force += pairGrown.x * light * light * (at - pairGrown.y * centres[0] - pairGrown.z * centres[1]);
       swirlRate *= sPace;
       swirlAim *= sPace;
       vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
@@ -262,7 +265,7 @@ ${SPACE_OWN_FLOOR_GLSL}
       bool whirled = paired && pairWhirls(pair);
       if (whirled || beside || entering) {
         vec3 pull = pairWhirl(at, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom),
-          i == 0 && drift.w >= ROOT_WORD, shut, flow,
+          i == 0 && rootWord(drift.w), shut, flow,
           force + swirlAim, turnedBy, pair, pairSizes, light, holes, whirled ? holes : 0, carry, lapse, turnHere, hx, hy, hz);
         if (!whirled) {
           float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
@@ -361,8 +364,8 @@ ${SPACE_RING_GLSL}
     // "The field is born as the stream")
     if (inertial) drift.xyz = kept;
     // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no lone hole's static frame is (E40,
-    // E38), and else the root of the coordinates' clock it is on (E49)
-    if (s_holeLift <= 0.0 && s_spinGrowth <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0);
+    // E38), and else the root of the coordinates' clock it is on (E49), with a pair's static frame (E38)
+    if (s_holeLift <= 0.0 && s_spinGrowth <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) - stillHeld : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0) + stillHeld;
 
     // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
     lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *

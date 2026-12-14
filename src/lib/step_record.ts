@@ -204,7 +204,7 @@ export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of 
 // The record in the step's shader: what it reads, what the feedback writes, the particle as the step works
 // on it, and what a loop hands on
 export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the particle's own share of the flight speed
-  in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha (-1 - alpha: that speed in a hole's own frame, a still hole's static one in a growing space or round a pair a moving hole's (E67); alpha + ROOT_WORD round a pair: its clock on the other root of the coordinates' (E49); alphaOf)
+  in vec4 a_drift;   // the sideways speed the holes gave it (x, y, z per 60 Hz frame), its alpha (-1 - alpha: that speed in a hole's own frame, a still hole's static one in a growing space or round a pair a moving hole's (E67); alpha + ROOT_WORD round a pair: its clock on the other root of the coordinates' (E49); STILL_WORD more in a pair's static frame (E38); alphaOf)
   in vec3 a_look;    // pulse phase, the shape's claim on it (CLAIMED plus its rank, 0 the field's), its colour's bytes
   in vec4 a_lightLeft;   // when the light of each image the camera saw at the last step's end left it, as that step solved it (lightLeft)
   out vec4 v_place;

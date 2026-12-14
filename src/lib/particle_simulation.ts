@@ -173,6 +173,13 @@ export interface StepSettings extends Record<StepCopy, number> {
   spinReach: number
   spinTop: number
   spinCapture: number
+  // A pair's static frame in a growing space (E38; step_space_carry.ts): the turnaround radius of the pair's whole mass
+  // about its centre, in the Schwarzschild radii of that mass (turnaroundRadius of its growth H r_s / c), and each hole's
+  // own well, how far its turnaround radius stands past the photon sphere (turnaroundLift of its own growth), the main
+  // hole's and the second's; all 0 with no growth and round a lone hole
+  pairTurn: number
+  pairMainLift: number
+  pairSecondLift: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own
   jet: JetStep
@@ -1135,6 +1142,9 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     spinReach: 0,
     spinTop: 1,
     spinCapture: 0,
+    pairTurn: 0,
+    pairMainLift: 0,
+    pairSecondLift: 0,
     jet: createJetStep(),
     jetField: null,
     revealRadius: 0,

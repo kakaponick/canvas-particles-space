@@ -110,11 +110,24 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // are the flat space's beyond. Which frame a record's kept speed is in rides the sign of its alpha (drift.w): below
   // 0 the hole's, -1 - alpha (round a pair, where no still hole of a growing space stands, a moving hole's own inside
   // its floor: E67, step_space_pair.ts). Round a pair a kept u whose clock is on the other root of the coordinates'
-  // (E49, pairRoot of step_pair.ts) has its alpha above ROOT_WORD, alpha + ROOT_WORD, an alpha being 1 at most. The
-  // alpha itself
+  // (E49, pairRoot of step_pair.ts) has its alpha above ROOT_WORD, alpha + ROOT_WORD, an alpha being 1 at most. Round
+  // a pair in a growing space a kept speed in the pair's static frame (E38, step_space_carry.ts) has STILL_WORD more
+  // still, beside either word (-1 - (alpha + STILL_WORD) in a moving hole's own frame). The alpha itself, whether it is
+  // on the other root, and whether it is in the pair's static frame
   const float ROOT_WORD = 2.0;
+  const float STILL_WORD = 4.0;
   float alphaOf (float w) {
-    return w < 0.0 ? -1.0 - w : (w >= ROOT_WORD ? w - ROOT_WORD : w);
+    float v = w < 0.0 ? -1.0 - w : w;
+    if (v >= STILL_WORD) v -= STILL_WORD;
+    return v >= ROOT_WORD ? v - ROOT_WORD : v;
+  }
+
+  bool rootWord (float w) {
+    return (w >= STILL_WORD ? w - STILL_WORD : w) >= ROOT_WORD;
+  }
+
+  bool stillWord (float w) {
+    return (w < 0.0 ? -1.0 - w : w) >= STILL_WORD;
   }
 
   // A kept speed "u" handed over between the two frames, "toStill" into the hole's, at "from" the hole whose shadow
@@ -251,10 +264,18 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // The pace space carries a place at "fromMain" the main hole and "fromSecond" the second (shellPace, Far Clock's share
   // of it), whose shadows are "shadow" and "secondShadow" across: round a main hole that holds a growing space's well
   // read from the hole's numbers worked out once a frame (comoving's pace, shellPace's written out), which the step
-  // carries through no piece (lab.mjs hlsl), and a second hole, which holds none (E38), at Schwarzschild's
+  // carries through no piece (lab.mjs hlsl); round a pair, past its static frame (E38), each hole's grown well, by the
+  // turnaround radius of its own mass (s_pairMainLift, s_pairSecondLift: Schwarzschild's at no growth).
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 14.12.2026, E38 of docs/physics_plan.md: a spinning hole of a pair slows the carry by
+  // Kottler's well of its own growth. What it leaves out: Kerr and de Sitter's Delta_r / Sigma off the axis, the spin's
+  // (a / r)^2 terms, and the frame of space's turn. Where it stops holding: exact at Spin 0; near a spinning hole, where
+  // the spin's terms are the well's, the carry stops at Kottler's horizon, about 1 r_s, where Kerr and de Sitter's stands
+  // nearer (0.72 r_s at Spin 0.9), and past a few r_s the two part by under (a / r)^2. What nature's law would cost: the
+  // comoving frame round a spinning hole, the same solve the stand-ins over kerrClock and spunOver wait on
   float carryPace (vec3 fromMain, vec3 fromSecond, bool hasHole, bool hasSecond, float shadow, float secondShadow) {
-    float pace = hasHole ? (s_holeLift > 0.0 ? comoving(fromMain).x : shellPace(fromMain, shadow, 0.0)) : 1.0;
-    if (hasSecond) pace *= shellPace(fromSecond, secondShadow, 0.0);
+    float pace = hasHole ? (s_holeLift > 0.0 ? comoving(fromMain).x : shellPace(fromMain, shadow, hasSecond ? s_pairMainLift : 0.0)) : 1.0;
+    if (hasSecond) pace *= shellPace(fromSecond, secondShadow, s_pairSecondLift);
     return mix(1.0, pace, s_gravityFarClock);
   }
 

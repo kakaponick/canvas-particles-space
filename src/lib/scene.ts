@@ -52,7 +52,7 @@ import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, pastHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, horizonTurnRate, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, horizonTurnRate, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift, turnaroundRadius } from './units'
 import { echoLine } from './blast_echo'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
@@ -2307,8 +2307,8 @@ function layPulls (
   // lone hole that does not spin has its own horizon, farther out (growthOf, its H r_s / c, by the mass the step
   // pulls with, stepMass), whose well its clocks, light and carry take in the step (holeWell); a lone spinning hole
   // Kerr and de Sitter's, whose well its clocks and light take (spunGrowth in units.ts, grownLapse in step_kerr.ts:
-  // E38). A pair's waits for E38 of docs/physics_plan.md: on the pair's metric the clock takes no growth, and a carry
-  // slowed by a grown well beside it outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle
+  // E38); each hole of a pair its own, Kottler's or Kerr and de Sitter's by its own growth, H r_s / c of its own mass,
+  // and within the pair's static frame its metric's lapse takes the growth's term (pairGrown of step_pair_boost.ts, E38)
   const crossing = world.light > 0 ? world.rs / world.light : 0
   const alone = companionRadius === 0
   const lone = spin === 0 && alone
@@ -2368,8 +2368,10 @@ function layPulls (
   settings.lensGrowth = lensGrowth !== 0 && lensHorizon > 0 ? lensGrowth : 0
   // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface, a neutron
   // star's as many of that hole's r_s out as Star Surface puts it (a planet keeps lighter 1)
-  const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, aloneGrowth)
-  const secondTaken = noReturn(state.horizonScale, companionSpin)
+  const mainOwnGrowth = alone ? aloneGrowth : growthOf(state.expansion, massCrossing)
+  const secondGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, crossing * companionRadius / horizon)
+  const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainOwnGrowth)
+  const secondTaken = noReturn(state.horizonScale, companionSpin, 0, secondGrowth)
   settings.holeLift = turnaroundLift(mainGrowth)
   settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
   settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
@@ -2386,6 +2388,12 @@ function layPulls (
   settings.spinGrowth = settings.spinReach > 0 ? aloneGrowth * aloneGrowth : 0
   // and the sphere its grown horizon takes at, where the terms of its static frame hold r (grownPlace, E38)
   settings.spinCapture = settings.spinReach > 0 && spun ? spun[5] : 0
+  // A pair's static frame in a growing space (E38, step_space_carry.ts): the turnaround radius of its whole mass about its
+  // centre, in that mass's r_s, the shadows' sum being the measure of the masses' (bodyShadow), and each hole's own well
+  const pairGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, massCrossing + crossing * companionRadius / horizon)
+  settings.pairTurn = pairGrowth > 0 ? turnaroundRadius(pairGrowth) : 0
+  settings.pairMainLift = pairGrowth > 0 ? turnaroundLift(mainOwnGrowth) : 0
+  settings.pairSecondLift = pairGrowth > 0 ? turnaroundLift(secondGrowth) : 0
   // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
   const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
   settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
