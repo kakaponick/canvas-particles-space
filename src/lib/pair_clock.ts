@@ -23,6 +23,7 @@ import {
   precessionPace, precessionReach, precessionSlope, precessionSteps
 } from './companion'
 import { finalMass } from './merger_fits'
+import { GAUSS_5_AT as NODES, GAUSS_5_WEIGHT as WEIGHTS } from './quadrature'
 
 // A clock at a moment, its "reference": first the law precession carries the plane and the spins by, in
 // PRECESSION's order: P, the precession's scale (0 while nothing turns); L's lean; the second's mass over the main
@@ -302,9 +303,6 @@ function turnAll (kx: number, ky: number, kz: number, angle: number) {
   for (let q = 0; q < STATE; q += 4) turnBefore(carriedAt, q, kx, ky, kz, angle)
 }
 
-// Gauss and Legendre's five points on -1 to 1 and their weights
-const NODES = [-0.906179845938664, -0.5384693101056831, 0, 0.5384693101056831, 0.906179845938664]
-const WEIGHTS = [0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891]
 
 // Past the last checkpoint of a ladder, CHECKS CARRY_TURN radians of turn from where it was laid, the turn the light
 // asks of a pair as far back as the march may go (a gap 160 r_s and more round the closest pair, 1e7 r_s / c back and

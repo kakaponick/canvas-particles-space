@@ -256,8 +256,7 @@ ${SPACE_OWN_FLOOR_GLSL}
         if (spins[k] > 0.0 && !paired) {
           float lean = 0.5 * spins[k] * (shadows[k] / SHADOW_RADII) * dot(from, axes[k]) / (away * away);
           sPace *= 1.0 + s_gravityRelativity * lean * lean;
-          float push = inertial ? dragAt(away, shadows[k]) * (1.0 + s_frameDragFalloff / 3.0) : 0.0;
-          if (opened[k]) closeForce += spunPull(from, away, axes[k], spins[k], held[k], shadows[k] / SHADOW_RADII, push, pullAt(away, shadows[k], worldPerPixel) / away);
+          if (opened[k]) closeForce += kerrClose(from, away, axes[k], spins[k], held[k], shadows[k], worldPerPixel, inertial);
         } else if (!paired && !ownIt) force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
       }
       swirlRate *= sPace;
@@ -308,13 +307,8 @@ ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
         float away = max(length(from), 1.0);
-        float schwarzschild = shadows[k] / SHADOW_RADII;
-        float drag = dragAt(away, shadows[k]);
-        vec3 there = from / schwarzschild;
-        held[k] = kerrHeld(there, kept / light, axes[k], spins[k]);
-        openForce += spunPull(from, away, axes[k], spins[k], held[k], schwarzschild, inertial ? drag * (1.0 + s_frameDragFalloff / 3.0) : 0.0, pullAt(away, shadows[k], worldPerPixel) / away);
-        vec2 turn = kerrTurn(there, axes[k], spins[k], held[k]);
-        turnSpeed += abs(drag * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild) * length(cross(axes[k], from));
+        openForce += kerrOpen(from, away, kept, axes[k], spins[k], shadows[k], worldPerPixel, light, inertial, held[k]);
+        turnSpeed += abs(kerrRate(from, away, axes[k], spins[k], held[k], shadows[k], light)) * length(cross(axes[k], from));
       }
 
 ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved

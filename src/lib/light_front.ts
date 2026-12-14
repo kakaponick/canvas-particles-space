@@ -132,8 +132,8 @@ export function mediumRadius (seen: number, spin = 0): number {
 }
 
 // The same two for a shader that lays light on the sheet (the photon program) or finds a place of the sheet
-// in the medium (the grid's): one text beside the functions it says again, held to them by nothing but
-// this comment until G8's check. Radii are in throat radii
+// in the medium (the grid's): one text beside the functions it says again, held to them by the mirror rows
+// sheetRadius and mediumRadius. Radii are in throat radii
 export const MEASURE_GLSL = `  // The sheet's measure for light (light_front.ts): where the sheet shows a place of the medium "rho" from
   // the hole, rho n(rho), the throat for a place within the photon sphere; round a hole spinning at "spin"
   // along the sheet's normal where matter at its areal radius stands (kerrSheetSeen)
@@ -248,6 +248,49 @@ export function copyMedium (to: LightMedium, from: LightMedium) {
 /** Whether two media bend light alike but for the spin, which a trace follows at once (followFlash) */
 export function sameField (a: LightMedium, b: LightMedium): boolean {
   return a.strength === b.strength && a.zone === b.zone && a.even === b.even && a.star === b.star
+}
+
+// A ray's slopes in `medium` at (x, y, px, py) into `k` from `slot` on: dx/dt = p / n², dp/dt = (n' / n) x / ρ
+// in coordinate time, its index read into `index`
+function raySlope (medium: LightMedium, index: Float64Array, k: Float64Array, x: number, y: number, px: number, py: number, slot: number) {
+  const rho = Math.sqrt(x * x + y * y)
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+  const n = index[0]
+  const pull = index[1] / rho
+  k[slot] = px / (n * n)
+  k[slot + 1] = py / (n * n)
+  k[slot + 2] = pull * x
+  k[slot + 3] = pull * y
+}
+
+/**
+ * The ray's integrator for all the light on the sheet, the flash's photons (photons.ts) and Light Path
+ * (sheet_marks.ts): `ray`, its (x, y, px, py), moved on by one Runge-Kutta step of the fourth order of h in
+ * coordinate time through `medium`. `index` (two numbers) and `k` (sixteen, a step's four slopes) are its
+ * work, the caller's, so a frame allocates nothing; `index` holds the last slope's. The caller then holds
+ * |p| = n (rayHold), or takes the ray at its floor first
+ */
+export function rayStep (medium: LightMedium, ray: Float64Array, h: number, index: Float64Array, k: Float64Array) {
+  const x = ray[0]
+  const y = ray[1]
+  const px = ray[2]
+  const py = ray[3]
+  raySlope(medium, index, k, x, y, px, py, 0)
+  raySlope(medium, index, k, x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
+  raySlope(medium, index, k, x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
+  raySlope(medium, index, k, x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
+  ray[0] = x + h / 6 * (k[0] + 2 * k[4] + 2 * k[8] + k[12])
+  ray[1] = y + h / 6 * (k[1] + 2 * k[5] + 2 * k[9] + k[13])
+  ray[2] = px + h / 6 * (k[2] + 2 * k[6] + 2 * k[10] + k[14])
+  ray[3] = py + h / 6 * (k[3] + 2 * k[7] + 2 * k[11] + k[15])
+}
+
+/** The ray's own law keeps |p| = n: `ray`'s momentum set back to n at `rho`, so the steps' small errors do not add up */
+export function rayHold (medium: LightMedium, ray: Float64Array, rho: number, index: Float64Array) {
+  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
+  const fix = index[0] / Math.sqrt(ray[2] * ray[2] + ray[3] * ray[3])
+  ray[2] *= fix
+  ray[3] *= fix
 }
 
 /** Whether the light of `medium` is Kerr's in the equator (sheet_light.ts): round a spin, at the real strength, with no zone and no star */

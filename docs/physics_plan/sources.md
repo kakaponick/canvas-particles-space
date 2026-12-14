@@ -31,13 +31,6 @@ numbers or on a still.
 - **1.1 The composite holds the show among the laws**: the title's dust, the nebula, the cosmic web, the
   blast's echo, the star, the planet and the film look beside the waves, the lens, the shadow and the rings.
   The clean form: the sky, the lens, the bodies and the film in parts of their own, as `KERR_GLSL` is.
-- **1.2 Laws written twice, held by a comment**: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and
-  `disc_trace.ts`; `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`;
-  `weakAdds` and `weakDelta`; `sheetSpot` and `sheetDistance`.
-- **1.3 Copies.** The wave in the composite and on the sheet
-  (`waveReach` and `sheetReach`, the angles' signs turned by JavaScript in `space_grid.ts`); the ray's
-  integrator in `photons.ts` and `sheet_marks.ts`; `carlsonRF` in three places, Gauss's nodes in five, a
-  stroke's capsule in several vertex shaders.
 - **2.3 Matter behind a hole is bent as sky infinitely far away.** The layer is a screen texture read along
   the bent ray, rays past its edge mirrored. `lensShare` = d / (D + d) reaches 1 by Front Depth 2; in the band
   a stroke is drawn into both layers, a particle whole into one (`ownShare`). Ray Image gives the primary
@@ -73,10 +66,6 @@ numbers or on a still.
 
 ## bodies
 
-- **1.4 Laws written twice, held by the comment "A change to that law in the shader changes it here"**:
-  `dragRate` (`sheet_marks.ts`) and `spaceTurn`; `orbitRate` and `circularSpeed`, `magnetise`, with the floor
-  `Math.max(1 - share, 0.1)`; `marksView.light` and `lightIn`; `orbiters.ts` and `ownClock`, `wellPull` and the
-  reddening; Ω_H three times in `scene.ts`.
 - **1.6 A hidden channel through module variables.** `shapeWell` → `layFlatSheet` → `laySpaceSheet` →
   `placeSheet` talk through `flat`, `space`, `shapeShare`, `shapeRim` (`space_grid.ts`); the same in
   `beams.ts`, `sheet_marks.ts`, `lens_trace.ts`. Shared by every scene of the thread (a film's render has two)
@@ -110,9 +99,6 @@ numbers or on a still.
 
 ## registry
 
-- **4 One law in several texts, held by prose**: `dragRate`, `lineRate` and `layFieldLine` against the step;
-  the field's gravity in GLSL and the stars' in `orbiters.ts`. The clean form: one text of the law (as
-  `BEHIND_GLSL`, `SHEET_GLSL`) and a test of a particle and a star on one orbit.
 - **5 One thing under a name on each layer.** Store to step 56 copies, 39 renamed; store to composite 152, 54
   renamed: "Particles on Sheet" = `gridRide` = `u_ride.x`, Inertia = `gravityInertia` = `inertia`, Field
   Depth = `farZ` = `holeDepth` and `gravityDepth`, Orbital Force = `orbitalStrength` = `orbitSense`.

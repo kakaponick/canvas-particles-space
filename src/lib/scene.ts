@@ -52,7 +52,7 @@ import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, horizonTurnRate, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
 import { echoLine } from './blast_echo'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
@@ -3681,7 +3681,7 @@ function layLens (
   // The white hole's surface is the shadow itself, so it needs one (its share is 0 without)
   composite.whiteHole = horizon > 0 ? state.whiteHole : 0
   if (composite.whiteHole > 0) readSceneColor(composite.whiteColor, state.whiteHoleColor)
-  const horizonRate = spin / (2 * (1 + Math.sqrt(1 - spin * spin)))
+  const horizonRate = horizonTurnRate(spin)
   const horizonPace = reducedMotion ? 0 : state.gridHorizonPace
   own.horizonTurned = (own.horizonTurned + horizonRate * holeTime(world, horizon) * horizonPace * dt) % (2 * Math.PI)
   // While the camera moves with the growth (F41) the grid is seen from it, as the lens is, each pixel's path the
@@ -3701,7 +3701,7 @@ function layLens (
   composite.companionProjected = companionHere ? companionRadius * companionScale : 0
   // The second hole's horizon grid: seen from where it stands (companionU above), about its own spin's
   // axis, or the main grid's while it does not spin, its horizon turning at its own rate by its own time
-  const companionRate = companionSpin / (2 * (1 + Math.sqrt(1 - companionSpin * companionSpin)))
+  const companionRate = horizonTurnRate(companionSpin)
   own.companionTurned = (own.companionTurned + companionRate * holeTime(world, companionRadius) * horizonPace * dt) % FULL_TURN
   if (composite.horizonGrid > 0 && composite.companionRadius > 0) {
     composite.companionGridScale = settings.focal

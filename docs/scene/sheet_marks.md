@@ -38,7 +38,7 @@ A point is the plane's two directions and a depth: on the surface (`sheetDepth` 
 
 Changes with it:
 
-- A change to that law in the step (`step_laws.ts`) goes into `dragRate`; no check holds the two yet (G8).
+- A change to that law in the step (`spaceTurn`, `dragAt` in `step_kerr.ts`) goes into `spaceTurn` of `kerr_orbit.ts`, which `dragRate` reads, or into `dragRate`'s falloff: the mirror rows `spaceTurn` and `dragRate` hold the two (`pnpm test`, `node scripts/lab.mjs mirrors` on the card). The rings' places are `sheetDistance`, `sheetSpot` turned round, held by the row `sheetDistance`.
 
 ## The field's lines are the step's law
 

@@ -29,6 +29,7 @@
 // rays that never cross the equator live only there), so it is stepped: 24 Runge-Kutta steps of a point on
 // the unit sphere, which has no trouble at the poles.
 import { SHADOW_RADII } from './units'
+import { GAUSS_4_UNIT_AT as GAUSS_AT, GAUSS_4_UNIT_WEIGHT as GAUSS_WEIGHT, carlsonRF } from './quadrature'
 
 const PI = Math.PI
 const HALF_PI = 0.5 * Math.PI
@@ -48,25 +49,6 @@ const EDGE_FLOOR = 1e-5
 const CARLSON_STEPS = 7
 const MEAN_STEPS = 4
 const CLIMB_STEPS = 24
-
-function carlsonRF (x: number, y: number, z: number) {
-  for (let i = 0; i < CARLSON_STEPS; i++) {
-    const sx = Math.sqrt(x)
-    const sy = Math.sqrt(y)
-    const sz = Math.sqrt(z)
-    const l = sx * (sy + sz) + sy * sz
-    x = 0.25 * (x + l)
-    y = 0.25 * (y + l)
-    z = 0.25 * (z + l)
-  }
-  const a = (x + y + z) / 3
-  const dx = 1 - x / a
-  const dy = 1 - y / a
-  const dz = 1 - z / a
-  const e2 = dx * dy - dz * dz
-  const e3 = dx * dy * dz
-  return (1 + (e2 / 24 - 0.1 - 3 * e3 / 44) * e2 + e3 / 14) / Math.sqrt(a)
-}
 
 // The arctangent of x >= 0, to the last digits of a float. The GPU's own is a short polynomial, good to four
 // digits, and the roots of R are built on this angle; so the argument is halved twice and a series does the rest
@@ -513,11 +495,9 @@ export function kerrRayFrom (
   return true
 }
 
-// Gauss-Legendre's four points and weights on [0, 1]; the stretches of 1 / r the fall to the horizon is cut
+// The stretches of 1 / r the fall to the horizon is cut
 // into, the integrand being steepest where the ray passes the photon orbits just inside the shadow's edge;
 // and the Runge-Kutta steps of Mino time its polar motion is followed in
-const GAUSS_AT = [0.0694318442, 0.3300094782, 0.6699905218, 0.9305681558]
-const GAUSS_WEIGHT = [0.1739274226, 0.3260725774, 0.3260725774, 0.1739274226]
 const HORIZON_PANELS = 8
 const ROLL_STEPS = 24
 

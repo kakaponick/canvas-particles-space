@@ -586,16 +586,7 @@ export function sheetAroundPoint (grid: GridSettings, x: number, y: number, z: n
 export function sheetAroundSeen (grid: GridSettings, x: number, y: number, z: number, seen: { x: number, y: number, depth: number }): boolean {
   if (!(grid.throat > 0)) return false
   const unit = grid.throat / (grid.wellWidth > 0 ? grid.wellWidth : 1)
-  const alongX = x * unit
-  const alongY = -y * unit
-  const depth = grid.holeDepth - z * unit
-  const pose = grid.pose
-  const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
-  if (!(seenZ > pose[7])) return false
-  seen.x = pose[11] + (pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]) * pose[3] / seenZ
-  seen.y = pose[15] + (pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]) * pose[3] / seenZ
-  seen.depth = seenZ
-  return true
+  return seenThrough(grid.pose, x * unit, -y * unit, grid.holeDepth - z * unit, seen)
 }
 
 /**
@@ -609,14 +600,22 @@ export function sheetSpacePoint (grid: GridSettings, x: number, y: number, depth
   return sheetSeenAt(grid, x * grid.throat, y * grid.throat, grid.holeDepth + depth * grid.throat)
 }
 
-// A place of the sheet's space, in the plane's units, seen through its pose
-function sheetSeenAt (grid: GridSettings, alongX: number, alongY: number, depth: number): { x: number, y: number } | null {
-  const pose = grid.pose
-  const seenX = pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]
-  const seenY = pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]
+// A place of the sheet's space, in the plane's units, seen through `pose` into `seen` (its distance from the
+// camera as depth); false for a place nearer than the near plane. sheetSeen and sheetScreen of SHEET_GLSL, held to
+// it by the mirror row sheetPose
+function seenThrough (pose: ArrayLike<number>, alongX: number, alongY: number, depth: number, seen: { x: number, y: number, depth: number }): boolean {
   const seenZ = pose[2] * alongX + pose[6] * alongY + pose[10] * depth + pose[14]
-  if (!(seenZ > pose[7])) return null
-  return { x: pose[11] + seenX * pose[3] / seenZ, y: pose[15] + seenY * pose[3] / seenZ }
+  if (!(seenZ > pose[7])) return false
+  seen.x = pose[11] + (pose[0] * alongX + pose[4] * alongY + pose[8] * depth + pose[12]) * pose[3] / seenZ
+  seen.y = pose[15] + (pose[1] * alongX + pose[5] * alongY + pose[9] * depth + pose[13]) * pose[3] / seenZ
+  seen.depth = seenZ
+  return true
+}
+
+// A place of the sheet's space, in the plane's units, seen through its pose
+const seenAt = { x: 0, y: 0, depth: 0 }
+function sheetSeenAt (grid: GridSettings, alongX: number, alongY: number, depth: number): { x: number, y: number } | null {
+  return seenThrough(grid.pose, alongX, alongY, depth, seenAt) ? { x: seenAt.x, y: seenAt.y } : null
 }
 
 /**

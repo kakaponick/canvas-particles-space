@@ -53,6 +53,12 @@ export function horizonRadius (spin: number) {
   return 0.5 * (1 + Math.sqrt(1 - chi * chi))
 }
 
+// How fast the horizon of a hole that spins at `spin` (a / M, its chi, signed) turns, Omega_H = a / (2 r+) with
+// r+ = M (1 + sqrt(1 - chi^2)): radians for each M / c of the hole's own time (holeTime)
+export function horizonTurnRate (spin: number) {
+  return spin / (2 * (1 + Math.sqrt(1 - spin * spin)))
+}
+
 /**
  * The nearest a horizon that is there at all takes what falls to it, in Schwarzschild radii, however small
  * Event Horizon makes it: the sphere on which the climb leaves LEAST_CLIMB where it leaves most, on the

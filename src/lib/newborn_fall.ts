@@ -33,6 +33,7 @@
 // its time, within 1e-10 of the whole fall's, at its fall's speed within 1e-9; below Inertia 1, against the
 // whole past on the model, at Inertia 0, 0.5 and 0.9.
 import { SHADOW_RADII } from './units'
+import { GAUSS_4_AT as GAUSS_AT, GAUSS_4_WEIGHT as GAUSS_WEIGHT } from './quadrature'
 import { SETTLE_SCALE, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
 import { STREAMS, streamWord, streamWordBy } from './step_chance'
@@ -67,9 +68,6 @@ const LANCZOS = [
   0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
   -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
 ]
-// Gauss-Legendre's four points and weights on [-1, 1], a cell's integral
-const GAUSS_AT = [-0.8611363115940526, -0.3399810435848563, 0.3399810435848563, 0.8611363115940526]
-const GAUSS_WEIGHT = [0.3478548451374538, 0.6521451548625461, 0.6521451548625461, 0.3478548451374538]
 // The nearest a fall may begin to the hole, in capture radii: the near half of its table runs from the capture
 // radius to half its height
 const NEAREST_CAPTURES = 2.5

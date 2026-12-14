@@ -28,7 +28,7 @@
 // runs faster and passes nearer than one going against it, and the two critical ones circle at 0.779 and 1.955
 // r_s round a spin of 0.9: on the rim and at 0.952 of the round throat's radius on the sheet.
 
-import { FRONT_RS, copyMedium, createLightMedium, mediumFlat, mediumFloor, mediumRun, sameField, zoneIndexSlope, type LightMedium } from './light_front'
+import { FRONT_RS, copyMedium, createLightMedium, mediumFlat, mediumFloor, mediumRun, rayHold, rayStep, sameField, zoneIndexSlope, type LightMedium } from './light_front'
 import { KERR_THROAT_M, kerrRadialTime, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSeenSlope, kerrSheetThroat } from './sheet_light'
 import { kerrSheetBottom } from './sheet_kerr'
 
@@ -203,20 +203,9 @@ function index (rho: number, out: Float64Array) {
 }
 
 const at = new Float64Array(2)
-// One RK4 step's stages: the derivatives of x, y, px, py
+// One RK4 step's stages (rayStep), and the photon's (x, y, px, py) it moves
 const k = new Float64Array(16)
-
-// The derivatives of the state (x, y, px, py) in coordinate time, into k at slot
-function slope (x: number, y: number, px: number, py: number, slot: number) {
-  const rho = Math.sqrt(x * x + y * y)
-  index(rho, at)
-  const n = at[0]
-  const pull = at[1] / rho
-  k[slot] = px / (n * n)
-  k[slot + 1] = py / (n * n)
-  k[slot + 2] = pull * x
-  k[slot + 3] = pull * y
-}
+const ray = new Float64Array(4)
 
 /**
  * One photon from (x, y), throat radii from the hole in `through` (LightMedium, the real hole's if none),
@@ -262,24 +251,18 @@ export function tracePhoton (table: Float32Array, row: number, x: number, y: num
       // of the way to the sample
       const share = STEP_SHARE + (FAR_SHARE - STEP_SHARE) * rho / (rho + FAR_FROM)
       const h = Math.min(left, Math.max(at[0] * share * (rho - HORIZON), least))
-      slope(x, y, px, py, 0)
-      slope(x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
-      slope(x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
-      slope(x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
-      x += h / 6 * (k[0] + 2 * k[4] + 2 * k[8] + k[12])
-      y += h / 6 * (k[1] + 2 * k[5] + 2 * k[9] + k[13])
-      px += h / 6 * (k[2] + 2 * k[6] + 2 * k[10] + k[14])
-      py += h / 6 * (k[3] + 2 * k[7] + 2 * k[11] + k[15])
-      rho = Math.sqrt(x * x + y * y)
-      // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
-      if (rho > takenAt) {
-        index(rho, at)
-        const fix = at[0] / Math.sqrt(px * px + py * py)
-        px *= fix
-        py *= fix
-      } else {
-        taken = ticks[s] - left + h
-      }
+      ray[0] = x
+      ray[1] = y
+      ray[2] = px
+      ray[3] = py
+      rayStep(medium, ray, h, at, k)
+      rho = Math.sqrt(ray[0] * ray[0] + ray[1] * ray[1])
+      if (rho > takenAt) rayHold(medium, ray, rho, at)
+      else taken = ticks[s] - left + h
+      x = ray[0]
+      y = ray[1]
+      px = ray[2]
+      py = ray[3]
       left -= h
       if (++steps >= MOST_STEPS) left = 0
     }

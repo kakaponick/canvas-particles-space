@@ -492,8 +492,8 @@ export const ORBIT_SWEEPS = 4
 export const ORBIT_FALLS = 1024
 
 /**
- * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts): the
- * world's, at any Gravity and with no hole.
+ * The field's speed of light, CSS pixels per 60 Hz frame, as the step reads it (lightIn in step_laws.ts, the
+ * mirror row lightIn): the world's, at any Gravity and with no hole.
  */
 export const fieldLight = (step: StepSettings) => step.light
 

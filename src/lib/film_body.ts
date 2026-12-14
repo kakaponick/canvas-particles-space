@@ -20,7 +20,7 @@
 // Lengths in the space round the hole are in the hole's radii, which on the frame is the shadow's: b_c =
 // CRITICAL_IMPACT r_s. The physics runs in r_s.
 import type { CompositeSettings } from './particle_renderer'
-import { carlsonRF } from './lens_trace'
+import { carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 import { sheetAroundSeen, type GridSettings } from './space_grid'
 

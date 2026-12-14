@@ -195,11 +195,9 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         if (!opened || spun == 0.0) continue;
         vec2 centre = k == 0 ? vec2(0.0) : second;
         float mass = k == 0 ? s_holeMass : secondRadius;
-        float schwarzschild = mass / SHADOW_RADII;
         vec3 axis = vec3(0.0, 0.0, sign(spun));
         vec3 from = vec3(at - centre, 0.0);
-        vec2 turn = kerrTurn(from / schwarzschild, axis, abs(spun), k == 0 ? heldMain : heldSecond);
-        float angle = (k == 0 ? turningMain : turningSecond) + (dragAt(length(from), mass) * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild) * 0.5 * span;
+        float angle = (k == 0 ? turningMain : turningSecond) + kerrRate(from, length(from), axis, abs(spun), k == 0 ? heldMain : heldSecond, mass, light) * 0.5 * span;
         vec3 swept = turnAbout(from, axis, angle);
         at = centre + swept.xy;
         speed = turnAbout(vec3(speed, 0.0), axis, angle).xy;
@@ -223,7 +221,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
           force += holePull(from, speed, mass, light) + (s_holeLift > 0.0 ? s_expansion * s_expansion : 0.0) * from;
         } else if (opened) {
           float away = max(length(from), 0.000001);
-          closeForce += spunPull(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass / SHADOW_RADII, dragAt(away, mass) * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
+          closeForce += kerrClose(vec3(from, 0.0), away, vec3(0.0, 0.0, sign(spun)), abs(spun), k == 0 ? heldMain : heldSecond, mass, toRadii, true).xy;
         }
       }
       speed += (force + closeForce) * closing;
@@ -240,17 +238,13 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         float mass = k == 0 ? s_holeMass : secondRadius;
         vec2 from = at - centre;
         if (spun == 0.0) continue;
-        float schwarzschild = mass / SHADOW_RADII;
         vec3 axis = vec3(0.0, 0.0, sign(spun));
         float away = max(length(from), 0.000001);
-        vec3 there = vec3(from, 0.0) / schwarzschild;
-        vec4 held = kerrHeld(there, vec3(speed, 0.0) / light, axis, abs(spun));
+        vec4 held;
+        openForce += kerrOpen(vec3(from, 0.0), away, vec3(speed, 0.0), axis, abs(spun), mass, toRadii, light, true, held).xy;
         if (k == 0) heldMain = held;
         else heldSecond = held;
-        float drag = dragAt(away, mass);
-        openForce += spunPull(vec3(from, 0.0), away, axis, abs(spun), held, schwarzschild, drag * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, mass, toRadii) / away).xy;
-        vec2 turn = kerrTurn(there, axis, abs(spun), held);
-        float rate = (drag * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild);
+        float rate = kerrRate(vec3(from, 0.0), away, axis, abs(spun), held, mass, light);
         if (k == 0) rateMain = rate;
         else rateSecond = rate;
         turnSpeed += abs(rate) * away;

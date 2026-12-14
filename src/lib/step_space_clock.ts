@@ -61,8 +61,7 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
             float lean = 0.5 * spins[h] * (shadows[h] / SHADOW_RADII) * dot(from, axes[h]) / (away * away);
             clock.y *= 1.0 + s_gravityRelativity * lean * lean;
             if (k == rounds) {
-              vec2 turn = kerrTurn(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]);
-              middle[h] = (dragAt(away, shadows[h]) * turn.x + s_gravityRelativity * turn.y) * (light / (shadows[h] / SHADOW_RADII));
+              middle[h] = kerrRate(from, away, axes[h], spins[h], held[h], shadows[h], light);
             }
           } else if (s_gravityFarClock > 0.0 && !comoved) {
             clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_gravityFarClock);
@@ -79,8 +78,7 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
           float lean = 0.5 * spins[ownHole] * schwarzschild * dot(there, axis) / (away * away);
           clock.y = 1.0 + s_gravityRelativity * lean * lean;
           if (k == rounds) {
-            vec2 spinTurn = kerrTurn(there / schwarzschild, axis, spins[ownHole], ownHeld);
-            middle[0] = (dragAt(away, shadows[ownHole]) * spinTurn.x + s_gravityRelativity * spinTurn.y) * (light / schwarzschild);
+            middle[0] = kerrRate(there, away, axis, spins[ownHole], ownHeld, shadows[ownHole], light);
           }
         }
         if (s_gravityFarClock > 0.0) {

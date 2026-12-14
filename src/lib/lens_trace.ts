@@ -9,28 +9,10 @@
 // a direction theta from the hole lies F tan(theta) from it on the plane square to the hole's direction, F
 // the camera's focal length (gnomonic: the plane of the screen itself, for a hole in the frame's middle).
 import { CRITICAL_IMPACT, PHOTON_SPHERE, grownHorizon, turnaroundLift } from './units'
+import { carlsonRF } from './quadrature'
 
 // The nearest the camera may stand, outside the photon sphere at 1.5
 export const CLOSEST_CAMERA = 2
-
-export function carlsonRF (x: number, y: number, z: number) {
-  for (let i = 0; i < 7; i++) {
-    const sx = Math.sqrt(x)
-    const sy = Math.sqrt(y)
-    const sz = Math.sqrt(z)
-    const l = sx * (sy + sz) + sy * sz
-    x = 0.25 * (x + l)
-    y = 0.25 * (y + l)
-    z = 0.25 * (z + l)
-  }
-  const a = (x + y + z) / 3
-  const dx = 1 - x / a
-  const dy = 1 - y / a
-  const dz = 1 - z / a
-  const e2 = dx * dy - dz * dz
-  const e3 = dx * dy * dz
-  return (1 + (e2 / 24 - 0.1 - 3 * e3 / 44) * e2 + e3 / 14) / Math.sqrt(a)
-}
 
 // Radians a ray travels round the hole from the camera until it is off to infinity, for a ray that leaves the
 // camera theta from the direction of the hole. Its orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3, whose roots

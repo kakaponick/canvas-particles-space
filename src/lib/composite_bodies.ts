@@ -343,7 +343,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     // angle's tangent
     float seen = dist / u_trace_scale;
     if (u_traceGrowth_growth > 0.0) {
-      vec2 still = comovingStill(vec2(seen, 1.0) / sqrt(1.0 + seen * seen), u_trace_camera, u_traceGrowth_growth);
+      vec2 still = comovingStill(slopeAngle(seen), u_trace_camera, u_traceGrowth_growth);
       seen = still.x / max(still.y, 0.000001);
     }
     float slope = seen / (1.0 + sqrt(1.0 + seen * seen));
@@ -366,10 +366,9 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     if (u_spin_a > 0.0) {
       // The pixel as the lens takes it (composite_lens.ts), and the disc's axis in the frame of the spin:
       // x toward the camera's meridian, y the way the hole turns there, z along the spin (discAxisOfSpin)
-      vec2 psi = vec2(seen, 1.0) / sqrt(1.0 + seen * seen);
-      vec2 side = vec2(across.x, -across.y);
+      vec2 psi = slopeAngle(seen);
       vec2 axis = vec2(cos(u_spin_turn), sin(u_spin_turn));
-      vec2 chi = vec2(side.y * axis.x - side.x * axis.y, side.x * axis.x + side.y * axis.y);
+      vec2 chi = spinAngle(across, axis);
       float right = axis.x * u_discAxis.x - axis.y * u_discAxis.y;
       float up = -axis.y * u_discAxis.x - axis.x * u_discAxis.y;
       vec3 normal = vec3(-u_spin_cos * up - u_spin_sin * u_discAxis.z, right, u_spin_sin * up - u_spin_cos * u_discAxis.z);
@@ -455,10 +454,8 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   // from the line to the hole and chi round it from the axis, each as (sine, cosine)
   void horizonAim (vec2 offset, float dist, float scale, float axisTurn, out vec2 psi, out vec2 chi) {
     float slope = dist / scale;
-    psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
-    vec2 across = vec2(offset.x, -offset.y) / max(length(offset), 0.0001);
-    vec2 axis = vec2(cos(axisTurn), sin(axisTurn));
-    chi = vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
+    psi = slopeAngle(slope);
+    chi = spinAngle(offset / max(length(offset), 0.0001), vec2(cos(axisTurn), sin(axisTurn)));
   }
 
   // The grid on a horizon seen through a point of its shadow: the ray through it is followed back to where

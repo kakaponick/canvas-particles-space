@@ -22,7 +22,7 @@
 // sncndn with a fixed count), which takes the complement of the parameter, a quantity that is never written
 // as 1 less something near 1 here: it is gap / (u3 - u1) for a ray that turns, and n^2 / (2 A (A + m - u1))
 // for one that does not, both small by themselves as the ray nears the photon sphere.
-import { carlsonRF } from './lens_trace'
+import { carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT } from './units'
 
 // How many crossings a ray is followed through: the disc's direct picture, the one of light that went

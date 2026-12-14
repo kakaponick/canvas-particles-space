@@ -32,7 +32,7 @@
 // draw per line, or one for all the copies of a line turned round the hole: a ring's arcs, the lines of one
 // foot of the field (marks_program.ts). With all of them at 0 nothing here runs.
 
-import { FRONT_RS, mediumFloor, mediumIn, mediumKerr, mediumOut, zoneIndexSlope, type LightMedium } from './light_front'
+import { FRONT_RS, mediumFloor, mediumIn, mediumKerr, mediumOut, rayHold, rayStep, zoneIndexSlope, type LightMedium } from './light_front'
 import { kerrSheetNearest } from './sheet_kerr'
 import { KERR_THROAT_M, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSheetThroat } from './sheet_light'
 import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
@@ -242,12 +242,13 @@ const AIM_HALVINGS = 40
 
 // What the marks are worked out with, made with the scene (or by a law for its own calls) and handed down, so
 // a frame allocates nothing and two scenes share nothing: the medium's index and its slope over the index, n
-// and n'/n, at the ρ last asked (zoneIndexSlope, light_front.ts); a step's four slopes; the steps of the last
-// ray shot with `record`, x, y and the coordinate time a row, `count` of them; and the jets' field's lines
-// as they are laid (layJetLines)
+// and n'/n, at the ρ last asked (zoneIndexSlope, light_front.ts); a step's four slopes and the ray's (x, y, px,
+// py) it moves (rayStep); the steps of the last ray shot with `record`, x, y and the coordinate time a row,
+// `count` of them; and the jets' field's lines as they are laid (layJetLines)
 export interface MarksWork {
   index: Float64Array
   k: Float64Array
+  ray: Float64Array
   raw: Float64Array
   count: number
   psiColumn: Float64Array
@@ -262,6 +263,7 @@ export function createMarksWork (): MarksWork {
   return {
     index: new Float64Array(2),
     k: new Float64Array(16),
+    ray: new Float64Array(4),
     raw: new Float64Array(MOST_STEPS * 3 + 6),
     count: 0,
     psiColumn: new Float64Array(MOST_ANGLES),
@@ -275,18 +277,6 @@ export function createMarksWork (): MarksWork {
   }
 }
 
-// A step's slopes into `k` from `slot` on, in `medium`, its index read into `index`
-function slope (medium: LightMedium, index: Float64Array, k: Float64Array, x: number, y: number, px: number, py: number, slot: number) {
-  const rho = Math.sqrt(x * x + y * y)
-  zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
-  const n = index[0]
-  const pull = index[1] / rho
-  k[slot] = px / (n * n)
-  k[slot + 1] = py / (n * n)
-  k[slot + 2] = pull * x
-  k[slot + 3] = pull * y
-}
-
 /**
  * One ray from (sx, sy) heading at `aim`: how far from the hole it is, less `rhoO`, where it has swept `need`
  * radians round the hole the way `side` gives (1: clockwise, the light passing the hole on its left), so 0 is
@@ -296,7 +286,7 @@ function slope (medium: LightMedium, index: Float64Array, k: Float64Array, x: nu
 function shoot (work: MarksWork, medium: LightMedium, sx: number, sy: number, aim: number, side: number, need: number, rhoO: number, floor: number, far: number, record: boolean): number {
   let x = sx
   let y = sy
-  const { index, k, raw } = work
+  const { index, k, ray, raw } = work
   let rho = Math.sqrt(x * x + y * y)
   zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
   let px = index[0] * Math.cos(aim)
@@ -313,26 +303,23 @@ function shoot (work: MarksWork, medium: LightMedium, sx: number, sy: number, ai
   for (let step = 0; step < MOST_STEPS; step++) {
     zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
     const h = Math.max(index[0] * STEP_SHARE * (rho - HORIZON), 1e-5)
-    slope(medium, index, k, x, y, px, py, 0)
-    slope(medium, index, k, x + 0.5 * h * k[0], y + 0.5 * h * k[1], px + 0.5 * h * k[2], py + 0.5 * h * k[3], 4)
-    slope(medium, index, k, x + 0.5 * h * k[4], y + 0.5 * h * k[5], px + 0.5 * h * k[6], py + 0.5 * h * k[7], 8)
-    slope(medium, index, k, x + h * k[8], y + h * k[9], px + h * k[10], py + h * k[11], 12)
     const lastX = x
     const lastY = y
     const lastRho = rho
     const lastSwept = swept
-    x += h / 6 * (k[0] + 2 * k[4] + 2 * k[8] + k[12])
-    y += h / 6 * (k[1] + 2 * k[5] + 2 * k[9] + k[13])
-    px += h / 6 * (k[2] + 2 * k[6] + 2 * k[10] + k[14])
-    py += h / 6 * (k[3] + 2 * k[7] + 2 * k[11] + k[15])
+    ray[0] = x
+    ray[1] = y
+    ray[2] = px
+    ray[3] = py
+    rayStep(medium, ray, h, index, k)
+    x = ray[0]
+    y = ray[1]
     t += h
     rho = Math.sqrt(x * x + y * y)
     if (rho <= floor) return -rhoO
-    // The ray's own law keeps |p| = n; holding it there keeps the steps' small errors from adding up
-    zoneIndexSlope(rho, medium.strength, medium.zone, medium.even, index)
-    const fix = index[0] / Math.sqrt(px * px + py * py)
-    px *= fix
-    py *= fix
+    rayHold(medium, ray, rho, index)
+    px = ray[2]
+    py = ray[3]
     const now = Math.atan2(y, x)
     let turn = now - angle
     if (turn > Math.PI) turn -= 2 * Math.PI
@@ -628,7 +615,8 @@ export function markPoint (table: Float32Array, row: number, share: number, out:
  * the field's speed of light `light` in that unit a second: the field step's law, Kerr's turn of space
  * (spaceTurn in kerr_orbit.ts, which the step's GLSL twin of it mirrors), the turn by a far camera's clock of
  * what has no angular momentum about the axis, Lense-Thirring's c r_s^2 spin / (2 r^3) far out, with Drag
- * Falloff powers of the distance faster, held at the Schwarzschild radius as the step holds them (dragAt)
+ * Falloff powers of the distance faster, held at the Schwarzschild radius as the step holds them (dragAt); the
+ * mirror row dragRate holds it to the step's
  */
 export function dragRate (distance: number, shadow: number, light: number, dragFalloff: number, spin: number): number {
   if (!(distance > 0) || !(shadow > 0)) return 0
@@ -643,7 +631,7 @@ export function dragRate (distance: number, shadow: number, light: number, dragF
  * that distance is seen (sheetSpot in step_sheet.ts), b = r / sqrt(1 - r_s / r), solved for r: the throat's
  * rim, where the shadow's edge is drawn, is the photon sphere. Round a hole spinning at `spin` along the
  * sheet's normal the measure is Kerr's equator's, whose rim is the circle light runs round with the spin
- * (kerrSheetNearest)
+ * (kerrSheetNearest). The mirror row sheetDistance holds it to sheetSpot
  */
 export function sheetDistance (seen: number, width: number, spin = 0): number {
   if (spin > 0) return kerrSheetNearest(seen, spin) / SHADOW_RADII * width

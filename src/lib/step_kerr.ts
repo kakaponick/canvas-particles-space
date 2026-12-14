@@ -236,6 +236,33 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     return -(from * (1.0 + s_gravityRelativity * spun.x + push * spun.y) + axis * (away * s_gravityRelativity * spun.z)) * newton;
   }
 
+  // Kerr's leapfrog, its pieces written once for every loop that steps matter round a spinning hole: space's
+  // (stepSpace, a moving hole's own frame in step_space_pair.ts, the clock that finds a piece's turn in
+  // step_space_clock.ts) and the sheet's equator (sheetFall), which steps its matter through them in its plane. A
+  // body "from" a hole spinning at "spin" about the unit "axis", "away" from it (the caller's floor held), the hole's
+  // shadow "shadow" across in the unit "unit" turns CSS pixels into (pullAt), light "light" a frame in it.
+  // How fast the hole turns the place and the speed kept about its axis there by the constants "held": Frame Drag's
+  // share of the turn of space and Relativity's of the orbit's own (kerrTurn), radians a unit of the piece's time
+  float kerrRate (vec3 from, float away, vec3 axis, float spin, vec4 held, float shadow, float light) {
+    float schwarzschild = shadow / SHADOW_RADII;
+    vec2 turn = kerrTurn(from / schwarzschild, axis, spin, held);
+    return (dragAt(away, shadow) * turn.x + s_gravityRelativity * turn.y) * (light / schwarzschild);
+  }
+
+  // The pull that closes a piece, by the constants it opened with, and while "pushes" the push its turning space
+  // gives what moves through it (spunPull)
+  vec3 kerrClose (vec3 from, float away, vec3 axis, float spin, vec4 held, float shadow, float unit, bool pushes) {
+    return spunPull(from, away, axis, spin, held, shadow / SHADOW_RADII, pushes ? dragAt(away, shadow) * (1.0 + s_frameDragFalloff / 3.0) : 0.0,
+      pullAt(away, shadow, unit) / away);
+  }
+
+  // A piece opened as the kick left the body, moving at "kept": its constants, into "held", which the piece holds
+  // to its close, and the pull they give (kerrClose)
+  vec3 kerrOpen (vec3 from, float away, vec3 kept, vec3 axis, float spin, float shadow, float unit, float light, bool pushes, out vec4 held) {
+    held = kerrHeld(from / (shadow / SHADOW_RADII), kept / light, axis, spin);
+    return kerrClose(from, away, axis, spin, held, shadow, unit, pushes);
+  }
+
   // How far the pull along the radius misses holding a body at its distance: the square of "speed", its
   // speed along the unit "round" across the radius, less what the pull (spunPull) gives along the radius
   // times the distance. 0 on a circle, or round a spinning hole off its equator on a spherical orbit

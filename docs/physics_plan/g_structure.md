@@ -41,29 +41,6 @@ Sources: step 1.5, bodies 1.8, light 1.1.
 - **Done when.** `WAITING` is empty, and its joints are `scene.ts`, the renderer and the modules that hold the
   step's and the composite's `main`, each holding no law and no show of its own.
 
-### G8. One text for a law
-
-Sources: light 1.2, 1.3; bodies 1.4; registry 4.
-
-- **Now.** Written twice, held in step by a comment:
-  - GLSL and TypeScript: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and `disc_trace.ts`;
-    `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`; `weakAdds` and
-    `weakDelta`; `sheetSpot` and `sheetDistance`; `spaceTurn` and `dragRate` (`sheet_marks.ts`);
-    `circularSpeed`, `magnetise` and their twins; `lightIn` and `marksView.light`; `ownClock`, `wellPull` and
-    the stars' loop.
-  - GLSL twice: the two rings; and Kerr's leapfrog, a piece's closing turn and pull and the next
-    one's opening, in `stepSpace` and again in `sheetFall`. The card's compiler writes each where it stands:
-    332 instruction slots more, and the step of the newborn's past compiles a fifth to two fifths longer
-    (medians 67.4 s against 55.3 and 48.0; 09.12.2026). One integrator for the sheet and space, the sheet's
-    matter stepped through the space loop's pieces in its plane, takes them back.
-  - TypeScript twice: the ray's integrator in `photons.ts` and in `sheet_marks.ts`; `carlsonRF` in three
-    places; Gauss's nodes in five; the horizon's rate three times in `advance`.
-- **Target.** What is twice in one language becomes one function or one exported text. What must be in two
-  languages is a mirror, a row of `scripts/mirrors/rows.mjs`, and the sentence of `docs/scene/` that says "a
-  change to X goes into Y" names the row (C6).
-- **Done when.** Every pair above is one text or one row, and each row fails when one side's constant is
-  changed (tried once for each, noted in the commit).
-
 ### G9. Numbers that shape the picture have a name
 
 Sources: light 3.6, bodies 3.3.

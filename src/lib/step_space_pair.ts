@@ -214,8 +214,7 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           if (spunOwn) {
             float lean = 0.5 * spins[ownHole] * schwarzschild * dot(at, axis) / (away * away);
             sPace = 1.0 + s_gravityRelativity * lean * lean;
-            if (ownOpened) closeForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, dragAt(away, shadows[ownHole]) *
-              (1.0 + s_frameDragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
+            if (ownOpened) closeForce = kerrClose(at, away, axis, spins[ownHole], ownHeld, shadows[ownHole], worldPerPixel, true);
           } else {
             vec3 momentum = cross(at, kept);
             force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away);
@@ -242,12 +241,8 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
         ownOpened = spunOwn;
         if (spunOwn) {
           float away = max(length(at), 1.0);
-          float drag = dragAt(away, shadows[ownHole]);
-          vec3 there = at / schwarzschild;
-          ownHeld = kerrHeld(there, kept / light, axis, spins[ownHole]);
-          openForce = spunPull(at, away, axis, spins[ownHole], ownHeld, schwarzschild, drag * (1.0 + s_frameDragFalloff / 3.0), pullAt(away, shadows[ownHole], worldPerPixel) / away);
-          vec2 spinTurn = kerrTurn(there, axis, spins[ownHole], ownHeld);
-          turnSpeed = abs(drag * spinTurn.x + s_gravityRelativity * spinTurn.y) * (light / schwarzschild) * length(cross(axis, at));
+          openForce = kerrOpen(at, away, kept, axis, spins[ownHole], shadows[ownHole], worldPerPixel, light, true, ownHeld);
+          turnSpeed = abs(kerrRate(at, away, axis, spins[ownHole], ownHeld, shadows[ownHole], light)) * length(cross(axis, at));
         }
 ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
         moveFrom = at;

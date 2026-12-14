@@ -55,7 +55,7 @@
 // 1.8 r_s to 10 000 (scripts/laws/rays.mjs).
 //
 // Lengths here are in Schwarzschild radii.
-import { carlsonRF } from './lens_trace'
+import { GAUSS_4_UNIT_AT as GAUSS_AT, GAUSS_4_UNIT_WEIGHT as GAUSS_WEIGHT, carlsonRF } from './quadrature'
 import { CRITICAL_IMPACT, PHOTON_SPHERE } from './units'
 
 // The table's points a side: what the page's start holds (its sums, rayImageTable); between them the multiple
@@ -66,9 +66,6 @@ export const RAY_IMAGE_ROWS = 2 * RAY_IMAGE_SIDE
 // Numbers a point of the table: an image's multiple and its two slopes
 export const RAY_IMAGE_CHANNELS = 3
 
-// Gauss-Legendre's four points on [0, 1] and their weights
-const GAUSS_AT = [0.0694318442, 0.3300094782, 0.6699905218, 0.9305681558]
-const GAUSS_WEIGHT = [0.1739274226, 0.3260725774, 0.3260725774, 0.1739274226]
 // The stretches a plunging ray's sweep is summed over: its integrand peaks at the photon sphere, no sharper
 // than a primary image's half turn lets it
 const PLUNGE_PANELS = 24
@@ -200,7 +197,8 @@ export function rayImpactSlopes (u: number, psi: number, out: Float64Array) {
 /**
  * What the weak field adds to the straight projection of a point at 1 / `u`, `psi` round the hole, the thin
  * lens's K / (2 (b0 + sqrt(b0^2 + K))). It is also where the weak field shows the point's second image, on
- * the far side of the hole's centre: the thin lens's two images stand b0 apart.
+ * the far side of the hole's centre: the thin lens's two images stand b0 apart. Its GLSL twin is weakAdds
+ * (behind_glsl.ts), held by the mirror row of that name.
  */
 export function weakDelta (u: number, psi: number) {
   const straight = Math.sin(psi) / u

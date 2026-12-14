@@ -949,6 +949,19 @@ export function mirrorRows (m) {
     return uniforms
   }
 
+  // The sheet the row sheetPose reads, laid once: its pose as laySheet writes it (SHEET_POSE_SLOTS: each direction
+  // with the focal length, the near plane and the frame's centre, then the origin), the well a unit, the hole on
+  // the plane
+  let poseGridMade = null
+  function poseGrid () {
+    if (poseGridMade) return poseGridMade
+    const grid = poseGridMade = createGridSettings()
+    grid.pose.set([0.8, 0.1, 0.3, 800, -0.2, 0.6, 0.7, 1, 0.1, -0.7, 0.5, 640, 30, -20, 900, 360])
+    grid.throat = 1
+    grid.holeDepth = 0
+    return grid
+  }
+
   // Gravity Pace's paths (layPath of flows.ts) the row pathAt reads, round a hole of the main one's mass whose
   // r_s / c is a fiftieth of a second, a flow as big as the shadow, its band 4 radii wide, a disc 6% thick that does
   // not flare at alpha 0.1: falls into a hole that does not spin by its own clock and a far camera's, into one that
@@ -2944,8 +2957,119 @@ export function mirrorRows (m) {
       inputs: each({ x: [3, 8, 40], y: [0], z: [0, 2], rx: [0], ry: [1, -1], rz: [0, 0.5], ax: [0, 0.5], ay: [0], az: [1], spin: [0.3, 0.9, 0.998] }).filter(({ z, rz }) => z === 0 || rz === 0),
       // Speeds up to some 0.5 c, a float's four secant rounds from a guess within a few percent
       tolerance: 0.0001
+    },
+    {
+      name: 'ownClock',
+      law: 'the pace of a body\'s own clock against a far camera\'s round a hole that does not spin, d tau / dt = (1 - r_s / r) / E, E from its speed along the radius and across it: the field\'s on the card, the stars\' and a flow\'s Gravity Pace on the main thread (ownPace)',
+      sides: [
+        glsl('step', 'ownClock', {
+          gives: ['ownClock(vec3(r, 0.0, 0.0), r, SHADOW_RADII, vec3(along, across, 0.0), 1.0, 0.0)'],
+          uniforms: () => ({ u_step: stepWith(m, {}) })
+        }),
+        ts('orbiters.ts', 'ownPace', ({ r, along, across }) => [m.orbiters.ownPace(1 - 1 / r, along * along, across * across)])
+      ],
+      // In Schwarzschild radii and light's speed, no growth: just outside the horizon, near it and far out, at
+      // rest, falling and climbing along the radius, going round across it
+      inputs: each({ r: [1.01, 1.1, 1.5, 3, 10, 1000], along: [0, 0.3, -0.6, 0.95], across: [0, 0.5] }),
+      // A pace between 0 and 1: a float's last digits of the lapse and the root
+      tolerance: 0.000002
+    },
+    {
+      name: 'weakAdds',
+      law: 'what the weak field adds to the straight projection of a point far from the hole, the thin lens\'s K / (2 (b0 + sqrt(b0^2 + K))), which Ray Image\'s table holds the primary image a multiple of, and the second image from it: the card\'s sweptImpact and the table\'s weakDelta',
+      sides: [
+        glsl('step', 'weakAdds', { gives: ['weakAdds(far, sin(psi), cos(psi))'] }),
+        ts('ray_image.ts', 'weakDelta', ({ far, psi }) => [m.ray_image.weakDelta(1 / far, psi)])
+      ],
+      // In Schwarzschild radii: points 3 to a thousand out, nearly in front of the hole, beside it and nearly
+      // straight behind it
+      inputs: each({ far: [3, 10, 100, 1000], psi: [0.05, 0.3, 1, 1.5707963, 2.5, 3.1] }),
+      // Up to some 30 r_s straight behind a far point: a float's last digits, and the card's sine and cosine
+      tolerance: 0.00002
+    },
+    {
+      name: 'lightIn',
+      law: 'the field\'s speed of light in a unit, the world\'s light times the unit\'s scale: the step\'s clocks and Doppler shift, the newborn\'s birth speeds (fieldLight) and the drag rings\' pace (the marks\' view, handed the world\'s light) read the one number',
+      sides: [
+        glsl('step', 'lightIn', {
+          gives: ['lightIn(scale)'],
+          uniforms: ({ light }) => ({ u_step: stepWith(m, { light }) })
+        }),
+        ts('particle_simulation.ts', 'fieldLight', ({ light, scale }) => [m.particle_simulation.fieldLight({ light }) * scale])
+      ],
+      // CSS pixels per 60 Hz frame for a 720p, 1080p and 4K screen and a slowed light, in pixels, a hole's radii and a
+      // world's unit
+      inputs: each({ light: [22.5, 33.75, 67.5, 2], scale: [1, 0.004, 30] }),
+      // A product: a float's last digit
+      tolerance: 0.000001
+    },
+    {
+      name: 'sheetDistance',
+      law: 'where in the equator a body stands that the sheet draws at a place: sheetSpot turned round, the light whose nearest approach is that distance seen there, round a spin the light going round with it (sheetDistance, which the marks lay their rings and the step\'s sheet its matter by)',
+      sides: [
+        glsl('step', 'sheetSpot', {
+          run: 'vec2 spot = sheetSpot(vec2(0.6, 0.8) * r, width);',
+          gives: ['length(spot)'],
+          uniforms: ({ spin }) => ({ u_step: holeOne(m), u_sheetShape: [0, 0, 0, spin] })
+        }),
+        ts('sheet_marks.ts', 'sheetDistance', ({ seen, width }) => [seen * width])
+      ],
+      // Throat radii from just outside the throat's rim to a thousand, at Well Width 1 and 2.5, round no spin and
+      // spins of 0.5, 0.9 and 0.998 along the normal; the distance r each is drawn at, the main thread's (laid once)
+      inputs: later(() => each({ seen: [1.1, 1.5, 3, 10, 100, 1000], width: [1, 2.5], spin: [0, 0.5, 0.9, 0.998] })
+        .map(one => ({ ...one, r: m.sheet_marks.sheetDistance(one.seen, one.width, one.spin) }))),
+      // As sheetSpot's: a share of the place, the halving's and the cubic's root the main thread's in doubles
+      tolerance: 0.00002
+    },
+    {
+      name: 'dragRate',
+      law: 'how fast Frame Drag carries matter round a spinning hole in its equator: Kerr\'s turn of space times Frame Drag, steepened by Drag Falloff powers of the distance held at the Schwarzschild radius, the step\'s (spaceTurn, dragAt) and the drag rings\' (dragRate)',
+      sides: [
+        glsl('step', 'dragAt', {
+          run: 'float rate = spaceTurn(away, 0.0, spin) * dragAt(away, SHADOW_RADII);',
+          gives: ['rate'],
+          uniforms: ({ falloff }) => ({ u_step: stepWith(m, { frameDrag: 1, frameDragFalloff: falloff }) })
+        }),
+        ts('sheet_marks.ts', 'dragRate', ({ away, spin, falloff }) => [m.sheet_marks.dragRate(away, SHADOW_RADII, 1, falloff, spin)])
+      ],
+      // In Schwarzschild radii and light's speed, the shadow SHADOW_RADII across: inside the radius the falloff is
+      // held at, at it and out to a hundred, round slow and fast spins, at nature's falloff and two steeper
+      inputs: each({ away: [0.6, 1, 1.5, 3, 10, 100], spin: [0.1, 0.9, 0.998], falloff: [0, 0.5, 1.2] }),
+      // Up to 0.5 rad / (r_s / c) at the horizon: as spaceTurn's, and a float's pow
+      tolerance: 0.000005
+    },
+    {
+      name: 'sheetPose',
+      law: 'where the sheet\'s camera draws a place of the sheet\'s space: its pose\'s three directions and origin, its focal length and the frame\'s centre, the card\'s sheetSeen and sheetScreen and the main thread\'s sheetSpacePoint (what the marks, the bodies and the solids round the hole are drawn by)',
+      sides: [
+        glsl('sheet', 'sheetScreen', {
+          run: 'vec2 screen = sheetScreen(sheetSeen(vec2(x, y), depth));',
+          gives: ['screen.x', 'screen.y'],
+          uniforms: () => {
+            const uniforms = {}
+            sendSheet((name, a, b, c, d) => { if (/^sheet[UVNO]$/.test(name)) uniforms[`u_${name}`] = [a, b, c, d] }, Object.fromEntries(SHEET_UNIFORMS.map(name => [name, name])), poseGrid())
+            return uniforms
+          }
+        }),
+        ts('space_grid.ts', 'sheetSpacePoint', ({ x, y, depth }) => {
+          const seen = m.space_grid.sheetSpacePoint(poseGrid(), x, y, depth)
+          return [seen.x, seen.y]
+        })
+      ],
+      // A pose leaning on all three axes, 900 pixels off, of a 1280 by 720 frame: places of the plane in front of
+      // the hole, behind it and beside it, on the plane, down a well and above it, all beyond the near plane
+      inputs: each({ x: [-300, 0, 250], y: [-300, 0, 250], depth: [0, 40, -120] }),
+      // Pixels up to some 1 500: a float's last digits of the division by the distance
+      tolerance: 0.000005
     }
   ])
+}
+
+// The step's numbers with those named set and the rest 0, as u_step holds them
+function stepWith (m, values) {
+  const numbers = new Float32Array(m.field_step.STEP_VECTOR_COUNT * 4)
+  for (const [name, value] of Object.entries(values)) numbers[m.field_step.STEP_SLOTS[name]] = value
+  return numbers
 }
 
 // The field's knobs of gravity the bodyPull row runs at: nature's, and two sets away from it, one pushing

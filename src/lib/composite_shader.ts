@@ -450,7 +450,7 @@ ${HORIZON_GLSL}
         // The ray's b in shadow radii, b = D sin(theta) / sqrt(1 - r_s / D) against b_c, theta the static camera's
         // direction of the path (comovingStill, F41)
         float slope = dist / u_trace_scale;
-        float seenB = comovingStill(vec2(slope, 1.0) / sqrt(1.0 + slope * slope), u_trace_camera, u_traceGrowth_growth).x /
+        float seenB = comovingStill(slopeAngle(slope), u_trace_camera, u_traceGrowth_growth).x /
           (u_trace_camera * sqrt(1.0 - u_trace_camera) * CRITICAL_IMPACT);
         ringLet = smoothstep(1.0, RING_BEND_JOIN, seenB);
         shape -= ringLet * (u_ringBendRest_mean + dot(u_ringOval_two, vec2(n2.x, -n2.y)) + dot(u_ringOval_four, vec2(n4.x, -n4.y)));

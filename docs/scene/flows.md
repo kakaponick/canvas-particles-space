@@ -30,7 +30,7 @@ Read along the lens's rays, never drawn on the screen. With Traced Disc (`flowTr
 
 Changes with it:
 
-- The disc uses the lens's camera and pixel-to-ray rule (`u_trace`, `u_spin`): a change to either goes into `discLight` too, with no check holding it yet (G8). A change to `discRadii`'s, `discKerr`'s or `discShift`'s arithmetic goes into its double-precision twin (`disc_trace.ts`, `disc_kerr.ts`), held by its mirror (`pnpm test`, `node scripts/lab.mjs mirrors` on the card); the laws hold `disc_trace.ts` against the ray followed directly and `disc_kerr.ts` against `kerrRayFrom` and the closed form, and `node scripts/lab.mjs disc` checks the map holds the flow.
+- The disc uses the lens's camera (`u_trace`, `u_spin`) and its pixel-to-ray rule, one GLSL text the lens, `discLight`, `horizonAim`, the ring's bend and the echo call (`slopeAngle`, `spinAngle` in `composite_lens.ts`): a change to it is made once. A change to `discRadii`'s, `discKerr`'s or `discShift`'s arithmetic goes into its double-precision twin (`disc_trace.ts`, `disc_kerr.ts`), held by its mirror (`pnpm test`, `node scripts/lab.mjs mirrors` on the card); the laws hold `disc_trace.ts` against the ray followed directly and `disc_kerr.ts` against `kerrRayFrom` and the closed form, and `node scripts/lab.mjs disc` checks the map holds the flow.
 
 Gated:
 

@@ -49,6 +49,7 @@
 // Lengths here are in Schwarzschild radii, times in r_s / c.
 import { raySweep, rayImpact } from './ray_image'
 import { CRITICAL_IMPACT, THORNE_SPIN } from './units'
+import { GAUSS_8_AT as GAUSS_AT, GAUSS_8_WEIGHT as GAUSS_WEIGHT } from './quadrature'
 
 // The table's rows, of sqrt(r_s / r) from 0 to 1: the bend's time changes slowly down them, and 32 read as
 // 128 do, to 0.0006 r_s / c
@@ -70,9 +71,6 @@ export const LIGHT_TIME_HEIGHT = LIGHT_TIME_ROWS * (1 + KERR_TIME_SPINS)
 // hole from a camera 3 r_s off. Past it a ray winds on the photon sphere, b_c a radian
 export const LIGHT_TIME_SWEEP = 2.5 * Math.PI
 
-// Gauss-Legendre's eight points on [-1, 1] and their weights
-const GAUSS_AT = [-0.9602898565, -0.7966664774, -0.5255324099, -0.1834346425, 0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565]
-const GAUSS_WEIGHT = [0.1012285363, 0.2223810345, 0.3137066459, 0.3626837834, 0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363]
 // The stretches each sum is cut in: eight hold the time to 1e-10 r_s / c, twelve to 1e-13
 const PANELS = 12
 // Where the sum of a falling ray turns to -ln(1 - u)

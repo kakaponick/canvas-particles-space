@@ -63,8 +63,6 @@ Packages that edit one file take turns; the rest run side by side.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
-| **`c_registry.md`** | | | |
-| C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
 | **`e_matter.md`** | | | |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_kerr.ts`, `step_space_clock.ts`, `step_space_whirl.ts`, `scripts/laws/step_model.mjs` |
@@ -81,7 +79,6 @@ Packages that edit one file take turns; the rest run side by side.
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `orbiters.ts` |
 | G5 | What is a show leaves the laws | | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
-| G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | | many |
 | G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
 | G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |

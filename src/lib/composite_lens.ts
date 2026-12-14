@@ -35,7 +35,24 @@ export const LENS_GLOBALS = `  // The direction the bent ray comes from, in the 
   // 1 where the ray through the pixel fell into the second hole (companionMoved)
   float secondFell;`
 
-export const LENS_GLSL = `  // The scene's camera, which the lens sees through (D2 of docs/physics_plan.md): the sky's (skyRay), its
+export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every ray the composite follows from a camera (the lens, the
+  // second hole's, the traced disc's discLight, a shadow's horizonAim, the ring's bend, the blast's echo): a
+  // pixel whose place on the plane square to a hole's direction is "slope" focal lengths from it is seen at the
+  // angle theta of that tangent, psi = (sin theta, cos theta) worked out from lengths, never through the GPU's
+  // own sin and cos
+  vec2 slopeAngle (float slope) {
+    return vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
+  }
+
+  // The pixel's way round a spinning hole's axis, chi = (sine, cosine) measured from the axis's right toward its
+  // up: "side" its direction on the screen from the hole (y down), "axis" the cosine and sine of the axis's turn
+  // on screen from up toward the left
+  vec2 spinAngle (vec2 side, vec2 axis) {
+    vec2 across = vec2(side.x, -side.y);
+    return vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
+  }
+
+  // The scene's camera, which the lens sees through (D2 of docs/physics_plan.md): the sky's (skyRay), its
   // centre u_skyLens_centre and focal length u_skyLens_focal, CSS pixels. A point of the picture, device
   // pixels, as a direction in the camera's frame, x to the right and y down
   vec3 cameraRay (vec2 devicePx) {
@@ -264,9 +281,8 @@ ${RING_BEND_GLSL}
       // chi measured from the axis's right toward its up, and the scene is read from the direction it escapes to
       // (kerrRayFrom). The angles go in and come out as sines and cosines worked out from lengths, never through
       // the GPU's own atan, sin and cos, which cost the ray a hundred times its precision
-      vec2 across = vec2(side.x, -side.y);
       vec2 axis = vec2(cos(spin.w), sin(spin.w));
-      vec2 chi = vec2(across.y * axis.x - across.x * axis.y, across.x * axis.x + across.y * axis.y);
+      vec2 chi = spinAngle(side, axis);
       vec3 escape;
       vec3 look = ahead;
       if (kerrRayFrom(psi, chi, vec4(spin.xyz, u), escape)) {
@@ -292,7 +308,7 @@ ${RING_BEND_GLSL}
   vec2 companionMoved (vec2 fromCompanion, vec2 seen) {
     float slope = length(fromCompanion) / u_companionTrace_scale;
     float theta = atan(slope);
-    vec2 psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
+    vec2 psi = slopeAngle(slope);
     if (dot(cameraRay(seen), u_companionAhead) <= 0.0001) {
       psi = bodyAngle(seen, u_companionAhead, u_companionRight, u_companionDown);
       theta = atan(psi.x, psi.y);
@@ -330,7 +346,7 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
         // at 90: there the angle, 0 to pi, comes from the ray itself (bodyAngle)
         float slope = dist / u_trace_scale;
         float theta = atan(slope);
-        vec2 psi = vec2(slope, 1.0) / sqrt(1.0 + slope * slope);
+        vec2 psi = slopeAngle(slope);
         if (dot(cameraRay(beforeLens), u_holeAhead) <= 0.0001) {
           psi = bodyAngle(beforeLens, u_holeAhead, u_holeRight, u_holeDown);
           theta = atan(psi.x, psi.y);

@@ -125,7 +125,8 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   // from the hole whose direction from it stands at the angle of this sine and cosine from the camera's way,
   // K / (2 (b0 + sqrt(b0^2 + K))) with b0 = far sine and K = 2 far (1 - cosine)^2: the thin lens straight
   // behind the hole, half a radius beside it, nothing in front; and where it shows the point's second image,
-  // on the far side of the hole's centre (the thin lens's two images stand b0 apart)
+  // on the far side of the hole's centre (the thin lens's two images stand b0 apart). weakDelta of ray_image.ts is its
+  // twin, held by the mirror row weakAdds
   float weakAdds (float far, float sine, float cosine) {
     float straight = far * sine;
     // 1 - cosine, which in front of the hole is the small difference of two near numbers
