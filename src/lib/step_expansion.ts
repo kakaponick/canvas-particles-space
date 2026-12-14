@@ -145,6 +145,38 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     return v * light;
   }
 
+  // A kept speed "u" handed over between the carry and a lone spinning hole's static frame (E38), "toStill" into the
+  // hole's, at "from" the hole whose shadow is "shadow" across, spinning at "spin" (its axis times its chi), where space
+  // carries a place "carry" a 60 Hz frame, light's speed "light": handOver's boost, the lengths at rest along the radius
+  // the root of Delta_r / Sigma, Kerr and de Sitter's 1 / g_rr (Kottler's g_tt at no spin), read no farther out than
+  // the turnaround radius on the axis (s_spinReach). A stand-in, taken on the operator's standing word of 09.12.2026
+  // (CLAUDE.md, "Working here": a decision is taken as recommended), 14.12.2026, E38 of docs/physics_plan.md. What it
+  // leaves out: the comoving observer of a growing space round a spinning hole (step_kerr.ts, kerrClock's stand-in past
+  // the radius), its speed against the static frame taken as McVittie's against Kottler's, H R over the lengths' root,
+  // and Kerr's w handed over as the body's own speed, which differ by terms of (a / R)^2 off the axis. Where it stops
+  // holding: exact at Spin 0 (handOver's) and on the axis; off it the boost parts as (a / R)^2 at the radius, a few
+  // percent at Spin 0.9 and Expansion 10's 1.96 r_s round the default hole. What nature's law would cost: that observer
+  // solved for Kerr and de Sitter's metric, the solve past the radius kerrClock's stand-in waits on
+  vec3 spunOver (vec3 u, vec3 from, vec3 carry, float shadow, vec3 spin, float light, bool toStill) {
+    float dist = max(length(from), 0.000001);
+    vec3 n = from / dist;
+    float size = length(spin);
+    float r = min(SHADOW_RADII * dist / shadow, s_spinReach);
+    float a2 = 0.25 * size * size;
+    float up = size > 0.0 ? dot(n, spin) / size : 0.0;
+    float deltaR = (r * r + a2) * (1.0 - s_spinGrowth * r * r) - r;
+    float stretch = pow(max(deltaR / (r * r + a2 * up * up), 0.000001), 0.5 * s_gravityFarClock);
+    float share = s_gravityFarClock * s_gravityFarClock;
+    vec3 flow = carry / light;
+    flow += (1.0 / stretch - 1.0) * dot(flow, n) * n;
+    float side = toStill ? 1.0 : -1.0;
+    vec3 v = u / light;
+    if (!toStill) v += (1.0 / stretch - 1.0) * dot(v, n) * n;
+    v += side * flow * (sqrt(1.0 + share * dot(v, v)) + side * share * dot(flow, v) / (1.0 + sqrt(1.0 + share * dot(flow, flow))));
+    if (toStill) v += (stretch - 1.0) * dot(v, n) * n;
+    return v * light;
+  }
+
   // Hubble's drag: as space grows a body's own momentum against it falls as 1 / a, a the share every distance
   // grew by, e^(Expansion t). The speed the step keeps is by the body's own clock, u = gamma v, its momentum
   // over its mass, so that speed beside its flight falls as e^-(Expansion t) whole, at any speed: taken into

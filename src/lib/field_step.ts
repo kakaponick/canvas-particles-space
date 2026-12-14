@@ -25,6 +25,8 @@
 //                    Expansion, joined into step_laws.ts's text last
 //   step_kerr.ts     kerrPull, spunPull, kerrTurn, kerrClock, kerrLapse, kerrCircle, dragAt, orbitSpeed: Kerr's
 //                    law round a spinning hole, joined into step_laws.ts's text where it stands
+//   step_kerr_grown.ts grownFrame, grownHeld, grownPull, grownTurn, grownClock: Kerr and de Sitter's law in a lone
+//                    spinning hole's static frame in a growing space (E38), joined into step_laws.ts's text above kerrHeld
 //   step_pair.ts     pairPull, pairPace, pairAt, pairClosed, pairClock: the field of two holes, still or moving,
 //                    and where a pair stands through the frame, joined into step_laws.ts's text after Kerr's
 //   step_pair_kerr.ts pairKerr, pairSolve: each hole's own still field, Kerr's or Schwarzschild's,

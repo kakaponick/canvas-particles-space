@@ -1,6 +1,7 @@
 // Expansion at the two ends of a frame in the field's loop in space (stepSpace, step_space.ts): two blocks of its
 // text that step_space.ts joins where they stand, so the step's text is the one the loop would hold whole. Before
-// the loop, the frame in which a body keeps its speed round a lone still hole (handOver) and the first half of the
+// the loop, the frame in which a body keeps its speed round a lone still hole (handOver) or a lone spinning one
+// (spunOver, grownFrame of step_kerr_grown.ts: E38) and the first half of the
 // frame's carry and drag (expand); after it, the other half, where the pieces left the body (expandHalf), a split of
 // the carry from the motion about the pieces (Strang's, E63). They read the loop's own names (where the particle
 // stands and what it keeps, the holes, whether it is in orbit, what left the field and what a horizon took) and the
@@ -22,7 +23,19 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
         drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
       }
     }
-    if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
+    // Within a lone spinning hole's turnaround radius on its axis (s_spinReach) one that pulls holds it in its static
+    // frame, Kerr and de Sitter's, whose terms Kerr's pieces take while grownFrame is the push (E38), handed over as it
+    // crosses (spunOver); past it space carries it, matter in orbit too
+    grownFrame = 0.0;
+    if (s_spinGrowth > 0.0 && inertial && hasHole) {
+      still = s_gravityStrength > 0.0 && length(at - hole) < s_spinReach * heavy / SHADOW_RADII;
+      if (still) grownFrame = s_spinGrowth;
+      if (still != (drift.w < 0.0)) {
+        drift.xyz = spunOver(drift.xyz, at - hole, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, bodySpin(0), lightIn(worldPerPixel), still);
+        drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
+      }
+    }
+    if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0 || s_spinGrowth > 0.0)) {
       bool left = expand(at, drift.xyz, s_speed * flightShare(place),
         carryPace(at - hole, at - second, hasHole, hasSecond, heavy, secondRadius), hole, hasHole ? lifts[0] : 0.0);
       outside = left && !orbiting;

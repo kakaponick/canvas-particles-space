@@ -191,6 +191,75 @@ export default function kerrMatter ({ law }, m) {
     t.is('Expansion 0: the growth\'s push', still.spinGrowth, 0)
   })
 
+  // Within a lone spinning hole's turnaround radius on its axis in a growing space a body keeps its speed in the hole's
+  // static frame, Kerr and de Sitter's (E38: GROWN of kerr_orbit.ts, the step's step_kerr_grown.ts its twin function
+  // for function). Let go at rest on the axis it falls by Carter's R = Xi^2 (r^2 + a^2)^2 E^2 - Delta_r (r^2 + a^2),
+  // K = a^2 there; the far camera, a clock at rest at the turnaround radius on the axis, counts dT / dr = root(top) Xi E
+  // (r^2 + a^2)^2 / (Delta_r root(R)), Xi E = root(Delta_r (r^2 + a^2)) / (r^2 + a^2) at the start, which the law sums in
+  // r = start - u^2 (the root's zero at the start gone). The step's way: a leapfrog in s (ds = r^2 dlambda) by kerrPull's
+  // shares with the growth's terms and the push H^2 r, each piece's far time ds (dtau / ds) / (dtau / dT) by grownClock
+  // (written 14.12.2026, not run: the operator's word of 13.12.2026)
+  law('In a growing space a spinning hole\'s static frame is Kerr and de Sitter\'s: round Spin 0.9 at Expansion 10 a body let go at rest on the axis inside the turnaround radius falls by the step\'s pieces in the far camera\'s time of Kerr and de Sitter\'s geodesic, to a thousandth, down to the sphere the step takes at; and at rest there its clock is the root of the well', t => {
+    const { kerrPull, grownHeld, grownClock, GROWN } = m.kerr_orbit
+    const spin = 0.9
+    const a = 0.5 * spin
+    const a2 = a * a
+    const step = frameOf(m, { blackHoleSpin: spin, expansion: 10 }).step
+    const grown = new Float64Array(GROWN)
+    grown[0] = step.spinGrowth
+    grown[1] = step.spinReach
+    grown[2] = step.spinTop
+    grown[3] = step.spinCapture
+    t.above('Expansion 10: the push the step is handed', grown[0], 0)
+    const push = grown[0]
+    const deltaR = r => (r * r + a2) * (1 - push * r * r) - r
+    const start = 0.8 * grown[1]
+    const end = 1.02 * grown[3]
+    t.above('the fall starts past where it ends, r_s', start, end)
+    // Kerr and de Sitter's far time from rest at `start` to `end`
+    const energy = Math.sqrt(deltaR(start) * (start * start + a2)) / (start * start + a2)
+    const span = Math.sqrt(start - end)
+    const n = 200000
+    let geodesic = 0
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n * span
+      const r = start - u * u
+      const sum = r * r + a2
+      const R = sum * (energy * energy * sum - deltaR(r))
+      geodesic += 2 * u * (span / n) * Math.sqrt(grown[2]) * energy * sum * sum / (deltaR(r) * Math.sqrt(Math.max(R, 1e-300)))
+    }
+    // The step's pieces on the axis (0, 0, r), the axis (0, 0, 1)
+    const held = new Float64Array(4)
+    const shares = new Float64Array(3)
+    const clock = new Float64Array(2)
+    const pullAt = (r, w) => {
+      grownHeld(0, 0, r, 0, 0, w, 0, 0, 1, spin, grown, held)
+      kerrPull(0, 0, r, 0, 0, 1, spin, held, shares, grown)
+      return -(GM / (r * r)) * (1 + shares[0] + shares[1] + shares[2]) + push * r
+    }
+    let r = start
+    let w = 0
+    let far = 0
+    const ds = 2e-4
+    let pull = pullAt(r, w)
+    for (let k = 0; k < 10000000 && r > end; k++) {
+      grownHeld(0, 0, r, 0, 0, w, 0, 0, 1, spin, grown, held)
+      grownClock(0, 0, r, 0, 0, 1, spin, held, grown, clock)
+      const before = clock[1] / clock[0]
+      w += 0.5 * ds * pull
+      r += ds * w
+      pull = pullAt(r, w)
+      w += 0.5 * ds * pull
+      grownHeld(0, 0, r, 0, 0, w, 0, 0, 1, spin, grown, held)
+      grownClock(0, 0, r, 0, 0, 1, spin, held, grown, clock)
+      far += 0.5 * ds * (before + clock[1] / clock[0])
+    }
+    t.within('the step\'s far time of the fall over the geodesic\'s', far / geodesic, 1, 1e-3)
+    grownHeld(0, 0, start, 0, 0, 0, 0, 0, 1, spin, grown, held)
+    grownClock(0, 0, start, 0, 0, 1, spin, held, grown, clock)
+    t.within('the clock at rest where the fall starts over the root of the well there', clock[0] / Math.sqrt(m.kerr_orbit.grownLapse(start, 1, spin, grown[0], grown[1], grown[2])), 1, 1e-9)
+  })
+
   // Kerr's terms of the step hold r at leastCapture (kerrHeld, kerrPull, kerrTurn, kerrClock): a surface nearer
   // the hole takes matter those terms no longer move by their own place. The sheet's bottom stood so once: at
   // the circle light runs round a spin of 0.998, 0.537 r_s, inside the sphere the terms were held at, a plunge

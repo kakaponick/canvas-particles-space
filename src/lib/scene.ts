@@ -2368,6 +2368,8 @@ function layPulls (
   settings.spinReach = spun ? spun[2] : 0
   settings.spinTop = spun && spun[2] > 0 ? spun[3] : 1
   settings.spinGrowth = settings.spinReach > 0 ? aloneGrowth * aloneGrowth : 0
+  // and the sphere its grown horizon takes at, where the terms of its static frame hold r (grownPlace, E38)
+  settings.spinCapture = settings.spinReach > 0 && spun ? spun[5] : 0
   // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
   const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
   settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII

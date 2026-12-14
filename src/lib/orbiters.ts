@@ -395,18 +395,20 @@ export function createOrbiters (random: Random, paletteDraws: Random = random): 
  * it is along the radius and leaves that L as it was. Round one that spins it is Kerr's (spinPull) with the
  * star's constants `held`, per its time s. The distance is held at the body's Schwarzschild radius, or the
  * nearest its horizon takes round a spin (leastCapture), inside which a star is only with no horizon (Event
- * Horizon 0).
+ * Horizon 0). In a lone spinning body's static frame in a growing space (`grown`, GROWN of kerr_orbit.ts, its
+ * push above 0) Kerr and de Sitter's terms of the spin and the growth join Kerr's (kerrPull), the growth's own push
+ * H^2 r being the caller's.
  * Small, so the main thread's loop takes it into its own code and boxes none of its numbers.
  */
 export function bodyPull (
   x: number, y: number, z: number, wx: number, wy: number, wz: number, body: ArrayLike<number>, held: ArrayLike<number>, tuning: OrbitTuning,
-  out: Float64Array
+  out: Float64Array, grown?: ArrayLike<number>
 ) {
   if (body[2] > 0) {
     spinAt[0] = x
     spinAt[1] = y
     spinAt[2] = z
-    spinPull(body, held, tuning, out)
+    spinPull(body, held, tuning, out, grown)
     return
   }
   const mass = body[0]
@@ -433,7 +435,7 @@ const newtonOver = (away: number, mass: number, tuning: OrbitTuning) => {
 // (kerrHeld's, in the body's own Schwarzschild radii), per its time s, Relativity's share of the parts along the
 // radius that do not change sign with the spin and of the part along the axis, and Frame Drag's of the part
 // that does (falling by Drag Falloff's powers more, a third of them more for the push), as the step has it
-function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: OrbitTuning, out: Float64Array) {
+function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: OrbitTuning, out: Float64Array, grown?: ArrayLike<number>) {
   const x = spinAt[0]
   const y = spinAt[1]
   const z = spinAt[2]
@@ -442,10 +444,10 @@ function spinPull (body: ArrayLike<number>, held: ArrayLike<number>, tuning: Orb
   const ax = body[3]
   const ay = body[4]
   const az = body[5]
-  const away = Math.max(Math.sqrt(x * x + y * y + z * z), leastCapture(spin) * size)
+  const away = Math.max(Math.sqrt(x * x + y * y + z * z), (grown && grown[0] > 0 ? grown[3] : leastCapture(spin)) * size)
   const newton = newtonOver(away, body[0], tuning)
   const inSize = 1 / size
-  kerrPull(x * inSize, y * inSize, z * inSize, ax, ay, az, spin, held, pullShares)
+  kerrPull(x * inSize, y * inSize, z * inSize, ax, ay, az, spin, held, pullShares, grown)
   const relativity = tuning.gravityRelativity
   const dragFalloff = tuning.frameDragFalloff
   const drag = dragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(away, size), dragFalloff)

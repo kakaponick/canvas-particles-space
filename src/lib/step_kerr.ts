@@ -39,8 +39,10 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // x the part along the radius beyond Newton's own with the spin squared or none (Relativity's), y the part
   // along the radius that changes sign with the spin, the push the turning of space gives what goes round
   // with it or against it (Frame Drag's), z the part along the axis, toward the equator for what is bound.
-  // The pull is -(G M / r^2) ((1 + x + y) at / r + z axis)
+  // The pull is -(G M / r^2) ((1 + x + y) at / r + z axis). In a lone spinning hole's static frame in a growing
+  // space, Kerr and de Sitter's (grownPull, step_kerr_grown.ts: E38)
   vec3 kerrPull (vec3 at, vec3 axis, float spin, vec4 held) {
+    if (grownFrame > 0.0) return grownPull(at, axis, spin, held);
     float a = 0.5 * spin;
     float a2 = a * a;
     float placed = length(at);
@@ -58,8 +60,10 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
 
   // How fast the hole turns a body "at" from it with the constants "held" round its axis, radians for each
   // r_s / c of s: x the turn of space itself, the frame that does not turn against space carried round at
-  // omega for the time it keeps (Frame Drag's), y the rest of the hole's turn of its place (Relativity's)
+  // omega for the time it keeps (Frame Drag's), y the rest of the hole's turn of its place (Relativity's); in a lone
+  // spinning hole's static frame in a growing space, Kerr and de Sitter's (grownTurn: E38)
   vec2 kerrTurn (vec3 at, vec3 axis, float spin, vec4 held) {
+    if (grownFrame > 0.0) return grownTurn(at, axis, spin, held);
     float a = 0.5 * spin;
     float placed = length(at);
     float r = max(placed, leastCapture(spin));
@@ -90,19 +94,23 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // The pace of the clocks a body "at" from the hole with the constants "held" is moved by: x its own
   // against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), (1 - r_s / r) / E at no spin
   // (ownClock), and y its own against s, dtau / ds = Sigma / r^2.
-  // In a growing space (s_spinGrowth above 0) x is alpha / gamma, Kerr's alpha^2 = Sigma Delta / A taken out and Kerr
-  // and de Sitter's put in (grownLapse), gamma the body's Lorentz factor against the clock that does not turn against
-  // space, (E - omega L) / alpha by Kerr's constants.
-  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-  // taken as recommended), 13.12.2026, E38 of docs/physics_plan.md. What it leaves out: the body's motion by Kerr and
-  // de Sitter's geodesic, its constants, pull and turn (kerrHeld, kerrPull, kerrTurn) staying Kerr's in the space the
-  // growth carries (step_space_carry.ts), so the gamma its clock is slowed by is Kerr's of its speed, not Kerr and de
-  // Sitter's, whose terms are of (H r / c)^2 and (a H / c)^2. Where it stops holding: exact at Expansion 0 and for a
-  // body at rest on the axis; it parts as (H r_s / c)^2 grows, 0.066 at Expansion 10 round the default hole, and for a
-  // body the faster it moves. What nature's law would cost: the hole's static frame within its turnaround radius with
-  // E61's hand-over for a spinning hole, and Carter's R and Theta with Delta_r, Delta_theta and Xi in kerrHeld, kerrPull
-  // and kerrTurn, a few dozen operations more in every piece of the step round a spinning hole, its cost unmeasured
+  // Round a lone spinning hole in a growing space: in its static frame, within its turnaround radius on the axis, Kerr
+  // and de Sitter's own dt / dtau (grownClock: E38); in the space the growth carries past that radius, and on the
+  // sheet, x is alpha / gamma, Kerr's alpha^2 = Sigma Delta / A taken out and Kerr and de Sitter's put in (grownLapse),
+  // gamma the body's Lorentz factor by Kerr's constants against the clock that does not turn against space.
+  // A stand-in, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as
+  // recommended), 14.12.2026, E38 of docs/physics_plan.md. What it leaves out: past a lone spinning hole's turnaround
+  // radius, the comoving frame a body of a growing space keeps its speed in round it (a spinning hole's twin of E61's
+  // McVittie frame round a still one, which has no metric in closed form), so its pull and turn stay Kerr's in the
+  // space the growth carries and its clock Kerr's gamma under Kerr and de Sitter's alpha. Where it stops holding: exact
+  // at Expansion 0, at Spin 0 (no hole takes it) and within the turnaround radius; past it Kerr's terms beyond Newton's
+  // are of r_s / R and (a / R)^2 and the growth's of (H R / c)^2: small past Expansion 1.2's 8 r_s round the default
+  // hole, of Newton's own size past the 1.5 r_s of the most growth (not measured: the operator's word of 13.12.2026,
+  // no tests). What nature's law would cost: that frame's
+  // clock, pull and move solved for Kerr and de Sitter's metric in McVittie's way, a solve per frame on the main thread
+  // and E61's three functions again with the spin's terms in every piece past the radius
   vec2 kerrClock (vec3 at, vec3 axis, float spin, vec4 held) {
+    if (grownFrame > 0.0) return grownClock(at, axis, spin, held);
     float a = 0.5 * spin;
     float a2 = a * a;
     float placed = length(at);
@@ -231,9 +239,12 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // radius that does not change sign with the spin and of its part along the axis, and "push" of the part that
   // does, the push the turning of space gives what moves through it: Frame Drag's share (dragAt), a third of
   // Drag Falloff more, as a turn that falls one power faster pushes, or 0 for what keeps no speed
+  // In a lone spinning hole's static frame in a growing space the growth pushes it out by H^2 r too (grownFrame,
+  // E38), as Kottler's frame round a still hole does (stepSpace's "pushed")
   vec3 spunPull (vec3 from, float away, vec3 axis, float spin, vec4 held, float schwarzschild, float push, float newton) {
     vec3 spun = kerrPull(from / schwarzschild, axis, spin, held);
-    return -(from * (1.0 + s_gravityRelativity * spun.x + push * spun.y) + axis * (away * s_gravityRelativity * spun.z)) * newton;
+    vec3 grown = grownFrame > 0.0 ? from * (s_expansion * s_expansion) : vec3(0.0);
+    return grown - (from * (1.0 + s_gravityRelativity * spun.x + push * spun.y) + axis * (away * s_gravityRelativity * spun.z)) * newton;
   }
 
   // Kerr's leapfrog, its pieces written once for every loop that steps matter round a spinning hole: space's

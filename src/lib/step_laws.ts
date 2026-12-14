@@ -8,6 +8,7 @@
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { KERR_GLSL } from './step_kerr'
+import { GROWN_GLSL } from './step_kerr_grown'
 import { PAIR_GLSL } from './step_pair'
 import { EXPANSION_GLSL } from './step_expansion'
 import { STREAM_GLSL } from './step_stream'
@@ -98,7 +99,7 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // That well "dist" from a hole whose shadow is "shadow" across: the square of the rate a clock at rest there
   // runs at against a far camera's, 1 - r_s / r at no growth ("lift" 0, s_holeLift for the main hole
   // alone, 0 while it spins, whose well is Kerr and de Sitter's (kerrLapse), and for a hole of a pair, whose growth
-  // waits for E38 of docs/physics_plan.md)
+  // waits: E38 of docs/physics_plan.md)
   float wellOf (float dist, float shadow, float lift) {
     float well = max(1.0 - shadow / (SHADOW_RADII * max(dist, 0.000001)), 0.0);
     if (lift <= 0.0) return well;
@@ -183,11 +184,13 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
     return a * r / ((r2 + a * a) * (r2 + a * a) - a * a * delta * (1.0 - cosTheta * cosTheta));
   }
 
-  // A body's constants, "at" from the hole moving at "w" (the hole's units), round a spin about the unit
+${GROWN_GLSL}  // A body's constants, "at" from the hole moving at "w" (the hole's units), round a spin about the unit
   // "axis": its energy per mass E, its angular momentum about the axis L, Carter's K and Q. E = omega L +
   // sqrt(D) / A, which has a root for any w outside the horizon. A place nearer than the nearest a horizon
-  // takes (leastCapture) is taken as there, along its radius, by this and the laws below (only with no horizon)
+  // takes (leastCapture) is taken as there, along its radius, by this and the laws below (only with no horizon).
+  // In a lone spinning hole's static frame in a growing space, Kerr and de Sitter's (grownHeld: E38)
   vec4 kerrHeld (vec3 at, vec3 w, vec3 axis, float spin) {
+    if (grownFrame > 0.0) return grownHeld(at, w, axis, spin);
     float a = 0.5 * spin;
     float a2 = a * a;
     float placed = length(at);
@@ -216,11 +219,12 @@ export const HOLE_GLSL = `  const float SHADOW_RADII = ${SHADOW_RADII};
   // bound flies off for good. With no pull (Gravity at 0 or below) it is all taken as bound, as matter in orbit
   // was before the jets' field could throw any out, and the turn of space is gated on the pull as Frame Drag is.
   // In a growing space (its well's "lift", wellOf) nothing past the turnaround radius is bound, nor past a lone
-  // spinning hole's on its axis (s_spinReach, Kerr and de Sitter's: E38)
+  // spinning hole's on its axis (s_spinReach, Kerr and de Sitter's: E38), within which, in its static frame, Xi E
+  // is under its value at rest there, the root of s_spinTop, as the camera's clock counts it
   bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin, float lift) {
     if (s_gravityStrength <= 0.0 || light <= 0.0) return true;
     float size = length(spin);
-    if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < 1.0 &&
+    if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < (grownFrame > 0.0 ? sqrt(s_spinTop) : 1.0) &&
       (s_spinGrowth <= 0.0 || SHADOW_RADII * length(from) < s_spinReach * shadow);
     return energySq(from, length(from), shadow, velocity, light, lift) < 1.0;
   }

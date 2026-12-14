@@ -24,7 +24,7 @@
 // With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in sheet_glsl.ts), a flow
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
-import { circleSpeed, kerrClock, kerrHeld, kerrTurn } from './kerr_orbit'
+import { GROWN, circleSpeed, kerrClock, kerrHeld, kerrTurn } from './kerr_orbit'
 import { circularSpeed } from './orbit_age'
 import { STRETCH_FLOATS, TRACE_CAPACITY, bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
@@ -360,10 +360,13 @@ const pathLaid = { far: 1, near: 1, logFar: 0, logStep: 0, unit: 1, second: 1, m
 // The growing space the path last laid stands in (layPath's `growth`, E38 of docs/physics_plan.md): the growth's push
 // (H r_s / c)^2 in the main hole's Schwarzschild radius, 0 with none; round a body that does not spin how far its
 // turnaround radius stands past the photon sphere in its own Schwarzschild radii (turnaroundLift, holeWell's), 0 with
-// none; round a spin Kerr and de Sitter's well as kerrClock takes it ((H r_s / c)^2 in the body's own radius, the
-// turnaround radius on the axis and the top: spunGrowth of units.ts), its [0] 0 with none
+// none; round a spin Kerr and de Sitter's static frame as kerrHeld, kerrPull, kerrTurn and kerrClock take it (GROWN of
+// kerr_orbit.ts: (H r_s / c)^2 in the body's own radius, the turnaround radius on the axis, the top and the sphere the
+// grown horizon takes at: spunGrowth of units.ts), its [0] 0 with none
 const pathGrowth = { push: 0, lift: 0 }
-const pathGrown = new Float64Array(3)
+const pathGrown = new Float64Array(GROWN)
+// That frame while the path stands in it, else none
+const grownPath = () => pathGrown[0] > 0 ? pathGrown : undefined
 
 // The field's pull at `r` from a body of `mass` that does not spin, on what stands still there (bodyPull, the
 // stars' law and the step's: Gravity and Pull Falloff; Relativity's term asks a speed across the radius)
@@ -426,28 +429,28 @@ const spunClocks = new Float64Array(2)
 const spunOut = new Float64Array(3)
 
 // The pull on matter `r` out in the spin's equator (r_s) moving in at `along` and round the way the flow turns at
-// `across` (Kerr's w, c), with the constants that speed holds there, into spunOut[0]; in a growing space less the
-// growth's push, H^2 r (pathGrowth)
+// `across` (Kerr's w, c), with the constants that speed holds there, into spunOut[0]; in a growing space Kerr and de
+// Sitter's, its constants and its terms of the spin and the growth, less the growth's push, H^2 r (pathGrowth)
 function spunPull (r: number, along: number, across: number, tuning: OrbitTuning) {
   const inSize = 1 / spunBody[1]
   // The place (r, 0, 0) in the flow's own frame, where the way round is its y
-  kerrHeld(r * inSize, 0, 0, -along, across, 0, 0, 0, spunBody[5], spunBody[2], spunHeld)
-  bodyPull(r, 0, 0, -along, across, 0, spunBody, spunHeld, tuning, pathPull)
+  kerrHeld(r * inSize, 0, 0, -along, across, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, grownPath())
+  bodyPull(r, 0, 0, -along, across, 0, spunBody, spunHeld, tuning, pathPull, grownPath())
   spunOut[0] = -pathPull[0] - pathGrowth.push * r
 }
 
 // The turn and the clock at that place with the constants spunHeld holds (spunPull's, or a fall's from rest), into
 // spunOut[1] and spunOut[2]: Frame Drag's share of space's own turn, falling by Drag Falloff's powers more, and
 // Relativity's of the rest (turnRate of orbiters.ts), signed by the way the flow turns; Kerr's dtau / dt, in a
-// growing space with Kerr and de Sitter's alpha (kerrClock's grown, the step's simplification it dates)
+// growing space Kerr and de Sitter's turn and clock in the hole's static frame (kerrTurn's and kerrClock's grown)
 function spunClock (r: number, tuning: OrbitTuning) {
   const size = spunBody[1]
   const inSize = 1 / size
-  kerrTurn(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunTurned)
+  kerrTurn(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunTurned, grownPath())
   const dragFalloff = tuning.frameDragFalloff
   const drag = dragFalloff === 0 ? tuning.frameDrag : tuning.frameDrag * Math.pow(SHADOW_RADII * size / Math.max(r, size), dragFalloff)
   spunOut[1] = spunBody[5] * (drag * spunTurned[0] + tuning.gravityRelativity * spunTurned[1]) * inSize
-  kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks, pathGrown[0] > 0 ? pathGrown : undefined)
+  kerrClock(r * inSize, 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, spunClocks, grownPath())
   spunOut[2] = Math.max(spunClocks[0], 0)
 }
 
@@ -545,20 +548,12 @@ function fineAt (values: Float64Array, r: number, logFar: number, logStep: numbe
  * well is the grown one, as the step's and the stars' are: round a body that does not spin Kottler's, the growth
  * pushing the matter out by H^2 r in the body's static frame (its circles, its plunge, and a fall with Swirl 0 from rest
  * at the turnaround radius), its clock the grown well's (holeWell), with the static space's stretch along the radius;
- * round a spin Kerr's pull less the same push, and Kerr and de Sitter's clock (kerrClock's grown, whose simplification
- * the step's kerrClock dates); so the pace of the path's matter by a far camera's clock is 0 at the grown horizon,
- * not at r_s. The table reaches no farther out than the turnaround radius, past which space carries all away, nor
+ * round a spin Kerr and de Sitter's geodesic in the hole's static frame, as the step's is within the turnaround radius
+ * (kerrHeld, kerrPull, kerrTurn and kerrClock with GROWN of kerr_orbit.ts: Carter's R and Theta with Delta_r,
+ * Delta_theta and Xi), the push H^2 r with it; so the pace of the path's matter by a far camera's clock is 0 at the
+ * grown horizon, not at r_s. The table reaches no farther out than the turnaround radius, past which space carries all away, nor
  * nearer than the sphere the grown horizon takes at (noReturn); the inner edge is the first least L from the photon
  * sphere out, past which the circles' L rises and falls to 0 at the turnaround radius.
- * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
- * taken as recommended), 13.12.2026, E38 of docs/physics_plan.md, so the path moves as the step round a spinning hole
- * does until it takes Kerr and de Sitter's geodesic: round a spin in a growing space the path's pull is Kerr's less
- * the push H^2 r, and its clock kerrClock's grown one. What it leaves out: Kerr and de Sitter's terms of (a H / c)^2 in
- * the equator's geodesic (Delta_r's a^2 (H r / c)^2, Xi), and the gamma of the clock's Kerr and de Sitter's. Where it
- * stops holding: exact at Expansion 0 and, Kottler's, at Spin 0; it parts as (a H / c)^2 grows, 0.013 at Spin 0.9 and
- * Expansion 10 round the default hole. What nature's law would cost: the circles and the plunge laid from Carter's R
- * with Delta_r and Xi, a lay on the main thread when a knob of the path changes, nothing a frame; it waits for the
- * step's own (E38), which the path moves as.
  * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
  * taken as recommended), 13.12.2026, E10 of docs/physics_plan.md, as the traced disc and the flow's light take it
  * (the yes of 11.12.2026 over disc_heat.ts): a flow tilted out of the spin's equator runs on the circles of the
@@ -626,6 +621,7 @@ export function layPath (
       pathGrown[0] = own * own
       pathGrown[1] = grownWell[2]
       pathGrown[2] = grownWell[3]
+      pathGrown[3] = grownWell[5]
     }
     taken = grownWell[5]
   } else if (own > 0) {
@@ -729,6 +725,18 @@ export function layPath (
     return spinning ? 2 * pull * r / (falloff - 1) + 6 * relativity * spinLength * spinLength * pull / (r * (falloff + 1)) : 2 * pull * r / (falloff - 1)
   }
   const fallTop = still && push > 0 ? fallFrom(turnaround) + push * turnaround * turnaround : 0
+  // Round a spin in a growing space Kerr and de Sitter's term of the spin and the growth in the same fall, from V's
+  // push a^2 K / r^2 (kerr_orbit.ts, GROWN), K = a^2 (Xi E)^2 in the equator with no L, Relativity's share of it, Xi E
+  // the energy of rest at the turnaround radius there, (Xi E)^2 = Delta_r r^2 / A (grownHeld's root at rest)
+  const fallRest = (() => {
+    if (!(still && spinning && pathGrown[0] > 0)) return 0
+    const at = turnaround / mass
+    const a2 = spinOwn * spinOwn
+    const deltaR = (at * at + a2) * (1 - pathGrown[0] * at * at) - at
+    return Math.max(deltaR * at * at / ((at * at + a2) * (at * at + a2) - deltaR * a2), 0)
+  })()
+  const fallSpun = (r: number) => fallRest > 0 ?
+    relativity * push * spinLength * spinLength * spinLength * spinLength * fallRest * (1 / (r * r) - 1 / (turnaround * turnaround)) : 0
   const stretch = pathStretch()
   // The path summed inward, a fine step at a time at its middle radius
   fineTime[0] = 0
@@ -746,9 +754,9 @@ export function layPath (
       // Kerr's 3 a^2 E^2 / r^2 more, so 2 G M / r (1 + a^2 / r^2) at nature's knobs; the hole turns it as it falls.
       // In a growing space from rest at the turnaround radius, Kerr's constants taken from that speed, as the step
       // takes them (kerrHeld)
-      const speedSq = push > 0 ? Math.max(fallFrom(r) - fallTop + push * r * r, 0) : fallFrom(r)
+      const speedSq = push > 0 ? Math.max(fallFrom(r) - fallTop + push * r * r + fallSpun(r), 0) : fallFrom(r)
       if (push > 0) {
-        kerrHeld(r / mass, 0, 0, -Math.sqrt(speedSq), 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld)
+        kerrHeld(r / mass, 0, 0, -Math.sqrt(speedSq), 0, 0, 0, 0, spunBody[5], spunBody[2], spunHeld, grownPath())
       } else {
         spunHeld[0] = 1
         spunHeld[1] = 0

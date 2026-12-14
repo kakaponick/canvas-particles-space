@@ -167,10 +167,12 @@ export interface StepSettings extends Record<StepCopy, number> {
   lensGrowth: number
   // A lone spinning hole's well in a growing space, Kerr and de Sitter's (E38; spunGrowth of units.ts): the growth's
   // push (H r_s / c)^2, 0 with no growth, beside a second hole and round a hole that does not spin (holeLift's); the
-  // turnaround radius on its axis in its Schwarzschild radii; and Delta_r / (r^2 + a^2) there, which its well is over
+  // turnaround radius on its axis in its Schwarzschild radii; Delta_r / (r^2 + a^2) there, which its well is over; and
+  // the sphere its grown horizon takes at, in its Schwarzschild radii, where the terms of its static frame hold r
   spinGrowth: number
   spinReach: number
   spinTop: number
+  spinCapture: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own
   jet: JetStep
@@ -1132,6 +1134,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     spinGrowth: 0,
     spinReach: 0,
     spinTop: 1,
+    spinCapture: 0,
     jet: createJetStep(),
     jetField: null,
     revealRadius: 0,

@@ -360,9 +360,9 @@ ${SPACE_RING_GLSL}
     // frame's length: the far end of Size 44 at Depth 0 stood still at 60 Hz and fell at 10 Hz (docs/scene.md,
     // "The field is born as the stream")
     if (inertial) drift.xyz = kept;
-    // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no still hole's frame is, and else the
-    // root of the coordinates' clock it is on (E49)
-    if (s_holeLift <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0);
+    // and the frame it keeps it in, a moving hole's own (E67), on alpha's sign where no lone hole's static frame is (E40,
+    // E38), and else the root of the coordinates' clock it is on (E49)
+    if (s_holeLift <= 0.0 && s_spinGrowth <= 0.0) drift.w = ownHole >= 0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w) + (rootOther ? ROOT_WORD : 0.0);
 
     // The world line it came along, whose places its images are drawn at where their light left them (lineOf)
     lineOf(was, at, s_frameScale, kept, centres[0], centres[1], vec2(hasHole ? shadows[0] : 0.0, hasSecond ? shadows[1] : 0.0) *

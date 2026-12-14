@@ -246,8 +246,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       drift = vec4(round.xy * (speed * s_gridRideOrbit * scatter), 0.0, alpha);
     } else {
       place = vec4(centre + from, ORBIT_PLACE);
-      // Its speed is beside the hole: in a growing space kept so, in the hole's static frame (alphaOf, E40)
-      drift = vec4(round * (speed * scatter) + carried, s_holeLift > 0.0 ? -1.0 - alpha : alpha);
+      // Its speed is beside the hole: in a growing space kept so, in the hole's static frame (alphaOf, E40, E38)
+      drift = vec4(round * (speed * scatter) + carried, s_holeLift > 0.0 || s_spinGrowth > 0.0 ? -1.0 - alpha : alpha);
     }
   }
 
@@ -300,7 +300,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       vec3(s_burstVX, s_burstVY, s_burstVZ), vec3(s_burstBodyVX, s_burstBodyVY, s_burstBodyVZ), vec3(s_burstKickX, s_burstKickY, s_burstKickZ), offset
     );
     place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + (vec3(s_burstX, s_burstY, s_burstZ) + offset) * unit, DEBRIS_PLACE);
-    drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), s_holeLift > 0.0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w));
+    drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), s_holeLift > 0.0 || s_spinGrowth > 0.0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w));
   }
 
   // A new particle at the far end of the field: somewhere in the birth disc, with a colour of the palette
@@ -316,13 +316,13 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float bornZ = s_farZ;
     if (s_speed < 0.0) bornZ = max(chance() * -s_speed * s_frameScale, NEAREST_BIRTH);
     float endZ = bornZ;
-    // While space grows or shrinks (Expansion) matter is made anew at every depth of the field alike, but within a still
-    // hole's turnaround radius, where its static frame holds and space carries nothing (E40): one drawn there comes from
-    // the far end, as with no growth
+    // While space grows or shrinks (Expansion) matter is made anew at every depth of the field alike, but within a lone
+    // hole's turnaround radius, where its static frame holds and space carries nothing (E40; a spinning one's on its
+    // axis, E38): one drawn there comes from the far end, as with no growth
     if (s_expansion != 0.0) bornZ = mix(NEAREST_BIRTH, s_farZ, chance());
     vec3 stillAt = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-    float turn = s_expansion != 0.0 && s_holeLift > 0.0 && s_gravityStrength > 0.0 ?
-      (PHOTON_SPHERE + s_holeLift) * s_holeRadius * s_holeMass * s_holeDepth / (s_focal * SHADOW_RADII) : 0.0;
+    float turn = s_expansion != 0.0 && (s_holeLift > 0.0 || s_spinGrowth > 0.0) && s_gravityStrength > 0.0 ?
+      (s_holeLift > 0.0 ? PHOTON_SPHERE + s_holeLift : s_spinReach) * s_holeRadius * s_holeMass * s_holeDepth / (s_focal * SHADOW_RADII) : 0.0;
     // How far behind the horizon's centre the place where it is born lies
     float deep = bornZ - did.horizonAt.z;
     vec2 at = vec2(0.0);

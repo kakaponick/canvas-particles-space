@@ -265,9 +265,14 @@ export function circleSpeed (r: number, spin: number) {
  * E = omega L + sqrt(D) / A, D = A (r^4 w_r^2 + Delta (Sigma + |x cross w|^2)) - a^2 Delta L^2 (Sigma + 2 G M r),
  * which has a root for any w outside the horizon. A place nearer than the nearest a horizon takes (leastCapture
  * in units.ts) is taken as there, along its radius, by this and the laws below: only a scene with no horizon
- * (Event Horizon 0) lets a body come so near.
+ * (Event Horizon 0) lets a body come so near. In a lone spinning hole's static frame in a growing space (`grown`,
+ * GROWN's, its push above 0) Kerr and de Sitter's (grownHeld).
  */
-export function kerrHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, out: Float64Array) {
+export function kerrHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, out: Float64Array, grown?: ArrayLike<number>) {
+  if (grown && grown[0] > 0) {
+    grownHeld(x, y, z, wx, wy, wz, ax, ay, az, spin, grown, out)
+    return
+  }
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
@@ -301,11 +306,12 @@ export function kerrHeld (x: number, y: number, z: number, wx: number, wy: numbe
  * space gives what goes round with it or against it (Frame Drag's), [2] the part along the axis, toward the
  * equator for what is bound. The pull is -(G M / r^2) ((1 + [0] + [1]) x / r + [2] axis).
  */
-export function kerrPull (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array) {
+export function kerrPull (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
-  const r = Math.max(placed, leastCapture(spin))
+  const push = grown && grown[0] > 0 ? grown[0] : 0
+  const r = Math.max(placed, push > 0 ? (grown as ArrayLike<number>)[3] : leastCapture(spin))
   const r2 = r * r
   const cosTheta = (x * ax + y * ay + z * az) / placed
   const E = held[0]
@@ -317,6 +323,13 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
   out[0] = 3 * (K - odd) / r2 - 2 * a2 * Q / (GM * r2 * r) - a2 * bound * (1 + 2 * cosTheta * cosTheta) / (GM * r)
   out[1] = 3 * odd / r2
   out[2] = a2 * bound * cosTheta / (GM * r)
+  // Kerr and de Sitter's terms of the spin and the growth (grownHeld says why); the growth's own push, H^2 r, is the
+  // caller's, which no share of Relativity takes
+  if (push > 0) {
+    const cosSq = cosTheta * cosTheta
+    out[0] += push * a2 * (K * (1 + 2 * cosSq) - 3 * a2 * cosSq * cosSq) / (GM * r)
+    out[2] -= push * a2 * cosTheta * (K - 2 * a2 * cosSq) / (GM * r)
+  }
 }
 
 /**
@@ -325,7 +338,11 @@ export function kerrPull (x: number, y: number, z: number, ax: number, ay: numbe
  * round at omega (spaceTurn) for the time it keeps, 2 G M a (E - omega L) / (r Delta) (Frame Drag's), and [1]
  * the rest of the hole's turn of its place, a (2 G M r E - a L) / (r^2 Delta) less that (Relativity's).
  */
-export function kerrTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array) {
+export function kerrTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
+  if (grown && grown[0] > 0) {
+    grownTurn(x, y, z, ax, ay, az, spin, held, grown, out)
+    return
+  }
   const a = 0.5 * spin
   const placed = Math.hypot(x, y, z)
   const r = Math.max(placed, leastCapture(spin))
@@ -374,15 +391,133 @@ export function grownRest (r: number, cosTheta: number, spin: number, push: numb
   return Math.min(Math.max((deltaR - deltaT * a2 * (1 - cosSq)) / ((x2 + a2 * cosSq) * top), 0), 1)
 }
 
+// ---- Kerr and de Sitter's geodesic, in a lone spinning hole's static frame (E38) ----
+// Round a lone spinning hole in a growing space, within its turnaround radius on the axis, a body keeps its speed in
+// the hole's static frame, Boyer and Lindquist's coordinates of Kerr and de Sitter's metric (Carter 1968), laid out
+// flat as Kerr's are (the header), with the growth g = H r_s / c, push = g^2: Delta_r = (r^2 + a^2)(1 - push r^2) - r,
+// Delta_theta = 1 + push a^2 cos^2 theta, Xi = 1 + push a^2. In Mino's time (dtau = Sigma dlambda) a geodesic keeps
+// (dr / dlambda)^2 = R = Xi^2 ((r^2 + a^2) E - a L)^2 - Delta_r (r^2 + K), (dtheta / dlambda)^2 = Theta = Delta_theta
+// (K - a^2 cos^2 theta) - Xi^2 (a E sin^2 theta - L)^2 / sin^2 theta, dt / dlambda = Xi (Xi E A - a F Xi L) /
+// (Delta_r Delta_theta) and dphi / dlambda = Xi^2 (a P / Delta_r - (a E sin^2 theta - L) / (Delta_theta sin^2
+// theta)), A = Delta_theta (r^2 + a^2)^2 - Delta_r a^2 sin^2 theta, F = Delta_theta (r^2 + a^2) - Delta_r = push (r^2
+// + a^2) Sigma + r (2 G M r at no growth) and P = (r^2 + a^2) E - a L (Hackmann, Kagramanova, Kunz and Laemmerzahl
+// 2010). Its constants are kept as Xi E and Xi L, in which Xi leaves R and Theta + (Xi L)^2 / sin^2 theta: w round
+// the axis is Xi L / (r sin theta), so the body's angular momentum about the axis in the flat layout, |x cross w| along
+// it, is kept as round Kerr, and the geodesic in s (ds = r^2 dlambda) is again w moving the place straight, the
+// gradient of V = -(R / r^4 + (Theta + (Xi L)^2 / sin^2 theta) / r^2) / 2 and a turn about the axis. V is Kerr's with
+// Xi E for E, less push (r^2 + a^2 (K (1 + cos^2 theta) - a^2 cos^4 theta) / r^2) / 2: the growth's push H^2 r, and
+// terms of the spin and the growth (kerrPull adds them). Kerr's every law at push 0.
+// What the step and the path take it with, in the hole's Schwarzschild radii: [0] the push (H r_s / c)^2, [1] the
+// turnaround radius on the axis and [2] Delta_r / (r^2 + a^2) there (spunGrowth of units.ts), the camera's clock being
+// a clock at rest there, and [3] the sphere the grown horizon takes at, where its terms hold r
+export const GROWN = 4
+
+/**
+ * A body's constants `x`..`z` from the hole moving at w = `wx`..`wz`, in that frame (`grown`, GROWN's), into `out`:
+ * Xi E, Xi L, Carter's K and K - (Xi L - a Xi E)^2 (Kerr's Q at no growth). Xi E solves the mass shell: Xi^2 A E^2 -
+ * 2 Xi^2 a F L E + Xi^2 a^2 Delta_theta L^2 = Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2, whose
+ * root is (a F l + sqrt(A (Delta_theta (r^4 w_r^2 + Delta_r Sigma) + Delta_r |x cross w|^2) - a^2 l^2 Delta_r
+ * (Delta_theta Sigma + F))) / A, l = Xi L; K = (|x cross w|^2 + a^2 (Xi E)^2 sin^2 theta - 2 a Xi E l) / Delta_theta +
+ * a^2 cos^2 theta. Kerr's kerrHeld at push 0.
+ */
+export function grownHeld (x: number, y: number, z: number, wx: number, wy: number, wz: number, ax: number, ay: number, az: number, spin: number, grown: ArrayLike<number>, out: Float64Array) {
+  const push = grown[0]
+  const a = 0.5 * spin
+  const a2 = a * a
+  const placed = Math.hypot(x, y, z)
+  const r = Math.max(placed, grown[3])
+  const r2 = r * r
+  const up = (x * ax + y * ay + z * az) / placed
+  const cosSq = up * up
+  const sigma = r2 + a2 * cosSq
+  const sum = r2 + a2
+  const deltaR = sum * (1 - push * r2) - 2 * GM * r
+  const deltaT = 1 + push * a2 * cosSq
+  const big = deltaT * sum * sum - a2 * deltaR * (1 - cosSq)
+  const frame = push * sum * sigma + 2 * GM * r
+  const cx = y * wz - z * wy
+  const cy = z * wx - x * wz
+  const cz = x * wy - y * wx
+  const scale = r / placed
+  const L = (cx * ax + cy * ay + cz * az) * scale
+  const ellSq = (cx * cx + cy * cy + cz * cz) * scale * scale
+  const along = (x * wx + y * wy + z * wz) / placed
+  const d = big * (deltaT * (r2 * r2 * along * along + deltaR * sigma) + deltaR * ellSq) - a2 * deltaR * L * L * (deltaT * sigma + frame)
+  const E = (a * frame * L + Math.sqrt(Math.max(d, 0))) / big
+  const K = (ellSq + a2 * E * E * (1 - cosSq) - 2 * a * E * L) / deltaT + a2 * cosSq
+  out[0] = E
+  out[1] = L
+  out[2] = K
+  out[3] = K - (L - a * E) * (L - a * E)
+}
+
+/**
+ * The hole's turn of a body with the constants `held` (grownHeld's) in that frame, radians for each r_s / c of s, into
+ * `out`: [0] the turn of space, omega = a F / A for the time t the body keeps, Xi a F (Xi E - omega Xi L) / (r^2
+ * Delta_r Delta_theta) (Frame Drag's), [1] the rest of dphi / ds beyond the flat layout's own, (a / r^2) (Xi P Xi /
+ * Delta_r - (Xi E Xi - push a Xi L) / Delta_theta) less that (Relativity's). Kerr's kerrTurn at push 0.
+ */
+export function grownTurn (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, grown: ArrayLike<number>, out: Float64Array) {
+  const push = grown[0]
+  const a = 0.5 * spin
+  const a2 = a * a
+  const placed = Math.hypot(x, y, z)
+  const r = Math.max(placed, grown[3])
+  const r2 = r * r
+  const up = (x * ax + y * ay + z * az) / placed
+  const cosSq = up * up
+  const sigma = r2 + a2 * cosSq
+  const sum = r2 + a2
+  const deltaR = sum * (1 - push * r2) - 2 * GM * r
+  const deltaT = 1 + push * a2 * cosSq
+  const big = deltaT * sum * sum - a2 * deltaR * (1 - cosSq)
+  const frame = push * sum * sigma + 2 * GM * r
+  const xi = 1 + push * a2
+  const E = held[0]
+  const L = held[1]
+  const space = xi * a * frame * (E - a * frame * L / big) / (r2 * deltaR * deltaT)
+  out[0] = space
+  out[1] = a * (xi * (E * sum - a * L) / deltaR - (xi * E - push * a * L) / deltaT) / r2 - space
+}
+
+/**
+ * The pace of the clocks a body with the constants `held` (grownHeld's) keeps in that frame, into `out`: [0] its own
+ * against the camera's, a clock at rest at the turnaround radius on the axis, dtau / dt over that clock's dT / dt,
+ * root(top) / Xi: Sigma Delta_r Delta_theta / ((Xi E A - a F Xi L) root(top)), and [1] its own against s, Sigma / r^2.
+ * Kerr's kerrClock at push 0; at rest on the axis the root of grownLapse.
+ */
+export function grownClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, grown: ArrayLike<number>, out: Float64Array) {
+  const push = grown[0]
+  const a = 0.5 * spin
+  const a2 = a * a
+  const placed = Math.hypot(x, y, z)
+  const r = Math.max(placed, grown[3])
+  const r2 = r * r
+  const up = (x * ax + y * ay + z * az) / placed
+  const cosSq = up * up
+  const sigma = r2 + a2 * cosSq
+  const sum = r2 + a2
+  const deltaR = sum * (1 - push * r2) - 2 * GM * r
+  const deltaT = 1 + push * a2 * cosSq
+  const big = deltaT * sum * sum - a2 * deltaR * (1 - cosSq)
+  const frame = push * sum * sigma + 2 * GM * r
+  out[0] = sigma * deltaR * deltaT / ((big * held[0] - a * frame * held[1]) * Math.sqrt(grown[2]))
+  out[1] = sigma / r2
+}
+
 /**
  * The pace of the clocks a body `x`..`z` from the hole with the constants `held` is moved by, into `out`:
  * [0] its own clock against a far camera's, dtau / dt = Sigma Delta / (A E - 2 G M a r L), which is (1 - r_s /
- * r) / E at no spin, and [1] its own clock against s, dtau / ds = Sigma / r^2. Round a lone spinning hole in a
- * growing space (`grown`: (H r_s / c)^2, the turnaround radius on the axis and the top, as grownLapse takes them;
- * none or a push of 0 at no growth) [0] is alpha / gamma, Kerr's alpha taken out and Kerr and de Sitter's put in:
- * the step's simplification, which its kerrClock dates and says the three facts of (step_kerr.ts).
+ * r) / E at no spin, and [1] its own clock against s, dtau / ds = Sigma / r^2. In a lone spinning hole's static
+ * frame in a growing space (`grown`, GROWN's, its push above 0) Kerr and de Sitter's (grownClock); in the space the
+ * growth carries round that hole (`still` false), the stand-in the step's kerrClock dates: [0] alpha / gamma, Kerr's
+ * alpha taken out and Kerr and de Sitter's put in (grownLapse).
  */
-export function kerrClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>) {
+export function kerrClock (x: number, y: number, z: number, ax: number, ay: number, az: number, spin: number, held: ArrayLike<number>, out: Float64Array, grown?: ArrayLike<number>, still = true) {
+  if (grown && grown[0] > 0 && still) {
+    grownClock(x, y, z, ax, ay, az, spin, held, grown, out)
+    return
+  }
   const a = 0.5 * spin
   const a2 = a * a
   const placed = Math.hypot(x, y, z)
@@ -403,7 +538,7 @@ export function kerrClock (x: number, y: number, z: number, ax: number, ay: numb
  * and `cosTheta` from its axis as a cosine, against a far camera's: alpha^2 = Sigma Delta / A, which is 1 -
  * r_s / r at no spin. Its light climbs out of the well by alpha, so the light of a body there arrives alpha
  * times redder and alpha^2 times dimmer. 0 at the horizon and inside it. Round a lone spinning hole in a growing
- * space (`grown`, as kerrClock takes it), Kerr and de Sitter's (grownLapse).
+ * space (`grown`, GROWN's), Kerr and de Sitter's (grownLapse).
  */
 export function kerrLapse (r: number, cosTheta: number, spin: number, grown?: ArrayLike<number>) {
   if (grown && grown[0] > 0) return grownLapse(r, cosTheta, spin, grown[0], grown[1], grown[2])
