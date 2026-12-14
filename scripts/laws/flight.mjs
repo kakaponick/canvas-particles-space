@@ -379,8 +379,9 @@ export default function flight ({ law }, m) {
   })
 
   // The field's fastest at `settings` on the step's model, its speed by its own clock in c, after 1, 2, 4 ...
-  // `spans` spans of `span` steps from its birth
-  function fastestOver (settings, span, spans, particles) {
+  // `spans` spans of `span` steps from its birth; of its bodies `from` to `last` alone where asked, each stepped by its own
+  // record, number, step and seed, so the parts' fastest is the whole's
+  function fastestOver (settings, span, spans, particles, from = 0, last = particles) {
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: particles })
     scene.advance(0, input, false)
     const { frame } = scene
@@ -396,31 +397,37 @@ export default function flight ({ law }, m) {
     const fastest = []
     let done = 0
     for (let to = 1; to <= spans; to *= 2) {
-      model.run(records, particles, to * span - done, SETTLE_SCALE, done)
+      model.run(records, last, to * span - done, SETTLE_SCALE, done, { from })
       done = to * span
       let most = 0
-      for (let o = 0; o < records.length; o += RECORD) most = Math.max(most, Math.hypot(records[o + 4], records[o + 5], records[o + 6]))
+      for (let o = from * RECORD; o < last * RECORD; o += RECORD) most = Math.max(most, Math.hypot(records[o + 4], records[o + 5], records[o + 6]))
       fastest.push(most / light)
     }
     return { fastest, settle: frame.fieldSettle, falls: settleFalls() }
   }
 
-  // Each scene's field with its swirl and with none a case of its own, run in any process of the run
+  // Each scene's field with its swirl and with none, and each half of its MEDIUM_BODIES, a case of its own, run in any
+  // process of the run: a whole field took 52 s at Orbital Force -1 000 with no flight (14.12.2026)
+  const MEDIUM_BODIES = 100
+  const MEDIUM_PARTS = 2
   const MEDIUM = [
     ...[5, 40, 200, 1000].flatMap(orbitalStrength => [0, 1].map(gravityRelativity => ({ orbitalStrength, gravityRelativity, baseSpeed: 1 }))),
     { orbitalStrength: 40, gravityRelativity: 1, baseSpeed: 0 }, { orbitalStrength: -1000, gravityRelativity: 0, baseSpeed: 0 }
   ]
   law('Orbital Force\'s medium gives no body an energy without end: the stream the flight\'s matter falls in, turning round the hole, draws a body toward its own speed and does work on it only while it is slower, so on the step\'s model over 128 spans of the newborn\'s past with no swirl (the crossings, or the falls with no flight; its past under Orbital Force is longer, E13h) the field\'s fastest, by its own clock, stays under twice what the same field reaches with no swirl, at Orbital Force 5 to 1 000, Relativity 0 and 1, with a flight and with none (E21: a push, it ran that speed to 2e16 c)',
-    MEDIUM.flatMap(settings => [[settings, true], [settings, false]]),
-    ([settings, swirls]) => {
-      const particles = 100
+    MEDIUM.flatMap(settings => [true, false].flatMap(swirls => Array.from({ length: MEDIUM_PARTS }, (_, k) => [settings, swirls, k]))),
+    ([settings, swirls, k]) => {
       // The past with no swirl: the crossings or the falls, and the falls where newborns are placed falling
       const { settle, falls } = fastestOver({ ...settings, orbitalStrength: 0 }, 1, 1, 1)
       const span = Math.max(settle || falls, 1)
-      return { span, fastest: fastestOver(swirls ? settings : { ...settings, orbitalStrength: 0 }, span, 128, particles).fastest }
+      const to = (k + 1) * MEDIUM_BODIES / MEDIUM_PARTS
+      return { span, fastest: fastestOver(swirls ? settings : { ...settings, orbitalStrength: 0 }, span, 128, MEDIUM_BODIES, k * MEDIUM_BODIES / MEDIUM_PARTS, to).fastest }
     },
-    (t, fields) => MEDIUM.forEach((settings, at) => {
-      const [{ span, fastest: swirled }, { fastest: still }] = fields.slice(2 * at, 2 * at + 2)
+    (t, parts) => MEDIUM.forEach((settings, at) => {
+      // The halves' fastest after each span, the fastest of both
+      const joined = mine => ({ span: mine[0].span, fastest: mine[0].fastest.map((_, s) => Math.max(...mine.map(part => part.fastest[s]))) })
+      const of = side => joined(parts.slice((2 * at + side) * MEDIUM_PARTS, (2 * at + side + 1) * MEDIUM_PARTS))
+      const [{ span, fastest: swirled }, { fastest: still }] = [of(0), of(1)]
       const most = Math.max(...still)
       t.below(`${JSON.stringify(settings)}: the fastest over 128 spans of ${span} steps, c (with no swirl ${most.toPrecision(3)} c), under`, Math.max(...swirled), 2 * most)
     }))
@@ -532,9 +539,12 @@ export default function flight ({ law }, m) {
     const { composite } = frameOf(m, { expansion: 0, ...BODIES })
     for (const key of ['stretchMain', 'stretchCompanion', 'stretchStar', 'stretchPlanet']) t.is(`Expansion 0: ${key}`, composite[key], 0)
     const text = m.composite_shader.compositeFragmentShaderSource
-    t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('+ u_cameraClimb + u_holeStretch_main;'), true)
+    // Each ring hands its shift to ringLight, which adds its Doppler's (G2, 14.12.2026)
+    t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,'), true)
+    t.is('ringLight adds the shift it is handed to the Doppler\'s', text.includes('float doppler, float shift, float lit) {') && text.includes('shift += log2((1.0 + 0.5 * doppler * facing)'), true)
     t.is('the main grid\'s', text.includes('float shift = u_cameraClimb + u_holeStretch_main;'), true)
-    t.is('the second hole\'s ring and grid take the second\'s, both', text.split('float shift = u_cameraClimb + u_holeStretch_companion;').length - 1, 2)
+    t.is('the second hole\'s ring takes the second\'s', text.includes('u_companionRing_doppler,\n          u_cameraClimb + u_holeStretch_companion,'), true)
+    t.is('the second hole\'s grid takes it', text.includes('float shift = u_cameraClimb + u_holeStretch_companion;'), true)
     t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam)'), true)
     t.is('the star\'s face, by its place', text.includes('float k = u_holeStretch_star;'), true)
     t.is('the planet\'s, by its place', text.includes('float k = u_holeStretch_planet;'), true)

@@ -166,5 +166,8 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src')
     }
-  }
+  },
+  // A task's scratch/ (CLAUDE.md, "Working here") is no part of the page: bundles, logs and stills the dev
+  // server need not watch
+  server: { watch: { ignored: ['**/scratch/**'] } }
 })

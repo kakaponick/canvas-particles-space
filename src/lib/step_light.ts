@@ -228,7 +228,23 @@ ${MOTION_LIGHT_GLSL}
       near = labSpeedOf(near, sqrt(1.0 + dot(near, near)), boosts[k], 1.0);
       if (spun[o] > 0.0) near = kerrSeen(near, froms[o], shadows[o] / SHADOW_RADII, axisOf[o], spun[o], boosts[o].xyz, turn);
       else near = heldStill(near, froms[o], wellOf(length(froms[o]), shadows[o], lifts[o]), boosts[o].xyz);
+      // The well's depth, 1 / well - 1, written with no difference of near numbers where it has a closed form: far
+      // from both holes 1 / well is 1 and a few hundredths, and its difference with 1 kept some 3e-6 of it in a
+      // float, 1.2e-5 at the fourth power, which the mean of two frames' motions of opposite signs carried to 1.8e-4
+      // of what it gives (the mirror row pairSeen on the card, 14.12.2026). Beside a hole that does not spin and
+      // does not grow it is 1 / (r - 1), r in its r_s; beside a spinning one (1 - alpha^2) / alpha^2, A - Sigma Delta
+      // being r (r^2 + a^2), so r (r^2 + a^2) / (Sigma Delta); in a growing space, and at LEAST_CLIMB, as it stands
       float deep = 1.0 / well - 1.0;
+      if (well > LEAST_CLIMB) {
+        float r = dist / schwarzschild;
+        if (spun[k] > 0.0 && s_spinGrowth <= 0.0) {
+          float a = 0.5 * spun[k];
+          float up = dot(froms[k], axisOf[k]) / max(dist, 0.000001);
+          deep = r * (r * r + a * a) / ((r * r + a * a * up * up) * (r * r - r + a * a));
+        } else if (spun[k] <= 0.0 && lifts[k] <= 0.0) {
+          deep = 1.0 / (r - 1.0);
+        }
+      }
       deep *= deep;
       deep *= deep;
       seen += near * deep;

@@ -72,7 +72,7 @@
 // Writing one:
 // - A number read off a module before its law is written (a knob's end, a share to quote) comes from the module
 //   bundled as the laws bundle it, with the esbuild Vite carries: `node_modules/.pnpm/esbuild@*/node_modules/
-//   esbuild/bin/esbuild src/lib/<module>.ts --bundle --format=esm --outfile=<a folder outside the repository>/m.mjs`,
+//   esbuild/bin/esbuild src/lib/<module>.ts --bundle --format=esm --outfile=scratch/<a folder of its own>/m.mjs`,
 //   then imported by a script there. Node's own type stripping stops at the modules' imports, which name no
 //   extension.
 // - The main thread's arithmetic is called in doubles (a Float64Array handed where the scene hands the
@@ -250,7 +250,8 @@ function createTally (goesOn) {
     lines: [],
     out: 0,
     within (what, got, law, share) {
-      const off = Math.abs(got - law) / Math.abs(law)
+      // The same number is within any share of itself, the law's 0 too (0 / 0 read NaN and broke a turn of 0 against 0)
+      const off = got === law ? 0 : Math.abs(got - law) / Math.abs(law)
       settle(off <= share, `${what}: the engine gives ${shown(got)}, the law ${shown(law)}, off by ${percent(off)} of the ${percent(share)} allowed`)
     },
     near (what, got, law, margin) {

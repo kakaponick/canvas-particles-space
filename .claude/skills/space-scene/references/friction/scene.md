@@ -10,6 +10,28 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `docs/physics_plan.md` ("Left as it is, with the reason"; the habit: grep each simplification a remainder
   names for "standing word" over its code before the package closes).
 
+### A past's trap read on the step's model (2026-12-14)
+- Wanted / got: the time the trap of Expansion below Inertia 1 takes to fill, to read the damped falls against it;
+  no tool reads it, and a scratch script read it first as a point (the bodies swing along the axis about the
+  turnaround radius) and then never ended at Expansion -3 and Inertia 0.9, where the trap leaks a few bodies into
+  the horizon for good.
+- Missing: a reading of a field's fill on the step's model beside `olderPart` in `scripts/laws/birth.mjs`: the
+  count off the place the field stands at, step by step, until it holds at its leak.
+- Where: `scripts/laws/step_model.mjs`, `scripts/laws/birth.mjs`; the habit in `docs/checks.md` ("A past's span is
+  read against how long its field takes to stand").
+
+### Light a moving hole's march flung past it at Light Crossing 3 (2026-12-14)
+- Wanted / got: F25's far-field law, the card's steps against fine ones; at Light Crossing 3 one launch reached the
+  50 r_s sphere in the card's steps and was taken by the second hole in the fine ones, and two agents took it for a
+  step's error before reading the metric: within 1 / (1 - v) r_s along a moving hole's motion the pair's metric has
+  g_tt above 0, and light heading against the shift has no future root there, which `spunTime` clamps to a clock
+  of 1e15; a stage of the card's step lands there and the light flies out.
+- Missing: light's clock (and matter's, the law "a falling star keeps its clock's root") where g_tt is above 0
+  beside a moving hole, in `spunTime` of `pair_metric.ts`.
+- Where: `spunTime` and `timeOf` in `src/lib/pair_metric.ts`, `lightAt` and `movingMarch` in
+  `src/lib/blast_echo_moving.ts` (the habit: a march that breaks within 1.3 r_s of a moving hole, print the pair
+  metric's g_tt there first, `pairMetric`'s out[0]).
+
 ### A remainder that named the moving pair's echo for a camera only a lone hole has (2026-12-14)
 - Wanted / got: F41's "echo's rays" from the camera that moves with the growth; its remainder said they waited for
   F25's rewrite of `blast_echo_moving.ts`, and the brief named the still and moving pairs' rays and the sheet's

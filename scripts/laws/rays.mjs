@@ -606,7 +606,7 @@ export default function rays ({ law, waiting }, m) {
   // gas). The pixel handed is Kerr's own image of the body; the frame reads Ray Image's, kerrLeaving's simplification
   const leaveStep = readGlsl(cutFunction(stepText, 'framed', ['kerrSeen', 'motionShift', 'climbedBy', 'kerrLapse', 'kerrLeaving']).text, CARD)
   const leaveStar = readGlsl(cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starLight', ['kerrLeaving']).text, CARD)
-  const leaveFlow = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowLight', ['kerrLeaving', 'flowKerrWay']).text, CARD)
+  const leaveFlow = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowLight', ['kerrLeaving', 'flowKerrWay', 'u_turnX_to', 'u_turnY_to']).text, CARD)
   law('Round a spinning hole each image\'s light leaves a body along Kerr\'s ray of its pixel: matter on Kerr\'s circles in the equator going with the spin and against it, at spins 0.5 and 0.9, seen edge on from 29 r_s by both images, the step\'s stroke, starLight and flowLight each handed the way kerrLeaving reads off the image\'s pixel, as the null geodesics followed directly shift them, each g to 1%, as a card rounds it', t => {
     const { lastOrbit } = m.kerr_orbit
     const { discHeatPeak, discSpin } = m.disc_heat
@@ -883,10 +883,10 @@ export default function rays ({ law, waiting }, m) {
   // cross a radius (kerrTimeReach, M = 1), on their way in and out again past their nearest point, with the far
   // clock's time; the place each reaches is handed to the card's lightDelay with the hole's spin, as a card rounds
   // it. A miss is counted in pixels at the faster of two paces of the image of a body there, falling from rest and
-  // at Base Speed 0.044 c, a still hole's (imagesFrom); half a pixel the bar. Written on 13.12.2026 and not run
-  // (the operator's word of that day, no tests)
+  // at Base Speed 0.044 c, a still hole's (imagesFrom); half a pixel the bar. A case a spin and a camera's tilt, the
+  // six some 100 s of the processor together
   const kerrDelay = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + LIGHT_TIME_GLSL + m.step_retarded.RETARDED_GLSL, 'lightDelay', []).text, { ...CARD, uniforms: timeTables })
-  law('Round a spinning hole each image\'s light takes its time along Kerr\'s ray: from the default camera (Size 8%, 28.9 r_s off) in the spin\'s equator and 30 degrees off it, at spins 0.5, 0.9 and 0.998, the time the card reads off the spin\'s blocks of the light time\'s table for a place a pixel\'s Kerr ray reaches 2 to 12 r_s from the hole, by its primary image or its second, stands so near the time of that ray followed directly that the image is drawn under half a pixel from where that time puts it, at the paces of a body there falling from rest and at Base Speed 0.044 c', t => {
+  law('Round a spinning hole each image\'s light takes its time along Kerr\'s ray: from the default camera (Size 8%, 28.9 r_s off) in the spin\'s equator and 30 degrees off it, at spins 0.5, 0.9 and 0.998, the time the card reads off the spin\'s blocks of the light time\'s table for a place a pixel\'s Kerr ray reaches 2 to 12 r_s from the hole, by its primary image or its second, stands so near the time of that ray followed directly that the image is drawn under half a pixel from where that time puts it, at the paces of a body there falling from rest and at Base Speed 0.044 c', [0.5, 0.9, 0.998].flatMap(spin => [90, 60].map(degrees => ({ spin, degrees }))), (t, { spin, degrees }) => {
     const D = DEFAULT_CAMERA
     const focal = 960
     const { placeOf } = imagesFrom(D, focal)
@@ -897,8 +897,8 @@ export default function rays ({ law, waiting }, m) {
     const back = [0, 0, -1]
     const up = [0, -1, 0]
     let reached = 0
-    for (const spin of [0.5, 0.9, 0.998]) {
-      for (const degrees of [90, 60]) {
+    {
+      {
         const incl = degrees * DEGREE
         // The hole's frame in the camera's: the spin's axis, the camera's meridian square to it, and phi's way
         const ez = [0, 1, 2].map(k => Math.cos(incl) * back[k] + Math.sin(incl) * up[k])
@@ -935,7 +935,7 @@ export default function rays ({ law, waiting }, m) {
         }
       }
     }
-    t.above('rays reached their radius', reached, 0)
+    t.above(`spin ${spin}, the camera ${90 - degrees} degrees off the equator: rays reached their radius`, reached, 0)
   })
 
   // F4: the traced disc's map of each crossing draws the flows where they stood when that crossing's light left them
@@ -944,7 +944,7 @@ export default function rays ({ law, waiting }, m) {
   // image and its second, as a card rounds it, against the rays followed directly (lightTimeTo), and near the photon
   // sphere the lag of the second, where its ray goes half round the sphere more than the primary's, b_c pi = 16 GM /
   // c^3, in r_s / c (the scene's own light, world.light, times its life the lives the map is drawn back by).
-  // Written on 13.12.2026 and not run (the operator's word of that day, no tests); the third crossing's map (2 pi +
+  // The third crossing's map (2 pi +
   // psi) is not held here, since lightTimeTo's halving of the camera's angle finds no single ray that winds so far
   const mapRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'mapDelay').text, { ...CARD, uniforms: timeTables })
   law('A clump of a traced flow is drawn on each crossing\'s map where it stood when that crossing\'s light left it: seen edge on from the default camera (Size 8%, 28.9 r_s off) beside the hole, 1.6 to 6 r_s out, the second image\'s light lags the primary\'s by what the rays followed directly give, to 1% of the lag, and 1.6 r_s out, where the second\'s ray goes half round the photon sphere more, by 16 GM / c^3 within 10%, in the scene\'s own light', t => {
@@ -985,7 +985,7 @@ export default function rays ({ law, waiting }, m) {
   const retardedFrame = ({ x, z, wx, wz }, span, D, focal, other, kept) => {
     const [s, slope, ex, ez, sx, sz, kx, kb] = retardedRun({ x, z, wx, wz, span, D, hz: focal * CRITICAL_IMPACT / D, focal, other: other ? 1 : 0, kx: kept[0], kb: kept[1] },
       'vec3 speed; vec3 pull; vec3 rate; vec3 at = vec3(x, 0.0, z); worldLine(vec3(wx, 0.0, wz), at, span, vec3(0.0), vec3(0.0, 0.0, D), vec3(0.0), vec2(1.0, 0.0), vec2(1.0e9), 1.0, speed, pull, rate); ' +
-      'vec2 kept = vec2(kx, kb); vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept); ' +
+      'vec2 kept = vec2(kx, kb); vec3 placeFrom; vec3 placeTo; vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept, false, -1.0, placeFrom, placeTo); ' +
       'vec3 end = linePlace(at, speed, pull, rate, delay.x); vec3 start = linePlace(at, speed, pull, rate, delay.y);',
       ['delay.x', '(delay.y - delay.x) / span', 'end.x', 'end.z', 'start.x', 'start.z', 'kept.x', 'kept.y'])
     return { s, slope, ex, ez, sx, sz, kept: [kx, kb] }
@@ -1160,7 +1160,7 @@ export default function rays ({ law, waiting }, m) {
     // A frame at (x, z) moving at (vx, vz), seeded by "kept" (lightLeft; [0, 0] a newborn's)
     const run = (x, z, vx, vz, other, kept) => retardedRun({ x, z, wx: x - vx * span, wz: z - vz * span, span, D, hz: focal * CRITICAL_IMPACT / D, focal, other: other ? 1 : 0, kx: kept[0], kb: kept[1] },
       'vec3 speed; vec3 pull; vec3 rate; vec3 at = vec3(x, 0.0, z); worldLine(vec3(wx, 0.0, wz), at, span, vec3(0.0), vec3(0.0, 0.0, D), vec3(0.0), vec2(1.0, 0.0), vec2(1.0e9), 1.0, speed, pull, rate); ' +
-      'vec2 kept = vec2(kx, kb); vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept); ' +
+      'vec2 kept = vec2(kx, kb); vec3 placeFrom; vec3 placeTo; vec2 delay = retardedDelay(at, speed, pull, rate, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0, D, span, other > 0.5, kept, false, -1.0, placeFrom, placeTo); ' +
       'float reach = lineReach(speed, pull, rate, 1.0); float most = 0.0; for (int i = 0; i <= 8; i++) { float s = mix(min(0.0, delay.x), max(delay.x, delay.y), float(i) / 8.0); most = max(most, delaySlope(at, speed, pull, rate, s, vec4(0.0, 0.0, hz, D), vec3(0.0, 0.0, focal), 1.0)); }',
       ['delay.x', 'delay.y', 'reach', 'most', 'kept.x', 'kept.y'])
     let cases = 0
@@ -1251,7 +1251,7 @@ export default function rays ({ law, waiting }, m) {
   const pieceRun = readGlsl(pieceText, { ...CARD, uniforms: imageTable })
   const shaderPiece = (D, from, to, width, other) => {
     const inputs = { ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, least: Math.max(0.8660254 * width, 0.25) }
-    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), ${moved}, ${shape}, ray)`
+    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), vec4(0.0), ${moved}, ${shape}, ray)`
     const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); vec4 ray = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
     const [litA, litB, fromX, fromY, toX, toY, apart, ...maps] = pieceRun(inputs, run,
       ['litA', 'litB', 'ax + movedA.x', 'ay + movedA.y', 'bx + movedA.z', 'by + movedA.w', 'length(movedA - movedB)',
@@ -1943,18 +1943,26 @@ export default function rays ({ law, waiting }, m) {
   })
 
   // F41's remainder (14.12.2026): in a shrinking space McVittie's comoving observer moves in, and Kottler's null
-  // geodesic followed directly from it (skyOf, g below 0) is the reference. Written, not run (the operator's word of
-  // 13.12.2026, no tests)
-  law('A camera that moves in with a shrinking space sees a still hole\'s shadow where its rays followed directly fall in, within a pixel, at Expansion -0.6 and -1.2 round the default hole: as large as Black Hole Size draws it with r_s worked out from it, heavier than Size\'s with no growth, each ray\'s sky at the growth\'s horizon past the hole as far round as comovingSweep says, to 1e-6 of a radian; and at Expansion -3, the camera past the growth\'s horizon, no shadow and the sky in its own direction', t => {
+  // geodesic followed directly from it (skyOf, g below 0) is the reference. Past Expansion -1.01 round the default
+  // hole no hole the comoving camera can stand still beside shows Size's shadow, the boost toward the hole shrinking it
+  // to nothing at the growth's horizon (comovingCamera): there the camera takes the hole that shows it largest
+  law('A camera that moves in with a shrinking space sees a still hole\'s shadow where its rays followed directly fall in, within a pixel, at Expansion -0.6 and -1.2 round the default hole: at -0.6 as large as Black Hole Size draws it with r_s worked out from it, heavier than Size\'s with no growth, at -1.2, where no hole the camera can stand still beside shows Size\'s, the largest any shows, from a hole heavier than Size\'s; each ray\'s sky at the growth\'s horizon past the hole as far round as comovingSweep says, to 1e-6 of a radian; and at Expansion -3, the camera past the growth\'s horizon, no shadow and the sky in its own direction', t => {
     const u0 = cameraOf(8)
     const drawn = FRAME_FOCAL * shadowSeen(u0)
     const falls = (px, u, g) => skyOf(Math.atan(px / FRAME_FOCAL), 1 / u, g) === null
     for (const expansion of [-0.6, -1.2]) {
-      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
-      t.above(`Expansion ${expansion}: r_s worked out from the shadow, of Size's with no growth (the camera ${(1 / u).toFixed(1)} r_s off, growth ${g.toFixed(4)})`, u / u0, 1)
+      const g0 = expansion * crossingOf(8)
+      const { u, g } = comovingCamera(u0, g0)
+      const k = u / u0
+      t.above(`Expansion ${expansion}: r_s worked out from the shadow, of Size's with no growth (the camera ${(1 / u).toFixed(1)} r_s off, growth ${g.toFixed(4)})`, k, 1)
       t.is(`Expansion ${expansion}: the camera within the growth's horizon`, pastHorizon(u, g), false)
       const seen = FRAME_FOCAL * comovingShadow(u, g)
-      t.near(`Expansion ${expansion}: the shadow, px`, seen, drawn, 1e-6)
+      if (expansion === -0.6) t.near(`Expansion ${expansion}: the shadow, px`, seen, drawn, 1e-6)
+      else {
+        t.below(`Expansion ${expansion}: the shadow, px, under Size's ${drawn.toFixed(1)}`, seen, drawn)
+        const near = share => FRAME_FOCAL * comovingShadow(k * share * u0, k * share * g0)
+        t.below(`Expansion ${expansion}: the shadow of a hole a thousandth lighter or heavier, past this one's, px`, Math.max(near(0.999), near(1.001)) - seen, 1e-6)
+      }
       t.is(`Expansion ${expansion}: a ray a pixel inside it falls in`, falls(seen - 1, u, g), true)
       t.is(`Expansion ${expansion}: a ray a pixel outside it does not`, falls(seen + 1, u, g), false)
       let worst = 0

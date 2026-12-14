@@ -742,7 +742,13 @@ async function land ({ drop }) {
     if (!built.ok) {
       console.log(`\nthe main checkout's build FAILED after the landing (${built.says}; ${built.file}):\n${failure(built)}`)
       process.exitCode = 1
-    } else console.log(`the main checkout built in ${record.mainBuild.seconds} s`)
+    } else {
+      console.log(`the main checkout built in ${record.mainBuild.seconds} s`)
+      // A clean landing's outputs are in its commit message and landings.jsonl: its folder goes. A refused or
+      // failed one keeps its folder, whose outputs say why (some 400 of them stood in the temporary folder by
+      // 14.12.2026)
+      fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+    }
     logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'landed' })
   } finally {
     ticket.drop()

@@ -388,14 +388,17 @@ const FIRST_FRAME_MS = 180000
 
 // A cold page draws a part it is set to (the traced disc, a star, an echo, photons, marks) only once the
 // driver has compiled its program, the frames before drawn without it (docs/render.md): the count waits until
-// the last frame left nothing out (readout().compiling, absent on a build from before it), this long at most
+// the last frame left nothing out (readout().compiling, absent on a build from before it), this long at most.
+// The frame's full step is such a part, the plain step's frames drawn before it: since F43 its cold compile takes
+// some 990 s on the RTX 3070 under load (14.12.2026), so the wait is step_pair.mjs's half hour
+const PARTS_MS = 1800000
 async function partsDrawn (evaluate, label) {
   await sleep(200)
-  for (let waited = 0; waited < FIRST_FRAME_MS; waited += 200) {
+  for (let waited = 0; waited < PARTS_MS; waited += 200) {
     if (!(await evaluate('window.space.readout().compiling > 0'))) return
     await sleep(200)
   }
-  throw new Error(`${label} still left a part out after ${FIRST_FRAME_MS / 1000} s: its program did not compile`)
+  throw new Error(`${label} still left a part out after ${PARTS_MS / 1000} s: its program did not compile`)
 }
 
 async function firstFrame (evaluate, label) {

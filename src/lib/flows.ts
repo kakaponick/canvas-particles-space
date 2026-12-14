@@ -321,9 +321,10 @@ export interface FlowSettings {
   // Gravity Pace's path (layPath): its share of the place (0: the powers alone, no table read), the seconds a life
   // spans along it, which way it runs (1 in, -1 out, 0 a ring that turns on its circles); then its table's reach, the
   // logs of its farthest and nearest radii in the flow's radii, the seconds from the one to the other, and the
-  // seconds the time row's evenly spaced logarithms rest on
+  // seconds the time row's evenly spaced logarithms rest on, in doubles as layPath works them out (the card's
+  // uniform takes each as its float)
   pace: Float32Array
-  track: Float32Array
+  track: Float64Array
   // The table, PATH_FLOATS numbers (its two rows), and a count of the times it was laid, which tells the renderer to
   // send it again; what it was laid from (layPath's key)
   path: Float32Array
@@ -340,7 +341,7 @@ export function createFlowSettings (): FlowSettings {
     shape: new Float32Array([0, 1, 0, 1]), draw: new Float32Array([1, 1, 0.06, 0.06]), style: new Float32Array([0.4, 2, 0.5, 0.2]),
     turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), plane: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]),
     color: createSceneColor(), x: 0, y: 0, unit: 1, depth: 1, hole: 0, orbit: new Float32Array([0, LAST_ORBIT, 0]), traced: 0, arms: 0, armWidth: 1, armTurn: 0, armWind: 0,
-    pace: new Float32Array(4), track: new Float32Array(4), path, pathWords: new Uint32Array(path.buffer), pathMade: 0, pathKey: new Float64Array(PATH_KEY).fill(Number.NaN)
+    pace: new Float32Array(4), track: new Float64Array(4), path, pathWords: new Uint32Array(path.buffer), pathMade: 0, pathKey: new Float64Array(PATH_KEY).fill(Number.NaN)
   }
 }
 
@@ -398,17 +399,25 @@ const pathStretch = () => pathGrowth.lift > 0 ? (PHOTON_SPHERE + pathGrowth.lift
 // spin (spunBody) Kerr's circle in the spin's equator by the same knobs (spunCircle). In a growing space the growth
 // pushes it out by H^2 r: in Kottler's metric a circle's r dphi / dtau squared is (G M / r - (H r)^2) / (1 - 3 G M /
 // (c^2 r)) exactly, Relativity's term the mass's alone, so Newton's term is taken less the push and the share is
-// Newton's own; and its clock is the grown well's
+// Newton's own; and its clock is the grown well's. Its speed round by the same clock, what a thin disc's drift is a
+// share of, into circleRound: r times the turn with no spin, and round a spin the speed through space itself, Kerr's
+// L / r, with none of space's own turn, which near a spin of 0.998's last stable orbit is some nine tenths of r times
+// the turn (there r dphi / dtau is 5.6 c, L / r 0.57 c)
+let circleRound = 0
 function circleTurn (r: number, mass: number, tuning: OrbitTuning, farClock: number) {
   if (spunBody[2] > 0) {
     // Where the field holds no circle (a ring inside light's), Kerr's speed of one a tenth of the way out from it
     const found = spunCircle(r, tuning)
     const across = Number.isFinite(found) ? found : circleSpeed(r / spunBody[1], spunBody[2] * spunBody[5])
     spunField(r, 0, across, tuning)
-    return (across / r + spunOut[1]) * (1 + farClock * (spunOut[2] - 1))
+    const clock = 1 + farClock * (spunOut[2] - 1)
+    circleRound = across * clock
+    return (across / r + spunOut[1]) * clock
   }
   const speed = circleAcross(r, mass, tuning)
-  return speed / r * (1 + farClock * (ownPace(pathWell(r, mass), 0, speed * speed) - 1))
+  const turn = speed / r * (1 + farClock * (ownPace(pathWell(r, mass), 0, speed * speed) - 1))
+  circleRound = r * turn
+  return turn
 }
 
 // The speed round (r dphi / dtau, c) of the field's circle `r` out from a body of `mass` that does not spin
@@ -779,7 +788,7 @@ export function layPath (
     } else if (r > inner) {
       turn = circleTurn(r, mass, tuning, farClock)
       const height = heightAt(r, first, thick, flare)
-      const circling = r * turn
+      const circling = circleRound
       speed = Math.min(1.5 * viscosity * height * height * circling / Math.max(1 - Math.sqrt(inner / r), 1e-9), height * circling)
     } else if (spinning) {
       // Inside the edge round a spin: the same, the pull Kerr's with the constants of the speed the matter has at the
@@ -843,6 +852,17 @@ export function layPath (
   pace[2] = last < first ? 1 : -1
   pace[3] = pace[1] > 0 ? 1 : 0
   return pace[3] > 0
+}
+
+/**
+ * The radius row's texel `i` of the path last laid (layPath) as it was summed, in doubles, into `out`: the seconds
+ * and the radians from the farthest radius, which the table holds as floats. The path's rates are read here: near the
+ * plunge two texels stand some 10^-5 of the path's whole time apart, where a float's last digit is some 5% of that
+ */
+export function pathTexel (i: number, out: Float64Array) {
+  out[0] = fineTime[i * 4] * pathLaid.second
+  out[1] = fineTurn[i * 4]
+  return out
 }
 
 /**

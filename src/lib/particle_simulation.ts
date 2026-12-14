@@ -430,8 +430,11 @@ export const EXPANSE_SPANS = 4
 // step's model under the stream's drag (Inertia 1, Pull Falloff 2, one hole), the field after it read as one
 // 16 to 128 times as old within 3.5 standard deviations by distance, speed and the way it goes, at Orbital
 // Force 5 to 1 000 and Base Speeds 0.3 to 3; at Base Speed 1 one span read 4.1 to 5.8 off and two 3.3
-// (10.12.2026)
-export const ORBIT_SWEEPS = 4
+// (10.12.2026). Four spans left a field still filling 10 to 15 r_s from the hole where the flight is fast: 2 800
+// bodies read 3.7 to 5.2 standard deviations off one four times as old at Orbital Force 5 and Base Speed 3 over
+// four seeds, 4.2 to 6.1 at Orbital Force 10 to 40, 3.7 to 4.8 at Base Speed 5; eight read 0.9 to 3.3 over two
+// seeds in those five scenes, against eight spans and twelve (14.12.2026)
+export const ORBIT_SWEEPS = 8
 // Under Orbital Force with no flight (Base Speed 0) where the newborn do not go up in the stream's own state
 // (streamKind in newborn_swirl.ts: the field past Gravity Reach, the gas): the falls this many times. Every
 // newborn is born at the far end and falls nearly as the last did, so a field carried from its first births
@@ -735,7 +738,8 @@ function pairBorn (step: StepSettings, field: ParticleField, i: number, out: Flo
  * SETTLE_FALLS falls into the main hole from the field's farthest place within Gravity Reach, however many
  * steps that takes: no past is cut (the operator, 09.12.2026: the whole of it, whatever it costs). Below Inertia 1
  * the crossings at the speed Inertia leaves (dampedCrossings) where one hole pulls a flight toward the camera,
- * and elsewhere the falls Inertia drags (dampedFall), E13f. `step` is
+ * and elsewhere the falls Inertia drags (dampedFall), E13f. Where space grows or shrinks Expansion's span
+ * (expansionSpan), and below Inertia 1 with a pull the longer of it and the falls Inertia drags. `step` is
  * the frame's step numbers and `spawn` the birth's, its disc's radius in scene units and Speed Variance. 0 with
  * no pull, which leaves the flight alone.
  */
@@ -768,7 +772,14 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
   birth[FALLS] = Number.isFinite(falls) ? falls : 0
   birth[ASIDE] = aside
   birth[EDGE] = edge
-  if (expanding > 0) return expanding
+  // Below Inertia 1 the longer of Expansion's span and the falls Inertia drags (dampedFall): where space shrinks
+  // the drag and the carry hold the field on the line through the hole toward the camera, about the turnaround
+  // radius, where Inertia's drag turns from the hole's static frame to space's, and the field fills that trap as
+  // its bodies fall into it dragged. On the step's model the trap took 325 to 15 675 steps to hold 5 600 bodies
+  // at Expansion -0.3, -1 and -3 and Inertia 0, 0.5 and 0.9, where Expansion's span is 275 to 2 745 and the
+  // falls 1.87 to 263 times that (14.12.2026; scripts/laws/birth.mjs, "Where space grows or shrinks"). Nothing
+  // proves the falls bound every trap; a growing space takes them too, unmeasured, so that no past is cut
+  if (expanding > 0) return damped && birth[FALLS] > expanding ? birth[FALLS] : expanding
   const swirled = orbitalSpan(step, spawn, falls)
   if (swirled > 0) return swirled
   if (damped) {
@@ -830,7 +841,8 @@ function expansionHolds (step: StepSettings) {
  * measured from (Field Depth growing, the middle's sphere shrinking) take every body out of the field or onto
  * that place. The pull adds places where it and the drag balance, which neither draw a body in nor let it go
  * (their rates are sqrt(H^2 + mu), mu the pull's tidal rates, and across the radius those are below 0): there
- * the span is EXPANSE_SPANS of those e-folds, measured. Every Inertia, every pull, and none.
+ * the span is EXPANSE_SPANS of those e-folds, measured. Every pull, and none; below Inertia 1 with a pull
+ * settleSteps takes the longer of it and the falls Inertia drags, which fill the trap the drag and the carry make.
  */
 function expansionSpan (step: StepSettings, spawn: SpawnSettings) {
   const rate = Math.abs(step.expansion)

@@ -144,6 +144,13 @@ The step is among the programs the first frame waits for; the past's program (`d
 
 `lab.mjs hlsl` counts 10 677 slots and 166 temporaries in the frame's step (E35, 12.12, against `179432b7`'s 10 620 and 168;
 fxc's cold compile of the two in turn 29.1 and 29.0 s), 9 925 and 302 in the past's (12.12, `d9df6993`). E54 adds 3 temporaries and 72 slots to the frame's step (163 and 11 444, against `c1173700`), its divisions inside the branch of a fresh body round a spinning pair.
+On 14.12.2026 the frame's step held 25 241 slots and 193 temporaries (`3ad578e9`, F43's stepped past and F45's Kerr light
+time in), the past's 24 856 and 389, and the RTX 3070 compiled the frame's in some 990 s under load; both images'
+retarded solve in one call and a ridden stroke's two ends in one loop took the frame's to 21 373 and 187, the past's to
+22 012 and 383 with the solve's cut alone (the ends' loop not read there), and fxc's compile of the frame's step to 0.45
+of `3ad578e9`'s, the two texts compiled at the same moment (476 s against 1 065). `lab.mjs shaders` then built the
+frame's step cold in 575.1 s on the RTX 3070 and the past's in 1 159.6 s (15.12.2026, against some 990 and 2 400 under
+load the day before).
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]
@@ -164,6 +171,13 @@ and a loop of a count it knows out again for each pass.
   of a bound orbit 178, the secant 125, the closing pull 73, the closing turn 53. Slots are counted offline, the
   same at every run, by `node scripts/lab.mjs hlsl` (ANGLE's HLSL of the text, compiled by fxc with Chrome's own
   `d3dcompiler_47.dll`).
+- **Both images' retarded solve written out once.** `seenStroke` solved the primary image's ends and `stroke` the
+  second's, two calls of `retardedEnds`, each with the light's time, Kerr's and the stepped past written out: one loop
+  of `seenStroke` to a count the compiler is not told solves both, the second's ends handed to the stroke in
+  `Stepped`, 3 111 slots and 6 temporaries fewer (25 241 to 22 130), and fxc's compile 0.44 of the two calls' compiled
+  beside it (468 s against 1 065). A ridden stroke's two ends on the sheet (`underneath`) in one loop took 757 slots
+  more and no second of fxc's. The stepped past is 3 786 slots of the step; the third order's solve some 3 900, and
+  the rest of what the step gained from E54's 11 444, some 6 100, came with the packages before F43.
 - **The moving pair's pull written once.** `pairClosed` runs its two rounds to `holes`, a count the compiler is
   not told: run to `turn < 2`, the step compiled slower in every round (median 16.2 s against 15.8). The rest of
   E17's 1.20 is `pairPull`'s own arithmetic, the shift and the motion's terms.

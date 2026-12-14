@@ -88,13 +88,15 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
     // Round a spinning hole Kerr's (F45): chi cos i of the ray's plane, the light's angular momentum about the hole
     // toward the spin's pole above 0. It runs from the place round to the camera the short way for a primary image,
     // along cross(centre, from), and the long way for the second; the table's ray from the camera out to a place
-    // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it
+    // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it. The
+    // spin's part in that plane adds its first order (kerrTilt), the same along the ray either way
     if (imageKerr.w > 0.0) {
       vec3 turn = cross(centre, from);
       float turning = length(turn);
       float spin = turning > 0.000001 * apart * size ? imageKerr.w * dot(turn, imageKerr.xyz) / turning : 0.0;
       if (other || traded) spin = -spin;
       if (spin != 0.0) time = kerrImageTime(point, sweep, swept, seen, spin);
+      time += kerrTilt(-centre, from, imageKerr, spin, other, point, sweep, b, seen);
     }
     // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
     if (imageGrowth != 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
@@ -277,7 +279,12 @@ ${stepped ? `    if (pastOn) {
   // The frame before stood the camera's own clock's span earlier by McVittie's clock (cameraSpan); a place past the
   // cone enters no secant (pastCone), and a solve that ends past it keeps its time and no b, so the next frame's
   // solve, unseeded, starts there and goes on over the frames that follow
-  vec2 retardedDelay (vec3 at, vec3 speed, vec3 pull, vec3 rate, vec4 hole, vec3 eye, float light, float shared, float span, bool other, inout vec2 kept) {
+  // With "ends" the same loop goes on two rounds more and gives where the body stood at the two ends (pastPlace),
+  // the start ("from", at the delay's y, no earlier than a young body's birth, "age" 0 and up) first, then the end
+  // ("to"): a card's compiler writes a function out again wherever it is called, and pastPlace holds the stepped
+  // past (PAST_GLSL), which three calls wrote out three times for each image
+  vec2 retardedDelay (vec3 at, vec3 speed, vec3 pull, vec3 rate, vec4 hole, vec3 eye, float light, float shared, float span, bool other, inout vec2 kept,
+    bool ends, float age, out vec3 from, out vec3 to) {
     bool grown = imageGrowth != 0.0 && hole.z > 0.0;
     float reach = grown ? growthReach(at, hole, eye, light) : lineReach(speed, pull, rate, light);
     span = cameraSpan(span, hole, eye);
@@ -288,10 +295,25 @@ ${stepped ? '    if (pastOn) reach = PAST_REACH;\n' : ''}    bool seeded = kept.
     float d0 = kept.x;
     float s1 = seeded ? clamp(kept.x, -reach, reach) : (grown ? clamp(kept.x, 0.0, reach) : 0.0);
     float d1 = 0.0;
-    // A count the compiler is not told, so it writes lightDelay out once
+    // A count the compiler is not told, so it writes lightDelay and pastPlace out once
     int rounds = seeded ? 1 : 3;
-    for (int i = 0; i < rounds; i++) {
-      if (i > 0) {
+    vec2 delay = vec2(0.0);
+    from = vec3(0.0);
+    to = vec3(0.0);
+    for (int i = 0; i < rounds + 2; i++) {
+      if (i == rounds) {
+        float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
+        float least = grown ? 1000.0 : most;
+        float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
+        float cone = pastCone(s0, d0, s1, d1, lost, reach, seeded || rounds > 1);
+        float end = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
+        float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
+        kept = vec2(end, d1 >= lost ? 0.0 : seed);
+        delay = vec2(end, min(start, reach + span));
+        if (!ends) break;
+        if (age >= 0.0) delay.y = min(delay.y, max(age, delay.x));
+      }
+      else if (i > 0 && i < rounds) {
         float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
         float slope = i > 1 && abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), grown ? -1000.0 : -most, most) : 0.0;
         float cone = pastCone(s0, d0, s1, d1, lost, reach, i > 1);
@@ -301,16 +323,15 @@ ${stepped ? '    if (pastOn) reach = PAST_REACH;\n' : ''}    bool seeded = kept.
         d0 = d1;
         s1 = s;
       }
-      d1 = lightDelay(pastPlace(at, speed, pull, rate, s1, hole, eye, light), hole, eye, light, other, seed) - shared;
-${stepped ? '      if (pastOn) s1 = pastS;\n' : ''}    }
-    float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
-    float least = grown ? 1000.0 : most;
-    float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
-    float cone = pastCone(s0, d0, s1, d1, lost, reach, seeded || rounds > 1);
-    float end = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
-    float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
-    kept = vec2(end, d1 >= lost ? 0.0 : seed);
-    return vec2(end, min(start, reach + span));
+      // the solve's rounds, then the start, then the end
+      vec3 place = pastPlace(at, speed, pull, rate, i < rounds ? s1 : (i == rounds ? delay.y : delay.x), hole, eye, light);
+      if (i > rounds) to = place;
+      else if (i == rounds) from = place;
+      else {
+        d1 = lightDelay(place, hole, eye, light, other, seed) - shared;
+${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
+    }
+    return delay;
   }
 
   // The two ends of an image ("other": the second) of the world line "did" holds, of the camera's measure: "to"
@@ -324,17 +345,15 @@ ${stepped ? '      if (pastOn) s1 = pastS;\n' : ''}    }
     vec3 spinning = vec3(s_spinRight, -s_spinUp, -s_spinToward);
     float chi = s_gravityStrength > 0.0 && imageGrowth == 0.0 && hole == vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront) ? length(spinning) : 0.0;
     imageKerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
-    // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure
-    vec2 delay = retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept);
+    // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure.
     // A body born in place (lineAge, 0 and up while it is young) is drawn from where it was born: no light left it
-    // before, so the stroke starts no earlier than its birth
-    if (did.lineAge >= 0.0) delay.y = min(delay.y, max(did.lineAge, delay.x));
-    // The start first, so the stepped past (PAST_GLSL) is left where the light of the end left, whose motion the
-    // image's Doppler takes (pastSeen)
+    // before, so the stroke starts no earlier than its birth. The start first, so the stepped past (PAST_GLSL) is
+    // left where the light of the end left, whose motion the image's Doppler takes (pastSeen)
+    vec3 start;
+    retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept,
+      true, did.lineAge, start, to);
     float unit = s_holeDepth / s_focal;
-    vec3 start = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.y, hole, eye, s_light) * unit -
-      vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-    to = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x, hole, eye, s_light);
+    start = start * unit - vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
     vec3 scene = u_pose[0].xyz * start.x + u_pose[1].xyz * start.y + u_pose[2].xyz * start.z;
     from = (vec3(dot(u_poseFrom[0].xyz, scene), dot(u_poseFrom[1].xyz, scene), dot(u_poseFrom[2].xyz, scene)) +
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w)) / unit;

@@ -351,8 +351,11 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
 // light reached where the camera stood then that much sooner than it would reach where it stands now. Summed in
 // z = ln(R - R_h), R_h (`deep`) the hole's horizon in the growth, where pace goes to 0 as R - R_h does, by Simpson's
 // rule in steps of ECHO_LINE_STEP down from the camera until the far clock's run (`byFar`) or McVittie's reaches
-// `target`, the last step cut by its share; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's
-// run has no end. Hands [the far clock's run, McVittie's, the carry] into `out`, in r_s / c.
+// `target`; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's run has no end. The last step is
+// cut where its own Simpson's sum of the clock read reaches what is left, by ECHO_LINE_CUTS of Newton's steps from
+// its share, so that the other two sums end at the same place: a cut by the share alone moved the carry by its
+// integrand's change against the clock's over the step, 1e-4 of it at Expansion 1.2 (14.12.2026). Hands [the far
+// clock's run, McVittie's, the carry] into `out`, in r_s / c.
 // In a shrinking space (g below 0; F41, 14.12.2026) the line moves in, so back along it the camera stood farther out:
 // the same sums with |g| for the clocks, up from the camera to within ECHO_LINE_DEEPEST of the growth's horizon at
 // `edge` r_s, past which the blast's light, moving out, never got (there McVittie's dR / (s (s + g R)) has no end),
@@ -360,6 +363,7 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
 // so the carry is handed below 0. `edge` is read only then
 export const ECHO_LINE_STEP = 0.02
 export const ECHO_LINE_DEEPEST = 1e-6
+const ECHO_LINE_CUTS = 4
 
 function lineFar (r: number, g: number, lift: number, deep: number) {
   return (r - deep) / (Math.abs(g) * r * Math.max(shellPace(r, lift), 1e-12))
@@ -374,6 +378,21 @@ function lineCarry (r: number, g: number, deep: number) {
   return (r - deep) / (s * Math.max(s + g * r, 1e-12))
 }
 
+// Simpson's sums of one step of the line, h in z from z the way `way`, each integrand's value at z handed: into
+// linePiece, the far clock's, McVittie's and the carry's, then the three integrands at the step's end
+const linePiece = new Float64Array(6)
+
+function lineStep (z: number, h: number, way: number, g: number, lift: number, deep: number, far: number, mc: number, carry: number) {
+  const rm = deep + Math.exp(z + 0.5 * way * h)
+  const rb = deep + Math.exp(z + way * h)
+  linePiece[3] = lineFar(rb, g, lift, deep)
+  linePiece[4] = lineMcVittie(rb, g, deep)
+  linePiece[5] = lineCarry(rb, g, deep)
+  linePiece[0] = h / 6 * (far + 4 * lineFar(rm, g, lift, deep) + linePiece[3])
+  linePiece[1] = h / 6 * (mc + 4 * lineMcVittie(rm, g, deep) + linePiece[4])
+  linePiece[2] = h / 6 * (carry + 4 * lineCarry(rm, g, deep) + linePiece[5])
+}
+
 export function echoLine (camera: number, g: number, lift: number, deep: number, target: number, byFar: boolean, out: Float64Array, edge = Infinity) {
   out[0] = 0
   out[1] = 0
@@ -381,6 +400,7 @@ export function echoLine (camera: number, g: number, lift: number, deep: number,
   const shrinking = g < 0
   if (!(g !== 0) || !(target > 0) || !(camera > deep) || (shrinking && !(camera < edge))) return out
   const way = shrinking ? 1 : -1
+  const read = byFar ? 0 : 1
   const least = Math.log(ECHO_LINE_DEEPEST * deep)
   const top = shrinking ? Math.log((1 - ECHO_LINE_DEEPEST) * edge - deep) : 0
   let z = Math.log(camera - deep)
@@ -390,30 +410,30 @@ export function echoLine (camera: number, g: number, lift: number, deep: number,
   while (shrinking ? z < top : z > least) {
     const h = shrinking ? Math.min(ECHO_LINE_STEP, top - z) : ECHO_LINE_STEP
     if (!(h > 1e-12)) break
-    const rm = deep + Math.exp(z + 0.5 * way * h)
-    const rb = deep + Math.exp(z + way * h)
-    const farB = lineFar(rb, g, lift, deep)
-    const mcB = lineMcVittie(rb, g, deep)
-    const carryB = lineCarry(rb, g, deep)
-    const dFar = h / 6 * (far + 4 * lineFar(rm, g, lift, deep) + farB)
-    const dMc = h / 6 * (mc + 4 * lineMcVittie(rm, g, deep) + mcB)
-    const dCarry = h / 6 * (carry + 4 * lineCarry(rm, g, deep) + carryB)
-    const left = target - (byFar ? out[0] : out[1])
-    const step = byFar ? dFar : dMc
+    lineStep(z, h, way, g, lift, deep, far, mc, carry)
+    const left = target - out[read]
+    const step = linePiece[read]
     if (step >= left) {
-      const share = left / step
-      out[0] += share * dFar
-      out[1] += share * dMc
-      out[2] += share * dCarry
+      // The step's sum of the clock read is h times its integrand's mean, so Newton's steps on the cut, each taking
+      // the integrand at the cut's end for the sum's rate, settle on the place it reaches what is left
+      let cut = h * left / step
+      for (let k = 0; k < ECHO_LINE_CUTS; k++) {
+        lineStep(z, cut, way, g, lift, deep, far, mc, carry)
+        cut = Math.min(Math.max(cut - (linePiece[read] - left) / linePiece[3 + read], 0), h)
+      }
+      lineStep(z, cut, way, g, lift, deep, far, mc, carry)
+      out[0] += linePiece[0]
+      out[1] += linePiece[1]
+      out[2] += linePiece[2]
       break
     }
-    out[0] += dFar
-    out[1] += dMc
-    out[2] += dCarry
+    out[0] += linePiece[0]
+    out[1] += linePiece[1]
+    out[2] += linePiece[2]
     z += way * h
-    far = farB
-    mc = mcB
-    carry = carryB
+    far = linePiece[3]
+    mc = linePiece[4]
+    carry = linePiece[5]
   }
   if (shrinking) out[2] = -out[2]
   return out

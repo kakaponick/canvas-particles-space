@@ -57,8 +57,11 @@ export const LIGHT_TIME_ROWS = 32
 // Its columns, of the far camera's sweep from 0 to LIGHT_TIME_SWEEP: 64 read the time 0.019 r_s / c off at
 // 1000 r_s, 128 0.005
 export const LIGHT_TIME_COLUMNS = 128
-// Numbers a point: the time over the closed form and the cosine c, and in the spin's blocks below the ray's lambda
-// (one number left empty, a texel holding four)
+// Numbers a point: the time over the closed form and the cosine c; in the still hole's rows the radial and the drag
+// integrals of the spin's part in the ray's plane (tiltSums), and in the spin's blocks below the ray's lambda times u,
+// lambda / r, the sine of the angle the ray leaves the point at in flat space, which goes evenly across the rows of
+// sqrt(u) where lambda itself, near r sin(sweep) far off, does not: read between rows 106 and 60 r_s off, lambda put
+// a point 25 r_s off 0.16 r_s / c from its time (the blocks' fourth number left empty, a texel holding four)
 export const LIGHT_TIME_CHANNELS = 4
 // The spins round which the table holds Kerr's time (F45), a block of LIGHT_TIME_ROWS rows each below the still
 // hole's: chi cos i of the ray's plane from -THORNE_SPIN to THORNE_SPIN, at THORNE_SPIN sin(pi x / 2) for x evenly
@@ -261,16 +264,22 @@ export function comovingLightTime (u: number, b: number, camera: number, g: numb
 // decision is taken as recommended), 13.12.2026. What it leaves out: a ray off the hole's equator as Kerr has it,
 // its Carter's eta, the a^2 cos^2 theta of dt / dgamma along its swing in theta and its plane's own turn about the
 // spin's axis, the ray taken in its plane as in the equator of the spin chi cos i (which keeps a lambda, the
-// dragging's first order, whole, and of a^2 only chi^2 cos^2 i); and the ray of F40's pixel (kerrLeaving's lambda and
-// eta), which the delay's solve does not have, the image's pixel being drawn after it: Kerr's own ray through the
-// place stands in, nature's own image of it in that equator; the spin read between nine blocks; the far camera's sweep
-// taken by one turn from the still hole's. Where it stops holding: as the spin grows on a ray whose plane tilts far
-// from the equator near the hole, chi^2 sin^2 i of the time, most for a second image winding by the photon's orbit; a
-// place within the table's last rows (1 to 1.07 r_s), where the spin's well departs from the form's; a camera nearer
-// than some 3 r_s, where one turn leaves the leg's sweep off [inferred: from the terms left out, not measured, no
-// tests, 13.12.2026]. What nature's law would cost: Kerr's time in lambda and eta, a table of four dimensions with the
-// camera's theta, or the ray's Carlson integrals and Jacobi's functions an image a round (kerrRayFrom's, some
-// hundreds of operations) against two reads of two blocks and two legs of four points here.
+// dragging's first order, whole, and of a^2 only chi^2 cos^2 i), all of which the spin's part in the plane adds back
+// at its first order in a^2 sin^2 i since 14.12.2026 (kerrTiltTime below, its own three facts over it); and the ray
+// of F40's pixel (kerrLeaving's lambda and eta), which the delay's solve does not have, the image's pixel being drawn
+// after it: Kerr's own ray through the place stands in, nature's own image of it in that equator; the spin read
+// between nine blocks. Where it stops holding: a place within the table's last rows (1 to 1.07 r_s), where the spin's
+// well departs from the form's. Measured (14.12.2026, the law "Round a spinning hole each image's light takes its time
+// along Kerr's ray"): in the equator it holds Kerr's time to 1e-6 r_s / c in doubles, the card adding some 0.001;
+// off it the blocks alone left a pixel's ray 1.1 shadows out that passes over the pole (its plane tilted 90 degrees,
+// chi cos i 0) 0.030 r_s / c off at spin 0.9 and 0.036 at 0.998 where it reaches 3 r_s seen from the equator, 0.045
+// from 30 degrees off it, 0.45 and 0.56 px at that image's 12.3 px a r_s / c, and a second image past its ray's nearest
+// point 3 r_s out, whose plane the drag turns 54 degrees, 0.20 r_s / c. The far camera's sweep, which F45 took by one
+// turn from the still hole's, is solved (a secant after the turn, 14.12.2026): the turn alone left the time up to
+// 0.64% off from cameras 12 and 28.9 r_s away, not only nearer than some 3 r_s as written then. What nature's law
+// would cost: Kerr's time in lambda and eta, a table of four dimensions with the camera's theta, or the ray's Carlson
+// integrals and Jacobi's functions an image a round (kerrRayFrom's, some hundreds of operations) against three reads
+// of two blocks and three legs of four points here.
 
 // Gauss's panels of a Kerr ray's sums, at least, and the most of a substitution's variable a panel spans: the
 // integrands vary over some 1 in it, and a ray near the photon's orbit spans tens
@@ -474,15 +483,145 @@ export function kerrTimeForm (u: number, lambda: number, a: number, cosine: numb
  */
 export function kerrImageTime (u: number, sweep: number, spin: number, camera: number) {
   const a = 0.5 * spin
-  let swept = sweep
-  for (let i = 0; i < 12; i++) {
-    const along = kerrThrough(u, swept, a).lambda
-    const next = sweep + kerrRay(1 / camera, along, a, false)[1]
-    if (Math.abs(next - swept) < 1e-12) break
-    swept = next
-  }
+  // The far camera's sweep s where the image's and the camera's leg of its ray make it, sweep + leg(s) - s = 0, by
+  // halving between the image's sweep and half a turn more: the leg falls as s grows, so that crossing is the one.
+  // Turns of s = sweep + leg(s) swing about it without end where the leg falls faster than s rises, as from a point
+  // 100 r_s off seen 135 degrees round from a camera 28.9 r_s off, where they swung between 2.47 and 3.94 radians
+  const swept = crossing(s => sweep + kerrRay(1 / camera, kerrThrough(u, s, a).lambda, a, false)[1] - s, sweep, sweep + Math.PI)
   const { lambda, time } = kerrThrough(u, swept, a)
   return time - kerrRay(1 / camera, lambda, a, false)[0]
+}
+
+// The spin's part in the ray's own plane (14.12.2026). The blocks hold the ray's plane as the equator of chi cos i;
+// the spin's part a_perp in that plane, a_perp^2 = a^2 sin^2 i, adds to the time at its first order what Kerr's ray
+// over the pole adds round the hole of no spin. Light's time from the place to the camera is the stationary value
+// of Hamilton-Jacobi's function S = lambda phi + integral of sqrt(R) / Delta dr + integral of sqrt(Theta) dtheta
+// over the ray's constants (dS / dlambda = dS / deta = 0 are the ray's path), so its derivative in the spin is S's
+// own at the still hole's ray (lambda 0, eta = b^2 round a_perp's axis), and at a^2 three terms:
+// - the radial one, the integral of d(sqrt(R) / Delta) / da^2 dr = -(S^2 + u^2) / (2 S (1 - u)^2) du along the ray,
+//   S = sqrt(1 - b^2 u^2 (1 - u)), whose -u^2 / (1 - u) at the place, the climb out of the well's, is taken whole
+//   instead: -ln(1 - u + a^2 u^2) with a^2 = a_par^2 + a_perp^2, the well's Delta having no theta in it;
+// - the polar one, a^2 cos^2 theta of Theta, integral of cos^2 theta dpsi / (2 b) with cos theta = cos(psi - beta)
+//   along the ray's sweep psi from the camera, beta a_perp's way in the plane: in closed form;
+// - the plane's turn: frame dragging by a_perp twists the ray out of its plane, lambda moves by a I / (dS^2 /
+//   dlambda^2) to bring it back to the place, I = integral of u / ((1 - u) S) du, and the time by b I^2 sin(beta)
+//   sin(beta - sweep) / (2 sin(sweep)), the plane's own stiffness vanishing as the place and the camera stand on a
+//   line through the hole.
+// Here they are written with the spin's parts along the camera's way from the hole (along) and square to it in the
+// plane toward the place the way the image sweeps (across): a_perp cos(psi - beta) = along cos psi + across sin psi.
+// The radial and the drag integrals are a far camera's, out to infinity, so the still hole's rows hold them (the
+// table's two numbers left of four) and the image's is the place's less the camera's own leg's.
+
+const tilted = new Float64Array(2)
+
+/**
+ * The integrals the spin's part in the ray's plane needs (kerrTiltTime), along the still hole's ray of the impact
+ * parameter `b` from the point at 1 / `u` out to infinity, the light leaving it `inward` (past the ray's nearest
+ * point on its way) or out, summed in outTime's substitutions: the radial one with the climb's u^2 / (1 - u) at the
+ * point added (finite to the horizon), and the drag's I
+ */
+export function tiltSums (u: number, b: number, inward: boolean) {
+  lightRoots(b, roots)
+  const u1 = roots[0]
+  const bb = b * b
+  // Each times dv / S: the radial -(S^2 + v^2) / (2 (1 - v)^2) and the drag's v / (1 - v)
+  const radial = (v: number) => -(1 - bb * v * v * (1 - v) + v * v) / (2 * (1 - v) * (1 - v))
+  const dragged = (v: number) => v / (1 - v)
+  let radius = 0
+  let drag = 0
+  if (roots[3] === 0) {
+    // A ray that falls in: u = p + q sinh y, dv / S = dy / (b sqrt(v - u1)), and past DEEP the radial with the climb's
+    // own slope (2v - v^2) / (1 - v)^2 in z = -ln(1 - v), where both are finite
+    const p = roots[1]
+    const q = roots[2]
+    const yOf = (v: number) => Math.asinh((v - p) / q)
+    const shallow = Math.min(u, DEEP)
+    radius = summed(y => { const v = p + q * Math.sinh(y); return radial(v) / (b * Math.sqrt(v - u1)) }, yOf(0), yOf(shallow)) + shallow * shallow / (1 - shallow)
+    drag = summed(y => { const v = p + q * Math.sinh(y); return dragged(v) / (b * Math.sqrt(v - u1)) }, yOf(0), yOf(shallow))
+    if (u > DEEP) {
+      const rise = (v: number) => Math.sqrt(Math.max(1 - bb * v * v * (1 - v), 0))
+      radius += summed(z => {
+        const v = 1 - Math.exp(-z)
+        const S = rise(v)
+        return (2 * v - v * v - (S * S + v * v) / (2 * S)) / (1 - v)
+      }, -Math.log(1 - DEEP), -Math.log(1 - u))
+      drag += summed(z => { const v = 1 - Math.exp(-z); return v / rise(v) }, -Math.log(1 - DEEP), -Math.log(1 - u))
+    }
+  } else {
+    // A ray that turns at its nearest point u2: u = u2 - (u3 - u2) sinh^2 y, dv / S = 2 dy / (b sqrt(v - u1)); from a
+    // point the light leaves inward, out of the point to u2 and from u2 out to infinity
+    const near = roots[1]
+    const gap = roots[2] - near
+    const yOf = (v: number) => Math.asinh(Math.sqrt(Math.max(near - v, 0) / gap))
+    const at = Math.min(u, near)
+    const sums = (from: number, to: number, f: (v: number) => number) => summed(y => {
+      const v = near - gap * Math.sinh(y) ** 2
+      return 2 * f(v) / (b * Math.sqrt(v - u1))
+    }, from, to)
+    const top = yOf(0)
+    radius = (inward ? 2 * sums(0, top, radial) - sums(yOf(at), top, radial) : sums(yOf(at), top, radial)) + at * at / (1 - at)
+    drag = inward ? 2 * sums(0, top, dragged) - sums(yOf(at), top, dragged) : sums(yOf(at), top, dragged)
+  }
+  tilted[0] = radius
+  tilted[1] = drag
+  return tilted
+}
+
+/**
+ * The closed forms of the spin's part in the ray's plane (kerrTiltTime), handed the ray's radial and drag
+ * integrals from the place at 1 / `u` to the camera (`radius` with the climb's linear part at the place in it, which
+ * the well's log takes whole): the image's `sweep` from the camera to the place, the still hole's `b`, a_perp's
+ * parts `along` the camera's way from the hole and `across` it toward the way the image sweeps, and `spin`, chi cos
+ * i of the ray's plane, in r_s / c. Near a half turn and a whole one, where the plane's stiffness vanishes, its turn
+ * is let go by its twist (the three facts over kerrTiltTime's code)
+ */
+export function tiltLaw (u: number, sweep: number, b: number, along: number, across: number, spin: number, radius: number, drag: number) {
+  const tilt = along * along + across * across
+  const sn = Math.sin(sweep)
+  const cs = Math.cos(sweep)
+  const swing = (along * along * (sweep + sn * cs) + across * across * (sweep - sn * cs) + 2 * along * across * sn * sn) / (4 * Math.max(b, 1e-6))
+  const twist = TILT_LET_GO * Math.sqrt(tilt) * Math.abs(drag) * Math.min(sweep / (0.5 * Math.PI), 1)
+  const turn = 0.5 * drag * drag * across * (across * cs - along * sn) * b * sn / (sn * sn + twist * twist + 1e-12)
+  const held = 0.25 * spin * spin * u * u
+  const well = Math.log((1 - u + held) / (1 - u + held + tilt * u * u))
+  return well + tilt * radius + swing + turn
+}
+
+// How far the plane's turn is let go near a half turn and a whole one: by sin^2 / (sin^2 + (TILT_LET_GO a_perp I)^2),
+// a_perp I the angle the drag twists the ray by. A stand-in for the orders past the first, which bound the turn
+// where its stiffness vanishes; a quarter of the twist held Kerr's rays best from cameras 5, 12 and 28.9 r_s off
+// (the three facts over kerrTiltTime's code)
+export const TILT_LET_GO = 0.25
+
+/**
+ * What the spin's part in the ray's plane adds to the time of an image (the spin's blocks hold its part square to the
+ * plane, chi cos i, whole), at its first order in a_perp^2: from the point at 1 / `u` to a camera `camera` r_s from
+ * the hole, along the still hole's ray of the impact parameter `b` that a far camera sees having swept `swept` round
+ * the hole (the image's `sweep` and the camera's leg), a_perp's parts `along` the camera's way from the hole and
+ * `across` it toward the way the image sweeps (r_s, of a = chi / 2), `spin` chi cos i. In r_s / c; the law the still
+ * hole's rows' last two numbers are made of, which LIGHT_TIME_GLSL's tiltTime reads.
+ * A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+ * taken as recommended), 14.12.2026. What it leaves out: the orders past a_perp^2 (a_perp^4, a_par^2 a_perp^2 and
+ * on: a spin's ray is followed as the still hole's ray with Kerr's terms added at their first order), and near a
+ * half turn and a whole one, where the plane's stiffness vanishes and the first order's turn grows without bound, the
+ * turn let go by its twist (TILT_LET_GO), a stand-in for those orders. Where it stops holding: from the default
+ * camera (28.9 r_s off), places 2 to 12 r_s from the hole by both images, at spins 0.5, 0.9 and 0.998 in the spin's
+ * equator and 30 degrees off it, it leaves Kerr's ray followed directly (kerrTimeReach) 0.035 r_s / c off at most,
+ * 0.09 px, where the spin's blocks alone left 0.20 r_s / c, 0.55 px; nearer cameras put rays that skim the photon's
+ * orbit within a few r_s of the hole, where the orders past the first grow: from 12 r_s it leaves 0.55 r_s / c at
+ * most where the blocks left 1.19, from 5 r_s 0.67 where they left 1.31, 18 places of 444 and 23 of 420 left worse
+ * than the blocks did (spins 0.9 and 0.998, places 1.3 to 4 r_s, pixels 0.5 to 2 shadows out), most of them a ray
+ * near a half turn or one that skims the orbit; a place within the table's last rows (1 to 1.07 r_s), where the
+ * integrals grow as the climb's log. What nature's law would cost: Kerr's ray through the place and the camera
+ * solved in lambda and eta, its Carlson integrals and Jacobi's functions an image a round (kerrRayFrom's, some
+ * hundreds of operations, a secant of two constants), against here a read the still hole's time already makes,
+ * four points of the camera's leg and some fifty operations
+ */
+export function kerrTiltTime (u: number, sweep: number, swept: number, b: number, camera: number, along: number, across: number, spin: number) {
+  const [radius, drag] = tiltSums(u, b, leavingCosine(u, swept, b) < 0)
+  const at = 1 / camera
+  const [legRadius, legDrag] = tiltSums(at, b, false)
+  return tiltLaw(u, sweep, b, along, across, spin, radius - (legRadius - at * at / (1 - at)), drag - legDrag)
 }
 
 // Where the table's edges are worked out, a hair inside them: 10^8 r_s for the row infinitely far, 1 + 10^-6
@@ -500,11 +639,12 @@ let made: Float32Array | null = null
 /**
  * The table the card reads, LIGHT_TIME_COLUMNS points a row of a far camera's sweep from 0 to LIGHT_TIME_SWEEP,
  * LIGHT_TIME_CHANNELS numbers a point. First LIGHT_TIME_ROWS rows of sqrt(r_s / r) from 0 to 1 round a hole that
- * does not spin: the far camera's time from the point less the closed form (lightTimeForm), in r_s / c, and the
- * cosine the light leaves the point at (leavingCosine); 83 ms in Node. Then a block of as many rows for each spin
+ * does not spin: the far camera's time from the point less the closed form (lightTimeForm), in r_s / c, the
+ * cosine the light leaves the point at (leavingCosine), and the integrals of the spin's part in the ray's plane
+ * (tiltSums); 83 ms in Node before the last two. Then a block of as many rows for each spin
  * of kerrTimeSpin (F45): Kerr's far time from the point along its own ray in the equator of that spin (kerrThrough)
- * less kerrTimeForm, the cosine its light leaves the point at (kerrCosine), and its lambda in r_s; the middle block,
- * spin 0, the still hole's own with its b. Worked out once, the first time it is asked for
+ * less kerrTimeForm, the cosine its light leaves the point at (kerrCosine), and its lambda times u; the middle block,
+ * spin 0, the still hole's own with its b times u. Worked out once, the first time it is asked for
  */
 export function lightTimeTable () {
   if (made) return made
@@ -520,10 +660,13 @@ export function lightTimeTable () {
       const at = (row * LIGHT_TIME_COLUMNS + column) * LIGHT_TIME_CHANNELS
       table[at] = farLightTime(u, b, cosine) - lightTimeForm(u, b, cosine)
       table[at + 1] = cosine
+      const [radius, drag] = tiltSums(u, b, cosine < 0)
+      table[at + 2] = radius
+      table[at + 3] = drag
       const spun = ((1 + still) * LIGHT_TIME_ROWS * LIGHT_TIME_COLUMNS) * LIGHT_TIME_CHANNELS + at
       table[spun] = table[at]
       table[spun + 1] = cosine
-      table[spun + 2] = b
+      table[spun + 2] = b * u
       for (let block = 0; block < KERR_TIME_SPINS; block++) {
         if (block === still) continue
         const a = 0.5 * kerrTimeSpin(block)
@@ -532,7 +675,7 @@ export function lightTimeTable () {
         const into = ((1 + block) * LIGHT_TIME_ROWS * LIGHT_TIME_COLUMNS) * LIGHT_TIME_CHANNELS + at
         table[into] = time - kerrTimeForm(u, lambda, a, kerrCos)
         table[into + 1] = kerrCos
-        table[into + 2] = lambda
+        table[into + 2] = lambda * u
       }
     }
   }
@@ -576,7 +719,11 @@ export const MCVITTIE_LEG_GLSL = `  // The growth's share of a light's time by M
 // (BEHIND_GLSL, which the text joins after), since a card's asin is 0.00007 off near 0, a share of the sum
 // as small as b. Then the image's time is the table's numbers between its points with the closed form, less
 // the leg
-export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians, round a still hole and below them a block for each spin of Kerr's ray (F45), with its lambda
+export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians, round a still hole with the integrals of a spin's part in the ray's plane, and below them a block for each spin of Kerr's ray (F45), with its lambda
+
+  // The still hole's radial and drag integrals of a spin's part in the ray's plane at the image imageTime last read,
+  // from its own read of the table (tiltSums of light_time.ts), which tiltTime takes
+  vec2 imageTilt = vec2(0.0);
 
   // The time from a camera "camera" from the hole out to infinity along the ray of the impact parameter b,
   // less R + ln R at the far end R (outTime of light_time.ts)
@@ -600,12 +747,13 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
   // the point at, which is taken while it is under 0.3 and goes over to b's own, of the table's sign, by 0.6
   // (b's has a square root where c is 0, the table's its curve between points, which r c makes much of far
   // away). The closed form, less the camera's leg; past the table's last sweep the ray winds on the photon
-  // sphere, b_c a radian
+  // sphere, b_c a radian. The same read hands imageTilt the point's integrals of a spin's part in the ray's plane
   float imageTime (float far, float swept, float b, float camera) {
     float r = max(far, 1.000001);
     float u = 1.0 / r;
     vec2 at = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(u) * LIGHT_LAST_ROW + 0.5) / LIGHT_HEIGHT);
-    vec2 held = texture(u_lightTime, at).rg;
+    vec4 held = texture(u_lightTime, at);
+    imageTilt = held.ba;
     float across = b * b * u * u * (1.0 - u);
     float own = (held.y < 0.0 ? -1.0 : 1.0) * sqrt(max(1.0 - across, 0.0));
     float cosine = mix(held.y, own, smoothstep(0.3, 0.6, abs(held.y)));
@@ -618,7 +766,8 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
   // Round a spinning hole (F45; kerrImageTime of light_time.ts says how): the spin's blocks of the table below the
   // still hole's rows, at "spin", chi cos i of the ray's plane, between the two blocks it falls between (THORNE_SPIN
   // sin(pi x / 2), x evenly from -1 to 1): Kerr's far time of the point "far" from the hole over its closed form, the
-  // cosine its light leaves the point at, and its ray's lambda in r_s, at the far camera's sweep "swept"
+  // cosine its light leaves the point at, and its ray's lambda in r_s (the table's lambda / r times far), at the far
+  // camera's sweep "swept"
   vec3 kerrHeld (float far, float swept, float spin) {
     float u = 1.0 / max(far, 1.000001);
     float x = (asin(clamp(spin / KERR_TOP, -1.0, 1.0)) / 1.57079633 + 1.0) * KERR_MIDDLE;
@@ -627,7 +776,8 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     float row = sqrt(u) * LIGHT_LAST_ROW + 0.5 + LIGHT_ROWS * (1.0 + block);
     vec3 lower = texture(u_lightTime, vec2(column, row / LIGHT_HEIGHT)).rgb;
     vec3 upper = texture(u_lightTime, vec2(column, (row + LIGHT_ROWS) / LIGHT_HEIGHT)).rgb;
-    return mix(lower, upper, x - block);
+    vec3 held = mix(lower, upper, x - block);
+    return vec3(held.xy, held.z / u);
   }
 
   // The camera's own leg of Kerr's ray of "lambda" round the spin "a" (r_s, half of chi cos i) in its plane's
@@ -685,14 +835,76 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
   // How long the light of an image takes to the camera round a spinning hole (F45), in r_s / c: along Kerr's ray in
   // its plane's equator of the spin "spin" (chi cos i, above 0 the ray turning with the hole) through the point "far"
   // from the hole and the camera "camera" from it, "sweep" the image's sweep from the camera to the point. The far
-  // camera's sweep to the point is the image's and Kerr's camera leg of that ray, taken from the still hole's
-  // ("swept", imageTime's) by one turn, where kerrImageTime of light_time.ts turns until it holds; less that leg's time
+  // camera's sweep to the point s is the image's and Kerr's camera leg of that ray, sweep + leg(s) - s = 0, solved
+  // from the still hole's ("swept", imageTime's) by one turn and a secant through the two, where kerrImageTime of
+  // light_time.ts halves until it holds; less that leg's time. The turn alone left the time up to 0.64% off from
+  // cameras 12 and 28.9 r_s away (the mirror's points, 6.6 r_s / c of a point 1000 r_s off), the secant 0.012%
   float kerrImageTime (float far, float sweep, float swept, float camera, float spin) {
     float a = 0.5 * spin;
     vec3 held = kerrHeld(far, swept, spin);
     float turned = sweep + kerrLeg(held.z, a, camera).x;
+    float first = turned - swept;
     held = kerrHeld(far, turned, spin);
-    return kerrFar(far, turned, held, a) - kerrLeg(held.z, a, camera).y;
+    float second = sweep + kerrLeg(held.z, a, camera).x - turned;
+    float fall = second - first;
+    float solved = turned - (abs(fall) > 0.000001 ? second * first / fall : -second);
+    held = kerrHeld(far, solved, spin);
+    return kerrFar(far, solved, held, a) - kerrLeg(held.z, a, camera).y;
+  }
+
+  // The camera's own leg of the integrals of a spin's part in the ray's plane (tiltSums of light_time.ts, from the
+  // camera "camera" from the hole out to infinity along the still hole's ray of b), the radial one (x, its climb's
+  // linear part not added) and the drag's (y): legTime's four points of its angle, where dv / S = ds / (beta g)
+  vec2 tiltLeg (float b, float camera) {
+    float bent = max(b, 0.000001);
+    float beta = bent * sqrt(1.0 - 1.0 / camera);
+    float sine = min(beta / camera, 1.0);
+    float middle = 0.5 * angleOf(sine, sqrt(1.0 - sine * sine));
+    vec4 s = middle * (1.0 + vec4(-0.8611363116, -0.3399810436, 0.3399810436, 0.8611363116));
+    vec4 u = sin(s) / beta;
+    vec4 c = cos(s);
+    vec4 g = sqrt(max(1.0 - bent * bent * u * u * (1.0 / camera - u) / max(c * c, vec4(0.000001)), vec4(0.000001)));
+    vec4 measure = 1.0 / ((1.0 - u) * g * beta);
+    vec4 rise = g * c;
+    vec4 weights = vec4(0.3478548451, 0.6521451549, 0.6521451549, 0.3478548451);
+    return middle * vec2(dot(-0.5 * (rise * rise + u * u) / (1.0 - u) * measure, weights), dot(u * measure, weights));
+  }
+
+  // What the spin's part in the ray's plane adds to an image's time round a spinning hole, at its first order in
+  // a_perp^2 (kerrTiltTime of light_time.ts says how, and its simplification's three facts): the place "far" from the
+  // hole, the image's sweep from the camera "camera" from the hole "sweep", the still hole's b, a_perp's parts "along"
+  // the camera's way from the hole and "across" it toward the way the image sweeps (r_s, of a = chi / 2), "spin" chi
+  // cos i of the ray's plane, and "held" the place's far integrals, imageTilt as imageTime read them: the well's climb
+  // with the whole spin, the radial and the polar terms, and the plane's turn, let go by its twist near a half turn
+  // and a whole one
+  float tiltTime (float far, float sweep, float b, float camera, float along, float across, float spin, vec2 held) {
+    float tilt = along * along + across * across;
+    vec2 leg = tiltLeg(b, camera);
+    float radius = held.x - leg.x;
+    float drag = held.y - leg.y;
+    float sn = sin(sweep);
+    float cs = cos(sweep);
+    float swing = (along * along * (sweep + sn * cs) + across * across * (sweep - sn * cs) + 2.0 * along * across * sn * sn) / (4.0 * max(b, 0.000001));
+    float twist = TILT_LET_GO * sqrt(tilt) * abs(drag) * min(sweep / 1.5707963, 1.0);
+    float turn = 0.5 * drag * drag * across * (across * cs - along * sn) * b * sn / (sn * sn + twist * twist + 0.000000000001);
+    float u = 1.0 / max(far, 1.000001);
+    float well = 0.25 * spin * spin * u * u + 1.0 - u;
+    return log(well / (well + tilt * u * u)) + tilt * radius + swing + turn;
+  }
+
+  // tiltTime of an image whose place stands "toPlace" from the hole and whose camera "toCamera" from it, round the spin
+  // "kerr" (its unit axis and chi, imageKerr's), "spin" chi cos i of the ray's plane as the caller takes it, "other" the
+  // second image, which sweeps the other way round: a_perp's parts from the axis's along the camera's way and square
+  // to it toward the place; a place on the sight itself, whose plane the caller takes through the axis (spin 0), in
+  // that plane
+  float kerrTilt (vec3 toCamera, vec3 toPlace, vec4 kerr, float spin, bool other, float far, float sweep, float b, float camera) {
+    vec3 ahead = normalize(toCamera);
+    vec3 side = toPlace - dot(toPlace, ahead) * ahead;
+    if (length(side) <= 0.000001 * length(toPlace)) side = kerr.xyz - dot(kerr.xyz, ahead) * ahead;
+    float wide = length(side);
+    float a = 0.5 * kerr.w;
+    float across = wide > 0.0 ? (other ? -a : a) * dot(kerr.xyz, side) / wide : 0.0;
+    return tiltTime(far, sweep, b, camera, a * dot(kerr.xyz, ahead), across, spin, imageTilt);
   }
 
 ${MCVITTIE_LEG_GLSL}
@@ -737,4 +949,5 @@ ${MCVITTIE_LEG_GLSL}
   .replace(/KERR_MIDDLE/g, `${(KERR_TIME_SPINS - 1) / 2}.0`)
   .replace(/KERR_TOP/g, THORNE_SPIN.toFixed(8))
   .replace(/SHADOW_EDGE/g, CRITICAL_IMPACT.toFixed(8))
+  .replace(/TILT_LET_GO/g, TILT_LET_GO.toFixed(8))
   .replace(/MCVITTIE_LOST/g, MCVITTIE_LOST.toFixed(1))

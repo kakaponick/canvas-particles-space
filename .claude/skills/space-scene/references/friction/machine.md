@@ -81,7 +81,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   a later `wsl.exe` call; the file was gone, and the run's numbers with it.
 - Cause: the distro stops once its last session ends, and starts again with `/tmp` empty.
 - Missing: the runner the WSL entry below asks for, its log kept on the Windows drive. Meanwhile a run's output
-  goes to a folder of `/mnt/c`, beside the checkout.
+  goes to the worktree's `scratch/` under `/mnt/c`.
 - Where: `scripts/remnant/fetch.sh` (the habit, in its header), the WSL of this machine.
 
 ### A script of the Windows drive run under WSL from Git Bash (2026-12-11)

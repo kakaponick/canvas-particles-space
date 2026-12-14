@@ -78,7 +78,9 @@
 //                    body stood when their light left it (the light's time of light_time.ts, joined after BEHIND_GLSL)
 //   step_disc.ts     footprint and discOf, a particle's disc by its depth, and offPicture and clipAgainst, the
 //                    picture's edges
-//   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
+//   step_seen.ts     seenStroke, the camera's view of a move, where each image stood when its light left, both
+//                    images in one call of the retarded solve
+//   step_stroke.ts   stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light
 // The show
 //   step_claim.ts    what a shape claims (shapeSpot, claimRank, shapeTakes, which main asks), and the passes of its census
@@ -123,6 +125,7 @@ import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHAPE_GLSL } from './step_shape'
 import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
+import { SEEN_GLSL } from './step_seen'
 import { STROKE_GLSL } from './step_stroke'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
@@ -190,6 +193,7 @@ ${PAST_GLSL}
 ${RETARDED_STEPPED_GLSL}
 ${LINE_SEEN_GLSL}
 ${DISC_GLSL}
+${SEEN_GLSL}
 ${STROKE_GLSL}
 ${GAS_STEP_GLSL}
 ${SHAPE_SPOT_GLSL}

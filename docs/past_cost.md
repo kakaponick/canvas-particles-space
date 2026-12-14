@@ -42,8 +42,13 @@ at 200 000 (`696304c`). Matter's rows are at Orbit Birth or a sheet share of 0.3
 | **Expansion** (E13g, master: the falls, 459, cut) | Expansion 0.01 | 66 694 | 3.07 s (0.12) | 19.5 s (0.47) |
 | | Expansion −0.01 | 82 342 | 3.97 s (0.12) | 24.2 s (0.46) |
 | | Expansion 1, −1 | 667, 824 | 0.12 s (0.12) | |
+| **Expansion below Inertia 1: the longer of its span and the damped falls** (14.12.2026, master: Expansion's span, 275 to 2 745, cut; not read on the card, the times by Expansion's rows above, 0.047 ms a step at 24 000 and 0.29 at 200 000) | Expansion −1, Inertia 0.5 | 14 686 | about 0.7 s (0.12) | about 4.3 s |
+| | Expansion −1, Inertia 0.9 and 0 | 2 989, 29 356 | about 0.14 and 1.4 s (0.12) | about 0.9 and 8.5 s |
+| | Expansion −0.3, Inertia 0.9, 0.5 and 0 | 13 192, 65 704, 131 392 | about 0.6, 3.1 and 6.2 s | about 3.9, 19 and 38 s |
+| | Expansion −3, Inertia 0.9, 0.5 and 0 | 17 126, 85 374, 170 731 | about 0.8, 4.0 and 8.0 s | about 5.0, 25 and 50 s |
+| | Expansion 0.3, Inertia 0.5 | 104 904 | about 4.9 s | about 30 s |
 | **Under Orbital Force** (E13h, master: the falls or the crossings, cut) | Orbital Force 40, Base Speed 0, 1 024 falls | 470 016 | 15.9 s (0.12) | 105 s (0.47) |
-| | Orbital Force 40, Base Speed 1, four crossings | 356 | 0.12 s (0.12) | 0.49 s (0.36) |
+| | Orbital Force 40, Base Speed 1, eight crossings since 14.12.2026 (the times read at four, 356 steps; the 356 more add 0.019 s and 0.064 s by the step's 0.053 and 0.18 ms, not read) | 712 | 0.12 s (0.12) | 0.49 s (0.36) |
 | **The stream's own state** (E22, master: 1 024 falls, or the falls, 459, cut) | Orbital Force 40, Base Speed 0, placed | none | 2.43 s (15.9) | 20.3 s (105) |
 | | Orbital Force 10, Base Speed 0, placed | none | 1.39 s (0.12) | |
 | | Relativity 0, Orbital Force 40, Base Speed 0, placed | none | 7.0 to 8.6 s (0.12) | |

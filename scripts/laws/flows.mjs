@@ -18,18 +18,28 @@ const THICK = 0.06
 const ALPHA = 0.1
 
 export default function flows ({ law }, m) {
-  const { createFlowSettings, layPath, PATH_TEXELS } = m.flows
+  const { createFlowSettings, layPath, pathTexel, PATH_TEXELS } = m.flows
   const { createOrbitTuning } = m.orbiters
   const { SHADOW_RADII, PHOTON_SPHERE } = m.units
-  // The path laid for the knobs given, read back off its table: the radius row's radii in r_s, the seconds (r_s / c)
-  // and radians from the farthest at each
+  // The path laid for the knobs given, its radius row as layPath sums it, in doubles (pathTexel; the table's floats
+  // are the mirror row pathAt's): the radii in r_s, the seconds (r_s / c) and radians from the farthest at each. The
+  // floats' last digits are some 5% of two texels' time apart near the plunge, where they read Schwarzschild's L at
+  // 2.5 r_s 7% off
   const lay = ({ gravity = 1, falloff = 2, relativity = 0, farClock = 0, swirl = 1, from = FROM, to = TO, alpha = ALPHA, thick = THICK, spin = 0, growth = 0 } = {}) => {
     const flow = createFlowSettings()
     const laid = layPath(flow, from, to, SPREAD, SHADOW_RADII, 1, 1, { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), gravity, gravityFalloff: falloff, gravityRelativity: relativity }, farClock, swirl, alpha, thick, 1, spin, growth)
     const far = flow.track[0]
     const near = flow.track[1]
     const radius = i => SHADOW_RADII * Math.exp(far + i * (near - far) / (PATH_TEXELS - 1))
-    return { laid, flow, radius, time: i => flow.path[i * 4], turn: i => flow.path[i * 4 + 1] }
+    const times = new Float64Array(PATH_TEXELS)
+    const turns = new Float64Array(PATH_TEXELS)
+    const texel = new Float64Array(2)
+    for (let i = 0; i < PATH_TEXELS && laid; i++) {
+      pathTexel(i, texel)
+      times[i] = texel[0]
+      turns[i] = texel[1]
+    }
+    return { laid, flow, radius, time: i => times[i], turn: i => turns[i] }
   }
   // The rate the path turns at and the speed it moves in at, between the radius row's texels `i` and `i + 1`, at
   // the radius between them
@@ -103,6 +113,7 @@ export default function flows ({ law }, m) {
     const f = r => 1 - 1 / r - (growth * r) ** 2
     const path = lay({ relativity: 1, farClock: 1, swirl: 0, growth })
     t.is('a path stands', path.laid, true)
+    // The table's reach in doubles as layPath works it out (flow.track), which the card's uniform takes as its float
     t.within('its farthest radius, the turnaround radius, in the flow\'s radii', path.flow.track[0], Math.log(R / SHADOW_RADII), 1e-9)
     t.within('its nearest, the photon sphere', path.flow.track[1], Math.log(PHOTON_SPHERE / SHADOW_RADII), 1e-9)
     for (const r of [4, 8]) {

@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### fxc's seconds of two trees, one read from the cache of a quieter run (2026-12-14)
+- Wanted / got: the frame's step with both images' retarded solve in one call against `3ad578e9`; `lab.mjs hlsl` read
+  fxc 581.5 -> 881.7 s, the before side read from its cache of a run that compiled it alone, the after side compiled
+  beside two compiles of the past's program. The two texts run through fxc at the same moment read 1 065 and 468 s.
+- Cause: the cache keeps each text's seconds with its counts, and the machine's load moves a compile by half and more.
+- Missing: `lab.mjs hlsl` compiling both trees' texts afresh at the same moment when it is to compare their seconds
+  (a `--time` option), or printing a cached side's seconds as such.
+- Where: `scripts/lab/hlsl_compile.mjs` (CACHE); docs/checks.md, "What a shader compiles to is read without the
+  card" (the habit: the two trees' HLSL kept with `--keep` and run through fxc together).
+
 ### The values a loop carries, found by cutting the text one call at a time (2026-12-13)
 - Wanted / got: E63, the step's temporaries at the defaults back to 163 after E61's 166; `lab.mjs hlsl --loops` told
   how many components the loop of the pieces carried (223 before E61, 235 after E63's first form), never which, so

@@ -55,6 +55,7 @@ export const shaderTexts = m => ({
   'echo table': m.blast_echo.echoTableFragmentShaderSource,
   'composite with the moving echo': m.webgl_shaders.compositeMovingEchoFragmentShaderSource,
   'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
+  'echo sheet outrun table': m.blast_echo_moving.echoSheetOutrunShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
   sheet: m.webgl_shaders.gridVertexShaderSource,
   'line program': m.marks_program.marksVertexShaderSource,
@@ -278,7 +279,7 @@ export function mirrorRows (m) {
   // main hole's r_s: the second hole of `size`, `gap` r_s off along x about their centre, turning about z at
   // Kepler's rate, each hole's spin, and how many times slower than the world's the light runs
   const {
-    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, heardBefore, lightFloor, movingLegFine,
+    ECHO_SHEET, ECHO_SHEET_ANGLES, LIGHT_PAIR, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoMovingTraced, echoSheetShape, frameClockTable, heardBefore, lightFloor, movingLeg, movingLegFine,
     sheetCell, sheetHere, sheetRel, sheetTexel
   } = m.blast_echo_moving
   const { PAIR_CLOCK, CLOCK_HOLES, clockHoles } = m.pair_clock
@@ -373,6 +374,9 @@ export function mirrorRows (m) {
     { size: 0.7, gap: 20.8, slow: 3, c1x: 0, c1y: 0, c1z: 0, c2x: 0, c2y: 0, c2z: 0, inspiral: 0, precession: 0 },
     { size: 1, gap: 5.7, slow: 1, c1x: 0.886, c1y: 0, c1z: -0.156, c2x: 0, c2y: 0, c2z: 0, inspiral: 1, precession: 1 }
   ]
+  // The rows' names of MOVING_PAIRS, a row each
+  const MOVING_ROUNDS = ['the closest pair', 'Size 0.5 at 6', 'the closest pair, both holes spinning', 'Size 0.7 at 20.8, Light Crossing 3',
+    'the closest pair closing and precessing'].map((round, k) => ({ pairs: [k], round }))
   // The reference's light-time to a place, worked out once an input
   const movingLegs = new Map()
   const movingLegSeen = input => {
@@ -599,7 +603,7 @@ export function mirrorRows (m) {
   // The light time's table as the renderer will send it, and the images of points round the hole whose times
   // the row imageTime reads: each image's b the ray's own through the point, solved with the leg summed
   // finely, and its sweep with the camera's leg
-  const { LIGHT_TIME_HEIGHT, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime, comovingLightTime, leavingCosine, kerrImageTime, kerrRay } = m.light_time
+  const { LIGHT_TIME_HEIGHT, LIGHT_TIME_COLUMNS, LIGHT_TIME_CHANNELS, lightTimeTable, imageLightTime, outTime, comovingLightTime, leavingCosine, kerrImageTime, kerrRay, kerrTiltTime } = m.light_time
   let timeTableMade = null
   const timeTable = () => (timeTableMade ??= table(LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable(), { channels: LIGHT_TIME_CHANNELS }))
   // Those a frame can show: no more than 55 degrees off the camera's axis
@@ -1330,7 +1334,9 @@ export function mirrorRows (m) {
     // late where the first image comes at 5.999, and the closing pair's grain at (1.6, 0.2) gaps edge on, 13 r_s
     // behind the blast, read texels by a shadow's edge dark at 32 shots
     ...[
-      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
+      // A row a pair, so a law lays one pair's inputs: the five as one row took 82 and 200 s, each pair's reference
+      // light from launches over the whole sky a second a place (14.12.2026)
+      ...MOVING_ROUNDS
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingLeg, round ${round}`,
       law: 'how long the light of a blast between two holes that turn or spin takes to a place, through the pair where it stands at each moment of the light, against the first of every image of the blast there, found from launches over the whole sky and followed in steps forty times finer to a thousand millionth of the distance',
@@ -1357,8 +1363,36 @@ export function mirrorRows (m) {
       tolerance: 0.02,
       ...(waits ? { waits, inDoubles: true } : {})
     })),
+    // F26: where a hole outruns the blast's light the sheet table's pass of its own (echoSheetOutrunShaderSource)
+    // seeks the light over the whole sky too (echoOutrunSky), its marches the card's steps times the outrun. The
+    // closest pair, its holes at 0.209 c, under Light Crossing 10, 20 and 48 (outruns of 2.1, 4.2 and 10, F26's law's
+    // least); places in the orbit's plane and above it, 4 and 12 r_s from the centre, and one 30 r_s off. A row a place
+    // and outrun: the card's text read in Node takes 50 s a place at an outrun of 10, and twice that at 20, which F26's
+    // law holds against the first of every image
+    ...[10, 20, 48].flatMap(slow => [[11.09, 4.59, 0], [-1.53, 3.7, 3], [-11.09, -4.59, 3], [30, -4, 2]].map(([tx, ty, tz]) => ({
+      name: `echoOutrunSky, round the closest pair at Light Crossing ${slow}, at (${tx}, ${ty}, ${tz})`,
+      law: 'how long the light of a blast between two holes that outrun it takes to a place, the first light found over the whole sky by rings of launches round the place, a bracket along a ring and Newton\'s steps, and in planes through each hole, the marches the card\'s steps times the outrun',
+      sides: [
+        glsl('echo sheet outrun table', 'echoMovingLeg', {
+          run: 'float late = echoMovingLeg(vec3(tx, ty, tz), vec3(-gap * size / (1.0 + size), 0.0, 0.0), vec3(gap / (1.0 + size), 0.0, 0.0), vec3(0.0), vec4(1.0, size, floor1, floor2), vec4(0.0, 0.0, 1.0, rate), slow, vec3(c1x, c1y, c1z), vec3(c2x, c2y, c2z), ' + SHEET_CLOCK + ');',
+          gives: ['length(vec3(tx, ty, tz)) + late'],
+          uniforms: input => sheetClockUniforms(clockOf(input), -heardBefore(input.slow, Math.hypot(input.tx, input.ty, input.tz), input.gap), 2 * input.slow * Math.hypot(input.tx, input.ty, input.tz))
+        }),
+        ts('blast_echo_moving.ts', 'movingLeg', input => [Math.hypot(input.tx, input.ty, input.tz) + movingLeg(movingPairOf(input), input.tx, input.ty, input.tz)])
+      ],
+      inputs: [{ ...MOVING_PAIRS[0], slow, tx, ty, tz, rate: movingRate(MOVING_PAIRS[0]), floor1: lightFloor(1, 0, 0, 0), floor2: lightFloor(1, 0, 0, 0) }],
+      // One text twice, a search that stops at the first shot within its aim's miss, 0.2% of the distance
+      // (ECHO_LEG_AIM): a rounding of the last digit hands another shot within it, and both texts hold that light.
+      // At (30, -4, 2) under Light Crossing 48 the twin's planes stopped at a shot 2.6e-5 of the light-time sooner,
+      // the card's text at the sky's (14.12.2026); at outruns of 2.1 and 4.2 the eight places held within 3.6e-8
+      said: m.blast_echo.ECHO_LEG_AIM,
+      // On a card the echo's bar, 2% of the light-time (F13's)
+      tolerance: 0.02
+    }))),
     ...[
-      { pairs: [0, 1, 2, 3, 4], round: 'a turning pair' }
+      // A row a pair, so a law lays one pair's inputs: the five as one row took 82 and 200 s, each pair's reference
+      // light from launches over the whole sky a second a place (14.12.2026)
+      ...MOVING_ROUNDS
     ].map(({ pairs, round, waits }) => ({
       name: `echoMovingGrain, round ${round}`,
       law: 'the grain of a sheet of dust a pixel shows round a pair that turns or spins, and how late its light shows it lit, its ray followed back through the pair where it stands at each moment and the sheet\'s table of the blast\'s light against both followed finely, the blast\'s light the first of every image from launches over the whole sky',
@@ -1526,7 +1560,7 @@ export function mirrorRows (m) {
         far, camera: 1 / u, g, lift: turnaroundLift(g), turn: m.units.PHOTON_SPHERE + turnaroundLift(g)
       }))),
       // In r_s / c: eight points a stretch against the twin's 384, near the horizon where the term goes as
-      // 1 / (R - R_h) at its root (not run: the operator's word of 13.12.2026, no tests)
+      // 1 / (R - R_h) at its root
       said: 0.0001,
       // and a card's floats in the logarithms and the root of e^2 - f
       tolerance: 0.001
@@ -1547,6 +1581,10 @@ export function mirrorRows (m) {
       // Both images of places within the frame from 3 r_s to six tenths of the way to the camera, round the default
       // hole's comoving camera at Expansion 1.2, 3 and 10, whose light that camera receives
       inputs: later(comovingTimedPoints),
+      // In doubles the card's text reads Schwarzschild's time off the table and sums each leg at eight points, so it
+      // says what those say (14.12.2026: the table 2.3e-4 of the time at worst, a place 33 r_s out seen across the
+      // hole, and the legs 2.5e-4, a ray that turns 1.03 of the photon sphere's b out after nearly a whole turn)
+      said: 0.003,
       // As a share of the time: the table's reach (imageTime's 0.001) over e, and the time's share left after the
       // growth's legs take theirs off Schwarzschild's (some 2.5 times at Expansion 10)
       tolerance: 0.003
@@ -2242,8 +2280,7 @@ export function mirrorRows (m) {
       // Rays from the hole's way to 0.9 of the most a still hole's ray through the camera has, turning with spins
       // 0.5 and 0.9 and against 0.9 (a in r_s, half of chi), from cameras 12, 29 and 770 r_s off
       inputs: [12, 28.9, 770].flatMap(camera => [0.25, 0.45, -0.45].flatMap(a => [0.0001, 0.01, 0.1, 0.4, 0.7, 0.9].map(share => ({ lambda: share * camera / Math.sqrt(1 - 1 / camera), a, camera })))),
-      // legTime's bar, its four points the same, written on 13.12.2026 and not run (the operator's word of that
-      // day, no tests): a weight or a point written wrong shows as thousandths
+      // legTime's bar, its four points the same: a weight or a point written wrong shows as thousandths
       said: 2e-5,
       tolerance: 2e-5
     },
@@ -2252,8 +2289,8 @@ export function mirrorRows (m) {
       law: 'how long the light of each image of a point near a spinning hole takes to the camera, along Kerr\'s ray in its plane\'s equator',
       // The step reads it (F45) off the spin's blocks of the light time's table, between the two spins chi cos i falls
       // between and the table's points, Kerr's camera leg summed at four points, the far camera's sweep taken from
-      // the still hole's by one turn. Its twin is the law the blocks are made of, summed finely, turned until the
-      // sweep holds (kerrImageTime of light_time.ts); the still hole's sweep and b as timedPoints solves them
+      // the still hole's by one turn and a secant. Its twin is the law the blocks are made of, summed finely, the
+      // sweep solved by halving (kerrImageTime of light_time.ts); the still hole's sweep and b as timedPoints solves them
       sides: [
         glsl('light time', 'kerrImageTime', {
           run: 'float time = kerrImageTime(far, sweep, swept, camera, spin);',
@@ -2267,9 +2304,34 @@ export function mirrorRows (m) {
       inputs: later(() => timedPoints().filter(({ far, camera }) => camera > 10 && far >= 3).flatMap(({ far, swept, b, camera }) =>
         [0.5, 0.9, 0.998, -0.5, -0.9].map(spin => ({ far, sweep: swept - legOf(b, camera), swept, camera, spin })))),
       // Half a pixel at the paces F44's law reads near the hole (9 to 12 px a r_s / c), 0.05 r_s / c, of a light time
-      // of some 30 r_s / c; written on 13.12.2026 and not run (the operator's word of that day, no tests)
+      // of some 30 r_s / c
       said: 0.002,
       tolerance: 0.002
+    },
+    {
+      name: 'tiltTime',
+      law: 'what the spin\'s part in the plane of each image\'s ray adds to its light\'s time round a spinning hole, at its first order',
+      // The step reads the place's radial and drag integrals off the still hole's rows of the light time's table, in
+      // the read imageTime makes, sums the camera's leg of them at four points and adds the closed forms. Its twin is
+      // the law those rows are made of, both ends summed finely (kerrTiltTime of light_time.ts)
+      sides: [
+        glsl('light time', 'tiltTime', {
+          run: 'float before = imageTime(far, swept, b, camera); float time = tiltTime(far, sweep, b, camera, along, across, spin, imageTilt);',
+          gives: ['time'],
+          uniforms: () => ({ u_lightTime: timeTable() })
+        }),
+        ts('light_time.ts', 'kerrTiltTime', ({ far, sweep, swept, b, camera, along, across, spin }) => [kerrTiltTime(1 / far, sweep, swept, b, camera, along, across, spin)])
+      ],
+      // Both images of points from 1.6 r_s to 1000 seen from cameras 3, 12 and 29 r_s off; the spin 0.998 (a 0.499 r_s)
+      // in the ray's plane at four ways from the camera's (its plane over the pole), and 0.6 of it square to the plane
+      inputs: later(() => timedPoints().flatMap(({ far, swept, b, camera }) => [[0, 1, 0], [0.5, 0.866, 0], [-0.7, 0.7, 0], [0.48, -0.64, 0.6]].map(([along, across, square]) =>
+        ({ far, sweep: swept - legOf(b, camera), swept, b, camera, along: 0.499 * along, across: 0.499 * across, spin: 0.998 * square })))),
+      // The table's points read between leave 0.0039 r_s / c at worst, in doubles and in a card's floats alike, of a
+      // point 1.6 r_s from the hole ten degrees past straight behind it from 29 r_s, where the plane's turn near a half
+      // turn changes fastest: 0.05 px at the paces F44's law reads near the hole; a column read for the next, or a
+      // part's sign the other way, shows as tenths
+      said: 0.005,
+      tolerance: 0.005
     },
     {
       name: 'blackBodyLight',

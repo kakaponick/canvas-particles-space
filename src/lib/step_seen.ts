@@ -1,0 +1,140 @@
+// How the camera sees a particle's move (field_step.ts joins it before step_stroke.ts): seenStroke, through the
+// camera's pose now and in the frame before, the near plane's cut and the disc; with a world line, where each image
+// stands when its light left (step_retarded.ts), both images in one call of the retarded solve. It takes what the
+// particle's loop hands on, Stepped of step_record.ts, and writes into it what the stroke draws (step_stroke.ts)
+
+export const SEEN_GLSL = `  // Strokes are cut where they pass this close in front of the camera, in scene units
+  const float NEAR = 1.0;
+
+  // How the camera sees a particle that went from "from" to "at" in this step: its stroke from where it
+  // stood, through the camera of the frame before, to where it stands, through this one, cut where it
+  // crosses the near plane; a particle that stood still on the screen draws its disc there. Writes the
+  // stroke's ends and its distances into "did", what the loop hands on, and gives where the particle stands
+  // as this camera sees it; false for a stroke that is not seen or lies off the picture. A move behind the camera
+  // comes back with its distances below 0, for its second image alone
+  bool seenStroke (vec3 from, vec3 at, inout Stepped did, out vec3 seenTo) {
+    float pivot = s_holeDepth;
+    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    vec3 fromPivot = vec3(from.xy, from.z - pivot);
+    vec3 seenFrom = vec3(dot(u_poseFrom[0].xyz, fromPivot), dot(u_poseFrom[1].xyz, fromPivot), dot(u_poseFrom[2].xyz, fromPivot)) +
+      vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w);
+    vec3 atPivot = vec3(at.xy, at.z - pivot);
+    seenTo = vec3(dot(u_pose[0].xyz, atPivot), dot(u_pose[1].xyz, atPivot), dot(u_pose[2].xyz, atPivot)) + offset;
+    // With a world line (lineOf) its primary image's ends stand where it stood when their light left
+    // (step_retarded.ts): the end where the light this camera sees left it, the start where the light the camera
+    // of the frame before saw did, solved from when the last step found it left (lightLeft). Without one no
+    // image's time is kept.
+    // A body born in place keeps its age in lightLeft's b while it is young (below 0, step_record.ts), and is
+    // solved unseeded: while the light the camera sees left before its birth nature draws nothing of it, and its
+    // stroke starts where it was born (retardedEnds). It is grown once its age passes both images' delays by two
+    // frames' spans, past which a delay, which changes slower than the clock, does not catch it
+    vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
+    vec2 solve = lightLeft.xy;
+    vec4 hole = vec4(0.0);
+    if (did.retarded) {
+      seeLine(seenTo, did);
+      if (solve.y < 0.0) {
+        did.lineAge = -1.0 - solve.y + did.lineSpan;
+        solve.y = 0.0;
+      }
+      hole = imagingHole(did.lineAt, eye);
+    }
+    else lightLeft = vec4(0.0);
+    // Both images' ends in one call of the retarded solve, its first round the primary's and its second the second
+    // image's, which the stroke draws (did.secondTo, did.secondBack, did.secondKept): a card's compiler writes a
+    // function out again wherever it is called, and the solve holds the light's time, Kerr's and the stepped past
+    // (PAST_GLSL). The second is solved once the primary's stroke is seen, by the hole whose image it is as the
+    // stroke picks it, where the stroke draws it: with a world line, while Ray Image draws and a hole stands in front,
+    // where the picture's margin leaves the stroke. Each round reads, where the past is stepped, the motion its light
+    // left with where the cursor then stands (pastSeen), which the light block and the stroke take
+    int images = 1;
+    for (int image = 0; image < images; image++) {
+      vec3 to = vec3(0.0);
+      vec3 back = vec3(0.0);
+      vec3 frame = vec3(0.0);
+      vec3 motion = vec3(0.0);
+      if (did.retarded) {
+        retardedEnds(did, hole, image > 0, solve, to, back);
+        if (pastOn) motion = pastSeen(frame);
+      }
+      if (image > 0) {
+        did.secondSolved = true;
+        did.secondTo = to;
+        did.secondBack = back;
+        did.secondKept = solve;
+        did.secondMotion = motion;
+        did.secondFrame = frame;
+        continue;
+      }
+      if (did.retarded) {
+        lightLeft.xy = solve;
+        if (did.lineAge >= 0.0) {
+          if (solve.x > did.lineAge) return false;
+          if (did.lineAge > max(solve.x, lightLeft.z) + 2.0 * did.lineSpan) did.lineAge = -1.0;
+        }
+        // What stood behind the camera when the light this camera sees left it is out of its primary image's view,
+        // as a body that has flown past it: the near plane below cuts the stroke there and its share of the light
+        seenTo = to * (pivot / s_focal);
+        seenFrom = back * (pivot / s_focal);
+      }
+      // The move nearer than the near plane is cut away, and with it its share of the particle's light. A move wholly
+      // past the near plane on the camera's far side shows nothing of its primary image, whose light passed the
+      // camera, but a hole's second image of it, its light come round the hole, may stand in view (stroke): its ends
+      // are taken through the camera's centre, at the picture's point opposite the place, which imageShift reads back
+      // to the place by its depth below 0. Its disc is drawn as wide as a body's at its distance seen straight on, and
+      // carries the light of the disc footprint gives the point opposite, the area its depth and its stretch off the
+      // picture's middle give it: the second image's gain reads the place in that flat measure (imageGain), whose
+      // stretch the area takes back, as in front, so the image carries its share of the inverse square of the distance
+      float kept = 1.0;
+      bool behind = did.retarded && seenFrom.z <= -NEAR && seenTo.z <= -NEAR && s_rayImage > 0.0 && s_frontAway > 0.0;
+      if (!behind && (seenFrom.z < NEAR || seenTo.z < NEAR)) {
+        if (seenFrom.z < NEAR && seenTo.z < NEAR) return false;
+        float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
+        if (seenFrom.z < NEAR) {
+          seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+          kept = 1.0 - cut;
+        } else {
+          seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+          kept = cut;
+        }
+      }
+      vec2 vanish = vec2(s_vanishX, s_vanishY);
+      vec2 start = seenFrom.xy * (s_focal / seenFrom.z) + vanish;
+      vec2 end = seenTo.xy * (s_focal / seenTo.z) + vanish;
+      vec2 away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
+      vec3 disc = behind ? discOf(vec2(length(seenFrom), length(seenTo)) / (pivot / s_focal), vanish) : discOf(away, end);
+      if (behind) disc.z *= length(seenFrom) * length(seenTo) * length(vec3((end - vanish) / s_focal, 1.0)) / (seenFrom.z * seenTo.z);
+      else if (offPicture(start, end, disc.x)) return false;
+      did.drawn = true;
+      did.start = start;
+      did.end = end;
+      did.away = away;
+      did.kept = kept;
+      did.disc = disc;
+      did.pastMotion = motion;
+      did.pastFrame = frame;
+      // The second image's round, where the stroke draws it (did.retarded, imaged, rayShare above 0): its hole the one
+      // the stroke picks from the end as the picture's margin leaves it (the stroke's own cut, before imagedBy)
+      vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
+      vec4 secondHole = b_row(1, 0);
+      if (!did.retarded || s_frontAway <= 0.0 || !(s_rayImage > 0.0 && !isClaimed(look)) || rayNear(mainHole, secondHole, s_rayImage) <= 0.0) continue;
+      float margin = max(MIN_CLIP_MARGIN, disc.x * 0.5 + 2.0);
+      vec2 low = vec2(-margin);
+      vec2 high = vec2(s_width, s_height) + margin;
+      if (!(away.y < 0.0) && (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high)))) {
+        vec2 delta = end - start;
+        vec2 span = vec2(0.0, 1.0);
+        if (!clipAgainst(-delta.x, start.x - low.x, span) || !clipAgainst(delta.x, high.x - start.x, span) ||
+          !clipAgainst(-delta.y, start.y - low.y, span) || !clipAgainst(delta.y, high.y - start.y, span)) continue;
+        end = start + delta * span.y;
+        away = mix(away.xx, away.yy, span);
+      }
+      int which = imagedBy(end, away.y, mainHole, secondHole, eye);
+      did.secondHole = which;
+      hole = which == 0 ? mainHole : secondHole;
+      solve = lightLeft.zw;
+      images = 2;
+    }
+    return true;
+  }
+`

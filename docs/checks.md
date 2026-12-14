@@ -26,6 +26,11 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   graphics context, `scripts/laws/stand_in.mjs`; a law entered as `waiting` prints at every run. A law's
   points reach as far as its knob's slider does: the law of Ray Image's images sampled 15.6 r_s, Image Reach's
   default, while the slider reached 52 r_s, where a point was drawn 6.7% off.
+- **A past's span is read against how long its field takes to stand**, on the step's model from the scene's own
+  first births (`stepModel` and `sceneOf`, as `olderPart` of `scripts/laws/birth.mjs` starts them), by where the
+  bodies stand and not by a point: a trap holds them along a line and they swing in it, and one that leaks lets
+  a few out for good, so a fill is the step from which the count off its place stays at what it keeps
+  (14.12.2026: Expansion below Inertia 1, 0 to 3 of 5 600 off at Expansion −3 and Inertia 0.9).
 - **`pnpm test` holds the mirrors too**: a law written in GLSL and again in TypeScript, or in two shaders, is
   a row of `scripts/mirrors/rows.mjs` (its header gives a row's shape, its tolerance and `waits`), the GLSL
   function named, never a line, and worked out in Node by `scripts/mirrors/glsl_run.mjs`, a model of the card.
@@ -119,7 +124,9 @@ says how to run it and read what it prints. `docs/frame_cost.md` holds what each
   dormant branch or a reshape is read here in minutes, before any bench; it takes no turn (it draws and links
   nothing), its browser's two seconds wait out a measurement, its compiles run beside one at below-normal
   priority, which moved no bench (1.009 of the step without them, the runs' spread 6.2%), and it keeps
-  master's results by their text's hash. It cannot tell time: what a count costs a frame and
+  master's results by their text's hash, the seconds with them: a cached side's seconds are its own run's load, so
+  two trees' seconds are read off their HLSL (`--keep`) run through fxc at the same moment (the step's one call of the
+  retarded solve read 881.7 against a cached 581.5, and 468 against 1 065 run together, 14.12.2026). It cannot tell time: what a count costs a frame and
   a compile's seconds are the card's; its own fxc seconds are /O3's alone (F39's flow program read 3.1 -> 305 s while
   the page's cold start held, 52.9 and 52.8 s against 49.5 and 46.7), so a compile is judged by `measure.mjs`'s
   "page: drawing" of both builds, in turn. E22's passes as landed (`1cc2020b` against `d240c395`): the step's

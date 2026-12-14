@@ -116,10 +116,16 @@ stand unrun, their laws and rows in place:
 
 - **E64, a piece's bound under Inertia's drag.** Built 13.12.2026: under Inertia below 1 a piece is bounded by the
   drag's error as the pull changes along it (`dragSpan`, `DRAG_BIAS` in `step_kerr.ts`, `step_space_clock.ts`,
-  `step_space_whirl.ts` and the step's model). Unrun: "Where every newborn falls from rest toward one hole, the field
-  its fall places is the one the step's whole past leaves ..." (`scripts/laws/birth.mjs`) both ways at Inertia 0.9,
-  the row `dragSpan`, the past's rounds (`took`) against master's under Inertia 0.9 and 0.5, the size where the card
-  runs a past under drag. No tests, the operator's word of 13.12.2026.
+  `step_space_whirl.ts` and the step's model). Run 14.12.2026, the operator's word of 13.12.2026 lifted for it: "Where
+  every newborn falls from rest toward one hole, the field its fall places is the one the step's whole past leaves
+  ..." (`scripts/laws/birth.mjs`) holds both ways at Inertia 0.9, 0 and 11 of 15 000 faster than the other's fastest,
+  under 14; the row `dragSpan` holds on the card (RTX 3070, 864 inputs, 1.24e-7 of its 1e-5); the past's rounds on the step's model, the bound against none, 2.166 against 2.131 a body-step at Inertia
+  0.5, 2.238 against 2.200 at 0.9 and 2.404 against 2.362 at 0.9 round Spin 0.5 (+1.6 to 1.8%). Found: the bound does
+  not hold the error it names. The dragged fall's whole past still meets the horizon at 0.70469 c (0.70472 with no
+  bound) where the placed field reads 0.70388 and pieces four times finer 0.70397; a bound 0.3 and 0.1 as long reads
+  0.70411 and 0.70396, so the excess falls as the piece, not its square, and the leapfrog's S^2 term is not its cause.
+  The bound a tenth as long costs 2.6 times the rounds (5.9 a body-step, the most 119 to 260 against 24 to 37), on every
+  frame below Inertia 1. Unrun: the size where the card runs a past under drag.
 - **F4, light takes time where it is free.** Built 13.12.2026: a flow's strokes and the traced disc's map of each
   crossing are drawn where their matter stood when its light left (`seenEnd` in `line_shaders.ts`, `placeAt`,
   `mapDelay`). Unrun: "A clump of a traced flow is drawn on each crossing's map where it stood when that crossing's
@@ -129,17 +135,19 @@ stand unrun, their laws and rows in place:
   (`docs/scene/flight.md`). No tests, the operator's word of 13.12.2026.
 - **F25, a blast's light through the far field of a turning pair.** Built 13.12.2026: past half c / Omega of a hole
   the blast's light, the camera's ray and the camera's frame hear it from its retarded moment (`hearAt`, `lightRow`,
-  `echoSwing`, `RETARDED_FROM`, `PAIR_APART`; `docs/scene/echo.md`). Unrun: "Light hears each hole of a turning
-  pair from where it stood at the light's retarded moment ..." and "Far from a turning pair the card's steps hold
-  the blast's light ..." (`scripts/laws/echo.mjs`), the composite's and the sheet table's time against master and
-  their programs' compile. Beside them: a pair that merges while the light runs is heard merged at once far off,
+  `echoSwing`, `RETARDED_FROM`, `PAIR_APART`; `docs/scene/echo_retarded.md`). Run 14.12.2026: "Light hears each hole of a
+  turning pair from where it stood at the light's retarded moment ..." holds; "Far from a turning pair the card's
+  steps hold the blast's light ..." holds at Light Crossing 1 and 3 since light carries its clock where no root runs forward (14.12.2026,
+  `docs/scene/echo.md`); the
+  step now crosses no edge of a hole's join (`RETARDED_PAST`), which held the closest pair's grain row. Unrun: the
+  composite's and the sheet table's time against master and their programs' compile. Beside them: a pair that merges while the light runs is heard merged at once far off,
   where nature's field still carries the pair's. No tests, the operator's word of 13.12.2026.
 - **F26, a blast's light where a hole outruns it.** Built 13.12.2026: past an outrun of 1 the sheet table is traced
   by a pass of its own that inverts launches over the whole sky, its marches 96 steps times the outrun, 20 times at
   most (`outrunSky`, `echoOutrunSky`, `echoSheetOutrun`, `echoSheetOutrunShaderSource`). Unrun: the law waiting for
   F26 in `scripts/laws/echo.mjs` ("Where a hole outruns the blast's light every place the blast's light reaches is
-  lit at its first light", products 10 and 20), the survey at an outrun, the row of `echoOutrunSky` against
-  `outrunSky`, the outrun table's time and compile, `sheetHere`'s on the main thread, and whether the bound of 20
+  lit at its first light", products 10 and 20: run 14.12.2026, 8 of 24 places dark at 10, 3 of 20 at 20), the
+  survey at an outrun, the outrun table's time and compile, `sheetHere`'s on the main thread, and whether the bound of 20
   holds light slowed past it. Light in a sliver of launches between two of a ring's is not sought; that law says
   whether a place is left dark by it. No tests, the operator's word of 13.12.2026.
 - **F41, the camera that moves with the growth.** Built 13 and 14.12.2026: round a lone still hole in a growing or
@@ -192,8 +200,9 @@ stand unrun, their laws and rows in place:
 - **F42, the sheet table by a hole.** Built 14.12.2026 by way B (65c98d75): the card lays the table from the
   blast's light front over a fixed sky of 512 x 257 launches, the least crossing's time kept by depth, the search
   only where the front lays nothing. The fixed sky in place of the halvings by a photon sphere is a simplification,
-  its three facts dated over `ECHO_FRONT` under the standing word of 09.12.2026. Unrun: the law waiting for F42 in
-  `scripts/laws/echo.mjs` (the fixed sky's light at (80, 22) round the close spinning pair face on), `lab.mjs
+  its three facts dated over `ECHO_FRONT` under the standing word of 09.12.2026. The law waiting for F42 in
+  `scripts/laws/echo.mjs` (the fixed sky's light at (80, 22) round the close spinning pair face on), run 14.12.2026:
+  8.163 r_s / c after its distance at c against the reference front's 7.638, 5.2% where the bar is 2%. Unrun: `lab.mjs
   sheet` (which needs a twin of the card's front, and the reference front's bound that closes by the winding,
   before it can judge the card's table: tooling for a check), the front's cost against master's search. No tests,
   the operator's word of 13.12.2026.

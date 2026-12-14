@@ -13,6 +13,8 @@ them.
      from it (the `space` MCP server serves the `dist/` of the checkout the session started in). Commit work
      in progress before an experiment and undo it by its own edit, never `git checkout <file>`. Rebase as
      soon as master lands on your files (`git log <base>..master -- <files>`), while a conflict is a few hunks.
+     What the task writes beside the change (bundles, logs, stills, benches) goes in the worktree's
+     `scratch/`, which git and lint ignore and step 4 takes away with the worktree.
   3. Land with `node scripts/land.mjs` (`--drop` does step 4 too), the work committed, its commits folded
      onto `git merge-base HEAD master`, never onto `master`, and `git diff --stat master HEAD` listing the
      task's files alone. It waits for the machine's one landing, rebases, runs the checks the diff owes,
@@ -47,6 +49,10 @@ them.
   it. A rented machine still waits for the operator's own word.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
   to the task; its checks are those of "Checking a change".
+- **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
+  each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
+  `turn.mjs waits` and `land.mjs log` give the queue as it stands; `docs/checks.md` how the card and the
+  laws' threads are shared.
 - **One package of `docs/physics_plan.md` an agent** (12.12.2026): once it lands, the agent stops and reports;
   the next package, a follow-up too, goes to a fresh agent with a brief of its own, never chained onto the
   thread that landed the last.

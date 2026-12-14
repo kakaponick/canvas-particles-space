@@ -357,7 +357,11 @@ export default function light ({ law }, m) {
 
   // F34: round two holes light climbs out of the pair's metric, g = sqrt(-g_00 at the source / -g_00 at the camera).
   // Two equal still holes 10 r_s apart (Distance 10 r_s in hole radii, Orbit Speed 0), the camera moved in to 29 r_s
-  // from the main one along its line of sight; the camera's climb is the number advance hands the composite
+  // from the main one; it circles the pair's centre at the default Orbit Angle and Pitch (cameraPose of
+  // camera_pose.ts: c - A^T b, c the point (0, 0, depth) it circles, b's depth that less the move in), so it stands
+  // off the main hole's line of sight, nearer the second hole or farther as the angle puts it: the law written on
+  // 13.12.2026 stood it on that line, 31 r_s from the second hole where the scene's camera stood 35.7, and read the
+  // engine 6% off a camera that was not there (14.12.2026). The camera's climb is the number advance hands the composite
   // (cameraClimb), the source's the step's own text (pairLapse and climbedBy of step_light.ts, cut out and run in
   // doubles and as a card rounds it) for a body at rest 10 r_s from each hole, handed the product of the holes' wells
   // as the step lays it. The two together against the pair's metric (pairMetric of pair_metric.ts) at both places;
@@ -387,11 +391,19 @@ export default function light ({ law }, m) {
     t.near('the gap between the holes, r_s', gap / rs, 10, 0.01)
     t.is('the holes stand still', Math.hypot(step.holeVelX, step.holeVelY, step.holeVelZ, step.companionVelX, step.companionVelY, step.companionVelZ), 0)
     const e = line.map(c => c / gap)
-    // The camera on the main hole's line of sight, the scene's z running away from it; the body 10 r_s from each
-    // hole, off the middle of the line square to it, toward the camera's side
-    const camera = [first[0], first[1], first[2] - D * rs]
+    // The camera on its circle round (0, 0, depth), the scene's z running away from it, turned by Orbit Angle (yaw)
+    // and raised by Pitch: back from that point by the depth less the move in, along the third row of the circle's
+    // turn (cos pitch sin yaw, sin pitch, cos pitch cos yaw); no roll, head turn or sideways move at these settings.
+    // The body 10 r_s from each hole, off the middle of the line square to it, toward the camera's side
+    t.is('the camera neither rolls, turns its head nor moves sideways', Math.hypot(step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch, step.cameraMoveRight, step.cameraMoveUp), 0)
+    const back = step.holeDepth - step.cameraMoveIn
+    const yaw = step.cameraYaw
+    const pitch = step.cameraPitch
+    const camera = [-back * Math.cos(pitch) * Math.sin(yaw), -back * Math.sin(pitch), step.holeDepth - back * Math.cos(pitch) * Math.cos(yaw)]
+    t.near('the camera\'s distance from the main hole on its circle, r_s', Math.hypot(...[0, 1, 2].map(c => camera[c] - first[c])) / rs, 1 / composite.traceU, 1e-6)
     const middle = [0, 1, 2].map(c => 0.5 * (first[c] + second[c]))
-    const toCamera = [0, 0, -1]
+    const fromMiddle = [0, 1, 2].map(c => camera[c] - middle[c])
+    const toCamera = fromMiddle.map(c => c / Math.hypot(...fromMiddle))
     const along = toCamera[0] * e[0] + toCamera[1] * e[1] + toCamera[2] * e[2]
     let square = toCamera.map((c, i) => c - along * e[i])
     if (Math.hypot(...square) < 1e-6) square = [e[1], -e[0], 0]
@@ -412,8 +424,11 @@ export default function light ({ law }, m) {
     const from2 = [0, 1, 2].map(c => (body[c] - second[c]) / rs)
     const own = (1 - 1 / Math.hypot(...from1)) * (1 - 1 / Math.hypot(...from2))
     const want = Math.sqrt(atBody / atCamera)
+    // The reader takes each input as a float: the vectors are built in the lines from their parts
+    const parts = (name, vector) => Object.fromEntries(vector.map((part, c) => [`${name}${'xyz'[c]}`, part]))
+    const inputs = { own, gap: gap / rs, ...parts('a', from1), ...parts('b', from2), ...parts('e', e) }
     for (const [how, run] of readers) {
-      const [shifted] = run({ own, from1, from2, e, gap: gap / rs, sizes: [1, 1] }, 'float shifted = 0.0; float kept = climbedBy(pairLapse(own, 0.0, from1, from2, e, gap, sizes), shifted);', ['shifted'],
+      const [shifted] = run(inputs, 'vec3 from1 = vec3(ax, ay, az); vec3 from2 = vec3(bx, by, bz); vec3 line = vec3(ex, ey, ez); float shifted = 0.0; float kept = climbedBy(pairLapse(own, 0.0, from1, from2, line, gap, vec2(1.0)), shifted);', ['shifted'],
         { u_step: numbers })
       t.within(`the body's light seen from the camera, g, against the pair's metric's${how}`, 2 ** (shifted + composite.cameraClimb), want, 0.001)
     }
@@ -424,24 +439,20 @@ export default function light ({ law }, m) {
   // (wellOf of step_laws.ts; a body carried with the growth by its comoving frame's pace, comoving of
   // step_expansion.ts): all it sees comes in 1 / pace bluer, whichever way it comes, the Doppler of its carry against
   // the static frame being the light's stretch over its way (E9). The camera on the hole's line, D read off the lens's
-  // camera in the lighter hole's r_s; Expansion 0.15 stands it within the turnaround radius, 3 past it; a shrinking
-  // space keeps the static camera, its well Kottler's counted at the turnaround radius (holeWell). The step's text
-  // takes a carried body's clock so, a body carried beside the camera seen unshifted
-  law('The camera that moves with the growth climbs by its own clock against the far one: at Expansion 0.15 and 3 round the default hole its climb is -log2(shellPace(D)) at Redshift 1 within 1e-5, D its distance in the lighter hole\'s r_s, a shrinking space\'s static camera at Expansion -1 -log2(holeWell(D)) / 2, and the step climbs a body carried with the growth by its comoving frame\'s pace', t => {
-    const { holeWell, shellPace } = m.units
+  // camera in the lighter hole's r_s; Expansion 0.15 stands it within the turnaround radius, 3 past it. A shrinking
+  // space takes the same camera, moving in (F41's remainder, 14.12.2026: the step's far clock the growing one's with
+  // time turned), so at Expansion -1 its climb is the same law, D in the heavier hole's r_s. The step's text takes a
+  // carried body's clock so, a body carried beside the camera seen unshifted
+  law('The camera that moves with the growth climbs by its own clock against the far one: at Expansion 0.15, 3 and -1 round the default hole its climb is -log2(shellPace(D)) at Redshift 1 within 1e-5, D its distance in the comoving camera\'s hole\'s r_s, lighter in a growing space and heavier in a shrinking one, and the step climbs a body carried with the growth by its comoving frame\'s pace', t => {
+    const { shellPace } = m.units
     for (const expansion of [0.15, 3, -1]) {
       const { composite, step } = frameOf(m, { fieldEnabled: false, cameraFloat: 0, threeD: true, gravityRedshift: 1, expansion })
       const D = 1 / composite.traceU
       t.above(`Expansion ${expansion}: the hole's turnaround radius stands past the photon sphere, r_s`, step.holeLift, 0)
-      if (expansion > 0) {
-        t.above(`Expansion ${expansion}: the camera moves with the growth, the lens's growth`, step.lensGrowth, 0)
-        t.within(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off (the turnaround radius ${(1.5 + step.holeLift).toFixed(1)}): its climb against -log2(shellPace(D)), doublings`,
-          composite.cameraClimb, -Math.log2(shellPace(D, step.holeLift)), 1e-5)
-      } else {
-        t.is(`Expansion ${expansion}: the camera stands still, the lens's growth`, step.lensGrowth, 0)
-        t.within(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off: its climb against -log2(holeWell(D)) / 2, doublings`,
-          composite.cameraClimb, -0.5 * Math.log2(holeWell(D, step.holeLift)), 1e-5)
-      }
+      if (expansion > 0) t.above(`Expansion ${expansion}: the camera moves with the growth, the lens's growth`, step.lensGrowth, 0)
+      else t.below(`Expansion ${expansion}: the camera moves in with the shrinking, the lens's growth`, step.lensGrowth, 0)
+      t.within(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off (the turnaround radius ${(1.5 + step.holeLift).toFixed(1)}): its climb against -log2(shellPace(D)), doublings`,
+        composite.cameraClimb, -Math.log2(shellPace(D, step.holeLift)), 1e-5)
     }
     const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     t.is('the step\'s climb of a body carried with the growth is its comoving frame\'s pace squared', /k == 0 && pushed < 0\.0\) \{[^}]*float pace = comoving\(from\)\.x;\s*climb \*= pace \* pace;/.test(stepText), true)

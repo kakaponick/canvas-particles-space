@@ -24,6 +24,13 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |
 | the blast's echo (Dust Depth, Light Crossing, the dust's sheet) | [scene/echo.md](scene/echo.md) | A blast lights its dust when its light gets there |
+| the echo round a lone hole: still, spinning, a planet, the camera that moves with the growth | [scene/echo_hole.md](scene/echo_hole.md) | Round a lone hole the ray is followed to the sheet |
+| the echo round a still pair, its table of the blast's light | [scene/echo_pair.md](scene/echo_pair.md) | Round a still pair light keeps the field of two still holes |
+| the echo round a pair that moves or spins: light's pull, the camera's rays on a grid, the camera's clock | [scene/echo_moving.md](scene/echo_moving.md) | Round a pair that moves or spins light keeps the pair's whole metric |
+| the pair's clock the echo lays its holes by (orbit, merger, precession) | [scene/echo_clock.md](scene/echo_clock.md) | The holes stand where the pair's clock puts them at the light's own time |
+| the moving pair's sheet table: its frame, front, search and shots | [scene/echo_sheet.md](scene/echo_sheet.md) | The blast's light round such a pair is a table over the dust's sheet |
+| the echo far from a turning pair (F25, the retarded moment) | [scene/echo_retarded.md](scene/echo_retarded.md) | Far from a turning pair the light hears each hole from its retarded moment |
+| the echo where a hole outruns the blast's light (F26) | [scene/echo_outrun.md](scene/echo_outrun.md) | Where a hole outruns the blast's light |
 | the camera that moves with the growth (F41) | [scene/comoving_camera.md](scene/comoving_camera.md) | Its rays, sky and shadow; It sees a place carried with the growth where the place stood when its light left |
 | a planet in the hole's stead | [scene/planet.md](scene/planet.md) | A planet in the hole's stead; Its own mass, the hole's unit; It stands in the scene; Its map is handed over |
 | a neutron star in the hole's stead | [scene/neutron_star.md](scene/neutron_star.md) | A neutron star in the hole's stead; Its surface lies inside the rim seen, and takes what reaches it; Its face is bent by its own gravity; Its surface is as hot as its field lets heat out; Its light is a black body's, reddened by the climb and shifted by its turn; It turns about its spin's axis; Its dipole's loops; Its face is all of it that is drawn |

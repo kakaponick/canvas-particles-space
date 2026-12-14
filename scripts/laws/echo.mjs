@@ -479,7 +479,8 @@ export default function echo ({ law, waiting }, m) {
   })
 
   // The sheet table's passes in 60 frames of a pair with a blast out, the Blast Clock held, or run with the scene
-  // where `runs`: the pass sets the viewport to its own size, its angles by its distances
+  // where `runs`: each trace clears the table's colour once, four numbers (its depth after, one). The viewport at
+  // the table's size counted traces until the blast's light front (F42, 14.12.2026) set it twice a trace
   function sheetTraces (settings, runs = false) {
     const calls = []
     const { scene, input } = sceneOf(m, { companionSize: 0.7, blast: 3, ...settings }, { calls })
@@ -488,7 +489,7 @@ export default function echo ({ law, waiting }, m) {
       if (runs) input.settings.blast += 1 / 60
     }
     if (scene.frame.composite.echoMoving !== 1) return -1
-    return calls.filter(([name, args]) => name === 'viewport' && args[2] === E.ECHO_SHEET_ANGLES && args[3] === m.blast_echo.ECHO_TABLE_RADII).length
+    return calls.filter(([name, args]) => name === 'clearBufferfv' && args[2]?.length === 4).length
   }
 
   law('The sheet\'s table is traced when its shape moves in the sheet\'s own frame, which a camera turning about itself leaves alone: a pair that stood one way at the blast is traced once under the camera\'s sway, and one whose Blast Clock is held, a blast at another moment each frame, on every frame', t => {
@@ -872,13 +873,23 @@ export default function echo ({ law, waiting }, m) {
   // The card's table is laid from the front itself (F42 by way B, 14.12.2026: ECHO_FRONT of blast_echo_moving.ts), a
   // fixed sky of launches with no halvings, laid at the lab's thresholds, the search only where it lays no light. Its
   // stand-in here is the reference front with no halving past its base sky (base 7: launches some 0.009 rad apart,
-  // the card's 0.012 round the equator), each texel at the weighted time of the triangle that lights it first
-  waiting('F42', 'The sheet table lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the blast\'s light front laid on a fixed sky with no halvings, as the card lays the table, lights the texel by the main hole within the echo\'s bar of 0.02 of the light-time from the blast of the 7.638 r_s / c after its distance at c the reference front finds', t => {
+  // the card's 0.012 round the equator), each texel at the weighted time of the triangle that lights it first. Its
+  // 327 680 triangles are 32 cases of neighbours, the least light of them the texel's: the sky as one case took
+  // 364 s (14.12.2026)
+  const FIXED_SKY = { rows: [FRONT_ROW], base: 7, deep: 0, far: 0 }
+  const FIXED_PARTS = 32
+  waiting('F42', 'The sheet table lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the blast\'s light front laid on a fixed sky with no halvings, as the card lays the table, lights the texel by the main hole within the echo\'s bar of 0.02 of the light-time from the blast of the 7.638 r_s / c after its distance at c the reference front finds', Array.from({ length: FIXED_PARTS }, (_, k) => k), part => {
     const { shape, pair } = layTable(m, SHEET_TABLES.find(table => table.name === FRONT_TABLE))
+    const front = frontOf(m, pair, shape, FIXED_SKY)
+    const from = Math.floor(front.faces * part / FIXED_PARTS)
+    const to = Math.floor(front.faces * (part + 1) / FIXED_PARTS)
+    return front.front(Array.from({ length: to - from }, (_, k) => from + k)).firstLight[FRONT_COLUMN]
+  }, (t, parts) => {
+    const { shape } = layTable(m, SHEET_TABLES.find(table => table.name === FRONT_TABLE))
     const at = [0, 0, 0]
     E.sheetPlace(at, shape, FRONT_COLUMN, FRONT_ROW)
-    const { firstLight } = frontOf(m, pair, shape, { rows: [FRONT_ROW], base: 7, deep: 0, far: 0 }).front()
-    const got = firstLight[FRONT_COLUMN]
+    const lit = parts.filter(light => light >= 0)
+    const got = lit.length > 0 ? Math.min(...lit) : -1
     t.above('the fixed sky\'s light, r_s / c after its distance at c (-1: dark)', got, 0)
     t.below('off the reference front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
   })
@@ -892,14 +903,18 @@ export default function echo ({ law, waiting }, m) {
   const OUTRUN_PLACES = [4, 12].flatMap(far => [0, 3].flatMap(lift => Array.from({ length: 8 }, (_, k) => [
     far * Math.cos(Math.PI * (k + 0.5) / 4), far * Math.sin(Math.PI * (k + 0.5) / 4), lift
   ])))
-  waiting('F26', 'Where a hole outruns the blast\'s light every place the blast\'s light reaches is lit at its first light: round the closest pair, Light Crossing times Orbit Speed times a hole\'s speed 10 and 20, the search against the first of every image from launches over the whole sky followed past half a turn, within the echo\'s bar of 0.02 of the light-time from the blast', [10, 20], (t, outrun) => {
+  // A case each outrun and place, their counts added and their widest the widest: the places of
+  // an outrun as one case took 348 s (14.12.2026)
+  const OUTRUNS = [10, 20]
+  const OUTRUN_CASES = OUTRUNS.flatMap(outrun => OUTRUN_PLACES.map((_, part) => [outrun, part]))
+  waiting('F26', 'Where a hole outruns the blast\'s light every place the blast\'s light reaches is lit at its first light: round the closest pair, Light Crossing times Orbit Speed times a hole\'s speed 10 and 20, the search against the first of every image from launches over the whole sky followed past half a turn, within the echo\'s bar of 0.02 of the light-time from the blast', OUTRUN_CASES, ([outrun, part]) => {
     const swift = 0.5 * 5.7 / 5.7 ** 1.5
     const pair = pairOf({ slow: outrun / swift })
     const fine = { step: E.MOVING_LEG_CARD.step / 2, steps: 4 * E.MOVING_LEG_CARD.steps * outrun }
     let reached = 0
     let dark = 0
     let widest = 0
-    for (const to of OUTRUN_PLACES) {
+    for (const to of [OUTRUN_PLACES[part]]) {
       const own = skyFirst(pair, to, 8, fine, 4 * Math.PI)
       if (own === Infinity) continue
       reached++
@@ -910,9 +925,15 @@ export default function echo ({ law, waiting }, m) {
       }
       widest = Math.max(widest, Math.abs(got - own) / Math.max(1, Math.hypot(...to) + own))
     }
-    t.above(`an outrun of ${outrun}: places the blast's light reaches, of ${OUTRUN_PLACES.length}`, reached, OUTRUN_PLACES.length / 2)
-    t.is(`an outrun of ${outrun}: of them dark`, dark, 0)
-    t.below(`an outrun of ${outrun}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, widest, 0.02)
+    return { outrun, reached, dark, widest }
+  }, (t, parts) => {
+    for (const outrun of OUTRUNS) {
+      const mine = parts.filter(one => one.outrun === outrun)
+      const sum = key => mine.reduce((total, one) => total + one[key], 0)
+      t.above(`an outrun of ${outrun}: places the blast's light reaches, of ${OUTRUN_PLACES.length}`, sum('reached'), OUTRUN_PLACES.length / 2)
+      t.is(`an outrun of ${outrun}: of them dark`, sum('dark'), 0)
+      t.below(`an outrun of ${outrun}: the farthest one's light-time off the first image's, as a share of the light-time from the blast`, Math.max(0, ...mine.map(one => one.widest)), 0.02)
+    }
   })
 
   // The far field of a turning pair (F25): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c each,
@@ -970,31 +991,48 @@ export default function echo ({ law, waiting }, m) {
   // F25's Done when: light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and
   // 3, in the card's steps with the card's rounds of the retarded moment, against the same launches followed in steps
   // forty times finer with the moment solved to the last digit; launches clear of the holes, in and off the orbit's
-  // plane and along its axis
+  // plane and along its axis. A launch's reference is held at twice its fineness (14.12.2026): light both take to the
+  // sphere within the bars, or both see the same hole take, settles it, and the card's light does the same. At Light
+  // Crossing 3 the holes run at 0.63 of the light: the second takes the launch along 0.3,1,0.1 and the first the launch
+  // along -0.4,-0.9,0.3, in both references and the card's steps, light carrying its clock where no root runs forward (lightAt of
+  // blast_echo_moving.ts); held at the root's floor, a stage past g_tt's 0 by the second hole stepped the card's light
+  // onto the sphere and the references forty and eighty times finer 47 r_s apart
   law('Far from a turning pair the card\'s steps hold the blast\'s light through the field each hole sent at its retarded moment (F25): light from the blast to spheres 50 to 1 000 r_s round the closest pair, at Light Crossing 1 and 3, against the same launch followed in steps forty times finer with the retarded moment solved to the last digit, its light-time within the row\'s bar of 0.01 and its landing within the aim\'s miss of 0.002 of the distance', t => {
     const card = new Float64Array(H.length)
     const fine = new Float64Array(H.length)
+    const finer = new Float64Array(H.length)
+    const FINER = { step: E.MOVING_FINE.step / 2, steps: 2 * E.MOVING_FINE.steps }
     const launches = [[0.3, 1, 0.1], [-0.4, -0.9, 0.3], [0.2, -0.3, 0.9], [0.05, 0.1, 1], [-0.6, 0.7, -0.4]]
     try {
       for (const slow of [1, 3]) {
         const pair = pairOf({ slow })
         let reached = 0
+        let settled = 0
         let late = 0
         let missed = 0
         for (const far of [50, 100, 200, 500, 1000]) {
           for (const v of launches) {
             E.RETARDED.rounds = 30
             const own = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], far, E.MOVING_FINE, fine)
+            const twice = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], far, FINER, finer)
             E.RETARDED.rounds = 3
             const got = E.movingMarch(pair, [0, 0, 0], v, 0, 1, [0, 0, 0], far, E.MOVING_LEG_CARD, card)
-            if (own !== 1) continue
+            if (own < 0 && twice === own) {
+              settled++
+              t.is(`Light Crossing ${slow}, ${far} r_s, launched along ${v}: the card's light is taken by the hole that takes the fine light`, got, own)
+              continue
+            }
+            if (own !== 1 || twice !== 1 || Math.abs(finer[H.time] - fine[H.time]) > 0.01 * fine[H.time] ||
+              Math.hypot(finer[H.place] - fine[H.place], finer[H.place + 1] - fine[H.place + 1], finer[H.place + 2] - fine[H.place + 2]) > m.blast_echo.ECHO_LEG_AIM * far) continue
+            settled++
             reached++
             t.is(`Light Crossing ${slow}, ${far} r_s, launched along ${v}: the card's light gets there`, got, 1)
             late = Math.max(late, Math.abs(card[H.time] - fine[H.time]) / fine[H.time])
             missed = Math.max(missed, Math.hypot(card[H.place] - fine[H.place], card[H.place + 1] - fine[H.place + 1], card[H.place + 2] - fine[H.place + 2]) / far)
           }
         }
-        t.above(`Light Crossing ${slow}: launches the fine light takes to their sphere, of 25`, reached, 20)
+        t.above(`Light Crossing ${slow}: launches the fine light settles alike at twice its fineness, of 25`, settled, 20)
+        t.above(`Light Crossing ${slow}: of them, those it takes to their sphere`, reached, 10)
         t.below(`Light Crossing ${slow}: the farthest the card's light-time stands off the fine light's, as a share of it`, late, 0.01)
         t.below(`Light Crossing ${slow}: the farthest the card's landing stands off the fine light's, as a share of the distance`, missed, m.blast_echo.ECHO_LEG_AIM)
       }

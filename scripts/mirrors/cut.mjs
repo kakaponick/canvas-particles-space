@@ -5,8 +5,9 @@
 // found wherever its part lives), and takes with it what it names, and what those name: the functions it
 // calls, the constants, the uniforms, the structs, the #defines. Nothing is found by a line or a place,
 // only by a name, so a cut that moves or renames what is round the function leaves a mirror standing.
-// A local's name is followed too: a function cut out names its locals and parameters apart from the program's functions
-// (a local `drawn` in the step takes in `drawn` of step_chance.ts, whose bitwise hash the reader stops at).
+// A parameter's name is the function's own and is not followed; a local's is followed: a function cut out names its
+// locals apart from the program's functions (a local `drawn` in the step takes in `drawn` of step_chance.ts, whose
+// bitwise hash the reader stops at).
 // A law that hands a uniform the function no longer reads (the text as it was before a change, run once to
 // see the law fail) names in the third argument the functions that declare it (`['d', 'dustLeft']` in
 // scripts/laws/blast.mjs): readGlsl refuses a uniform its text does not declare.
@@ -139,8 +140,11 @@ function read (piece) {
   }
   if (/^precision\b/.test(piece)) return { names: [], text: piece, always: true }
   if (piece.endsWith('}')) {
-    const name = /(\w+)\s*\(/.exec(piece)
-    return { names: name ? [name[1]] : [], text: piece, function: true }
+    const name = /(\w+)\s*\(([^)]*)\)/.exec(piece)
+    // Its parameters are its own names over the whole body, never the program's: pieceImage's `main` took in
+    // the program's main, and with it every function of the flow's shader and its struct
+    const own = new Set(name ? apart(name[2], ',').map(one => /(\w+)\s*(?:\[[^\]]*\]\s*)*$/.exec(one.trim())?.[1]).filter(Boolean) : [])
+    return { names: name ? [name[1]] : [], text: piece, function: true, own }
   }
   if (/^struct\b/.test(piece)) {
     const name = /^struct\s+(\w+)/.exec(piece)
@@ -172,7 +176,7 @@ export function cutFunction (source, name, also = []) {
     for (const piece of byName.get(wanted.pop()) ?? []) {
       if (taken.has(piece)) continue
       taken.add(piece)
-      wanted.push(...(piece.text.match(IDENTIFIER) ?? []))
+      wanted.push(...(piece.text.match(IDENTIFIER) ?? []).filter(word => !piece.own?.has(word)))
     }
   }
   return { version, text: pieces.filter(piece => taken.has(piece)).map(piece => piece.text).join('\n') }

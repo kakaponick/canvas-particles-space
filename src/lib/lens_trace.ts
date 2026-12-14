@@ -120,13 +120,21 @@ export function comovingRay (sine: number, cosine: number, u: number, g: number)
 // no ray of the comoving camera has that path, past asin(s / (g D)) of the hole's direction once the camera
 // stands past the growth's horizon
 export function comovingSeen (sine: number, cosine: number, u: number, g: number) {
+  const stretch = comovingStretch(sine, cosine, u, g)
+  if (!(stretch > 0)) return null
+  const s = Math.sqrt(1 - u)
+  return { sine: stretch * sine / s, cosine: (stretch * cosine - g / u) / s }
+}
+
+// comovingSeen's stretch: the comoving camera's direction is (stretch sine, stretch cosine - g / u) / s; none (0 or
+// below, or NaN) where no ray of the comoving camera has that path. Allocates nothing, for comovingShadow, which
+// comovingCamera runs some 170 times a frame
+function comovingStretch (sine: number, cosine: number, u: number, g: number) {
   const s = Math.sqrt(1 - u)
   const away = g / u
   const root = s * s - away * away * sine * sine
-  if (root < 0) return null
-  const stretch = away * cosine + Math.sqrt(root)
-  if (stretch <= 0) return null
-  return { sine: stretch * sine / s, cosine: (stretch * cosine - away) / s }
+  if (root < 0) return NaN
+  return away * cosine + Math.sqrt(root)
 }
 
 // 1 / the growth's own horizon round a still hole growing at g: the smaller root of u^2 (1 - u) = g^2, where
@@ -206,15 +214,25 @@ export function comovingSweep (theta: number, u: number, g: number) {
 // ray of b' = CRITICAL_IMPACT, which a static camera sees at sin = CRITICAL_IMPACT u s (shadowSeen), carried to
 // the comoving camera's sky. Far off it tends to sin = CRITICAL_IMPACT g, the whole sky at Nariai's growth;
 // Infinity where it is a hemisphere or more, or there is no hole to stand still in the growth. In a shrinking space
-// within the growth's horizon the same law, the boost toward the hole showing it smaller; past that horizon none, 0
+// within the growth's horizon the same law, the boost toward the hole showing it smaller; past that horizon none, 0.
+// A camera within the photon sphere (u above 2 / 3), where a shrinking space's heavier hole can stand it, sees the
+// static shadow's edge past a quarter turn from the hole, its cosine below 0
 export function comovingShadow (u: number, g: number) {
   if (g === 0) return shadowSeen(u)
   if (pastHorizon(u, g)) return 0
   if (Math.abs(g) * CRITICAL_IMPACT >= 1) return Infinity
-  const sine = CRITICAL_IMPACT * u * Math.sqrt(1 - u)
-  const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
-  if (!seen || seen.cosine <= 0) return Infinity
-  return seen.sine / seen.cosine
+  const sine = Math.min(CRITICAL_IMPACT * u * Math.sqrt(1 - u), 1)
+  const cosine = Math.sqrt(1 - sine * sine)
+  const edge = 3 * u > 2 ? -cosine : cosine
+  const stretch = comovingStretch(sine, edge, u, g)
+  // Within a shrinking space's horizon every static direction has its comoving ray (comovingSeen's stretch is above 0
+  // while f is): only rounding on the growth's horizon itself, where the boost toward the hole reaches light's speed
+  // and the shadow shrinks to nothing, loses it
+  if (!(stretch > 0)) return g < 0 ? 0 : Infinity
+  // comovingSeen's sine over its cosine, its s cancelled
+  const along = stretch * edge - g / u
+  if (along <= 0) return Infinity
+  return stretch * sine / along
 }
 
 // The comoving camera of a hole whose shadow Black Hole Size draws: the camera at 1 / u0 r_s of the hole with no
@@ -225,17 +243,49 @@ export function comovingShadow (u: number, g: number) {
 // keeps it under Nariai's, below sin(shadow) / CRITICAL_IMPACT.
 // In a shrinking space (g0 below 0; F41's remainder, 14.12.2026) the comoving camera sees the shadow smaller, so Size's
 // shadow asks a heavier hole, k above 1, whose own growth k g0 moves the camera, 1 / (k u0) of its r_s off, nearer the
-// growth's horizon: halving k between 1 and the k that stands the camera on that horizon, u0^2 (1 - k u0) = g0^2, where
-// the shadow it sees grows without end. A camera past that horizon already at k 1 sees no hole (pastHorizon): it keeps
-// k 1, its sky the past's infinity
+// growth's horizon or the hole's at the k that stands it there, u0^2 (1 - k u0) = g0^2 (H D / c stays, so f there is
+// 1 - k u0 - (g0 / u0)^2), and no nearer than CLOSEST_CAMERA, as the static camera stands. Along that way the shadow
+// grows to a largest: where the way ends at the growth's horizon (H D / c over sqrt(1 / 3)) the shadow shrinks again to
+// nothing there, where the camera's boost toward the hole reaches light's speed; where it ends at the hole's, a camera
+// that falls in sees a shadow under a hemisphere even at that horizon. The largest is found by
+// golden sections of k, and k halved below it for the shadow Size draws. Where even the largest is smaller (round the
+// default hole past Expansion -1.01, 14.12.2026), no hole the camera can stand still beside shows Size's shadow, and
+// the camera takes the one that shows it largest, the k of that largest: the picture as near Size's as nature lets it
+// be, going over into Size's without a jump, as the static camera held outside CLOSEST_CAMERA draws a hole as large as
+// the frame smaller. A camera past that horizon already at k 1 sees no hole (pastHorizon): it keeps k 1, its sky the
+// past's infinity
+const GOLDEN = 0.5 * (Math.sqrt(5) - 1)
+
 export function comovingCamera (u0: number, g0: number) {
   if (g0 === 0) return { u: u0, g: 0 }
   const target = shadowSeen(u0)
   if (g0 < 0) {
     if (pastHorizon(u0, g0) || comovingShadow(u0, g0) >= target) return { u: u0, g: g0 }
-    const most = Math.min((1 - (g0 * g0) / (u0 * u0)) / u0, 1 / u0)
+    let a = 1
+    let b = Math.min((1 - (g0 * g0) / (u0 * u0)) / u0, 1 / (CLOSEST_CAMERA * u0))
+    let c = b - GOLDEN * (b - a)
+    let d = a + GOLDEN * (b - a)
+    let shadowC = comovingShadow(c * u0, c * g0)
+    let shadowD = comovingShadow(d * u0, d * g0)
+    for (let i = 0; i < 90; i++) {
+      if (shadowC >= shadowD) {
+        b = d
+        d = c
+        shadowD = shadowC
+        c = b - GOLDEN * (b - a)
+        shadowC = comovingShadow(c * u0, c * g0)
+      } else {
+        a = c
+        c = d
+        shadowC = shadowD
+        d = a + GOLDEN * (b - a)
+        shadowD = comovingShadow(d * u0, d * g0)
+      }
+    }
+    const largest = 0.5 * (a + b)
+    if (!(comovingShadow(largest * u0, largest * g0) > target)) return { u: largest * u0, g: largest * g0 }
     let low = 1
-    let high = most
+    let high = largest
     for (let i = 0; i < 80; i++) {
       const k = 0.5 * (low + high)
       if (comovingShadow(k * u0, k * g0) < target) low = k

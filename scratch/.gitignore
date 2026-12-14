@@ -1,0 +1,4 @@
+# A task's own files that are not the change: bundles, logs, stills, benches (CLAUDE.md, "Working here").
+# Every worktree has this folder; what is put in it is never tracked, and goes with the worktree
+*
+!.gitignore

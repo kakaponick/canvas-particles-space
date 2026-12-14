@@ -154,7 +154,10 @@ texture, program or per-particle value joins it.
   doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
   so a loop over the holes runs to `holes`, a number it is not told (`docs/step_cost.md`, "Kerr's law written
-  out once"). The page and the labs import what they read of the step from `field_step.ts`. A branch on a
+  out once"). A law two places of the step need is called in one, a loop of a count the compiler is not told, its
+  later round's results handed on in `Stepped`: both images' retarded solve in `seenStroke` (the second image's
+  ends for the stroke, docs/scene/front.md), a ridden stroke's two ends' points on the sheet in `stroke`
+  (`docs/step_cost.md`, "Both images' retarded solve written out once"). The page and the labs import what they read of the step from `field_step.ts`. A branch on a
   uniform costs a frame's step nothing only where the compiler keeps it a branch: Direct3D's flattens a small one,
   so what it works out runs for every particle, and a value kept for after a loop stays live through it. E22's
   passes cost the step 4 to 7% so, a division by a uniform after `stepSpace`; what the uniform gates is worked

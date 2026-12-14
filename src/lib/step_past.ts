@@ -202,32 +202,45 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // below 0 back into the past. It stops at a capture radius, which a body's future may reach and its past does not.
   // While the camera moves with the growth "s" is McVittie's: the pieces run to the far clock's frames it is where the
   // cursor stands (e (s + sliceFrames), the lead read there), and pastS is McVittie's where they ended, the lead read anew
+  // A piece is two rounds of one loop, so the compiler writes pastPush out once: the round that opens it (the push
+  // where it starts, the move) and the round that closes it (the push where the move ended, the turn, the kick)
   void pastStep (float s) {
     vec4 held[2] = vec4[2](vec4(0.0), vec4(0.0));
     float energy = sqrt(max(s_holeLift / s_holeTurn, 0.000001));
     float goal = pastGrown ? energy * (s + pastLead) : s;
     float moved = 0.0;
-    for (int i = 0; i < pastPieces; i++) {
+    vec2 rates = vec2(0.0);
+    float pace = 1.0;
+    float span = 0.0;
+    vec3 moving = vec3(0.0);
+    vec3 was = vec3(0.0);
+    bool carried = false;
+    for (int i = 0; i < 2 * pastPieces; i++) {
+      bool opens = i % 2 == 0;
       float left = goal - pastFar;
-      if (abs(left) <= 0.001) break;
+      if (opens && abs(left) <= 0.001) break;
       vec3 clock;
-      vec2 rates;
-      vec3 push = pastPush(pastAt, pastKept, true, held, clock, rates);
-      float pace = max(clock.x / clock.y, 1.0e-20);
-      float most = clock.z / pace;
-      if (pastGrown) most = min(most, PAST_GROWTH_SHARE / max(abs(s_expansion), 1.0e-12));
-      float span = -clamp(left, -most, most) * pace;
-      vec3 moving = pastKept + push * (0.5 * span);
-      vec3 was = pastAt;
-      bool carried = pastGrown && !pastStill;
-      // half the carry before the move and half after it, over the piece's far time
-      if (carried) pastAt = pastCarried(pastAt, 0.5 * span / pace);
-      vec3 move = moving * span;
-      if (carried) move = comovingMove(move * pastScale(), (pastAt - pastCentre[0]) * pastScale(), true) / pastScale();
-      pastAt += move;
-      vec3 ended;
-      vec2 endRates;
-      vec3 close = pastPush(pastAt, moving, false, held, ended, endRates);
+      vec2 turns;
+      vec3 push = pastPush(pastAt, opens ? pastKept : moving, opens, held, clock, turns);
+      if (opens) {
+        rates = turns;
+        pace = max(clock.x / clock.y, 1.0e-20);
+        float most = clock.z / pace;
+        if (pastGrown) most = min(most, PAST_GROWTH_SHARE / max(abs(s_expansion), 1.0e-12));
+        span = -clamp(left, -most, most) * pace;
+        moving = pastKept + push * (0.5 * span);
+        was = pastAt;
+        carried = pastGrown && !pastStill;
+        // half the carry before the move and half after it, over the piece's far time
+        if (carried) pastAt = pastCarried(pastAt, 0.5 * span / pace);
+        vec3 move = moving * span;
+        if (carried) move = comovingMove(move * pastScale(), (pastAt - pastCentre[0]) * pastScale(), true) / pastScale();
+        pastAt += move;
+        continue;
+      }
+      vec3 ended = clock;
+      vec2 endRates = turns;
+      vec3 close = push;
       bool caught = false;
       for (int k = 0; k < pastHoles; k++) {
         vec3 from = pastAt - pastCentre[k];

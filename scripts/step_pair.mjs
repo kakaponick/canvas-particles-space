@@ -412,9 +412,11 @@ const median = values => {
 const least = values => Math.min(...values)
 const most = values => Math.max(...values)
 
-// The page draws nothing until the driver has compiled its programs, each run in a fresh profile: half a
-// minute on a slow card. The other text is compiled when the first step is made again, as long again
-const FIRST_STEP_MS = 240000
+// The page draws nothing until the driver has compiled its programs, each run in a fresh profile. The other text
+// is compiled when the first step is made again, as long again. Since F43 the frame's step alone compiles in some
+// 990 s on the RTX 3070 under load (14.12.2026; half a minute before), so a page that has made no step is waited
+// for half an hour before it is called one that did not start
+const FIRST_STEP_MS = 1800000
 const PAIR_MS = 600000
 
 async function same (otherFile) {

@@ -1,12 +1,12 @@
 // A GLSL function run in Node: a reader of the part of GLSL the scene's laws are written in, so a law's
 // text in a shader is worked out with no graphics card and held against its twin (rows.mjs, the mirrors
 // of `pnpm test`). It reads the text cut.mjs cuts out: functions, constants, uniforms (0 unless handed
-// over), floats, ints, bools, vectors of two to four floats or ints, arrays of floats, `out` parameters, if, for,
+// over), floats, ints, bools, vectors of two to four floats or ints, arrays of floats or vectors and their constructors, `out` parameters, if, for,
 // while, the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
 // below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges; a table
 // of words (a usampler2D's, the lines' table) is read a texel at a time by texelFetch at an ivec2, as the words it
 // holds, which uintBitsToFloat takes back to the floats whose bits they are. What it
-// does not read (a struct, a matrix, a cube's sampler, a macro with arguments, the bitwise operators, a built-in
+// does not read (a struct, a matrix, a cube's sampler, the bitwise operators, a built-in
 // function of ints, as min of two) it says by name and stops: a law that needs one is read once the reader has it,
 // or is written with what it reads (a float's floor for an int's min, a division for a shift). A function's
 // body is read when it is first called, so a whole program's main runs with the effects it leaves off unread
@@ -77,39 +77,82 @@ const BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>
 const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/='])
 const TOKEN = /\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)|(\d+)u?|([A-Za-z_]\w*)|(\+\+|--|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|\/=|[-+*/%<>=!?:;,.(){}[\]]))/y
 
-// The text as tokens, its object-like #defines put in where their names stand
-function tokens (text) {
-  const macros = new Map()
+// A text as its tokens, no #define put in
+function lex (source) {
+  const found = []
+  TOKEN.lastIndex = 0
+  while (TOKEN.lastIndex < source.length) {
+    const at = TOKEN.lastIndex
+    const match = TOKEN.exec(source)
+    if (!match) {
+      if (source.slice(at).trim() === '') break
+      throw new Error(`the reader does not read "${source.slice(at).trim().slice(0, 24)}"`)
+    }
+    const [, float, int, word, mark] = match
+    if (float !== undefined) found.push({ kind: 'float', value: Number(float) })
+    else if (int !== undefined) found.push({ kind: 'int', value: Number(int) })
+    else if (mark !== undefined) found.push({ kind: 'mark', text: mark })
+    else found.push({ kind: 'word', text: word })
+  }
+  return found
+}
+
+// The text as tokens, its #defines put in where their names stand: an object-like one by its body, one with
+// arguments (`b_row(k, r)` of step_numbers.ts, the bodies' table) by its body with each parameter replaced by
+// its argument, the arguments put in first, as the C preprocessor GLSL's follows does. A macro's name inside
+// its own expansion stays a name. The macros are kept in `macros`, so a law's lines run in the program read the
+// program's #defines too (a row of a table, as u_turnX_to of the flow's text is u_turnX.xyz)
+function tokens (text, macros = new Map()) {
   const lines = []
   for (const line of text.split('\n')) {
-    const define = /^\s*#\s*define\s+(\w+)(\(?)(.*)$/.exec(line)
-    if (define && define[2]) throw new Error(`the reader takes no macro with arguments (#define ${define[1]})`)
-    if (define) macros.set(define[1], define[3])
-    else if (!/^\s*#/.test(line)) lines.push(line)
+    const define = /^\s*#\s*define\s+(\w+)(\(([^)]*)\))?(.*)$/.exec(line)
+    if (define) {
+      const params = define[2] === undefined ? null : define[3].split(',').map(one => one.trim()).filter(Boolean)
+      macros.set(define[1], { params, body: lex(define[4]) })
+    } else if (!/^\s*#/.test(line)) lines.push(line)
   }
-  const read = (source, within) => {
+  const expand = (list, within) => {
     const found = []
-    TOKEN.lastIndex = 0
-    while (TOKEN.lastIndex < source.length) {
-      const at = TOKEN.lastIndex
-      const match = TOKEN.exec(source)
-      if (!match) {
-        if (source.slice(at).trim() === '') break
-        throw new Error(`the reader does not read "${source.slice(at).trim().slice(0, 24)}"`)
+    for (let i = 0; i < list.length; i++) {
+      const token = list[i]
+      const macro = token.kind === 'word' && !within.includes(token.text) ? macros.get(token.text) : undefined
+      if (macro === undefined) {
+        found.push(token)
+        continue
       }
-      const [, float, int, word, mark] = match
-      if (float !== undefined) found.push({ kind: 'float', value: Number(float) })
-      else if (int !== undefined) found.push({ kind: 'int', value: Number(int) })
-      else if (mark !== undefined) found.push({ kind: 'mark', text: mark })
-      else if (macros.has(word) && !within.includes(word)) {
-        const last = TOKEN.lastIndex
-        found.push(...read(macros.get(word), [...within, word]))
-        TOKEN.lastIndex = last
-      } else found.push({ kind: 'word', text: word })
+      if (macro.params === null) {
+        found.push(...expand(macro.body, [...within, token.text]))
+        continue
+      }
+      // A macro with arguments not followed by its bracket is a name
+      const open = list[i + 1]
+      if (open === undefined || open.kind !== 'mark' || open.text !== '(') {
+        found.push(token)
+        continue
+      }
+      const args = [[]]
+      let depth = 0
+      let j = i + 2
+      for (; j < list.length; j++) {
+        const one = list[j]
+        const mark = one.kind === 'mark' ? one.text : ''
+        if (depth === 0 && mark === ')') break
+        if (mark === '(' || mark === '[') depth++
+        if (mark === ')' || mark === ']') depth--
+        if (depth === 0 && mark === ',') args.push([])
+        else args[args.length - 1].push(one)
+      }
+      if (j >= list.length) throw new Error(`the macro ${token.text} is not closed`)
+      const given = macro.params.length === 0 && args.length === 1 && args[0].length === 0 ? [] : args
+      if (given.length !== macro.params.length) throw new Error(`the macro ${token.text} takes ${macro.params.length} arguments and was given ${given.length}`)
+      const put = new Map(macro.params.map((name, k) => [name, expand(given[k], within)]))
+      const body = macro.body.flatMap(one => (one.kind === 'word' && put.has(one.text) ? put.get(one.text) : [one]))
+      found.push(...expand(body, [...within, token.text]))
+      i = j
     }
     return found
   }
-  return read(lines.join('\n'), [])
+  return expand(lex(lines.join('\n')), [])
 }
 
 // Tokens into trees: the top level's functions and globals, a function's statements, an expression
@@ -142,6 +185,19 @@ function parser (list) {
     }
     const name = word()
     if (name === 'true' || name === 'false') return { kind: 'number', value: name === 'true' }
+    // An array's constructor, `vec3[2](a, b)` (pairSeen of step_light.ts): its values in their order
+    if (TYPES.has(name) && is('[')) {
+      at++
+      if (!is(']')) expression()
+      expect(']')
+      expect('(')
+      const parts = []
+      while (!accept(')')) {
+        parts.push(assignment())
+        if (!is(')')) expect(',')
+      }
+      return { kind: 'array', parts }
+    }
     if (!accept('(')) return { kind: 'name', name }
     const args = []
     while (!accept(')')) {
@@ -396,7 +452,8 @@ const direct3d = round => {
  */
 export function readGlsl (text, { single = false, direct3d: polynomials = false, uniforms = {} } = {}) {
   const round = single ? Math.fround : value => value
-  const { functions, globals } = parser(tokens(text)).program()
+  const macros = new Map()
+  const { functions, globals } = parser(tokens(text, macros)).program()
   const inverse = polynomials ? direct3d(round) : { asin: Math.asin, acos: Math.acos, atan: Math.atan, atan2: Math.atan2 }
   const sine = polynomials ? sinCos(Math.sin) : Math.sin
   const cosine = polynomials ? sinCos(Math.cos) : Math.cos
@@ -635,6 +692,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       }
       case 'index': return value(tree.of, scopes)[plain(value(tree.index, scopes))]
       case 'call': return call(tree, scopes)
+      case 'array': return tree.parts.map(part => kept(value(part, scopes)))
       case 'negative': {
         const of = value(tree.of, scopes)
         return of instanceof Int ? new Int(-of.value) : isVector(of) ? of.map(part => -part) : -of
@@ -669,8 +727,9 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   const declare = (tree, scopes) => {
     for (const { name, size, value: first } of tree.names) {
       let held
-      if (size !== undefined && size !== null) held = Array.from({ length: plain(value(size, scopes)) }, () => empty(tree.type))
-      else held = first ? kept(value(first, scopes)) : empty(tree.type)
+      if (first) held = kept(value(first, scopes))
+      else if (size !== undefined && size !== null) held = Array.from({ length: plain(value(size, scopes)) }, () => empty(tree.type))
+      else held = empty(tree.type)
       scopes[scopes.length - 1].set(name, { value: held })
     }
   }
@@ -764,9 +823,9 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     const key = `${lines}\n${gives.join('\n')}`
     if (!read.has(key)) {
       const body = []
-      const statements = parser(tokens(lines))
+      const statements = parser(tokens(lines, macros))
       while (!statements.done()) body.push(statements.statement())
-      read.set(key, { body, gives: gives.map(one => parser(tokens(one)).expression()) })
+      read.set(key, { body, gives: gives.map(one => parser(tokens(one, macros)).expression()) })
     }
     const { body, gives: trees } = read.get(key)
     const scope = new Map(Object.entries(inputs).map(([name, number]) => [name, { value: round(number) }]))

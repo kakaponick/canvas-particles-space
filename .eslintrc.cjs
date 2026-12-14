@@ -6,8 +6,9 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
     'plugin:react-hooks/recommended'
   ],
-  // src/components/ui is shadcn's generated code, kept as the generator writes it
-  ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/ui'],
+  // src/components/ui is shadcn's generated code, kept as the generator writes it; scratch/ a task's own files
+  // that are not the change (CLAUDE.md, "Working here")
+  ignorePatterns: ['dist', '.eslintrc.cjs', 'src/components/ui', 'scratch'],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh'],
   rules: {

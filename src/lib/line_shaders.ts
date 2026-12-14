@@ -1041,15 +1041,19 @@ ${DISC_SHIFT_GLSL}
 
   const float PATH_LAST = ${PATH_TEXELS - 1}.0;
 
-  // Texel "at" of row "row" of the table, from 0 to PATH_LAST, between two texels the mix of them: Gravity Pace's
-  // path (layPath in flows.ts), its numbers' bits
+  // Texel "at" of row "row" of the table, from 0 to PATH_LAST, between texels the parabola through the three nearest:
+  // Gravity Pace's path (layPath in flows.ts), its numbers' bits. A line between two texels put a birth's time 0.012 s
+  // off a path of 4 452 s, its far end's time curving in the log of the radius, and the plunge's end runs that last
+  // 0.065 s in: a flow round a spin of -0.9, by its own clock, ended 3% of its radius off; the parabola, 0.2%
   vec4 pathRead (float row, float at) {
     float held = clamp(at, 0.0, PATH_LAST);
-    float below = min(floor(held), PATH_LAST - 1.0);
-    ivec2 texel = ivec2(int(below), int(row));
-    vec4 lower = uintBitsToFloat(texelFetch(u_flowLookup, texel, 0));
-    vec4 upper = uintBitsToFloat(texelFetch(u_flowLookup, texel + ivec2(1, 0), 0));
-    return mix(lower, upper, held - below);
+    float middle = clamp(floor(held + 0.5), 1.0, PATH_LAST - 1.0);
+    float s = held - middle;
+    ivec2 texel = ivec2(int(middle), int(row));
+    vec4 before = uintBitsToFloat(texelFetch(u_flowLookup, texel - ivec2(1, 0), 0));
+    vec4 here = uintBitsToFloat(texelFetch(u_flowLookup, texel, 0));
+    vec4 after = uintBitsToFloat(texelFetch(u_flowLookup, texel + ivec2(1, 0), 0));
+    return here + s * (0.5 * (after - before) + s * (0.5 * (after + before) - here));
   }
 
   // A particle born at "band" on Gravity Pace's path, read off its radius row at its birth's radius: the seconds
@@ -1339,6 +1343,7 @@ ${DISC_SHIFT_GLSL}
       float spin = turning > 0.000001 * camera * size ? kerr.w * dot(turn, kerr.xyz) / turning : 0.0;
       if (order > 0.5 && order < 1.5) spin = -spin;
       if (spin != 0.0) time = kerrImageTime(far, sweep, swept, camera, spin);
+      time += kerrTilt(vec3(0.0, 0.0, -1.0), at, kerr, spin, order > 0.5 && order < 1.5, far, sweep, b, camera);
     }
     if (imageGrowth != 0.0) time = mcVittieTime(time, far, swept, b, camera, false);
     return time / u_delay_light;

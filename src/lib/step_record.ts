@@ -302,11 +302,25 @@ ${KINDS_GLSL}
     vec3 lineFirst;
     vec3 lineSecond;
     float lineAge;
+    // The second image's ends as seenStroke solves them beside the primary's, in the one call of the retarded solve
+    // (retardedEnds): whether they were solved, the hole whose image it is (1 the second hole), where the light the
+    // camera sees and the one it saw a frame before left, and the solve the record keeps (lightLeft's zw), which the
+    // stroke takes where it draws the image. And where the past is stepped each image's motion when its light left
+    // and its observer's turn (pastSeen), the primary's, then the second's
+    bool secondSolved;
+    int secondHole;
+    vec3 secondTo;
+    vec3 secondBack;
+    vec2 secondKept;
+    vec3 pastMotion;
+    vec3 pastFrame;
+    vec3 secondMotion;
+    vec3 secondFrame;
   };
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
     return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0,
-      vec3(0.0), vec3(0.0), vec3(0.0), -1.0);
+      vec3(0.0), vec3(0.0), vec3(0.0), -1.0, false, 0, vec3(0.0), vec3(0.0), vec2(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
   }
 `
