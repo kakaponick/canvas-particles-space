@@ -62,27 +62,3 @@ Sources: E32 (11.12.2026): `growthOf`, `noReturn`, `turnaroundLift` and `spunGro
   law: round Spin 0.9 at Expansion 10 a body let go at rest on the axis inside the turnaround radius falls in the far
   camera's time of Kerr and de Sitter's geodesic; round a still pair at Expansion 3 a fall into either hole ends at
   its grown sphere with its light under half a level.
-
-### E64. Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks
-
-Sources: E30, deleted as untrue on 13.12.2026 (the drag's own integral in the move left the field farther from the
-drag's equation, its commit says by how much); the law that waited for this in `scripts/laws/birth.mjs`; `pieceSpan` in
-`step_laws.ts` and its bound in `stepSpace`.
-
-- **Now.** Built 13.12.2026 and run by nothing (the operator's word of 13.12.2026, no tests): under Inertia below 1
-  a piece is bounded beside its room by the drag's error as the pull changes along it (`dragSpan` and `DRAG_BIAS` in
-  `step_kerr.ts`, in `step_space_clock.ts`, `step_space_whirl.ts` and the step's model): the leapfrog's kicks take
-  b g S^3 F' / 24 more of a change F' of the pull than the equation, which adds up to b S^2 min(g F, F') / 24 of
-  the speed, held to a ten-thousandth of light's (`docs/scene/step.md`). The cause it answers was read from the
-  kicks' algebra, not on the model: in the past's steps of six frames a fall dragged at Inertia 0.9 met the
-  horizon at 0.7046 c, the fall worked out 0.7038 and pieces four times finer 0.7037. The law that waited is
-  entered in "the field its fall places" (`scripts/laws/birth.mjs`), both ways at Inertia 0.9.
-- **Size.** Measured on the step's model before the bound (13.12.2026): 600 bodies of that field (Base Speed 0, a
-  column 2 000 deep, the hole at its middle, a birth disc of 300, Inertia 0.9) over 3 600 frames against pieces four
-  times finer, on a 1920 x 1080 frame: in the past's steps a frame's offsets 0.020 px at the 95th percentile and
-  0.12 at the 99th, a body's farthest 0.54 px for 90% and 0.66 for 99%; in 60 Hz frames 0.016 px for 99%.
-- **Law.** dv/dτ = a (flow − v) + b F: the step's pieces at their own fineness meet the horizon at the fall's speed,
-  as pieces finer do.
-- **Left.** `pnpm test` on the entered law and `lab.mjs mirrors` on the row `dragSpan`; the past's rounds (`took`)
-  against master's under Inertia 0.9 and 0.5, which the bound raises near a hole; the size where the card runs a
-  past under drag (round a spin, a second hole, Gravity below 0).

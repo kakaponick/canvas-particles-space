@@ -3,13 +3,6 @@
 Matter is drawn on the screen and bent afterwards as if it were sky, and every place that colours light does
 it its own way.
 
-### F4. Light takes time, where it is free
-
-Sources: light 2.9.
-
-- **Landed** (13.12.2026). A flow's strokes and the traced disc's map are drawn where their matter stood when its light left: each end of a stroke at the crossing of its particle's path with the camera's past light cone, by each image's own light time (`seenEnd` in `line_shaders.ts`, the field's `lightDelay`, Kerr's round a spin), the flow's stateless `placeAt` giving the place at any time in whichever life; the map one a crossing, side by side in its texture, each drawn at its crossing's image's light time from the lens's camera (`mapDelay`: the primary, the second, the third once round the photon sphere). The law "A clump of a traced flow is drawn on each crossing's map where it stood when that crossing's light left it" (`scripts/laws/rays.mjs`) is the Done when's, written and not run (no tests, 13.12.2026).
-- **Left.** The tilt of the camera's present a change of frame gives (relativity of simultaneity) is not drawn (`docs/scene/flight.md`, "A change of the flight pushes everything at once", its three facts). The third crossing's map is held by no law: `lightTimeTo` finds no single ray that winds 2 pi + psi. The frame's cost of three light times an end, a trail's 26 points cut at both images and three map draws is not measured.
-
 ### F9. Light round a ringing horizon is bent at its own distance: near the shadow
 
 Sources: shadow ringing to first order round a hole without spin (arXiv 2509.24479); light bent by the waves
@@ -84,73 +77,6 @@ of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts` (
   shadow's edge it is the bend of rays traced through the perturbed metric in time at spins 0 and 0.9 within
   1%, at spin 0 too from Zerilli's function in a gauge flat far away; a still of a struck hole at Wobble Size
   0.1 shows the shadow's edge wobbling by the table's share.
-
-### F25. A blast's light through the far field of a turning pair
-
-Sources: F16 (11.12.2026, `blast_echo_moving.ts`; `docs/scene/echo.md`, "What the moving pair's light leaves");
-E17 (`pair_metric.ts`; `docs/scene/companion.md`, "The field of two holes"); F25's first part (13.12.2026, its
-commit: `hearAt`, `lightRow`, `echoSwing`, `RETARDED_FROM` and its three facts, `PAIR_APART`; `docs/scene/echo.md`,
-"Far from a turning pair the light hears each hole from its retarded moment").
-
-- **Built, unchecked** (F25's first part, 13.12.2026, under the operator's word of that day: no law, bench or still
-  run). Past half c / Omega of a hole the blast's light, the camera's ray and the camera's frame hear the hole from
-  its retarded moment, whole past c / Omega, as `docs/scene/echo.md` says; a still pair, a hole that does not turn
-  and light within half c / Omega of both holes take the text they took before. The Done when's laws are entered in
-  `scripts/laws/echo.mjs` ("Light hears each hole of a turning pair ...", "Far from a turning pair the card's steps
-  hold ..."), and the first law of the moving pair's light now holds the pull to the row the light hears.
-- **Left.**
-  - Whether the laws hold: the card's three rounds within 1e-4 r_s / c of the moment solved is an estimate (Newton's
-    second round from a start within the hole's circle, by the equation's curvature), and the card's steps far out,
-    now held to the distance's stride where the moment heard stands still along the light, are unmeasured.
-  - The composite's and the sheet table's time against master, and their programs' compile: a stage past half c /
-    Omega lays the pair up to six times more (`echoMovingHoles` in a loop of its own, inlined once more), and the
-    camera at 24 to 29 r_s from the closest pair stands past its c / Omega.
-  - A pair that merges while the light runs: once the two are one the merged hole turns no more and is heard as it
-    stands, so light far off hears the merger at once where nature's field still carries the pair's.
-  - Whether the step's field for matter follows is its own finding: matter stays in the frame, mostly within c /
-    Omega.
-- **Done when.** The laws entered hold; the composite's and the sheet table's time against master is in a commit.
-
-### F26. A blast's light where a hole outruns it
-
-Sources: F16 (11.12.2026, `blast_echo_moving.ts`: `movingMarch`, `echoMovingLeg`); F26's first part (13.12.2026,
-its commit: `outrunSky`, `echoOutrunSky`, `echoSheetOutrun`, `echoSheetOutrunShaderSource`, the law waiting for F26
-in `scripts/laws/echo.mjs`).
-
-- **Now.** Light Crossing slows the blast's light against the world's and Orbit Speed speeds the pair's time.
-  Where Light Crossing times Orbit Speed times a hole's Kepler speed passes 1 (0.21 c round the closest pair: a
-  product of 4.8) a hole outruns the blast's light. Before F26's first part the march had 96 steps and a shot's
-  search took the light a hole bends to lie round the one direction the light meets the hole in: at a product of 10
-  round the closest pair it found no light for some 360 of 930 places that shots over the whole sky reach, and light
-  slowed twenty times ran out of steps.
-- **Built, unchecked** (F26's first part, 13.12.2026, under the operator's word of that day: no law, bench or still
-  run). Past an outrun of 1 (`echoSheetOutrun`: slow times the fastest hole's speed where the blast's light meets
-  the second hole) the sheet table is traced by a program of its own, the search's below it unchanged to the byte.
-  Before the planes, the launches over the sky as their landings, inverted: rings of 8 round the place's direction
-  (90 shots, each ring closed by its first launch again), and wherever two neighbours' landings pass the place within
-  half their spread, a bracket along the ring (Illinois, 6 shots) and Newton's steps from its nearest landing (6
-  rounds of three shots, nudges of 1e-3 rad, steps of 0.3 rad at most, halved four times at most), 192 shots in all;
-  the planes start with its light in hand. Every march takes 96 steps times the outrun, 20 times at most, so light
-  slowed twenty times round the closest pair (an outrun of 4.2) has 403 steps, the law's products 960 and 1 920. The
-  table is drawn a row a draw, each flushed. Its twin is `outrunSky` in `movingLeg`; `sheetHere`'s shot to the camera
-  takes it too, on the main thread.
-- **Law.** The light's path is the null geodesic of the pair's metric with the holes at the light's time, at
-  whatever pace the knobs give the light; a place is lit at the least of its images' times, however often a hole
-  has passed the light.
-- **Target.** A search that finds the first arrival where a hole passes the light more than once: the launches
-  over the whole sky kept as a table of landings and inverted, or the front followed over the sheet in time;
-  and steps enough for light slowed twenty times. Its cost is the sheet table's pass, traced when its pair
-  changes.
-- **Left.** Whether the part lights the places: the law waiting for F26 (products 10 and 20, 32 places, the sky in
-  rings of 8 in steps half the share and twice the search's, past two turns) is written and not run, and so are the
-  survey at an outrun and the mirror row of `echoOutrunSky` against `outrunSky`. Light that lies in a sliver of
-  launches between two of a ring's, whose landings both miss the place's corridor, is not sought: the front's
-  halvings would find it. The time of an outrun's table, its program's compile (two marches inlined, started by
-  `prepare` on every page) and `sheetHere`'s on the main thread are not measured; nor whether the march's bound of
-  20 times holds light slowed past it.
-- **Done when.** A law at products of 10 and 20 round the closest pair: every place that shots over the whole
-  sky reach is lit, its light-time within the row's bar of the least of theirs; the sheet table's time against
-  master is in the commit.
 
 ### F41. In a growing space the camera sees the scene as one moving with the growth does
 

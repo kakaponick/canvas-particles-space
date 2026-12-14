@@ -65,12 +65,8 @@ Packages that edit one file take turns; the rest run side by side.
 |---|---|---|---|
 | **`e_matter.md`** | | | |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
-| E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_kerr.ts`, `step_space_clock.ts`, `step_space_whirl.ts`, `scripts/laws/step_model.mjs` |
 | **`f_light.md`** | | | |
-| F4 | Light takes time, where it is free | | `flows.ts`, `disc_glsl.ts` |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| F25 | A blast's light through the far field of a turning pair (the retarded field built, unchecked) | | `pair_metric.ts`, `blast_echo_moving.ts` |
-| F26 | A blast's light where a hole outruns it | | `blast_echo_moving.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_stroke.ts` |
 | **`f_sheet.md`** | | | |
@@ -128,3 +124,36 @@ These leave nature or spend frame time and are no package: whoever wants one wri
 - **A closing pair re-traces the blast's echo table on 43 to 69% of its frames** (Inspiral 50: some 730 µs a
   trace, 0.3 to 0.5 ms a frame; F13's commit, 67ef0d8c). The exact trigger, a trace whenever the pair's shape
   moves, stays until a film needs a blast round a closing pair (the standing word, 10.12.2026).
+
+Packages whose code is built and whose remainder is only checks that the operator's word of 13.12.2026 (no tests)
+forbids leave the plan (the coordinator's decision of 14.12.2026 on the standing word of 09.12.2026); their checks
+stand unrun, their laws and rows in place:
+
+- **E64, a piece's bound under Inertia's drag.** Built 13.12.2026: under Inertia below 1 a piece is bounded by the
+  drag's error as the pull changes along it (`dragSpan`, `DRAG_BIAS` in `step_kerr.ts`, `step_space_clock.ts`,
+  `step_space_whirl.ts` and the step's model). Unrun: "Where every newborn falls from rest toward one hole, the field
+  its fall places is the one the step's whole past leaves ..." (`scripts/laws/birth.mjs`) both ways at Inertia 0.9,
+  the row `dragSpan`, the past's rounds (`took`) against master's under Inertia 0.9 and 0.5, the size where the card
+  runs a past under drag. No tests, the operator's word of 13.12.2026.
+- **F4, light takes time where it is free.** Built 13.12.2026: a flow's strokes and the traced disc's map of each
+  crossing are drawn where their matter stood when its light left (`seenEnd` in `line_shaders.ts`, `placeAt`,
+  `mapDelay`). Unrun: "A clump of a traced flow is drawn on each crossing's map where it stood when that crossing's
+  light left it" (`scripts/laws/rays.mjs`); the frame's cost of three light times an end and three map draws. The
+  third crossing's map is held by no law (`lightTimeTo` finds no ray that winds 2 pi + psi); the tilt of the
+  camera's present a change of the flight gives keeps its yes of 09.12.2026 over `flightKick`
+  (`docs/scene/flight.md`). No tests, the operator's word of 13.12.2026.
+- **F25, a blast's light through the far field of a turning pair.** Built 13.12.2026: past half c / Omega of a hole
+  the blast's light, the camera's ray and the camera's frame hear it from its retarded moment (`hearAt`, `lightRow`,
+  `echoSwing`, `RETARDED_FROM`, `PAIR_APART`; `docs/scene/echo.md`). Unrun: "Light hears each hole of a turning
+  pair from where it stood at the light's retarded moment ..." and "Far from a turning pair the card's steps hold
+  the blast's light ..." (`scripts/laws/echo.mjs`), the composite's and the sheet table's time against master and
+  their programs' compile. Beside them: a pair that merges while the light runs is heard merged at once far off,
+  where nature's field still carries the pair's. No tests, the operator's word of 13.12.2026.
+- **F26, a blast's light where a hole outruns it.** Built 13.12.2026: past an outrun of 1 the sheet table is traced
+  by a pass of its own that inverts launches over the whole sky, its marches 96 steps times the outrun, 20 times at
+  most (`outrunSky`, `echoOutrunSky`, `echoSheetOutrun`, `echoSheetOutrunShaderSource`). Unrun: the law waiting for
+  F26 in `scripts/laws/echo.mjs` ("Where a hole outruns the blast's light every place the blast's light reaches is
+  lit at its first light", products 10 and 20), the survey at an outrun, the row of `echoOutrunSky` against
+  `outrunSky`, the outrun table's time and compile, `sheetHere`'s on the main thread, and whether the bound of 20
+  holds light slowed past it. Light in a sliver of launches between two of a ring's is not sought; that law says
+  whether a place is left dark by it. No tests, the operator's word of 13.12.2026.

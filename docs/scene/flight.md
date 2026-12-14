@@ -39,7 +39,7 @@ The flight is the motion of the frame the camera and holes share through the mat
 
 Two simplifications, each taken on 09.12.2026 under the operator's standing word, with what it leaves out, where it stops holding and nature's cost in the comment over its code:
 
-- `flightKick` (`step_laws.ts`) moves speeds, not places: relativity of simultaneity is left out, which grows toward light's speed and with depth (F4 of `docs/physics_plan.md` brings the true picture of a fast flight).
+- `flightKick` (`step_laws.ts`) moves speeds, not places: relativity of simultaneity is left out, which grows toward light's speed and with depth (F4 drew its flows where their light left them, not this tilt: `docs/physics_plan.md`, "Left as it is").
 - `flightPush` (`step_sheet.ts`) takes only the push's part in the sheet's plane: nature tilts each orbit out of it and warps the disc, the whole push with no spin.
 
 Reads:

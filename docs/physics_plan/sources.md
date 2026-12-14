@@ -45,9 +45,6 @@ numbers or on a still.
 - **2.8 Disc Heat is Novikov and Thorne's** (F7): Page and Thorne's flux, 0 at the last stable orbit of the
   spin and the disc's tilt and none inside it. Absent: the angle of emission, limb darkening, returning
   radiation, thickness.
-- **2.9 The picture is a snapshot of one coordinate time.** Every order of image reads the current frame;
-  each half turn round the photon sphere adds about 16 GM/c³. Only the Horizon Grid and the light on the
-  sheet count a delay. [inferred]
 - **2.11 The photon ring is drawn**, a line at the shadow's edge (the right place) lit from the captures, its
   Doppler at a free angle (F5's Now). Nature: the n ≥ 1 images of the matter that shines, the azimuth moved
   by nπ, brighter where the gas comes on. Under the traced disc, since F5, the ring is the disc's own second and
