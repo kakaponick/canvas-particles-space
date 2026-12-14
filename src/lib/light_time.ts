@@ -223,16 +223,19 @@ function mcVittieLeg (low: number, high: number, b: number, e: number, g: number
  * the growth `camera` r_s from the hole, round a still hole growing at `g`, along Schwarzschild's path of the impact
  * parameter `b` (b'), the light leaving the point `inward` (it passes the ray's nearest point on its way) or out;
  * NaN where no light of that camera runs so: g b at or past 1, or light moving in from past the growth's horizon.
- * In r_s / c. Schwarzschild's time at no growth
+ * In r_s / c. Schwarzschild's time at no growth. In a shrinking space (g below 0; F41's remainder, 14.12.2026) the same
+ * law with time turned: McVittie's metric holds H with its sign, every leg's K changes sign with it, and past the
+ * growth's horizon, the past region, light moves only in, so none leaves a place there moving out
  */
 export function comovingLightTime (u: number, b: number, camera: number, g: number, inward: boolean) {
   const at = 1 / camera
   const schwarzschild = (inward && b > CRITICAL_IMPACT ? farLightTime(u, b, -1) : outTime(u, b)) - outTime(at, b)
-  if (!(g > 0)) return schwarzschild
-  if (!(g * b < 1)) return NaN
+  if (g === 0) return schwarzschild
+  if (!(Math.abs(g) * b < 1)) return NaN
   const e = Math.sqrt(1 - g * g * b * b)
-  if (!inward || b <= CRITICAL_IMPACT) return (schwarzschild - mcVittieLeg(at, u, b, e, g, 1, false)) / e
-  if (!(u * u * (1 - u) > g * g)) return NaN
+  const inside = u * u * (1 - u) > g * g
+  if (!inward || b <= CRITICAL_IMPACT) return g < 0 && !inside ? NaN : (schwarzschild - mcVittieLeg(at, u, b, e, g, 1, false)) / e
+  if (g > 0 && !inside) return NaN
   const near = lightRoots(b, roots)[1]
   return (schwarzschild + mcVittieLeg(u, near, b, e, g, -1, true) - mcVittieLeg(at, near, b, e, g, 1, true)) / e
 }
@@ -700,20 +703,24 @@ ${MCVITTIE_LEG_GLSL}
   // table reads the way the light leaves the place by (out, or in past the ray's nearest point), "traded" a primary
   // image of a place behind the camera, whose light reaches it on its way in. MCVITTIE_LOST r_s / c where no light of
   // the camera's runs so: g b at or past 1, or light moving in from past the growth's horizon, where all light moves
-  // out; the past solved through it (retardedDelay) then moves back along the place's line to where its light leaves
+  // out; the past solved through it (retardedDelay) then moves back along the place's line to where its light leaves.
+  // In a shrinking space (imageGrowth below 0; F41's remainder) the same law with time turned, each K of its sign, and
+  // past the growth's horizon light moves only in: none leaves a place there moving out
   float mcVittieTime (float time, float far, float swept, float b, float camera, bool traded) {
     float g = imageGrowth;
-    float gb = g * b;
+    float gb = abs(g) * b;
     if (gb >= 1.0) return MCVITTIE_LOST;
     float e = sqrt(1.0 - gb * gb);
     float place = 1.0 / max(far, 1.000001);
     float at = 1.0 / camera;
-    // Within the growth's horizon, f = s^2 - (g / u)^2 above 0
+    // Within the growth's horizon, f = s^2 - (g / u)^2 above 0; past it light moves in alone while space grows, out
+    // alone while it shrinks
     bool inside = place * place * (1.0 - place) > g * g;
-    if (traded) return inside ? (time + mcVittieLeg(place, at, b, e, -1.0, false, g)) / e : MCVITTIE_LOST;
+    bool inLost = g > 0.0 && !inside;
+    if (traded) return inLost ? MCVITTIE_LOST : (time + mcVittieLeg(place, at, b, e, -1.0, false, g)) / e;
     vec2 cell = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(place) * LIGHT_LAST_ROW + 0.5) / LIGHT_HEIGHT);
-    if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return (time - mcVittieLeg(at, place, b, e, 1.0, false, g)) / e;
-    if (!inside) return MCVITTIE_LOST;
+    if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return g < 0.0 && !inside ? MCVITTIE_LOST : (time - mcVittieLeg(at, place, b, e, 1.0, false, g)) / e;
+    if (inLost) return MCVITTIE_LOST;
     // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (raySweep's), its angle by angleOf, since a
     // card's asin is 0.00007 off near 0, a share of the angle as small as 1 / b
     float edge = min(SHADOW_EDGE / b, 1.0);

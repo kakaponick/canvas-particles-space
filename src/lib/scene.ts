@@ -51,7 +51,7 @@ import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, crea
 import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
-import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
+import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, pastHorizon, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, horizonTurnRate, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
 import { echoLine } from './blast_echo'
 import { grownRest, lastOrbit } from './kerr_orbit'
@@ -1013,6 +1013,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       spaceRate: 0,
       lensGrowth: 0,
       lensHorizon: 0,
+      skyOnly: false,
       mainTaken: 0,
       secondTaken: 0,
       starPush: 0,
@@ -1191,6 +1192,7 @@ interface Pulls {
   spaceRate: number
   lensGrowth: number
   lensHorizon: number
+  skyOnly: boolean
   mainTaken: number
   secondTaken: number
   starPush: number
@@ -2318,11 +2320,24 @@ function layPulls (
   // nearer the hole meets the same hole. A neutron star in the hole's stead takes the same camera: it has the
   // hole's mass, Size the shadow a hole of it would cast, and Star Surface its rim in that hole's shadow radii, so
   // it lies as deep in its well whatever the growth (F41's last part). A planet, whose own mass is Planet Mass of
-  // the hole's, keeps the static camera, as a shrinking space does (comovingCamera takes a growth above 0 alone)
-  const comovingAt = lone && state.expansion > 0 && horizon > 0 && planetAt <= 0 && crossing > 0
+  // the hole's, keeps the static camera.
+  // In a shrinking space the camera moves in with it (F41's remainder, 14.12.2026): within the growth's horizon it sees
+  // the shadow smaller than a static camera would, so Size's shadow asks a heavier hole (lighter above 1); past that
+  // horizon, the past region, no light that passed the hole reaches it and it sees the sky alone (skyOnly): no shadow,
+  // no lens, the field's images straight (no hole in front of the camera).
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 14.12.2026, F41's remainder. What it leaves out: past that horizon the hole's bend of the
+  // light that comes in to the camera from places farther out, and the loss of all light from places nearer the hole
+  // than the camera, which moves in and never reaches it; the stepped past and McVittie's light time there (the static
+  // straight line's). Where it stops holding: the camera past the growth's horizon of a shrinking space, below
+  // Expansion -1.33 round the default hole (not measured: no tests, 13.12.2026). What nature's law would cost: the
+  // comoving camera's rays from the past's infinity traced for each image of the field and the lines, with their
+  // light time by McVittie's clock, the lens's sweep of rays that never pass the hole
+  const comovingAt = lone && state.expansion !== 0 && horizon > 0 && planetAt <= 0 && crossing > 0
   const pivotU = comovingAt ? cameraAt(horizon / CRITICAL_IMPACT, settings.focal) : 0
   const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
-  const lighter = comoving && comoving.g > 0 ? comoving.u / pivotU : 1
+  const skyOnly = comoving !== null && pastHorizon(comoving.u, comoving.g)
+  const lighter = comoving && comoving.g !== 0 && !skyOnly ? comoving.u / pivotU : 1
   const massCrossing = stepMass(massShare) * lighter * crossing
   const aloneGrowth = alone ? growthOf(state.expansion, massCrossing) : 0
   const mainGrowth = lone ? aloneGrowth : 0
@@ -2334,9 +2349,10 @@ function layPulls (
   // Expansion 128 round a hole of Size 102), so there GROWN_MOST holds only precision, as its comment in units.ts
   // says: its well's room past it, Expansion times Size 119.8 to 120.0 of a static camera's r_s, which the
   // comoving camera's r_s does not reach at the ends of Expansion and Size.
-  // A shrinking space keeps E59's hold, which the comoving camera does not lift yet (F41's section): there the
-  // scene's camera sees the hole with no growth between them, Size is the shadow's own radius, SHADOW_RADII r_s,
-  // and past Expansion times Size -119.8 (Expansion -14.4 at the default Size, -1.17 at Size 102) the field grows
+  // In a shrinking space the comoving camera stands within the growth's horizon, u^2 (1 - u) above g^2, so its growth
+  // stays under sqrt(4 / 27), 0.3849, and GROWN_MOST holds only precision there too (F41's remainder, 14.12.2026).
+  // Where it stands past that horizon (skyOnly) E59's hold stays, nothing else standing there: Size is the shadow's
+  // own radius, SHADOW_RADII r_s, and past Expansion times Size -119.8 (Expansion -14.4 at the default Size, -1.17 at Size 102) the field grows
   // at the held H. What it leaves out: the field's growth past the held H, to 14.4 times as fast at -215. Where it
   // stops holding: Expansion times Size below -119.8. Nature's law: past Nariai's no hole stands still in the
   // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). Taken by
@@ -2345,11 +2361,11 @@ function layPulls (
   const spaceRate = aloneGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
     Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
   // The lens's growth and the horizon it sees its sky at (comovingSweep): the hole's own, H r_s / c, while the
-  // camera moves with the growth
-  const lensGrowth = comoving && comoving.g > 0 ? mainGrowth : 0
-  const lensHorizon = lensGrowth > 0 ? growthHorizon(lensGrowth) : 0
+  // camera moves with the growth, below 0 while space shrinks; none where it sees the sky alone
+  const lensGrowth = comoving && comoving.g !== 0 && !skyOnly ? Math.sign(state.expansion) * mainGrowth : 0
+  const lensHorizon = lensGrowth !== 0 ? growthHorizon(lensGrowth) : 0
   settings.lensMass = lighter
-  settings.lensGrowth = lensGrowth > 0 && lensHorizon > 0 ? lensGrowth : 0
+  settings.lensGrowth = lensGrowth !== 0 && lensHorizon > 0 ? lensGrowth : 0
   // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface, a neutron
   // star's as many of that hole's r_s out as Star Surface puts it (a planet keeps lighter 1)
   const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, aloneGrowth)
@@ -2393,6 +2409,7 @@ function layPulls (
   record.spaceRate = spaceRate
   record.lensGrowth = lensGrowth
   record.lensHorizon = lensHorizon
+  record.skyOnly = skyOnly
   record.mainTaken = mainTaken
   record.secondTaken = secondTaken
   record.starPush = starPush
@@ -2571,7 +2588,7 @@ function seeHoles (
     yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, spin, spinTilt, companionSpin,
     companionSpinTilt
   } = camera
-  const { lighter, lensGrowth } = pulls
+  const { lighter, lensGrowth, skyOnly } = pulls
   const composite = frame.composite
   // What the composite pass sees through the camera's turn (the sky, the waves, the ringing oval) and
   // where a swallowed star's light lands: the pose's own turn, none with 3D off
@@ -2681,7 +2698,8 @@ function seeHoles (
   // so the hole is that many focal lengths of r_s away along the camera's axis, and farther by the slant of
   // its direction off the axis. A hole still growing, or grown by a merger, is a lighter or heavier one seen
   // from the same place, and a 3D camera that moves nearer sees it from nearer
-  const holeSeen = horizon > 0 && holeScale > 0
+  // (none past the growth's horizon of a shrinking space, where the comoving camera sees the sky alone: skyOnly)
+  const holeSeen = horizon > 0 && holeScale > 0 && !skyOnly
   const slantX = (holeX - settings.vanishX) / settings.focal
   const slantY = (holeY - settings.vanishY) / settings.focal
   own.lensCamera = 0
@@ -2696,7 +2714,7 @@ function seeHoles (
   const seenU = cameraU * lighter
   const einsteinRatio = holeSeen ? einsteinRatioAt(seenU, lensGrowth) : 0
   if (holeSeen) own.lensCamera = 1 / seenU
-  const shadowSeenPx = holeSeen ? settings.focal * (lensGrowth > 0 ? Math.min(comovingShadow(seenU, lensGrowth), FAR_SHADOW) : shadowSeen(cameraU)) : 0
+  const shadowSeenPx = holeSeen ? settings.focal * (lensGrowth !== 0 ? Math.min(comovingShadow(seenU, lensGrowth), FAR_SHADOW) : shadowSeen(cameraU)) : 0
   // A planet lighter than the hole bends light as its own mass does: the camera stands as many times farther
   // from it in its own Schwarzschild radii, and its Einstein ring is the one those rays draw, narrower by
   // the root of the share from far away, as a point mass's is. With no mass there is no lens
@@ -2816,7 +2834,7 @@ function layFronts (
   const { pivot, sceneRight, sceneUp, sceneToward, spin, spinAxis } = camera
   const {
     composite, seenTurn, holeScale, companionScale, holeAway, companionAway, einsteinRatio, bodyRatio,
-    companionShadowPx, companionRingPx
+    companionShadowPx, companionRingPx, holeSeen
   } = sights
   // The camera's own climb: it stands at rest in the holes' wells, where its clock runs slower than a far one's,
   // so all it sees comes in bluer by the root of -g_00 there, 1.018 times 28.9 r_s from the default hole at
@@ -2909,7 +2927,7 @@ function layFronts (
         // it sees comes in 1 / pace bluer, whichever way it comes; its well for climbSeen is pace^2. The light's
         // stretch over its way (E9, stretched of step_light.ts, by McVittie's clock while this camera stands) carries
         // the Doppler of the camera's carry against the static frame, so no term of its direction joins it
-        const comovingClimb = k === 0 && settings.lensGrowth > 0 && settings.holeLift > 0
+        const comovingClimb = k === 0 && settings.lensGrowth !== 0 && settings.holeLift > 0
         const pace = comovingClimb ? shellPace(dist / rs, settings.holeLift) : 0
         const well = comovingClimb ? pace * pace : k === 0 && spin > 0 && settings.spinGrowth > 0 ?
           grownRest(dist / rs, up, spin, settings.spinGrowth, settings.spinReach, settings.spinTop) : restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0)
@@ -2943,7 +2961,7 @@ function layFronts (
   // Behind that plane the share seen through the lens grows over Front Depth, in radii of the hole, but
   // what is seen within a shadow is the lens's whole
   settings.frontDepth = frontAway > 0 ? state.threeDFrontDepth * horizon : 0
-  settings.holeSeen = frontAway > 0 ? horizon * holeScale : 0
+  settings.holeSeen = frontAway > 0 && holeSeen ? horizon * holeScale : 0
   const secondBefore = frontAway > 0 && companionRadius > 0 && companionAway > NEAR_DEPTH
   settings.companionSeen = secondBefore ? companionRadius * companionScale : 0
   settings.holeFront = frontAway > 0 ? holeAway * settings.focal / pivot : 0
@@ -3526,7 +3544,7 @@ function layLens (
     composite.traceScale = settings.focal
     // and its sky the growth's horizon, while the camera moves with the growth (comovingSweep, F41)
     composite.traceGrowth = settings.lensGrowth
-    composite.traceHorizon = settings.lensGrowth > 0 ? lensHorizon : 0
+    composite.traceHorizon = settings.lensGrowth !== 0 ? lensHorizon : 0
   } else {
     composite.traceU = 0
     composite.traceGrowth = 0
@@ -3617,7 +3635,7 @@ function layLens (
   // static camera's of the direction comovingStill gives
   composite.horizonGrowth = composite.horizonGrid > 0 ? settings.lensGrowth : 0
   if (composite.horizonGrid > 0) {
-    composite.horizonGridU = settings.lensGrowth > 0 ? seenU : cameraU
+    composite.horizonGridU = settings.lensGrowth !== 0 ? seenU : cameraU
     composite.horizonGridScale = settings.focal
     composite.horizonTilt = Math.atan2(Math.sqrt(axisRight * axisRight + axisUp * axisUp), axisToward)
     composite.horizonAxis = horizonAxis
@@ -3744,7 +3762,7 @@ function layFaces (
     const rimSine = Math.min(rimImpact * seenU * Math.sqrt(1 - seenU), 0.999)
     composite.neutronReach = rimImpact * seenU
     composite.neutronSine = rimSine
-    if (settings.lensGrowth > 0) {
+    if (settings.lensGrowth !== 0) {
       const rimSeen = comovingSeen(rimSine, Math.sqrt(1 - rimSine * rimSine), seenU, settings.lensGrowth)
       composite.neutronRim = rimSeen && rimSeen.cosine > 0 ? Math.min(rimSeen.sine / rimSeen.cosine, FAR_SHADOW) : FAR_SHADOW
       composite.neutronCarry = settings.lensGrowth / (seenU * Math.sqrt(1 - seenU))
@@ -3773,7 +3791,7 @@ function layFaces (
     // (cameraClimb), and its light leaves at the angle the composite works out with (H R / c)^2 there
     // (neutronGrowth); a surface past the growth's horizon, where nothing stands at rest, has no clock (holeWell 0)
     const poleKelvin = state.neutronHeat
-    const surfaceGrown = settings.lensGrowth > 0 && bend > 0
+    const surfaceGrown = settings.lensGrowth !== 0 && bend > 0
     composite.neutronKelvin = poleKelvin * (surfaceGrown ? Math.sqrt(holeWell(1 / bend, settings.holeLift)) : starClimb(bend))
     composite.neutronGrowth = surfaceGrown ? (settings.lensGrowth / bend) ** 2 : 0
     composite.neutronScale = poleScale(poleKelvin)

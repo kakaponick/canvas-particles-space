@@ -67,6 +67,8 @@
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture
+//   step_mcvittie.ts McVittie's comoving line and clock for the images while the camera moves with the growth:
+//                    comovingPast, sliceLead, growthReach, cameraSpan (before step_past.ts)
 //   step_past.ts     pastStep, the body's geodesic stepped back over its light's delay in the step's own law, and
 //                    pastSeen, its motion when the light left (PAST_GLSL, before step_retarded.ts's text); seeLine, the
 //                    world line in the camera's measure, which opens the stepped past where the third order would not
@@ -113,6 +115,7 @@ import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
 import { LINE_SEEN_GLSL, PAST_GLSL } from './step_past'
 import { RETARDED_STEPPED_GLSL } from './step_retarded'
+import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHAPE_GLSL } from './step_shape'
 import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
@@ -178,6 +181,7 @@ ${LAWS_GLSL}
 ${DRAWN_GLSL}
 ${CHANCE_GLSL}
 ${LIGHT_GLSL}
+${MCVITTIE_PAST_GLSL}
 ${PAST_GLSL}
 ${RETARDED_STEPPED_GLSL}
 ${LINE_SEEN_GLSL}

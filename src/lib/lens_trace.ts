@@ -126,9 +126,11 @@ export function comovingSeen (sine: number, cosine: number, u: number, g: number
 
 // 1 / the growth's own horizon round a still hole growing at g: the smaller root of u^2 (1 - u) = g^2, where
 // f = 0 farther out than the hole's horizon; 0 at no growth, and none (NaN) from Nariai's growth, 1 /
-// CRITICAL_IMPACT, where the two meet at the photon sphere
-export function growthHorizon (g: number) {
-  if (g <= 0) return 0
+// CRITICAL_IMPACT, where the two meet at the photon sphere. A shrinking space (g below 0) has it where a growing one
+// of |g| does: the metric holds g^2
+export function growthHorizon (growth: number) {
+  const g = Math.abs(growth)
+  if (g === 0) return 0
   if (g * CRITICAL_IMPACT >= 1) return NaN
   let u = g
   for (let i = 0; i < 60; i++) {
@@ -177,9 +179,16 @@ function horizonLeg (rest: number, horizon: number, from: number) {
 // hole it is the camera's own, pi - theta round (a comoving observer sees space carried with it unbent). A ray
 // of E above 0 gets there past the hole, the static camera's sweep of its path (traceSweep) less what that
 // path sweeps from the horizon on; one below 0 from outside, the sweep between the camera and the horizon.
-// Infinity for a ray that falls in. traceSweep at no growth
+// Infinity for a ray that falls in. traceSweep at no growth.
+// In a shrinking space (g below 0; F41's remainder, 14.12.2026) the observer moves in at dR / dtau = H R, McVittie's
+// metric at a steady H below 0 being Kottler's sliced the other way in time: a ray keeps its E, L and path through the
+// turn, so within the growth's horizon the same law with g below 0, a boost toward the hole, every ray's E above 0 and
+// its sky at the horizon past the hole. Past the growth's horizon a shrinking space is the past region, where all,
+// light too, moves in: no light that passed the hole reaches the camera, whose sky is the past's infinity in its own
+// direction, pi - theta round (pastHorizon)
 export function comovingSweep (theta: number, u: number, g: number) {
-  if (g <= 0) return traceSweep(theta, u)
+  if (g === 0) return traceSweep(theta, u)
+  if (pastHorizon(u, g)) return Math.PI - theta
   const ray = comovingRay(Math.sin(theta), Math.cos(theta), u, g)
   const horizon = growthHorizon(g)
   const rest = ray.energy * ray.energy * u * u / (Math.sin(theta) * Math.sin(theta))
@@ -191,10 +200,12 @@ export function comovingSweep (theta: number, u: number, g: number) {
 // The tan of the shadow's angular radius the comoving camera at 1 / u sees round a still hole growing at g: the
 // ray of b' = CRITICAL_IMPACT, which a static camera sees at sin = CRITICAL_IMPACT u s (shadowSeen), carried to
 // the comoving camera's sky. Far off it tends to sin = CRITICAL_IMPACT g, the whole sky at Nariai's growth;
-// Infinity where it is a hemisphere or more, or there is no hole to stand still in the growth
+// Infinity where it is a hemisphere or more, or there is no hole to stand still in the growth. In a shrinking space
+// within the growth's horizon the same law, the boost toward the hole showing it smaller; past that horizon none, 0
 export function comovingShadow (u: number, g: number) {
-  if (g <= 0) return shadowSeen(u)
-  if (g * CRITICAL_IMPACT >= 1) return Infinity
+  if (g === 0) return shadowSeen(u)
+  if (pastHorizon(u, g)) return 0
+  if (Math.abs(g) * CRITICAL_IMPACT >= 1) return Infinity
   const sine = CRITICAL_IMPACT * u * Math.sqrt(1 - u)
   const seen = comovingSeen(sine, Math.sqrt(1 - sine * sine), u, g)
   if (!seen || seen.cosine <= 0) return Infinity
@@ -206,10 +217,28 @@ export function comovingShadow (u: number, g: number) {
 // k of the one Size gives with none, so the camera stands 1 / (k u0) r_s off, as many metres, and the growth is
 // k g0 (H D / c, the camera's distance in the growth's light time, stays). Halving k in (0, 1] finds the k at
 // which the comoving camera sees the same shadow; a growth past Nariai's sees one larger than the sky, so k
-// keeps it under Nariai's, below sin(shadow) / CRITICAL_IMPACT
+// keeps it under Nariai's, below sin(shadow) / CRITICAL_IMPACT.
+// In a shrinking space (g0 below 0; F41's remainder, 14.12.2026) the comoving camera sees the shadow smaller, so Size's
+// shadow asks a heavier hole, k above 1, whose own growth k g0 moves the camera, 1 / (k u0) of its r_s off, nearer the
+// growth's horizon: halving k between 1 and the k that stands the camera on that horizon, u0^2 (1 - k u0) = g0^2, where
+// the shadow it sees grows without end. A camera past that horizon already at k 1 sees no hole (pastHorizon): it keeps
+// k 1, its sky the past's infinity
 export function comovingCamera (u0: number, g0: number) {
-  if (g0 <= 0) return { u: u0, g: 0 }
+  if (g0 === 0) return { u: u0, g: 0 }
   const target = shadowSeen(u0)
+  if (g0 < 0) {
+    if (pastHorizon(u0, g0) || comovingShadow(u0, g0) >= target) return { u: u0, g: g0 }
+    const most = Math.min((1 - (g0 * g0) / (u0 * u0)) / u0, 1 / u0)
+    let low = 1
+    let high = most
+    for (let i = 0; i < 80; i++) {
+      const k = 0.5 * (low + high)
+      if (comovingShadow(k * u0, k * g0) < target) low = k
+      else high = k
+    }
+    const k = 0.5 * (low + high)
+    return { u: k * u0, g: k * g0 }
+  }
   if (comovingShadow(u0, g0) <= target) return { u: u0, g: g0 }
   let low = 0
   let high = 1
@@ -228,6 +257,12 @@ export function comovingCamera (u0: number, g0: number) {
 // world line, a closed form. Returns the 1 / R it stood at "back" r_s / c of that time before it stood at 1 / "now",
 // or 1, the horizon, where its line goes back no farther (McVittie's comoving line leaves the hole's horizon at a
 // finite t)
+// Whether the comoving camera at 1 / u stands past the growth's horizon of a shrinking space (g below 0), f = 1 - u -
+// (g / u)^2 at or below 0: the past region, where no one stands at rest and everything, light too, moves in
+export function pastHorizon (u: number, g: number) {
+  return g < 0 && u * u * (1 - u) <= g * g
+}
+
 export function comovingPast (now: number, back: number, g: number) {
   const s = Math.tanh(Math.atanh(Math.sqrt(1 - now)) - 0.5 * g * back)
   return s > 0 ? 1 - s * s : 1
@@ -250,9 +285,12 @@ const SLICE_PANELS = 48
  * at R_t and hold no 1 / f at the growth's horizon. Along a comoving line dt_far / dt is s / pace, as shellPace has
  * it. 0 with no growth. Summed finely: within R_t in ln(R - R_h), R_h the hole's horizon in the growth
  * (grownHorizon), where g R / (s f) goes as 1 / (R - R_h); past it in ln R. The step's twin is sliceLead of
- * step_retarded.ts, eight points a stretch.
+ * step_mcvittie.ts, eight points a stretch.
  */
-export function sliceLead (far: number, camera: number, g: number) {
+export function sliceLead (far: number, camera: number, g: number): number {
+  // In a shrinking space the step's far clock is the growing one's with time turned (comoving of step_expansion.ts: its
+  // observer comes in to the turnaround radius and rests there), so its slice leads by as much the other way
+  if (g < 0) return -sliceLead(far, camera, -g)
   if (!(g > 0)) return 0
   const lift = turnaroundLift(g)
   if (!(lift > 0)) return 0
@@ -355,9 +393,11 @@ export function comovingBack (theta: number, u: number, g: number, sweep: number
 // the camera), the 1 / R its light left at and the delay by McVittie's time (the camera's own clock reads s of it),
 // or null where no light of the place reaches the camera: none at all where its line, taken back, leaves the hole's
 // horizon later than the light would have had to leave (round the default hole at Expansion 128 every place 26 r_s
-// off or nearer). No growth or a shrinking space: null, the static camera's (step_retarded.ts)
+// off or nearer). No growth: null, the static camera's (step_retarded.ts). In a shrinking space (F41's remainder,
+// 14.12.2026) the same law with g below 0: the line taken back moves out, and leaves no horizon; a camera past the
+// growth's horizon there sees no place through the hole's rays (pastHorizon): null
 export function comovingImage (u: number, g: number, now: number, psi: number, other: boolean, still = false) {
-  if (!(g > 0)) return null
+  if (g === 0 || pastHorizon(u, g)) return null
   const sweep = other ? 2 * Math.PI - psi : psi
   const edge = Math.atan(comovingShadow(u, g))
   if (!(edge < 0.5 * Math.PI)) return null
@@ -402,7 +442,8 @@ export function comovingImage (u: number, g: number, now: number, psi: number, o
 // radii it sees (comovingShadow): the ray whose sky lies straight behind the hole, comovingSweep pi, halved between
 // the shadow's edge and a quarter turn as ringAngle halves it. ringRatio at no growth
 export function comovingRing (u: number, g: number) {
-  if (!(g > 0)) return ringRatio(u)
+  if (g === 0) return ringRatio(u)
+  if (pastHorizon(u, g)) return 0
   const shadow = comovingShadow(u, g)
   if (!(shadow < Infinity)) return 1
   let lo = Math.atan(shadow)

@@ -346,7 +346,7 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
     // sees at the angle comovingStill gives while it moves with the growth (F41); the crossings take its half
     // angle's tangent
     float seen = dist / u_trace_scale;
-    if (u_traceGrowth_growth > 0.0) {
+    if (u_traceGrowth_growth != 0.0) {
       vec2 still = comovingStill(slopeAngle(seen), u_trace_camera, u_traceGrowth_growth);
       seen = still.x / max(still.y, 0.000001);
     }

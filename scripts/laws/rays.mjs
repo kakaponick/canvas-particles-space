@@ -10,7 +10,7 @@ const DEGREE = Math.PI / 180
 
 export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, sliceLead } = m.lens_trace
+  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, pastHorizon, sliceLead } = m.lens_trace
   const { comovingLightTime } = m.light_time
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
@@ -1940,6 +1940,39 @@ export default function rays ({ law, waiting }, m) {
       t.is(`Expansion ${expansion}: a ray a pixel inside it falls in`, falls(seen - 1, u, g), true)
       t.is(`Expansion ${expansion}: a ray a pixel outside it does not`, falls(seen + 1, u, g), false)
     }
+  })
+
+  // F41's remainder (14.12.2026): in a shrinking space McVittie's comoving observer moves in, and Kottler's null
+  // geodesic followed directly from it (skyOf, g below 0) is the reference. Written, not run (the operator's word of
+  // 13.12.2026, no tests)
+  law('A camera that moves in with a shrinking space sees a still hole\'s shadow where its rays followed directly fall in, within a pixel, at Expansion -0.6 and -1.2 round the default hole: as large as Black Hole Size draws it with r_s worked out from it, heavier than Size\'s with no growth, each ray\'s sky at the growth\'s horizon past the hole as far round as comovingSweep says, to 1e-6 of a radian; and at Expansion -3, the camera past the growth\'s horizon, no shadow and the sky in its own direction', t => {
+    const u0 = cameraOf(8)
+    const drawn = FRAME_FOCAL * shadowSeen(u0)
+    const falls = (px, u, g) => skyOf(Math.atan(px / FRAME_FOCAL), 1 / u, g) === null
+    for (const expansion of [-0.6, -1.2]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      t.above(`Expansion ${expansion}: r_s worked out from the shadow, of Size's with no growth (the camera ${(1 / u).toFixed(1)} r_s off, growth ${g.toFixed(4)})`, u / u0, 1)
+      t.is(`Expansion ${expansion}: the camera within the growth's horizon`, pastHorizon(u, g), false)
+      const seen = FRAME_FOCAL * comovingShadow(u, g)
+      t.near(`Expansion ${expansion}: the shadow, px`, seen, drawn, 1e-6)
+      t.is(`Expansion ${expansion}: a ray a pixel inside it falls in`, falls(seen - 1, u, g), true)
+      t.is(`Expansion ${expansion}: a ray a pixel outside it does not`, falls(seen + 1, u, g), false)
+      let worst = 0
+      let passing = 0
+      for (const theta of [1.02 * Math.atan(seen / FRAME_FOCAL), 1.2 * Math.atan(seen / FRAME_FOCAL), 0.7, 1.2, 1.6, 2.0, 2.6, 3.0]) {
+        const phi = skyOf(theta, 1 / u, g)
+        if (phi === null) continue
+        passing++
+        worst = Math.max(worst, Math.abs(comovingSweep(theta, u, g) - phi))
+      }
+      t.above(`Expansion ${expansion}: rays that reach the sky past the hole`, passing, 3)
+      t.below(`Expansion ${expansion}: comovingSweep off the geodesic's sweep to the growth's horizon, radians`, worst, 1e-6)
+    }
+    const g3 = -3 * crossingOf(8)
+    t.is('Expansion -3: the camera of Size 8% stands past the growth\'s horizon', pastHorizon(u0, g3), true)
+    t.is('Expansion -3: comovingCamera keeps Size\'s r_s there', comovingCamera(u0, g3).u, u0)
+    t.is('Expansion -3: no shadow', comovingShadow(u0, g3), 0)
+    t.near('Expansion -3: the sky 1 radian off the hole\'s direction, its own', comovingSweep(1, u0, g3), Math.PI - 1, 1e-12)
   })
 
   law('A camera that moves with the growth sees a body at rest 6 r_s from a still hole where its ray from the body arrives, within half a pixel: the static camera\'s image of the body carried to its sky (comovingSeen) against the comoving camera\'s ray followed directly through the body, 30, 90 and 150 degrees round the hole from the camera, at Expansion 1.2, 10 and 128 round the default hole', t => {

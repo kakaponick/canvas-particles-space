@@ -115,6 +115,62 @@ ${MCVITTIE_LEG_GLSL}
     return (then < far ? run : -run) / g;
   }
 
+  // Where the comoving line of a place "from" r_s from the hole stood "back" r_s / c of McVittie's clock before
+  // (comovingPast of lens_trace.ts, as echoCarried takes the camera's), the horizon where it goes back no farther
+  float echoLineAt (float from, float back, float g) {
+    float u = 1.0 / from;
+    float s = sqrt(1.0 - u);
+    float rapidity = 0.5 * log((1.0 + s) * (1.0 + s) / u) - 0.5 * g * back;
+    if (rapidity <= 0.0) return 1.0;
+    float grown = exp(-2.0 * rapidity);
+    return (1.0 + grown) * (1.0 + grown) / (4.0 * grown);
+  }
+
+  // The blast's radial light's time out from "low" to "high" r_s by McVittie's clock: Schwarzschild's less the
+  // growth's share of its leg (MCVITTIE_LEG_GLSL, b' 0), as echoGrain's radial
+  float echoRadial (float low, float high, float g) {
+    float near = max(low, 1.000001);
+    if (high <= near) return 0.0;
+    return (high - near) + log((high - 1.0) / (near - 1.0)) - mcVittieLeg(1.0 / high, 1.0 / near, 0.0, 1.0, 1.0, false, g);
+  }
+
+  // How far from the blast the grain a pixel shows stood when the blast's light lit it (F41's remainder, 14.12.2026),
+  // the distance the echo's fades take: dust carried with the growth was lit nearer, where its comoving line stood
+  // when the blast's light passed it. Its light left "from" r_s off "since" r_s / c of McVittie's clock after the
+  // blast's light passed there; "back" before that its line stood at echoLineAt, and the blast's light, which passed
+  // "from" since before its light left, stood back less since before that, echoRadial out from there: they meet where
+  // echoRadial(line, from) = back - since, a root light's outrunning the line makes one, found by the secant from back
+  // = since and back = since plus the light's time from where the line stood then, three steps. The camera at 1 / u
+  // reads "since" as the far clock's run "run" (the scene's clock the fronts are drawn by) along its own line: pace / s
+  // of it at the camera (echoPace), made the run echoCarried gives by one secant through 0.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 14.12.2026, F41's remainder. What it leaves out: the camera's line's move between the moment
+  // it saw the front at this pixel and now (the pixel's ray taken the same at both), and the root of the run and of
+  // the meeting past one and three secant steps. Where it stops holding: an echo seen over a share of the growth's
+  // time, 1 / H, since the front passed (Echo Decay against r_s / (c g), not measured: no tests, 13.12.2026). What
+  // nature's law would cost: the pixel's ray traced again at the moment the front passed, a second march a pixel
+  float echoLit (float from, float run, float u, float g) {
+    if (g <= 0.0 || run <= 0.0 || from <= 1.0) return from;
+    float camera = 1.0 / u;
+    float pace = max(echoPace(vec4(camera), camera < u_echoGrowth_turn).x, 0.000001);
+    float since = run * pace / sqrt(1.0 - u);
+    float carried = echoCarried(since, u, g);
+    if (carried > 0.0) since *= run / carried;
+    float a = since;
+    float fa = echoRadial(echoLineAt(from, a, g), from, g);
+    float b = since + fa;
+    float fb = echoRadial(echoLineAt(from, b, g), from, g) - fa;
+    for (int i = 0; i < 3; i++) {
+      if (abs(fb) < 0.0001 || abs(fb - fa) < 1.0e-9) break;
+      float c = max(b - fb * (b - a) / (fb - fa), since);
+      a = b;
+      fa = fb;
+      b = c;
+      fb = echoRadial(echoLineAt(from, b, g), from, g) - (b - since);
+    }
+    return max(echoLineAt(from, b, g), 1.0);
+  }
+
   // The grain of the blast's dust a pixel shows (blast_echo.ts): the pixel slope = tan(theta) off the blast's
   // direction, the camera 1 / u from it, the sheet depth toward the camera, the share of the hole's bend shown.
   // (its place across the line of sight on the pixel's side, its distance from the blast, tau), y below 0 where

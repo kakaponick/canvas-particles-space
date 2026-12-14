@@ -251,7 +251,8 @@ ${CAMERA_LEG_GLSL}
     return scale * root * root * root;
   }
 
-  // Where the camera that moves with the growth (imageGrowth above 0; comovingSeen in lens_trace.ts) sees the ray of
+  // Where the camera that moves with the growth (imageGrowth not 0, below 0 in a shrinking space, the same law with
+  // the observer moving in; comovingSeen in lens_trace.ts) sees the ray of
   // the impact parameter b that a static camera "camera" from the hole sees at sin = b sqrt(1 - r_s / D) / D: the
   // tan of its angle from the hole's direction and that tan's slope by b. The path is the same, Schwarzschild's of
   // b (Islam 1983), and its direction is carried as the comoving observer's motion, H D / c out from the hole,
@@ -336,7 +337,7 @@ ${CAMERA_LEG_GLSL}
     // Where the camera sees that ray, the tan of its angle and its slope by b: the static camera's (seenTan), or the
     // one that moves with the growth (comovingTan); the straight line's stays the static camera's, which the scene
     // draws the point at
-    vec2 rayTan = imageGrowth > 0.0 ? comovingTan(b, camera) : vec2(seenTan(b, camera), seenTanSlope(b, camera));
+    vec2 rayTan = imageGrowth != 0.0 ? comovingTan(b, camera) : vec2(seenTan(b, camera), seenTanSlope(b, camera));
     vec2 across = at - hole.xy;
     float offset = length(across);
     vec2 outward = offset > 0.0001 ? across / offset : vec2(1.0, 0.0);

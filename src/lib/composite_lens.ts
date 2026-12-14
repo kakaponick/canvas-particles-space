@@ -102,7 +102,7 @@ export const LENS_GLSL = `  // The lens's pixel-to-ray rule, one text for every 
   // g / u + s cos, s = sqrt(1 - u); psi itself at no growth (F41). The traced disc, the Horizon Grid and a ringing
   // hole's bend follow that path as the static camera's
   vec2 comovingStill (vec2 psi, float u, float g) {
-    if (g <= 0.0) return psi;
+    if (g == 0.0) return psi;
     float s = sqrt(1.0 - u);
     vec2 still = vec2(s * psi.x, g / u + s * psi.y);
     return still / max(length(still), 0.000001);
@@ -294,8 +294,9 @@ ${RING_BEND_GLSL}
       return mix(own, look, share);
     }
     // The angle from the hole's direction the ray comes from: in a growing space round a lone still hole by the
-    // camera that moves with the growth, its sky the growth's horizon (F41)
-    float sweep = growth > 0.0 ? comovingSweep(psi, u) : traceSweep(psi, u);
+    // camera that moves with the growth, its sky the growth's horizon (F41); in a shrinking space the camera that
+    // moves in with it, growth below 0, within that horizon (F41's remainder)
+    float sweep = growth != 0.0 ? comovingSweep(psi, u) : traceSweep(psi, u);
     float cameFrom = mix(theta, PI - sweep, share);
     return cos(cameFrom) * ahead + sin(cameFrom) * (side.x * right + side.y * down);
   }

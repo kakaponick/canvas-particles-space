@@ -156,8 +156,20 @@ lit ..." in `scripts/laws/rays.mjs`); `cameraAt`, `shadowSeen` and `traceSweep` 
   where its rays followed directly meet the surface" (`scripts/laws/rays.mjs`) and "In a growing space a neutron star
   in the hole's stead is seen from the camera that moves with the growth" (`scripts/laws/bodies.mjs`), and the mirror
   rows `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead`; nor any still. Expansion 0, a
-  shrinking space, a spin, a pair and a planet take the static camera, gated.
-- **A shrinking space** (read 13.12.2026). McVittie's comoving observer stands there: McVittie's metric at a steady H
+  spin, a pair and a planet take the static camera, gated.
+  F41's remainder (14.12.2026, `docs/scene/comoving_camera.md`): where F43's stepped past runs the body's geodesic in
+  McVittie's comoving frame is stepped back as the step steps it (`step_past.ts`: the static frame within the
+  turnaround radius, past it the comoving pull, clock, move, Hubble's drag and the carry along the comoving line, the
+  hand-over between them), its pieces on the far clock and the delay on McVittie's, e (s + `sliceFrames`) of the one
+  for s of the other; the camera's own clock enters the stroke's span (`cameraSpan`, span pace / s); a place past the
+  cone enters no secant and its solve goes on over the frames that follow within the line's reach (`pastCone`); the
+  echo's fades take the grain's distance where the blast's light lit it (`echoLit`). A shrinking space takes the
+  comoving camera: within the growth's horizon a heavier hole (`comovingCamera`'s k above 1), the sweep, shadow, ring
+  and images at g below 0, the light time with each K of its sign and the slice with time turned; past it the sky
+  alone (`skyOnly`), E59's hold staying there. Written and not run (no tests, 13.12.2026): the law "A camera that
+  moves in with a shrinking space sees a still hole's shadow where its rays followed directly fall in"
+  (`scripts/laws/rays.mjs`).
+- **A shrinking space** (read 13.12.2026, drawn 14.12.2026). McVittie's comoving observer stands there: McVittie's metric at a steady H
   below 0 is Kottler's sliced the other way in time, its observer moving in at dR / dtau = H R. Turning time keeps a
   ray's E, L and path, so within the growth's horizon (u^2 (1 - u) = g^2, as in a growing space) it sees the ray of b'
   where `comovingRay` carries the static camera's direction with g below 0, a boost toward the hole that shows the
@@ -166,29 +178,30 @@ lit ..." in `scripts/laws/rays.mjs`); `cameraAt`, `shadowSeen` and `traceSweep` 
   the horizon. Past the growth's horizon a shrinking space is the past region: everything there, light too, moves in,
   so no light that has passed the hole reaches the camera, which sees no shadow, only sky from the past's infinity.
   The static camera stands only within the horizon (Expansion above -1.33 round the default hole): past it it is no
-  observer nature has. Not drawn yet (Remainder).
-- **Remainder** (13.12.2026):
-  - The body's own move beside the carry is its line's third order carried back whole (the three facts over
-    `pastPlace`); the camera's own clock, s of McVittie's, does not enter the stroke's span.
-  - Each solve of a place past the cone starts from `MCVITTIE_LOST` and finds its place over the frames that follow,
-    the secant held within the line's reach; not measured.
-  - The echo's fades take a grain's distance where its light leaves (14.12.2026): dust carried with the growth was lit
-    nearer, where its comoving line stood when the blast's light passed it; the lighting itself holds either way.
+  observer nature has. Drawn so (Now), past the horizon the sky alone.
+- **Remainder** (13.12.2026, the rest of it 14.12.2026):
+  - Where `seeLine` does not open the stepped past, the body's own move beside the carry is the line's third order
+    carried back whole (the three facts over `pastPlace`).
+  - The camera past the growth's horizon of a shrinking space sees the field's images straight, with no bend of the
+    light that comes in from farther out and no loss of the light of places nearer the hole (the three facts over
+    `comovingAt` in `scene.ts`); the blast's echo keeps the static camera's in a shrinking space.
   - A neutron star's surface past the growth's horizon, where nothing stands at rest, is drawn dark at a flat leaving
     angle (`holeWell` 0); the comoving camera keeps g at 0.0337 or under, so its horizon stays past 29 r_s.
-  - A shrinking space keeps the static camera and E59's hold (`comovingCamera` and `comovingImage` take a growth
-    above 0 alone): its comoving camera, read above, waits, with a heavier hole's halving, the sweep, shadow, ring
-    and images at g below 0 (the field's light time and slice with time turned), and a sky with no hole past the
-    horizon.
+  - The echo's fades read the pixel's ray as it is now for the moment the front passed (the three facts over
+    `echoLit`).
+  - Not run (no tests, 13.12.2026): the laws of Done when, `lab.mjs mirrors` and `hlsl`, a bench of the step's cost
+    under the growth (the stepped past's pieces, two `sliceLead`s a call) and a still. No law's text is written for the
+    stepped past under the growth (as F43's stepped text has none: no stand-in hands the step's laws), the camera's
+    span, the solve past the cone, the echo's fades and the shrinking space's images.
 - **Law.** A camera moving with the growth D from the hole (McVittie's comoving observer, dR / dtau = H R) sees
   the ray of b = L / E at sin(theta) = b f / (D (s - (H D / c) sqrt(1 - b^2 f / D^2))), f = 1 - r_s / D - (H D /
   c)^2, s = sqrt(1 - r_s / D); its path is Schwarzschild's of b' = b / sqrt(1 + (H b / c)^2); the shadow, b' =
   SHADOW_RADII r_s, tends to sin(theta) = SHADOW_RADII H r_s / c far off. Its sky is where a ray reaches the
   growth's horizon, past the hole for E above 0, from outside for E below: with no hole that is the camera's own
   direction (a comoving camera sees the growing space unbent).
-- **Target.** The body's own move beside the carry by its geodesic in McVittie's comoving frame (F43's Target); the
-  camera's own clock in the stroke's span; a shrinking space's comoving
-  camera, read above. Expansion 0 costs nothing.
+- **Target.** The body's own move beside the carry by its geodesic in McVittie's comoving frame wherever the third
+  order leaves half a pixel; past a shrinking space's horizon the comoving camera's rays from the past's infinity.
+  Expansion 0 costs nothing.
 - **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
   camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
   camera's ray from it arrives, within half a pixel, and the card's image of a place carried with the growth past
@@ -203,7 +216,9 @@ lit ..." in `scripts/laws/rays.mjs`); `cameraAt`, `shadowSeen` and `traceSweep` 
   `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` holding on the card; "A camera that
   moves with the growth sees a grain of the blast's dust lit when the blast's light gets there" (its direction round
   the blast within 0.002, its distance and seen time within 2% of the comoving ray followed back and the clocks summed
-  finely, at Expansion 1.2, 3 and 10; `echoLine` within 1e-4) holding.
+  finely, at Expansion 1.2, 3 and 10; `echoLine` within 1e-4) holding; "A camera that moves in with a shrinking space
+  sees a still hole's shadow where its rays followed directly fall in" (within a pixel at Expansion -0.6 and -1.2, each
+  ray's sky within 1e-6 radian, no shadow at -3) holding.
 
 ### F43. Every image of a field particle is drawn where the particle stood when its light left: a long past
 
@@ -222,8 +237,8 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   delay in pieces (`step_past.ts`: `pastStep`, a cursor the two images share, in the step's own law by the body's own
   time and its time s, `pullAt` and `wellPull`, Kerr's `kerrOpen` constants, `kerrClose` and `kerrRate`, its clock at
   Far Clock's share, each piece bounded by `pieceSpan`), opened by `seeLine` within 6 r_s of a hole, past half the
-  line's reach, and where the line's next term would be half a pixel; not while Expansion is on, the camera moves with
-  the growth, or Inertia is below 1. Its simplification's yes (14.12.2026, the standing word) is over `PAST_GLSL`: the
+  line's reach, and where the line's next term would be half a pixel; under Expansion only while the camera moves with
+  the growth (McVittie's comoving geodesic, F41's remainder, 14.12.2026), not while Inertia is below 1. Its simplification's yes (14.12.2026, the standing word) is over `PAST_GLSL`: the
   holes stand where the frame ends, each hole's own term where a pair would take the exact metric, Orbital Force's
   medium left out. A body born in place (in orbit, a torn star's debris) keeps its age in its primary's b (`lightLeft`)
   while young, and nothing of it is drawn while the light the camera sees left before its birth, its stroke starting
@@ -239,10 +254,9 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   14.12.2026):
   - The second image of a place behind the camera is not drawn (the near plane takes it); nature's stands near
     the far edge of the ring, dim.
-  - The carry in a shrinking space: `comovingImage` takes only a growth above 0 (as `comovingCamera` does), so a
-    place carried while space shrinks has no image of the comoving camera yet.
   - The stepped past leaves out what its yes over `PAST_GLSL` names: the holes' motion over the delay, the exact
-    pair's metric, Orbital Force's medium, Inertia below 1 and Expansion (McVittie's comoving geodesic is F41's).
+    pair's metric, Orbital Force's medium, Inertia below 1 and Expansion where the camera does not move with the
+    growth (under the comoving camera McVittie's comoving geodesic is stepped, F41's remainder, 14.12.2026).
   - The laws' text for the stepped past is not written: the stand-in of `retardedDelay` in `scripts/laws/rays.mjs`
     cuts `RETARDED_GLSL`, the third order alone, and the stepped text reads the step's numbers and laws
     (`LAWS_GLSL`, `u_step`), which no stand-in hands; the law at Base Speed 0.3 (24 px) waits for it, with the

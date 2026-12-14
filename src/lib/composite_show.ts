@@ -356,6 +356,8 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     float lightDist = sourceDist;
     float matterDist = sourceDist;
     float grainDist = sourceDist;
+    // the distance the echo's fades take: the grain's where the blast's light lit it
+    float fadeDist = sourceDist;
     float dustLit = lit;
     vec2 grainAt = dustPx;
     vec2 grainWay = sourceOffset / max(sourceDist, 0.0001);
@@ -410,8 +412,13 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       lightDist = grain.z * u_echo_unit;
       matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * (grain.z - grain.y)) * u_echo_unit;
       dustLit = u_lightSpeed > 0.0 ? (u_lightRadius - lightDist) / u_lightSpeed : -1.0;
-      frontAt = u_echoLight_front * exp(-grainDist * u_echoLight_frontFade);
-      echoAt = u_echoLight_echo * exp(-grainDist * u_echoLight_echoFade);
+      // While the camera moves with the growth (F41) the dust carried with it was lit nearer the blast, where its
+      // comoving line stood when the blast's light passed it (echoLit), the scene's run since then dustLit seconds
+      fadeDist = grainDist;
+      if (u_traceGrowth_growth > 0.0 && grainSeen && dustLit > 0.0 && u_echo_unit > 0.0)
+        fadeDist = echoLit(grain.y, dustLit * u_lightSpeed / u_echo_unit, u_echo_camera, u_traceGrowth_growth) * u_echo_unit;
+      frontAt = u_echoLight_front * exp(-fadeDist * u_echoLight_frontFade);
+      echoAt = u_echoLight_echo * exp(-fadeDist * u_echoLight_echoFade);
       shockAt = u_echoShock_full * max(1.0 - grainDist / u_echoShock_reach, 0.0);
     }
 #endif
@@ -445,7 +452,7 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       }
       // Dust the front has just struck still shines with the front's colour and cools to its own
       vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, max(u_echoTintEase, 0.01)));
-      emitted += screenLight(echoColor * echoAt * glow * density / (1.0 + grainDist / (u_echoShape_reach * u_resolution.x)));
+      emitted += screenLight(echoColor * echoAt * glow * density / (1.0 + fadeDist / (u_echoShape_reach * u_resolution.x)));
       emitted += screenLight(mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud);
     }
     if (u_remnantGlow > 0.0) {

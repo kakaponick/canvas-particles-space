@@ -210,7 +210,7 @@ ${BEHIND_GLSL}
   // sent none
   void sideCamera () {
     imageMass = u_sideLens_mass > 0.0 ? u_sideLens_mass : 1.0;
-    imageGrowth = max(u_sideLens_growth, 0.0);
+    imageGrowth = u_sideLens_growth;
   }
 
   // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
@@ -1332,7 +1332,7 @@ ${DISC_SHIFT_GLSL}
     float b = imageImpact(far, sweep, camera, 0.0, start);
     float swept = sweep + cameraLeg(b, camera);
     float time = imageTime(far, swept, b, camera);
-    vec4 kerr = imageGrowth > 0.0 ? vec4(0.0) : flowKerrWay(u_mapX_to, u_mapY_to);
+    vec4 kerr = imageGrowth != 0.0 ? vec4(0.0) : flowKerrWay(u_mapX_to, u_mapY_to);
     if (kerr.w > 0.0) {
       vec3 turn = cross(vec3(0.0, 0.0, camera), at);
       float turning = length(turn);
@@ -1340,7 +1340,7 @@ ${DISC_SHIFT_GLSL}
       if (order > 0.5 && order < 1.5) spin = -spin;
       if (spin != 0.0) time = kerrImageTime(far, sweep, swept, camera, spin);
     }
-    if (imageGrowth > 0.0) time = mcVittieTime(time, far, swept, b, camera, false);
+    if (imageGrowth != 0.0) time = mcVittieTime(time, far, swept, b, camera, false);
     return time / u_delay_light;
   }
 
@@ -1361,7 +1361,7 @@ ${DISC_SHIFT_GLSL}
       hole = which == 0 ? u_sideMain : u_sideSecond;
       // Round the main hole while it spins, Kerr's time round the spin the flow's gas turns round, as its ray's way
       // (pieceImage's kerrLeaving); the camera that moves with a growth stands round a still hole alone
-      if (which == 0 && imageGrowth <= 0.0) imageKerr = flowKerrWay(u_turnX_to, u_turnY_to);
+      if (which == 0 && imageGrowth == 0.0) imageKerr = flowKerrWay(u_turnX_to, u_turnY_to);
     }
     float seed = 0.0;
     return lightDelay(vec3((at - eye.xy) * (away / eye.z), away), hole, eye, u_delay_light, order > 0.5, seed) - u_delay_shared;
@@ -1456,7 +1456,7 @@ ${DISC_SHIFT_GLSL}
     // The traced disc's map is timed from the lens's camera, which moves with the growth by its own (mapDelay)
     if (!FLOW_3D) {
       imageMass = 1.0;
-      imageGrowth = max(u_mapY_growth, 0.0);
+      imageGrowth = u_mapY_growth;
     }
     v_ends = vec2(0.0);
     v_across = 0.0;
