@@ -243,7 +243,7 @@ ${GAS_GLSL}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // Matter born in orbit and a torn star's debris, which stepSpace moves, while the main hole holds it
     // (gasBound): not the flight, what the jets' field holds, what lives on the sheet or what a shape holds
-    if (a_place.w > 0.0 || a_place.w <= GAS_LEAST || a_look.y >= CLAIMED) return;
+    if (!isGas(a_place) || isClaimed(a_look)) return;
     vec3 from;
     vec3 velocity;
     vec3 toSecond;

@@ -23,7 +23,7 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
       }
     }
     if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0)) {
-      bool left = expand(at, drift.xyz, s_speed * max(place.w, 0.0),
+      bool left = expand(at, drift.xyz, s_speed * flightShare(place),
         carryPace(at - hole, at - second, hasHole, hasSecond, heavy, secondRadius), hole, hasHole ? lifts[0] : 0.0);
       outside = left && !orbiting;
     }

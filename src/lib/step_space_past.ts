@@ -23,7 +23,7 @@ import { STREAMS, streamGlslBy } from './step_chance'
 // and no change of the flight; the rest ends its step in main as a frame does.
 export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // The past goes on to the step after this one where nothing but the loop reads it (step_space_past.ts)
-        bool onward = inertial && !magnetic && tied == (place.w <= LINE_PLACE) && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
+        bool onward = inertial && !magnetic && tied == onLine(place) && !outside && taken == 0 && pastTaken + 1u < max(u_steps, 1u) && u_redrawSpan == 0u &&
           s_burst <= 0.0 && shape_held <= 0.0 && gas_on <= 0.0 && s_expansion == 0.0 && s_flightBefore == s_speed && s_newbornFlight == s_speed;
         float ownTime = beside ? pairOwnTime(kept, hx, hy, hz, lapse, light) : 0.0;
         vec3 own = beside ? kept - carry * ownTime : kept;

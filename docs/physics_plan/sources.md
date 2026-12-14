@@ -18,11 +18,6 @@ numbers or on a still.
   the ring's light, each written twice. `STEP_KEYS` carries the pairs by name (`holeX`/`companionX`,
   `captureRadius`/`companionCapture`, `spinRight`/`companionSpinRight`, `holeWorldX`/`companionWorldX`,
   `holeVelX`/`companionVelX`).
-- **1.4 A particle's kind is packed into a number that means something else.** `place.w` is the share of the
-  flight speed and the kind: above 0 it flies, 0 matter in orbit, −1 a torn star's debris, `SHEET_PLACE` (−2)
-  the sheet, `LINE_PLACE` (−3) and below the magnetic field, `GAS_LEAST` a bound. `look.y` is `CLAIMED` plus a
-  rank or 0; the sign of `style.y` is the side of the holes, of `deposit.z` which hole; a colour's bytes ride
-  in a float under `COLOR_KEPT`. The comparisons are spread over the step.
 - **1.5 Not physics, in the step.** `stepShape` with `SHAPE_SPOT_GLSL`, `claimRank` and the census shaders;
   the reveal behind a blast (`s_revealRadius`); the pulse; the light a capture and a skim leave in the ring
   (`s_ringFeedCapture`, `s_ringFeedSkim`).
@@ -54,8 +49,6 @@ numbers or on a still.
   (`waveReach` and `sheetReach`, the angles' signs turned by JavaScript in `space_grid.ts`); the ray's
   integrator in `photons.ts` and `sheet_marks.ts`; `carlsonRF` in three places, Gauss's nodes in five, a
   stroke's capsule in several vertex shaders.
-- **1.5 Sentinels in numbers.** The sign of `a_style.y` (in front of the holes); `u_sheetWell.w < 1` (a hole,
-  else a star's radius); `u_turnX.w > 0` (3D); a photon's capture −1; `FRONT_UNREACHED = 10000`.
 - **2.3 Matter behind a hole is bent as sky infinitely far away.** The layer is a screen texture read along
   the bent ray, rays past its edge mirrored. `lensShare` = d / (D + d) reaches 1 by Front Depth 2; in the band
   a stroke is drawn into both layers, a particle whole into one (`ownShare`). Ray Image gives the primary

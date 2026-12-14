@@ -278,7 +278,7 @@ export const LENS_MAIN = `    // The ray reaches the first black hole where the 
     // The lens maps the background behind the hole into a ring of radius E, where the pull (E / r)^2 is 1,
     // which Light Absorption reads
     float bend = 0.0;
-    if (u_einstein > 0.0 && u_trace_camera > 0.0) {
+    if (u_einstein > 0.0 && LENS_TRACED) {
       // The ray through this pixel is followed round a black hole that does not spin, from the scene's camera,
       // and the scene is read from the direction it comes from, seen through the same camera. Inside the shadow
       // every ray falls in and the shadow covers it. The Einstein ring, the mirrored image inside it and the

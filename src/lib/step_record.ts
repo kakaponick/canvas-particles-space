@@ -1,8 +1,9 @@
 // A particle's record in the field's two buffers (field_feedback.ts), which the step reads and writes
 // (field_step.ts) and the strokes and the ring's light are drawn from: its size and where its parts lie;
-// its kind read off a record on the main thread (fieldKind); what tells a kind in the shader (KINDS_GLSL,
-// one text for the step and the censuses); and the record in the step's shader (RECORD_GLSL), with what a
-// loop hands on for the stroke and the rebirth (Stepped)
+// its kind read off a record on the main thread (fieldKind); the block that names a kind in the shader and holds
+// every test and write of it, of a shape's claim and of the signs the stroke and the ring's light carry (KINDS_GLSL,
+// one text for the step, the censuses and the ring's pass); and the record in the step's shader (RECORD_GLSL),
+// with what a loop hands on for the stroke and the rebirth (Stepped)
 
 // A particle's record in the buffer, in floats: its state (place and speed multiplier; kept speed and
 // alpha; pulse phase, the claim a shape has on it and colour), then what it draws this frame (the stroke's ends, its width,
@@ -15,8 +16,8 @@
 // a disc's gas is seen at, kelvin (0: none), and when the light of each image the camera saw at the step's end
 // left it (lightLeft, step_retarded.ts). The speed share of a particle born in orbit is 0 (it does not
 // fly), and of one torn from a star below 0; while a past run in passes carries the flight's matter its share
-// rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT in step_birth.ts), which the past's last
-// step takes away
+// rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT below), which the past's last step takes
+// away
 export const FIELD_FLOATS = 34
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
@@ -54,10 +55,18 @@ export type FieldKind = typeof FIELD_KINDS[number]
 
 // The marks the step's shader tells a kind by, as it writes them into the record: the speed share of what
 // lives on the sheet and the most of what the magnetic field holds, and the least claim of a shape
-// (SHEET_PLACE, LINE_PLACE and CLAIMED of KINDS_GLSL below)
+// (SHEET_PLACE, LINE_PLACE and CLAIMED of KINDS_GLSL below, written from these)
 export const SHEET_SHARE = -2
 const LINE_SHARE = -3
 const CLAIMED = 1
+
+// The marks of a past run in passes (redrawStands in step_birth.ts) on the speed share of the flight's matter, which is 1 at least
+// and 301 at most (rebirth, at Speed Variance's far end): a power of two times it keeps every bit of it. A share
+// below STREAM_WAITS_BELOW waits for its step of a pass, one from STREAM_KEPT_FROM on is kept
+export const STREAM_WAITS = 2 ** -20
+export const STREAM_KEPT = 2 ** 20
+export const STREAM_WAITS_BELOW = 2 ** -5
+export const STREAM_KEPT_FROM = 2 ** 15
 
 /**
  * The kind of the particle whose record holds the speed share `share` and the claim `claim`: the one
@@ -75,22 +84,113 @@ export function fieldKind (share: number, claim: number): FieldKind {
   return 'debris'
 }
 
-// What tells a particle's kind, one text for the step and the censuses that read the records before it. Its
-// speed share (place.w) is above 0 for the flight, 0 for matter born in orbit and -1 for a torn star's
-// debris, and the marks below stand under those; a shape's claim rides in its look (look.y)
-export const KINDS_GLSL = `  // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
+// A particle's kind, named: one block of the step that holds every test and every write of what the record's
+// numbers mean beside their value, one text for the step, the censuses that read the records before it and the
+// pass that adds the ring's light. Its speed share (place.w) is above 0 for the flight, 0 for matter born in orbit
+// and -1 for a torn star's debris, and the marks below stand under those, the stream's marks of a past in passes
+// times the flight's; a shape's claim rides in its look (look.y); the sign of a stroke's opacity (style.y) is
+// the side of the holes its start is on, and the sign of the light it leaves in a ring (deposit.z) the hole.
+// Each function is handed the record's vector, the step's global or a census's attribute, so no other text of
+// the step reads those numbers for what they mark
+export const KINDS_GLSL = `  // The speed share of matter born in orbit, and of a torn star's debris: neither flies
+  const float ORBIT_PLACE = 0.0;
+  const float DEBRIS_PLACE = -1.0;
+  // The speed share that marks a particle living on the sheet (stepSheet): its place is then where it stands
   // in the main hole's equator, in the hole's radii, and its speed is in those radii per 60 Hz frame
-  const float SHEET_PLACE = -2.0;
+  const float SHEET_PLACE = ${SHEET_SHARE.toFixed(1)};
   // What the speed share of matter in orbit or from a torn star is lowered by while the jets' field holds
   // it (jetHolds, where the simulation's flow carries it), so each stays what it was when the field lets it
   // go: at or below this, the field holds it. It is made anew past Jet Length
-  const float LINE_PLACE = -3.0;
+  const float LINE_PLACE = ${LINE_SHARE.toFixed(1)};
   // The speed shares of the gas lie above this and up to 0: 0 is matter born in orbit and -1 a torn star's
   // debris; below it are what lives on the sheet and what the jets' field holds
   const float GAS_LEAST = -1.5;
   // A claim a shape has on a particle is this plus its rank along the shape's curve, which lies in [0, 1):
-  // the field's particles hold 0 there
-  const float CLAIMED = 1.0;
+  // the field's particles hold NO_CLAIM there
+  const float CLAIMED = ${CLAIMED.toFixed(1)};
+  const float NO_CLAIM = 0.0;
+  // The marks of a past run in passes on the flight's speed share (redrawStands in step_birth.ts)
+  const float STREAM_WAITS = 1.0 / ${STREAM_KEPT.toFixed(1)};
+  const float STREAM_KEPT = ${STREAM_KEPT.toFixed(1)};
+  const float STREAM_WAITS_BELOW = 1.0 / ${(1 / STREAM_WAITS_BELOW).toFixed(1)};
+  const float STREAM_KEPT_FROM = ${STREAM_KEPT_FROM.toFixed(1)};
+
+  // The kinds, by the speed share: the flight (above 0, its own share of the flight speed), matter born in orbit,
+  // a torn star's debris (below 0 and above the line's, not the sheet's), what lives on the sheet, what the jets'
+  // field holds (matter in orbit or debris lowered by LINE_PLACE), and the gas, which Collisions and Pressure
+  // move: what was born in orbit or torn from a star while the jets' field does not hold it
+  bool isFlight (vec4 place) {
+    return place.w > 0.0;
+  }
+  bool isOrbit (vec4 place) {
+    return place.w == ORBIT_PLACE;
+  }
+  bool isDebris (vec4 place) {
+    return place.w < 0.0 && place.w > LINE_PLACE && place.w != SHEET_PLACE;
+  }
+  bool isSheet (vec4 place) {
+    return place.w == SHEET_PLACE;
+  }
+  bool onLine (vec4 place) {
+    return place.w <= LINE_PLACE;
+  }
+  bool isGas (vec4 place) {
+    return place.w <= 0.0 && place.w > GAS_LEAST;
+  }
+  // The share of the flight speed it flies at: its own for the flight, 0 for what does not fly
+  float flightShare (vec4 place) {
+    return max(place.w, 0.0);
+  }
+  // What the jets' field took hold of ("tied") or let go: its speed share lowered by LINE_PLACE while held,
+  // given back as it lets go, so it is again what it was
+  void holdOnLine (inout vec4 place, bool tied) {
+    if (tied != onLine(place)) place.w += tied ? LINE_PLACE : -LINE_PLACE;
+  }
+
+  // The flight's matter in a past run in passes: what goes its cycle (unmarked), what is kept (STREAM_KEPT times
+  // its share), and a mark set or taken away (times STREAM_KEPT or STREAM_WAITS); what waits is the flight's
+  // share below STREAM_WAITS_BELOW, neither of these
+  bool streamGoes (vec4 place) {
+    return place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM;
+  }
+  bool streamKept (vec4 place) {
+    return place.w >= STREAM_KEPT_FROM;
+  }
+  void markStream (inout vec4 place, float mark) {
+    place.w *= mark;
+  }
+
+  // A shape's claim on a particle: whether one holds it, its rank along the shape's curve, a claim at a rank
+  // and the claim taken away
+  bool isClaimed (vec3 look) {
+    return look.y >= CLAIMED;
+  }
+  float rankOf (vec3 look) {
+    return look.y - CLAIMED;
+  }
+  void claim (inout vec3 look, float rank) {
+    look.y = CLAIMED + clamp(rank, 0.0, 0.9999);
+  }
+  void unclaim (inout vec3 look) {
+    look.y = NO_CLAIM;
+  }
+
+  // The opacity a stroke writes, below 0 when its start is in front of the holes ("front"), as the stroke's
+  // program reads it
+  float sided (float opacity, bool front) {
+    return front ? -opacity : opacity;
+  }
+  // The light a particle leaves in a hole's ring: where round it, how much, below 0 for the second hole's; and
+  // what the ring's pass reads of it
+  vec3 ringLight (vec2 at, float amount, bool second) {
+    return vec3(at, second ? -amount : amount);
+  }
+  float ringAmount (vec3 deposit) {
+    return abs(deposit.z);
+  }
+  bool ofSecond (vec3 deposit) {
+    return deposit.z < 0.0;
+  }
 `
 
 // The record in the step's shader: what it reads, what the feedback writes, the particle as the step works

@@ -93,6 +93,8 @@ export const compositeFragmentShaderSource = `
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
   uniform float u_lensingAbsorption;    // light the lens's pull removes around the shadow
 ${declareRows(LENS_ROWS)}
+  // The Ray Traced lens is on (u_trace_camera, 1 / the camera's distance, is 0 with no lens)
+#define LENS_TRACED (u_trace_camera > 0.0)
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second
 #ifdef TRACED_DISC
 ${declareRows(DISC_ROWS)}
@@ -460,7 +462,7 @@ ${HORIZON_GLSL}
       vec2 n5 = vec2(n4.x * n.x - n4.y * n.y, n4.x * n.y + n4.y * n.x);
       float shape = u_holeOval_mean + dot(u_holeOval_one, vec2(n.x, -n.y)) + dot(u_holeOvalTwo_two, vec2(n2.x, -n2.y))
         + dot(u_holeOvalTwo_three, vec2(n3.x, -n3.y)) + dot(u_holeOvalFour_four, vec2(n4.x, -n4.y)) + dot(u_holeOvalFour_five, vec2(n5.x, -n5.y));
-      if (u_ringBend_on > 0.0 && u_einstein > 0.0 && u_trace_camera > 0.0) {
+      if (u_ringBend_on > 0.0 && u_einstein > 0.0 && LENS_TRACED) {
         // The ray's b in shadow radii, b = D sin(theta) / sqrt(1 - r_s / D) against b_c, theta the static camera's
         // direction of the path (comovingStill, F41)
         float slope = dist / u_trace_scale;

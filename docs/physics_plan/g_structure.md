@@ -28,23 +28,6 @@ Sources: step 1.2, light 1.3, bodies 2.7.
   two numbers are no worse. `companionBend` is gone, and on a tracer still the sky round the second hole
   stands where the ray followed directly from its camera puts it, its higher images within a pixel.
 
-### G3. A particle's kind has a name
-
-Sources: step 1.4, light 1.5.
-
-- **Now.** `place.w` is the share of the flight speed and also the particle's kind; `look.y` is a rank plus
-  `CLAIMED`; the signs of `style.y` and `deposit.z` are a layer and a hole. The tests are bare comparisons all
-  over the step. The composite has the same habit: `u_trace_camera == 0.0` is no lens, `u_sheetWell_star <
-  1.0` a hole and not a star, `u_turnX_focal > 0.0` is 3D.
-- **Target.** One block of the step names the kinds and holds every test and every write: `isFlight()`,
-  `isOrbit()`, `isDebris()`, `onSheet()`, `onLine()`, `setKind()`. It grows out of `KINDS_GLSL` in
-  `step_record.ts`, which holds the four marks (`SHEET_PLACE`, `LINE_PLACE`, `GAS_LEAST`, `CLAIMED`) as one
-  text for the step and both censuses. The record keeps its 22 floats: a float more is a read and a write for
-  every particle, taken only if `bench.mjs passes` shows it free. The composite's switches become uniforms or
-  `#define`d names of their own.
-- **Done when.** `grep -n "place\.w" src/lib/field_step.ts src/lib/step_*.ts` finds that block alone, and the
-  same holds for `CLAIMED` and for the two signs.
-
 ### G5. What is a show leaves the laws
 
 Sources: step 1.5, bodies 1.8, light 1.1. Waits for the title's layout from G6.

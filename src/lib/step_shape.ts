@@ -109,7 +109,7 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
   void stepShape (float mine, inout Stepped did) {
     uint id = uint(gl_VertexID);
     // Its rank is its claim's; in B it is moved along the curve by up to Shuffle of it
-    float rankA = look.y - CLAIMED;
+    float rankA = rankOf(look);
     float rankB = fract(rankA + shape_shuffle * drawn(${streamGlsl(STREAMS.shuffle, 'id')}));
     uint word = ${streamGlsl(STREAMS.scatter, 'id')};
     vec2 inCell = vec2(nextOf(word), nextOf(word)) - 0.5;

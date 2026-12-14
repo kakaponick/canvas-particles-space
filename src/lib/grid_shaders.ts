@@ -210,7 +210,7 @@ ${declareRows(GRID_GHOST_ROWS)}
   // Both throats' cuts of a piece of the plane; false when nothing of it is left. A star has no throat: its
   // sheet goes on over its round bottom
   bool outsideThroats (inout vec2 a, inout vec2 b) {
-    if (u_sheetWell_throat > 0.0 && u_sheetWell_star < 1.0 && !outsideThroat(a, b, vec2(0.0), sheetRim())) return false;
+    if (u_sheetWell_throat > 0.0 && !SHEET_STAR && !outsideThroat(a, b, vec2(0.0), sheetRim())) return false;
     if (u_sheetWell2_radius > 0.0 && !outsideThroat(a, b, u_sheetWell2_at, u_sheetWell2_radius)) return false;
     // What lies within a planet's surface is inside the planet: drawn, it would cross the planet's face
     if (u_body > 0.0 && !outsideThroat(a, b, vec2(0.0), u_body)) return false;
@@ -232,7 +232,7 @@ ${declareRows(GRID_GHOST_ROWS)}
   // Over a star's round bottom the line runs on from its middle
   vec2 alongLine (float offset) {
     float rim = sheetRim();
-    float start = u_sheetWell_star < 1.0 && rim > abs(offset) ? sqrt(rim * rim - offset * offset) : 0.0;
+    float start = !SHEET_STAR && rim > abs(offset) ? sqrt(rim * rim - offset * offset) : 0.0;
     vec2 share = a_gridLine.yz;
     return sign(share) * (start + share * share * (u_lines_span - start));
   }

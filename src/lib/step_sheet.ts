@@ -51,7 +51,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
   vec2 sheetWell () {
     float width = u_sheetWell_throat / max(s_holeRadius, 0.000001);
     float bottom = PHOTON_SPHERE / SHADOW_RADII;
-    if (u_sheetWell_star >= 1.0) {
+    if (SHEET_STAR) {
       // The star's radius is the nearest approach of light seen grazing its surface (sheetDent)
       float x = 1.0 / u_sheetWell_star;
       bottom = 1.0 / SHADOW_RADII / (x / (3.0 * cos(acos(-x) / 3.0)));
@@ -323,7 +323,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
       if (s_ringFed > 0.5) {
         vec2 seen = u_sheetU_to.xy * at.x + u_sheetV_to.xy * at.y;
         bool byMain = taken == 1;
-        deposit = vec3(seen, byMain ? s_ringFeedCapture : -s_ringFeedCapture);
+        deposit = ringLight(seen, s_ringFeedCapture, !byMain);
         if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
       }
       did.reborn = 2;

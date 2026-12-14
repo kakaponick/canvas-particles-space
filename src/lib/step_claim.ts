@@ -196,7 +196,7 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
       }
       rank = 0.5 * (low + high);
     }
-    look.y = CLAIMED + clamp(rank, 0.0, 0.9999);
+    claim(look, rank);
   }
 `
 
@@ -226,13 +226,13 @@ ${SHAPE_SPOT_GLSL}
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // On the sheet by where it lives rather than by Particles on Sheet's share, which only a change of that
     // share while a shape gathers tells apart
-    if (a_place.w == SHEET_PLACE) return;
+    if (isSheet(a_place)) return;
     float own = ownShape();
     int index;
-    if (a_look.y >= CLAIMED) {
+    if (isClaimed(a_look)) {
       // Held, unless the step lets it go
       if (own >= shape_held || !shapeHolds(shapeMine(shape_morph))) return;
-      index = min(int(fract(a_look.y) * float(CENSUS_SIDE * CENSUS_SIDE)), CENSUS_SIDE * CENSUS_SIDE - 1);
+      index = min(int(rankOf(a_look) * float(CENSUS_SIDE * CENSUS_SIDE)), CENSUS_SIDE * CENSUS_SIDE - 1);
       v_counts = vec2(0.0, 1.0);
     } else {
       int key;

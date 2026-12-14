@@ -1000,6 +1000,8 @@ export const flowVertexShaderSource = MODERN_VERTEX + `
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
 ${declareRows(FLOW_ROWS)}
+  // The camera turns the flow, 3D (u_turnX_focal, its focal length, is 0 for the flat view)
+#define FLOW_3D (u_turnX_focal > 0.0)
   uniform vec2 u_flowFrom;      // 3D: the black hole's place from the vanishing point, device pixels
   uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
 ${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
@@ -1031,7 +1033,7 @@ ${DISC_SHIFT_GLSL}
   // point at the black hole's distance
   vec3 seen (vec3 point) {
     vec3 turned = u_turnX_to * point.x + u_turnY_to * point.y + u_turnZ_to * point.z;
-    if (u_turnX_focal <= 0.0) return vec3(u_place_hole + turned.xy, 1.0);
+    if (!FLOW_3D) return vec3(u_place_hole + turned.xy, 1.0);
     float depth = u_turnY_depth + turned.z;
     vec2 at = (turned.xy * u_turnX_focal - u_flowFrom * turned.z) / max(depth, 1.0);
     return vec3(u_place_hole + at, depth / u_turnY_depth);
@@ -1348,7 +1350,7 @@ ${DISC_SHIFT_GLSL}
   // radii, by the field's own text (lightDelay of step_retarded.ts), the straight line's with no hole in front of the
   // camera; on the traced disc's map along the ray of its crossing from the lens's camera (mapDelay)
   float endDelay (FlowEnd end, float order) {
-    if (u_turnX_focal <= 0.0) return mapDelay(end.place, order) - u_delay_shared;
+    if (!FLOW_3D) return mapDelay(end.place, order) - u_delay_shared;
     vec3 eye = vec3(u_sideEye_vanish, u_sideEye_focal);
     vec2 at = u_zoom_centre + (end.seen.xy - u_zoom_centre) * u_zoom_zoom;
     float away = end.seen.z;
@@ -1452,7 +1454,7 @@ ${DISC_SHIFT_GLSL}
   void main () {
     sideCamera();
     // The traced disc's map is timed from the lens's camera, which moves with the growth by its own (mapDelay)
-    if (u_turnX_focal <= 0.0) {
+    if (!FLOW_3D) {
       imageMass = 1.0;
       imageGrowth = max(u_mapY_growth, 0.0);
     }
@@ -1497,7 +1499,7 @@ ${DISC_SHIFT_GLSL}
     // The piece runs from where the particle was to where it was a little later, before its birth nowhere, each end
     // where it stood when the light of this draw's image left it (seenEnd; on the traced disc's map, the image of
     // the crossing the map is drawn for), in one loop whose count the compiler is not told
-    float order = u_turnX_focal <= 0.0 ? u_delay_order : u_second;
+    float order = FLOW_3D ? u_second : u_delay_order;
     FlowEnd ends[2];
     int endCount = u_second > 1.5 ? 1 : 2;
     for (int e = 0; e < endCount; e++) ends[e] = seenEnd(turns, piece + float(e), seed, order);

@@ -10,6 +10,9 @@ import { COLOR_KEPT } from './step_record'
 import { STREAMS, streamGlslBy } from './step_chance'
 import { STAR_INDEX_MOST, STAR_TABLE } from './tidal_debris'
 
+// The marks of a past run in passes on the flight's speed share live with the kinds (KINDS_GLSL in step_record.ts)
+export { STREAM_KEPT, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW } from './step_record'
+
 // The most colours of the palette the card samples from
 export const FIELD_PALETTE = 16
 // Random spawns at the far end tried for a captured particle before it comes back across what is seen
@@ -19,13 +22,6 @@ export const RESPAWN_TRIES = 4
 // The nearest the camera a particle flying away from it, or born at every depth under Expansion, is made anew,
 // in scene units: a place at depth 0 has no picture
 export const NEAREST_BIRTH = 1
-// The marks of a past run in passes (redrawStands) on the speed share of the flight's matter, which is 1 at least
-// and 301 at most (rebirth, at Speed Variance's far end): a power of two times it keeps every bit of it. A share
-// below STREAM_WAITS_BELOW waits for its step of a pass, one from STREAM_KEPT_FROM on is kept
-export const STREAM_WAITS = 2 ** -20
-export const STREAM_KEPT = 2 ** 20
-export const STREAM_WAITS_BELOW = 2 ** -5
-export const STREAM_KEPT_FROM = 2 ** 15
 
 /**
  * Writes the palette for the shader: for each colour its three bytes and the weight summed up to it.
@@ -84,7 +80,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // pass (redrawStep), and falls from there until the pass ends: a birth and an age drawn evenly. One whose
   // cycle ends first (a horizon takes it, or it leaves) waits again, for the next pass; one still going as the
   // next pass opens is kept and stands from then on (STREAM_KEPT): a body in a cycle drawn by its length at an
-  // age drawn evenly over it, which is the stream's state. The past's last step takes the marks away, and what
+  // age drawn evenly over it, which is the stream's state (its marks are the kinds', KINDS_GLSL in step_record.ts). The past's last step takes the marks away, and what
   // still waits then is born at the far end. u_redrawSpan is 0 on a frame's own step and in any other past. A draw
   // ends with its pass (field_feedback.ts), so it is told its pass (u_redrawPass) and the step of the pass its first
   // step stands at (u_redrawAt), and no step divides by the pass's length
@@ -93,10 +89,6 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   uniform uint u_redrawPasses;
   uniform uint u_redrawPass;
   uniform uint u_redrawAt;
-  const float STREAM_WAITS = 1.0 / ${STREAM_KEPT.toFixed(1)};
-  const float STREAM_KEPT = ${STREAM_KEPT.toFixed(1)};
-  const float STREAM_WAITS_BELOW = 1.0 / ${(1 / STREAM_WAITS_BELOW).toFixed(1)};
-  const float STREAM_KEPT_FROM = ${STREAM_KEPT_FROM.toFixed(1)};
 
   // Where among the passes the step numbered "tick" of this draw stands: its pass (x) and its step of that pass (y)
   uvec2 redrawAt (uint tick) {
@@ -114,11 +106,11 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // where it waits, or the past's last step, or "steps" where the draw holds neither. A draw ends with its pass
   // (field_feedback.ts), so a record that stands through a draw is read and written and none of its steps taken
   uint redrawFirst (uint steps) {
-    if (u_redrawSpan == 0u || place.w <= 0.0 || (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM)) return 0u;
+    if (u_redrawSpan == 0u || !isFlight(place) || streamGoes(place)) return 0u;
     uvec2 at = redrawAt(u_tick);
     uint closing = u_redrawSpan - 1u - at.y;
     uint first = at.x + 1u >= u_redrawPasses && closing < steps ? closing : steps;
-    if (place.w >= STREAM_KEPT_FROM) return first;
+    if (streamKept(place)) return first;
     uint own = redrawStep(at.x);
     return own >= at.y && own - at.y < first ? own - at.y : first;
   }
@@ -128,7 +120,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // changes nothing, so its branch alone is asked of a frame's step, where no pass runs (u_redrawSpan 0); what a
   // pass does with the particle is redrawStand's, and its pass's state stays out of the rest of main
   bool redrawStands (uint tick) {
-    if (place.w < STREAM_WAITS_BELOW || place.w >= STREAM_KEPT_FROM) return true;
+    if (!streamGoes(place)) return true;
     uvec2 at = redrawAt(tick);
     return at.y == 0u && at.x > 0u;
   }
@@ -139,9 +131,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   void redrawStand (uint tick, inout Stepped did) {
     uvec2 at = redrawAt(tick);
     bool last = at.x + 1u >= u_redrawPasses && at.y + 1u == u_redrawSpan;
-    if (place.w >= STREAM_WAITS_BELOW && place.w < STREAM_KEPT_FROM) place.w *= STREAM_KEPT;
-    if (place.w >= STREAM_KEPT_FROM) {
-      if (last) place.w *= STREAM_WAITS;
+    if (streamGoes(place)) markStream(place, STREAM_KEPT);
+    if (streamKept(place)) {
+      if (last) markStream(place, STREAM_WAITS);
       return;
     }
     if (last || at.y == redrawStep(at.x)) did.reborn = 1;
@@ -152,9 +144,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   // the sheet or of orbit, before the last pass. The draw's pass tells which (u_redrawPass), so a frame's step
   // keeps nothing of the pass's state for it
   bool redrawWaits (bool onSheet) {
-    if (onSheet || place.w < STREAM_WAITS_BELOW || place.w >= STREAM_KEPT_FROM || u_redrawPass + 1u >= u_redrawPasses) return false;
+    if (onSheet || !streamGoes(place) || u_redrawPass + 1u >= u_redrawPasses) return false;
     if (s_hasHole > 0.5 && s_fieldOrbit > 0.0 && ownOrbit() < s_fieldOrbit && s_gravityStrength > 0.0) return false;
-    place.w *= STREAM_WAITS;
+    markStream(place, STREAM_WAITS);
     return true;
   }
 
@@ -251,7 +243,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       place = vec4(from.xy, 0.0, SHEET_PLACE);
       drift = vec4(round.xy * (speed * s_gridRideOrbit * scatter), 0.0, alpha);
     } else {
-      place = vec4(centre + from, 0.0);
+      place = vec4(centre + from, ORBIT_PLACE);
       // Its speed is beside the hole: in a growing space kept so, in the hole's static frame (alphaOf, E40)
       drift = vec4(round * (speed * scatter) + carried, s_holeLift > 0.0 ? -1.0 - alpha : alpha);
     }
@@ -305,7 +297,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     vec3 velocity = debrisSpeed(
       vec3(s_burstVX, s_burstVY, s_burstVZ), vec3(s_burstBodyVX, s_burstBodyVY, s_burstBodyVZ), vec3(s_burstKickX, s_burstKickY, s_burstKickZ), offset
     );
-    place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + (vec3(s_burstX, s_burstY, s_burstZ) + offset) * unit, -1.0);
+    place = vec4(vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ) + (vec3(s_burstX, s_burstY, s_burstZ) + offset) * unit, DEBRIS_PLACE);
     drift = vec4(velocity * light + vec3(s_holeVelX, s_holeVelY, s_holeVelZ), s_holeLift > 0.0 ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w));
   }
 
@@ -372,7 +364,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float r = chance();
     float share = 1.0 + s_speedVariance * (2.0 + r * r * r * r * r * 98.0);
     // Made anew, it is the field's: no shape has a claim on it
-    look = vec3(phase, 0.0, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
+    look = vec3(phase, NO_CLAIM, uintBitsToFloat(${COLOR_KEPT}u | uint(rgb.r) | (uint(rgb.g) << 8u) | (uint(rgb.b) << 16u)));
     if (onSheet || (s_hasHole > 0.5 && s_fieldOrbit > 0.0 && ownOrbit() < s_fieldOrbit && s_gravityStrength > 0.0)) {
       orbitBirth(alpha, onSheet);
       return;

@@ -12,28 +12,28 @@ export const SPACE_RING_GLSL = `    // What a horizon took leaves light in its r
       vec3 toHole = hole - at;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 1) {
-        if (s_ringFed > 0.5) deposit = vec3(ringAt.xy, s_ringFeedCapture);
+        if (s_ringFed > 0.5) deposit = ringLight(ringAt.xy, s_ringFeedCapture, false);
         did.reborn = 2;
         did.horizonAt = hole;
         did.horizonRadius = capture;
         return;
       }
       float skim = radius * s_ringFeedReach;
-      if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, s_ringFeedSkim * s_frameScale);
+      if (taken == 0 && s_ringFed > 0.5 && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, false);
     }
     if (nearSecond || taken == 2) {
       vec3 toHole = second - at;
       bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 2) {
-        if (companionFed) deposit = vec3(ringAt.xy, -s_ringFeedCapture);
+        if (companionFed) deposit = ringLight(ringAt.xy, s_ringFeedCapture, true);
         did.reborn = 2;
         did.horizonAt = second;
         did.horizonRadius = secondCapture;
         return;
       }
       float skim = secondRadius * s_ringFeedReach;
-      if (companionFed && dot(toHole, toHole) < skim * skim) deposit = vec3(ringAt.xy, -s_ringFeedSkim * s_frameScale);
+      if (companionFed && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, true);
     }`
 
 // The light of its stroke: the column's ends fading as the camera turns from them, the climb out of each

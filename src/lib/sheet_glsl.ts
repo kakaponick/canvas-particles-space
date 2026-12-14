@@ -116,6 +116,8 @@ const SHEET_RING_SUM = SHEET_RING_ROWS
   .join('\n            + ')
 
 export const SHEET_GLSL = `${declareRows(SHEET_ROWS)}
+  // The main hole's well is a star's, its surface u_sheetWell_star throat radii out (0 = a hole)
+#define SHEET_STAR (u_sheetWell_star >= 1.0)
 
 ${DENT_GLSL}
 ${KERR_SHEET_GLSL}

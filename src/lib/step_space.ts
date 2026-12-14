@@ -35,7 +35,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     vec3 was = at;
 
     // Matter in orbit and from a torn star does not fly, keeps all its speed and feels no Orbital Force
-    bool orbiting = place.w <= 0.0;
+    bool orbiting = !isFlight(place);
     // The flight is a speed of the particle's own, Base Speed times its speed share toward the camera, per
     // 60 Hz frame of its own clock, as every speed the step keeps is. A particle is born with it (rebirth),
     // and at Inertia 1 that is all: it keeps what it was born with, what the holes give it and the push a
@@ -43,7 +43,7 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     // Inertia draws its speed toward the flight's, so what it moves at beside the flight keeps the share
     // Inertia a frame, and at 0 it moves at the flight and the push alone. Either way the flight is in the
     // speed the loop reads: its angular momentum, relativity's term, its clock and its Doppler shift
-    vec3 flow = vec3(0.0, 0.0, -s_speed * max(place.w, 0.0));
+    vec3 flow = vec3(0.0, 0.0, -s_speed * flightShare(place));
     bool outside = false;
 
     bool inertial = s_inertial > 0.5 || orbiting;
@@ -92,7 +92,7 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // in the hole's own frame, about the axis the disc turns about, the way it turns: "tied" is whether it held this
     // particle at the piece before. Its table counts lengths in the hole's G M / c^2, half its Schwarzschild radius
     bool magnetic = jet_on > 0.0 && orbiting && hasHole;
-    bool tied = magnetic && place.w <= LINE_PLACE;
+    bool tied = magnetic && onLine(place);
     vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
     vec3 jetAxis = swirl * s_orbitSense;
     float gravitational = 0.5 * heavy / SHADOW_RADII;
@@ -367,7 +367,7 @@ ${SPACE_RING_GLSL}
 
     place.xyz = at;
     // What the field took hold of or let go this step
-    if (tied != (place.w <= LINE_PLACE)) place.w += tied ? LINE_PLACE : -LINE_PLACE;
+    holdOnLine(place, tied);
     // However slow, the speed is kept: a body at rest in a pull falls. A floor that let go of a speed under a
     // hundredth of a unit a second froze what stood where the pull gives less than that a frame, and by the
     // frame's length: the far end of Size 44 at Depth 0 stood still at 60 Hz and fell at 10 Hz (docs/scene.md,

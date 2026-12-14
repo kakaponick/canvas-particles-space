@@ -247,7 +247,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       vec4 shifted = vec4(0.0);
       // Each end's share seen through the lens, and with Ray Image the way the holes' rays move it and the
       // share of it that is theirs, which is drawn in front
-      bool imaged = s_rayImage > 0.0 && !did.sheetLaid && look.y < CLAIMED;
+      bool imaged = s_rayImage > 0.0 && !did.sheetLaid && !isClaimed(look);
       vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
       // The share of each end's place that is the image's (rayNear), Ray Image's own for both
       vec2 near = vec2(0.0);
@@ -375,7 +375,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
     // is the palette's, its colour turned by Doppler Tint for each doubling
     float tone = seenShift + rayShift;
-    style = vec4(lineWidth, front ? -opacity : opacity, cut, did.hot ? 0.0 : tone * s_particleDopplerTint);
+    style = vec4(lineWidth, sided(opacity, front), cut, did.hot ? 0.0 : tone * s_particleDopplerTint);
     heat = did.hot ? s_discKelvin * exp2(did.heat + tone) : 0.0;
   }
 `

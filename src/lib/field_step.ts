@@ -70,7 +70,10 @@
 // What it is handed and what it writes
 //   step_numbers.ts  the step's numbers, s_<name> (STEP_KEYS, fillStepNumbers), and packed, the one list a
 //                    packed uniform's numbers are named by
-//   step_record.ts   a particle's record in the buffer, its kinds, and Stepped, what a loop hands on
+//   step_record.ts   a particle's record in the buffer; its kinds (KINDS_GLSL: isFlight, isOrbit, isDebris, isSheet,
+//                    onLine, isGas, flightShare, holdOnLine, the stream's marks, a shape's claim, the signs of a
+//                    stroke's opacity and of a ring's light), the one block that reads and writes them, joined
+//                    with the record before every part; and Stepped, what a loop hands on
 //
 // The laws are those of the field's loop, stepSpace: the field is a volume of the scene, seen by the camera
 // through its pose (3D off is that pose with no turn), with the flight towards the camera, the pull of the
@@ -220,7 +223,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     // field's, and a shape that gathers again claims it anew where it then stands
     // A shape that holds as it held at the step before comes to hold nothing, and asks no particle where it
     // stands
-    if (shaped && look.y < CLAIMED) {
+    if (shaped && !isClaimed(look)) {
       shaped = false;
       if (shape_heldBefore != shape_held || shape_morphBefore != shape_morph) {
         int key;
@@ -230,7 +233,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
         if (shaped) claimRank(key);
       }
     }
-    if (!shaped) look.y = 0.0;
+    if (!shaped) unclaim(look);
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn(${streamGlslBy(STREAMS.burst, 'uint(gl_VertexID)', 'uint(s_burstSeed)')}) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
@@ -239,12 +242,12 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
       bool inOrbit = held && s_fieldOrbit > 0.0 && s_gravityStrength > 0.0 && ownOrbit() < s_fieldOrbit;
-      bool sheetPlace = place.w == SHEET_PLACE;
+      bool sheetPlace = isSheet(place);
       // Matter in orbit is a gas while Collisions or Pressure is above 0: what was born in orbit or torn from
       // a star, unless the jets' field holds it, meets the matter round it once a frame, before
       // its loop moves it
       Gas gas = noGas();
-      if (gas_on > 0.0 && held && !onSheet && !shaped && place.w <= 0.0 && place.w > GAS_LEAST) gas = gasMeet();
+      if (gas_on > 0.0 && held && !onSheet && !shaped && isGas(place)) gas = gasMeet();
       // What became of the particle and the stroke it is to draw, which its loop writes. The loop is handed
       // it to fill: one that returned it took the driver twice as long to compile (docs/step_cost.md)
       Stepped did = stood();
@@ -255,24 +258,24 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       // with no change takes one branch: asked of each particle's own flight, it took the step 3 to 4% longer
       // (docs/step_cost.md). Worked out here for both loops, so flightKick is written out once
       bool toSheet = onSheet && sheetPlace;
-      bool toSpace = !onSheet && !sheetPlace && !shaped && !(place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit));
+      bool toSpace = !onSheet && !sheetPlace && !shaped && !(isFlight(place) ? inOrbit : (isOrbit(place) && !inOrbit));
       if (s_flightBefore != s_speed || s_newbornFlight != s_speed) {
         float flown = float(gl_VertexID) < s_newbornFrom ? s_flightBefore : s_newbornFlight;
-        if (flown != s_speed && (toSheet || (toSpace && (s_inertial > 0.5 || place.w <= 0.0)))) flightPush(toSheet, flown);
+        if (flown != s_speed && (toSheet || (toSpace && (s_inertial > 0.5 || !isFlight(place))))) flightPush(toSheet, flown);
       }
       // In a past, matter of the flight in a slot of the sheet stands until its step of birth (orbitWaits)
       if (onSheet != sheetPlace) {
-        if (!(onSheet && place.w > 0.0 && orbitWaits(tick))) did.reborn = 1;
+        if (!(onSheet && isFlight(place) && orbitWaits(tick))) did.reborn = 1;
       }
       else if (onSheet) stepSheet(did);
       else if (shaped) stepShape(mine, did);
       // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)
-      else if (place.w > 0.0 && inOrbit && orbitWaits(tick)) {}
-      else if (place.w > 0.0 ? inOrbit : (place.w == 0.0 && !inOrbit)) did.reborn = 1;
+      else if (isFlight(place) && inOrbit && orbitWaits(tick)) {}
+      else if (isFlight(place) ? inOrbit : (isOrbit(place) && !inOrbit)) did.reborn = 1;
       // In a past run in passes the flight's matter (what is left above 0 here) waits its turn, goes its cycle
       // or stands kept (redrawStands, redrawStand), and one whose cycle ends waits for the next pass (redrawWaits,
       // in rebirth): nothing of a pass is live through stepSpace, so a frame's step, which runs none, pays for none
-      else if (u_redrawSpan > 0u && place.w > 0.0 && redrawStands(tick)) redrawStand(tick, did);
+      else if (u_redrawSpan > 0u && isFlight(place) && redrawStands(tick)) redrawStand(tick, did);
       else stepSpace(gas, did);
       // Each loop is called in this one place: a card's compiler writes a function out again wherever it is
       // called, and the page waits for it
