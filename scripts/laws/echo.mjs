@@ -688,7 +688,7 @@ export default function echo ({ law, waiting }, m) {
     ...CLOCK_PAIRS.map(([name, pair]) => [name, { clock: steppedPair({ ...pair, frames: 0 }).clock, size: pair.size, from: -30, to: 400 }])
   ]
   law('The clock\'s table lays the holes where the pair\'s clock does: read between its moments by Hermite\'s quintic, a hole\'s place, velocity and acceleration within two of a float\'s roundings of their own, that one\'s rate and the spins within four, each under what a card\'s floats make of the table', t => {
-    const { CLOCK_HOLES: H, CLOCK_SPAN, CLOCK_TABLE, PAIR_CLOCK_GLSL, clockHoles, clockTable, clockTableRows } = m.pair_clock
+    const { CLOCK_HOLES: H, CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, PAIR_CLOCK_GLSL, clockHoles, clockTable, clockTableRows } = m.pair_clock
     const text = ['X', 'Y', 'Z', 'A', 'B'].map(name => `uniform vec4 u_clock${name};`).join('\n') + '\n' + cutFunction(PAIR_CLOCK_GLSL, 'clockHoles').text
     const readers = [['read in doubles', readGlsl(text)], ['in a card\'s floats', readGlsl(text, CARD)]]
     const run = 'vec3 p1; vec3 p2; vec3 v1; vec3 v2; vec3 w1; vec3 w2; vec3 j1; vec3 j2; vec3 s1; vec3 s2; vec2 sizes; ' +
@@ -702,11 +702,11 @@ export default function echo ({ law, waiting }, m) {
     for (const [name, { clock, size, from, to }] of tableCases()) {
       const used = clockTable(clock, 0, from, to, 0, block, span)
       columns = Math.max(columns, used)
-      const whole = new Float32Array(CLOCK_TABLE.tables * block.length)
+      const whole = new Float32Array(CLOCK_TEXTURE_ROWS * CLOCK_TABLE.columns * 4)
       whole.set(block)
       const sent = clockTableRows(span, new Float64Array(20))
       const uniforms = Object.fromEntries(['X', 'Y', 'Z', 'A', 'B'].map((part, k) => [`u_clock${part}`, Array.from(sent.subarray(4 * k, 4 * k + 4))]))
-      uniforms.u_clockTable = glslTable(CLOCK_TABLE.columns, CLOCK_TABLE.rows * CLOCK_TABLE.tables, whole, { channels: 4 })
+      uniforms.u_clockTable = glslTable(CLOCK_TABLE.columns, CLOCK_TEXTURE_ROWS, whole, { channels: 4 })
       const merger = span[CLOCK_SPAN.merger]
       const end = Math.min(to, merger - 0.5)
       const taus = Array.from({ length: 160 }, (_, i) => from + (end - from) * (i + 0.37) / 160)

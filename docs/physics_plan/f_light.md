@@ -63,7 +63,7 @@ of a source (Damour and Esposito-Farèse 1998, gr-qc/9802019); `ring_modes.ts` (
      function at every point of the ray (`strain.mjs` sums Leaver's series at the horizon and far away alone),
      its derivatives to the third for the geodesic's force, and Kerr's ray in time; and with spin the bend is no
      longer five functions of b but of b, the tilt of the ray's plane to the axis and the camera's inclination,
-     a table that takes a texture (G18's unit).
+     a table that takes a texture, on a unit two tables merged free (`texture_units.ts`).
 - **Ways.** A, first, some 1 to 2 days: spin 0 (the default) by nature's law. Zerilli's function, Regge and
   Wheeler's metric moved to the Lorenz gauge by a gauge vector solved for each tone (three coupled equations in
   r, outgoing far away and ingoing at the horizon), rays traced through it in time with the strike's front, the

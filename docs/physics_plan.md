@@ -74,7 +74,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
-| G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |
 
 ## Left as it is, with the reason
 
@@ -169,3 +168,16 @@ stand unrun, their laws and rows in place:
   (`step_hash.mjs`); on a tracer still, the sky round the second hole where the ray followed directly from its
   camera puts it, its higher images within a pixel; and the stars' laws on the bodies' list (`pnpm test`). No
   tests, the operator's word of 13.12.2026.
+- **G18, every texture on a unit of its own.** Built 13 and 14.12.2026: no frame binds a texture to a unit. The
+  jets' two tables are one texture (`jetTable`), a neutron star's lean a row of the merger's (`MERGER_LEAN_ROW`),
+  the Sheet Marks' table rows of the pair's clock's texture (`CLOCK_MARKS_ROW`), so the lines' table, `make` and the
+  echo's coarse grid (`echoGrid`) have units of their own; the bloom's levels are the mip levels of one texture on
+  `bloom` (`sizeFinish`, `bloomRead`; `levelAt` in `finish_shaders.ts`), each pass drawing into level k and reading
+  k - 1 through its base and top level, each level its own size in the corner of its mip level; the photons', the
+  beams' and the field ring's tables are blocks of one texture (`PhotonTables`). The clock's table and the echo's
+  sheet table cannot share one: the sheet table's pass reads the clock and draws the sheet, a feedback loop. Unrun:
+  "Each texture stays on its unit" and "No frame binds a texture to a unit" (`scripts/laws/rays.mjs`), the clock's
+  law of `scripts/laws/echo.mjs` and its mirrors, the laws of `scripts/laws/finish.mjs`, `lab.mjs units`, the jets'
+  laws and the mirrors `jetHolds`, `neutronHeat`, `neutronLight` and the sheet's waves, the step's frame at the
+  defaults (`step_pair.mjs same`), the bloom's frame against master's, and whether the card's WebGL2 takes a mip
+  level drawn while another is read with no feedback error. No tests, the operator's word of 13.12.2026.

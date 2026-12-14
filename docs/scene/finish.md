@@ -5,6 +5,7 @@ The frame's last pass, gated: while Bloom (`bloom`) is above 0 or the grade is o
 Changes with it:
 
 - Whatever is drawn over the finished frame goes in before the finish, so it blooms and is graded too; a film's fade, shapes and captions are a 2D canvas over the scene and take neither.
+- The bloom's levels are the mip levels of one texture on unit 10 (`sizeFinish`, G18): a pass reads one level, the texture's base and top level set to it (`bloomRead`), and draws into another; each level keeps the bloom's own size, half the one above rounded up, in the corner of its mip level, so a pass reads a level through its share of the mip level, clamped to its edge texels' middles (`levelAt`, `u_fill`), as a texture of its own size would read. No frame binds a texture.
 - An effect of the finish that a uniform gates and a few lines work out is a program of its own (`finishGrainFragmentShaderSource`, `#define FILM_GRAIN`), drawn while it is on: Direct3D flattens a branch that small, and the finish with it off would work it out for every pixel (`node scripts/lab.mjs hlsl` read the grain's gate so: a temporary and 15 math more).
 
 ## The finish works in light

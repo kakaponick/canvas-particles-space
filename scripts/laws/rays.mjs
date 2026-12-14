@@ -1210,13 +1210,14 @@ export default function rays ({ law, waiting }, m) {
   })
   // Each texture keeps the unit it is made on (TEXTURE_UNITS, G18): the targets copyTarget makes, a copy the scene
   // keeps of itself to seek to and the small one the trails' brightest light is found in, which no shader reads,
-  // are made on the unit kept for making them, so the light time's table, the title and the lines' table stay
-  // bound where they were made through frames, copies and the lines' draws
-  law('Each texture stays on its unit: the targets copyTarget makes, the scene\'s copy of itself and the trails\' brightest light\'s, are made on the unit kept for making them, and the light time\'s table, the title and the lines\' table stay bound on their own units, so every step and draw after them reads its own', t => {
+  // are made on the unit kept for making them, so the light time's table, the title, the lines' table, the echo's
+  // coarse grid, the clock's table with the Sheet Marks' below it and the photons' tables stay bound where they
+  // were made through frames, copies and the lines' draws
+  law('Each texture stays on its unit: the targets copyTarget makes, the scene\'s copy of itself and the trails\' brightest light\'s, are made on the unit kept for making them, and the light time\'s table, the title, the lines\' table, the echo\'s coarse grid, the clock\'s and the marks\' table and the photons\' tables stay bound on their own units, so every step and draw after them reads its own', t => {
     const units = { bound: new Map(), made: [] }
     const { scene, input } = sceneOf(m, {}, { units })
     const { TEXTURE_UNITS } = m.texture_units
-    const kept = ['lightTime', 'title', 'lineTable'].map(name => [name, TEXTURE_UNITS[name], units.bound.get(TEXTURE_UNITS[name])])
+    const kept = ['lightTime', 'title', 'lineTable', 'echoGrid', 'clockTable', 'photons'].map(name => [name, TEXTURE_UNITS[name], units.bound.get(TEXTURE_UNITS[name])])
     for (const [name, , texture] of kept) t.is(`a texture bound on the ${name} unit once the renderer is made`, texture !== undefined && texture !== null, true)
     scene.advance(1 / 60, input)
     const madeBefore = units.made.filter(at => at === TEXTURE_UNITS.make).length
@@ -1226,6 +1227,19 @@ export default function rays ({ law, waiting }, m) {
     scene.save()
     t.above('the textures made on the unit kept for making by the copy, its ring\'s and its layers\', and the brightest light\'s target', units.made.filter(at => at === TEXTURE_UNITS.make).length - madeBefore, 2)
     for (const [name, unit, texture] of kept) t.is(`the texture the ${name} unit holds after them, its own`, units.bound.get(unit) === texture, true)
+  })
+  // No frame binds a texture to a unit (G18): each is bound as it is made, the bloom's when the view's size
+  // changes, which the first frame that blooms sizes; after it a frame sends into its textures, and the bloom's
+  // passes point their one texture at the level each reads, a texture parameter
+  law('No frame binds a texture to a unit: with the bloom on and the sheet\'s lines, beams and photons asked for, the frames after the first bind none, the bloom\'s passes setting its texture\'s levels instead', t => {
+    const units = { bound: new Map(), made: [] }
+    const calls = []
+    const { scene, input } = sceneOf(m, { bloom: 1, lightPath: 1, spinAxisLine: 1, dragRings: 1, gridBeams: 1, gridFront: 1, gridFrontPhotons: 1 }, { units, calls })
+    for (let frame = 0; frame < 2; frame++) scene.advance(1 / 60, input)
+    calls.length = 0
+    for (let frame = 0; frame < 4; frame++) scene.advance(1 / 60, input)
+    t.is('the textures four frames bind to a unit', calls.filter(([name]) => name === 'bindTexture').length, 0)
+    t.above('the texture parameters they set, the bloom\'s levels its passes read', calls.filter(([name]) => name === 'texParameteri').length, 0)
   })
   waiting('F43', 'Every image of a field particle is drawn where the particle stood when its light left, at Base Speed 0.3 c too: from the default camera the card\'s place on the step\'s world line is seen under half a pixel from where the light that arrives now left the body on its own path, at both images and both ends of a frame\'s stroke, from a quarter of the hole\'s depth to the field\'s far end, 4 r_s from the hole or farther', t => retardedHolds(t, [0.3], false))
 

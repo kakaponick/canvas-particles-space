@@ -315,15 +315,15 @@ export function mirrorRows (m) {
     return clock
   }
   // The clock's table (clockTable of pair_clock.ts) as the card holds it, a table laid from its first row `row`
-  // over the moments `from` to `to`, the rest of the texture empty; and its five rows of four
-  const { CLOCK_SPAN, CLOCK_TABLE, clockTable, clockTableRows } = m.pair_clock
+  // over the moments `from` to `to`, the rest of the texture empty (the other table's rows and the Sheet Marks' below them); and its five rows of four
+  const { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTable, clockTableRows } = m.pair_clock
   const clockTexture = lay => {
     const block = new Float32Array(CLOCK_TABLE.rows * CLOCK_TABLE.columns * 4)
     const span = new Float64Array(CLOCK_SPAN.length)
     const row = lay(block, span)
-    const whole = new Float32Array(CLOCK_TABLE.tables * block.length)
+    const whole = new Float32Array(CLOCK_TEXTURE_ROWS * CLOCK_TABLE.columns * 4)
     whole.set(block, row * CLOCK_TABLE.columns * 4)
-    return { texture: table(CLOCK_TABLE.columns, CLOCK_TABLE.rows * CLOCK_TABLE.tables, whole, { channels: 4 }), rows: clockTableRows(span, new Float64Array(20)) }
+    return { texture: table(CLOCK_TABLE.columns, CLOCK_TEXTURE_ROWS, whole, { channels: 4 }), rows: clockTableRows(span, new Float64Array(20)) }
   }
   const clockTextures = new Map()
   // The clock as the sheet table's pass is sent it, by name, its table over the moments `from` to `to` as

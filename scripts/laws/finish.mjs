@@ -31,7 +31,8 @@ export default function finish ({ law }, m) {
     const unkneed = number <= level ? number : level + Math.log2(1 - (number - level) / room) / rate
     return unkneed ** SCREEN_GAMMA
   }
-  const OFF = { u_tint: [0, 0, 0, 0], u_grade: [0, 1, 1, 1], u_gain: [1, 1, 1], u_lift: [0, 0, 0], u_letterbox: 0 }
+  // The halo's first level a texture of its own size here, the whole of its mip level (u_fill 1)
+  const OFF = { u_tint: [0, 0, 0, 0], u_grade: [0, 1, 1, 1], u_gain: [1, 1, 1], u_lift: [0, 0, 0], u_letterbox: 0, u_fill: [1, 1] }
 
   // The finish of one pixel whose light is `light`, the grade read from the settings at Grade Exposure `stops`
   const graded = (run, light, stops, knee) => {

@@ -122,8 +122,8 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
       heldBefore = 0
       return false
     }
+    // Into the texture that stays bound on its unit
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
-    gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
     sendPlaces(0, shape.a)
     sendPlaces(1, shape.b)
     gl.activeTexture(gl.TEXTURE0)

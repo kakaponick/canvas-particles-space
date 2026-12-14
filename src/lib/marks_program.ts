@@ -13,6 +13,7 @@ import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from 
 import { SHEET_GLSL } from './sheet_glsl'
 import { SHEET_UNIFORMS, sendSheet, type GridSettings } from './space_grid'
 import { MARK_POINTS, MARK_ROWS, MAX_MARK_COPIES, type SheetMarks } from './sheet_marks'
+import { CLOCK_MARKS_ROW } from './pair_clock'
 import { TEXTURE_UNITS } from './texture_units'
 
 // The packed uniforms Sheet Marks' vertex shader reads (uniform_rows.ts), a row's components in the order
@@ -47,7 +48,7 @@ export const MARKS_LIGHT_ROWS = {
 export const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own
+  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
 ${declareRows(MARKS_ROWS)}
   uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
   uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
@@ -77,7 +78,7 @@ ${SHEET_GLSL}
   float litAt;
   vec2 turn;
   vec3 pointAt (float index) {
-    int row = int(u_line_row);
+    int row = int(u_line_row) + ${CLOCK_MARKS_ROW};
     float i = clamp(index, 0.0, u_line_last);
     int a = int(floor(i));
     int b = min(a + 1, int(u_line_last));
@@ -86,7 +87,7 @@ ${SHEET_GLSL}
     vec3 q = vec3(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x, p.z);
     litAt = 1.0;
     if (u_glow_resonance > 0.0) {
-      int strengths = int(u_glow_row);
+      int strengths = int(u_glow_row) + ${CLOCK_MARKS_ROW};
       litAt = loopLight(mix(texelFetch(u_points, ivec2(a, strengths), 0).x, texelFetch(u_points, ivec2(b, strengths), 0).x, i - float(a)));
     }
     q = q.x * u_lineX + q.y * u_lineY + q.z * u_lineZ;
@@ -239,7 +240,10 @@ export function startMarksProgram (gl: WebGL2RenderingContext) {
   return startProgram(gl, marksVertexShaderSource, marksFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
 }
 
-/** The marks program and its table; null when it does not build. Made inside createParticleRenderer */
+/**
+ * The marks program; null when it does not build. Made inside createParticleRenderer, which makes the texture its
+ * table is sent on: the pair's clock's (TEXTURE_UNITS.clockTable), from row CLOCK_MARKS_ROW
+ */
 export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramBuild | null = null): MarksDrawer | null {
   const program = started ? finishProgram(gl, started) : createProgram(gl, marksVertexShaderSource, marksFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
   if (!program) return null
@@ -254,17 +258,8 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
 
   const turns = gl.getUniformLocation(program, 'u_turns')
 
-  const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.marks)
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MARK_POINTS, MARK_ROWS, 0, gl.RGBA, gl.FLOAT, null)
-  gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
-  gl.uniform1i(gl.getUniformLocation(program, 'u_points'), TEXTURE_UNITS.marks)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_points'), TEXTURE_UNITS.clockTable)
   gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
   // The table's version on the card (NaN: nothing yet)
   let uploaded = NaN
@@ -272,14 +267,13 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   function draw (marks: SheetMarks, grid: GridSettings, zoomX: number, zoomY: number, zoom: number, shakeX: number, shakeY: number,
     width: number, height: number, pixelRatio: number, body: readonly [number, number, number, number], front: number, seen: number) {
     if (marks.count <= 0) return
-    // The unit is the table's alone, but bound each time, so nothing else drawn on it can stand in its place
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.marks)
-    gl.bindTexture(gl.TEXTURE_2D, texture)
+    // Into its rows of the clock's texture, which stays bound on its unit
     if (marks.version !== uploaded) {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MARK_POINTS, MARK_ROWS, gl.RGBA, gl.FLOAT, marks.table)
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.clockTable)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, CLOCK_MARKS_ROW, MARK_POINTS, MARK_ROWS, gl.RGBA, gl.FLOAT, marks.table)
+      gl.activeTexture(gl.TEXTURE0)
       uploaded = marks.version
     }
-    gl.activeTexture(gl.TEXTURE0)
     gl.useProgram(program)
     sendSheet(setSheet, u, grid)
     put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
@@ -311,7 +305,6 @@ export function createMarksDrawer (gl: WebGL2RenderingContext, started: ProgramB
   }
 
   function dispose () {
-    gl.deleteTexture(texture)
     gl.deleteProgram(program)
   }
 

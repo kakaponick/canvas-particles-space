@@ -37,12 +37,15 @@ texture, program or per-particle value joins it.
    ten-thousandth in the sheet's own frame, which a camera turning about itself leaves alone, and its composite
    is the variant with `ECHO_MOVING` too (bit 8, beside `BLAST_ECHO` only). That variant draws first, with
    `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
-   way, which it reads after. Every one of the 32 units holds a texture, so the grid takes the still pair's table's
-   unit, a frame drawing the one echo or the other: it is bound there when the echo turns from one to the other,
-   never each frame, and the program's sampler of it points at another unit while it is drawn into; this and the
-   bloom's levels, which take their one unit in turn, are what G18 of docs/physics_plan.md leaves. The lines' table
-   (F39) holds a unit of its own (`lineTable`, G18), read by the line programs as words, an integer sampler that
-   takes no texture of another kind; the jets' two tables became one texture of two bands to free it.
+   way, which it reads after, on a unit of its own (`echoGrid`), which the program's sampler of it leaves for
+   another while the grid is drawn into; the Sheet Marks' table became rows of the pair's clock's texture to free
+   it (`CLOCK_MARKS_ROW`). The lines' table (F39) holds a unit of its own (`lineTable`), read by the line programs
+   as words, an integer sampler that takes no texture of another kind; the jets' two tables became one texture of
+   two bands to free it. The bloom's levels are the mip levels of one texture (`sizeFinish`): a pass draws into
+   level k and reads k - 1, the texture's base and top level set to it, and each level keeps its own size, half
+   the one above rounded up, in the corner of its mip level, read through its share of it (`levelAt` in
+   `finish_shaders.ts`). The photons', the beams' and the field ring's tables are blocks of one texture
+   (`PhotonTables`).
    `node scripts/lab.mjs units` reads the title's unit, the table's, the light time's and the unit textures are
    made on at every draw.
 
@@ -190,10 +193,13 @@ texture, program or per-particle value joins it.
   taken where the GLSL reads it, under the effect's gate as every read of it is: the loop sends it whether the
   effect is on or not, and the dirty check sends nothing while it holds. A new texture takes its unit as a row of
   `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written, a unit no other texture takes,
-  bound once when it is made (G18). All 32 a context is sure of are taken, so a new texture a program reads gets
-  its unit where two that one program reads become one texture (the jets' motion and energy, two bands of one;
-  a neutron star's lean, the last row of the merger's table); a texture no shader reads (`copyTarget`'s) is made
-  on `make`, which no sampler points at, and left unbound. A texture the field's step or a line program reads is
+  bound once when it is made (G18), so no frame binds one: a texture made anew is bound as it is made (the
+  bloom's, when the view's size changes), and a pass that reads one level of a texture and draws another sets
+  its base and top level. All 32 a context is sure of are taken, so a new texture a program reads gets its unit
+  where two tables of one format no pass draws into become one texture (the jets' motion and energy, two bands
+  of one; a neutron star's lean, the last row of the merger's table; the Sheet Marks' table, rows below the
+  pair's clock's); a texture no shader reads (`copyTarget`'s) is made on `make`, which no sampler points at, and
+  left unbound. A texture the field's step or a line program reads is
   sent before the step, not in the composite pass alone, which a frame that is not shown skips.
 - **Every GL resource is created inside `createParticleRenderer`** (its programs by `startRendererPrograms`
   when it is given none), so `webglcontextrestored` rebuilds it all; a new texture, buffer or program belongs

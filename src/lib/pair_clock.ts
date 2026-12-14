@@ -24,6 +24,7 @@ import {
 } from './companion'
 import { finalMass } from './merger_fits'
 import { GAUSS_5_AT as NODES, GAUSS_5_WEIGHT as WEIGHTS } from './quadrature'
+import { MARK_ROWS } from './sheet_marks'
 
 // A clock at a moment, its "reference": first the law precession carries the plane and the spins by, in
 // PRECESSION's order: P, the precession's scale (0 while nothing turns); L's lean; the second's mass over the main
@@ -877,6 +878,12 @@ export function clockLineAt (clock: ArrayLike<number>, at: number, tau: number, 
 // that reading it, so the table is a float's reach of the clock, no law left out. A table needing more moments than
 // its columns takes a longer step, its error growing as the step's sixth power: the longest of those took 59.
 export const CLOCK_TABLE = { rows: 9, columns: 1024, tables: 2 } as const
+// The texture the two tables are sent on (TEXTURE_UNITS.clockTable) holds the Sheet Marks' lines below them
+// (sheet_marks.ts: MARK_ROWS rows of MARK_POINTS texels, 256 of its 1024 columns, from row CLOCK_MARKS_ROW), which
+// their program reads by texelFetch: two tables of one format no pass draws into, read at their texels' middles, on
+// one texture, so they take one unit and the echo's coarse grid has its own (G18). The clock's reads divide by its rows
+export const CLOCK_MARKS_ROW = CLOCK_TABLE.rows * CLOCK_TABLE.tables
+export const CLOCK_TEXTURE_ROWS = CLOCK_MARKS_ROW + MARK_ROWS
 const CLOCK_TURN = 0.15
 const CLOCK_DELTA = 0.02
 // How many moments a run is judged at for its step
@@ -1227,7 +1234,7 @@ const CLOCK_PARAMS = clockParams()
 // in 5 and are 3.5e-5 off in 4 (12.12.2026); one more where a pair asks a step more
 const GAP_STEPS = 6
 const CLOCK_WIDTH = CLOCK_TABLE.columns.toFixed(1)
-const CLOCK_HEIGHT = (CLOCK_TABLE.rows * CLOCK_TABLE.tables).toFixed(1)
+const CLOCK_HEIGHT = CLOCK_TEXTURE_ROWS.toFixed(1)
 
 /** Whether a clock the card is sent moves the pair as a circle would not (clockOn): it has a table or a merger. */
 export const CLOCK_ON_GLSL = (prefix = 'clock') => `(${prefix}A.z + ${prefix}B.z > 0.0 || ${prefix}Y.w < 1.0e29)`

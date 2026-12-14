@@ -58,12 +58,12 @@ import {
   echoSheetShape, frameClockTable, lightFloor, sheetClockTable,
   sheetHere
 } from './blast_echo_moving'
-import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
+import { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
 import { MERGER_LEAN_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
-import { createPhotonDrawer, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
+import { createPhotonDrawer, createPhotonTables, startPhotonProgram, type PhotonDrawer, type PhotonSettings } from './photon_program'
 import { createBeamTrace, type BeamSettings } from './beams'
 import { createMarksDrawer, startMarksProgram, type MarksDrawer } from './marks_program'
 import type { SheetMarks } from './sheet_marks'
@@ -1048,13 +1048,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sent.lean = -1
     sent.paths.fill(-1)
   }
-  // The photons' program and table, built the first time Photons is above 0 (null: it did not build)
+  // The photons', the beams' and the field ring's tables, three blocks of one texture on its unit (PhotonTables),
+  // and their drawers, each with its program, built the first time it draws (null: it did not build)
+  const photonTables = createPhotonTables(gl)
   let photonDrawer: PhotonDrawer | null | undefined
   let beamDrawer: PhotonDrawer<BeamSettings> | null | undefined
   let ringDrawer: PhotonDrawer<FieldRingSettings> | null | undefined
   // Where the main hole's shadow stands for the photons, filled each frame they are drawn
   const photonShadow: [number, number, number, number] = [0, 0, 0, 0]
-  // Sheet Marks' program and table, built the first time one is drawn (null: it did not build), and the body's
+  // Sheet Marks' program, built the first time one is drawn (null: it did not build), its table on the clock's
+  // texture, and the body's
   // outline they hide behind, filled each frame they are drawn
   let marksDrawer: MarksDrawer | null | undefined
   let marksBuild: ProgramBuild | null = null
@@ -1099,7 +1102,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sent: COMPOSITE_SENT.map(key => getUniform(gl, program, `u_${key}`)),
     titleSent: TITLE_SENT.map(key => getUniform(gl, program, `u_${key}`)),
     ...rowUniforms(gl, program, COMPOSITE_ROWS),
-    // The unit the coarse grid is read from, which its own pass points elsewhere (drawEchoGrid)
+    // The unit the coarse grid is read from, its own, which the grid's pass points elsewhere (drawEchoGrid)
     echoGridTable: getUniform(gl, program, 'u_echoGridTable'),
     // The camera's wave, an array of vec4 sent whole while the camera stands in the field and once as it leaves
     cameraWave: getUniform(gl, program, 'u_cameraWave')
@@ -1134,9 +1137,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     ...rowUniforms(gl, flowProgram, SIDE_ROWS)
   }
   const bloomBrightUniforms = { ...getUniforms(gl, bloomBrightProgram, ['texel', 'target'] as const), ...rowUniforms(gl, bloomBrightProgram, BLOOM_ROWS) }
-  const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['texel', 'target'] as const)
-  const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight'] as const)
-  const FINISH_UNIFORMS = ['resolution', 'texel', 'letterbox', 'gain', 'lift'] as const
+  const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['texel', 'target', 'fill'] as const)
+  const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight', 'fill'] as const)
+  const FINISH_UNIFORMS = ['resolution', 'texel', 'fill', 'letterbox', 'gain', 'lift'] as const
   const lastUniforms = { ...getUniforms(gl, lastProgram, FINISH_UNIFORMS), ...rowUniforms(gl, lastProgram, FINISH_ROWS) }
   const grainUniforms = { ...getUniforms(gl, grainProgram, [...FINISH_UNIFORMS, 'filmGrain', 'time'] as const), ...rowUniforms(gl, grainProgram, FINISH_ROWS) }
   gl.useProgram(bloomBrightProgram)
@@ -1173,7 +1176,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoTable'), TEXTURE_UNITS.echoTable)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
-    gl.uniform1i(gl.getUniformLocation(program, 'u_echoGridTable'), TEXTURE_UNITS.echoTable)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_echoGridTable'), TEXTURE_UNITS.echoGrid)
     gl.uniform1i(gl.getUniformLocation(program, 'u_clockTable'), TEXTURE_UNITS.clockTable)
   }
   bindCompositeTextures(compositeProgram)
@@ -1228,11 +1231,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoTableTexture, 0)
   // The coarse grid of the camera's rays round a pair that moves or spins (echoMovingSeen in blast_echo_moving.ts,
   // F30): a texel the ray of every second pixel each way, with a ring of rays round them, each its place on the
-  // sheet and its light-time there, drawn by the composite's own program in a pass before the composite. Every
-  // unit holds a texture, so it takes the still pair's table's while the moving pair's echo is drawn, as a frame
-  // draws the one echo or the other: bound there when the echo turns from one to the other, never each frame.
-  // Sized by the first frame that draws it, and again when the view's size changes
+  // sheet and its light-time there, drawn by the composite's own program in a pass before the composite. On a unit
+  // of its own (G18), which the Sheet Marks' table gave up for the clock's texture. Sized by the first frame that
+  // draws it, and again when the view's size changes
   const echoGridTexture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoGrid)
   gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
@@ -1242,20 +1245,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const echoGridFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoGridTexture, 0)
-  gl.bindTexture(gl.TEXTURE_2D, echoTableTexture)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-  // The grid's texels across and down, and whether the still table's unit holds it
+  // The grid's texels across and down
   let echoGridAcross = 1
   let echoGridDown = 1
-  let echoGridBound = false
   // The uniforms of the sheet table's pass (echoSheetFragmentShaderSource)
   const ECHO_SHEET_UNIFORMS = ['sheetFirst', 'sheetSecond', 'sheetSizes', 'sheetTurn', 'sheetFirstSpin', 'sheetSecondSpin', 'sheetNormal', 'sheetAxis',
     ...SHEET_CLOCK_UNIFORMS] as const
   // The pair's clock as the card is sent it (pair_clock.ts): its table, the composite's rows of the frame's clock
   // laid each frame and the sheet's of the clock at the blast laid with each trace, in 32-bit floats read at their
-  // texels' centres; one table's numbers before they are sent, what each table's card is sent of it, and its five
-  // rows of four
+  // texels' centres, with the Sheet Marks' table below them (CLOCK_MARKS_ROW, which createMarksDrawer sends); one
+  // table's numbers before they are sent, what each table's card is sent of it, and its five rows of four
   const clockTableTexture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.clockTable)
   gl.bindTexture(gl.TEXTURE_2D, clockTableTexture)
@@ -1263,7 +1264,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, CLOCK_TABLE.columns, CLOCK_TABLE.rows * CLOCK_TABLE.tables, 0, gl.RGBA, gl.FLOAT, null)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, CLOCK_TABLE.columns, CLOCK_TEXTURE_ROWS, 0, gl.RGBA, gl.FLOAT, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   const clockData = new Float32Array(CLOCK_TABLE.rows * CLOCK_TABLE.columns * 4)
   const frameSpan = new Float64Array(CLOCK_SPAN.length)
@@ -1766,21 +1767,25 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const finishFrameBuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, finishFrame, 0)
+  // The bloom's levels are the mip levels of one texture on `bloom` (G18): a pass draws into level k and reads
+  // level k - 1, the texture's base and top level set to it, a texture parameter and no binding, which WebGL2
+  // takes for no feedback loop, the level read not the one drawn. Its storage is fixed (texStorage2D), so any of
+  // its levels can be drawn into whatever its base and top; it is made anew, and bound, when the frame's size
+  // changes (sizeFinish). Each level keeps the bloom's own size, half the one above rounded up, in the lower
+  // corner of its mip level, which halving rounded down makes as large or larger; the passes read a level's
+  // own share of its mip level's texels (`fill`, levelAt in finish_shaders.ts). A framebuffer a level
   interface BloomLevel {
-    texture: WebGLTexture | null
     framebuffer: WebGLFramebuffer | null
     width: number
     height: number
+    fillX: number
+    fillY: number
   }
+  let bloomTexture = createLinearTexture(TEXTURE_UNITS.bloom)
   const bloomLevels: BloomLevel[] = []
   for (let level = 0; level < BLOOM_LEVELS; level++) {
-    const texture = createLinearTexture(TEXTURE_UNITS.bloom)
-    const framebuffer = gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
-    bloomLevels.push({ texture, framebuffer, width: 1, height: 1 })
+    bloomLevels.push({ framebuffer: gl.createFramebuffer(), width: 1, height: 1, fillX: 1, fillY: 1 })
   }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   let finishSized = false
 
@@ -3277,31 +3282,23 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // Round a pair that moves or spins, the coarse grid of the camera's rays first, which the composite reads
     const gridOn = echoRound && echoMoves && own.echoBent > 0 && settings.echoTraced > 0
     if (gridOn) drawEchoGrid(u, kneed ? null : finishFrameBuffer)
-    else if (echoGridBound) {
-      // The still pair's table back on its unit
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoTable)
-      gl.bindTexture(gl.TEXTURE_2D, echoTableTexture)
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
-      echoGridBound = false
-    }
     put4(gl, u.echoGrid, 'pass', 0, 'on', gridOn ? 1 : 0, 'width', echoGridAcross, 'height', echoGridDown)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
   }
 
   // The coarse grid's pass (echoMovingSeen in blast_echo_moving.ts, F30): the composite's program, its uniforms
-  // sent, drawn over the grid's texels with u_echoGrid_pass 1, its texture on the still table's unit and the
-  // program's sampler of it pointed at another while it is drawn into. Leaves `target` bound
+  // sent, drawn over the grid's texels with u_echoGrid_pass 1, its texture on its own unit and the program's
+  // sampler of it pointed at another while it is drawn into, which WebGL2 would take for a feedback loop.
+  // Leaves `target` bound
   function drawEchoGrid (u: typeof compositeUniforms, target: WebGLFramebuffer | null) {
     const across = (width >> 1) + 4
     const down = (height >> 1) + 4
-    if (!echoGridBound || across !== echoGridAcross || down !== echoGridDown) {
-      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoTable)
-      gl.bindTexture(gl.TEXTURE_2D, echoGridTexture)
-      if (across !== echoGridAcross || down !== echoGridDown) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, across, down, 0, gl.RGBA, gl.FLOAT, null)
+    if (across !== echoGridAcross || down !== echoGridDown) {
+      gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.echoGrid)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, across, down, 0, gl.RGBA, gl.FLOAT, null)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
       echoGridAcross = across
       echoGridDown = down
-      echoGridBound = true
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, echoGridFramebuffer)
     gl.viewport(0, 0, across, down)
@@ -3309,7 +3306,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     pointGrid(u, TEXTURE_UNITS.echoSheet)
     put4(gl, u.echoGrid, 'pass', 1, 'on', 1, 'width', across, 'height', down)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
-    pointGrid(u, TEXTURE_UNITS.echoTable)
+    pointGrid(u, TEXTURE_UNITS.echoGrid)
     gl.enable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     gl.viewport(0, 0, width, height)
@@ -3654,15 +3651,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // Their light, in the screen's numbers, brighter by the camera's own climb, as the sheet's (drawGrid)
       const seen = shiftLight(c.cameraClimb, c.particleBeam / SCREEN_GAMMA)
       if (photonsShown) {
-        if (photonDrawer === undefined && photonProgramReady()) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
+        if (photonDrawer === undefined && photonProgramReady()) photonDrawer = createPhotonDrawer(gl, photonTables, 0, undefined, false, takePhotonBuild())
         photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (beamsShown) {
-        if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, createBeamTrace(), false, takePhotonBuild())
+        if (beamDrawer === undefined && photonProgramReady()) beamDrawer = createPhotonDrawer<BeamSettings>(gl, photonTables, 1, createBeamTrace(), false, takePhotonBuild())
         beamDrawer?.draw(frame.beams, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
       if (ringShown) {
-        if (ringDrawer === undefined && photonProgramReady()) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, traceFieldRing, true, takePhotonBuild())
+        if (ringDrawer === undefined && photonProgramReady()) ringDrawer = createPhotonDrawer<FieldRingSettings>(gl, photonTables, 2, traceFieldRing, true, takePhotonBuild())
         ringDrawer?.draw(frame.fieldRing, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
       }
     }
@@ -3696,12 +3693,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   // Gives the finished frame's texture the frame's size, and each level of the bloom half the size of the
-  // one above it
+  // one above it, rounded up: the bloom's texture made anew, its first mip level as wide and high as the deepest
+  // level's size doubled up level by level, taking a level's own size where that is larger, so each mip level,
+  // half the one above rounded down, holds its level whole
   function sizeFinish () {
     finishSized = true
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.frame)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.bloom)
     let levelWidth = width
     let levelHeight = height
     for (const level of bloomLevels) {
@@ -3709,10 +3707,39 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       levelHeight = Math.max(Math.ceil(levelHeight / 2), 1)
       level.width = levelWidth
       level.height = levelHeight
-      gl.bindTexture(gl.TEXTURE_2D, level.texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, levelWidth, levelHeight, 0, gl.RGBA, gl.HALF_FLOAT, null)
     }
+    let mipWidth = 0
+    let mipHeight = 0
+    for (let k = BLOOM_LEVELS - 1; k >= 0; k--) {
+      mipWidth = Math.max(bloomLevels[k].width, 2 * mipWidth)
+      mipHeight = Math.max(bloomLevels[k].height, 2 * mipHeight)
+    }
+    gl.deleteTexture(bloomTexture)
+    bloomTexture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.bloom)
+    gl.bindTexture(gl.TEXTURE_2D, bloomTexture)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texStorage2D(gl.TEXTURE_2D, BLOOM_LEVELS, gl.RGBA16F, mipWidth, mipHeight)
+    for (let k = 0; k < BLOOM_LEVELS; k++) {
+      const level = bloomLevels[k]
+      level.fillX = level.width / Math.max(mipWidth >> k, 1)
+      level.fillY = level.height / Math.max(mipHeight >> k, 1)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, level.framebuffer)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, bloomTexture, k)
+    }
+    bloomRead(0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  }
+
+  // Points the bloom's texture at its level `k` alone, the level its samplers read: its base and top level, on
+  // the active unit, which is to be `bloom`
+  function bloomRead (k: number) {
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, k)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, k)
   }
 
   // The halo of the frame the composite pass and the sheet drew into the finished frame's texture: its light
@@ -3750,7 +3777,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         gl.useProgram(bloomDownProgram)
         down = bloomDownUniforms
       }
-      if (level > 0) gl.bindTexture(gl.TEXTURE_2D, bloomLevels[level - 1].texture)
+      if (level > 0) {
+        const source = bloomLevels[level - 1]
+        bloomRead(level - 1)
+        setUniform2f(gl, bloomDownUniforms.fill, source.fillX, source.fillY)
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
       gl.viewport(0, 0, target.width, target.height)
       setUniform2f(gl, down.texel, 1 / sourceWidth, 1 / sourceHeight)
@@ -3766,15 +3797,17 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (let level = count - 1; level > 0; level--) {
       const source = bloomLevels[level]
       const target = bloomLevels[level - 1]
-      gl.bindTexture(gl.TEXTURE_2D, source.texture)
+      bloomRead(level)
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
       gl.viewport(0, 0, target.width, target.height)
       setUniform2f(gl, up.texel, 0.5 / source.width, 0.5 / source.height)
+      setUniform2f(gl, up.fill, source.fillX, source.fillY)
       setUniform2f(gl, up.target, target.width, target.height)
       setUniform1f(gl, up.weight, level === count - 1 ? tail * deepest : tail)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
     }
-    gl.bindTexture(gl.TEXTURE_2D, bloomLevels[0].texture)
+    // The first level for the finish
+    bloomRead(0)
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     return settings.strength / total
@@ -3796,6 +3829,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const u = grained ? grainUniforms : lastUniforms
     setUniform2f(gl, u.resolution, width, height)
     setUniform2f(gl, u.texel, 0.5 / first.width, 0.5 / first.height)
+    setUniform2f(gl, u.fill, first.fillX, first.fillY)
     put4(gl, u.tint,
       'halo.r', halo.color.r ** SCREEN_GAMMA * haloScale,
       'halo.g', halo.color.g ** SCREEN_GAMMA * haloScale,
@@ -4011,6 +4045,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     photonDrawer?.dispose()
     beamDrawer?.dispose()
     ringDrawer?.dispose()
+    photonTables.dispose()
     for (const location of INSTANCED_ATTRIBUTES) gl.vertexAttribDivisor(location, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.secondLight, 0)
     gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.heat, 0)
@@ -4037,10 +4072,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(echoSheetTexture)
     gl.deleteFramebuffer(finishFrameBuffer)
     gl.deleteTexture(finishFrame)
-    for (const level of bloomLevels) {
-      gl.deleteFramebuffer(level.framebuffer)
-      gl.deleteTexture(level.texture)
-    }
+    for (const level of bloomLevels) gl.deleteFramebuffer(level.framebuffer)
+    gl.deleteTexture(bloomTexture)
     gl.deleteTexture(sceneTexture)
     for (const layer of [lines, frontScene, frontLines]) {
       gl.deleteFramebuffer(layer.framebuffer)

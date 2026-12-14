@@ -3,9 +3,8 @@
 // once, when the program is built, so a frame binds no unit to another texture (G18). Every unit any module
 // takes is a row here, and tsc refuses a number used twice (TextureUnitsUsedOnce below). WebGL2 gives at least
 // 32 units to a context and 16 samplers to a shader: the numbers go to 31, and no one program reads more than
-// 16 of them. Units come free where two textures become one, as the jets' tables and a neutron star's lean did.
-// Two take turns on a unit still, which G18 of docs/physics_plan.md leaves: the bloom's levels on `bloom`, and
-// the echo's coarse grid on `echoTable` as the echo turns from the still pair's to the moving one's.
+// 16 of them. Units come free where two textures become one, as the jets' tables, a neutron star's lean and the
+// Sheet Marks' table did. A texture made anew is bound as it is made: the bloom's when the view's size changes.
 //
 // A texture the field's step or a line program reads is sent before the step, not in the composite pass
 // alone, which a frame that is not shown skips. Whoever binds another unit to fill a texture hands the
@@ -32,8 +31,8 @@ export const TEXTURE_UNITS = {
   // The traced disc's map of the equator, which the flows that lie in it are drawn into
   discMap: 8,
   // The finished frame, which the bloom and the grade read (the finish pass), on a unit of its own, and the
-  // bloom's levels on one more, which they take in turn, each the source of the next pass and the target of
-  // the one before: eight textures on units of their own would pass the 16 a fragment shader is sure to have
+  // bloom's levels on one more, the mip levels of one texture, each pass reading the level its base and top are
+  // set to and drawing into the next (sizeFinish in particle_renderer.ts)
   frame: 9,
   bloom: 10,
   // The light front's delay field on the sheet (light_front.ts), which the grid vertex shader reads
@@ -42,8 +41,9 @@ export const TEXTURE_UNITS = {
   photons: 12,
   // A planet's map (planet_map.ts), with its smaller levels
   planetMap: 13,
-  // The table of Sheet Marks' lines (marks_program.ts)
-  marks: 14,
+  // The coarse grid of the camera's rays round a pair that moves or spins (drawEchoGrid in particle_renderer.ts,
+  // F30), which the composite's echo reads, its sampler pointed elsewhere while the grid's pass draws into it
+  echoGrid: 14,
   // The places of the field's shapes (shape_table.ts), which the step reads for what a shape holds
   shapePlaces: 15,
   // How long each image's light takes from a place to the camera along its own ray (light_time.ts), round a still
@@ -80,8 +80,7 @@ export const TEXTURE_UNITS = {
   // field leans from the normal at its surface (star_surface.ts), which the composite's star reads for its heat
   mergerTable: 28,
   // The blast's light round a pair, traced when the pair's shape changes (echoTable in blast_echo.ts), which
-  // the composite's echo reads; while the echo round a pair that moves or spins is drawn instead, the coarse grid
-  // of its camera's rays (drawEchoGrid in particle_renderer.ts, F30), bound here as the echo turns from one to the other
+  // the composite's echo reads
   echoTable: 29,
   // The same round a pair that moves or spins, over the dust's sheet, traced when the pair as it stood at the
   // blast or the sheet moves in the sheet's own frame (the sheet's table in blast_echo_moving.ts), which the
@@ -89,7 +88,8 @@ export const TEXTURE_UNITS = {
   echoSheet: 30,
   // The pair's clock as the blast's light keeps it (pair_clock.ts): the line between the two holes and their spins
   // over the light's span, the composite's laid each frame and the sheet table's with each trace, which the
-  // composite's echo and the sheet table's pass read
+  // composite's echo and the sheet table's pass read; and below them the table of Sheet Marks' lines
+  // (CLOCK_MARKS_ROW, marks_program.ts), which the marks' program reads
   clockTable: 31
 } as const
 

@@ -9,7 +9,7 @@
 // traced, bound or drawn
 
 import { ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
-import { getUniforms, put4, rowUniforms, setUniform4f, type CachedUniform } from './gl_uniforms'
+import { getUniforms, put4, rowUniforms, setUniform1f, setUniform4f, type CachedUniform } from './gl_uniforms'
 import { declareRows, type UniformRows } from './uniform_rows'
 import { MODERN_VERTEX, OVER_FRAME_ROWS, QUAD_VERTEX_COUNT, STROKE_REACH } from './stroke_shaders'
 import { SHEET_GLSL } from './sheet_glsl'
@@ -90,6 +90,7 @@ export const photonVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
   uniform highp sampler2D u_table; // each photon's places at the runs of its clock (x, y, throat radii), its velocity past the table, the time it was taken (-1 = never) and whether its places are the medium's (1) or the sheet's plane's (0)
+  uniform float u_tableFrom;  // the row the drawer's block of the table starts at (PhotonTables)
 ${declareRows(PHOTON_ROWS)}
 ${SHEET_GLSL}
 ${MEASURE_GLSL}
@@ -134,8 +135,9 @@ ${PHOTON_CLOCK_GLSL}
   }
 
   void main () {
-    int row = gl_InstanceID / PIECES;
-    int piece = gl_InstanceID - row * PIECES;
+    int photon = gl_InstanceID / PIECES;
+    int piece = gl_InstanceID - photon * PIECES;
+    int row = photon + int(u_tableFrom);
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;
@@ -282,18 +284,54 @@ function traceFlash (table: Float32Array, count: number, photons: PhotonSettings
   tracePhotons(table, count, photons.traceX * share, photons.traceY * share, clock, medium)
 }
 
+// The photons', the beams' and the field ring's tables, one texture on the photons' unit (G18), so no draw binds
+// one in another's place: PHOTON_BLOCKS blocks of `rows` rows one above the other, a drawer's from row
+// block * rows. Grown for the most photons a drawer asks, at least doubling, by a new image on the unit, no
+// binding; `grown` counts the growths, after each of which every drawer sends its table, kept on the main thread,
+// into its block again. Three blocks of MAX_PHOTONS rows are 12 288, within the 16 384 a desktop card takes
+export interface PhotonTables {
+  rows: number
+  grown: number
+  dispose: () => void
+}
+export const PHOTON_BLOCKS = 3
+
+/** The photons' tables, a row a block until a drawer asks more. Made inside createParticleRenderer */
+export function createPhotonTables (gl: WebGL2RenderingContext): PhotonTables {
+  const texture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, PHOTON_COLUMNS, PHOTON_BLOCKS, 0, gl.RG, gl.FLOAT, null)
+  gl.activeTexture(gl.TEXTURE0)
+  return { rows: 1, grown: 0, dispose: () => gl.deleteTexture(texture) }
+}
+
+// The tables grown to hold `count` rows a block, on the photons' unit, which holds their texture; what they held is
+// gone, and each drawer sends its own again
+function growTables (gl: WebGL2RenderingContext, tables: PhotonTables, count: number) {
+  tables.rows = Math.min(Math.max(count, 2 * tables.rows), MAX_PHOTONS)
+  tables.grown++
+  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, PHOTON_COLUMNS, PHOTON_BLOCKS * tables.rows, 0, gl.RG, gl.FLOAT, null)
+  gl.activeTexture(gl.TEXTURE0)
+}
+
 // Hands the photons' program to the driver ahead of the first drawer, which takes it (createPhotonDrawer)
 export function startPhotonProgram (gl: WebGL2RenderingContext) {
   return startProgram(gl, photonVertexShaderSource, photonFragmentShaderSource, { a_position: ATTRIBUTE_LOCATIONS.position })
 }
 
 /**
- * The photon program and its table; null when it does not build. Made inside createParticleRenderer. `fill`
- * fills the table for the settings it is drawn with, on the clock it sets: the flash's photons by default,
- * Sheet Beams' walk along the surface for the beams, the field's dashes for its circle; `even` draws each
- * trail at one brightness (dashes)
+ * The photon program and its table, block `block` of `tables`; null when it does not build. Made inside
+ * createParticleRenderer. `fill` fills the table for the settings it is drawn with, on the clock it sets: the
+ * flash's photons by default, Sheet Beams' walk along the surface for the beams, the field's dashes for its
+ * circle; `even` draws each trail at one brightness (dashes)
  */
-export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (gl: WebGL2RenderingContext,
+export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (gl: WebGL2RenderingContext, tables: PhotonTables, block: number,
   fill: (table: Float32Array, count: number, settings: S, clock: PhotonClock) => void = traceFlash, even = false,
   // The program, if startPhotonProgram already handed it to the driver
   started: ProgramBuild | null = null): PhotonDrawer<S> | null {
@@ -307,23 +345,16 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     ...rowUniforms(gl, program, PHOTON_LIGHT_ROWS)
   }
   const setSheet = (uniform: CachedUniform, x: number, y: number, z: number, w: number) => setUniform4f(gl, uniform, x, y, z, w)
+  const { tableFrom } = getUniforms(gl, program, ['tableFrom'] as const)
 
-  const texture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
-  gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.activeTexture(gl.TEXTURE0)
   gl.useProgram(program)
   gl.uniform1i(gl.getUniformLocation(program, 'u_table'), TEXTURE_UNITS.photons)
   gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
 
-  // The table on the main thread, grown to the most photons asked for so far; the rows the texture holds; what
-  // it was traced for (NaN: nothing yet)
+  // The table on the main thread, grown to the most photons asked for so far; the tables' growths its block was
+  // last sent after (-1: never); what it was traced for (NaN: nothing yet)
   let table = new Float32Array(0)
-  let rows = 0
+  let sentAfter = -1
   let tracedX = NaN
   let tracedY = NaN
   let tracedCount = 0
@@ -342,22 +373,21 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     if (photons.run <= 0 || Number.isNaN(photons.traceX)) return
     const x = photons.traceX
     const y = photons.traceY
-    // The photons, the beams and the field's circle each have a table on this one unit: each binds its own
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.activeTexture(gl.TEXTURE0)
-    if (x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin || !sameField(photons.medium, tracedMedium)) {
+    // The photons, the beams and the field's circle each have a block of the one table on this unit
+    if (count > tables.rows) growTables(gl, tables, count)
+    const traced = x !== tracedX || y !== tracedY || count !== tracedCount || photons.version !== tracedVersion || photons.spin !== tracedSpin || !sameField(photons.medium, tracedMedium)
+    if (traced) {
       if (table.length < count * PHOTON_COLUMNS * 2) table = new Float32Array(count * PHOTON_COLUMNS * 2)
       fill(table, count, photons, clock)
       lastRun = tickTime(PHOTON_SAMPLES - 1, clock)
+    }
+    if (traced || sentAfter !== tables.grown) {
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.photons)
-      if (count !== rows) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, PHOTON_COLUMNS, count, 0, gl.RG, gl.FLOAT, table, 0)
-        rows = count
-      } else {
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PHOTON_COLUMNS, count, gl.RG, gl.FLOAT, table, 0)
-      }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, block * tables.rows, PHOTON_COLUMNS, count, gl.RG, gl.FLOAT, table, 0)
       gl.activeTexture(gl.TEXTURE0)
+      sentAfter = tables.grown
+    }
+    if (traced) {
       tracedX = x
       tracedY = y
       tracedCount = count
@@ -367,6 +397,7 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
     }
 
     gl.useProgram(program)
+    setUniform1f(gl, tableFrom, block * tables.rows)
     sendSheet(setSheet, u, grid)
     put4(gl, u.frame, 'size.x', width, 'size.y', height, 'ratio', pixelRatio, '', 0)
     put4(gl, u.lens, 'centre.x', zoomX, 'centre.y', zoomY, 'zoom', zoom, '', 0)
@@ -391,7 +422,6 @@ export function createPhotonDrawer<S extends PhotonSettings = PhotonSettings> (g
   }
 
   function dispose () {
-    gl.deleteTexture(texture)
     gl.deleteProgram(program)
   }
 

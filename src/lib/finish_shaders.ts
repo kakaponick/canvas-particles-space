@@ -6,6 +6,13 @@
 // compositeVertexShaderSource and place their texel by gl_FragCoord, so a level of any size reads its source
 // at the same place on the frame.
 //
+// The levels are the mip levels of one texture on its one unit (G18, particle_renderer.ts, sizeFinish): a pass
+// draws into level k and reads k - 1, the texture's base and top level, so no frame binds a texture. A mip level
+// is half the one above rounded down and a bloom level half the one above rounded up, so each level lies in the
+// lower corner of its mip level, which is as large or larger: a pass reads its source's own share of the mip
+// level's texels (u_fill), the place clamped to the middles of the source's edge texels, which reads what
+// CLAMP_TO_EDGE reads from a texture of the source's own size (levelAt).
+//
 // All of it works in light (F35, 12.12.2026): a lens's scatter spreads light, a convolution of it, so the
 // halo of two sources over one another is the sum of their halos, and a stop of exposure doubles the light.
 // The finished frame holds the composite's screen's numbers with no knee (the renderer leaves the knee to the
@@ -89,12 +96,20 @@ export const bloomDownFragmentShaderSource = `
   uniform sampler2D u_source;
   uniform vec2 u_texel;    // one texel of the source, in its coordinates: the taps lie a texel off diagonally, each at the corner of four
   uniform vec2 u_target;   // the size of the level drawn, in its pixels
+  uniform vec2 u_fill;     // the share of its mip level's texels across and down the source's own size takes
+
+  // The source's light at "at", a place on a texture of the source's own size: in its share of its mip level,
+  // held to the middles of its edge texels, half a texel of its own size "edge" in from its sides
+  vec3 levelAt (vec2 at, vec2 edge) {
+    return texture2D(u_source, clamp(at, edge, 1.0 - edge) * u_fill).rgb;
+  }
 
   void main () {
     vec2 at = gl_FragCoord.xy / u_target;
     vec2 cross = vec2(u_texel.x, -u_texel.y);
-    vec3 sum = texture2D(u_source, at).rgb * 4.0 + texture2D(u_source, at - u_texel).rgb + texture2D(u_source, at + u_texel).rgb
-      + texture2D(u_source, at + cross).rgb + texture2D(u_source, at - cross).rgb;
+    vec2 edge = 0.5 * u_texel;
+    vec3 sum = levelAt(at, edge) * 4.0 + levelAt(at - u_texel, edge) + levelAt(at + u_texel, edge)
+      + levelAt(at + cross, edge) + levelAt(at - cross, edge);
     gl_FragColor = vec4(sum * 0.125, 1.0);
   }
 `
@@ -108,14 +123,21 @@ export const bloomUpFragmentShaderSource = `
   uniform vec2 u_texel;    // half a texel of the source, in its coordinates
   uniform vec2 u_target;   // the size of the level drawn into, in its pixels
   uniform float u_weight;
+  uniform vec2 u_fill;     // the share of its mip level's texels across and down the source's own size takes
+
+  // The source's light at "at", a place on a texture of the source's own size: in its share of its mip level,
+  // held to the middles of its edge texels, half a texel of its own size "edge" in from its sides
+  vec3 levelAt (vec2 at, vec2 edge) {
+    return texture2D(u_source, clamp(at, edge, 1.0 - edge) * u_fill).rgb;
+  }
 
   void main () {
     vec2 at = gl_FragCoord.xy / u_target;
     vec2 h = u_texel;
-    vec3 sum = texture2D(u_source, at + vec2(-2.0 * h.x, 0.0)).rgb + texture2D(u_source, at + vec2(2.0 * h.x, 0.0)).rgb
-      + texture2D(u_source, at + vec2(0.0, -2.0 * h.y)).rgb + texture2D(u_source, at + vec2(0.0, 2.0 * h.y)).rgb
-      + 2.0 * (texture2D(u_source, at + h).rgb + texture2D(u_source, at - h).rgb
-      + texture2D(u_source, at + vec2(h.x, -h.y)).rgb + texture2D(u_source, at + vec2(-h.x, h.y)).rgb);
+    vec3 sum = levelAt(at + vec2(-2.0 * h.x, 0.0), h) + levelAt(at + vec2(2.0 * h.x, 0.0), h)
+      + levelAt(at + vec2(0.0, -2.0 * h.y), h) + levelAt(at + vec2(0.0, 2.0 * h.y), h)
+      + 2.0 * (levelAt(at + h, h) + levelAt(at - h, h)
+      + levelAt(at + vec2(h.x, -h.y), h) + levelAt(at + vec2(-h.x, h.y), h));
     gl_FragColor = vec4(sum * (u_weight / 12.0), 1.0);
   }
 `
@@ -145,6 +167,7 @@ export const finishFragmentShaderSource = `
   uniform sampler2D u_bloom;
   uniform vec2 u_resolution;  // the frame's size in device pixels
   uniform vec2 u_texel;       // half a texel of the bloom's first level, in its coordinates
+  uniform vec2 u_fill;        // the share of its mip level's texels across and down the first level's own size takes
 ${declareRows(FINISH_ROWS)}
   uniform float u_letterbox;  // the bars' height in device pixels, 0 = none
   uniform vec3 u_gain;        // what the light is multiplied by: the exposure, the temperature's white and Tint's light together
@@ -162,6 +185,12 @@ ${KNEE_GLSL}
 ${HASH_GLSL}
 #endif
 
+  // The halo's first level at "at", a place on a texture of its own size, as the bloom's passes read a level
+  // (levelAt): in its share of its mip level, held to the middles of its edge texels
+  vec3 haloAt (vec2 at) {
+    return texture2D(u_bloom, clamp(at, u_texel, 1.0 - u_texel) * u_fill).rgb;
+  }
+
   void main () {
     vec2 at = gl_FragCoord.xy / u_resolution;
     vec3 light = pow(max(texture2D(u_frame, at).rgb, 0.0), vec3(SCREEN_GAMMA));
@@ -171,10 +200,10 @@ ${HASH_GLSL}
     }
     if (u_tint_on > 0.0) {
       vec2 h = u_texel;
-      vec3 halo = texture2D(u_bloom, at + vec2(-2.0 * h.x, 0.0)).rgb + texture2D(u_bloom, at + vec2(2.0 * h.x, 0.0)).rgb
-        + texture2D(u_bloom, at + vec2(0.0, -2.0 * h.y)).rgb + texture2D(u_bloom, at + vec2(0.0, 2.0 * h.y)).rgb
-        + 2.0 * (texture2D(u_bloom, at + h).rgb + texture2D(u_bloom, at - h).rgb
-        + texture2D(u_bloom, at + vec2(h.x, -h.y)).rgb + texture2D(u_bloom, at + vec2(-h.x, h.y)).rgb);
+      vec3 halo = haloAt(at + vec2(-2.0 * h.x, 0.0)) + haloAt(at + vec2(2.0 * h.x, 0.0))
+        + haloAt(at + vec2(0.0, -2.0 * h.y)) + haloAt(at + vec2(0.0, 2.0 * h.y))
+        + 2.0 * (haloAt(at + h) + haloAt(at - h)
+        + haloAt(at + vec2(h.x, -h.y)) + haloAt(at + vec2(-h.x, h.y)));
       light += halo * u_tint_halo * (clear / 12.0);
     }
     if (u_grade_on > 0.0) {
