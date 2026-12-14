@@ -1,8 +1,8 @@
 # The camera that moves with the growth
 
 In a growing space round a lone still hole the frame's camera moves with the growth (McVittie's comoving observer,
-dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (F41 of `docs/physics_plan.md`, which keeps
-what it leaves), a neutron star in the hole's stead too; in a shrinking space it moves in with the space (below). A
+dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (F41, closed 14.12.2026: what it leaves and
+its unrun checks stand under "Left as it is, with the reason" in `docs/physics_plan.md`), a neutron star in the hole's stead too; in a shrinking space it moves in with the space (below). A
 spin, a pair and a planet keep the static camera (`docs/scene/lens.md`): `comovingAt` in `advance` says which scenes
 take it, read before a task of it.
 
@@ -119,8 +119,16 @@ Past the horizon the shrinking space is the past region, where everything moves 
 reaches the camera, which sees the sky alone (`skyOnly` in `advance`, `pastHorizon`): no shadow, no lens, the sky in
 its own direction, and the field's images straight, as with no hole in front of the camera. That is a simplification
 with its three facts over `comovingAt` in `scene.ts`: it leaves out the hole's bend of the light that comes in from
-farther out and the loss of all light from places nearer the hole than the camera. E59's hold stays there alone. The
-blast's echo keeps the static camera's in a shrinking space (`grownEcho` takes a growth above 0).
+farther out and the loss of all light from places nearer the hole than the camera. E59's hold stays there alone.
+The blast's echo takes the same camera (14.12.2026, `grownEcho` takes the growth of either sign, `docs/scene/echo.md`):
+each pixel's ray leaves the camera at the static direction `comovingRay` carries it to, past a quarter turn from the
+hole for some, a ray that left the camera outward, its light come in from farther (one leg, in); each leg's K of its
+sign; no grain past the growth's horizon lit, since the blast's light, moving out, never gets there; the camera saw the
+blast's own light where its line stood then, farther out, so the carry is below 0 (`echoLine` walks the line out to
+the growth's horizon); the fades take the grain where the blast's light met its line on its way in (`echoLit`); and the
+frame's bound on the farthest grain's delay adds how much the radial light slows toward that horizon (`echoOutward`).
+A camera past the horizon sees no echo and no flare on the dust (`layEcho`): neither the blast's light nor its dust's
+gets to the past region.
 
 ## Checked
 
@@ -152,4 +160,10 @@ blast's echo keeps the static camera's in a shrinking space (`grownEcho` takes a
   its rays followed directly fall in" (`scripts/laws/rays.mjs`: at Expansion -0.6 and -1.2 round the default hole the
   shadow Size draws from a heavier hole's r_s and each ray's sky against Kottler's null geodesic followed directly, and
   at -3 the camera past the growth's horizon with no shadow). Nothing checks the stepped past under the growth, the
-  camera's span, the solve past the cone, the echo's fades or the shrinking space's images.
+  camera's span, the solve past the cone, the echo's fades, the shrinking space's images or its echo (written
+  14.12.2026, not run: no tests, the operator's word of 13.12.2026).
+- What F41 left as simplifications, each with its three facts over its code (the plan's "Left as it is, with the
+  reason", 14.12.2026): the own move to third order where the past is not stepped (`pastPlace`), the straight images
+  past a shrinking space's horizon (`comovingAt`), a neutron star's surface past the growth's horizon drawn dark, its
+  light leaving at sine 0 (`holeWell` 0, over `surfaceGrown` in `scene.ts`), the echo's fades read off the pixel's ray
+  as it is now (`echoLit`).

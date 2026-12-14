@@ -175,13 +175,14 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // less than the straight line's from where it is drawn, which a delay held at its line's reach (lineReach) falls short of.
     // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
     // taken as recommended), 13.12.2026, E9 of docs/physics_plan.md: the light is stretched as the camera that moves with
-    // the growth sees it. What it leaves out: where F41 keeps the static camera (a shrinking space, a spin, a pair, a planet,
+    // the growth sees it. What it leaves out: where F41 keeps the static camera (a spin, a pair, a planet,
     // a neutron star, and no hole), that camera's own motion against the carry at its place, H D toward the field's middle
     // D away, which blues the field ahead by up to gamma (1 + H D / c). Where it stops holding: 0.16 doublings at Expansion
     // 0.15 a second at the default depth, worked out (c 2 025 scene units a second at 1080p, D 1 500), and past H D / c = 1,
     // Expansion 1.35 there, no static camera stands at all. What nature's law would cost: a dot product a particle, but the
     // static camera's own motion first, which the composite's lens, the lines and the scene's drawn motion do not take
-    // either (F41's remainder for a shrinking space, E38 for a spin and a pair)
+    // either (E38 for a spin and a pair); past the growth's horizon of a shrinking space the camera sees the field
+    // straight, as no hole in front of it (skyOnly, left as it is in docs/physics_plan.md)
     if (s_expansion != 0.0 && s_expansionRedshift > 0.0) {
       float came = length(seenTo) / light;
       if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);

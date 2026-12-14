@@ -53,7 +53,7 @@ import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, pastHorizon, shadowSeen } from './lens_trace'
 import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, horizonTurnRate, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift, turnaroundRadius } from './units'
-import { echoLine } from './blast_echo'
+import { echoLine, echoOutward } from './blast_echo'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -3797,7 +3797,15 @@ function layFaces (
     // In a growing space, while the camera moves with the growth (F41), the surface stands at rest in Kottler's
     // well, its clock sqrt(holeWell) of the step's far clock, which the camera's own climb is counted against
     // (cameraClimb), and its light leaves at the angle the composite works out with (H R / c)^2 there
-    // (neutronGrowth); a surface past the growth's horizon, where nothing stands at rest, has no clock (holeWell 0)
+    // (neutronGrowth); a surface past the growth's horizon, where nothing stands at rest, has no clock (holeWell 0).
+    // A simplification, taken by the coordinator's decision of 14.12.2026 closing F41, on the operator's standing word
+    // of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves out: a star whose
+    // surface lies past the growth's horizon is no body nature has, since nothing stands at rest there; the frame draws
+    // that face dark (holeWell 0) and its light leaving at sine 0 (w at or below 0 where the composite bends it), the step
+    // still takes matter at that surface. Where it stops holding: Star Surface past the growth's horizon of the lighter
+    // hole, past 29 r_s while space grows (the comoving camera keeps g at 0.0337 or under), nearer while it shrinks (g
+    // up to 0.3849, its horizon down to 1.5 r_s). What nature's law would cost: a star carried with the flow there, its
+    // surface moving, its own Doppler and clock, no static solution to stand in: a model of its own
     const poleKelvin = state.neutronHeat
     const surfaceGrown = settings.lensGrowth !== 0 && bend > 0
     composite.neutronKelvin = poleKelvin * (surfaceGrown ? Math.sqrt(holeWell(1 / bend, settings.holeLift)) : starClimb(bend))
@@ -3857,7 +3865,7 @@ function layEcho (
   const { pairTime, secondSpin } = twoHoles
   const { horizon, massShare, companionRadius } = flown
   const { spinRight, spinUp, spinToward, spin, seenRight, seenUp, seenToward, companionSpin } = camera
-  const { spinShare, secondShare } = pulls
+  const { spinShare, secondShare, skyOnly } = pulls
   const {
     composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionHere, companionU
   } = sights
@@ -3891,7 +3899,10 @@ function layEcho (
   // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
   // blast's light; one that merges while the light runs keeps its clock (F27)
   const echoPair = companionRadius > 0 && companionHere && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
-  if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
+  // A camera past the growth's horizon of a shrinking space (skyOnly, F41) stands in the past region, where all, light
+  // too, moves in: neither the blast's light nor its dust's gets there, so the dust gives it no echo and no flare
+  if (state.blast > 0 && skyOnly) dustDark = true
+  else if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
     let around = 0
     if (echoPair) {
       const mass = composite.traceU > 0 ? composite.traceU / cameraU : massShare
@@ -3982,8 +3993,9 @@ function layEcho (
       composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
       around = 1
       // While the camera moves with the growth (F41) its rays to the dust are its own, their light's times McVittie's,
-      // and it saw the blast's own light where its comoving line stood then (echoGrain, echoLine of blast_echo.ts)
-      grownEcho = composite.echoTraced > 0 && composite.traceGrowth > 0
+      // and it saw the blast's own light where its comoving line stood then (echoGrain, echoLine of blast_echo.ts):
+      // nearer the hole while space grows, farther while it shrinks (traceGrowth below 0)
+      grownEcho = composite.echoTraced > 0 && composite.traceGrowth !== 0
     } else {
       const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
       composite.echoCamera = 1 / (settings.focal * slant)
@@ -4014,25 +4026,30 @@ function layEcho (
     // camera, at most far + ln(far), times 1 / e - 1: the ray's leg out takes off its growth's share at least
     // the radial light's, its term g / (u (e s u + g S)) the larger, and the leg in behind the hole is held by the
     // second bend; plus the carry, then the step's far clock's run along the camera's line over it, the clock the
-    // front is drawn by (echoLine); no end where that line meets the hole's horizon first
+    // front is drawn by (echoLine); no end where that line meets the hole's horizon first. While space shrinks the
+    // line goes back out, its end the growth's horizon (1 / traceHorizon), which the blast's light never passes, the
+    // carry is below 0, and a grain past the camera adds how much the radial light slows toward that horizon
+    // (echoOutward), the term no growing space has
     let delayMost = 2 * reach + bend
     if (grownEcho) {
       const g = composite.traceGrowth
       const u = composite.echoCamera
       const lift = settings.holeLift
-      const deep = grownHorizon(g)
+      const deep = grownHorizon(Math.abs(g))
+      const edge = g < 0 && composite.traceHorizon > 0 ? 1 / composite.traceHorizon : Infinity
       composite.echoLift = lift
       composite.echoTurn = settings.holeTurn
       composite.echoDeep = deep
-      echoLine(far, g, lift, deep, composite.lightRadius / Math.max(composite.echoUnit, 1e-12), true, echoLined)
+      echoLine(far, g, lift, deep, composite.lightRadius / Math.max(composite.echoUnit, 1e-12), true, echoLined, edge)
       composite.echoCarry = echoLined[2]
       const s = Math.sqrt(1 - u)
       const aside = s * corner / Math.hypot(1, corner)
       const along = g * far + s / Math.hypot(1, corner)
       const cornerB = aside / Math.hypot(aside, along) / (u * s)
       const e = Math.sqrt(Math.max(1 - (g * cornerB) ** 2, 1e-6))
-      const most = (2 * reach + 2 * bend + (far + Math.log(far)) * (1 - e)) / e + composite.echoCarry
-      echoLine(far, g, lift, deep, most, false, echoLined)
+      const outward = echoOutward(far, reach, g, edge)
+      const most = (2 * reach + 2 * bend + (far + Math.log(far)) * (1 - e) + outward) / e + composite.echoCarry
+      echoLine(far, g, lift, deep, most, false, echoLined, edge)
       delayMost = echoLined[1] < most * (1 - 1e-9) ? Infinity : echoLined[0]
     }
     const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed

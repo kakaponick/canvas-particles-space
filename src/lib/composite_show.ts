@@ -60,8 +60,8 @@ export const SHOW_ROWS = {
   echoShock: ['full', 'reach'],
   // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts), in that hole's r_s and
   // r_s / c: the carry, how much sooner the blast's light reached where the camera stood when it saw the blast's own
-  // light than where it stands; the turnaround radius's lift past the photon sphere and that radius, and the hole's
-  // horizon in the growth, which the step's far clock is counted by along the camera's line
+  // light than where it stands, below 0 while space shrinks; the turnaround radius's lift past the photon sphere and
+  // that radius, and the hole's horizon in the growth, which the step's far clock is counted by along the camera's line
   echoGrowth: ['carry', 'lift', 'turn', 'deep'],
   // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
   // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
@@ -412,10 +412,12 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       lightDist = grain.z * u_echo_unit;
       matterDist = (grain.y + (u_lightRadius > 0.0 ? u_waveRadius / u_lightRadius : 0.0) * (grain.z - grain.y)) * u_echo_unit;
       dustLit = u_lightSpeed > 0.0 ? (u_lightRadius - lightDist) / u_lightSpeed : -1.0;
-      // While the camera moves with the growth (F41) the dust carried with it was lit nearer the blast, where its
-      // comoving line stood when the blast's light passed it (echoLit), the scene's run since then dustLit seconds
+      // While the camera moves with the growth (F41) the dust carried with it was lit nearer the blast (farther while
+      // space shrinks), where its comoving line stood when the blast's light passed it (echoLit), the scene's run
+      // since then dustLit seconds; only while the echo's rays are the comoving camera's, the line's numbers
+      // (u_echoGrowth) laid
       fadeDist = grainDist;
-      if (u_traceGrowth_growth > 0.0 && grainSeen && dustLit > 0.0 && u_echo_unit > 0.0)
+      if (u_traceGrowth_growth != 0.0 && u_echo_traced > 0.0 && grainSeen && dustLit > 0.0 && u_echo_unit > 0.0)
         fadeDist = echoLit(grain.y, dustLit * u_lightSpeed / u_echo_unit, u_echo_camera, u_traceGrowth_growth) * u_echo_unit;
       frontAt = u_echoLight_front * exp(-fadeDist * u_echoLight_frontFade);
       echoAt = u_echoLight_echo * exp(-fadeDist * u_echoLight_echoFade);

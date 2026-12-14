@@ -467,8 +467,8 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   echoUnit: number
   // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts): the carry, how much
   // sooner the blast's light reached where the camera stood when it saw the blast's own light than where it stands,
-  // in that hole's r_s / c; the turnaround radius's lift past the photon sphere, that radius and the hole's horizon
-  // in the growth, in its r_s. 0 else
+  // in that hole's r_s / c, below 0 while space shrinks; the turnaround radius's lift past the photon sphere, that
+  // radius and the hole's horizon in the growth, in its r_s. 0 else
   echoCarry: number
   echoLift: number
   echoTurn: number

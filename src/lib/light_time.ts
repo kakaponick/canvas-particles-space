@@ -713,8 +713,8 @@ ${MCVITTIE_LEG_GLSL}
     float e = sqrt(1.0 - gb * gb);
     float place = 1.0 / max(far, 1.000001);
     float at = 1.0 / camera;
-    // Within the growth's horizon, f = s^2 - (g / u)^2 above 0; past it light moves in alone while space grows, out
-    // alone while it shrinks
+    // Within the growth's horizon, f = s^2 - (g / u)^2 above 0; past it light moves only out while space grows, only
+    // in while it shrinks
     bool inside = place * place * (1.0 - place) > g * g;
     bool inLost = g > 0.0 && !inside;
     if (traded) return inLost ? MCVITTIE_LOST : (time + mcVittieLeg(place, at, b, e, -1.0, false, g)) / e;

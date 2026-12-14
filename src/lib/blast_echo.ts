@@ -39,6 +39,14 @@
 // lit every grain of the radius it reached, at rest or carried. The scene's clock is the step's far clock, which
 // along the camera's line runs dR / (g R pace) for McVittie's dR / (g R s) (shellPace of units.ts): tau is handed
 // back as that clock's run over it, so the fronts drawn on the scene's clock meet it.
+//
+// In a shrinking space (g below 0; F41, 14.12.2026) the camera moves in with it, McVittie's metric at a steady H below
+// 0 being Kottler's sliced the other way in time: the same law with g of its sign, every leg's K turning with it. The
+// static direction a pixel carries to may lie past a quarter turn from the hole, a ray that left the camera outward,
+// its light come in from farther; the camera saw the blast's own light where its line stood then, farther out, so the
+// carry is below 0; and past the growth's horizon, the past region, where all, light too, moves in, the blast's light
+// never got, so no grain there is lit. A camera that stands past that horizon (skyOnly of scene.ts) sees no echo: no
+// light of the blast or of its dust gets to the past region.
 
 import { MCVITTIE_LEG_GLSL } from './light_time'
 import { PAIR_CLOCK } from './pair_clock'
@@ -148,25 +156,33 @@ ${MCVITTIE_LEG_GLSL}
   // it saw the front at this pixel and now (the pixel's ray taken the same at both), and the root of the run and of
   // the meeting past one and three secant steps. Where it stops holding: an echo seen over a share of the growth's
   // time, 1 / H, since the front passed (Echo Decay against r_s / (c g), not measured: no tests, 13.12.2026). What
-  // nature's law would cost: the pixel's ray traced again at the moment the front passed, a second march a pixel
+  // nature's law would cost: the pixel's ray traced again at the moment the front passed, a second march a pixel.
+  // In a shrinking space (g below 0) the line moves in, so the grain was lit farther out, "back" below "since": the
+  // blast's light passed "from" first and met the line on its way out, the meeting where echoRadial(from, line) =
+  // since - back, the same root of the signed light time echoRadial(line, from) - echoRadial(from, line), the secant
+  // held to [0, since]
   float echoLit (float from, float run, float u, float g) {
-    if (g <= 0.0 || run <= 0.0 || from <= 1.0) return from;
+    if (g == 0.0 || run <= 0.0 || from <= 1.0) return from;
     float camera = 1.0 / u;
     float pace = max(echoPace(vec4(camera), camera < u_echoGrowth_turn).x, 0.000001);
     float since = run * pace / sqrt(1.0 - u);
     float carried = echoCarried(since, u, g);
     if (carried > 0.0) since *= run / carried;
     float a = since;
-    float fa = echoRadial(echoLineAt(from, a, g), from, g);
-    float b = since + fa;
-    float fb = echoRadial(echoLineAt(from, b, g), from, g) - fa;
+    float stood = echoLineAt(from, a, g);
+    float fa = echoRadial(stood, from, g) - echoRadial(from, stood, g);
+    float b = g > 0.0 ? since + fa : clamp(since + fa, 0.0, since);
+    stood = echoLineAt(from, b, g);
+    float fb = echoRadial(stood, from, g) - echoRadial(from, stood, g) - (b - since);
     for (int i = 0; i < 3; i++) {
       if (abs(fb) < 0.0001 || abs(fb - fa) < 1.0e-9) break;
-      float c = max(b - fb * (b - a) / (fb - fa), since);
+      float c = b - fb * (b - a) / (fb - fa);
+      c = g > 0.0 ? max(c, since) : clamp(c, 0.0, since);
       a = b;
       fa = fb;
       b = c;
-      fb = echoRadial(echoLineAt(from, b, g), from, g) - (b - since);
+      stood = echoLineAt(from, b, g);
+      fb = echoRadial(stood, from, g) - echoRadial(from, stood, g) - (b - since);
     }
     return max(echoLineAt(from, b, g), 1.0);
   }
@@ -174,8 +190,9 @@ ${MCVITTIE_LEG_GLSL}
   // The grain of the blast's dust a pixel shows (blast_echo.ts): the pixel slope = tan(theta) off the blast's
   // direction, the camera 1 / u from it, the sheet depth toward the camera, the share of the hole's bend shown.
   // (its place across the line of sight on the pixel's side, its distance from the blast, tau), y below 0 where
-  // there is none. While the camera moves with the growth (F41, u_traceGrowth_growth above 0) its ray is the path
-  // of the static direction it carries, its times McVittie's and tau the step's far clock's run over it
+  // there is none. While the camera moves with the growth (F41, u_traceGrowth_growth not 0, below it while space
+  // shrinks) its ray is the path of the static direction it carries, its times McVittie's and tau the step's far
+  // clock's run over it
   vec3 echoGrain (float slope, float u, float depth, float traced) {
     float facing = 1.0 / sqrt(1.0 + slope * slope);
     float far = 1.0 / u;
@@ -191,13 +208,18 @@ ${MCVITTIE_LEG_GLSL}
     float g = u_traceGrowth_growth;
     float s = sqrt(1.0 - u);
     float bend = aside;
-    if (g > 0.0) {
+    // A shrinking space's camera moves in, so the static direction may lie past a quarter turn from the hole: that
+    // ray leaves the camera outward, its light having come in from farther out ("outward")
+    bool outward = false;
+    if (g != 0.0) {
       vec2 still = vec2(s * aside, g * far + s * facing);
       bend = still.x / length(still);
+      outward = still.y < 0.0;
     }
     float b = bend / (u * s);
     float v = u;
     float w = sqrt(max(1.0 / (b * b) - v * v * (1.0 - v), 0.0));
+    if (outward) w = -w;
     float phi = 0.0;
     vec2 at = vec2(far, 0.0);
     float time = 0.0;
@@ -221,16 +243,22 @@ ${MCVITTIE_LEG_GLSL}
         float from = sqrt(depth * depth + side * side);
         float ray = time + length(vec2(at.x - depth, at.y - side)) + dt * share;
         float tau = ray - (far - from) - log((far - 1.0) / (from - 1.0));
-        if (g > 0.0) {
+        if (g != 0.0) {
           // By McVittie's clock: the ray's legs, out from its nearest point to the camera and, past that point, in
           // from the grain, whose light moves in only within the growth's horizon; the blast's radial light from the
-          // grain's radius to the camera's; the carry; then the far clock's run over it
+          // grain's radius to the camera's; the carry; then the far clock's run over it. Each leg's K takes g's sign:
+          // in a shrinking space (g below 0) time is turned, and past the growth's horizon, the past region, all moves
+          // in, so the blast's light, moving out, never got to a grain there and none is lit; a ray that left the
+          // camera outward is one leg, in from the grain
           float there = 1.0 / from;
           bool turned = w + (nw - w) * share < 0.0;
-          if (g * b >= 1.0 || (turned && there * there * (1.0 - there) <= g * g)) return vec3(0.0, -1.0, 0.0);
+          bool beyond = there * there * (1.0 - there) <= g * g;
+          if (abs(g) * b >= 1.0 || (beyond && (turned || g < 0.0))) return vec3(0.0, -1.0, 0.0);
           float e = sqrt(1.0 - g * g * b * b);
           float leg;
-          if (turned) {
+          if (outward) {
+            leg = mcVittieLeg(min(there, u / 1.000001), u, b, e, -1.0, false, g);
+          } else if (turned) {
             // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (mcVittieTime's)
             float edge = min(${CRITICAL_IMPACT.toFixed(8)} / b, 1.0);
             float angle = 2.0 * atan(edge, sqrt(1.0 - edge * edge));
@@ -320,37 +348,46 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
 // z = ln(R - R_h), R_h (`deep`) the hole's horizon in the growth, where pace goes to 0 as R - R_h does, by Simpson's
 // rule in steps of ECHO_LINE_STEP down from the camera until the far clock's run (`byFar`) or McVittie's reaches
 // `target`, the last step cut by its share; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's
-// run has no end. Hands [the far clock's run, McVittie's, the carry] into `out`, in r_s / c
+// run has no end. Hands [the far clock's run, McVittie's, the carry] into `out`, in r_s / c.
+// In a shrinking space (g below 0; F41, 14.12.2026) the line moves in, so back along it the camera stood farther out:
+// the same sums with |g| for the clocks, up from the camera to within ECHO_LINE_DEEPEST of the growth's horizon at
+// `edge` r_s, past which the blast's light, moving out, never got (there McVittie's dR / (s (s + g R)) has no end),
+// the last step cut there; the blast's light reached the camera's line farther out later than where it stands now,
+// so the carry is handed below 0. `edge` is read only then
 export const ECHO_LINE_STEP = 0.02
 export const ECHO_LINE_DEEPEST = 1e-6
 
 function lineFar (r: number, g: number, lift: number, deep: number) {
-  return (r - deep) / (g * r * Math.max(shellPace(r, lift), 1e-12))
+  return (r - deep) / (Math.abs(g) * r * Math.max(shellPace(r, lift), 1e-12))
 }
 
 function lineMcVittie (r: number, g: number, deep: number) {
-  return (r - deep) / (g * r * Math.sqrt(1 - 1 / r))
+  return (r - deep) / (Math.abs(g) * r * Math.sqrt(1 - 1 / r))
 }
 
 function lineCarry (r: number, g: number, deep: number) {
   const s = Math.sqrt(1 - 1 / r)
-  return (r - deep) / (s * (s + g * r))
+  return (r - deep) / (s * Math.max(s + g * r, 1e-12))
 }
 
-export function echoLine (camera: number, g: number, lift: number, deep: number, target: number, byFar: boolean, out: Float64Array) {
+export function echoLine (camera: number, g: number, lift: number, deep: number, target: number, byFar: boolean, out: Float64Array, edge = Infinity) {
   out[0] = 0
   out[1] = 0
   out[2] = 0
-  if (!(g > 0) || !(target > 0) || !(camera > deep)) return out
-  const h = ECHO_LINE_STEP
+  const shrinking = g < 0
+  if (!(g !== 0) || !(target > 0) || !(camera > deep) || (shrinking && !(camera < edge))) return out
+  const way = shrinking ? 1 : -1
   const least = Math.log(ECHO_LINE_DEEPEST * deep)
+  const top = shrinking ? Math.log((1 - ECHO_LINE_DEEPEST) * edge - deep) : 0
   let z = Math.log(camera - deep)
   let far = lineFar(camera, g, lift, deep)
   let mc = lineMcVittie(camera, g, deep)
   let carry = lineCarry(camera, g, deep)
-  while (z > least) {
-    const rm = deep + Math.exp(z - 0.5 * h)
-    const rb = deep + Math.exp(z - h)
+  while (shrinking ? z < top : z > least) {
+    const h = shrinking ? Math.min(ECHO_LINE_STEP, top - z) : ECHO_LINE_STEP
+    if (!(h > 1e-12)) break
+    const rm = deep + Math.exp(z + 0.5 * way * h)
+    const rb = deep + Math.exp(z + way * h)
     const farB = lineFar(rb, g, lift, deep)
     const mcB = lineMcVittie(rb, g, deep)
     const carryB = lineCarry(rb, g, deep)
@@ -364,17 +401,43 @@ export function echoLine (camera: number, g: number, lift: number, deep: number,
       out[0] += share * dFar
       out[1] += share * dMc
       out[2] += share * dCarry
-      return out
+      break
     }
     out[0] += dFar
     out[1] += dMc
     out[2] += dCarry
-    z -= h
+    z += way * h
     far = farB
     mc = mcB
     carry = carryB
   }
+  if (shrinking) out[2] = -out[2]
   return out
+}
+
+// How much later than Schwarzschild's the blast's radial light reaches a grain past the camera, out to `reach` r_s,
+// in a shrinking space (g below 0, F41): McVittie's dR / (s (s + g R)) less dR / s^2, |g| R / (s^2 (s - |g| R)), which
+// the frame's bound on its farthest grain's delay adds, since that light slows to a stop at the growth's horizon,
+// `edge` r_s; summed out to ECHO_LINE_DEEPEST short of it in y = ln(edge - R), where the term times edge - R is
+// smooth, by Simpson's rule in ECHO_OUT_PANELS. 0 while space grows, or with no grain past the camera
+export const ECHO_OUT_PANELS = 32
+
+function outShare (y: number, g: number, edge: number) {
+  const gap = Math.exp(y)
+  const r = edge - gap
+  const s = Math.sqrt(1 - 1 / r)
+  return -g * r * gap / (s * s * Math.max(s + g * r, 1e-12))
+}
+
+export function echoOutward (camera: number, reach: number, g: number, edge: number) {
+  if (!(g < 0) || !(edge > camera) || !(reach > camera)) return 0
+  const end = Math.min(reach, (1 - ECHO_LINE_DEEPEST) * edge)
+  if (!(end > camera)) return 0
+  const top = Math.log(edge - camera)
+  const h = (top - Math.log(edge - end)) / ECHO_OUT_PANELS
+  let sum = outShare(top, g, edge) + outShare(top - ECHO_OUT_PANELS * h, g, edge)
+  for (let i = 1; i < ECHO_OUT_PANELS; i++) sum += (i % 2 === 1 ? 4 : 2) * outShare(top - i * h, g, edge)
+  return sum * h / 3
 }
 
 // ---------------------------------------------------------------------------------------------------------------

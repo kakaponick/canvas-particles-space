@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A closing that named a simplification's yes over code that had none (2026-12-14)
+- Wanted / got: F41 closed as "simplifications already taken with their dated yes over their code"; the neutron
+  star's surface past the growth's horizon (`holeWell` 0 over `surfaceGrown` in `advance`) had a one-line note and
+  no three facts, so they were written there in the closing commit.
+- Missing: a list of the simplifications' yeses by symbol, so a remainder that names one can be read against it.
+- Where: `docs/physics_plan.md` ("Left as it is, with the reason"; the habit: grep each simplification a remainder
+  names for "standing word" over its code before the package closes).
+
 ### A remainder that named the moving pair's echo for a camera only a lone hole has (2026-12-14)
 - Wanted / got: F41's "echo's rays" from the camera that moves with the growth; its remainder said they waited for
   F25's rewrite of `blast_echo_moving.ts`, and the brief named the still and moving pairs' rays and the sheet's

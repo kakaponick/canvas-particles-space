@@ -67,7 +67,6 @@ Packages that edit one file take turns; the rest run side by side.
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_expansion.ts`, `step_space_carry.ts`, `step_pair.ts`, `units.ts`, `step_model.mjs` |
 | **`f_light.md`** | | | |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_past.ts`, `step_stroke.ts` |
 | **`g_structure.md`** | | | |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
@@ -150,6 +149,25 @@ stand unrun, their laws and rows in place:
   `outrunSky`, the outrun table's time and compile, `sheetHere`'s on the main thread, and whether the bound of 20
   holds light slowed past it. Light in a sliver of launches between two of a ring's is not sought; that law says
   whether a place is left dark by it. No tests, the operator's word of 13.12.2026.
+- **F41, the camera that moves with the growth.** Built 13 and 14.12.2026: round a lone still hole in a growing or
+  shrinking space the frame's camera is McVittie's comoving observer, its rays, sky, shadow, ring, the field's and the
+  lines' images, their light time and place, its climb, the stars, a neutron star in the hole's stead and the blast's
+  echo (`docs/scene/comoving_camera.md`). Its simplifications stand, each with its three facts and dated yes over its
+  code: the own move beside the carry to third order where the past is not stepped (`pastPlace`), the straight images
+  past a shrinking space's horizon (`comovingAt`, `skyOnly`), a neutron star's surface past the growth's horizon drawn
+  dark (over `surfaceGrown` in `scene.ts`), the echo's fades read off the pixel's ray as it is now (`echoLit`).
+  Unrun: "The light of an image takes by McVittie's clock ...", "The step draws a place carried with the growth where
+  comovingImage sees it", "A camera that moves with the growth sees a grain of the blast's dust lit when the blast's
+  light gets there", "A camera that moves with the growth sees a neutron star's face where its rays followed directly
+  meet the surface" and "A camera that moves in with a shrinking space sees a still hole's shadow where its rays
+  followed directly fall in" (`scripts/laws/rays.mjs`), "The camera that moves with the growth climbs by its own clock
+  against the far one" (`scripts/laws/light.mjs`), "In a growing space the orbiting stars circle the comoving camera's
+  lighter hole" (`scripts/laws/stars.mjs`), "In a growing space a neutron star in the hole's stead is seen from the
+  camera that moves with the growth" (`scripts/laws/bodies.mjs`); the mirror rows `comovingSweep`, `comovingTan`,
+  `comovingPast`, `mcVittieTime` and `sliceLead` (`lab.mjs mirrors`), `lab.mjs hlsl`, a bench of the step's cost under
+  the growth, a still. No law's text is written for the stepped past under the growth, the camera's span, the solve
+  past the cone, the echo's fades, the shrinking space's images or its echo. No tests, the operator's word of
+  13.12.2026.
 - **G17, a seek's frame of the merger over the sheet.** Built 13.12.2026: what the renderer carries from one
   frame to the next is its `own`, which its copy takes whole; a load sends every table again from the keys put
   back. Left: finding the pass that draws other bytes from one play to the next (20 to 31 of 3 686 400 bytes, 1
