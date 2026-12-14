@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A remainder that named the moving pair's echo for a camera only a lone hole has (2026-12-14)
+- Wanted / got: F41's "echo's rays" from the camera that moves with the growth; its remainder said they waited for
+  F25's rewrite of `blast_echo_moving.ts`, and the brief named the still and moving pairs' rays and the sheet's
+  table, yet that camera stands only round a lone still hole (`comovingAt` in `advance`), so the pairs' echoes keep
+  the static camera and the work was the lone hole's `echoGrain` in `blast_echo.ts`, found by reading `advance`.
+- Missing: a list in `docs/scene/comoving_camera.md` of every part of the frame that reads the lens's camera, each
+  with the file its ray is in, so a remainder names the right one.
+- Where: `docs/scene/comoving_camera.md` (the habit: read `comovingAt` before a task of that camera), `comovingAt`
+  in `src/lib/scene.ts`.
+
 ### A package's Target that drew places through a camera that sees none of them (2026-12-13)
 - Wanted / got: F41, the frame seen by a camera moving with the growth, every place drawn where its ray reaches
   that camera; past the growth's horizon, where that camera stands from Expansion 1.33 round the default hole

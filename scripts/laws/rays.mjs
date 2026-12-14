@@ -2207,6 +2207,112 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // The blast's echo seen from the camera that moves with the growth (F41's echo, echoGrain and echoLine of
+  // blast_echo.ts): the grain where the comoving camera's ray followed back (comovingBack) first meets the sheet, its
+  // light's time McVittie's along that ray; the blast's radial light by McVittie's clock, dt / dR = 1 / (s (s + g R)),
+  // summed finely; the camera's comoving line taken back (comovingPast) to where it saw the blast's own light, and
+  // the step's far clock along it e (t + sliceLead), the clock the scene's fronts run by. tau by McVittie's clock is
+  // the ray's time plus the blast's to the grain less its time to where the camera stood then, and the card hands
+  // the far clock's run over it
+  law('A camera that moves with the growth sees a grain of the blast\'s dust lit when the blast\'s light gets there: round the default hole at Expansion 1.2, 3 and 10, r_s worked out from the shadow Size draws, sheets 5 radii in front of the blast, at it and 5 behind, pixels from 1.05 to 6 of the shadow\'s angle, the front 10 and 60 r_s / c of the step\'s far clock past the camera\'s sight of the blast: the card\'s echoGrain hands the grain where the comoving camera\'s ray followed back meets the sheet, its direction round the blast within 0.002 and its distance and seen time together within 2% (F11\'s bar), that time the far clock\'s run along the camera\'s comoving line over McVittie\'s; and echoLine\'s carry and McVittie\'s time since the blast was seen within 1e-4 of their own', t => {
+    const { SHADOW_RADII, PHOTON_SPHERE, turnaroundLift, grownHorizon } = m.units
+    const { echoLine } = m.blast_echo
+    const grainRun = readGlsl(cutFunction(m.webgl_shaders.compositeEchoFragmentShaderSource, 'echoGrain').text, CARD)
+    // McVittie's time of the blast's radial light from `from` to `to` r_s, below 0 inward: midpoints in ln R
+    const radial = (from, to, g) => {
+      const a = Math.log(from)
+      const b = Math.log(to)
+      const n = 20000
+      let sum = 0
+      for (let i = 0; i < n; i++) {
+        const r = Math.exp(a + (i + 0.5) * (b - a) / n)
+        const s = Math.sqrt(1 - 1 / r)
+        sum += r / (s * (s + g * r))
+      }
+      return sum * (b - a) / n
+    }
+    // Where the comoving camera's ray theta from the hole first meets the sheet `depth` toward the camera: scanned
+    // in a hundredth of a radian swept back, then halved fifty times; null where its sky or the hole comes first
+    const grainOf = (theta, u, g, depth) => {
+      const along = sweep => {
+        const ray = comovingBack(theta, u, g, sweep)
+        return ray && !ray.fell ? ray : null
+      }
+      let low = 0
+      for (let sweep = 0.01; sweep < Math.PI; sweep += 0.01) {
+        const ray = along(sweep)
+        if (!ray) return null
+        if (Math.cos(sweep) / ray.at > depth) {
+          low = sweep
+          continue
+        }
+        let a = low
+        let b = sweep
+        for (let k = 0; k < 50; k++) {
+          const middle = 0.5 * (a + b)
+          const there = along(middle)
+          if (!there) return null
+          if (Math.cos(middle) / there.at > depth) a = middle
+          else b = middle
+        }
+        const met = along(b)
+        return met ? { side: Math.sin(b) / met.at, from: 1 / met.at, back: met.back } : null
+      }
+      return null
+    }
+    const u0 = cameraOf(8)
+    for (const expansion of [1.2, 3, 10]) {
+      const { u, g } = comovingCamera(u0, expansion * crossingOf(8))
+      const D = 1 / u
+      const lift = turnaroundLift(g)
+      const turn = PHOTON_SPHERE + lift
+      const e = Math.sqrt(lift / turn)
+      const deep = grownHorizon(g)
+      // The far clock's run along the camera's line over the last `back` of McVittie's
+      const farRun = back => e * (back + sliceLead(1 / comovingPast(u, back, g), D, g))
+      const edge = Math.atan(comovingShadow(u, g))
+      let worstWay = 0
+      let worstTime = 0
+      let grains = 0
+      for (const run of [10, 60]) {
+        // McVittie's time since the camera saw the blast, halved, and the carry
+        let low = 0
+        let high = run / e
+        for (let k = 0; k < 60; k++) {
+          const middle = 0.5 * (low + high)
+          if (farRun(middle) < run) low = middle
+          else high = middle
+        }
+        const since = 0.5 * (low + high)
+        const carry = radial(1 / comovingPast(u, since, g), D, g)
+        const lined = echoLine(D, g, lift, deep, run, true, new Float64Array(3))
+        t.within(`Expansion ${expansion}, the front ${run} r_s / c on: echoLine's McVittie time since the blast was seen, a share`, lined[1] / since, 1, 1e-4)
+        t.within(`Expansion ${expansion}, the front ${run} r_s / c on: echoLine's carry, a share`, lined[2] / carry, 1, 1e-4)
+        const uniforms = { u_traceGrowth: [g, growthHorizon(g)], u_echoGrowth: [carry, lift, turn, deep] }
+        for (const radii of [5, 0, -5]) {
+          const depth = radii * SHADOW_RADII
+          for (const share of [1.05, 1.3, 2, 4, 6]) {
+            const theta = share * edge
+            if (!(theta < 1.4)) continue
+            const seen = grainOf(theta, u, g, depth)
+            if (!seen) continue
+            const tau = seen.back - radial(Math.min(seen.from, D), Math.max(seen.from, D), g) * Math.sign(D - seen.from) + carry
+            const delay = farRun(tau)
+            const [way, from, both] = grainRun({ slope: Math.tan(theta), u, depth }, 'vec3 grain = echoGrain(slope, u, depth, 1.0);',
+              ['grain.x / max(grain.y, 1.0)', 'grain.y', 'grain.y + grain.z'], uniforms)
+            t.above(`Expansion ${expansion}, sheet ${radii} radii, ${share} of the shadow's angle: the card finds the grain`, from, 0)
+            grains++
+            worstWay = Math.max(worstWay, Math.abs(way - seen.side / Math.max(seen.from, 1)))
+            worstTime = Math.max(worstTime, Math.abs(from - seen.from) / seen.from, Math.abs(both - (seen.from + delay)) / Math.abs(seen.from + delay))
+          }
+        }
+      }
+      t.above(`Expansion ${expansion}: grains read`, grains, 10)
+      t.below(`Expansion ${expansion}, the camera ${D.toFixed(1)} r_s off: the grain's direction round the blast off the ray's`, worstWay, 0.002)
+      t.below(`Expansion ${expansion}: the grain's distance and seen time off the ray's and the clocks', a share`, worstTime, 0.02)
+    }
+  })
+
   law('The camera that moves with the growth keeps the growth under Nariai\'s for any shadow under the frame: at Expansion 128 and -215 round a hole of Size 102, and round the default hole, r_s worked out from the shadow leaves H r_s / c under GROWN_MOST', t => {
     for (const [size, expansion] of [[102, 128], [102, -215], [8, 128], [8, -215]]) {
       const u0 = cameraOf(size)

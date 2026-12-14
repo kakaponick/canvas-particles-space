@@ -539,6 +539,32 @@ export function lightTimeTable () {
   return table
 }
 
+// The growth's share of a light's time by McVittie's clock along one leg of its ray, the card's text of mcVittieLeg
+// above: LIGHT_TIME_GLSL's mcVittieTime takes it for a field's image, and the blast's echo (ECHO_GLSL of
+// blast_echo.ts) for the camera's ray to a grain of the dust and the blast's own light, which runs along the radius
+export const MCVITTIE_LEG_GLSL = `  // The growth's share of a light's time by McVittie's clock along one leg of its ray (comovingLightTime of
+  // light_time.ts says why), round a still hole growing at g = H r_s / c, from 1 / "low" to 1 / "high" (low below
+  // high), "way" 1 for light moving out and -1 in: the integral of g / (u (e s u + way g S)) over z = ln(u / (1 - u))
+  // at Gauss-Legendre's eight points; a leg that ends at its ray's nearest point ("turning"), where S goes to 0 as a
+  // square root, in z = z_high - span w^2
+  vec4 mcVittieTerm (vec4 z, float b, float e, float way, float g) {
+    vec4 u = 1.0 / (1.0 + exp(-z));
+    vec4 rise = sqrt(max(1.0 - b * b * u * u * (1.0 - u), vec4(0.0)));
+    return g / (u * max(e * sqrt(1.0 - u) * u + way * g * rise, vec4(0.000001)));
+  }
+
+  float mcVittieLeg (float low, float high, float b, float e, float way, bool turning, float g) {
+    float zl = log(low / (1.0 - low));
+    float zh = log(high / (1.0 - high));
+    float span = zh - zl;
+    vec4 x = 0.5 + 0.5 * vec4(0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565);
+    vec4 y = 1.0 - x;
+    vec4 w = vec4(0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363);
+    if (turning) return span * (dot(w, x * mcVittieTerm(zh - span * x * x, b, e, way, g)) + dot(w, y * mcVittieTerm(zh - span * y * y, b, e, way, g)));
+    return 0.5 * span * (dot(w, mcVittieTerm(zl + span * x, b, e, way, g)) + dot(w, mcVittieTerm(zl + span * y, b, e, way, g)));
+  }
+`
+
 // The camera's own leg is the time from the camera out along the ray, outTime(1 / D, b), written as the
 // integral over the angle s, u = sin(s) / beta with beta = b sqrt(1 - 1 / D): from 0 to the camera's own
 // angle to the ray, asin(beta / D), below a quarter turn for every ray through the camera, of
@@ -668,27 +694,7 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     return kerrFar(far, turned, held, a) - kerrLeg(held.z, a, camera).y;
   }
 
-  // The growth's share of an image's light time by McVittie's clock along one leg of its ray (comovingLightTime of
-  // light_time.ts says why), from 1 / "low" to 1 / "high" (low below high), "way" 1 for light moving out and -1 in:
-  // the integral of g / (u (e s u + way g S)) over z = ln(u / (1 - u)) at Gauss-Legendre's eight points; a leg that
-  // ends at its ray's nearest point ("turning"), where S goes to 0 as a square root, in z = z_high - span w^2
-  vec4 mcVittieTerm (vec4 z, float b, float e, float way) {
-    vec4 u = 1.0 / (1.0 + exp(-z));
-    vec4 rise = sqrt(max(1.0 - b * b * u * u * (1.0 - u), vec4(0.0)));
-    return imageGrowth / (u * max(e * sqrt(1.0 - u) * u + way * imageGrowth * rise, vec4(0.000001)));
-  }
-
-  float mcVittieLeg (float low, float high, float b, float e, float way, bool turning) {
-    float zl = log(low / (1.0 - low));
-    float zh = log(high / (1.0 - high));
-    float span = zh - zl;
-    vec4 x = 0.5 + 0.5 * vec4(0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565);
-    vec4 y = 1.0 - x;
-    vec4 w = vec4(0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363);
-    if (turning) return span * (dot(w, x * mcVittieTerm(zh - span * x * x, b, e, way)) + dot(w, y * mcVittieTerm(zh - span * y * y, b, e, way)));
-    return 0.5 * span * (dot(w, mcVittieTerm(zl + span * x, b, e, way)) + dot(w, mcVittieTerm(zl + span * y, b, e, way)));
-  }
-
+${MCVITTIE_LEG_GLSL}
   // The light time of an image by McVittie's clock, the clock a place carried with the growth carries, to the camera
   // that moves with the growth (imageGrowth above 0; F41), from Schwarzschild's along the same path ("time",
   // imageTime's): (T - K+ of its legs out + K- of its legs in) / e, e = sqrt(1 - (g b)^2) (comovingLightTime of
@@ -706,16 +712,16 @@ export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a
     float at = 1.0 / camera;
     // Within the growth's horizon, f = s^2 - (g / u)^2 above 0
     bool inside = place * place * (1.0 - place) > g * g;
-    if (traded) return inside ? (time + mcVittieLeg(place, at, b, e, -1.0, false)) / e : MCVITTIE_LOST;
+    if (traded) return inside ? (time + mcVittieLeg(place, at, b, e, -1.0, false, g)) / e : MCVITTIE_LOST;
     vec2 cell = vec2((min(swept, LIGHT_SWEEP) / LIGHT_SWEEP * LIGHT_LAST_COLUMN + 0.5) / LIGHT_COLUMNS, (sqrt(place) * LIGHT_LAST_ROW + 0.5) / LIGHT_HEIGHT);
-    if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return (time - mcVittieLeg(at, place, b, e, 1.0, false)) / e;
+    if (texture(u_lightTime, cell).g >= 0.0 || b <= SHADOW_EDGE) return (time - mcVittieLeg(at, place, b, e, 1.0, false, g)) / e;
     if (!inside) return MCVITTIE_LOST;
     // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (raySweep's), its angle by angleOf, since a
     // card's asin is 0.00007 off near 0, a share of the angle as small as 1 / b
     float edge = min(SHADOW_EDGE / b, 1.0);
     float angle = 2.0 * angleOf(edge, sqrt(1.0 - edge * edge));
     float near = 4.0 / 3.0 * sin(1.0471976 + angle / 6.0) * sin(angle / 6.0);
-    return (time + mcVittieLeg(place, near, b, e, -1.0, true) - mcVittieLeg(at, near, b, e, 1.0, true)) / e;
+    return (time + mcVittieLeg(place, near, b, e, -1.0, true, g) - mcVittieLeg(at, near, b, e, 1.0, true, g)) / e;
   }
 `.replace(/LIGHT_SWEEP/g, LIGHT_TIME_SWEEP.toFixed(8))
   .replace(/LIGHT_LAST_COLUMN/g, `${LIGHT_TIME_COLUMNS - 1}.0`)

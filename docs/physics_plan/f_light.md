@@ -158,7 +158,10 @@ Sources: E39 (11.12.2026; deleted 13.12.2026 as untrue, its commit); F41's first
 `comovingSeen`, `comovingSweep`, `comovingShadow`, `comovingCamera` in `lens_trace.ts`, the four laws "A camera
 that moves with the growth ..." and "The camera that moves with the growth keeps the growth under Nariai's" in
 `scripts/laws/rays.mjs`); F43's carry (13.12.2026: `comovingPast`, `comovingBack`, `comovingImage` in
-`lens_trace.ts`, the law "A camera that moves with the growth sees a place carried with the growth ..."); `cameraAt`, `shadowSeen` and `traceSweep` (`lens_trace.ts`), the composite's lens
+`lens_trace.ts`, the law "A camera that moves with the growth sees a place carried with the growth ..."); F41's echo
+(14.12.2026: the comoving ray and McVittie's clocks of `echoGrain`, `echoCarried` and `echoLine` in `blast_echo.ts`,
+`MCVITTIE_LEG_GLSL` of `light_time.ts`, the law "A camera that moves with the growth sees a grain of the blast's dust
+lit ..." in `scripts/laws/rays.mjs`); `cameraAt`, `shadowSeen` and `traceSweep` (`lens_trace.ts`), the composite's lens
 (`composite_lens.ts`), the projection of the field's strokes, the stars, the flows and the sheet; `spaceRate` and
 `GROWN_MOST` (E59); Perlick, Tsupko and Bisnovatyi-Kogan 2018.
 
@@ -209,7 +212,17 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   (`u_neutronCamera_sine`), the rim where `comovingSeen` carries that sine. The surface stands at rest in Kottler's
   well: its heat is seen from the far clock by sqrt(`holeWell`) of its depth, and its light leaves at the sine x
   sqrt((w - (H R / c)^2) / (w - (H R / c)^2 x^2)), w = 1 - r_s / R, x the path's b' over the rim's
-  (`u_neutronBend_growth`). Written and not run (the operator's word of 13.12.2026, no tests): the laws "The light
+  (`u_neutronBend_growth`).
+  The blast's echo round the lone hole takes the same camera (14.12.2026, `docs/scene/echo.md`): a pixel's ray to the
+  dust is the path of the static direction it carries to, its time and the blast's radial light's McVittie's (the
+  legs of `MCVITTIE_LEG_GLSL`, which `mcVittieTime` reads too), a ray past its nearest point that leaves the growth's
+  horizon lighting no grain; the camera saw the blast's own light where its comoving line stood then, so the delay
+  adds the blast's light's time from there to the camera (`echoLine`, each frame from the front's run), and it is
+  handed as the step's far clock's run along that line over it (`echoCarried`), the clock the fronts are drawn by.
+  The blast's light outruns a comoving line, so the lighting holds whether the dust rests or is carried. A pair keeps
+  the static camera, so its echoes, still or moving, keep theirs. Written and not run (the operator's word of
+  13.12.2026, no tests): the laws "A camera that moves with the growth sees a grain of the blast's dust lit when the
+  blast's light gets there" (`scripts/laws/rays.mjs`), "The light
   of an image takes by McVittie's clock ...", "The step draws a place carried with the growth where comovingImage
   sees it" (from the step's slice, at Expansion 3 and 10), "The camera that moves with the growth climbs by its own
   clock against the far one" (`scripts/laws/light.mjs`), "In a growing space the orbiting stars circle the comoving
@@ -233,7 +246,8 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
     `pastPlace`); the camera's own clock, s of McVittie's, does not enter the stroke's span.
   - Each solve of a place past the cone starts from `MCVITTIE_LOST` and finds its place over the frames that follow,
     the secant held within the line's reach; not measured.
-  - The echo's rays read the lens's camera as a static one: they wait for F25, which rewrites `blast_echo_moving.ts`.
+  - The echo's fades take a grain's distance where its light leaves (14.12.2026): dust carried with the growth was lit
+    nearer, where its comoving line stood when the blast's light passed it; the lighting itself holds either way.
   - A neutron star's surface past the growth's horizon, where nothing stands at rest, is drawn dark at a flat leaving
     angle (`holeWell` 0); the comoving camera keeps g at 0.0337 or under, so its horizon stays past 29 r_s.
   - A shrinking space keeps the static camera and E59's hold (`comovingCamera` and `comovingImage` take a growth
@@ -247,7 +261,7 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   growth's horizon, past the hole for E above 0, from outside for E below: with no hole that is the camera's own
   direction (a comoving camera sees the growing space unbent).
 - **Target.** The body's own move beside the carry by its geodesic in McVittie's comoving frame (F43's Target); the
-  camera's own clock in the stroke's span; the echo's rays from the comoving camera; a shrinking space's comoving
+  camera's own clock in the stroke's span; a shrinking space's comoving
   camera, read above. Expansion 0 costs nothing.
 - **Done when.** Laws: the shadow the lens hands at Expansion 1.2, 10 and 128 round the default hole where that
   camera's ray followed directly falls in, within a pixel; a body at rest 6 r_s from the hole drawn where that
@@ -260,7 +274,10 @@ that moves with the growth ..." and "The camera that moves with the growth keeps
   "A camera that moves with the growth sees a neutron star's face where its rays followed directly meet the surface"
   (0.004 radians, its light's leaving sine within 0.002, at Expansion 1.2, 10 and 128) and "In a growing space a
   neutron star in the hole's stead is seen from the camera that moves with the growth" holding; the mirror rows
-  `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` holding on the card.
+  `comovingSweep`, `comovingTan`, `comovingPast`, `mcVittieTime` and `sliceLead` holding on the card; "A camera that
+  moves with the growth sees a grain of the blast's dust lit when the blast's light gets there" (its direction round
+  the blast within 0.002, its distance and seen time within 2% of the comoving ray followed back and the clocks summed
+  finely, at Expansion 1.2, 3 and 10; `echoLine` within 1e-4) holding.
 
 ### F43. Every image of a field particle is drawn where the particle stood when its light left: a long past
 

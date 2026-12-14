@@ -3,7 +3,7 @@
 In a growing space round a lone still hole the frame's camera moves with the growth (McVittie's comoving observer,
 dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (F41 of `docs/physics_plan.md`, which keeps
 what it leaves), a neutron star in the hole's stead too. A shrinking space, a spin, a pair and a planet keep the
-static camera (`docs/scene/lens.md`).
+static camera (`docs/scene/lens.md`): `comovingAt` in `advance` says which scenes take it, read before a task of it.
 
 ## Its rays, sky and shadow
 
@@ -32,6 +32,11 @@ static camera (`docs/scene/lens.md`).
   direction joins. A body carried with the growth climbs by its comoving frame's pace too (`step_space_light.ts`), so
   one carried beside the camera is seen unshifted.
 - **The orbiting stars** circle the lighter hole the step pulls with: their mass, well, lift and push are its.
+- **The blast's echo** (`docs/scene/echo.md`, `echoGrain` and `echoLine` of `blast_echo.ts`): each pixel's ray to the
+  dust is the path of the static direction this camera's carries to, its light's time and the blast's radial light's
+  McVittie's, the carry of the camera's own line back to where it saw the blast's light added, and the delay handed
+  as the step's far clock's run along that line. A pair keeps the static camera, so its echoes, still or moving, are
+  the static camera's.
 - **A neutron star in the hole's stead** (`docs/scene/neutron_star.md`): Size is the shadow its mass would cast and Star
   Surface its rim in that lighter hole's shadow radii, so it lies as deep in its well whatever the growth, and the step
   takes matter at that surface. Its face (`neutronPlace`) sees each pixel's path as the comoving camera does: at tan t
@@ -106,6 +111,10 @@ horizon (Expansion above -1.33 round the default hole).
   Expansion 3 and 10, within half a pixel, the place on the step's slice; "The camera that moves with the growth
   climbs by its own clock against the far one" (`scripts/laws/light.mjs`); "In a growing space the orbiting stars
   circle the comoving camera's lighter hole" (`scripts/laws/stars.mjs`); "A camera that moves with the growth sees a
+  grain of the blast's dust lit when the blast's light gets there" (the card's `echoGrain` against the ray
+  `comovingBack` follows to the sheet, the radial light by McVittie's clock summed finely and the far clock e (t +
+  `sliceLead`) along the camera's line, at Expansion 1.2, 3 and 10, and `echoLine` against the same); "A camera that
+  moves with the growth sees a
   neutron star's face where its rays followed directly meet the surface" (the card's `neutronPlace` against Kottler's
   null geodesic from the comoving observer, and the sine its light leaves at against the observer at rest on the
   surface, at Expansion 1.2, 10 and 128) and "In a growing space a neutron star in the hole's stead is seen from the

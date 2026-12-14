@@ -525,6 +525,14 @@ export interface CompositeSettings {
   echoDepth: number
   echoTraced: number
   echoUnit: number
+  // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts): the carry, how much
+  // sooner the blast's light reached where the camera stood when it saw the blast's own light than where it stands,
+  // in that hole's r_s / c; the turnaround radius's lift past the photon sphere, that radius and the hole's horizon
+  // in the growth, in its r_s. 0 else
+  echoCarry: number
+  echoLift: number
+  echoTurn: number
+  echoDeep: number
   // Round a pair (F13, echoPairFrame in blast_echo.ts): 1 while the echo is drawn round two holes, the main
   // hole's distance from the camera and the r_s that bends its light, the second's distance and r_s, all in
   // the main hole's r_s; echoDepth and echoUnit are then in it too, echoUnit at the blast's depth
@@ -3366,6 +3374,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
     const echoRound = settings.echo > 0 && settings.echoPair > 0
     put4(gl, u.echo, 'camera', settings.echoCamera, 'depth', settings.echoDepth, 'traced', echoRound && own.echoBent === 0 ? 0 : settings.echoTraced, 'unit', settings.echoUnit * ratio)
+    put4(gl, u.echoGrowth, 'carry', settings.echoCarry, 'lift', settings.echoLift, 'turn', settings.echoTurn, 'deep', settings.echoDeep)
     put4(gl, u.echoPair, 'on', echoRound ? 1 : 0, 'shared', echoFrame[ECHO_PAIR_FRAME.shared],
       'r0', own.echoBent > 0 ? (echoMoves ? own.sheetHeld[ECHO_SHEET.r0] : own.echoHeld[ECHO_TABLE_SHAPE.r0]) : 1,
       'span', own.echoBent > 0 ? (echoMoves ? own.sheetHeld[ECHO_SHEET.span] : own.echoHeld[ECHO_TABLE_SHAPE.span]) : 1)

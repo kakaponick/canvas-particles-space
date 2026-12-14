@@ -60,6 +60,11 @@ export const SHOW_ROWS = {
   // which its push is spent
   echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
   echoShock: ['full', 'reach'],
+  // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts), in that hole's r_s and
+  // r_s / c: the carry, how much sooner the blast's light reached where the camera stood when it saw the blast's own
+  // light than where it stands; the turnaround radius's lift past the photon sphere and that radius, and the hole's
+  // horizon in the growth, which the step's far clock is counted by along the camera's line
+  echoGrowth: ['carry', 'lift', 'turn', 'deep'],
   // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
   // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
   // table of the blast's light; the holes' places and r_s; the blast's place and its distance; the sheet's unit

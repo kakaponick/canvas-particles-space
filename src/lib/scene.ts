@@ -50,7 +50,8 @@ import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { cameraAt, comovingCamera, comovingSeen, comovingShadow, createRingRatio, einsteinRadius, growthHorizon, shadowSeen } from './lens_trace'
-import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, growthOf, holeTime, holeWell, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
+import { CRITICAL_IMPACT, GROWN_MOST, LAST_ORBIT, PAIR_FLOOR, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, THORNE_SPIN, createWorld, grownHorizon, growthOf, holeTime, holeWell, layHole, layLight, lightAcross, noReturn, shellPace, spunGrowth, turnaroundLift } from './units'
+import { echoLine } from './blast_echo'
 import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
@@ -514,6 +515,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const sheetLaid = new Float64Array(7)
   // A shape read along two directions (shapeForm)
   const ringRead = new Float64Array(3)
+  // The camera's comoving line back to where it saw the blast's own light (echoLine, F41)
+  const echoLined = new Float64Array(3)
 
   // The scene's random numbers, a generator for each of SCENE_STREAMS: how many numbers one draws moves no
   // other's, so with one seed a change of Orbit Count leaves the field's births as they were
@@ -939,6 +942,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoDepth: 0,
       echoTraced: 0,
       echoUnit: 1,
+      echoCarry: 0,
+      echoLift: 0,
+      echoTurn: 0,
+      echoDeep: 0,
       echoPair: 0,
       echoMainFar: 1,
       echoMainSize: 1,
@@ -3176,6 +3183,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.echo = 0
     composite.echoPair = 0
     composite.echoMoving = 0
+    composite.echoCarry = 0
+    composite.echoLift = 0
+    composite.echoTurn = 0
+    composite.echoDeep = 0
+    let grownEcho = false
     let dustDark = false
     // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
     // blast's light; one that merges while the light runs keeps its clock (F27)
@@ -3271,6 +3283,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
         composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
         around = 1
+        // While the camera moves with the growth (F41) its rays to the dust are its own, their light's times McVittie's,
+        // and it saw the blast's own light where its comoving line stood then (echoGrain, echoLine of blast_echo.ts)
+        grownEcho = composite.echoTraced > 0 && composite.traceGrowth > 0
       } else {
         const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
         composite.echoCamera = 1 / (settings.focal * slant)
@@ -3299,6 +3314,32 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // Each hole's light-time grows by some 2 r_s ln of the distances, and a ray round a hole by its photon
       // sphere's turn
       const bend = around * (2 * Math.log(1 + far * reach) + 10)
+      // The farthest grain's delay, 2 reach + bend. While the camera moves with the growth (F41) by McVittie's clock
+      // that bound over e, e = sqrt(1 - (g b')^2) of the frame corner's ray, with the radial light's time to the
+      // camera, at most far + ln(far), times 1 / e - 1: the ray's leg out takes off its growth's share at least
+      // the radial light's, its term g / (u (e s u + g S)) the larger, and the leg in behind the hole is held by the
+      // second bend; plus the carry, then the step's far clock's run along the camera's line over it, the clock the
+      // front is drawn by (echoLine); no end where that line meets the hole's horizon first
+      let delayMost = 2 * reach + bend
+      if (grownEcho) {
+        const g = composite.traceGrowth
+        const u = composite.echoCamera
+        const lift = settings.holeLift
+        const deep = grownHorizon(g)
+        composite.echoLift = lift
+        composite.echoTurn = settings.holeTurn
+        composite.echoDeep = deep
+        echoLine(far, g, lift, deep, composite.lightRadius / Math.max(composite.echoUnit, 1e-12), true, echoLined)
+        composite.echoCarry = echoLined[2]
+        const s = Math.sqrt(1 - u)
+        const aside = s * corner / Math.hypot(1, corner)
+        const along = g * far + s / Math.hypot(1, corner)
+        const cornerB = aside / Math.hypot(aside, along) / (u * s)
+        const e = Math.sqrt(Math.max(1 - (g * cornerB) ** 2, 1e-6))
+        const most = (2 * reach + 2 * bend + (far + Math.log(far)) * (1 - e)) / e + composite.echoCarry
+        echoLine(far, g, lift, deep, most, false, echoLined)
+        delayMost = echoLined[1] < most * (1 - 1e-9) ? Infinity : echoLined[0]
+      }
       const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
       // The matter front lights a grain r from the blast once it has run r, and is seen there while its radius
       // is r + (Matter Speed)(tau - r): for a grain within the flare's reach and the frame corner's, (1 - s) r +
@@ -3307,13 +3348,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       let struck = false
       if (struckNear) {
         const s = state.matterSpeed
-        const seen = (1 - s) * Math.min(reach * composite.echoUnit, composite.echoShockReach) + s * (2 * reach + bend) * composite.echoUnit
+        const seen = (1 - s) * Math.min(reach * composite.echoUnit, composite.echoShockReach) + (s > 0 ? s * delayMost * composite.echoUnit : 0)
         const band = state.dustShockSharpness > 0
           ? state.waveWidth * shortSide * (Math.sqrt(Math.log(state.dustShock / FADED) / state.dustShockSharpness) - state.dustShockOffset)
           : Infinity
         struck = blast.matterFront * composite.echoShockReach <= seen + band
       }
-      if ((lights && composite.lightRadius <= (2 * reach + bend) * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
+      if ((lights && composite.lightRadius <= delayMost * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
       else dustDark = true
     }
     composite.echoFloor = state.echoFloor

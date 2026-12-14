@@ -23,8 +23,26 @@
 // where u does, and tau is that time less the radial light's from the grain's radius r to the camera's,
 // (D - r) + ln((D - 1) / (r - 1)): the blast's own radial legs share their start, so how deep in the well its
 // light sets out cancels.
+//
+// In a growing space round a lone still hole the camera moves with the growth (F41 of docs/physics_plan.md,
+// McVittie's comoving observer, comovingRay of lens_trace.ts): a pixel theta off the hole's direction sees the ray
+// of b' whose path is Schwarzschild's, leaving the camera at the static direction s sin(theta), g D + s cos(theta)
+// (g = H r_s / c, s = sqrt(1 - 1 / D)), so the march is the same in that direction. The light's times are
+// McVittie's t, the time a place carried with the growth keeps (comovingLightTime of light_time.ts): the ray's,
+// (T - K+ of its leg out + K- of its leg in) / e, e = sqrt(1 - (g b')^2), and the blast's radial light's, the
+// radial Schwarzschild time less K of b' 0, both by MCVITTIE_LEG_GLSL; a ray past its nearest point that leaves
+// the growth's horizon has met its sky and lights no grain. The camera saw the blast's own light where its
+// comoving line stood then, nearer the hole: tau is the grain's light's arrival less that one, the ray's time plus
+// the blast's to the grain less its time to where the camera stood then, and that last is the radial time to the
+// camera now less the carry, the blast's light's time between the two places (echoLine below, the frame's). The
+// dust's motion leaves the lighting alone: the blast's light outruns a comoving line, by s^2 against it, so it has
+// lit every grain of the radius it reached, at rest or carried. The scene's clock is the step's far clock, which
+// along the camera's line runs dR / (g R pace) for McVittie's dR / (g R s) (shellPace of units.ts): tau is handed
+// back as that clock's run over it, so the fronts drawn on the scene's clock meet it.
 
+import { MCVITTIE_LEG_GLSL } from './light_time'
 import { PAIR_CLOCK } from './pair_clock'
+import { CRITICAL_IMPACT, shellPace } from './units'
 
 // The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
 // the blast's direction near the camera, where the ray barely bends, and never more than takes the ray halfway
@@ -45,10 +63,63 @@ export const ECHO_GLSL = `  // What light's clock adds past a chord of the ray, 
     return 1.0 / (b * v * (1.0 - v)) - b * v / (1.0 + sqrt(1.0 + b * b * v * v * v));
   }
 
+${MCVITTIE_LEG_GLSL}
+  // The pace of a place carried with the growth by the step's far clock, at "r" r_s from the lone still hole the
+  // camera that moves with the growth sees (shellPace of units.ts), its turnaround radius u_echoGrowth_turn,
+  // u_echoGrowth_lift past the photon sphere; "within" for places inside that radius
+  vec4 echoPace (vec4 r, bool within) {
+    float lift = u_echoGrowth_lift;
+    float turn = u_echoGrowth_turn;
+    vec4 x = r / turn;
+    if (within) {
+      vec4 well = max(1.0 - (1.0 - x) * (1.0 - x) * (x + 2.0) / (2.0 * x * lift), vec4(0.0));
+      return well / sqrt(max(well + x * x / (2.0 * lift), vec4(0.000001)));
+    }
+    return (2.0 * sqrt(lift * turn * (1.0 - 1.0 / r)) + (x - 1.0) * sqrt(x * (x + 2.0))) / (2.0 * lift + x * x);
+  }
+
+  // The step's far clock's run along the comoving line of the camera at 1 / u over the last "back" r_s / c of
+  // McVittie's clock (echoLine's): where the line stood then, cosh^2 of artanh(s) less g back / 2 (comovingPast of
+  // lens_trace.ts), and the integral from there to the camera of dR / (g R pace), at Gauss-Legendre's eight points in
+  // ln(R - R_h) within the turnaround radius and eight past it, R_h the hole's horizon in the growth
+  // (u_echoGrowth_deep), where pace goes to 0 as R - R_h does; below 0 for a "back" below 0
+  float echoCarried (float back, float u, float g) {
+    float deep = u_echoGrowth_deep;
+    float turn = u_echoGrowth_turn;
+    float s = sqrt(1.0 - u);
+    float rapidity = 0.5 * log((1.0 + s) * (1.0 + s) / u) - 0.5 * g * back;
+    float grown = max(exp(-2.0 * max(rapidity, 0.0)), 1.0e-30);
+    float then = rapidity > 0.0 ? (1.0 + grown) * (1.0 + grown) / (4.0 * grown) : deep;
+    float far = 1.0 / u;
+    float low = max(min(then, far), deep * 1.0001);
+    float high = max(max(then, far), low);
+    vec4 x = 0.5 + 0.5 * vec4(0.1834346425, 0.5255324099, 0.7966664774, 0.9602898565);
+    vec4 y = 1.0 - x;
+    vec4 w = vec4(0.3626837834, 0.3137066459, 0.2223810345, 0.1012285363);
+    float run = 0.0;
+    if (low < turn) {
+      float zl = log(low - deep);
+      float span = log(min(high, turn) - deep) - zl;
+      vec4 a = exp(zl + span * x);
+      vec4 c = exp(zl + span * y);
+      run += 0.5 * span * (dot(w, a / ((deep + a) * max(echoPace(deep + a, true), vec4(0.000001)))) +
+        dot(w, c / ((deep + c) * max(echoPace(deep + c, true), vec4(0.000001)))));
+    }
+    if (high > turn) {
+      float zl = log(max(low, turn) - deep);
+      float span = log(high - deep) - zl;
+      vec4 a = exp(zl + span * x);
+      vec4 c = exp(zl + span * y);
+      run += 0.5 * span * (dot(w, a / ((deep + a) * echoPace(deep + a, false))) + dot(w, c / ((deep + c) * echoPace(deep + c, false))));
+    }
+    return (then < far ? run : -run) / g;
+  }
+
   // The grain of the blast's dust a pixel shows (blast_echo.ts): the pixel slope = tan(theta) off the blast's
   // direction, the camera 1 / u from it, the sheet depth toward the camera, the share of the hole's bend shown.
   // (its place across the line of sight on the pixel's side, its distance from the blast, tau), y below 0 where
-  // there is none
+  // there is none. While the camera moves with the growth (F41, u_traceGrowth_growth above 0) its ray is the path
+  // of the static direction it carries, its times McVittie's and tau the step's far clock's run over it
   vec3 echoGrain (float slope, float u, float depth, float traced) {
     float facing = 1.0 / sqrt(1.0 + slope * slope);
     float far = 1.0 / u;
@@ -59,15 +130,23 @@ export const ECHO_GLSL = `  // What light's clock adds past a chord of the ray, 
     float away = sqrt(depth * depth + across * across);
     vec3 straight = vec3(across, away, away + way - far);
     if (traced <= 0.0) return straight;
-    // The ray in its plane, phi from the camera's direction
-    float b = aside / (u * sqrt(1.0 - u));
+    // The ray in its plane, phi from the camera's direction; the comoving camera's is the path of the static
+    // direction its own carries to, s sin(theta), g D + s cos(theta) (comovingRay)
+    float g = u_traceGrowth_growth;
+    float s = sqrt(1.0 - u);
+    float bend = aside;
+    if (g > 0.0) {
+      vec2 still = vec2(s * aside, g * far + s * facing);
+      bend = still.x / length(still);
+    }
+    float b = bend / (u * s);
     float v = u;
     float w = sqrt(max(1.0 / (b * b) - v * v * (1.0 - v), 0.0));
     float phi = 0.0;
     vec2 at = vec2(far, 0.0);
     float time = 0.0;
     for (int i = 0; i < ${ECHO_STEPS}; i++) {
-      float h = min(min(${ECHO_STEP.toFixed(1)}, phi + aside), w < 0.0 ? 0.5 * v / -w : ${ECHO_STEP.toFixed(1)});
+      float h = min(min(${ECHO_STEP.toFixed(1)}, phi + bend), w < 0.0 ? 0.5 * v / -w : ${ECHO_STEP.toFixed(1)});
       float v2 = v + 0.5 * h * w;
       float w2 = w + 0.5 * h * (1.5 * v * v - v);
       float v3 = v + 0.5 * h * w2;
@@ -84,9 +163,33 @@ export const ECHO_GLSL = `  // What light's clock adds past a chord of the ray, 
         float share = (at.x - depth) / (at.x - next.x);
         float side = at.y + (next.y - at.y) * share;
         float from = sqrt(depth * depth + side * side);
-        float tau = time + length(vec2(at.x - depth, at.y - side)) + dt * share - (far - from) - log((far - 1.0) / (from - 1.0));
+        float ray = time + length(vec2(at.x - depth, at.y - side)) + dt * share;
+        float tau = ray - (far - from) - log((far - 1.0) / (from - 1.0));
+        if (g > 0.0) {
+          // By McVittie's clock: the ray's legs, out from its nearest point to the camera and, past that point, in
+          // from the grain, whose light moves in only within the growth's horizon; the blast's radial light from the
+          // grain's radius to the camera's; the carry; then the far clock's run over it
+          float there = 1.0 / from;
+          bool turned = w + (nw - w) * share < 0.0;
+          if (g * b >= 1.0 || (turned && there * there * (1.0 - there) <= g * g)) return vec3(0.0, -1.0, 0.0);
+          float e = sqrt(1.0 - g * g * b * b);
+          float leg;
+          if (turned) {
+            // The ray's nearest point, the middle root of u^3 - u^2 + 1 / b^2 (mcVittieTime's)
+            float edge = min(${CRITICAL_IMPACT.toFixed(8)} / b, 1.0);
+            float angle = 2.0 * atan(edge, sqrt(1.0 - edge * edge));
+            float nearest = 4.0 / 3.0 * sin(1.0471976 + angle / 6.0) * sin(angle / 6.0);
+            leg = mcVittieLeg(there, nearest, b, e, -1.0, true, g) - mcVittieLeg(u, nearest, b, e, 1.0, true, g);
+          } else {
+            leg = -mcVittieLeg(u, max(there, u * 1.000001), b, e, 1.0, false, g);
+          }
+          float radial = there > u ? mcVittieLeg(u, there, 0.0, 1.0, 1.0, false, g) : -mcVittieLeg(there, u, 0.0, 1.0, 1.0, false, g);
+          tau = echoCarried((ray + leg) / e - (far - from) - log((far - 1.0) / (from - 1.0)) + radial + u_echoGrowth_carry, u, g);
+        }
         return mix(straight, vec3(side, from, tau), traced);
       }
+      // A ray past its nearest point that leaves the growth's horizon has met its sky (comovingSweep)
+      if (nw < 0.0 && nv * nv * (1.0 - nv) <= g * g) return vec3(0.0, -1.0, 0.0);
       time += length(next - at) + dt;
       v = nv;
       w = nw;
@@ -151,6 +254,71 @@ export function echoTraced (slope: number, u: number, depth: number, step = 0.00
     y = ny
   }
   return [0, -1, 0]
+}
+
+// The camera that moves with the growth on its comoving line (F41), at 1 / R_c of a lone still hole growing at g =
+// H r_s / c, back to where it stood a while before: by McVittie's clock t, which the line carries, dR / dt = g R s; by
+// the step's far clock dR / (g R pace) (shellPace of units.ts, its turnaround radius `lift` past the photon sphere);
+// and the blast's radial light's time between the two places, McVittie's dR / (s (s + g R)), the carry: the blast's
+// light reached where the camera stood then that much sooner than it would reach where it stands now. Summed in
+// z = ln(R - R_h), R_h (`deep`) the hole's horizon in the growth, where pace goes to 0 as R - R_h does, by Simpson's
+// rule in steps of ECHO_LINE_STEP down from the camera until the far clock's run (`byFar`) or McVittie's reaches
+// `target`, the last step cut by its share; no deeper than ECHO_LINE_DEEPEST of R_h past it, where the far clock's
+// run has no end. Hands [the far clock's run, McVittie's, the carry] into `out`, in r_s / c
+export const ECHO_LINE_STEP = 0.02
+export const ECHO_LINE_DEEPEST = 1e-6
+
+function lineFar (r: number, g: number, lift: number, deep: number) {
+  return (r - deep) / (g * r * Math.max(shellPace(r, lift), 1e-12))
+}
+
+function lineMcVittie (r: number, g: number, deep: number) {
+  return (r - deep) / (g * r * Math.sqrt(1 - 1 / r))
+}
+
+function lineCarry (r: number, g: number, deep: number) {
+  const s = Math.sqrt(1 - 1 / r)
+  return (r - deep) / (s * (s + g * r))
+}
+
+export function echoLine (camera: number, g: number, lift: number, deep: number, target: number, byFar: boolean, out: Float64Array) {
+  out[0] = 0
+  out[1] = 0
+  out[2] = 0
+  if (!(g > 0) || !(target > 0) || !(camera > deep)) return out
+  const h = ECHO_LINE_STEP
+  const least = Math.log(ECHO_LINE_DEEPEST * deep)
+  let z = Math.log(camera - deep)
+  let far = lineFar(camera, g, lift, deep)
+  let mc = lineMcVittie(camera, g, deep)
+  let carry = lineCarry(camera, g, deep)
+  while (z > least) {
+    const rm = deep + Math.exp(z - 0.5 * h)
+    const rb = deep + Math.exp(z - h)
+    const farB = lineFar(rb, g, lift, deep)
+    const mcB = lineMcVittie(rb, g, deep)
+    const carryB = lineCarry(rb, g, deep)
+    const dFar = h / 6 * (far + 4 * lineFar(rm, g, lift, deep) + farB)
+    const dMc = h / 6 * (mc + 4 * lineMcVittie(rm, g, deep) + mcB)
+    const dCarry = h / 6 * (carry + 4 * lineCarry(rm, g, deep) + carryB)
+    const left = target - (byFar ? out[0] : out[1])
+    const step = byFar ? dFar : dMc
+    if (step >= left) {
+      const share = left / step
+      out[0] += share * dFar
+      out[1] += share * dMc
+      out[2] += share * dCarry
+      return out
+    }
+    out[0] += dFar
+    out[1] += dMc
+    out[2] += dCarry
+    z -= h
+    far = farB
+    mc = mcB
+    carry = carryB
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------------------
