@@ -6,27 +6,22 @@ are 2 400 to 2 950 lines: none is read in one call.
 
 ### G2. The bodies are a list
 
-Sources: step 1.2, light 1.3, bodies 2.7.
+Sources: bodies 2.7.
 
-- **Now.** Every law of the step is written for `hole` and again for `second`, three blocks a loop; `STEP_KEYS`
-  names them in pairs; the composite draws the two rings in two blocks, and the second hole's lens is a
-  function of its own (`companionBend`): it bends light as a point mass does, E² / r, E the ring from where it
-  stands, which puts the ring right and leaves out the strong-field bend near its shadow, the higher images
-  within some 1.2 of its shadow's radii, and the bend's next term beyond the ring, with no yes. The stars'
-  pulls are written a third time in `orbiters.ts`.
-- **Target.** In the step, `uniform vec4 u_body[BODIES * rows]` and a loop of `BODIES` (2, a constant) over
-  three functions: a body's pull, its turn of space, what it takes; they join `step_laws.ts`, the table is a
-  list of `step_numbers.ts` (`packed`), and the loops that call them are `step_space.ts` and `step_sheet.ts`.
-  In the composite, one function for a ring and one for a shadow, and each body's lens traced as the main one
-  is (`traceSweep` from its own camera, the Kerr ray for its spin), in place of `companionBend`. A third hole
-  is then a number, though no package asks for one.
-- **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). The second hole's traced lens
-  costs the composite a sweep a pixel where it bends: `bench.mjs passes` with a second hole, before and after,
-  a row in `docs/frame_cost.md`. The step's pass and its cold compile before and after (`node
-  scripts/step_pair.mjs`, which also tells whether the two texts write the same bytes).
-- **Done when.** In the step's parts the word `companion` is left only where the bodies' table is packed; the
-  two numbers are no worse. `companionBend` is gone, and on a tracer still the sky round the second hole
-  stands where the ray followed directly from its camera puts it, its higher images within a pixel.
+- **Now.** The step reads each hole from the bodies' table (`BODY_TABLE` of `step_numbers.ts`, `b_<name>(k)`,
+  `bodyAt`, `bodyVel`, `bodySpin`), rows of `u_step` after its own numbers, and the composite follows each hole's
+  lens by one text (`tracedLook`) and draws each shadow and ring by one (`shadowEdgeOf`, `shadowBeside`,
+  `ringLight`). Left: a body's pull, its turn of space and what it takes are still written in the loops over the
+  holes in `stepSpace` and in the floor's loop (`step_space_pair.ts`), not three functions of `step_laws.ts`'s text
+  (it stands at 399 lines: a part of its own joined into it), and the stars' pulls are a third text of each
+  hole's in `orbiters.ts` (2.7), which a list of the same rows on the main thread would read.
+- **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). Measured when the operator lifts
+  the word of 13.12.2026: the second hole's traced lens costs the composite a sweep a pixel where it bends
+  (`bench.mjs passes` with a second hole, a row in `docs/frame_cost.md`); the step's pass and cold compile with
+  the table (`step_pair.mjs`); on a tracer still the sky round the second hole stands where the ray followed
+  directly from its camera puts it, its higher images within a pixel.
+- **Done when.** The three functions are `step_laws.ts`'s and each loop over the holes calls them; the stars read
+  the bodies' rows.
 
 ### G5. What is a show leaves the laws
 

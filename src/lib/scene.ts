@@ -810,6 +810,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pairNearer: 0,
       companionSpin: 0,
       companionSpinAxis: 0,
+      companionSpinTilt: 0,
+      companionTraceU: 0,
+      companionTraceScale: 1,
+      companionTraceShare: 0,
       companionShape,
       companionRingDoppler: 0,
       companionRingSide: 0,
@@ -2820,6 +2824,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.companionEinstein = lensShare * companionRingPx
     composite.companionSpin = companionSpin
     composite.companionSpinAxis = companionSpinAxis
+    composite.companionSpinTilt = companionSpinTilt
+    // Its lens is traced as the main one's (G2): the rays from the scene's camera, which stands 1 / companionU of its
+    // r_s away, through the frame's focal length, Lens Formed's share of the bend shown
+    composite.companionTraceU = composite.companionEinstein > 0 ? companionU : 0
+    composite.companionTraceScale = settings.focal
+    composite.companionTraceShare = lensShare
     composite.pairPitch = pair.omega / world.light
     composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
     // A rolling 3D camera turns the bright side with the rest of the picture

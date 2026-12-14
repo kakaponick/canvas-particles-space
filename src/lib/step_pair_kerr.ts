@@ -1,5 +1,5 @@
 // A hole's own still field, Kerr's, which the field of two holes is laid of where either spins or moves
-// (docs/scene/companion.md, "The field of two holes"): Kerr's metric in Boyer and Lindquist's coordinates, r the
+// (the second hole's file of docs/scene.md, "The field of two holes"): Kerr's metric in Boyer and Lindquist's coordinates, r the
 // distance from the hole and theta the angle from its axis, as the step's Kerr law has it (step_kerr.ts), its space
 // (Sigma / Delta) n n + (Sigma / r^2)(1 - n n) + (Sigma + r_s r) / (Sigma r^4) m m, m = a x r n with a Kerr's a along
 // the axis (chi r_s / 2), its lapse squared F = 1 - r_s r / Sigma and its turn of space, the shift -c r_s m / (Sigma

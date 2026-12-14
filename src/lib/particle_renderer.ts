@@ -181,7 +181,7 @@ export const TITLE_COPIES = [
 export const COMPOSITE_COPIES = [
   'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze', 'gridHorizonHazeFrom',
   'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'lensingAbsorption',
-  'threeDFrontWaves', 'companionLensCore', 'ringWidth', 'ringGlow', 'particleBeam', 'ringWidthMin', 'ringOffset',
+  'threeDFrontWaves', 'ringWidth', 'ringGlow', 'particleBeam', 'ringWidthMin', 'ringOffset',
   'ringSoftness', 'ringGlowCore', 'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'neutronStar',
   'planetNight', 'planetHaze', 'lightDustContrast', 'echoDecay', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
   'echoSwellMin', 'echoReach', 'dustScale', 'dustThreshold', 'dustSweep', 'lightCrossTime', 'lightPower',
@@ -430,11 +430,17 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   companionRadius: number
   companionEinstein: number
   companionProjected: number
-  // Its lens: its own spin (a/M, 0 = none), the turn of its axis on the screen and its shadow's outline (the
-  // radius it pulls no harder inside is companionLensCore); its ring's Doppler contrast, the angle of the
-  // bright side and the light of what falls in
+  // Its lens: its own spin (a/M, 0 = none), the turn of its axis on the screen, its axis's angle to the line to the
+  // camera and its shadow's outline; its rays followed as the main hole's (G2: tracedLook of composite_lens.ts) from
+  // a camera 1 / companionTraceU of its Schwarzschild radii away (0 = no lens), through companionTraceScale CSS
+  // pixels of tan(angle) from it, companionTraceShare of the bend shown; its ring's Doppler contrast, the angle of
+  // the bright side and the light of what falls in
   companionSpin: number
   companionSpinAxis: number
+  companionSpinTilt: number
+  companionTraceU: number
+  companionTraceScale: number
+  companionTraceShare: number
   companionShape: ShadowShape
   companionRingDoppler: number
   companionRingSide: number
@@ -3116,8 +3122,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'deep', settings.remnantDeep,
       'dim', settings.remnantDim)
     put2(gl, u.companion, 'radius', settings.companionRadius * ratio, 'einstein', settings.companionEinstein * ratio)
-    put2(gl, u.companionLens, 'core', Math.max(settings.companionLensCore, 0.001), '', 0)
-    put2(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis)
+    put4(gl, u.companionTrace, 'camera', settings.companionTraceU, 'scale', settings.companionTraceScale * ratio, 'share', settings.companionTraceShare, '', 0)
+    put4(gl, u.companionSpin, 'a', settings.companionSpin, 'turn', settings.companionSpinAxis, 'cos', Math.cos(settings.companionSpinTilt), 'sin', Math.sin(settings.companionSpinTilt))
     put4(gl, u.companionRing,
       'doppler', settings.companionRingDoppler,
       'side', settings.companionRingSide,

@@ -240,7 +240,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     float rayShift = 0.0;
     if (s_frontAway > 0.0) {
       vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
-      vec4 secondHole = vec4(s_companionX, s_companionY, s_companionSeen, s_companionFront);
+      vec4 secondHole = b_row(1, 0);
       vec4 band = vec4(s_frontDepth, s_frontReach, s_frontLetGo, s_frontPower);
       vec2 spin = vec2(s_spinShape, s_spinTurn);
       vec2 behind = vec2(0.0);
@@ -357,7 +357,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
-      if (imaged && rayTorn(shifted.xy, shifted.zw, max(s_holeSeen, s_companionSeen))) return;
+      if (imaged && rayTorn(shifted.xy, shifted.zw, max(b_seen(0), b_seen(1)))) return;
       start += shifted.xy;
       end += shifted.zw;
       // Below 0 at an end in front; between two ends on two sides the boundary is where this passes 0

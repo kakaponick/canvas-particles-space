@@ -208,10 +208,11 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       pull = length(holePull(from.xy, vec2(0.0), mass, light));
       spin = vec3(0.0, 0.0, sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward)));
     } else {
-      bool second = s_companionRadius > 0.0 && ownSecond() < s_fieldOrbitSecond;
-      float shadow = second ? s_companionRadius : s_holeRadius;
-      float heavy = second ? shadow : shadow * s_holeMass;
-      float capture = second ? s_companionCapture : s_captureRadius;
+      // Round the body Second Hole Share gives it (the bodies' table, step_numbers.ts)
+      int k = b_size(1) > 0.0 && ownSecond() < s_fieldOrbitSecond ? 1 : 0;
+      float shadow = b_size(k);
+      float heavy = shadow * b_mass(k);
+      float capture = b_capture(k);
       float inner = max(s_fieldOrbitRadius - 0.5 * s_fieldOrbitSpread, 0.0);
       float outer = max(s_fieldOrbitRadius + 0.5 * s_fieldOrbitSpread, inner);
       float radii = sqrt(mix(inner * inner, outer * outer, chance()));
@@ -221,8 +222,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       float lift = s_fieldOrbitThick * dist * (chance() + chance() - 1.0);
       scatter = 1.0 + s_fieldOrbitScatter * (2.0 * chance() - 1.0);
       float worldPerPixel = s_holeDepth / s_focal;
-      centre = second ? vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) : vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-      carried = second ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+      centre = bodyAt(k);
+      carried = bodyVel(k);
       vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
       vec3 first = normalize(cross(swirl, abs(swirl.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
       vec3 across = cross(swirl, first);
@@ -232,7 +233,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       away = length(from);
       mass = heavy * worldPerPixel;
       round = normalize(cross(-from, swirl)) * s_orbitSense;
-      spin = second ? vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward) : vec3(s_spinRight, -s_spinUp, -s_spinToward);
+      spin = bodySpin(k);
       pull = pullAt(away, mass, worldPerPixel);
       light = lightIn(worldPerPixel);
     }

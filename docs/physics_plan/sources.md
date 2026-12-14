@@ -14,10 +14,6 @@ numbers or on a still.
 
 ## step
 
-- **1.2 Every law once for `hole` and once for `second`.** In `stepSpace`: the pull, the turn of space and
-  the ring's light, each written twice. `STEP_KEYS` carries the pairs by name (`holeX`/`companionX`,
-  `captureRadius`/`companionCapture`, `spinRight`/`companionSpinRight`, `holeWorldX`/`companionWorldX`,
-  `holeVelX`/`companionVelX`).
 - **1.5 Not physics, in the step.** `stepShape` with `SHAPE_SPOT_GLSL`, `claimRank` and the census shaders;
   the reveal behind a blast (`s_revealRadius`); the pulse; the light a capture and a skim leave in the ring
   (`s_ringFeedCapture`, `s_ringFeedSkim`).
@@ -45,7 +41,7 @@ numbers or on a still.
 - **1.2 Laws written twice, held by a comment**: `kerr_glsl.ts` and `kerr_trace.ts`; `disc_glsl.ts` and
   `disc_trace.ts`; `traceSweep` and `lens_trace.ts`; `dent`, `sheetSlow`, `sheetSpace` and `space_grid.ts`;
   `weakAdds` and `weakDelta`; `sheetSpot` and `sheetDistance`.
-- **1.3 Copies.** The main and the second hole's rings; the wave in the composite and on the sheet
+- **1.3 Copies.** The wave in the composite and on the sheet
   (`waveReach` and `sheetReach`, the angles' signs turned by JavaScript in `space_grid.ts`); the ray's
   integrator in `photons.ts` and `sheet_marks.ts`; `carlsonRF` in three places, Gauss's nodes in five, a
   stroke's capsule in several vertex shaders.

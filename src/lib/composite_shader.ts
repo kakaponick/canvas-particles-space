@@ -85,7 +85,7 @@ export const compositeFragmentShaderSource = `
   uniform vec3 u_holeAhead;
   uniform vec3 u_holeRight;
   uniform vec3 u_holeDown;
-  // The same of the second hole, which its shadow, its ring, its grid and its bend take (seenFromCompanion)
+  // The same of the second hole, which its shadow, its ring, its grid and its traced lens take (seenFromCompanion)
   uniform vec3 u_companionAhead;
   uniform vec3 u_companionRight;
   uniform vec3 u_companionDown;
@@ -419,6 +419,7 @@ ${HORIZON_GLSL}
     // stands on its own plane is worked out once (seenFromCompanion)
     vec2 companionShift = vec2(0.0);
     vec2 companionPlace = vec2(0.0);
+    secondFell = 0.0;
     if (u_companion_radius > 0.0) {
       companionPlace = seenFromCompanion(frag);
       if (u_companion_einstein > 0.0 && u_pairDepth_throughSecond > 0.0) companionShift = companionMoved(companionPlace, frag);
@@ -476,11 +477,7 @@ ${HORIZON_GLSL}
     // A spinning hole's shadow is not round: its edge in this direction, from the outline the main thread
     // worked out (kerr_shadow.ts), turned with the axis. The shadow, the photon ring and the traced lens's
     // capture all follow it
-    float shadowEdge = u_horizon;
-    if (u_spin_a > 0.0) {
-      float around = (atan(-offset.y, offset.x) - u_spin_turn) / (2.0 * PI);
-      shadowEdge *= texture2D(u_shadowShape, vec2(around + 0.5 / SHADOW_SAMPLES, 0.25)).r;
-    }
+    float shadowEdge = shadowEdgeOf(offset, u_horizon, u_spin_a, u_spin_turn, 0.25);
     // 1 where a traced ray fell into a spinning hole outside the outline drawn, which is only ever a hair
     float fallen = 0.0;
     vec2 samplePx = frag;

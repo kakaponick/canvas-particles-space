@@ -68,8 +68,9 @@
 //   step_claim.ts    what a shape claims (shapeSpot, claimRank), and the passes of its census
 //   step_shape.ts    stepShape, the loop of what a shape holds, u_shape
 // What it is handed and what it writes
-//   step_numbers.ts  the step's numbers, s_<name> (STEP_KEYS, fillStepNumbers), and packed, the one list a
-//                    packed uniform's numbers are named by
+//   step_numbers.ts  the step's numbers, s_<name> (STEP_KEYS, fillStepNumbers), the bodies' table, each hole's
+//                    numbers read by body, b_<name>(k) (BODY_TABLE, BODIES), and packed, the one list a packed
+//                    uniform's numbers are named by
 //   step_record.ts   a particle's record in the buffer; its kinds (KINDS_GLSL: isFlight, isOrbit, isDebris, isSheet,
 //                    onLine, isGas, flightShare, holdOnLine, the stream's marks, a shape's claim, the signs of a
 //                    stroke's opacity and of a ring's light), the one block that reads and writes them, joined

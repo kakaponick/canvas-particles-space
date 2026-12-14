@@ -75,8 +75,9 @@ export const BODIES_ROWS = {
   // A second black hole: its shadow's radius (0 = none) and its Einstein ring's, on the plane square to its
   // direction (u_companionAhead), where a static camera where the scene's stands sees them
   companion: ['radius', 'einstein'],
-  // The second hole's own spin a/M (0 = none) and the turn of its axis on screen from up toward the left
-  companionSpin: ['a', 'turn'],
+  // The second hole's own spin a/M (0 = none), the turn of its axis on screen from up toward the left, and the cosine
+  // and sine of its axis's angle to the line to the camera
+  companionSpin: ['a', 'turn', 'cos', 'sin'],
   // The second hole's ring: Doppler contrast (0 = none), the angle of the bright side, the light of what falls in (0 =
   // none), the light it has with nothing falling in (Base Light; the main ring's gives way to the traced disc,
   // which crosses round the main hole alone)
@@ -513,14 +514,56 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
     vec4 aim = kerrAim(psi, chi, u_spin_a, u_horizonAxis_cos, max(u_horizonAxis_sin, 1e-5), u_horizonGrid_camera, radial);
     return 1.0 / max(1.0 - u_horizonTurn_rate * aim.x, 0.2);
   }
+
+  // A black hole's shadow (G2 of docs/physics_plan.md), each hole's by the same text: its edge toward "from" on the
+  // plane square to its direction, "radius" round, or along the outline of its spin a/M "spin" that the main thread
+  // worked out (kerr_shadow.ts), turned with its axis by "turn" on the screen, in the row "row" of u_shadowShape (the
+  // main hole's 0.25, the second's 0.75); and the share of what lies behind it that a point "dist" from its middle
+  // shows, 0 inside and 1 outside, over a pixel of the screen "px" either side of the edge
+  float shadowEdgeOf (vec2 from, float radius, float spin, float turn, float row) {
+    if (spin <= 0.0) return radius;
+    float around = (atan(-from.y, from.x) - turn) / (2.0 * PI);
+    return radius * texture2D(u_shadowShape, vec2(around + 0.5 / SHADOW_SAMPLES, row)).r;
+  }
+
+  float shadowBeside (float dist, float edge, float px) {
+    return smoothstep(edge - px, edge + px, dist);
+  }
+
+  // A black hole's photon ring (G2), each hole's by the same text: light that circled the hole before escaping, a
+  // hair-thin line outside its shadow's edge "edge" at a point "dist" from its middle, along its outline. Its width
+  // is Thickness of the shadow's radius "radius" added to a floor of pixels of the screen "px", so every step of
+  // Thickness shows; its glow is the light a camera spreads round a line this bright, a tight core and a faint wide
+  // skirt, which scales with the hole and is gone well inside the reach the ring is drawn to (u_ringLine_reach).
+  // Doppler beaming: g is 1 + Contrast / 2 times the cosine of its angle "angle" from the bright side "side", its
+  // light g^Beaming, scaled so the bright side peaks at the ring's light seen from far, as clipping to white would
+  // thicken the line; "shift" brings the doublings all its light takes (the camera's climb, the growth's stretch
+  // from the hole). Its colour, which has no heat, turns by the square of the contrast: a mild one only brightens
+  // and dims the sides of a white ring, a strong one also turns them blue and red. "lit" is what lights it. The
+  // ring's look is the screen's numbers, made light and added to the light behind it
+  vec3 ringLight (float dist, float edge, float radius, float px, float angle, float side, float doppler, float shift, float lit) {
+    float ringLine = u_ringLine_floor * px + u_ringWidth * radius;
+    float fromLine = dist - edge - u_ringLine_offset * ringLine;
+    float inner = fromLine / (u_ringLine_soft * ringLine);
+    float line = exp(-inner * inner);
+    if (u_ringGlow > 0.0) {
+      vec2 spread = fromLine / (radius * u_ringGlowShape_reach);
+      line += u_ringGlow * dot(u_ringGlowShape_share, exp(-spread * spread));
+    }
+    float facing = cos(angle - side);
+    shift += log2((1.0 + 0.5 * doppler * facing) / (1.0 + 0.5 * doppler));
+    vec3 tint = shiftTint(u_ringColor, facing * doppler * doppler, u_ringApproaching, u_ringReceding);
+    return screenLight(tint * u_ring * line * lit) * shiftLight(shift, u_particleBeam);
+  }
 `
 
 // main: the shadows, the Horizon Grid, a white hole's light and the two photon rings
 export const BODIES_MAIN = `    // Each black hole's shadow also hides the part of the other's ring that lies behind it: the nearer one's
-    // hides the farther one's ring, and side by side each hides the other's
+    // hides the farther one's ring, and side by side each hides the other's; a traced ray that fell into the second
+    // hole outside the outline drawn (secondFell) is its shadow's too
     float besideCompanion = 1.0;
     if (u_companion_radius > 0.0) {
-      besideCompanion = smoothstep(companionEdge - px, companionEdge + px, companionDist);
+      besideCompanion = shadowBeside(companionDist, companionEdge, px) * (1.0 - secondFell * u_companionTrace_share);
       color *= besideCompanion;
     }
 
@@ -530,7 +573,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       // with no growth. The stars' simplification, its three facts over starLight in line_shaders.ts: the line from
       // the hole's middle leaves out the bent path's delay, and the place a ring's light last circled, 1.5 r_s from
       // it, or the horizon's 1 r_s, is less than that delay
-      float besideHole = smoothstep(shadowEdge - px, shadowEdge + px, dist);
+      float besideHole = shadowBeside(dist, shadowEdge, px);
       if (u_spin_a > 0.0) besideHole *= 1.0 - fallen * u_trace_share;
       color *= besideHole;
 
@@ -570,17 +613,10 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed);
       }
 
-      // The second black hole's ring: the main ring's line along its own outline, lit by what falls into it
-      // (the second row of the field's light) and brighter on its Doppler side
+      // The second black hole's ring (ringLight): the main ring's line along its own outline, lit by what falls into
+      // it (the second row of the field's light) and brighter on its Doppler side, its light bluer by the camera's own
+      // climb, as all light is, and stretched by the growth from its hole
       if (u_companion_radius > 0.0 && u_ring > 0.0 && companionDist < companionEdge * u_ringLine_reach) {
-        float ringLine = u_ringLine_floor * px + u_ringWidth * u_companion_radius;
-        float fromLine = companionDist - companionEdge - u_ringLine_offset * ringLine;
-        float inner = fromLine / (u_ringLine_soft * ringLine);
-        float line = exp(-inner * inner);
-        if (u_ringGlow > 0.0) {
-          vec2 spread = fromLine / (u_companion_radius * u_ringGlowShape_reach);
-          line += u_ringGlow * dot(u_ringGlowShape_share, exp(-spread * spread));
-        }
         float companionAngle = atan(fromCompanion.y, fromCompanion.x);
         float lit = u_companionRing_base;
         if (u_companionRing_feed > 0.0) {
@@ -590,36 +626,14 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
             0.25 * (texture2D(u_ringLight, vec2(turn - bin, 0.75)).r + texture2D(u_ringLight, vec2(turn + bin, 0.75)).r);
           lit += u_companionRing_feed * left / (1.0 + left);
         }
-        vec3 tint = u_ringColor;
-        // Its light comes in bluer by the camera's own climb, as all light does, and stretched by the growth from its hole
-        float shift = u_cameraClimb + u_holeStretch_companion;
-        if (u_companionRing_doppler > 0.0) {
-          // Its sides shifted as the main ring's are
-          float side = cos(companionAngle - u_companionRing_side);
-          shift += log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler));
-          tint = shiftTint(u_ringColor, side * u_companionRing_doppler * u_companionRing_doppler, u_ringApproaching, u_ringReceding);
-        }
-        color += screenLight(tint * u_ring * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_particleBeam);
+        color += ringLight(companionDist, companionEdge, u_companion_radius, px, companionAngle, u_companionRing_side, u_companionRing_doppler,
+          u_cameraClimb + u_holeStretch_companion, lit * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0)));
       }
 
-      // Photon ring: light that circled the hole before escaping, a hair-thin line hugging the shadow, along
-      // its outline when the hole spins. Under the traced disc the ring is the disc's own later crossings
-      // (discLight), so the line's base light (u_ringBase) gives way to the disc's share and what is left of it
-      // is the captures' glow, a look
+      // Photon ring (ringLight): light that circled the hole before escaping, along its outline when the hole spins.
+      // Under the traced disc the ring is the disc's own later crossings (discLight), so the line's base light
+      // (u_ringBase) gives way to the disc's share and what is left of it is the captures' glow, a look
       if (u_ring > 0.0 && dist < shadowEdge * u_ringLine_reach) {
-        // Added to a floor rather than clamped to it, so every step of Thickness shows
-        float ringLine = u_ringLine_floor * px + u_ringWidth * u_horizon;
-        float fromLine = dist - shadowEdge - u_ringLine_offset * ringLine;
-        float inner = fromLine / (u_ringLine_soft * ringLine);
-        float line = exp(-inner * inner);
-        // The glow is the light a camera spreads around a line this bright: tight around the line with a
-        // faint wide skirt, on both sides of it. It scales with the hole and is gone well inside the
-        // reach of this branch (u_ringLine_reach, which grows with the glow), so it never ends in an edge
-        if (u_ringGlow > 0.0) {
-          vec2 spread = fromLine / (u_horizon * u_ringGlowShape_reach);
-          line += u_ringGlow * dot(u_ringGlowShape_share, exp(-spread * spread));
-        }
-
         // The ring burns brighter where the simulation drops matter into the hole
         float ringAngle = atan(offset.y, offset.x);
         float ringTurn = (ringAngle - u_ringPhase) / (2.0 * PI);
@@ -632,20 +646,8 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
             0.25 * (texture2D(u_ringLight, vec2(ringTurn - bin, 0.25)).r + texture2D(u_ringLight, vec2(ringTurn + bin, 0.25)).r);
           infall = left / (1.0 + left);
         }
-        line *= u_ringBase + u_ringFeed * infall;
-
-        // Doppler beaming: light moving towards the viewer is brighter and bluer, the far side dimmer and redder.
-        // Its g is 1 + Contrast / 2 times the cosine from the bright side, its light g^Beaming, scaled so the
-        // bright side peaks at the ring's brightness seen from far away: clipping to white would thicken the
-        // line. The camera's own climb out of the holes' wells adds its doublings, as it does to all light, and so
-        // does the growth's stretch from the hole
-        float side = cos(ringAngle - u_ringSide);
-        float shift = log2((1.0 + 0.5 * u_ringDoppler * side) / (1.0 + 0.5 * u_ringDoppler)) + u_cameraClimb + u_holeStretch_main;
-        // The colour, which has no heat, turns by the square of the contrast: a mild one only brightens and
-        // dims the sides of a white ring, a strong one also turns them blue and red
-        vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);
-        // The ring's look is the screen's numbers, made light and added to the light behind it
-        color += screenLight(tint * u_ring * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_particleBeam);
+        color += ringLight(dist, shadowEdge, u_horizon, px, ringAngle, u_ringSide, u_ringDoppler, u_cameraClimb + u_holeStretch_main,
+          (u_ringBase + u_ringFeed * infall) * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0)));
       }
     }`
 

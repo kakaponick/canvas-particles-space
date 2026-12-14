@@ -309,10 +309,10 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     vec2 speed = drift.xy;
     float toRadii = 1.0 / max(s_holeRadius, 0.000001);
     vec2 second = u_sheetWell2_at * toRadii;
-    float secondRadius = hasHole && s_companionRadius > 0.0 && u_sheetWell2_depth > 0.0 ? s_companionRadius / max(s_holeRadius, 0.000001) : 0.0;
+    float secondRadius = hasHole && b_size(1) > 0.0 && u_sheetWell2_depth > 0.0 ? b_size(1) / max(s_holeRadius, 0.000001) : 0.0;
     // The holes' spins along the sheet's normal, the equator's (sheetFall)
-    float spin = sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward));
-    float secondSpin = secondRadius > 0.0 ? sheetSpin(vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward)) : 0.0;
+    float spin = sheetSpin(bodySpin(0));
+    float secondSpin = secondRadius > 0.0 ? sheetSpin(bodySpin(1)) : 0.0;
     // Which took it: 1 the main hole's well, 2 the second hole's throat
     int taken = 0;
     if (hasHole && s_gravityStrength > 0.0) taken = sheetFall(at, speed, well.y, second, secondRadius, spin, secondSpin);
@@ -324,7 +324,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
         vec2 seen = u_sheetU_to.xy * at.x + u_sheetV_to.xy * at.y;
         bool byMain = taken == 1;
         deposit = ringLight(seen, s_ringFeedCapture, !byMain);
-        if (!byMain && s_companionFed < 0.5) deposit = vec3(0.0);
+        if (!byMain && b_fed(1) < 0.5) deposit = vec3(0.0);
       }
       did.reborn = 2;
       return;
@@ -373,7 +373,7 @@ export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (place
     // inner edge is its last stable orbit there
     if (hasHole && s_fieldOrbitHeat > 0.0) {
       bool bySecond = secondRadius > 0.0 && length(at - second) < r;
-      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, bySecond ? s_companionSheetLastOrbit : s_sheetLastOrbit, bySecond ? s_companionSheetHeatPeak : s_sheetHeatPeak), did.heat);
+      light *= heated(discHeat(bySecond ? length(at - second) : r, bySecond ? secondRadius : s_holeMass, b_sheetLastOrbit(bySecond ? 1 : 0), b_sheetHeatPeak(bySecond ? 1 : 0)), did.heat);
       did.hot = true;
     }
     // and is shifted by its own motion, seen from the sheet's camera: the side of the disc coming toward the

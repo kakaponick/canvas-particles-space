@@ -453,10 +453,9 @@ function SettingsBody () {
               <SettingSlider field="companionSpinAxis" />
               <SettingSlider field="companionPrecession" />
             </SettingsGroup>
-            <SettingsGroup label="Ring &amp; Lens">
+            <SettingsGroup label="Ring">
               <SettingSlider field="companionRingFeed" />
               <SettingSlider field="companionRingSides" />
-              <SettingSlider field="companionLensCore" />
             </SettingsGroup>
             <SettingsGroup label="Depth">
               <SettingSlider field="companionLensDepth" />

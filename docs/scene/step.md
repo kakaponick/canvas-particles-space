@@ -85,7 +85,8 @@ Changes with it:
 Reads:
 
 - A torn star is one frame's numbers (`burst`..`burstSeed`), which set a share of the field, chosen by the tearing's own number, through the star's body where it came apart (docs/scene/orbiting_stars.md, "A star is torn where its size and mass say"), and the star's table of mass (`u_starTable`), sent again when Star Index changes.
-- The holes' own speeds (`holeVelX`..`companionVelZ`) come from where they stood at the last step.
+- The holes are a list, the bodies' table (G2; `BODY_TABLE` of `step_numbers.ts`): each body's place, speed, spin, size, mass share, capture radius, the disc's edges and its screen place are a row of `u_step` after the step's own numbers, read by body (`b_<name>(k)`, `bodyAt`, `bodyVel`, `bodySpin`), the main one first, so a loop over the holes reads each from one text.
+- The holes' own speeds (`holeVelX`..`companionVelZ`, the table's `velX`..`velZ`) come from where they stood at the last step.
 
 ## One step: 3D off is the camera at rest
 

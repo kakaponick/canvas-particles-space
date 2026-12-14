@@ -121,7 +121,9 @@ texture, program or per-particle value joins it.
   - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
     `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
     worked out from several: a name in `STEP_WORKED`, its field in `StepSettings`, its resting value in
-    `createStepSettings` and its line in `advance`;
+    `createStepSettings` and its line in `advance`; a number each hole has: a row of the bodies' table
+    (`BODY_TABLE` of `step_numbers.ts`), naming each body's `StepSettings` key, read as `b_<name>(k)` for body k
+    (the main hole 0) and the main body's as `s_<key>`, its rows in `u_step` after the rest;
   - an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
     numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
     (`fillShape`, `fillGas`), which `field_feedback.ts` sends; one another program reads too is a row instead

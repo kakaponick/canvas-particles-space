@@ -357,7 +357,7 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
   vec4 imagingHole (vec3 at, vec3 eye) {
     if (s_frontAway <= 0.0) return vec4(0.0);
     vec4 main = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
-    vec4 second = vec4(s_companionX, s_companionY, s_companionSeen, s_companionFront);
+    vec4 second = b_row(1, 0);
     if (second.z <= 0.0) return main;
     vec3 fromMain = at - vec3((main.xy - eye.xy) * (main.w / eye.z), main.w);
     vec3 fromSecond = at - vec3((second.xy - eye.xy) * (second.w / eye.z), second.w);

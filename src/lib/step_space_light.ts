@@ -23,17 +23,17 @@ export const SPACE_RING_GLSL = `    // What a horizon took leaves light in its r
     }
     if (nearSecond || taken == 2) {
       vec3 toHole = second - at;
-      bool companionFed = s_ringFed > 0.5 && s_companionFed > 0.5;
+      bool secondFed = s_ringFed > 0.5 && b_fed(1) > 0.5;
       vec3 ringAt = vec3(-dot(u_pose[0].xyz, toHole), -dot(u_pose[1].xyz, toHole), 0.0);
       if (taken == 2) {
-        if (companionFed) deposit = ringLight(ringAt.xy, s_ringFeedCapture, true);
+        if (secondFed) deposit = ringLight(ringAt.xy, s_ringFeedCapture, true);
         did.reborn = 2;
         did.horizonAt = second;
         did.horizonRadius = secondCapture;
         return;
       }
       float skim = secondRadius * s_ringFeedReach;
-      if (companionFed && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, true);
+      if (secondFed && dot(toHole, toHole) < skim * skim) deposit = ringLight(ringAt.xy, s_ringFeedSkim * s_frameScale, true);
     }`
 
 // The light of its stroke: the column's ends fading as the camera turns from them, the climb out of each
@@ -101,7 +101,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     if (orbiting && !tied && hasHole && s_fieldOrbitHeat > 0.0) {
       bool cooler = hasSecond && length(at - second) < length(at - hole);
       vec3 off = at - (cooler ? second : hole);
-      vec3 beside = kept - (cooler ? vec3(s_companionVelX, s_companionVelY, s_companionVelZ) : holeSpeed);
+      vec3 beside = kept - bodyVel(cooler ? 1 : 0);
       // (round a pair that moves or spins its place and speed in that hole's own frame, round a spinning hole Kerr's
       // w there, which boundTo reads, from u' and dt' / dtau: kerrBeside; F47)
       if (lit) {
@@ -114,7 +114,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       }
       float holder = cooler ? secondRadius : heavy;
       if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst, cooler ? 0.0 : s_holeLift)) {
-        shown *= heated(discHeat(length(off), holder, cooler ? s_companionLastOrbit : s_lastOrbit, cooler ? s_companionHeatPeak : s_heatPeak), did.heat);
+        shown *= heated(discHeat(length(off), holder, b_lastOrbit(cooler ? 1 : 0), b_heatPeak(cooler ? 1 : 0)), did.heat);
         did.hot = true;
       }
     }
@@ -151,7 +151,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       } else {
         for (int k = 0; k < holes; k++) {
           vec3 from = at - centres[k];
-          vec3 holeMoves = (k == 0 ? holeSpeed : vec3(s_companionVelX, s_companionVelY, s_companionVelZ)) / light;
+          vec3 holeMoves = bodyVel(k) / light;
           if (spins[k] > 0.0) motion = kerrSeen(motion, from, shadows[k] / SHADOW_RADII, axes[k], spins[k], holeMoves, frame);
           else motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
         }

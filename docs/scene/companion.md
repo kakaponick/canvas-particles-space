@@ -99,7 +99,7 @@ The second hole is seen from where it stands, as the main one is (B1): the frame
 
 - Far off a ring is the point mass's, sqrt(2 r_s / D); near a hole it is not, so the ring is never scaled from the first.
 - The composite measures it as the first (D6): on the plane square to its direction (`seenFromCompanion`; `u_companionAhead`, `u_companionRight`, `u_companionDown`, worked out once a frame), its shadow where a static camera there sees it, F tan(asin(`CRITICAL_IMPACT` u sqrt(1 - u))), its ring F tan(angle), its outline, grid and ring light read there too. Off axis it is drawn as a perspective camera draws a sphere, longer along the way from the frame's middle.
-- The composite bends light round it as a point mass does (`companionBend`): a ray r from it on its plane moves in by E^2 / r, E its ring, carried back through the camera (`companionMoved`), atop the main lens. The ring stands right; near the shadow and past the ring's next term it is the point mass's, with no yes: G2 traces each body's lens as the main one's. From 89.4 degrees off it bends nothing.
+- The composite bends light round it as round the main hole (G2, `tracedLook` in [lens.md](lens.md)): the ray through a point of its plane is followed from 1 / `companionU` of its r_s, by the sweep or by Kerr's ray for its spin and tilt (`u_companionSpin`), Lens Formed's share shown (`u_companionTrace`), so its ring and higher images come out of the ray; the bent ray is carried back through the camera atop the main lens (`companionMoved`).
 
 Changes with it:
 

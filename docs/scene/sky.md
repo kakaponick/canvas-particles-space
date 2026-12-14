@@ -2,7 +2,7 @@
 
 The holes, the pair's centre, the blast and a swallowed star's flare are places of the scene: `advance` projects each (`look`), draws the holes at their apparent size (`holeScale`), and whatever is laid on the screen reads where they are seen.
 
-- Two holes at different depths are seen through each other (`u_pairDepth`, `companionBend`): the nearer bends the farther's light, and its shadow hides the farther's ring.
+- Two holes at different depths are seen through each other (`u_pairDepth`, `companionMoved`): the nearer bends the farther's light, and its shadow hides the farther's ring.
 - Spin Tilt and Spin Axis are seen straight on, so in 3D the axis stands in the scene: the shadow, the lens and the ring see it turned by the camera; the particles and the orbiting stars feel it as it stands.
 - The orbiting stars and the flows are places of the scene that their vertex shaders turn with the camera's three columns (`u_turnX`, `u_turnY`, `u_turnZ`).
 - The sky is read where the bent ray points, through the camera's turn (`u_turnRight`, `u_turnDown`, `u_turnAhead`; none with 3D off): the stars and the nebula on a sphere round the camera (`sphereStar`, `nebulaSphere`), even in every direction, the Lensed Grid on a box's faces (`skyFace`). The particles' tint takes the line of flight from the same turn (`u_flight`).

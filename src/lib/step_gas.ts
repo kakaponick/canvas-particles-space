@@ -56,7 +56,7 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
   // main one, only what is nearer the main hole. What circles the second hole stays a cloud of test
   // particles: a map laid round the main hole knows nothing of a disc that turns about another centre
   bool gasOfMain (vec3 from, vec3 toSecond) {
-    return !(s_companionRadius > 0.0 && dot(from - toSecond, from - toSecond) < dot(from, from));
+    return !(b_size(1) > 0.0 && dot(from - toSecond, from - toSecond) < dot(from, from));
   }
 
   // Whether it is bound to the main hole (boundTo), whose shadow's radius is "shadow" in scene units: the disc's
@@ -73,7 +73,7 @@ ${GAS.glsl}  const int GAS_SIDE = ${GAS_SIDE};
     vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
     from = at.xyz - hole;
     velocity = speed - vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
-    toSecond = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ) - hole;
+    toSecond = bodyAt(1) - hole;
     shadow = s_holeRadius * s_holeDepth / s_focal;
   }
 

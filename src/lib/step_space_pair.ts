@@ -1,5 +1,5 @@
 // The crossing between the pair's metric and each hole's own law in the field's loop in space (stepSpace,
-// step_space.ts; docs/scene/companion.md, "The field of two holes"): blocks of stepSpace's text, which step_space.ts
+// step_space.ts; the second hole's file of docs/scene.md, "The field of two holes"): blocks of stepSpace's text, which step_space.ts
 // and step_space_clock.ts join where they stand, so the step's text is the one the loop would hold whole, and the
 // functions a round of the loop asks, pairOwnFloor and a moving hole's own frame, which step_pair.ts joins after pairWhirls.
 // The pair's metric is read no nearer than its floor, PAIR_FLOOR of each horizon (units.ts, which says why
@@ -51,7 +51,7 @@ import { SPACE_OWN_CLOCK_GLSL } from './step_space_clock'
 // the step before it, and fxc's most live inside the loop 390 components against 384; the floor's loop so
 // written, 387 and 1.037 (docs/step_cost.md, E67's floor)
 export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPixel;
-    float secondCapture = s_companionCapture * worldPerPixel;
+    float secondCapture = b_capture(1) * worldPerPixel;
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
     // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
     // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and inside a floor the hole's own law moves it

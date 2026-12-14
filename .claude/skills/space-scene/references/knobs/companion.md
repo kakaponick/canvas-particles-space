@@ -13,7 +13,7 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
 | What a merger leaves | `companionSpin`, `companionOval`, `companionHandover` |
 | Its own spin, and the spins' precession | `companionOwnSpin`, `companionSpinTilt`, `companionSpinAxis`, `companionPrecession` |
 | Its ring | `companionRingFeed`, `companionRingSides` |
-| Its lens, and two holes at different depths | `companionLensCore`, `companionLensDepth`, `companionHideDepth` |
+| Two holes at different depths, each bending the other's light | `companionLensDepth`, `companionHideDepth` |
 
 - The two turn by Kepler's law, so closing `companionDistance` speeds them up by itself, and moving it from
   far to 0 over a film is a merger (the in ease on its last key). `companionSpeed` ends at 1, nature's: past

@@ -59,18 +59,11 @@ export type StepCopied = Readonly<Record<StepCopy, number>>
 // (u_step): a card keeps a whole vec4 for each element of an array of floats, so as floats they took four times the
 // room, and four times the bytes sent every step
 const STEP_WORKED = [
-  'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'holeX', 'holeY', 'holeRadius',
-  'holeMass', 'captureRadius', 'spinRight', 'spinUp', 'spinToward', 'lastOrbit', 'companionX', 'companionY',
-  'companionRadius', 'companionCapture', 'companionSpinRight', 'companionSpinUp', 'companionSpinToward',
-  'companionLastOrbit', 'companionFed', 'gravityReach', 'holeDepth', 'expansion', 'holeLift', 'holeTurn',
-  'holeStretch', 'gravityStrength', 'light', 'swirlX', 'swirlY', 'swirlZ', 'revealRadius', 'revealX', 'revealY',
-  'opacityScale', 'holeWorldX', 'holeWorldY', 'holeWorldZ', 'companionWorldX', 'companionWorldY', 'companionWorldZ',
-  'frontAway', 'frontDepth', 'frontReach', 'holeSeen', 'companionSeen', 'holeFront', 'companionFront', 'frontLetGo',
-  'frontPower', 'rayImage', 'spinShape', 'spinTurn', 'orbitSense', 'holeVelX', 'holeVelY', 'holeVelZ',
-  'companionVelX', 'companionVelY', 'companionVelZ', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX',
-  'burstVY', 'burstVZ', 'burstRadius', 'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ',
-  'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed', 'sheetLastOrbit', 'companionSheetLastOrbit', 'heatPeak',
-  'companionHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'
+  'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'gravityReach', 'holeDepth', 'expansion',
+  'holeLift', 'holeTurn', 'holeStretch', 'gravityStrength', 'light', 'swirlX', 'swirlY', 'swirlZ', 'revealRadius', 'revealX',
+  'revealY', 'opacityScale', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo', 'frontPower', 'rayImage', 'spinShape',
+  'spinTurn', 'orbitSense', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius',
+  'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed'
 ] as const satisfies readonly (keyof StepSettings)[]
 const STEP_KEYS = [...STEP_COPIES, ...STEP_WORKED] as const
 const DERIVED_KEYS = [
@@ -90,13 +83,54 @@ const LENS_KEYS = ['lensMass', 'lensGrowth'] as const satisfies readonly (keyof 
 // A lone spinning hole's well in a growing space, Kerr and de Sitter's (E38), after them all for the same reason
 const SPUN_KEYS = ['spinGrowth', 'spinReach', 'spinTop'] as const satisfies readonly (keyof StepSettings)[]
 const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS])
-// The vec4s they fill, the last one padded with zeros
-export const STEP_VECTOR_COUNT = STEP.floats / 4
+
+// The bodies (G2 of docs/physics_plan.md): the holes as a list, the main one first, BODIES of them, each a row of
+// vec4s of the bodies' table, which goes up after the step's numbers in u_step itself, so every program that reads
+// those reads the table, and a body's numbers are one upload with the rest. A body's number is read in the shader as
+// b_<name>(k), its place, speed and spin as vectors (bodyAt, bodyVel, bodySpin), and the main body's by the name the
+// step's parts read before the table, s_<key>. Each name holds the settings' key of each body, or the number a body
+// with no such setting holds: the second's shadow is its mass's measure, so its mass share is 1, and the main ring is
+// fed whenever the field's light is (s_ringFed)
+export const BODIES = 2
+type BodyFrom = keyof StepSettings | number
+const BODY_TABLE: ReadonlyArray<readonly [string, BodyFrom, BodyFrom]> = [
+  // Where it is seen on the screen, CSS pixels, its shadow's radius there and where the matter front stands at it
+  ['x', 'holeX', 'companionX'], ['y', 'holeY', 'companionY'], ['seen', 'holeSeen', 'companionSeen'], ['front', 'holeFront', 'companionFront'],
+  // Its place in the scene, and its shadow's radius in CSS pixels at the main hole's depth
+  ['worldX', 'holeWorldX', 'companionWorldX'], ['worldY', 'holeWorldY', 'companionWorldY'], ['worldZ', 'holeWorldZ', 'companionWorldZ'], ['size', 'holeRadius', 'companionRadius'],
+  // Its speed, and the share of its shadow's mass what stands there pulls with (a planet lighter than the hole)
+  ['velX', 'holeVelX', 'companionVelX'], ['velY', 'holeVelY', 'companionVelY'], ['velZ', 'holeVelZ', 'companionVelZ'], ['mass', 'holeMass', 1],
+  // Its spin's vector, the scene's y up and z toward the camera, and the radius it takes a body at, CSS pixels
+  ['spinRight', 'spinRight', 'companionSpinRight'], ['spinUp', 'spinUp', 'companionSpinUp'], ['spinToward', 'spinToward', 'companionSpinToward'], ['capture', 'captureRadius', 'companionCapture'],
+  // Its disc's last stable orbit and the radius its heat peaks at, in space and on the sheet (discHeat)
+  ['lastOrbit', 'lastOrbit', 'companionLastOrbit'], ['heatPeak', 'heatPeak', 'companionHeatPeak'], ['sheetLastOrbit', 'sheetLastOrbit', 'companionSheetLastOrbit'], ['sheetHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'],
+  // Whether what falls into it lights its ring
+  ['fed', 1, 'companionFed']
+]
+const BODY_ROWS = Math.ceil(BODY_TABLE.length / 4)
+const BODY_AT = STEP.floats / 4
+// Each body's place of a name among the floats u_step takes
+const bodySlot = (k: number, at: number) => (BODY_AT + k * BODY_ROWS) * 4 + at
+const bodyNamed = (name: string) => BODY_TABLE.findIndex(([named]) => named === name)
+const BODY_GLSL = `  const int BODIES = ${BODIES};
+  #define b_row(k, r) u_step[${BODY_AT} + (k) * ${BODY_ROWS} + (r)]
+${BODY_TABLE.map(([name], at) => `  #define b_${name}(k) b_row(k, ${at >> 2}).${'xyzw'[at & 3]}`).join('\n')}
+  #define bodyAt(k) b_row(k, ${bodyNamed('worldX') >> 2}).xyz
+  #define bodyVel(k) b_row(k, ${bodyNamed('velX') >> 2}).xyz
+  #define bodySpin(k) (b_row(k, ${bodyNamed('spinRight') >> 2}).xyz * vec3(1.0, -1.0, -1.0))
+${BODY_TABLE.map(([name, main]) => (typeof main === 'string' ? `  #define s_${main} b_${name}(0)` : '')).filter(Boolean).join('\n')}
+`
+
+// The vec4s they fill, the step's numbers and the bodies' table, the last of each padded with zeros
+export const STEP_VECTOR_COUNT = BODY_AT + BODIES * BODY_ROWS
 // Each number's place among the floats u_step takes, by its name: what a law reads of the numbers a step was
-// handed
-export const STEP_SLOTS = STEP.slot
-// u_step as a shader that reads the step's numbers declares it, and each number by its name
-export const STEP_NUMBERS_GLSL = STEP.glsl
+// handed; a body's by its settings' key
+export const STEP_SLOTS: Readonly<Record<string, number>> = {
+  ...STEP.slot,
+  ...Object.fromEntries(BODY_TABLE.flatMap(([, ...from], at) => from.flatMap((key, k) => (typeof key === 'string' ? [[key, bodySlot(k, at)]] : []))))
+}
+// u_step as a shader that reads the step's numbers declares it, each number by its name, and the bodies' table
+export const STEP_NUMBERS_GLSL = `  uniform vec4 u_step[${STEP_VECTOR_COUNT}];\n${STEP.defines}\n${BODY_GLSL}`
 
 const finite = (value: number) => (Number.isFinite(value) ? value : 0)
 
@@ -111,6 +145,13 @@ export function fillStepNumbers (out: Float32Array, settings: StepSettings, spaw
   for (const key of BLAST_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of LENS_KEYS) out[STEP.slot[key]] = finite(settings[key])
   for (const key of SPUN_KEYS) out[STEP.slot[key]] = finite(settings[key])
+  for (let at = 0; at < BODY_TABLE.length; at++) {
+    const [, ...from] = BODY_TABLE[at]
+    for (let k = 0; k < BODIES; k++) {
+      const key = from[k]
+      out[bodySlot(k, at)] = typeof key === 'string' ? finite(settings[key] as number) : key
+    }
+  }
   const placed = settings.holeWorldX === settings.holeWorldX && settings.holeWorldY === settings.holeWorldY && settings.holeWorldZ === settings.holeWorldZ
   const at = STEP.slot
   out[at.hasHole] = settings.holeRadius > 0 && placed ? 1 : 0
@@ -165,7 +206,8 @@ export function settleStepNumbers (out: Float32Array, settings: StepSettings, sc
   // nor does a blast's front sweep it: the front stands where the frame has it, not where it stood in their past
   out[at.blastPush] = 0
   if (settings.companionRadius > 0) {
-    out[at.holeVelX] = out[at.holeVelY] = out[at.holeVelZ] = 0
-    out[at.companionVelX] = out[at.companionVelY] = out[at.companionVelZ] = 0
+    for (let k = 0; k < BODIES; k++) {
+      for (const name of ['velX', 'velY', 'velZ']) out[bodySlot(k, bodyNamed(name))] = 0
+    }
   }
 }

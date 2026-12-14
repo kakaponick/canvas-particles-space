@@ -49,18 +49,18 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     bool inertial = s_inertial > 0.5 || orbiting;
 
     bool hasHole = s_hasHole > 0.5;
-    bool hasSecond = hasHole && s_companionRadius > 0.0;
-    vec3 hole = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
-    vec3 second = vec3(s_companionWorldX, s_companionWorldY, s_companionWorldZ);
+    bool hasSecond = hasHole && b_size(1) > 0.0;
+    vec3 hole = bodyAt(0);
+    vec3 second = bodyAt(1);
     // Lengths round the black hole arrive in CSS pixels at its depth; there they are this many scene units
     float radius = s_holeRadius * worldPerPixel;
     // What stands at the main hole pulls, slows clocks and shifts light as a hole of its own mass, whose
     // shadow would be this wide (a planet's: s_holeMass of the hole's)
     float heavy = radius * s_holeMass;
-    float secondRadius = s_companionRadius * worldPerPixel;
+    float secondRadius = b_size(1) * worldPerPixel;
 ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
-    float secondReach = orbiting ? 1.0e18 : reach * s_companionRadius / max(s_holeRadius, 0.000001);
+    float secondReach = orbiting ? 1.0e18 : reach * b_size(1) / max(s_holeRadius, 0.000001);
     float orbitScale = orbiting ? 0.0 : s_orbitalStrength * 0.02;
     vec3 swirl = vec3(s_swirlX, s_swirlY, s_swirlZ);
     float light = lightIn(worldPerPixel);
@@ -76,11 +76,11 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // a loop of a count it knows it writes out once a pass, and each pass of the four below took a copy of Kerr's
     // law, which doubled what the card's compiler worked through (docs/step_cost.md, "Kerr's law written out once")
     int holes = hasSecond ? 2 : 1;
-    vec3 spinFirst = vec3(s_spinRight, -s_spinUp, -s_spinToward);
-    vec3 spinSecond = vec3(s_companionSpinRight, -s_companionSpinUp, -s_companionSpinToward);
+    vec3 spinFirst = bodySpin(0);
+    vec3 spinSecond = bodySpin(1);
     // A pair moves through the frame: each round takes the holes where they stand then (pairAt), from the frame's
     // start, and the exact pair's field takes their speeds and accelerations there, and their spins
-    PairTurn turn = pairTurn(hole, second, vec3(s_holeVelX, s_holeVelY, s_holeVelZ), vec3(s_companionVelX, s_companionVelY, s_companionVelZ), spinFirst, spinSecond, vec2(heavy, secondRadius), s_frameScale);
+    PairTurn turn = pairTurn(hole, second, bodyVel(0), bodyVel(1), spinFirst, spinSecond, vec2(heavy, secondRadius), s_frameScale);
     Pair pair = pairAt(turn, s_frameScale);
     vec3 centres[2] = vec3[2](hasSecond ? pair.first : hole, pair.second);
     float shadows[2] = float[2](heavy, secondRadius);
@@ -93,7 +93,7 @@ ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the r
     // particle at the piece before. Its table counts lengths in the hole's G M / c^2, half its Schwarzschild radius
     bool magnetic = jet_on > 0.0 && orbiting && hasHole;
     bool tied = magnetic && onLine(place);
-    vec3 holeSpeed = vec3(s_holeVelX, s_holeVelY, s_holeVelZ);
+    vec3 holeSpeed = bodyVel(0);
     vec3 jetAxis = swirl * s_orbitSense;
     float gravitational = 0.5 * heavy / SHADOW_RADII;
 

@@ -1,5 +1,5 @@
 // The field of two holes, still or moving, as the step's loop moves a body by it where both pull
-// (stepSpace in step_space.ts; docs/scene/companion.md, "The field of two holes"): the geodesic of their metric,
+// (stepSpace in step_space.ts; the second hole's file of docs/scene.md, "The field of two holes"): the geodesic of their metric,
 // exact near either hole alone, still or moving, and first post-Newtonian in what the two share. Its space is
 // each hole's Schwarzschild space laid together, delta + sum of r_s / (r - r_s) n n. Its lapse squared, L = -g_00,
 // is the product of the holes' own, (1 - r_s1 / r1)(1 - r_s2 / r2), with Einstein, Infeld and Hoffmann's
