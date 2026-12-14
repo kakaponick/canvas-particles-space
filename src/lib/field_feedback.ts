@@ -28,6 +28,7 @@ import {
   GAS_FLOATS, JET_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, STREAM_WAITS, fillGas, fillJet, fillPaletteSize, fillRide, fillShape
 } from './field_step'
 import { createJetStep, type JetField } from './jet_table'
+import { STREAMS, streamWord } from './step_chance'
 
 // A texture of the scene's copy and the frame buffer it is copied through, made on the unit `make`, and its size
 export interface CopyTarget {
@@ -914,7 +915,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function stepOnce (input: FieldInput, from: number, count: number, tick: number, steps = 1, spreadFrom = 0, spread = 0, passFrom = 0, passSpan = 0, passes = 0) {
     const settings = input.step
     const target = active
-    const seeded = Math.imul(input.fieldSeed | 0, 0x9e3779b1)
+    const seeded = streamWord(STREAMS.seed, input.fieldSeed | 0)
     gl.uniform1ui(target.uniforms.tick, (seeded + tick) >>> 0)
     // A past spreads its births in orbit over its last `spread` steps, from the one numbered `spreadFrom` on
     // (orbitWaits in step_birth.ts); a frame's own step spreads none

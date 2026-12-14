@@ -298,8 +298,11 @@ export interface Orbiters {
   // none: where -g_00 is below 0 one velocity has two clocks that run forward, and the next frame takes the one its path
   // is on (E49, starClock)
   clockKept: Float64Array
-  // Every random draw of the orbits comes from here, so a seed repeats them
+  // Every random draw of the orbits comes from here but the stars' colours, so a seed repeats them
   random: Random
+  // The stars' colours' draws from the palette (the scene's stream of them, createStreams); `random` itself
+  // where none is handed
+  paletteDraws: Random
   // The settings the orbits were made for; a change makes them all again
   size: number
   eccentricity: number
@@ -314,10 +317,11 @@ export interface Orbiters {
   flight: number
 }
 
-export function createOrbiters (random: Random): Orbiters {
+export function createOrbiters (random: Random, paletteDraws: Random = random): Orbiters {
   const row = new Float32Array(MAX_ORBITERS * STRETCH_FLOATS)
   return {
     random,
+    paletteDraws,
     count: 0,
     torn: false,
     tornAt: new Float64Array(TORN_FLOATS),
@@ -576,7 +580,7 @@ function spawnOrbiter (
   orbiters.tearAt.fill(0, 2 * i, 2 * i + 2)
   orbiters.ownHole[i] = -1
   orbiters.clockKept[i] = 0
-  orbiters.color[i] = samplePaletteColor(palette, random)
+  orbiters.color[i] = samplePaletteColor(palette, orbiters.paletteDraws)
   if (!(spin > 0) || !(mass > 0) || tuning.gravity !== 1 || power !== 2 || tuning.gravityRelativity !== 1) return
   // Kerr's orbit: its angular momentum leans from the spin's axis as the plane's own does (n x q, the other
   // way for a star sent against), and it crosses the radius going toward the axis where the plane's way

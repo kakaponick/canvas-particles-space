@@ -55,7 +55,7 @@ import { grownRest, lastOrbit } from './kerr_orbit'
 import { discHeatPeak, discSpin } from './disc_heat'
 import { discAxisOfSpin } from './disc_kerr'
 import { createShadowShape, updateShadowShape } from './kerr_shadow'
-import { createRandom, seedRandom } from './random'
+import { createStreams, seedStreams } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { WEB_STARS, fillWebStars } from './cosmic_clock'
 import { createGrade, readGrade } from './grade'
@@ -366,6 +366,11 @@ const KICK_NONE = 0
 const KICK_FIT = 1
 const KICK_SURROGATE = 2
 
+// The subsystems of the scene that draw random numbers on the main thread, each a generator of its own seeded
+// from the scene's seed and this name (createStreams): the field's births, their colours from the palette, the
+// stars' orbits and the stars' colours. A name changed redraws its subsystem for every seed
+const SCENE_STREAMS = ['field', 'fieldColours', 'stars', 'starColours'] as const
+
 export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene {
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
   let programs: RendererPrograms | null = startRendererPrograms(gl)
@@ -510,13 +515,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // A shape read along two directions (shapeForm)
   const ringRead = new Float64Array(3)
 
-  const random = createRandom(seed)
+  // The scene's random numbers, a generator for each of SCENE_STREAMS: how many numbers one draws moves no
+  // other's, so with one seed a change of Orbit Count leaves the field's births as they were
+  const streams = createStreams(seed, SCENE_STREAMS)
   const ringEnergy = createRingEnergy()
   // CSS pixels of space the 3D sky's clouds have been read further along so far
   const nebulaSpace = [0, 0, 0]
   // The particles as they are born; once sent to the graphics card they are stepped there
   const field = createParticleField()
-  const orbiters = createOrbiters(random)
+  const orbiters = createOrbiters(streams.stars, streams.starColours)
   const orbitTuning = createOrbitTuning(input.settings)
   // Star Index's table of mass, a star's before any pass has taken part of it (starTable in tidal_debris.ts)
   const starIndexTable = new Float64Array(STAR_TABLE)
@@ -561,8 +568,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The field is made by the first frame, which has the frame's size and so the flight's speed in the field's
   // measure (advance); until then it holds none and flies at nothing
   const spawn: SpawnSettings = {
-    random,
+    random: streams.field,
     palette: createPaletteSampler(input.settings.colorPalette),
+    paletteDraws: streams.fieldColours,
     farZ: input.settings.farZ,
     speedVariance: input.settings.speedVariance,
     radius: input.settings.spawnRadius,
@@ -3836,7 +3844,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // colours) is kept by reference, and so are the particles' records as they were born, which only a newborn's
   // step reads: the field's count and capacity are copied with the arrays they were of
   const carried = [
-    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, random, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
+    own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
     seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown, sheetLaid
   ]
@@ -3926,7 +3934,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     restart,
     placeHole,
     reseed: (next) => {
-      seedRandom(random, next)
+      seedStreams(streams, next)
       frame.fieldSeed = next
     },
     advance,

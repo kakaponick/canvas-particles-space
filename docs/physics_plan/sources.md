@@ -33,8 +33,6 @@ numbers or on a still.
   `circularSpeed` and `0.004` in `climbed`; `1.2` and `1.5` in `sheetBirth`, `1.05` and `0.5` in
   `orbitBirth`; `EXPANSE_SIDE`, `EXPANSE_MIDDLE`, `SHEET_ESCAPE`, `MOST_BETA`, named with no word on whether
   frame time, memory or precision holds them.
-- **1.8 Streams of random numbers told by magic multipliers.** Each `own*` function draws from a pair of
-  constants of its own; nothing lists the streams, so two could collide unseen.
 - **2.8 The last stable orbit is 3 r_s whatever the spin**, in `magnetise` and in `discHeat`.
 - **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_fieldViscosity * turned,
   0.5)`.
@@ -142,8 +140,6 @@ numbers or on a still.
   `createOrbitTuning` repeat `particle_store.ts`'s, dead, overwritten every frame.
 - **3.5 Validation is spread**: the ranges are the specs', and `advance` clamps again here and there, as
   `flows.ts` does.
-- **3.6 One generator for all** (D5's Now). The clean form: a stream a subsystem, or a counting hash as
-  `chance` is.
 - **3.8 What hangs on the frame rate**: the stars' substeps and capture tests, the spring, `view.swing`, and
   the differences of two frames `holeVel` and `metresPace`. On the page `pacedFrameMs` and the cap of 6
   frames keep the scene's time off the wall's, on purpose.

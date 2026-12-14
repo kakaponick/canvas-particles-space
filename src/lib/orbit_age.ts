@@ -27,6 +27,7 @@ import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
 import { kerrSheetTaken } from './sheet_kerr'
+import { STREAMS, streamWord } from './step_chance'
 
 // What matter in orbit's past is (orbitKind): none in the field, placed at its age on the main thread, carried
 // by the card for its own span, or the whole of the field's past
@@ -69,7 +70,7 @@ function drawn (word: number) {
 }
 
 /** Whether particle `i` is matter in orbit at a share of `share` (ownOrbit in step_chance.ts). */
-export const ownOrbit = (i: number, share: number) => drawn(Math.imul(i, 2246822519) + 374761393) < share
+export const ownOrbit = (i: number, share: number) => drawn(streamWord(STREAMS.orbit, i)) < share
 
 // The numbers the class's kind and span were last worked out from, which a field grown at the same numbers
 // finds again without working them out (a count dragged up adds newborn frame after frame)
@@ -502,7 +503,7 @@ function chiAt (lam: number) {
 const kerrState = new Float64Array(6)
 const motion = new Float64Array(3)
 function kerrPlaced (i: number, seed: number) {
-  word = (Math.imul(i + 1, 3266489917) ^ (Math.imul(seed | 0, 668265263) + 374761393 + cls)) >>> 0
+  word = placedWord(i, seed)
   let r0 = 0
   for (let tries = 0; tries < TRIES; tries++) {
     drawBirth()
@@ -1017,7 +1018,7 @@ let sheetOuter = 0
 let sheetOrbit = 1
 
 /** Whether particle `i` lives on the sheet at a share of `share` (ownSheet in step_chance.ts). */
-export const ownSheet = (i: number, share: number) => drawn(Math.imul(i, 2166136261) + 16777619) < share
+export const ownSheet = (i: number, share: number) => drawn(streamWord(STREAMS.sheet, i)) < share
 
 /**
  * The radius inside which the main hole's well on the sheet takes a particle, in the hole's radii (sheetWell
@@ -1322,8 +1323,11 @@ function * stayShare (): Generator<void, number, void> {
 
 // The chances of a birth placed or drawn: a word of its own and the card's draw from it
 let word = 0
+// The first word of slot `i`'s birth of the class in use for the scene's `seed`
+const placedWord = (i: number, seed: number) =>
+  (Math.imul(i + 1, STREAMS.placed.times) ^ (Math.imul(seed | 0, STREAMS.placed.mix) + STREAMS.placed.plus + cls)) >>> 0
 function chance () {
-  word = (Math.imul(word, 747796405) + 2891336453) >>> 0
+  word = streamWord(STREAMS.next, word)
   return drawn(word)
 }
 
@@ -1378,7 +1382,7 @@ export function placeOrbit (field: ParticleField, i: number, seed: number, out: 
 // Draws slot `i`'s birth of the class in use and its age on that orbit (placeOrbit, placeSheet): into `born` the
 // birth, into `at` the radius, the angle swept from the birth's place and the speed from the radius
 function aged (i: number, seed: number) {
-  word = (Math.imul(i + 1, 3266489917) ^ (Math.imul(seed | 0, 668265263) + 374761393 + cls)) >>> 0
+  word = placedWord(i, seed)
   let r0 = 0
   // A class that can stay ends on an orbit that stays: what a horizon takes or Jet Length makes anew is born
   // again in its band, until it is born on one. One that cannot holds each orbit for as long as it lasts

@@ -66,8 +66,6 @@ Packages that edit one file take turns; the rest run side by side.
 | **`c_registry.md`** | | | |
 | C4 | One declaration for a setting: the frame's numbers | | `scene.ts`, `particle_renderer.ts` (`FrameInput`) |
 | C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
-| **`d_one_world.md`** | | | |
-| D5 | A stream of random numbers for each subsystem | | `scene.ts`, `orbiters.ts`, `field_step.ts` |
 | **`e_matter.md`** | | | |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |
 | E64 | Under Inertia below 1 the past's pieces near a horizon are as fine as the pull's change asks | | `step_kerr.ts`, `step_space_clock.ts`, `step_space_whirl.ts`, `scripts/laws/step_model.mjs` |

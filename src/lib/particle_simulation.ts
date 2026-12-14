@@ -124,9 +124,12 @@ export interface PaletteSampler {
 }
 
 export interface SpawnSettings {
-  // Every random draw of the field comes from here, so a seed repeats it
+  // Every random draw of the field's births comes from here but their colours, so a seed repeats it
   random: Random
   palette: PaletteSampler
+  // The colours' draws from the palette, a stream of their own (createStreams), so a palette's draws move no
+  // place's
+  paletteDraws: Random
   farZ: number
   speedVariance: number
   // Particles spawn in a disc of this radius, so the tunnel reads round on every aspect ratio. The
@@ -418,7 +421,7 @@ export function spawnParticle (field: ParticleField, i: number, z: number, spawn
   field.z[i] = z
   field.vx[i] = 0
   field.vy[i] = 0
-  field.color[i] = samplePaletteColor(spawn.palette, random)
+  field.color[i] = samplePaletteColor(spawn.palette, spawn.paletteDraws)
   field.alpha[i] = 0.3 + nextRandom(random) * 0.7
   field.pulsePhase[i] = nextRandom(random) * Math.PI * 2
 

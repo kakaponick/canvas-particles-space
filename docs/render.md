@@ -57,9 +57,10 @@ texture, program or per-particle value joins it.
   the same way. What plays out in time is a pure function of a clock setting: a supernova of the Blast Clock
   (`blast.ts`), a struck horizon of the Ringdown Clock (`ringdown.ts`), a title of how far it has arrived and
   left (`title_life.ts`); a new one joins them as a setting on a clock, which a film, the panel or an agent
-  moves. Random numbers come from the scene's seeded generator (`random.ts`), and the step draws its own from
-  the particle's number, the step's and the seed (`chance`, `step_chance.ts`), which is what lets a film
-  render the scene in a plain loop.
+  moves. Random numbers come from the scene's seeded generators, one for each subsystem seeded from the seed and
+  its name (`createStreams`, `random.ts`), and the step draws its own from the particle's number, the step's
+  and the seed, a stream for each decision (`STREAMS`, `step_chance.ts`), which is what lets a film render
+  the scene in a plain loop (scene/birth.md, "Each draw of chance is a stream of its own").
 - **The modules the scene reaches are laws or show**: the kinds, the joints and what each may import are
   `scripts/scene_kinds.mjs`'s header and lists. A law that needs something of the show is handed it by a
   joint.

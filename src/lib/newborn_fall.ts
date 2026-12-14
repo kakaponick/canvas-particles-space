@@ -35,6 +35,7 @@
 import { SHADOW_RADII } from './units'
 import { SETTLE_SCALE, edgePull, fieldLight, type PaletteSampler, type ParticleField, type SpawnSettings, type StepSettings } from './particle_simulation'
 import { FIELD_PALETTE, RESPAWN_TRIES } from './step_birth'
+import { STREAMS, streamWord, streamWordBy } from './step_chance'
 import { COLOR_KEPT } from './step_record'
 
 // The cells each node's two tables are laid on: the fall's far half in sigma = sqrt(1 - r / r0), its near half
@@ -791,7 +792,7 @@ function dampedSpeed (r0: number, r: number) {
 // The next of the newborn's chances, in [0, 1): drawn as the step draws its own (drawn and nextOf in
 // step_chance.ts)
 function chance () {
-  let w = (Math.imul(word[0], 747796405) + 2891336453) >>> 0
+  let w = streamWord(STREAMS.next, word[0])
   word[0] = w
   w = Math.imul(((w >>> ((w >>> 28) + 4)) ^ w) >>> 0, 277803737) >>> 0
   w = ((w >>> 22) ^ w) >>> 0
@@ -925,7 +926,7 @@ function nextEvent (height: number, r: number, rz: number, began: number, first:
  * alpha, phase, claim and colour. `seed` is the scene's.
  */
 export function placeNewborn (field: ParticleField, i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
-  word[0] = (Math.imul(i + 1, 2654435761) ^ (Math.imul(seed | 0, 2246822519) + 3266489917)) >>> 0
+  word[0] = streamWordBy(STREAMS.chance, i + 1, seed | 0)
   const hx = fall[HOLE_X]
   const hy = fall[HOLE_Y]
   const hz = fall[HOLE_Z]

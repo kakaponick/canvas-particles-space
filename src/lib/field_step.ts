@@ -87,7 +87,7 @@
 // steps give the same field on the same machine.
 import { BIRTH_GLSL } from './step_birth'
 import { BLAST_GLSL } from './step_blast'
-import { CHANCE_GLSL, DRAWN_GLSL } from './step_chance'
+import { CHANCE_GLSL, DRAWN_GLSL, STREAMS, streamGlslBy } from './step_chance'
 import { CLAIM_GLSL, SHAPE_SPOT_GLSL } from './step_claim'
 import { GAS_STEP_GLSL } from './step_gas'
 import { JET_GLSL } from './step_jet'
@@ -198,7 +198,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     secondLight = vec2(0.0);
     heat = 0.0;
     uint tick = ${steps ? 'u_tick + pastTaken' : 'u_tick'};
-    seed = (uint(gl_VertexID) * 2654435761u) ^ (tick * 2246822519u + 3266489917u);
+    seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', 'tick')};
     chance();
 
     bool held = s_hasHole > 0.5;
@@ -231,7 +231,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       }
     }
     if (!shaped) look.y = 0.0;
-    if (!onSheet && !shaped && s_burst > 0.0 && held && drawn((uint(gl_VertexID) * 2891336453u) ^ (uint(s_burstSeed) * 747796405u + 1013904223u)) < s_burst) {
+    if (!onSheet && !shaped && s_burst > 0.0 && held && drawn(${streamGlslBy(STREAMS.burst, 'uint(gl_VertexID)', 'uint(s_burstSeed)')}) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
       lightLeft = vec4(0.0);

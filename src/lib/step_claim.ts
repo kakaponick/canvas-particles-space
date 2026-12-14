@@ -4,7 +4,7 @@
 // step that may claim (takeCensus in field_feedback.ts): the census, its rows and the tally. What a shape
 // holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
 import { SHAPE_CURVE } from './shape_spec'
-import { DRAWN_GLSL } from './step_chance'
+import { DRAWN_GLSL, STREAMS, streamGlsl } from './step_chance'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { SHAPE_NUMBERS_GLSL } from './step_shape'
@@ -175,7 +175,7 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     vec4 last = tallyAt(CENSUS_SIDE * CENSUS_SIDE - 1);
     float coming = last.x + last.y;
     float whole = coming + last.z + last.w;
-    float within = drawn(uint(gl_VertexID) * 2654435761u + 40503u);
+    float within = drawn(${streamGlsl(STREAMS.claim)});
     // With nothing counted, the spot's own share of the curve
     float rank = (float(key) + 0.5) / float(SHAPE_CURVE * SHAPE_CURVE);
     if (coming > 0.0) {

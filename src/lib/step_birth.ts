@@ -7,6 +7,7 @@
 import type { PaletteSampler } from './particle_simulation'
 import { packed } from './step_numbers'
 import { COLOR_KEPT } from './step_record'
+import { STREAMS, streamGlslBy } from './step_chance'
 import { STAR_INDEX_MOST, STAR_TABLE } from './tidal_debris'
 
 // The most colours of the palette the card samples from
@@ -104,7 +105,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
 
   // The step of pass "pass" this particle is born in, drawn anew each pass from its own number and the pass's
   uint redrawStep (uint pass) {
-    float share = drawn((uint(gl_VertexID) * 3812015801u) ^ ((u_redrawFrom + pass) * 2246822519u + 1500450271u));
+    float share = drawn(${streamGlslBy(STREAMS.redraw, 'uint(gl_VertexID)', '(u_redrawFrom + pass)')});
     return min(uint(share * float(u_redrawSpan)), u_redrawSpan - 1u);
   }
 

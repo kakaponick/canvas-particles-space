@@ -245,6 +245,26 @@ export default function birth ({ law }, m) {
     t.is('its step number, none of their past\'s', past.some(step => step.tick === first[0].tick), false)
   })
 
+  law('With one seed the field\'s first births are the same to the bit whatever Orbit Count: each subsystem of the scene draws from a stream of its own', t => {
+    // The births the scene makes for its first step, which hands them to the card: every number of each
+    const births = orbitCount => {
+      const { scene, input } = sceneOf(m, { orbitCount })
+      scene.advance(0, input, false)
+      const field = scene.frame.field
+      const kept = [field.x, field.y, field.z, field.vx, field.vy, field.vz, field.alpha, field.pulsePhase, field.speedMultiplier, field.color]
+      return { count: field.count, numbers: kept.map(values => values.slice(0, field.count)) }
+    }
+    const none = births(0)
+    const most = births(m.orbiters.MAX_ORBITERS)
+    t.above('the particles born with no star', none.count, 0)
+    t.is(`the particles born with ${m.orbiters.MAX_ORBITERS} stars`, most.count, none.count)
+    let differ = 0
+    none.numbers.forEach((values, k) => {
+      for (let i = 0; i < values.length; i++) if (!Object.is(values[i], most.numbers[k][i])) differ++
+    })
+    t.is('the numbers of their births that differ', differ, 0)
+  })
+
   law('A field that grows carries only its newborn through their past, the rest standing as they stood', t => {
     const calls = []
     const { scene, input } = sceneOf(m, {}, { calls })

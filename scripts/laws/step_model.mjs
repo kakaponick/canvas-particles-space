@@ -124,6 +124,8 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // Where Far Clock slows a body's clock, a piece's far time is taken in s by its pace's slope (ownSpan)
   const tortoise = step.gravityFarClock > 0
   const { RESPAWN_TRIES } = m.step_birth
+  // The step's streams of random numbers (STREAMS of step_chance.ts), each word made as the card makes it
+  const { STREAMS, streamWord, streamWordBy } = m.step_chance
   // A spin moves matter on the sheet here, by Kerr's law in the equator of its part along the sheet's normal (E13e),
   // matter in orbit and the flight's matter round one hole by the step's spinning branch (stepOrbitKerr, and
   // stepFlight's, E22), and the flight's matter round a pair, where both holes at nature's knobs pull it by the
@@ -258,7 +260,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
   // Matter in orbit: whether particle i is (ownOrbit of step_chance.ts), the swirl's axis its band lies across,
   // and the distance past which it is made anew (Jet Length)
-  const inOrbit = i => orbits && drawn(Math.imul(i, 2246822519) + 374761393) < step.fieldOrbit
+  const inOrbit = i => orbits && drawn(streamWord(STREAMS.orbit, i)) < step.fieldOrbit
   const swirl = [step.swirlX, step.swirlY, step.swirlZ]
   const jetReach = step.jetLength * radius
   const { pairMotion, pairWhirled, pairField, pairOwnTime, PAIR_FIELD, PAIR_FIELD_CARRY, PAIR_FIELD_TURN, PAIR_FIELD_LAPSE } = m.pair_metric
@@ -1760,9 +1762,9 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // chances of particle `i` at step `tick`
   function rebirth (records, o, how, i, tick, k) {
     const { at: centre, capture } = holes[k]
-    let word = (Math.imul(i + 1, 2654435761) ^ (Math.imul(tick + 1, 2246822519) + 3266489917 + seed)) >>> 0
+    let word = (Math.imul(i + 1, STREAMS.chance.times) ^ (Math.imul(tick + 1, STREAMS.chance.mix) + STREAMS.chance.plus + seed)) >>> 0
     const chance = () => {
-      word = (Math.imul(word, 747796405) + 2891336453) >>> 0
+      word = streamWord(STREAMS.next, word)
       return drawn(word)
     }
     let bornZ = flight < 0 ? Math.max(chance() * -flight * 6, 1) : farZ
@@ -1878,7 +1880,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   // Matter on the sheet (stepSheet and sheetFall of step_sheet.ts) round one hole that does not spin: its place
   // and speed in the main hole's equator in the hole's radii, the pull and Far Clock's pace in that measure, the
   // well's bottom that takes it, Orbit Drag by the frames' radians and the escape that makes it anew
-  const onSheet = i => sheets && drawn(Math.imul(i, 2166136261) + 16777619) < step.ride
+  const onSheet = i => sheets && drawn(streamWord(STREAMS.sheet, i)) < step.ride
   const SHEET_SHARE = -2
   // The most pieces of a 60 Hz frame, the share of its room a piece carries it and the least of its distance its
   // room round a spin is (SHEET_STEPS, SHEET_PIECE and SHEET_ROOM of the step's text)
@@ -2110,7 +2112,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   }
 
   // Where among a past's steps particle i is born in orbit (ownBirth of step_chance.ts)
-  const ownBirth = i => drawn(Math.imul(i, 3812015801) + 1500450271)
+  const ownBirth = i => drawn(streamWord(STREAMS.birth, i))
   // The marks of a past run in passes on the flight's speed share, and the shares they stand below and from
   // (step_birth.ts)
   const { STREAM_WAITS, STREAM_KEPT, STREAM_WAITS_BELOW, STREAM_KEPT_FROM } = m.step_birth
@@ -2162,7 +2164,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
               // the golden ratio's word, as the card's u_redrawFrom (stepOnce of field_feedback.ts). Numbered from the
               // pass plus the seed, seed s + 1 drew the passes of seed s one pass on: seeds 1 to 6 left 1 800 bodies
               // in 1 260 states, and the six added read a field's noise as 1.36 times its spread (E55, 12.12.2026)
-              const own = Math.min(Math.floor(drawn(Math.imul(i, 3812015801) ^ (Math.imul(Math.imul(seed, 0x9e3779b1) + redrawFrom + pass, 2246822519) + 1500450271)) * redrawSpan), redrawSpan - 1)
+              const own = Math.min(Math.floor(drawn(streamWordBy(STREAMS.redraw, i, streamWord(STREAMS.seed, seed) + redrawFrom + pass)) * redrawSpan), redrawSpan - 1)
               if (last || at === own) {
                 rebirth(records, o, 1, i, tick + s, 0)
                 if (born) born(i)

@@ -55,6 +55,7 @@ import { bornLook } from './newborn_fall'
 import { fieldRoom } from './step_laws'
 import { COLOR_KEPT } from './step_record'
 import { kerrClock, kerrHeld, kerrPull, kerrTurn } from './kerr_orbit'
+import { STREAMS, streamWord, streamWordBy } from './step_chance'
 
 // The share of a piece's bounds a piece takes: the time a body takes to cross its distance from the hole, or
 // from the axis toward which it moves, at the faster of its speed and the speed the push gives it over that
@@ -222,7 +223,7 @@ export const swirlLongest = () => law[LONGEST]
 export const swirlCycle = (j: number) => nodeCycle[j]
 
 function chance () {
-  let w = (Math.imul(word[0], 747796405) + 2891336453) >>> 0
+  let w = streamWord(STREAMS.next, word[0])
   word[0] = w
   w = Math.imul(((w >>> ((w >>> 28) + 4)) ^ w) >>> 0, 277803737) >>> 0
   w = ((w >>> 22) ^ w) >>> 0
@@ -981,7 +982,7 @@ function writeBody (out: Float32Array, at: number) {
  * kept speed and alpha, phase, claim and colour. `seed` is the scene's.
  */
 export function placeSwirl (step: StepSettings, field: ParticleField, i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
-  word[0] = (Math.imul(i + 1, 2654435761) ^ (Math.imul(seed | 0, 2246822519) + 3266489917)) >>> 0
+  word[0] = streamWordBy(STREAMS.chance, i + 1, seed | 0)
   // The newborn as the scene made it
   out[at + 3] = field.speedMultiplier[i]
   out[at + 7] = field.alpha[i]
@@ -2363,7 +2364,7 @@ function ringAt (k: number, share: number) {
  * speed and alpha, phase, claim and colour, the look of a birth at the far end. `seed` is the scene's.
  */
 export function placeStream (i: number, palette: PaletteSampler, seed: number, out: Float32Array, bits: Uint32Array, at: number) {
-  word[0] = (Math.imul(i + 1, 2654435761) ^ (Math.imul(seed | 0, 2246822519) + 3266489917)) >>> 0
+  word[0] = streamWordBy(STREAMS.chance, i + 1, seed | 0)
   bornLook(out, bits, at, palette, law[VARIANCE], chance)
   // A birth drawn evenly among those that settle, and its ring
   let pick = Math.min(Math.floor(chance() * settledNodes), settledNodes - 1)

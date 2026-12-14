@@ -141,3 +141,26 @@ Checked:
 Gated:
 
 - Nothing a frame: the steps run only when newborn go up, and the main thread works the span out and gives each newborn its speed without allocating; under Orbital Force with no flight it reads the circles' balance at `RING_SAMPLES` places a frame (`streamKind`), with none made. What a past costs the card and the page: `docs/past_cost.md`, "The past as old as the stream" and "The past in draws of many steps".
+
+## Each draw of chance is a stream of its own
+
+What the scene draws at random comes from a stream of its own for each decision, so how many numbers one draws moves no other's: with one seed a change of Orbit Count leaves the field's births the same to the bit, and a star made anew a step sooner moves no particle.
+
+- On the main thread a generator for each subsystem (`SCENE_STREAMS` in `scene.ts`: the field's births, their colours from the palette, the stars' orbits, the stars' colours), each seeded from the scene's seed and the subsystem's name (`createStreams`, `random.ts`); a seed handed later seeds them all anew (`reseed`). Within a stream the order of its draws is its own: a draw taken only where its knob is on (Retrograde's) keeps the others where they were.
+- In the step a particle's numbers are words of its own number, the step's and the scene's seed, one stream for each decision (`STREAMS` in `step_chance.ts`: what each decides and its constants). The step's text, the main thread's mirrors of it (`ownOrbit` and `ownSheet` of `orbit_age.ts`, the newborn's chances of `newborn_fall.ts` and `newborn_swirl.ts`) and the step's model read them there, and nowhere else is a stream's constant written.
+
+Reads:
+
+- The scene's seed (`createScene`, `reseed`); the step's number, which `stepOnce` (`field_feedback.ts`) mixes the seed into.
+
+Changes with it:
+
+- A subsystem that draws on the main thread takes a name in `SCENE_STREAMS`; a decision the step draws takes a row of `STREAMS`, its pair of constants no other's. A name or a constant changed redraws its decision for every seed, and nothing else.
+
+Checked:
+
+- `scripts/laws/birth.mjs`: the field's first births at Orbit Count 0 and at the most stars, the same to the bit.
+
+Gated:
+
+- Nothing a frame: the streams draw what was drawn before, each from its own state.

@@ -3,6 +3,7 @@
 // shape takes, and where along its curve, is step_claim.ts
 import type { ShapeStep } from './particle_simulation'
 import { SHAPE_SIDE } from './shape_spec'
+import { STREAMS, streamGlsl } from './step_chance'
 import { packed } from './step_numbers'
 
 // A shape's numbers, u_shape, as the step and the census of the field round the shape read them, in the
@@ -109,8 +110,8 @@ export const SHAPE_GLSL = `  uniform highp sampler2D u_shapePoints;  // the plac
     uint id = uint(gl_VertexID);
     // Its rank is its claim's; in B it is moved along the curve by up to Shuffle of it
     float rankA = look.y - CLAIMED;
-    float rankB = fract(rankA + shape_shuffle * drawn(id * 3812015801u + 1759714725u));
-    uint word = id * 1597334677u + 3266489917u;
+    float rankB = fract(rankA + shape_shuffle * drawn(${streamGlsl(STREAMS.shuffle, 'id')}));
+    uint word = ${streamGlsl(STREAMS.scatter, 'id')};
     vec2 inCell = vec2(nextOf(word), nextOf(word)) - 0.5;
     vec3 scatter = (vec3(nextOf(word), nextOf(word), nextOf(word)) + vec3(nextOf(word), nextOf(word), nextOf(word)) - 1.0) * shape_spread;
     // Its circle: Stir and Stir Rate, each spread round its own by its Spread, clockwise on the screen below

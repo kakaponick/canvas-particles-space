@@ -1,3 +1,5 @@
+import { STREAMS, streamGlslBy } from './step_chance'
+
 // The end of a frame in the field's loop in space (stepSpace, step_space.ts) as the step of the newborn's past
 // takes it (E33): a block of the loop's text that step_space.ts joins in place of the frame's own end, in the
 // past's program alone, so the frame's step is the text it was. It reads the loop's own names and main's count of
@@ -47,7 +49,7 @@ export const SPACE_PAST_GLSL = `      if (left <= 0.0) {
         // and the root of the coordinates' clock it is on, which the next step's first round reads (E49)
         drift.w = alphaOf(drift.w) + (beside && pairRootOther(kept, carry, hx, hy, hz, lapse, ownTime, light) ? ROOT_WORD : 0.0);
         pastTaken++;
-        seed = (uint(gl_VertexID) * 2654435761u) ^ ((u_tick + pastTaken) * 2246822519u + 3266489917u);
+        seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', '(u_tick + pastTaken)')};
         chance();
         rushed = 0.0;
         was = at;
