@@ -56,8 +56,8 @@ export const spaceGlsl = (past: boolean) => `  // The loop in space: the black h
     float radius = s_holeRadius * worldPerPixel;
     // What stands at the main hole pulls, slows clocks and shifts light as a hole of its own mass, whose
     // shadow would be this wide (a planet's: s_holeMass of the hole's)
-    float heavy = radius * s_holeMass;
-    float secondRadius = b_size(1) * worldPerPixel;
+    float heavy = bodyShadow(0, worldPerPixel);
+    float secondRadius = bodyShadow(1, worldPerPixel);
 ${SPACE_CARRY_GLSL}    // Matter in orbit feels the holes at any distance: the reach is the flight's cut
     float reach = orbiting ? 1.0e18 : s_gravityReach * worldPerPixel;
     float secondReach = orbiting ? 1.0e18 : reach * b_size(1) / max(s_holeRadius, 0.000001);
@@ -152,7 +152,7 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
     int pieces = int(ceil(float(FIELD_STEPS) * max(s_frameScale, 1.0)));
     for (int i = ownHole >= 0 ? pieces + 1 : 0; i <= pieces; i++) {
       // A horizon takes what the last move carried within it, as it ran past the hole that moved meanwhile: the
-      // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere
+      // nearest the move came to its centre, so nothing steps over one, and it is put where the move met its sphere (bodyTakes)
       vec3 stood[2] = centres;
       if (hasSecond) { pair = pairAt(turn, left); centres = vec3[2](pair.first, pair.second); }
       // (a whirled piece rode space's rigid motion round the hole, which keeps its distance: its move is tested
@@ -161,8 +161,8 @@ ${SPACE_PAIR_GLSL}    float lived = 0.0;
       vec3 fromMain = rodeIt ? centres[0] + turnAbout(moveFrom - stood[0], normalize(rode), length(rode)) : moveFrom + centres[0] - stood[0];
       vec3 fromSecond = rodeIt ? centres[1] + turnAbout(moveFrom - stood[1], normalize(rode), length(rode)) : moveFrom + centres[1] - stood[1];
       rode = vec3(0.0);
-      float metMain = hasHole ? horizonMet(fromMain, at, centres[0], captures[0]) : -1.0;
-      float metSecond = hasSecond ? horizonMet(fromSecond, at, centres[1], captures[1]) : -1.0;
+      float metMain = hasHole ? bodyTakes(0, fromMain, at, centres[0], worldPerPixel) : -1.0;
+      float metSecond = hasSecond ? bodyTakes(1, fromSecond, at, centres[1], worldPerPixel) : -1.0;
       if (metMain >= 0.0 || metSecond >= 0.0) {
         bool byFirst = metSecond < 0.0 || (metMain >= 0.0 && metMain <= metSecond);
         taken = byFirst ? 1 : 2;
@@ -249,15 +249,10 @@ ${SPACE_OWN_FLOOR_GLSL}
         nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
         // Each hole's own term takes the angular momentum about it, which a second hole's pull turns, and keeps
         // no energy round two: the exact pair takes the metric's geodesic in its place (below), and with it a spin's
-        // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it
-        vec3 momentum = cross(from, kept);
-        float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
+        // law (Kerr's in the metric, E18); a pair off nature's knobs keeps it. A spinning hole pulls by Kerr's law with
+        // the constants the piece opened with (bodyPull); the hole whose own frame holds the body pulls in the floor's loop
         if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
-        if (spins[k] > 0.0 && !paired) {
-          float lean = 0.5 * spins[k] * (shadows[k] / SHADOW_RADII) * dot(from, axes[k]) / (away * away);
-          sPace *= 1.0 + s_gravityRelativity * lean * lean;
-          if (opened[k]) closeForce += kerrClose(from, away, axes[k], spins[k], held[k], shadows[k], worldPerPixel, inertial);
-        } else if (!paired && !ownIt) force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
+        if (!paired && (spins[k] > 0.0 || !ownIt)) force -= bodyPull(k, from, away, kept, spins[k], axes[k], held[k], opened[k], inertial, pushed, worldPerPixel, light, sPace, closeForce);
       }
       swirlRate *= sPace;
       swirlAim *= sPace;
@@ -299,16 +294,14 @@ ${past ? SPACE_PAST_GLSL : '      if (left <= 0.0) break;\n'}      // The stream
       turnOpen = inertial && swirlRate > 0.0 ? streamTurn(at, centres, circlings, holes, orbitScale, swirl, kept, swirlRate) * (sPace * sPace) : vec3(0.0);
 
       // A spinning hole opens the next piece with the body's constants as the kick left it: its pull, and the
-      // speed its turn carries the body round at where the piece starts, which bounds the piece
+      // speed its turn carries the body round at where the piece starts, which bounds the piece (bodyTurn)
       vec3 openForce = vec3(0.0);
       float turnSpeed = 0.0;
       for (int k = 0; k < holes; k++) {
         opened[k] = by[k] && spins[k] > 0.0 && !paired;
         if (!opened[k]) continue;
         vec3 from = at - centres[k];
-        float away = max(length(from), 1.0);
-        openForce += kerrOpen(from, away, kept, axes[k], spins[k], shadows[k], worldPerPixel, light, inertial, held[k]);
-        turnSpeed += abs(kerrRate(from, away, axes[k], spins[k], held[k], shadows[k], light)) * length(cross(axes[k], from));
+        turnSpeed += bodyTurn(k, from, max(length(from), 1.0), kept, spins[k], axes[k], inertial, worldPerPixel, light, held[k], openForce);
       }
 
 ${SPACE_WHIRL_GLSL}${SPACE_CLOCK_GLSL}      // The half kick that opens it, then the move at the speed that kick leaves; what keeps no speed is moved

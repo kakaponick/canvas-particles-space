@@ -16,6 +16,9 @@
 //                    well in a growing space)
 //   step_bounds.ts   the step's units and bounds (the expanse, Orbital Force's unit, Viscosity's least), joined
 //                    into step_laws.ts's text
+//   step_bodies.ts   a body of the bodies' table by its index k: its measure (bodyShadow, bodyCapture), its pull
+//                    (bodyPull), its turn of space as a piece opens (bodyTurn) and what it takes (bodyTakes), which
+//                    each loop over the holes calls, joined into step_laws.ts's text last
 //   step_expansion.ts expanded, shellPace, comoving, comovingClock, comovingPull and comovingMove (McVittie's
 //                    comoving frame past a still hole's turnaround radius), handOver, expandHalf and expand, hubbleDrag,
 //                    leftAside and leftSpace (what left the field out of its side or through a shrinking space's horizon):

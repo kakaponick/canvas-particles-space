@@ -13,7 +13,7 @@ const GM = 0.5
 export default function kerrMatter ({ law }, m) {
   const { horizonRadius, leastCapture, noReturn, LEAST_CLIMB, SHADOW_RADII } = m.units
   const { lastOrbit, spaceTurn, orbitRate, circleSpeed, kerrHeld, kerrClock } = m.kerr_orbit
-  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
+  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarBodies } = m.orbiters
   const { createRandom } = m.random
   const { createPaletteSampler } = m.particle_simulation
 
@@ -272,9 +272,12 @@ export default function kerrMatter ({ law }, m) {
   function createStar ({ spin = 0, farClock = 0, drag = 1 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity, frameDrag: drag }
+    // The bodies the stars read: the main hole alone, of its full mass, spinning along z, taking none
+    const bodies = createStarBodies()
+    Object.assign(bodies[0], { mass: 1, radius: 1, spinZ: spin })
     const fly = seconds => stepOrbiters(
-      orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, 0, 1, 0, 0, spin, EQUATOR, 1,
-      1, 1, palette, null, tuning, TURN, farClock, createStarSecond()
+      orbiters, 1, 4, 0, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, bodies, EQUATOR, 1,
+      1, 1, palette, null, tuning, TURN, farClock
     )
     fly(0)
     return {
@@ -488,10 +491,13 @@ export default function kerrMatter ({ law }, m) {
     const passed = gap => {
       const orbiters = createOrbiters(createRandom(1))
       const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
-      const pair = { ...createStarSecond(), mass: 0.25, x: 50, radius: 0.25, nearest: 1, capture: second }
+      // The bodies the stars read: the main one taking at its surface, the second at its horizon, its own r_s times
+      const bodies = createStarBodies()
+      Object.assign(bodies[0], { mass: 1, radius: 1, taken: main })
+      Object.assign(bodies[1], { mass: 0.25, x: 50, radius: 0.25, taken: second * 0.25 })
       const fly = seconds => stepOrbiters(
-        orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, main, 1, 0, 0, 0, EQUATOR, 1,
-        1, 1, palette, null, tuning, TURN, 0, pair
+        orbiters, 1, 4, 0, 1, seconds, SHADOW_RADII, bodies, EQUATOR, 1,
+        1, 1, palette, null, tuning, TURN, 0
       )
       fly(0)
       orbiters.x[0] = 50 + gap * 0.25

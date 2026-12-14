@@ -198,25 +198,32 @@ export function createOrbitTuning (state: OrbitCopied): OrbitTuning {
 }
 
 /**
- * The second hole as the stars feel it, in their unit (the main hole's Schwarzschild radius as it has grown),
- * filled in every frame: its mass in main hole masses (0: none), its place from the main hole, its
- * Schwarzschild radius, its own surface of no return in its own Schwarzschild radii (noReturn in units.ts), and
- * its spin, chi along its axis as it stands in the scene.
+ * A body as the stars feel it, a row of the bodies' list (createStarBodies: the main hole, then the second, the
+ * holes the step reads from its bodies' table, BODY_TABLE of step_numbers.ts), in the stars' unit (the main hole's
+ * Schwarzschild radius as it has grown), filled in every frame by advance (stepStars of scene.ts): its mass in main
+ * hole masses (0: none; the main one's, what stands at it), its place from the main hole (the main one's 0), its
+ * Schwarzschild radius (the main one's its mass), the distance it takes a star at (its surface of no return,
+ * noReturn in units.ts; 0 takes none), and its spin, chi along its axis as it stands in the scene.
  */
-export interface StarSecond {
+export interface StarBody {
   mass: number
   x: number
   y: number
   z: number
   radius: number
-  capture: number
+  taken: number
   spinX: number
   spinY: number
   spinZ: number
 }
 
-export function createStarSecond (): StarSecond {
-  return { mass: 0, x: 0, y: 0, z: 0, radius: 0, capture: 0, spinX: 0, spinY: 0, spinZ: 0 }
+export function createStarBody (): StarBody {
+  return { mass: 0, x: 0, y: 0, z: 0, radius: 0, taken: 0, spinX: 0, spinY: 0, spinZ: 0 }
+}
+
+/** The bodies' list the stars read, the main hole first: one row of each body, made once and filled in place. */
+export function createStarBodies (): StarBody[] {
+  return [createStarBody(), createStarBody()]
 }
 
 export interface Orbiters {
@@ -707,6 +714,23 @@ function layHorizon (k: number) {
   if (bodyHorizon[2 * k] === spin && bodyHorizon[2 * k + 1] > 0) return
   bodyHorizon[2 * k] = spin
   bodyHorizon[2 * k + 1] = horizonRadius(spin)
+}
+
+// Body k's law for bodyPull and the surface it takes a star at, laid from its row: its mass, its Schwarzschild
+// radius, its spin and the unit axis it spins about, none for a body with no mass, nor with gravity off or pushing
+// nothing (the turn of space is the pull's, as Frame Drag's gate has it). One text for each body, the main one too.
+// It is handed no number V8 could box but the body's index (a small integer), and keeps what it works out in the arrays
+function layBody (k: number, body: StarBody, tuning: OrbitTuning) {
+  const law = bodyLaw[k]
+  const spin = Math.sqrt(body.spinX * body.spinX + body.spinY * body.spinY + body.spinZ * body.spinZ)
+  const spun = spin > 0 && body.mass > 0 && tuning.gravity > 0
+  law[0] = body.mass
+  law[1] = body.radius
+  law[2] = spun ? spin : 0
+  law[3] = spun ? body.spinX / spin : 0
+  law[4] = spun ? body.spinY / spin : 0
+  law[5] = spun ? body.spinZ / spin : 0
+  bodyTaken[k] = body.taken
 }
 
 // Where each body stands at the share of the frame flight[at] holds
@@ -1923,15 +1947,13 @@ export function clearOrbiters (orbiters: Orbiters) {
  * Advances the stars by `dt` seconds and writes the stretch each is flying into `orbiters.row`. Lengths
  * are CSS pixels; `lightSpeed` is the world's speed of light in CSS pixels a second (world.light in units.ts),
  * which their time is counted by, and `speed` the multiple of it they keep time by, its sign their
- * direction (Orbit Speed: 1 is the real thing); (spinX, spinY, spinZ)
- * is the hole's spin (a/M, at most 0.998) along its axis as it stands in the scene; `equator` is the plane
+ * direction (Orbit Speed: 1 is the real thing); `rows` is the bodies' list (StarBody, createStarBodies), the main
+ * hole first, whose spin is at most 0.998 and whose mass is what stands at it as a share of a hole's that size, 1 or
+ * a planet's own, while the unit of length stays the hole's Schwarzschild radius; `equator` is the plane
  * new stars are born near (two directions in it, then the one it faces); `trail` is the seconds a trace stays
  * lit; `tuning` is how the orbits are made and held and the field's knobs they move by; `turn` is the camera's
- * turn, row by row, through which a swallowed star is seen round the hole. `capture` is the distance a star is
- * taken at, in Schwarzschild radii, the main hole's surface of no return (noReturn in units.ts; 0 takes none);
- * `mass` is the mass of what stands at the hole as a share of a hole's that size, 1 or a planet's own, while the
- * unit of length stays the hole's Schwarzschild radius; `farClock` is the share of a far camera's clock a
- * star moves by (0 its own, 1 the far one). `second` is the second hole (StarSecond). In a growing space round a main hole that does not
+ * turn, row by row, through which a swallowed star is seen round the hole; `farClock` is the share of a far
+ * camera's clock a star moves by (0 its own, 1 the far one). In a growing space round a main hole that does not
  * spin, `lift` is its well's (turnaroundLift in units.ts) and `push` is (H r_s / c)^2, the stars kept in its
  * static frame and pushed out by H^2 r. Returns the number of stars.
  */
@@ -1943,11 +1965,7 @@ export function stepOrbiters (
   speed: number,
   dt: number,
   shadowRadius: number,
-  capture: number,
-  mass: number,
-  spinX: number,
-  spinY: number,
-  spinZ: number,
+  rows: readonly StarBody[],
   equator: ArrayLike<number>,
   lightSpeed: number,
   opacity: number,
@@ -1957,7 +1975,6 @@ export function stepOrbiters (
   tuning: OrbitTuning,
   turn: ArrayLike<number>,
   farClock: number,
-  second: StarSecond,
   lift = 0,
   push = 0
 ): number {
@@ -1983,14 +2000,17 @@ export function stepOrbiters (
   orbiters.nodeSpread = tuning.orbitNodeSpread
   orbiters.retrograde = tuning.orbitRetrograde
   const inclination = tuning.orbitInclination * DEGREE
-  // The hole's spin, its chi and its axis: round a spinning hole the stars move by Kerr's law, in units of the
-  // body's own Schwarzschild radius, `mass` of the hole's (none for a body with no mass). With gravity off or
-  // pushing nothing spins: the turn of space is the pull's, as Frame Drag's gate has it
-  const spin = Math.sqrt(spinX * spinX + spinY * spinY + spinZ * spinZ)
-  const spun = spin > 0 && mass > 0 && tuning.gravity > 0
-  const ax = spun ? spinX / spin : 0
-  const ay = spun ? spinY / spin : 0
-  const az = spun ? spinZ / spin : 0
+  // The main hole's law from its row (layBody), and its spin, its chi and its axis: round a spinning hole the stars
+  // move by Kerr's law, in units of the body's own Schwarzschild radius, `mass` of the hole's
+  const second = rows[1]
+  const mass = rows[0].mass
+  const main = bodyLaw[0]
+  layBody(0, rows[0], tuning)
+  const spin = main[2]
+  const spun = spin > 0
+  const ax = main[3]
+  const ay = main[4]
+  const az = main[5]
   // The stars made this frame, from bornFrom on: each with Kerr's w round a spinning main hole (carrySpeed)
   const bornFrom = remade ? 0 : Math.min(orbiters.count, count)
   for (let i = bornFrom; i < count; i++) {
@@ -2009,7 +2029,7 @@ export function stepOrbiters (
 
   const { x, y, z, vx, vy, vz, drawnX, drawnY, drawnZ, fromX, fromY, fromZ, drawnLight, fromLight, age, color, row, rowColors } = orbiters
   const radius = shadowRadius / SHADOW_RADII
-  const taken = capture
+  const taken = bodyTaken[0]
   const elapsed = dt * speed * lightSpeed / radius
   const steps = Math.min(Math.max(Math.ceil(Math.abs(elapsed) / MAX_STEP), 1), MAX_STEPS)
   const step = elapsed / steps
@@ -2027,14 +2047,6 @@ export function stepOrbiters (
   const paired = second.mass > 0 && apartSq > 0
   const bodies = paired ? 2 : 1
   flight[FAR_CLOCK] = farClock
-  const main = bodyLaw[0]
-  main[0] = mass
-  main[1] = mass
-  main[2] = spun ? spin : 0
-  main[3] = ax
-  main[4] = ay
-  main[5] = az
-  bodyTaken[0] = taken
   bodyLift[0] = spun ? 0 : lift
   flight[GROWTH_PUSH] = spun || !(lift > 0) ? 0 : push
   for (let c = 0; c < 3; c++) {
@@ -2046,19 +2058,12 @@ export function stepOrbiters (
   // there in the stars' time, which its own laws read the star's speed beside: unless it was not there, or
   // would have had to outrun light (a cut, or the pair kept by a clock of its own), and then it stands where
   // it stands now through the frame
-  const secondSpin = Math.sqrt(second.spinX * second.spinX + second.spinY * second.spinY + second.spinZ * second.spinZ)
-  const secondSpun = paired && secondSpin > 0 && tuning.gravity > 0
+  if (paired) layBody(1, second, tuning)
+  const secondSpin = bodyLaw[1][2]
+  const secondSpun = paired && secondSpin > 0
   // Whether it moves through the frame: the bodies are placed anew for each substep only then
   let secondMoves = false
   if (paired) {
-    const law = bodyLaw[1]
-    law[0] = second.mass
-    law[1] = second.radius
-    law[2] = secondSpun ? secondSpin : 0
-    law[3] = secondSpun ? second.spinX / secondSpin : 0
-    law[4] = secondSpun ? second.spinY / secondSpin : 0
-    law[5] = secondSpun ? second.spinZ / secondSpin : 0
-    bodyTaken[1] = second.capture * second.radius
     const was = orbiters.secondWas
     const moveX = second.x - was[0]
     const moveY = second.y - was[1]

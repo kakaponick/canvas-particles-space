@@ -8,7 +8,7 @@ import { sceneOf } from './stand_in.mjs'
 const GM = 0.5
 
 export default function stars ({ law }, m) {
-  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarSecond } = m.orbiters
+  const { stepOrbiters, createOrbiters, createOrbitTuning, createStarBodies } = m.orbiters
   const { LIGHT_SPEED, PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, leastCapture, noReturn, turnaroundLift } = m.units
   // The nearest a horizon takes round a hole that does not spin, in its r_s
   const LEAST = leastCapture(0)
@@ -25,19 +25,24 @@ export default function stars ({ law }, m) {
   // `size` and `eccentricity` are the orbit the star is born on (shadow radii, and no spread), in the scene's
   // x and y; `farClock` is Far Clock; `mass` is the mass of what stands at the hole as a share of the hole's
   // (a planet's own); `capture` the surface the main body takes it at, none by default; `second` what differs of
-  // the second hole (none by default, StarSecond); `knobs` what differs of the field's knobs (OrbitTuning), which
+  // the second hole (none by default, StarBody, its `capture` in its own r_s, as advance hands it); `knobs` what differs of the field's knobs (OrbitTuning), which
   // a law may change between frames (star.tuning); `spin` the main hole's, chi along its axis; `growth` H r_s / c
   // of a growing space round the main hole (none by default).
   // It is never far enough to be replaced, so the star flown is the star read until a surface takes it
   function createStar ({ size = 4, eccentricity = 0.5, farClock = 0, mass = 1, capture = 0, second = {}, knobs = {}, spin = [0, 0, 0], growth = 0 } = {}) {
     const orbiters = createOrbiters(createRandom(1))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity, ...knobs }
-    const pair = { ...createStarSecond(), ...second }
+    // The bodies the stars read (StarBody): the main hole at the origin, its Schwarzschild radius its mass, and the
+    // second, taking at its `capture` times its Schwarzschild radius
+    const bodies = createStarBodies()
+    Object.assign(bodies[0], { mass, radius: mass, taken: capture, spinX: spin[0], spinY: spin[1], spinZ: spin[2] })
+    const { capture: secondCapture = 0, ...secondRow } = second
+    const pair = Object.assign(bodies[1], secondRow, { taken: secondCapture * (second.radius ?? 0) })
     const star = {
       fly (seconds) {
         stepOrbiters(
-          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, capture, mass, spin[0], spin[1], spin[2], EQUATOR, 1,
-          1, 1, palette, null, tuning, TURN, farClock, pair, turnaroundLift(growth), growth * growth
+          orbiters, 1, size, eccentricity, seconds < 0 ? -1 : 1, Math.abs(seconds), SHADOW_RADII, bodies, EQUATOR, 1,
+          1, 1, palette, null, tuning, TURN, farClock, turnaroundLift(growth), growth * growth
         )
       },
       // Puts it at a place with a velocity, both in the orbit's plane
@@ -1067,8 +1072,10 @@ export default function stars ({ law }, m) {
     // Orbits of a = 52 r_s, e = 0.9: from 5.2 to 99 r_s, and a star of r_t 20 r_s
     const orbiters = createOrbiters(createRandom(3))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitClosest: 1.3, orbitEscape: Infinity, starRadius: 0.2, starMass: 1e-6 }
+    const bodies = createStarBodies()
+    Object.assign(bodies[0], { mass: 1, radius: 1 })
     stepOrbiters(
-      orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, 0, 1, 0, 0, 0, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0, createStarSecond()
+      orbiters, 128, 20, 0.9, 1, 0, SHADOW_RADII, bodies, EQUATOR, 1, 1, 1, palette, null, tuning, TURN, 0
     )
     let nearest = Infinity
     for (let i = 0; i < orbiters.count; i++) nearest = Math.min(nearest, Math.hypot(orbiters.x[i], orbiters.y[i], orbiters.z[i]))

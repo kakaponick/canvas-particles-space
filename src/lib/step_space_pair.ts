@@ -50,8 +50,8 @@ import { SPACE_OWN_CLOCK_GLSL } from './step_space_clock'
 // before leaves dead: the defaults' step at E67, which spread the frame's text through that loop, took 1.124 of
 // the step before it, and fxc's most live inside the loop 390 components against 384; the floor's loop so
 // written, 387 and 1.037 (docs/step_cost.md, E67's floor)
-export const SPACE_PAIR_GLSL = `    float capture = s_captureRadius * worldPerPixel;
-    float secondCapture = b_capture(1) * worldPerPixel;
+export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel);
+    float secondCapture = bodyCapture(1, worldPerPixel);
     // Two holes at Pull Falloff 2, Relativity 1 and Gravity 1, and where one spins at Frame Drag 1 and Drag Falloff 0: within both
     // reaches a body moves on the geodesic of their metric (pairClosed, step_pair.ts), each hole 2 G M / c^2 across by its pull, read no
     // nearer than its capture radius nor PAIR_FLOOR of its horizon (units.ts): held nearer, and inside a floor the hole's own law moves it
@@ -158,7 +158,7 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
         if (!handed) {
           pair = pairAt(turn, left);
           centres = vec3[2](pair.first, pair.second);
-          float met = horizonMet(moveFrom, at, vec3(0.0), captures[ownHole]);
+          float met = bodyTakes(ownHole, moveFrom, at, vec3(0.0), worldPerPixel);
           if (met >= 0.0) {
             taken = ownHole + 1;
             at = pairLab(mix(moveFrom, at, met), pair, ownHole, light);
@@ -201,26 +201,16 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           nearest = min(nearest, away); if (space < room) { room = space; toward = from / away; }
           if (orbitScale != 0.0) streamOf(from, pullAt(away, shadows[k], worldPerPixel) / away, orbitScale, swirl, swirlRate, swirlAim, circlings[k]);
           if (ownIt) continue;
-          vec3 momentum = cross(from, kept);
-          float pull = pullAt(away, shadows[k], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away;
-          force -= k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadows[k], worldPerPixel) / away, pull, comoving(from), light) : from * (pull - pushed);
+          // (the other's spin left out, as the header says)
+          force -= bodyPull(k, from, away, kept, 0.0, vec3(0.0), vec4(0.0), false, false, pushed, worldPerPixel, light, sPace, closeForce);
         }
         if (handed) force = carry;
         handed = false;
-        // The hole's own pull: round a spinning hole Kerr's with the constants the piece opened with, which closes it,
-        // and the push of its turning space, s's pace its Sigma / r^2; else Schwarzschild's by its own clock
-        {
-          float away = max(length(at), 1.0);
-          if (spunOwn) {
-            float lean = 0.5 * spins[ownHole] * schwarzschild * dot(at, axis) / (away * away);
-            sPace = 1.0 + s_gravityRelativity * lean * lean;
-            if (ownOpened) closeForce = kerrClose(at, away, axis, spins[ownHole], ownHeld, shadows[ownHole], worldPerPixel, true);
-          } else {
-            vec3 momentum = cross(at, kept);
-            force -= at * (pullAt(away, shadows[ownHole], worldPerPixel) * wellPull(dot(momentum, momentum), away, light) / away);
-          }
-          force -= ownHole == 0 ? pair.firstFall : pair.secondFall;
-        }
+        // The hole's own pull (bodyPull): round a spinning hole Kerr's with the constants the piece opened with, which
+        // closes it, and the push of its turning space, s's pace its Sigma / r^2; else Schwarzschild's by its own clock,
+        // which no growing space pushes; less the hole's own fall, which the frame shares
+        force -= bodyPull(ownHole, at, max(length(at), 1.0), kept, spins[ownHole], axis, ownHeld, ownOpened, true, 0.0, worldPerPixel, light, sPace, closeForce);
+        force -= ownHole == 0 ? pair.firstFall : pair.secondFall;
         swirlRate *= sPace;
         swirlAim *= sPace;
         vec3 shut = closeSpan < 0.0 ? vec3(1.0, 0.0, 0.0) : kickOver(closeSpan, orbiting, swirlRate);
@@ -239,11 +229,7 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
         vec3 openForce = vec3(0.0);
         float turnSpeed = 0.0;
         ownOpened = spunOwn;
-        if (spunOwn) {
-          float away = max(length(at), 1.0);
-          openForce = kerrOpen(at, away, kept, axis, spins[ownHole], shadows[ownHole], worldPerPixel, light, true, ownHeld);
-          turnSpeed = abs(kerrRate(at, away, axis, spins[ownHole], ownHeld, shadows[ownHole], light)) * length(cross(axis, at));
-        }
+        if (spunOwn) turnSpeed = bodyTurn(ownHole, at, max(length(at), 1.0), kept, spins[ownHole], axis, true, worldPerPixel, light, ownHeld, openForce);
 ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = streamKick(kept, flow, force * sPace + openForce + swirlAim, 0.5 * spanS, orbiting, swirlRate, turnOpen);
         moveFrom = at;
         at += comovingMove(streamMove(moving, turnOpen, spanS), at - centres[0], pushed < 0.0);

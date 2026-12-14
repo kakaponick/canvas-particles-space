@@ -4,25 +4,6 @@ Two faults run through the code: one thought held in several places (two holes, 
 TypeScript), or several thoughts in one place (`advance`). `scene.ts`, `particle_renderer.ts` and `film.ts`
 are 2 400 to 2 950 lines: none is read in one call.
 
-### G2. The bodies are a list
-
-Sources: bodies 2.7.
-
-- **Now.** The step reads each hole from the bodies' table (`BODY_TABLE` of `step_numbers.ts`, `b_<name>(k)`,
-  `bodyAt`, `bodyVel`, `bodySpin`), rows of `u_step` after its own numbers, and the composite follows each hole's
-  lens by one text (`tracedLook`) and draws each shadow and ring by one (`shadowEdgeOf`, `shadowBeside`,
-  `ringLight`). Left: a body's pull, its turn of space and what it takes are still written in the loops over the
-  holes in `stepSpace` and in the floor's loop (`step_space_pair.ts`), not three functions of `step_laws.ts`'s text
-  (it stands at 399 lines: a part of its own joined into it), and the stars' pulls are a third text of each
-  hole's in `orbiters.ts` (2.7), which a list of the same rows on the main thread would read.
-- **Keep.** A loop is called in one place (`main` in `field_step.ts` says why). Measured when the operator lifts
-  the word of 13.12.2026: the second hole's traced lens costs the composite a sweep a pixel where it bends
-  (`bench.mjs passes` with a second hole, a row in `docs/frame_cost.md`); the step's pass and cold compile with
-  the table (`step_pair.mjs`); on a tracer still the sky round the second hole stands where the ray followed
-  directly from its camera puts it, its higher images within a pixel.
-- **Done when.** The three functions are `step_laws.ts`'s and each loop over the holes calls them; the stars read
-  the bodies' rows.
-
 ### G5. What is a show leaves the laws
 
 Sources: step 1.5, light 1.1.

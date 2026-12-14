@@ -420,7 +420,7 @@ export default function rays ({ law, waiting }, m) {
   const starText = cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starLight').text
   const starRun = readGlsl(starText, CARD)
   law('Round a spinning hole an orbiting star\'s light is shifted by its motion as the observer who turns with space counts it, and by that observer\'s own turn along the way the light leaves: stars on Kerr\'s circular orbits in the equator going with the spin and against it, at spins 0.5 and 0.9, and a fall from rest far away, seen edge on from 29 r_s, as the null geodesics followed directly shift them, each g to 1%, through the half floats of their rows', t => {
-    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
+    const { createOrbiters, createOrbitTuning, createStarBodies, stepOrbiters, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
     const half = h => { const e = (h >> 10) & 31; const f = h & 1023; return (h & 0x8000 ? -1 : 1) * (e === 0 ? f * 2 ** -24 : (1 + f / 1024) * 2 ** (e - 15)) }
     const camera = 1 / (2 * 29)
     let reached = 0
@@ -452,8 +452,11 @@ export default function rays ({ law, waiting }, m) {
         // stars keep it: dr / ds along the radius (ds = dtau in the equator), L / r round the axis
         const orbiters = createOrbiters(m.random.createRandom(1))
         const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
-        const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, spin, 0, [1, 0, 0, 0, 0, 1, 0, 1, 0], 1,
-          1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
+        // The bodies the stars read: the main hole alone, of its full mass, spinning along y, taking none
+        const bodies = createStarBodies()
+        Object.assign(bodies[0], { mass: 1, radius: 1, spinY: spin })
+        const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, bodies, [1, 0, 0, 0, 0, 1, 0, 1, 0], 1,
+          1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0)
         fly(0)
         orbiters.x[0] = r / 2
         orbiters.y[0] = orbiters.z[0] = orbiters.vy[0] = 0

@@ -4,7 +4,7 @@
 // round a hole that spins (its constants and its turn of space here, its pull, its turn of a body and its
 // clocks in step_kerr.ts, whose text LAWS_GLSL joins where it stands), where a move meets a horizon, Inertia
 // and the push a change of the flight gives; then Expansion, space growing between the flight's matter, whose
-// text step_expansion.ts holds and LAWS_GLSL joins last.
+// text step_expansion.ts holds; then a body's pull, turn of space and what it takes by its index (step_bodies.ts).
 // Each is a function of the step's numbers (s_<name>) and of what it is given, and keeps nothing: a law that
 // holds for any body is written here once, for a hole whose shadow's radius it is handed
 import { KERR_GLSL } from './step_kerr'
@@ -12,6 +12,7 @@ import { PAIR_GLSL } from './step_pair'
 import { EXPANSION_GLSL } from './step_expansion'
 import { STREAM_GLSL } from './step_stream'
 import { BOUNDS_GLSL } from './step_bounds'
+import { BODY_LAWS_GLSL } from './step_bodies'
 import { LAST_ORBIT, LEAST_CLIMB, PAIR_FLOOR, PHOTON_SPHERE, SHADOW_RADII, horizonRadius, leastRoom } from './units'
 // The step's units and bounds, for the modules and the step's model that read them here (step_bounds.ts)
 export { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL, EXPANSE_MIDDLE, EXPANSE_SIDE, ORBIT_FORCE_UNIT, SPEED_LEAST, SPEED_MOST, VISCOUS_KEEP, speedTail } from './step_bounds'
@@ -391,4 +392,4 @@ ${STREAM_GLSL}
     return vec3(u.xy, light * across * sinhApart(u.z / (light * across), turn));
   }
 
-${EXPANSION_GLSL}`
+${EXPANSION_GLSL}${BODY_LAWS_GLSL}`

@@ -73,7 +73,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts`, `scripts/lab/sheet.mjs` |
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
-| G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `orbiters.ts` |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
 | G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |
 
@@ -160,3 +159,13 @@ stand unrun, their laws and rows in place:
   back. Left: finding the pass that draws other bytes from one play to the next (20 to 31 of 3 686 400 bytes, 1
   level, in the Merger preset's frame a seek lands on) asks two plays compared pass by pass, which only a run
   shows; `lab.mjs seek`'s Merger scene keeps its `waits: 'G17'`. No tests, the operator's word of 13.12.2026.
+- **G2, the bodies are a list.** Built 14.12.2026: the step reads each hole from the bodies' table (`BODY_TABLE`,
+  `b_<name>(k)`), a hole's pull, its turn of space as a piece opens and what it takes are three functions of its
+  index that each loop over the holes calls (`bodyPull`, `bodyTurn`, `bodyTakes` in `step_bodies.ts`), the composite
+  follows each hole's lens by one text (`tracedLook`), and the stars read the same bodies as a list of rows
+  (`StarBody`, `layBody` in `orbiters.ts`). Unrun: what the second hole's traced lens costs the composite, a sweep a
+  pixel where it bends (`bench.mjs passes` with a second hole, a row in `docs/frame_cost.md`); the step's pass and
+  cold compile with the table and the three functions (`step_pair.mjs`), and its bytes against the text before
+  (`step_hash.mjs`); on a tracer still, the sky round the second hole where the ray followed directly from its
+  camera puts it, its higher images within a pixel; and the stars' laws on the bodies' list (`pnpm test`). No
+  tests, the operator's word of 13.12.2026.

@@ -68,8 +68,6 @@ numbers or on a still.
   (`frame`, `settings`, `blast`, `titleLife`).
 - **1.10 Two arguments of time** and **1.11 Euler on the main thread** (D3's Now): `stepSpring`'s result hangs
   on the frame rate, where the shape's spring in the step has a closed form.
-- **2.7 The stars' pull is a third text of each hole's**: since E6 one function for either hole (`bodyPull` in
-  `orbiters.ts`, held to the step's by its mirror row), beside the step's two blocks of each law.
 - **2.10 The merger.** The chirp stops at Orbit Floor: 2 f_orb ≈ 0.058 c/r_s against the ringing's ≈ 0.086, a
   jump of 1.5 that Handover smooths. [inferred: the numbers]
 - **2.11 The supernova is a show.** Exponentials of Blast Clock; matter flies at `matterSpeed` 0.4 c (nature

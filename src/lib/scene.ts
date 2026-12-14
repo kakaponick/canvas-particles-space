@@ -47,7 +47,7 @@ import { createFieldRingSettings } from './field_ring'
 import { LATTICE_LINES_PER_SIDE, createLatticeSettings, latticeAnchor } from './space_lattice'
 import { FLOW_KEYS, FLOW_METRES_OFF, createFlowSettings, layPath, leanPlane, resetFlow, shareFlow, stepFlow, turnFlow } from './flows'
 import { heldFlight } from './base_speed'
-import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, createStarSecond, kickOrbiters, stepOrbiters } from './orbiters'
+import { clearOrbiters, copyOrbitTuning, createOrbitTuning, createOrbiters, createStarBodies, kickOrbiters, stepOrbiters } from './orbiters'
 import { STAR_TABLE, starTable } from './tidal_debris'
 import { CARRIED, carry, carryNone, closingSpan, createPair, kickPair, leaveMass, mergeSpins, precessPair, spinAlong, stepPair } from './companion'
 import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
@@ -544,7 +544,8 @@ function createSceneParts (seed: number, input: SceneInput) {
   const orbitTuning = createOrbitTuning(input.settings)
   // Star Index's table of mass, a star's before any pass has taken part of it (starTable in tidal_debris.ts)
   const starIndexTable = new Float64Array(STAR_TABLE)
-  const starSecond = createStarSecond()
+  // The bodies' list the stars read (StarBody of orbiters.ts), the main hole first, filled in place each frame
+  const starBodies = createStarBodies()
   const pair = createPair()
   const shadowShape = createShadowShape()
   // The Einstein ring of the main hole from where the camera stands (createRingRatio)
@@ -1076,7 +1077,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     handed, held, jetHeld, own, jetPair, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
-    echoLined, streams, ringEnergy, nebulaSpace, field, orbiters, orbitTuning, starIndexTable, starSecond, pair,
+    echoLined, streams, ringEnergy, nebulaSpace, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
     shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     sheetPose, equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, seen, background, frameRest, frame, sheetAsked, made
@@ -3121,7 +3122,7 @@ function stepStars (
   pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
 ): void {
   const {
-    own, ringEnergy, orbiters, orbitTuning, starIndexTable, starSecond, pair, spawn, settings, world, view, equator,
+    own, ringEnergy, orbiters, orbitTuning, starIndexTable, starBodies, pair, spawn, settings, world, view, equator,
     frame
   } = p
   const { frameScale, dt, present, state, reducedMotion } = clocks
@@ -3177,25 +3178,37 @@ function stepStars (
     // their unit, the Schwarzschild radius of the main hole as it has grown, at its full size as they are;
     // its mass is what the main one has not taken of it yet, so the two weigh together what the pair weighs
     // less what its waves have carried away, all the way into one (leaveMass). It takes them at its own
-    // surface of no return, which no planet in the main hole's stead moves
+    // surface of no return, which no planet in the main hole's stead moves. Each is a row of the bodies' list
+    // (StarBody), the main one at the stars' origin, its Schwarzschild radius its mass
     const starUnit = SHADOW_RADII / pair.growth
-    starSecond.mass = pair.companion * (1 - pair.merged) / pair.growth
-    starSecond.x = (companionSceneX - mainSceneX) * starUnit
-    starSecond.y = (companionSceneY - mainSceneY) * starUnit
-    starSecond.z = (companionSceneZ - mainSceneZ) * starUnit
-    starSecond.radius = pair.companion / pair.growth
-    starSecond.capture = secondTaken
-    starSecond.spinX = settings.companionSpinRight
-    starSecond.spinY = -settings.companionSpinUp
-    starSecond.spinZ = -settings.companionSpinToward
+    const first = starBodies[0]
+    first.mass = massShare * lighter * holeGrowth
+    first.x = 0
+    first.y = 0
+    first.z = 0
+    first.radius = first.mass
+    first.taken = mainTaken * holeGrowth
+    first.spinX = settings.spinRight
+    first.spinY = -settings.spinUp
+    first.spinZ = -settings.spinToward
+    const second = starBodies[1]
+    second.mass = pair.companion * (1 - pair.merged) / pair.growth
+    second.x = (companionSceneX - mainSceneX) * starUnit
+    second.y = (companionSceneY - mainSceneY) * starUnit
+    second.z = (companionSceneZ - mainSceneZ) * starUnit
+    second.radius = pair.companion / pair.growth
+    second.taken = secondTaken * second.radius
+    second.spinX = settings.companionSpinRight
+    second.spinY = -settings.companionSpinUp
+    second.spinZ = -settings.companionSpinToward
     // A change of the flight pushes them as it pushes the field, in the world's speed of light, scene units
     // per 60 Hz frame at the hole's depth; they keep time by it, Orbit Speed times
     kickOrbiters(orbiters, speed, settings.light * settings.holeDepth / settings.focal)
     frame.orbitCount = stepOrbiters(
       orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
-      shadowRadius, mainTaken * holeGrowth, massShare * lighter * holeGrowth, settings.spinRight, -settings.spinUp, -settings.spinToward, equator, world.light,
+      shadowRadius, starBodies, equator, world.light,
       holeGrowth * state.orbitBrightness, state.orbitTrail, spawn.palette, settings.ringEnergy, orbitTuning, seenTurn,
-      state.gravityFarClock, starSecond, settings.holeLift, starPush
+      state.gravityFarClock, settings.holeLift, starPush
     )
     // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
     // took becomes its debris, from its outer layers, on its orbit (field_step.ts), placed by its own table of

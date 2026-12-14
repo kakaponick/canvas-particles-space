@@ -170,11 +170,14 @@ export default function heat ({ law }, m) {
     // that does not spin, its row's light read back from its half floats as the program unpacks them, is its
     // speed round the hole as the observer at rest beside it counts it, 1 / sqrt(r / r_s - 1.5) in light's for
     // GM = 0.5, and its climb's doublings 0.5 log2(1 - r_s / r), each to a half float's 2^-11
-    const { createOrbiters, createOrbitTuning, createStarSecond, stepOrbiters, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
+    const { createOrbiters, createOrbitTuning, createStarBodies, stepOrbiters, STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT } = m.orbiters
     const orbiters = createOrbiters(m.random.createRandom(1))
     const tuning = { ...createOrbitTuning(m.particle_store.useParticleStore.getState()), orbitSizeSpread: 0, orbitEccentricitySpread: 0, orbitInclination: 0, orbitEscape: Infinity }
-    const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, 0, 1, 0, 0, 0, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1,
-      1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0, createStarSecond())
+    // The bodies the stars read: the main hole alone, of its full mass, taking none
+    const bodies = createStarBodies()
+    Object.assign(bodies[0], { mass: 1, radius: 1 })
+    const fly = seconds => stepOrbiters(orbiters, 1, 4, 0, 1, seconds, m.units.SHADOW_RADII, bodies, [1, 0, 0, 0, 1, 0, 0, 0, 1], 1,
+      1, 1, m.particle_simulation.createPaletteSampler([]), null, tuning, [1, 0, 0, 0, 1, 0], 0)
     fly(0)
     orbiters.x[0] = 6
     orbiters.y[0] = orbiters.z[0] = orbiters.vx[0] = orbiters.vz[0] = 0

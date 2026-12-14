@@ -21,7 +21,7 @@ Changes with it:
 - A new thing that clears round the main shadow clears round `drawnAtHole`.
 - A new law of the main body that goes by its mass takes `heavy` in the step and `bodyMass` in `advance`; `s_holeRadius` and `horizon` are the unit of length.
 - Still the hole's under a lighter planet: the photon ring (hidden under it), the traced disc (drawn at the whole mass only), the planet's face (drawn unbent), and the light on the sheet and Sheet Marks.
-- Ray Image's share is one number for both holes, so beside a second hole it stays whole; G2's list of bodies gives each its own.
+- Ray Image's share is one number for both holes, so beside a second hole it stays whole.
 
 Checked:
 
