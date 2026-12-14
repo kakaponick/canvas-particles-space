@@ -85,7 +85,8 @@ export const ECHO_LIGHT_LIMIT = 2 ** 14
 // the table's time follows its slowest texels, those a hole leaves as their light gets there, lit at 48 to 96 shots,
 // and 943 of those tables' 720 896 that run to it dark, a few dozen a table by a hole (the table 2.0 to 2.3 times its
 // time at 32: F38 of docs/physics_plan.md). In nature light reaches every place a hole has left, there by going
-// round the hole past the half turn movingMarch leaves (F42)
+// round the hole past the half turn movingMarch leaves: the card lays the table from the blast's light front first
+// (ECHO_FRONT, F42), and the search runs only on the texels the front leaves dark
 export const ECHO_SHEET_ANGLES = 256
 const ECHO_MOVING_SHOTS = 96
 // The search's own numbers (movingLeg), which hold its shots down and shape no picture: a launch's step at most,
@@ -2382,7 +2383,13 @@ export const LIGHT_PULL_GLSL = `  // dt / dl of light moving at "velocity" by it
 
 // The moving pair's light, its march's loop `most` times the card's steps at most: past 1 the march is handed its
 // steps (the sheet table's pass where a hole outruns the light, F26), at 1 it takes the card's
-const echoMovingGlsl = (most: number) => `${PAIR_LIGHT_GLSL}
+const echoMovingGlsl = (most: number) => `${ECHO_MOVING_PULL_GLSL}
+
+${echoMovingMarchGlsl(most)}`
+
+// The pair's light up to its march: the pull, the holes where they stand, the moment each is heard at, which the
+// march and the blast's light front (ECHO_FRONT) share
+const ECHO_MOVING_PULL_GLSL = `${PAIR_LIGHT_GLSL}
 
 ${LIGHT_PULL_GLSL}
 
@@ -2546,9 +2553,10 @@ ${PAIR_CLOCK_GLSL}
       turning = min(turns.x / echoSwing(share.x, slope.x, from1, then1, v, paced), turns.y / echoSwing(share.y, slope.y, from2, then2, v, paced));
     }
     return ticking;
-  }
+  }`
 
-  // Light followed from x0 moving at v0 through that pair, which stands t0 after its moment as the light sets
+// The march of the pair's light, its loop `most` times the card's steps at most
+const echoMovingMarchGlsl = (most: number) => `  // Light followed from x0 moving at v0 through that pair, which stands t0 after its moment as the light sets
   // out and turns on "slow" times as far as the light's own time runs, until it crosses the plane dot(x, way) =
   // level from below, or, with way 0, the sphere |x| = level round the origin outward: 1 where it does, with its
   // place, its velocity, its light-time and light's clock there; -1 or -2 where the first hole or the second
@@ -3329,6 +3337,435 @@ ${echoMovingLegGlsl(outrun)}
 `
 export const echoSheetFragmentShaderSource = echoSheetSource(false)
 export const echoSheetOutrunShaderSource = echoSheetSource(true)
+
+// The blast's light front over the sheet (F42 by way B, the decision of 14.12.2026 under the operator's standing
+// word of 09.12.2026; F26's law: a place is lit at the least of its images' times wherever light reaches it). The
+// table is laid from the front itself, as the lab's reference front is (scripts/lab/sheet_front.mjs): launches over
+// the whole sky, each followed by the march's own pull and steps (echoMovingPull, ECHO_LEG_STEP) past every sphere a
+// row of the table stands on, each crossing kept, outward and inward, however often the light has gone round a
+// hole and with no cut at half a turn; then the triangles between neighbouring launches laid on each row, a texel
+// inside a triangle's three landings lit at their weighted time, and the least of all its crossings its first
+// light. A place a hole has left is lit as one a hole outran: by the light that goes round the hole, which the
+// search's planes miss. The search (echoMovingLeg) runs after it only on the texels no triangle lit (the depth the
+// front leaves, ECHO_FRONT), so it seeks no light the front found.
+//
+// The sky's launches: `down` + 1 rings of polar angle from the sheet's foot direction (the blast's own toward the
+// sheet, -normal), poles included, each of `across` launches round it and its first again at its end, so a
+// triangle's corners stand at fixed offsets in the launches' records (n, n + 1, n + W, n + W + 1, W = across + 1).
+// A march keeps the first `kept` crossings of each of `band` rows' spheres, and whether it made more; the march is
+// run a band of rows at a time, its records the words a transform feedback keeps (no texture, no unit). The
+// thresholds are the lab's: a triangle whose rays cross the row alike (as many times, each the same way) is laid
+// where its landings stand within `rough` radians; one whose rays do not, as far as they go together (each
+// crossing up to it the same way, its landings within `spread`, or `stretch` times the launches' spread and
+// `widest`); on a row past the holes' (twice their reach and 12 r_s from the blast) a crossing whose three times
+// stand farther apart than the slowest light crosses its landings and 0.05 r_s / c is two wavefronts' and lights
+// nothing. A light lasts `late` r_s / c past the band's farthest sphere's distance at c, and within 1.5 horizons of
+// a hole `hover` r_s / c, as the lab's.
+// A simplification, the agent's under the operator's standing word of 09.12.2026, taken 14.12.2026 (F42, way B).
+// What it leaves out: the lab's halvings, a triangle halved where its rays part down to where they cross alike,
+// here a fixed sky of 512 by 256 launches (0.012 rad apart round the equator, half a texel's angle); a light in a
+// sliver of launches narrower than that (by a photon sphere, where neighbouring launches part) lights no triangle,
+// and its texel is the search's; a triangle about the sheet's foot direction (wider than a radian round it) or
+// across the table's seam of angle lays no texel past the seam, which the search takes. Where it stops holding: by
+// the holes' photon spheres, more the closer and faster the pair, and over texels a few hundredths of a radian
+// from the foot. Nature's law, the halvings on the card, wants a pass that lays the triangles' own list as they part,
+// some 5.9 million rays round the survey's pairs (33 minutes on the lab's 14 threads), past what a trace can take;
+// the front's own cost is taken unmeasured (no tests, the operator's word of 13.12.2026)
+export const ECHO_FRONT = {
+  across: 512, down: 256, band: 8, kept: 3,
+  rough: 0.5, spread: 0.03, stretch: 1.25, widest: 0.25, late: 64, hover: 16,
+  // A crossing kept in two words, a band's records in a launch's (bytes), the draws a band's march is cut into at
+  // the card's steps (each held under a driver's watchdog), and how wide in angle round the sheet's foot a triangle
+  // is left to the search
+  words: 0, stride: 0, draws: 4, pole: 1
+}
+ECHO_FRONT.words = ECHO_FRONT.band * ECHO_FRONT.kept * 2
+ECHO_FRONT.stride = ECHO_FRONT.words * 4
+// The launches' records, the column past the last included, and the triangles' pairs a row's draw lays (the last
+// record's quad, past which no ring stands, left out)
+export const ECHO_FRONT_RECORDS = (ECHO_FRONT.across + 1) * (ECHO_FRONT.down + 1)
+export const ECHO_FRONT_QUADS = (ECHO_FRONT.across + 1) * ECHO_FRONT.down - 1
+// What a march's transform feedback keeps, in order: four words a name
+export const ECHO_FRONT_VARYINGS = Array.from({ length: ECHO_FRONT.words / 4 }, (_, k) => `v_front${k}`)
+// The scatter's attributes, each corner's first two crossings and its third, in its own vertex array (location 0,
+// the quad's in every other, left out)
+export const ECHO_FRONT_ATTRIBUTES = {
+  a_lead0: 1, a_last0: 2, a_lead1: 3, a_last1: 4, a_lead2: 5, a_last2: 6, a_lead3: 7, a_last3: 8
+} as const
+// A crossing's word where none was kept: its two angles past their range
+const FRONT_EMPTY = 0x3FFFFFFF
+
+/**
+ * A row of the sheet table as the front's scatter is sent it, into `out`: its texels' polar angle from the sheet's
+ * foot direction, the radius of its sphere round the blast, the slowest light on that sphere (0 on a row by the
+ * holes, within twice their reach and 12 r_s of the blast, where the test of one wavefront's times is not made),
+ * and how a light-time is laid in depth (over the farthest sphere and `late` past it). The slowest light is the weak
+ * field's coordinate speed of light, 1 less the holes' r_s over their least distance from the sphere, 5% under it
+ * (the lab's is the least over 400 places of the sphere, 5% under). Allocates nothing.
+ */
+export function frontRow (out: Float64Array, shape: ArrayLike<number>, row: number) {
+  const S = ECHO_SHEET
+  const r = shape[S.r0] * Math.expm1(shape[S.span] * row / (ECHO_TABLE_RADII - 1))
+  const depth = shape[S.depth]
+  const radius = Math.hypot(r, depth)
+  const reach = Math.max(Math.hypot(shape[S.first], shape[S.first + 1], shape[S.first + 2]), Math.hypot(shape[S.second], shape[S.second + 1], shape[S.second + 2]))
+  const far = shape[S.r0] * Math.expm1(shape[S.span])
+  out[0] = Math.atan2(r, depth)
+  out[1] = radius
+  out[2] = radius > 2 * reach + 12 ? 0.95 * Math.max(1 - (shape[S.sizes] + shape[S.sizes + 1]) / (radius - reach), 0.05) : 0
+  out[3] = 1 / (Math.hypot(far, depth) + ECHO_FRONT.late + 1)
+  return out
+}
+
+// GLSL ES 1.00's text of the pair's light in a GLSL ES 3.00 shader: the clock's table read by texture() at high
+// precision, and the march's flag "round", a function's name in 3.00, named again
+const es3 = (text: string) => text.split('uniform sampler2D u_clockTable').join('uniform highp sampler2D u_clockTable').replace(/texture2D\(/g, 'texture(')
+  .replace(/\bround\b/g, 'roundSphere')
+
+const FRONT_W = ECHO_FRONT.across + 1
+const TWO_PI = (2 * Math.PI).toFixed(8)
+const PI = Math.PI.toFixed(8)
+
+// The front's march: a launch's light followed through the pair as the sheet's pass has it, its crossings of the
+// band's spheres kept (gl_InstanceID and u_frontBand.z the launch's record)
+export const echoFrontMarchShaderSource = `#version 300 es
+  precision highp float;
+  precision highp int;
+
+  // The pair and the sheet as the sheet table's pass is sent them (echoSheetSource)
+  uniform vec4 u_sheetFirst;
+  uniform vec4 u_sheetSecond;
+  uniform vec4 u_sheetSizes;
+  uniform vec4 u_sheetTurn;
+  uniform vec4 u_sheetFirstSpin;
+  uniform vec4 u_sheetSecondSpin;
+  uniform vec4 u_sheetNormal;
+  uniform vec4 u_sheetAxis;
+${SHEET_CLOCK_UNIFORMS.map(name => `  uniform vec4 u_${name};`).join('\n')}
+  // The band's first row, how far the fastest hole outruns the light (echoSheetOutrun), the draw's first record
+  uniform vec4 u_frontBand;
+
+${es3(ECHO_PAIR_GLSL)}
+
+${es3(ECHO_MOVING_PULL_GLSL)}
+
+${ECHO_FRONT_VARYINGS.map(name => `  flat out uvec4 ${name};`).join('\n')}
+
+  // The crossings kept, two words each, a row's ${ECHO_FRONT.kept} in turn: the landing's angle round the sheet's
+  // foot direction and its polar angle from it in 15 bits each, 1 << 30 where the light crossed inward and, on a
+  // row's last, 1 << 31 where it crossed more often than kept; and the light-time's bits. And each row's count
+  uint frontKept[${ECHO_FRONT.words}];
+  int frontCount[${ECHO_FRONT.band}];
+
+  // Keeps the crossing of row b's sphere at "landed" (a unit direction) at light-time "time"
+  void frontKeep (int b, vec3 landed, float time, bool outward, vec3 down, vec3 axis, vec3 side) {
+    int count = frontCount[b];
+    if (count >= ${ECHO_FRONT.kept}) {
+      frontKept[${2 * ECHO_FRONT.kept} * b + ${2 * (ECHO_FRONT.kept - 1)}] |= 0x80000000u;
+      return;
+    }
+    float polar = acos(clamp(dot(landed, down), -1.0, 1.0));
+    float about = atan(dot(landed, side), dot(landed, axis));
+    uint u = uint(clamp(floor((about + ${PI}) / ${TWO_PI} * 32766.0 + 0.5), 0.0, 32766.0));
+    uint w = uint(clamp(floor(polar / ${PI} * 32766.0 + 0.5), 0.0, 32766.0));
+    frontKept[${2 * ECHO_FRONT.kept} * b + 2 * count] = u | (w << 15u) | (outward ? 0u : 0x40000000u);
+    frontKept[${2 * ECHO_FRONT.kept} * b + 2 * count + 1] = floatBitsToUint(time);
+    frontCount[b] = count + 1;
+  }
+
+  // Light launched from the blast along v0 through the pair (echoMovingMarch's steps and pull, the pair "slow" times
+  // as far as the light's own time, the outrun's steps), with no cut at half a turn: each crossing of the band's
+  // spheres kept (frontKeep), the step's cubic cut at the sphere by two secants and its clock carried to there as
+  // the march's. It ends where a hole takes it, where it hovers within 1.5 horizons of a hole for
+  // ${ECHO_FRONT.hover} r_s / c, where it heads out past the band's farthest sphere and 8 times the holes' reach,
+  // ${ECHO_FRONT.late} r_s / c past that sphere's distance at c, or where its steps are spent
+  void echoFrontMarch (vec3 v0, float firstRow, float steps, vec3 first, vec3 second, vec4 sizes, vec4 turned, float slow, vec3 firstSpin,
+    vec3 secondSpin, vec3 down, vec3 axis, vec3 side, float r0, float span, float depth, ${clockParams()}) {
+    float radii[${ECHO_FRONT.band}];
+    for (int b = 0; b < ${ECHO_FRONT.band}; b++) {
+      float r = r0 * (exp(span * (firstRow + float(b)) / ${(ECHO_TABLE_RADII - 1).toFixed(1)}) - 1.0);
+      radii[b] = sqrt(r * r + depth * depth);
+    }
+    float cap = radii[${ECHO_FRONT.band - 1}];
+    float ends = max(1.05 * cap, 8.0 * max(length(first), length(second)));
+    vec4 held = sizes;
+    vec4 run = vec4(0.0);
+    vec3 at = vec3(0.0);
+    vec3 going = v0;
+    vec3 stageAt = at;
+    vec3 stageGoing = v0;
+    vec3 sumAt = vec3(0.0);
+    vec3 sumGoing = vec3(0.0);
+    float t = 0.0;
+    float stageTime = 0.0;
+    float time = 0.0;
+    float r = 0.0;
+    float h = 0.0;
+    float hovered = 0.0;
+    float begun = 0.0;
+    float middle = 0.0;
+    vec2 near = vec2(0.0);
+    float turning = 1.0e30;
+    int stage = 0;
+    for (int i = 0; i < ${4 * ECHO_MOVING_STEPS * ECHO_OUTRUN_MOST}; i++) {
+      if (float(i) >= 4.0 * steps) break;
+      vec3 pull;
+      float ticking = echoMovingPull(stageAt, stageGoing, stageTime, 1.0, slow, first, second, vec3(0.0), sizes, turned, firstSpin, secondSpin, ${clockArgs()},
+        pull, near, held, run, turning);
+      if (ticking < 0.0) return;
+      if (stage == 0) {
+        float speed = length(going);
+        if (!(speed < 1.0e6)) return;
+        vec2 swift = max(vec2(1.0), slow * run.xy);
+        h = ${ECHO_LEG_STEP.toFixed(2)} * min(echoStride(near.x, held.z / ${HORIZON_MET}) / (near.x < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.z ? swift.x : 1.0),
+          held.y > 0.0 ? echoStride(near.y, held.w / ${HORIZON_MET}) / (near.y < ${ECHO_MOVING_SWEEP.toFixed(1)} * run.w ? swift.y : 1.0) : 1.0e30) / speed;
+        float paced = max(slow * ticking, 0.000001);
+        h = min(h, ${(ECHO_MOVING_TURN / ECHO_PAIR_STEP).toFixed(6)} * ${ECHO_LEG_STEP.toFixed(2)} * turning / paced);
+        float ahead = clockY.w - t;
+        if (ahead > 0.0) h = min(h, (ahead > ${MERGER_NEAR.toFixed(4)} ? ${MERGER_APPROACH.toFixed(2)} * ahead : ${(2 * MERGER_NEAR).toFixed(4)}) / paced);
+        // Light that hovers by a horizon winds round it ever faster in ever shorter steps: past its time there it
+        // is the hole's (the lab's)
+        if (near.x < 1.5 * held.z || (held.y > 0.0 && near.y < 1.5 * held.w)) {
+          hovered += h * ticking;
+          if (hovered > ${ECHO_FRONT.hover.toFixed(1)}) return;
+        }
+        begun = ticking;
+        sumAt = going;
+        sumGoing = pull;
+        stageAt = at + 0.5 * h * going;
+        stageGoing = going + 0.5 * h * pull;
+        stageTime = t + slow * 0.5 * h * ticking;
+      } else if (stage < 3) {
+        float reach = stage == 1 ? 0.5 * h : h;
+        middle = stage == 1 ? 0.5 * ticking : middle + 0.5 * ticking;
+        sumAt += 2.0 * stageGoing;
+        sumGoing += 2.0 * pull;
+        stageAt = at + reach * stageGoing;
+        stageGoing = going + reach * pull;
+        stageTime = t + slow * reach * ticking;
+      } else {
+        vec3 nextAt = at + h / 6.0 * (sumAt + stageGoing);
+        vec3 nextGoing = going + h / 6.0 * (sumGoing + pull);
+        float r1 = length(nextAt);
+        for (int b = 0; b < ${ECHO_FRONT.band}; b++) {
+          float sphere = radii[b];
+          if (sphere <= 0.0 || (r < sphere) == (r1 < sphere)) continue;
+          float gapLo = r - sphere;
+          float gapHi = r1 - sphere;
+          float lo = 0.0;
+          float hi = 1.0;
+          float cut = -gapLo / (gapHi - gapLo);
+          for (int k = 0; k < 2; k++) {
+            float crossed = length(echoCurve(at, going, nextAt, nextGoing, h, cut)) - sphere;
+            if ((crossed < 0.0) == (gapLo < 0.0)) {
+              lo = cut;
+              gapLo = crossed;
+            } else {
+              hi = cut;
+              gapHi = crossed;
+            }
+            cut = lo + (hi - lo) * -gapLo / (gapHi - gapLo);
+          }
+          vec3 on = echoCurve(at, going, nextAt, nextGoing, h, cut);
+          float there = time + h * cut * (begun + cut * (-1.5 * begun + 2.0 * middle - 0.5 * ticking) + cut * cut * (2.0 * begun - 4.0 * middle + 2.0 * ticking) / 3.0);
+          frontKeep(b, on / max(length(on), 0.000001), there, r1 > r, down, axis, side);
+        }
+        float ran = h * (begun + 4.0 * middle + ticking) / 6.0;
+        time += ran;
+        t += slow * ran;
+        at = nextAt;
+        going = nextGoing;
+        stageAt = nextAt;
+        stageGoing = nextGoing;
+        stageTime = t;
+        r = r1;
+        if (r > ends && dot(at, going) > 0.0) return;
+        if (time > cap + ${ECHO_FRONT.late.toFixed(1)}) return;
+      }
+      stage = stage == 3 ? 0 : stage + 1;
+    }
+  }
+
+  void main () {
+    int n = gl_InstanceID + int(u_frontBand.z);
+    int ring = n / ${FRONT_W};
+    int column = n - ring * ${FRONT_W};
+    float polar = ${PI} * float(ring) / ${ECHO_FRONT.down.toFixed(1)};
+    float about = ${TWO_PI} * float(column) / ${ECHO_FRONT.across.toFixed(1)};
+    vec3 down = -u_sheetNormal.xyz;
+    vec3 axis = u_sheetAxis.xyz;
+    vec3 side = cross(u_sheetNormal.xyz, axis);
+    vec3 launch = cos(polar) * down + sin(polar) * (cos(about) * axis + sin(about) * side);
+    for (int k = 0; k < ${ECHO_FRONT.words}; k++) frontKept[k] = k % 2 == 0 ? ${FRONT_EMPTY}u : 0u;
+    for (int b = 0; b < ${ECHO_FRONT.band}; b++) frontCount[b] = 0;
+    float steps = ${ECHO_MOVING_STEPS.toFixed(1)} * clamp(u_frontBand.y, 1.0, ${ECHO_OUTRUN_MOST.toFixed(1)});
+    echoFrontMarch(launch, u_frontBand.x, steps, u_sheetFirst.xyz, u_sheetSecond.xyz, u_sheetSizes, u_sheetTurn, u_sheetFirstSpin.w, u_sheetFirstSpin.xyz,
+      u_sheetSecondSpin.xyz, down, axis, side, u_sheetAxis.w, u_sheetSecondSpin.w, u_sheetNormal.w, ${clockArgs('u_sheetClock')});
+${ECHO_FRONT_VARYINGS.map((name, k) => `    ${name} = uvec4(frontKept[${4 * k}], frontKept[${4 * k + 1}], frontKept[${4 * k + 2}], frontKept[${4 * k + 3}]);`).join('\n')}
+    gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
+    gl_PointSize = 1.0;
+  }
+`
+
+// The march's fragment shader, which the rasterizer's discard leaves unrun
+export const echoFrontMarchFragmentShaderSource = `#version 300 es
+  precision highp float;
+  out vec4 texel;
+
+  void main () {
+    texel = vec4(0.0);
+  }
+`
+
+// The front's scatter: a row of the table, a quad of four launches an instance (n, n + 1, n + W, n + W + 1), each of
+// its two triangles laid once for each crossing kept, drawn into the row's one line of texels at the depth of its
+// light-time, so each texel keeps the least (the depth test's): the texel's angle across, its row's polar angle
+// down, a pixel to 2 pi / ${ECHO_SHEET_ANGLES} radians each way, the landings' two angles laid straight between
+export const echoFrontScatterShaderSource = `#version 300 es
+  precision highp float;
+  precision highp int;
+
+${Object.keys(ECHO_FRONT_ATTRIBUTES).map(name => `  in ${name.startsWith('a_lead') ? 'uvec4' : 'uvec2'} ${name};`).join('\n')}
+  // The row (frontRow): its polar angle, its sphere's radius, the slowest light on it, how a light-time is laid in depth
+  uniform vec4 u_frontRow;
+  out float v_late;
+
+  // A corner's k-th crossing: (its landing's word, its light-time's bits)
+  uvec2 frontCrossing (int corner, int k) {
+    uvec4 lead = corner == 0 ? a_lead0 : corner == 1 ? a_lead1 : corner == 2 ? a_lead2 : a_lead3;
+    uvec2 last = corner == 0 ? a_last0 : corner == 1 ? a_last1 : corner == 2 ? a_last2 : a_last3;
+    return k == 0 ? lead.xy : k == 1 ? lead.zw : last;
+  }
+
+  bool frontKeptOne (uvec2 crossing) {
+    return (crossing.x & ${FRONT_EMPTY}u) != ${FRONT_EMPTY}u;
+  }
+
+  // How many crossings of the row a corner made: those kept, and ${ECHO_FRONT.kept + 1} more where it made more
+  int frontCount (int corner) {
+    int count = 0;
+    for (int k = 0; k < ${ECHO_FRONT.kept}; k++) if (frontKeptOne(frontCrossing(corner, k))) count++;
+    return count + ((frontCrossing(corner, ${ECHO_FRONT.kept - 1}).x >> 31u) == 1u ? ${ECHO_FRONT.kept + 1} : 0);
+  }
+
+  // A landing's angles, round the sheet's foot direction and from it, and its unit direction in the frame of the two
+  void frontLanding (uint word, out float about, out float polar, out vec3 unit) {
+    about = float(word & 32767u) / 32766.0 * ${TWO_PI} - ${PI};
+    polar = float((word >> 15u) & 32767u) / 32766.0 * ${PI};
+    unit = vec3(sin(polar) * cos(about), sin(polar) * sin(about), cos(polar));
+  }
+
+  // A launch's direction in that frame, by its record
+  vec3 frontLaunch (int n) {
+    int ring = n / ${FRONT_W};
+    float polar = ${PI} * float(ring) / ${ECHO_FRONT.down.toFixed(1)};
+    float about = ${TWO_PI} * float(n - ring * ${FRONT_W}) / ${ECHO_FRONT.across.toFixed(1)};
+    return vec3(sin(polar) * cos(about), sin(polar) * sin(about), cos(polar));
+  }
+
+  // A corner's record: the quad's first launch n, the next round, and the two on the next ring
+  int frontRecord (int n, int corner) {
+    return n + (corner == 0 ? 0 : corner == 1 ? 1 : corner == 2 ? ${FRONT_W} : ${FRONT_W + 1});
+  }
+
+  float frontAngle (vec3 a, vec3 b) {
+    return acos(clamp(dot(a, b), -1.0, 1.0));
+  }
+
+  // The widest of three directions' angles apart
+  float frontSpread (vec3 a, vec3 b, vec3 c) {
+    return max(max(frontAngle(a, b), frontAngle(b, c)), frontAngle(c, a));
+  }
+
+  // Whether the three crossings' times may be one wavefront's: on a row past the holes', no farther apart than the
+  // slowest light on the sphere crosses their landings, and 0.05 r_s / c
+  bool frontOneTime (vec3 times, float landed) {
+    float apart = max(max(times.x, times.y), times.z) - min(min(times.x, times.y), times.z);
+    return u_frontRow.z <= 0.0 || apart <= 2.0 * u_frontRow.y * sin(0.5 * landed) / u_frontRow.z + 0.05;
+  }
+
+  // Whether the corners' k-th crossings are one wavefront's as the rays go together: each kept, the same way,
+  // their landings within the spread or the stretch of the launches' and the widest, their times one
+  bool frontSame (ivec3 corners, int k, float launched) {
+    uvec2 a = frontCrossing(corners.x, k);
+    uvec2 b = frontCrossing(corners.y, k);
+    uvec2 c = frontCrossing(corners.z, k);
+    if (!frontKeptOne(a) || !frontKeptOne(b) || !frontKeptOne(c) || (((a.x ^ b.x) | (a.x ^ c.x)) & 0x40000000u) != 0u) return false;
+    float ra; float pa; vec3 la;
+    float rb; float pb; vec3 lb;
+    float rc; float pc; vec3 lc;
+    frontLanding(a.x, ra, pa, la);
+    frontLanding(b.x, rb, pb, lb);
+    frontLanding(c.x, rc, pc, lc);
+    float landed = frontSpread(la, lb, lc);
+    if (landed > ${ECHO_FRONT.spread} && (landed > ${ECHO_FRONT.stretch} * launched || landed > ${ECHO_FRONT.widest})) return false;
+    return frontOneTime(vec3(uintBitsToFloat(a.y), uintBitsToFloat(b.y), uintBitsToFloat(c.y)), landed);
+  }
+
+  void main () {
+    int n = gl_InstanceID;
+    int slot = (gl_VertexID / 3) % ${ECHO_FRONT.kept};
+    int corner = gl_VertexID - 3 * (gl_VertexID / 3);
+    ivec3 corners = gl_VertexID < ${3 * ECHO_FRONT.kept} ? ivec3(0, 1, 2) : ivec3(1, 3, 2);
+    // Laid nowhere unless it lights the row: past the far plane, clipped
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    v_late = 0.0;
+    // The column past the last, whose next record is the next ring's first
+    if (n - ${FRONT_W} * (n / ${FRONT_W}) == ${FRONT_W - 1}) return;
+    uvec2 a = frontCrossing(corners.x, slot);
+    uvec2 b = frontCrossing(corners.y, slot);
+    uvec2 c = frontCrossing(corners.z, slot);
+    if (!frontKeptOne(a) || !frontKeptOne(b) || !frontKeptOne(c)) return;
+    float ra; float pa; vec3 la;
+    float rb; float pb; vec3 lb;
+    float rc; float pc; vec3 lc;
+    frontLanding(a.x, ra, pa, la);
+    frontLanding(b.x, rb, pb, lb);
+    frontLanding(c.x, rc, pc, lc);
+    // The row's texels stand at its polar angle: a triangle off it lights none
+    float row = u_frontRow.x;
+    if (max(max(pa, pb), pc) < row || min(min(pa, pb), pc) > row) return;
+    if ((((a.x ^ b.x) | (a.x ^ c.x)) & 0x40000000u) != 0u) return;
+    float landed = frontSpread(la, lb, lc);
+    vec3 times = vec3(uintBitsToFloat(a.y), uintBitsToFloat(b.y), uintBitsToFloat(c.y));
+    if (!frontOneTime(times, landed)) return;
+    int count = frontCount(corners.x);
+    if (count == frontCount(corners.y) && count == frontCount(corners.z)) {
+      // Crossing alike: laid where its landings stand within rough
+      if (landed > ${ECHO_FRONT.rough}) return;
+    } else {
+      // Parting: laid as far as the rays go together
+      float launched = frontSpread(frontLaunch(frontRecord(n, corners.x)), frontLaunch(frontRecord(n, corners.y)), frontLaunch(frontRecord(n, corners.z)));
+      for (int k = 0; k < ${ECHO_FRONT.kept}; k++) {
+        if (k > slot) break;
+        if (!frontSame(corners, k, launched)) return;
+      }
+    }
+    // Its angles round the foot laid on from the first corner's, a triangle wider than ${ECHO_FRONT.pole} rad round
+    // the foot left to the search, and the triangle turned by whole turns so its middle stands within the table's
+    vec3 about = vec3(ra, ra + (rb - ra) - ${TWO_PI} * floor((rb - ra + ${PI}) / ${TWO_PI}), ra + (rc - ra) - ${TWO_PI} * floor((rc - ra + ${PI}) / ${TWO_PI}));
+    if (max(max(about.x, about.y), about.z) - min(min(about.x, about.y), about.z) > ${ECHO_FRONT.pole.toFixed(1)}) return;
+    about -= ${TWO_PI} * floor((about.x + about.y + about.z) / ${(6 * Math.PI).toFixed(8)});
+    float across = corner == 0 ? about.x : corner == 1 ? about.y : about.z;
+    float polar = corner == 0 ? pa : corner == 1 ? pb : pc;
+    float time = corner == 0 ? times.x : corner == 1 ? times.y : times.z;
+    float pixels = ${(ECHO_SHEET_ANGLES / (2 * Math.PI)).toFixed(8)};
+    gl_Position = vec4((across * pixels + 0.5) / ${(ECHO_SHEET_ANGLES / 2).toFixed(1)} - 1.0, 2.0 * (polar - row) * pixels, 2.0 * clamp(time * u_frontRow.w, 0.0, 0.999) - 1.0,
+      1.0);
+    v_late = time - u_frontRow.y;
+  }
+`
+
+// The scatter's fragment: how much later than its distance at c the light gets to the texel
+export const echoFrontScatterFragmentShaderSource = `#version 300 es
+  precision highp float;
+  in float v_late;
+  out vec4 texel;
+
+  void main () {
+    texel = vec4(max(v_late, 0.0), 0.0, 0.0, 1.0);
+  }
+`
 
 // The composite's reading (in the variant with the echo round a moving pair): the sheet's table and the grain
 export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at its centre, its angles running round

@@ -52,10 +52,12 @@ import {
   RECORDS_FROM, STRETCH_TEXELS,
   createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_CROSSINGS, DISC_MAP_SIZE } from './disc_trace'
-import { ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
+import { ECHO_NONE, ECHO_PAIR_FRAME, ECHO_TABLE_ANGLES, ECHO_TABLE_RADII, ECHO_TABLE_SHAPE, echoPairFrame, echoTableFragmentShaderSource, echoTableShape } from './blast_echo'
 import {
-  ECHO_SHEET, ECHO_SHEET_ANGLES, SHEET_CLOCK_UNIFORMS, echoMovingFrame, echoSheetFragmentShaderSource, echoSheetOutrun, echoSheetOutrunShaderSource,
-  echoSheetShape, frameClockTable, lightFloor, sheetClockTable,
+  ECHO_FRONT, ECHO_FRONT_ATTRIBUTES, ECHO_FRONT_QUADS, ECHO_FRONT_RECORDS, ECHO_FRONT_VARYINGS, ECHO_OUTRUN_MOST, ECHO_SHEET, ECHO_SHEET_ANGLES,
+  SHEET_CLOCK_UNIFORMS,
+  echoFrontMarchFragmentShaderSource, echoFrontMarchShaderSource, echoFrontScatterFragmentShaderSource, echoFrontScatterShaderSource, echoMovingFrame,
+  echoSheetFragmentShaderSource, echoSheetOutrun, echoSheetOutrunShaderSource, echoSheetShape, frameClockTable, frontRow, lightFloor, sheetClockTable,
   sheetHere
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, CLOCK_TEXTURE_ROWS, clockTableRows } from './pair_clock'
@@ -1302,11 +1304,73 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII, 0, gl.RED, gl.FLOAT, null)
+  // Its depth: the light-time of the first light the blast's front lays on a texel (ECHO_FRONT), 1 where it lays
+  // none, which the search's pass draws only on; a renderbuffer, no texture and no unit
+  const echoSheetDepth = gl.createRenderbuffer()
+  gl.bindRenderbuffer(gl.RENDERBUFFER, echoSheetDepth)
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT32F, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
+  gl.bindRenderbuffer(gl.RENDERBUFFER, null)
   const echoSheetFramebuffer = gl.createFramebuffer()
   gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, echoSheetTexture, 0)
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, echoSheetDepth)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
+  // The blast's light front over the sheet (ECHO_FRONT, F42): the words its marches keep of a band of rows, a
+  // launch's record each, written by a transform feedback of its own and read by the scatter's vertex array as its
+  // quads' corners; the two programs (undefined until built, null where they do not build), started with the sheet
+  // table's, and their uniforms. The table's cleared value and the depth the search draws at
+  const echoFrontBuffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, echoFrontBuffer)
+  gl.bufferData(gl.ARRAY_BUFFER, ECHO_FRONT_RECORDS * ECHO_FRONT.stride, gl.DYNAMIC_COPY)
+  gl.bindBuffer(gl.ARRAY_BUFFER, null)
+  const echoFrontFeedback = gl.createTransformFeedback()
+  const echoFrontArray = gl.createVertexArray()
+  gl.bindVertexArray(echoFrontArray)
+  for (const location of Object.values(ECHO_FRONT_ATTRIBUTES)) {
+    gl.enableVertexAttribArray(location)
+    gl.vertexAttribDivisor(location, 1)
+  }
+  gl.bindVertexArray(null)
+  const ECHO_FRONT_UNIFORMS = [...ECHO_SHEET_UNIFORMS, 'frontBand'] as const
+  let echoFrontMarchBuild: ProgramBuild | null = null
+  let echoFrontMarchProgram: WebGLProgram | null | undefined
+  let echoFrontMarchUniforms: Record<typeof ECHO_FRONT_UNIFORMS[number], CachedUniform> | null = null
+  let echoFrontScatterBuild: ProgramBuild | null = null
+  let echoFrontScatterProgram: WebGLProgram | null | undefined
+  let echoFrontRowUniform: CachedUniform | null = null
+  const echoSheetCleared = new Float32Array([ECHO_NONE, 0, 0, 1])
+  const echoSheetFar = new Float32Array([1])
+  const echoFrontRow = new Float64Array(4)
+  function startEchoFront () {
+    if (!echoFrontMarchBuild && echoFrontMarchProgram === undefined) {
+      echoFrontMarchBuild = startProgram(gl, echoFrontMarchShaderSource, echoFrontMarchFragmentShaderSource, {}, ECHO_FRONT_VARYINGS)
+    }
+    if (!echoFrontScatterBuild && echoFrontScatterProgram === undefined) {
+      echoFrontScatterBuild = startProgram(gl, echoFrontScatterShaderSource, echoFrontScatterFragmentShaderSource, ECHO_FRONT_ATTRIBUTES)
+    }
+  }
+  // Whether the front's programs are past building (built or failed): on the page each is asked of the driver
+  // and the trace waits a frame while it compiles, a frame drawn whole waits for it
+  function echoFrontReady () {
+    startEchoFront()
+    if (!whole && (!programDone(gl, echoFrontMarchBuild, parallelCompile) || !programDone(gl, echoFrontScatterBuild, parallelCompile))) return false
+    if (echoFrontMarchProgram === undefined) {
+      echoFrontMarchProgram = finishProgram(gl, echoFrontMarchBuild)
+      echoFrontMarchBuild = null
+      if (echoFrontMarchProgram) {
+        echoFrontMarchUniforms = getUniforms(gl, echoFrontMarchProgram, ECHO_FRONT_UNIFORMS)
+        gl.useProgram(echoFrontMarchProgram)
+        gl.uniform1i(gl.getUniformLocation(echoFrontMarchProgram, 'u_clockTable'), TEXTURE_UNITS.clockTable)
+      }
+    }
+    if (echoFrontScatterProgram === undefined) {
+      echoFrontScatterProgram = finishProgram(gl, echoFrontScatterBuild)
+      echoFrontScatterBuild = null
+      if (echoFrontScatterProgram) echoFrontRowUniform = getUniform(gl, echoFrontScatterProgram, 'u_frontRow')
+    }
+    return true
+  }
   // The sheet table's two passes: 0 the search's, 1 where a hole outruns the blast's light, which seeks the light
   // over the whole sky too (F26); each its build, its program (undefined: not built yet) and its uniforms; the
   // pass the wanted shape asks (echoSheetOutrun past 1) is `own.echoSheetPass`
@@ -1421,6 +1485,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
       }
     }
+    startEchoFront()
     // The step of the newborn's past, for the pasts after the page's first seconds (a long one starts it itself)
     field.preparePast()
     return true
@@ -2778,6 +2843,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         }
       }
       if (!echoSheetPrograms[pass] || !echoSheetUniformSets[pass]) return
+      if (!traced && !echoFrontReady()) {
+        leftOut++
+        return
+      }
       const here = sheetHere(sheetWanted)
       if (here < 0) return
       own.echoHere = here
@@ -2798,28 +2867,27 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const echoSheetProgram = echoSheetPrograms[pass]
     const echoSheetUniforms = echoSheetUniformSets[pass]
     if (!echoSheetProgram || !echoSheetUniforms) return
-    const S = ECHO_SHEET
-    const turn = Math.hypot(shape[S.turn], shape[S.turn + 1], shape[S.turn + 2])
+    sendClockTable(CLOCK_TABLE.rows, sheetClockTable(shape, clockData, sheetSpan))
+    clockTableRows(sheetSpan, clockSent)
     gl.bindFramebuffer(gl.FRAMEBUFFER, echoSheetFramebuffer)
     gl.viewport(0, 0, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
     gl.disable(gl.BLEND)
-    gl.useProgram(echoSheetProgram)
-    setUniform4f(gl, echoSheetUniforms.sheetFirst, shape[S.first], shape[S.first + 1], shape[S.first + 2], 0)
-    setUniform4f(gl, echoSheetUniforms.sheetSecond, shape[S.second], shape[S.second + 1], shape[S.second + 2], 0)
-    setUniform4f(gl, echoSheetUniforms.sheetSizes, shape[S.sizes], shape[S.sizes + 1],
-      lightFloor(shape[S.sizes], shape[S.spins], shape[S.spins + 1], shape[S.spins + 2]),
-      lightFloor(shape[S.sizes + 1], shape[S.spins + 3], shape[S.spins + 4], shape[S.spins + 5]))
-    setUniform4f(gl, echoSheetUniforms.sheetTurn, turn > 0 ? shape[S.turn] / turn : 0, turn > 0 ? shape[S.turn + 1] / turn : 0,
-      turn > 0 ? shape[S.turn + 2] / turn : 1, turn)
-    setUniform4f(gl, echoSheetUniforms.sheetFirstSpin, shape[S.spins], shape[S.spins + 1], shape[S.spins + 2], shape[S.slow])
-    setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, shape[S.spins + 3], shape[S.spins + 4], shape[S.spins + 5], shape[S.span])
-    setUniform4f(gl, echoSheetUniforms.sheetNormal, shape[S.normal], shape[S.normal + 1], shape[S.normal + 2], shape[S.depth])
-    setUniform4f(gl, echoSheetUniforms.sheetAxis, shape[S.axis], shape[S.axis + 1], shape[S.axis + 2], shape[S.r0])
-    sendClockTable(CLOCK_TABLE.rows, sheetClockTable(shape, clockData, sheetSpan))
-    clockTableRows(sheetSpan, clockSent)
-    for (let k = 0; k < SHEET_CLOCK_UNIFORMS.length; k++) {
-      setUniform4f(gl, echoSheetUniforms[SHEET_CLOCK_UNIFORMS[k]], clockSent[4 * k], clockSent[4 * k + 1], clockSent[4 * k + 2], clockSent[4 * k + 3])
+    gl.depthMask(true)
+    gl.clearBufferfv(gl.COLOR, 0, echoSheetCleared)
+    gl.clearBufferfv(gl.DEPTH, 0, echoSheetFar)
+    // The blast's light front first, where its programs build; the search then only where it laid no light
+    if (echoFrontMarchProgram && echoFrontMarchUniforms && echoFrontScatterProgram && echoFrontRowUniform) {
+      layFront(shape, echoFrontMarchProgram, echoFrontMarchUniforms, echoFrontScatterProgram, echoFrontRowUniform)
     }
+    gl.viewport(0, 0, ECHO_SHEET_ANGLES, ECHO_TABLE_RADII)
+    gl.useProgram(echoSheetProgram)
+    sendSheetPair(echoSheetUniforms, shape)
+    // The search draws at depth 1, which only a texel the front laid no light on holds, so the card runs it there
+    // alone (the depth test before the fragment's shader)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+    gl.depthMask(false)
+    gl.depthRange(1, 1)
     if (pass > 0) {
       // Where a hole outruns the light a texel's search may take some twenty times its shots' steps and twice its
       // shots: a row a draw, each sent on its own, so no one draw holds the card for the whole table
@@ -2831,9 +2899,89 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       }
       gl.disable(gl.SCISSOR_TEST)
     } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, QUAD_VERTEX_COUNT)
+    gl.depthRange(0, 1)
+    gl.depthMask(true)
+    gl.depthFunc(gl.LESS)
+    gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, width, height)
+  }
+
+  // The blast's light front over the sheet for `shape` (ECHO_FRONT, F42), into the sheet table and its depth: a band
+  // of rows at a time, the launches' marches kept by the transform feedback, in ECHO_FRONT.draws draws times the
+  // outrun's share of steps, each sent on its own so no draw holds the card long; then each row's quads laid into
+  // its line of texels, the least light-time kept by the depth test. Leaves the sheet table's framebuffer bound,
+  // the default vertex array and no buffer bound
+  function layFront (shape: Float64Array, march: WebGLProgram, marchUniforms: Record<typeof ECHO_FRONT_UNIFORMS[number], CachedUniform>, scatter: WebGLProgram,
+    rowUniform: CachedUniform) {
+    const F = ECHO_FRONT
+    const across = F.across + 1
+    const outrun = echoSheetOutrun(shape)
+    const per = Math.ceil(ECHO_FRONT_RECORDS / (F.draws * Math.ceil(Math.min(Math.max(outrun, 1), ECHO_OUTRUN_MOST))))
+    gl.useProgram(march)
+    sendSheetPair(marchUniforms, shape)
+    for (let band = 0; band < ECHO_TABLE_RADII / F.band; band++) {
+      gl.useProgram(march)
+      gl.enable(gl.RASTERIZER_DISCARD)
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, echoFrontFeedback)
+      for (let first = 0; first < ECHO_FRONT_RECORDS; first += per) {
+        const count = Math.min(per, ECHO_FRONT_RECORDS - first)
+        setUniform4f(gl, marchUniforms.frontBand, band * F.band, outrun, first, 0)
+        gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, echoFrontBuffer, first * F.stride, count * F.stride)
+        gl.beginTransformFeedback(gl.POINTS)
+        gl.drawArraysInstanced(gl.POINTS, 0, 1, count)
+        gl.endTransformFeedback()
+        gl.flush()
+      }
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
+      gl.disable(gl.RASTERIZER_DISCARD)
+      gl.useProgram(scatter)
+      gl.bindVertexArray(echoFrontArray)
+      gl.bindBuffer(gl.ARRAY_BUFFER, echoFrontBuffer)
+      gl.enable(gl.DEPTH_TEST)
+      gl.depthFunc(gl.LESS)
+      for (let b = 0; b < F.band; b++) {
+        const row = band * F.band + b
+        // Each corner's record (n, n + 1, n + W, n + W + 1), the row's words in it
+        for (let corner = 0; corner < 4; corner++) {
+          const offset = (corner < 2 ? corner : across + corner - 2) * F.stride + b * F.kept * 2 * 4
+          gl.vertexAttribIPointer(ECHO_FRONT_ATTRIBUTES.a_lead0 + 2 * corner, 4, gl.UNSIGNED_INT, F.stride, offset)
+          gl.vertexAttribIPointer(ECHO_FRONT_ATTRIBUTES.a_last0 + 2 * corner, 2, gl.UNSIGNED_INT, F.stride, offset + 16)
+        }
+        frontRow(echoFrontRow, shape, row)
+        setUniform4f(gl, rowUniform, echoFrontRow[0], echoFrontRow[1], echoFrontRow[2], echoFrontRow[3])
+        gl.viewport(0, row, ECHO_SHEET_ANGLES, 1)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * F.kept, ECHO_FRONT_QUADS)
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, null)
+      gl.bindVertexArray(null)
+      gl.disable(gl.DEPTH_TEST)
+      gl.flush()
+    }
+  }
+
+  // The pair and the sheet as the sheet table's pass and the front's march are sent them, with the sheet's rows of
+  // the clock table (clockSent)
+  function sendSheetPair (uniforms: Record<typeof ECHO_SHEET_UNIFORMS[number], CachedUniform>, shape: Float64Array) {
+    const S = ECHO_SHEET
+    const turn = Math.hypot(shape[S.turn], shape[S.turn + 1], shape[S.turn + 2])
+    const echoSheetUniforms = uniforms
+    setUniform4f(gl, echoSheetUniforms.sheetFirst, shape[S.first], shape[S.first + 1], shape[S.first + 2], 0)
+    setUniform4f(gl, echoSheetUniforms.sheetSecond, shape[S.second], shape[S.second + 1], shape[S.second + 2], 0)
+    setUniform4f(gl, echoSheetUniforms.sheetSizes, shape[S.sizes], shape[S.sizes + 1],
+      lightFloor(shape[S.sizes], shape[S.spins], shape[S.spins + 1], shape[S.spins + 2]),
+      lightFloor(shape[S.sizes + 1], shape[S.spins + 3], shape[S.spins + 4], shape[S.spins + 5]))
+    setUniform4f(gl, echoSheetUniforms.sheetTurn, turn > 0 ? shape[S.turn] / turn : 0, turn > 0 ? shape[S.turn + 1] / turn : 0,
+      turn > 0 ? shape[S.turn + 2] / turn : 1, turn)
+    setUniform4f(gl, echoSheetUniforms.sheetFirstSpin, shape[S.spins], shape[S.spins + 1], shape[S.spins + 2], shape[S.slow])
+    setUniform4f(gl, echoSheetUniforms.sheetSecondSpin, shape[S.spins + 3], shape[S.spins + 4], shape[S.spins + 5], shape[S.span])
+    setUniform4f(gl, echoSheetUniforms.sheetNormal, shape[S.normal], shape[S.normal + 1], shape[S.normal + 2], shape[S.depth])
+    setUniform4f(gl, echoSheetUniforms.sheetAxis, shape[S.axis], shape[S.axis + 1], shape[S.axis + 2], shape[S.r0])
+    for (let k = 0; k < SHEET_CLOCK_UNIFORMS.length; k++) {
+      setUniform4f(gl, echoSheetUniforms[SHEET_CLOCK_UNIFORMS[k]], clockSent[4 * k], clockSent[4 * k + 1], clockSent[4 * k + 2], clockSent[4 * k + 3])
+    }
   }
 
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
@@ -4070,6 +4218,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(echoGridTexture)
     gl.deleteFramebuffer(echoSheetFramebuffer)
     gl.deleteTexture(echoSheetTexture)
+    gl.deleteRenderbuffer(echoSheetDepth)
+    gl.deleteBuffer(echoFrontBuffer)
+    gl.deleteTransformFeedback(echoFrontFeedback)
+    gl.deleteVertexArray(echoFrontArray)
     gl.deleteFramebuffer(finishFrameBuffer)
     gl.deleteTexture(finishFrame)
     for (const level of bloomLevels) gl.deleteFramebuffer(level.framebuffer)
@@ -4119,6 +4271,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (program) gl.deleteProgram(program)
       dropProgram(gl, echoSheetBuilds[pass])
     }
+    if (echoFrontMarchProgram) gl.deleteProgram(echoFrontMarchProgram)
+    dropProgram(gl, echoFrontMarchBuild)
+    if (echoFrontScatterProgram) gl.deleteProgram(echoFrontScatterProgram)
+    dropProgram(gl, echoFrontScatterBuild)
     marksDrawer?.dispose()
     dropProgram(gl, marksBuild)
     dropProgram(gl, brightestBuild)

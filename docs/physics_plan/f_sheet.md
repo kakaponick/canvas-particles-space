@@ -1,8 +1,8 @@
 # F. Light: the sheet table of the moving pair's echo
 
-The packages of F's light whose ground is the sheet table's search (`movingLeg`, `blast_echo_moving.ts`) and its
-survey (`node scripts/lab.mjs sheet`): F42 makes the survey's judge complete and holds the search to it, F38 its
-time after.
+The packages of F's light whose ground is the sheet table (the blast's light front laid on the card, `ECHO_FRONT`,
+and the search where it is dark, `movingLeg`, `blast_echo_moving.ts`) and its survey (`node scripts/lab.mjs sheet`):
+F42 lays the table from the front and makes the survey's judge complete, F38 the search's time after.
 
 ### F38. The sheet table's time is its slowest texels', those a hole leaves as their light gets there
 
@@ -36,7 +36,7 @@ worth (13.12.2026, its commit; F42).
 
 ### F42. A texel of the sheet table by a hole takes the light that goes round it
 
-Sources: F38's chase (13.12.2026, its commit: `movingMarch`'s half turn, F31's survey of 22 tables); F42's first
+Sources: way B (14.12.2026, its commit: the table laid from the front on the card); F38's chase (13.12.2026, its commit: `movingMarch`'s half turn, F31's survey of 22 tables); F42's first
 part (13.12.2026, its commit: the size, `node scripts/lab.mjs sheet`, the searches tried); its second (13.12.2026,
 its commit: the blast's light front over the sheet, `scripts/lab/sheet_front.mjs`, the survey's judge); its third
 (13.12.2026, its commit: the crossings a triangle's rays make together, Newton from its corners, the search's light
@@ -57,9 +57,16 @@ found again, the bound past the depth).
   it lights. `node scripts/lab.mjs sheet` (rings of 8, no half turn, each image found again in the fine steps) lights
   157 of the 2 751, 3.5 to 21.8 r_s / c late: 0 to 56 a table, 56 round the closing pair, 33 round Size 0.7 at 10, 24 round the close spinning pair, all three dark
   texels round the wide pair at Light Crossing 3.
-- **Now.** The march leaves light whose heading has turned past half a turn, which "gets to the sphere later than
-  light bent less", and light at its first crossing of the place's sphere; where no light bent less gets there, a
-  texel a hole has left stays dark. F38's first form took them for places no light reaches.
+- **Now** (way B, 14.12.2026, its commit). The card's table is laid from the blast's light front itself (`ECHO_FRONT`,
+  `layFront`; docs/scene/echo.md, "The table is laid from the blast's light front"): 512 by 257 launches over the
+  sky, marched with no cut at half a turn, a band of eight rows a pass, three crossings of each row's sphere kept;
+  each row's triangles laid at the lab's thresholds, the least light-time kept by the depth test. The search runs
+  after it only where the front laid no light (drawn at depth 1): light in a sliver of launches narrower than the sky's
+  0.012 rad, a triangle wider than a radian round the sheet's foot direction, a triangle's part past the table's seam.
+  So the search stays for part of the table, F38 with it. A fixed sky in place of the lab's halvings is a
+  simplification under the standing word, its three facts over `ECHO_FRONT`. The pass's cost is unmeasured (no tests,
+  13.12.2026). Before it, the march left light whose heading had turned past half a turn, and a texel a hole had left
+  stayed dark where no light bent less got there.
 - **Not the half turn alone** (F42's first part, the twin over master's 2 751 dark texels, 13.12.2026). Of the 119
   the sky lights at rings of 16 with no half turn, 62 it lights with it too: light under half a turn the search does
   not find. Round the close spinning pair at (97, 31) the planes' secant on the miss out of the plane swings
@@ -133,15 +140,14 @@ found again, the bound past the depth).
 - **Law.** F26's: a place is lit at the least of its images' times wherever light reaches it. Light reaches every
   place a hole has left: such a place lies in the blast's future, whose edge is light from the blast (its null
   geodesics), so it has a first light. Only a place inside a hole for good stays dark.
-- **Target.** First the front made complete where it judges: a bound that closes, by the winding (light that has gone
-  round a hole by an angle is that much later than where it parted from its neighbours), so the halvings by a photon
-  sphere stop where no texel's first light can still come from them and a texel with no light known is shown dark in
-  nature or lit; the 613 texels the search lights first found by it, and the 1 787 lights not found again found
-  (Newton from the corners found half of them) or shown to be no light. Then the search on the card held to it: the half turn left only once light is in hand
-  that turned less, the light that goes round the hole the place stands by sought there, and the misses under half a
-  turn above found (the planes' turn by a bracket where the secant swings, the bracket's low end below a fold); or the
-  card's table laid from that front itself, which lights such a place as it lights one a hole outran.
-- **Done when.** `node scripts/lab.mjs sheet` holds against that front, complete (no texel where the search's light
-  comes first or the front has none): over every texel of the survey's 22 tables none dark but inside a hole for
-  good, none later; the law waiting for F42 in `scripts/laws/echo.mjs` holds; the sheet table's time against master in the commit (a trace
-  past twice master's is brought to the agent that sent the package before it lands: the decision of 13.12.2026).
+- **Target** (what way B leaves). The card's front's twin in the lab: `lab.mjs sheet` reads the search's twin
+  (`movingLeg`) alone, so it judges the card's table only once a twin lays the same fixed sky, thresholds and depth
+  (the front, then the search where it is dark) in doubles. The reference front made complete where it judges: a
+  bound that closes by the winding (light gone round a hole by an angle is that much later than where it parted from
+  its neighbours), so the halvings by a photon sphere stop where no texel's first light can still come from them;
+  the 613 texels the search lit first found by it, the 1 787 lights not found again found or shown to be no light.
+  Nature's law over the fixed sky: the halvings on the card, a triangle halved where its rays part.
+- **Done when.** `node scripts/lab.mjs sheet` holds the card's table's twin against that front, complete: over every
+  texel of the survey's 22 tables none dark but inside a hole for good, none later; the law waiting for F42 in
+  `scripts/laws/echo.mjs` (the fixed sky's light at (80, 22) round the close spinning pair face on) holds; the sheet
+  table's time against master in the commit. None of it run (no tests, 13.12.2026).

@@ -869,13 +869,18 @@ export default function echo ({ law, waiting }, m) {
     t.within('its light found again in the fine steps, r_s / c after its distance at c', fine, FRONT_LIGHT, 0.01)
     t.above('the row\'s texels the front lights, of 256', lit, 220)
   })
-  waiting('F42', 'The sheet table\'s search lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the texel by the main hole that the blast\'s light front lights 7.638 r_s / c after its distance at c, within the echo\'s bar of 0.02 of the light-time from the blast', t => {
+  // The card's table is laid from the front itself (F42 by way B, 14.12.2026: ECHO_FRONT of blast_echo_moving.ts), a
+  // fixed sky of launches with no halvings, laid at the lab's thresholds, the search only where it lays no light. Its
+  // stand-in here is the reference front with no halving past its base sky (base 7: launches some 0.009 rad apart,
+  // the card's 0.012 round the equator), each texel at the weighted time of the triangle that lights it first
+  waiting('F42', 'The sheet table lights a place the hole has left by the light that goes round the hole: round the close spinning pair turning face on, the blast\'s light front laid on a fixed sky with no halvings, as the card lays the table, lights the texel by the main hole within the echo\'s bar of 0.02 of the light-time from the blast of the 7.638 r_s / c after its distance at c the reference front finds', t => {
     const { shape, pair } = layTable(m, SHEET_TABLES.find(table => table.name === FRONT_TABLE))
     const at = [0, 0, 0]
     E.sheetPlace(at, shape, FRONT_COLUMN, FRONT_ROW)
-    const got = E.movingLeg(pair, at[0], at[1], at[2])
-    t.above('the search\'s light, r_s / c after its distance at c (-10000: dark)', got, 0)
-    t.below('off the front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
+    const { firstLight } = frontOf(m, pair, shape, { rows: [FRONT_ROW], base: 7, deep: 0, far: 0 }).front()
+    const got = firstLight[FRONT_COLUMN]
+    t.above('the fixed sky\'s light, r_s / c after its distance at c (-1: dark)', got, 0)
+    t.below('off the reference front\'s, as a share of the light-time from the blast', Math.abs(got - FRONT_LIGHT) / (Math.hypot(...at) + FRONT_LIGHT), 0.02)
   })
 
   // Where a hole outruns the blast's light (F26): the closest pair, two equal holes 5.7 r_s apart turning at 0.21 c

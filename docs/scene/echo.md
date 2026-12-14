@@ -44,7 +44,21 @@ A blast's dust is a sheet square to the line of sight, Dust Depth radii from the
 - **The blast's light round such a pair is a table over the dust's sheet** (`echoSheetFragmentShaderSource`): the turn and a spin off the axis break the symmetry about the line through both holes that the still pair's table rests on, so a texel is a place of the sheet itself, one of 256 angles round the foot of the blast on it and 128 distances, read at the texels' centres by its lit texels. Each is light shot from the blast through the pair as it stood when the star exploded, the frame's pair taken back over the blast's age (a circle's turn, or its clock's), and moving on from there.
 - **The sheet's table is laid in the sheet's own frame** (`echoSheetShape`): along the blast's direction from the camera and the main hole's from the blast as it stood then (that hole on the line of sight, the turn's axis; with no turn the camera's right), its angles counted from a quarter turn before the hole's side, which keeps the texels behind either hole, where the shots are many, off the table's seam; every number of its shape rounded to a ten-thousandth, which moves the light-time read at a grain by 0.0002 r_s / c and the blast's own to the camera by 0.00019, of the table's bar of 0.02. A camera turning about itself (Hand Float) turns that frame with it; the composite is sent the frame's axis as the camera sees it (`u_echoSheetAxis`).
 - **It is traced when that shape moves** (`prepareMovingEcho`): a pair whose Blast Clock runs with the scene goes back to one pair at the blast every frame, on its circle, closing or turning its plane, and traces it once, however the camera sways; its clock is part of the shape, the line, the plane's normal, the spins' sum, each hole's spin and the one they leave, as they stood at the blast, laid in the sheet's frame and rounded as the rest. The camera's distance along its line of sight asks the blast's own shot to the camera again and no trace. A Blast Clock held or run at another pace (a blast at another moment each frame) and a camera that moves round the pair trace it on every frame (`docs/composite_cost.md`).
-- **A texel takes the first light to get there** (`echoMovingLeg`, F31), aimed in a frame whose axis is the direction
+- **The table is laid from the blast's light front** (`ECHO_FRONT`, `layFront` in particle_renderer.ts, F42 by way B,
+  14.12.2026): a place is lit at the least of its images' times wherever light reaches it (F26's law), and light
+  reaches every place a hole has left, which lies in the blast's future, whose edge is the blast's light; only a place
+  inside a hole for good stays dark. Launches over the whole sky, 512 round the sheet's foot direction by 257 rings of
+  polar angle, are each marched from the blast by the search's own pull and steps, with no cut at half a turn, a band
+  of eight rows at a time, each keeping its first three crossings of every row's sphere, outward and inward (a
+  transform feedback, no texture). Each row then takes the triangles between neighbouring launches whose three
+  crossings are one wavefront's, by the lab's thresholds (`scripts/lab/sheet_front.mjs`: as many crossings each way
+  and landings within 0.5 rad, or as far as the rays go together; past the holes' rows times no farther apart than
+  the slowest light crosses the landings), laid on its line of texels at the depth of the light-time, so each texel
+  keeps the least of all crossings. A place a hole has left is lit as one a hole outran: by the light that goes round
+  the hole. A fixed sky stands for the lab's halvings (a simplification, the comment over `ECHO_FRONT`): light in a
+  sliver of launches narrower than 0.012 rad, a triangle about the foot direction or across the table's seam, lays no
+  texel, and the search below lights those alone, drawn at the depth no front's light holds.
+- **A texel the front leaves dark takes the search's first light** (`echoMovingLeg`, F31), aimed in a frame whose axis is the direction
   the blast's light meets a hole in: where the hole stands once the pair has turned for the light's time over the
   hole's distance, as the light a still hole bends lies round the hole's own direction. A place clear of both holes,
   or nearer the blast than the hole before it, is found by Broyden's steps on the launch's tilt. A place behind a hole
@@ -68,11 +82,10 @@ A blast's dust is a sheet square to the line of sight, Dust Depth radii from the
   face on, by a hole), and a texel takes 3.6 to 10.8 shots on the mean. The bound is the search's: the table's time
   follows its slowest texels, those a hole leaves as their light gets there, lit at 48 to 96 shots, and 943 of those
   tables' 720 896 that run to it dark, a few dozen a table by a hole (the sheet table 2.0 to 2.3 times its time at 32
-  shots, F38); at 48 shots 19 texels of the survey lose their light, at 32, 313. Face on 2 751 texels stand dark by
-  the holes, though light reaches every place a hole has left: the march leaves light past half a turn, and the search
-  does not find light that goes round the hole the place stands by (F42). `node scripts/lab.mjs sheet` reads each
-  texel's light, shots and stages against the blast's light front (`scripts/lab/sheet_front.mjs`), which lights 1 354
-  of them and does not yet tell a texel dark in nature.
+  shots, F38); at 48 shots 19 texels of the survey lose their light, at 32, 313. Alone, the search left 2 751 texels
+  face on dark by the holes: the march leaves light past half a turn, and the search does not find light that goes
+  round the hole the place stands by (F42), which the front lights. `node scripts/lab.mjs sheet` reads the search's
+  twin, texel by texel, against the reference front; the card's front has no twin there yet (F42).
 - **The shots march in the pair's own frame** (F37): a launch is turned out of the aim's frame and where it lands turned back, so the march reads the pair, its turn, spins and clock as the pass is sent them; laid into the aim's frame, some forty numbers stood live through every shot's march (`lab.mjs hlsl --loops`: 204 components into the march's loop, 171 so). The aim's axis is the hole's unit direction: a pair that closes brings the hole in from where it stood at the blast, and that place over its distance at the blast, a pole shorter than 1, skewed the frame, the card's leg and its twin skewing the clock each its own way (3e-3 r_s / c apart at (5, 3, 1) round the closing pair) and both up to 0.16 r_s / c off the first image.
 - **Where a hole outruns the blast's light** (Light Crossing times Orbit Speed times its speed past 1, F26) the table is traced by a pass of its own (`echoSheetOutrunShaderSource`, `echoSheetOutrun`): before the planes, rings of launches round the place's direction, and wherever two neighbours' landings pass the place a bracket along the ring and Newton's steps (`outrunSky`); every march takes the card's steps times the outrun, 20 times at most; the table is drawn a row a draw. Unchecked (13.12.2026, F26).
 - **Far from a turning pair the light hears each hole from its retarded moment** (F25, `hearAt`, `echoMovingPull`): a moving body bends and delays light as the body it was at t_r = t - |x - X(t_r)| / c in the world's light (Kopeikin and Schäfer 1999, the Liénard-Wiechert potentials of the linear field), whose potentials are those of a hole moving on uniformly from where it stood then at its velocity then; the near zone's metric, whose motion terms turn with the holes at once however far off, is its expansion in that delay, good within c / Omega (13.6 r_s round the closest pair, 103 round Size 0.7 at Distance 8; Omega a hole's |w| / |v|).
