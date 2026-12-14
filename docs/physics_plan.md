@@ -69,9 +69,6 @@ Packages that edit one file take turns; the rest run side by side.
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | F41 | In a growing space the camera sees the scene as one moving with the growth does | | `lens_trace.ts`, `composite_lens.ts`, `scene.ts`, the projection of every image |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_past.ts`, `step_stroke.ts` |
-| **`f_sheet.md`** | | | |
-| F42 | A texel of the sheet table by a hole takes the light that goes round it | | `blast_echo_moving.ts`, `scripts/lab/sheet.mjs` |
-| F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
 | G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
 
@@ -181,3 +178,15 @@ stand unrun, their laws and rows in place:
   laws and the mirrors `jetHolds`, `neutronHeat`, `neutronLight` and the sheet's waves, the step's frame at the
   defaults (`step_pair.mjs same`), the bloom's frame against master's, and whether the card's WebGL2 takes a mip
   level drawn while another is read with no feedback error. No tests, the operator's word of 13.12.2026.
+- **F42, the sheet table by a hole.** Built 14.12.2026 by way B (65c98d75): the card lays the table from the
+  blast's light front over a fixed sky of 512 x 257 launches, the least crossing's time kept by depth, the search
+  only where the front lays nothing. The fixed sky in place of the halvings by a photon sphere is a simplification,
+  its three facts dated over `ECHO_FRONT` under the standing word of 09.12.2026. Unrun: the law waiting for F42 in
+  `scripts/laws/echo.mjs` (the fixed sky's light at (80, 22) round the close spinning pair face on), `lab.mjs
+  sheet` (which needs a twin of the card's front, and the reference front's bound that closes by the winding,
+  before it can judge the card's table: tooling for a check), the front's cost against master's search. No tests,
+  the operator's word of 13.12.2026.
+- **F38, the search's slowest texels.** Made moot by F42's way B (14.12.2026): the texels a hole leaves as their
+  light gets there, whose search set the table's time, are laid by the front, and the search covers only the
+  slivers the front leaves dark. Whether the search's lanes would still pay off there is a measure, unrun: no
+  tests, the operator's word of 13.12.2026.

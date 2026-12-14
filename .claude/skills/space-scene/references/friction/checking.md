@@ -28,7 +28,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   named texels of F42's section tried one at a time, the front over one row from `frontOf` (2 minutes a row).
 - Missing: a kept survey of master's search and front (the `apart` texels with their seeds, `--keep`) beside the
   repository, read by a change of the search alone, so a search is held against the front in the search's minutes.
-- Where: `scripts/lab/sheet.mjs` (`--keep`, `apart`); F42 of `docs/physics_plan/f_sheet.md`.
+- Where: `scripts/lab/sheet.mjs` (`--keep`, `apart`); F42's entry under "Left as it is" in `docs/physics_plan.md` (its full section: `git log -- docs/physics_plan/f_sheet.md`).
 
 ### A fall's size near a pair's horizon read by a script of one's own (2026-12-13)
 - Wanted / got: E31's size, what a body crossing the last twentieth of a horizon's radius draws by the held field
@@ -68,7 +68,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   has gone round a hole by an angle is that much later), or the search's light vouched and handed in for every texel.
 - Where: `scripts/lab/sheet_front.mjs` (the habits, in its march: light 16 r_s / c within 1.5 horizons, or past a
   million a step, is the hole's; and a triangle's crossings made together light the row even where its rays part
-  later), `node scripts/lab.mjs sheet --deep --beyond`, F42 of docs/physics_plan/f_sheet.md.
+  later), `node scripts/lab.mjs sheet --deep --beyond`, F42's entry under "Left as it is" in docs/physics_plan.md (its full section: git log -- docs/physics_plan/f_sheet.md).
 
 ### The defaults' bytes moved by a path they never run (2026-12-13)
 - Wanted / got: E67's moving floor, a path no frame without a second hole takes, writing the defaults' same bytes
