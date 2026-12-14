@@ -12,17 +12,18 @@
 // of the frame the loop stepped, made the speed at the frame's end by the pull and its rate, so the line passes
 // through both places of the frame whatever the loop did (Kerr's turn, Expansion's carry, Inertia, a flight's
 // push); the pull and its rate are the holes' alone.
-// A simplification, yes of 13.12.2026 by the operator's standing word of 09.12.2026 (F43's first part): the
-// past to third order everywhere, where nature's is the body's own geodesic stepped back. What it leaves out:
-// the past's fourth order and up; in the pull, the turn of space round a spinning hole, a pair's motion,
-// Orbital Force's medium, the jets' field, Inertia below 1 and Expansion (each in the chord's speed, none in its
-// rate). Where it stops holding: within some 4 r_s of a hole, where on a circle of 3 r_s it leaves an image
-// 4.4 px off (0.14 px at 6 r_s; F43's size), and where the line stops being a body's, past the time its speed
-// could reach light's (lineReach: a second image of matter within some 3 r_s, a line through a horizon), the image
-// stands where the line still was one, as far off as the body moved over the rest of its delay; over a long past,
-// Base Speed 0.3 a quarter of the hole's depth from the camera 24 px (0.39 at the defaults; scripts/laws/rays.mjs);
-// and off the knobs' nature. Nature's would cost the geodesic stepped back over the delay in pieces, a loop of the
-// step's own law in each round (F43's remainder)
+// A simplification, yes of 13.12.2026 by the operator's standing word of 09.12.2026 (F43's first part), narrowed
+// 14.12.2026 (F43's Target, the same word): the past to third order wherever its image stays within half a pixel,
+// and the body's own geodesic stepped back over the delay in pieces everywhere else (PAST_GLSL of step_past.ts,
+// whose three facts say what the stepped past leaves out), the step's text alone (RETARDED_STEPPED_GLSL). What the
+// third order leaves out: the past's fourth order and up; in the pull, the turn of space round a spinning hole, a
+// pair's motion, Orbital Force's medium, the jets' field, Inertia below 1 and Expansion (each in the chord's speed,
+// none in its rate). Where it stops holding: within some 4 r_s of a hole, where on a circle of 3 r_s it leaves an
+// image 4.4 px off (0.14 px at 6 r_s; F43's size), past the time its speed could reach light's (lineReach), and over
+// a long past (Base Speed 0.3 a quarter of the hole's depth from the camera 24 px, 0.39 at the defaults;
+// scripts/laws/rays.mjs): there the past is stepped (seeLine opens it within PAST_NEAR r_s, past half the line's
+// reach, and where the line's next term would be half a pixel), save under Expansion, a camera moving with the growth
+// or Inertia below 1, where nature's would cost McVittie's comoving geodesic (F41's) or Inertia's drag stepped back
 //
 // Lengths of the camera's measure are those the stroke reads ("away", CSS pixels seen straight on at the
 // pivot's depth), times 60 Hz frames, the light's speed s_light of that measure a frame.
@@ -100,7 +101,7 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
 
 export const LIGHT_DELAY_GLSL = IMAGE_KERR_GLSL + LIGHT_DELAY_TEXT
 
-export const RETARDED_GLSL = `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
+const retardedGlsl = (stepped: boolean) => `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
   // camera's time, light's speed "light": the geodesic d^2x / dt^2 = c^2 / r_s (n (-f / (2 r^2) + 3 (v_r / c)^2 /
   // (2 r^2 f) - (v_side / c)^2 / r^2) + (v_side / c)(v_r / c) / (r^2 f)), r in r_s, f = 1 - 1 / r, v_r along the
   // radius n and v_side square to it (a circle's rate is sqrt(r_s c^2 / (2 r^3)), Kepler's in the far time),
@@ -146,11 +147,16 @@ export const RETARDED_GLSL = `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwa
     speed = chord + pull * (0.5 * span) - rate * (span * span / 6.0);
   }
 
-  // The world line written into "did" (worldLine), whose places seenStroke and stroke draw the images at
+  // The world line written into "did" (worldLine), whose places seenStroke and stroke draw the images at; with it
+  // the speed it keeps by its own clock and the holes where the frame ends, from which its geodesic is stepped
+  // back where the line's third order would not hold (PAST_GLSL of step_past.ts)
   void lineOf (vec3 was, vec3 at, float span, vec3 kept, vec3 first, vec3 second, vec2 sizes, vec2 reaches, float light, inout Stepped did) {
     if (light <= 0.0) return;
     did.retarded = true;
     did.lineSpan = span;
+    did.lineKept = kept;
+    did.lineFirst = first;
+    did.lineSecond = second;
     worldLine(was, at, span, kept, first, second, sizes, reaches, light, did.lineSpeed, did.linePull, did.lineRate);
   }
 
@@ -166,13 +172,15 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
   // light's own however near the horizon, where the line itself no longer holds
   // While the camera moves with the growth (F41) a place carried with it recedes at any speed, so light's own bound
   // alone holds the slope from above, and none from below (pastPlace)
+  // Where the geodesic is stepped back, its speed and place where the cursor stands, at "s" when the solve asks
   float delaySlope (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
     if (imageGrowth > 0.0 && hole.z > 0.0) return 0.999;
     float moving = length(speed + s * (-pull + s * 0.5 * rate)) / light;
-    if (hole.z <= 0.0) return min(moving, 0.999);
+${stepped ? '    if (pastOn) moving = length(pastMoving) / light;\n' : ''}    if (hole.z <= 0.0) return min(moving, 0.999);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
-    float far = max(length(linePlace(at, speed, pull, rate, s) - centre) / unit, 1.01);
+    vec3 place = linePlace(at, speed, pull, rate, s);
+${stepped ? '    if (pastOn) place = pastAt;\n' : ''}    float far = max(length(place - centre) / unit, 1.01);
     return min(moving / (1.0 - 1.0 / far), 0.999);
   }
 
@@ -283,8 +291,13 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
   // Expansion 3, H r_s / c 0.0235 of the comoving camera's r_s, 43 r_s / c), and a fall within some 4 r_s
   // (RETARDED_GLSL's) (not measured: no tests, 13.12.2026). What nature's law would cost: the body's geodesic in
   // McVittie's comoving frame stepped back over the delay, F43's Target
+  // Where the geodesic is stepped back (pastOn, PAST_GLSL), the place the cursor reaches, stepped toward "s"
   vec3 pastPlace (vec3 at, vec3 speed, vec3 pull, vec3 rate, float s, vec4 hole, vec3 eye, float light) {
-    if (imageGrowth <= 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
+${stepped ? `    if (pastOn) {
+      pastStep(s);
+      return pastAt;
+    }
+` : ''}    if (imageGrowth <= 0.0 || hole.z <= 0.0) return linePlace(at, speed, pull, rate, s);
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     vec3 from = at - centre;
@@ -319,11 +332,13 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
   // (lineReach: past it a delay drew strokes thousands of frames long), and the stroke within light's bound
   // While the camera moves with the growth (F41) each place is taken back along McVittie's flow (pastPlace) and
   // its light's time by McVittie's clock (mcVittieTime): the reach is where the place's comoving line leaves the
-  // hole's horizon (growthReach), and a slope may lie far below -1, the light time growing as the place recedes
+  // hole's horizon (growthReach), and a slope may lie far below -1, the light time growing as the place recedes.
+  // Where the geodesic is stepped back (pastOn) no line's reach holds it, only PAST_REACH, and each time is the one
+  // the cursor reached, which falls short of the one asked where a call's pieces ran out
   vec2 retardedDelay (vec3 at, vec3 speed, vec3 pull, vec3 rate, vec4 hole, vec3 eye, float light, float shared, float span, bool other, inout vec2 kept) {
     bool grown = imageGrowth > 0.0 && hole.z > 0.0;
     float reach = grown ? growthReach(at, hole, eye, light) : lineReach(speed, pull, rate, light);
-    bool seeded = kept.y > 0.0;
+${stepped ? '    if (pastOn) reach = PAST_REACH;\n' : ''}    bool seeded = kept.y > 0.0;
     float seed = kept.y;
     float s0 = kept.x + span;
     float d0 = kept.x;
@@ -342,7 +357,7 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
         s1 = s;
       }
       d1 = lightDelay(pastPlace(at, speed, pull, rate, s1, hole, eye, light), hole, eye, light, other, seed) - shared;
-    }
+${stepped ? '      if (pastOn) s1 = pastS;\n' : ''}    }
     float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
     float least = grown ? 1000.0 : most;
     float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
@@ -350,20 +365,6 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
     float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
     kept = vec2(end, seed);
     return vec2(end, min(start, reach + span));
-  }
-
-  // The hole whose rays show a place "at" of the camera's measure, the one it stands nearer in that hole's
-  // own radii (imagedBy), as the stroke holds it: no hole while none stands in front of the camera
-  vec4 imagingHole (vec3 at, vec3 eye) {
-    if (s_frontAway <= 0.0) return vec4(0.0);
-    vec4 main = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
-    vec4 second = b_row(1, 0);
-    if (second.z <= 0.0) return main;
-    vec3 fromMain = at - vec3((main.xy - eye.xy) * (main.w / eye.z), main.w);
-    vec3 fromSecond = at - vec3((second.xy - eye.xy) * (second.w / eye.z), second.w);
-    float mainUnit = main.z * main.w;
-    float secondUnit = second.z * second.w;
-    return dot(fromSecond, fromSecond) * mainUnit * mainUnit < dot(fromMain, fromMain) * secondUnit * secondUnit ? second : main;
   }
 
   // The two ends of an image ("other": the second) of the world line "did" holds, of the camera's measure: "to"
@@ -379,22 +380,21 @@ ${LIGHT_DELAY_TEXT}  // The most the delay can change along the line at "s" fram
     imageKerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
     // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure
     vec2 delay = retardedDelay(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, hole, eye, s_light, s_focal / s_light, did.lineSpan, other, kept);
-    to = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x, hole, eye, s_light);
+    // A body born in place (lineAge, 0 and up while it is young) is drawn from where it was born: no light left it
+    // before, so the stroke starts no earlier than its birth
+    if (did.lineAge >= 0.0) delay.y = min(delay.y, max(did.lineAge, delay.x));
+    // The start first, so the stepped past (PAST_GLSL) is left where the light of the end left, whose motion the
+    // image's Doppler takes (pastSeen)
     float unit = s_holeDepth / s_focal;
     vec3 start = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.y, hole, eye, s_light) * unit -
       vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
+    to = pastPlace(did.lineAt, did.lineSpeed, did.linePull, did.lineRate, delay.x, hole, eye, s_light);
     vec3 scene = u_pose[0].xyz * start.x + u_pose[1].xyz * start.y + u_pose[2].xyz * start.z;
     from = (vec3(dot(u_poseFrom[0].xyz, scene), dot(u_poseFrom[1].xyz, scene), dot(u_poseFrom[2].xyz, scene)) +
       vec3(u_poseFrom[0].w, u_poseFrom[1].w, u_poseFrom[2].w)) / unit;
   }
-
-  // The world line of the loop's scene's frame turned into the camera's measure through this frame's pose, the
-  // body seen at "seen" (scene units) where the frame ends
-  void seeLine (vec3 seen, inout Stepped did) {
-    float unit = s_holeDepth / s_focal;
-    did.lineAt = seen / unit;
-    did.lineSpeed = vec3(dot(u_pose[0].xyz, did.lineSpeed), dot(u_pose[1].xyz, did.lineSpeed), dot(u_pose[2].xyz, did.lineSpeed)) / unit;
-    did.linePull = vec3(dot(u_pose[0].xyz, did.linePull), dot(u_pose[1].xyz, did.linePull), dot(u_pose[2].xyz, did.linePull)) / unit;
-    did.lineRate = vec3(dot(u_pose[0].xyz, did.lineRate), dot(u_pose[1].xyz, did.lineRate), dot(u_pose[2].xyz, did.lineRate)) / unit;
-  }
 `
+
+// The laws' stand-ins' text, the third order alone (scripts/laws/rays.mjs), and the step's, stepped where seeLine opens
+export const RETARDED_GLSL = retardedGlsl(false)
+export const RETARDED_STEPPED_GLSL = retardedGlsl(true)

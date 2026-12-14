@@ -158,6 +158,12 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       }
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));
+      // Where its past is stepped (step_past.ts, F43) the motion its light left with: the cursor stands where the
+      // primary image's light left once seenStroke solved it (pastSeen), and the stroke takes the second's likewise
+      if (did.retarded && pastOn && !lit) {
+        did.motion = pastSeen(did.frame);
+        pastShifted = true;
+      }
       vec3 toEye = -normalize(seenTo);
       did.doppler = s_particleDoppler * (motionShift(did.motion, toEye) + framed(did.frame, toEye));
       shown *= shiftLight(did.doppler, s_particleBeam);

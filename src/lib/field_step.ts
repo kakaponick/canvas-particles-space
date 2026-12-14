@@ -62,6 +62,10 @@
 //   step_space_light.ts  the light a particle of stepSpace leaves in a ring and the light of its stroke, two
 //                    blocks of stepSpace's text joined into step_space.ts's text where they stand
 // Picture
+//   step_past.ts     pastStep, the body's geodesic stepped back over its light's delay in the step's own law, and
+//                    pastSeen, its motion when the light left (PAST_GLSL, before step_retarded.ts's text); seeLine, the
+//                    world line in the camera's measure, which opens the stepped past where the third order would not
+//                    hold, and imagingHole (LINE_SEEN_GLSL, after it)
 //   step_retarded.ts lineOf, the world line a body came along, and retardedEnds: each image's ends where the
 //                    body stood when their light left it (the light's time of light_time.ts, joined after BEHIND_GLSL)
 //   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
@@ -102,7 +106,8 @@ import { LIGHT_GLSL } from './step_light'
 import { LIGHT_TIME_GLSL } from './light_time'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
-import { RETARDED_GLSL } from './step_retarded'
+import { LINE_SEEN_GLSL, PAST_GLSL } from './step_past'
+import { RETARDED_STEPPED_GLSL } from './step_retarded'
 import { SHAPE_GLSL } from './step_shape'
 import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
@@ -168,7 +173,9 @@ ${LAWS_GLSL}
 ${DRAWN_GLSL}
 ${CHANCE_GLSL}
 ${LIGHT_GLSL}
-${RETARDED_GLSL}
+${PAST_GLSL}
+${RETARDED_STEPPED_GLSL}
+${LINE_SEEN_GLSL}
 ${STROKE_GLSL}
 ${GAS_STEP_GLSL}
 ${SHAPE_SPOT_GLSL}
@@ -209,7 +216,8 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn(${streamGlslBy(STREAMS.burst, 'uint(gl_VertexID)', 'uint(s_burstSeed)')}) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();
-      lightLeft = vec4(0.0);
+      // born in place: young, its age 0 kept in the primary's b (lightLeft)
+      lightLeft = vec4(0.0, -1.0, 0.0, 0.0);
     } else {
       // Matter passes between the flight and orbit as Orbit Birth changes, made anew where it now belongs (with
       // no pull to orbit in, all of it flies); what a star left stays until a horizon takes it
@@ -255,8 +263,12 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       if (did.reborn > 0) {
         lightLeft = vec4(0.0);
         rebirth(onSheet, did);
+        // What is born in place in orbit is young: no light left it before its birth (lightLeft's b, seenStroke)
+        if (isOrbit(place)) lightLeft.y = -1.0;
       }
       else if (did.drawn) stroke(did);
+      // A young body keeps its age in its primary's b, whose solve seenStroke and stroke are done with
+      if (did.lineAge >= 0.0) lightLeft.y = -1.0 - did.lineAge;
     }
 ${steps ? '    }\n' : ''}
     v_place = place;

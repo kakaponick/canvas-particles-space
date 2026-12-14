@@ -217,22 +217,38 @@ camera (13.12.2026, `comovingImage`, F41's to draw).
   0.044 c none past 0.39 px from 4 r_s out, a newborn's frame and a kept solve's alike. Within 4 r_s, by F43's size: 4.4 px on a circle of 3
   r_s.
 - **Now.** Each image at its retarded place on the world line to third order from the frame's end, its speed the
-  frame's chord, Schwarzschild's pull and its rate (the yes of 13.12.2026 over `RETARDED_GLSL`); a spin's turn, a
-  pair's motion, Orbital Force, Inertia and Expansion only in the chord, but while the camera moves with the growth, where the place is carried back along McVittie's comoving line and its light's time is McVittie's (F41's Now). Each image's delay and b kept in the record
+  frame's chord, Schwarzschild's pull and its rate (the yes of 13.12.2026 over `RETARDED_GLSL`), wherever that leaves
+  the image within half a pixel; elsewhere (14.12.2026, F43's Target) the body's own geodesic stepped back over the
+  delay in pieces (`step_past.ts`: `pastStep`, a cursor the two images share, in the step's own law by the body's own
+  time and its time s, `pullAt` and `wellPull`, Kerr's `kerrOpen` constants, `kerrClose` and `kerrRate`, its clock at
+  Far Clock's share, each piece bounded by `pieceSpan`), opened by `seeLine` within 6 r_s of a hole, past half the
+  line's reach, and where the line's next term would be half a pixel; not while Expansion is on, the camera moves with
+  the growth, or Inertia is below 1. Its simplification's yes (14.12.2026, the standing word) is over `PAST_GLSL`: the
+  holes stand where the frame ends, each hole's own term where a pair would take the exact metric, Orbital Force's
+  medium left out. A body born in place (in orbit, a torn star's debris) keeps its age in its primary's b (`lightLeft`)
+  while young, and nothing of it is drawn while the light the camera sees left before its birth, its stroke starting
+  where it was born; the sheet's matter draws no world line. Where the past is stepped each image's Doppler takes the
+  body's motion when its light left (`pastSeen`, by the observer the light block counts it by). A spin's turn, a pair's
+  motion, Orbital Force, Inertia and Expansion only in the chord where the third order holds, but while the camera moves
+  with the growth, where the place is carried back along McVittie's comoving line and its light's time is McVittie's
+  (F41's Now). Each image's delay and b kept in the record
   (`lightLeft`), so a frame solves one light's time an image; the step 200.5 µs at the defaults against master's
   139.1, 1.44 of it, and at 200 000 1 176.3 against 856.1, 1.37, taken as the law's own cost (`docs/step_cost.md`). The light time's table holds unit 16 alone
   since G18, `copyTarget`'s targets made on a unit of their own, held by the law "Each texture stays on its unit".
-- **Remainder** (F43's first part landed 13.12.2026, its carry for the comoving camera the same day):
+- **Remainder** (F43's first part landed 13.12.2026, its carry for the comoving camera the same day, its Target's code
+  14.12.2026):
   - The second image of a place behind the camera is not drawn (the near plane takes it); nature's stands near
     the far edge of the ring, dim.
-  - A body born in place (in orbit, on the sheet, a torn star's debris) is drawn along its line before its birth
-    while its delay reaches past its age; nature draws nothing there.
-  - Each image's Doppler is the body's motion at the frame's end, where nature's is its motion when the light left.
-  - The geodesic stepped back over the delay within some 4 r_s and past `lineReach` (where the third order stops
-    being a body's path), at its cost: the Target below.
-  - The law at Base Speed 0.3 waits (24 px).
   - The carry in a shrinking space: `comovingImage` takes only a growth above 0 (as `comovingCamera` does), so a
     place carried while space shrinks has no image of the comoving camera yet.
+  - The stepped past leaves out what its yes over `PAST_GLSL` names: the holes' motion over the delay, the exact
+    pair's metric, Orbital Force's medium, Inertia below 1 and Expansion (McVittie's comoving geodesic is F41's).
+  - The laws' text for the stepped past is not written: the stand-in of `retardedDelay` in `scripts/laws/rays.mjs`
+    cuts `RETARDED_GLSL`, the third order alone, and the stepped text reads the step's numbers and laws
+    (`LAWS_GLSL`, `u_step`), which no stand-in hands; the law at Base Speed 0.3 (24 px) waits for it, with the
+    falls and circles from 2 r_s and a newborn in orbit drawn nothing before its birth.
+  - Not run (no tests, 13.12.2026): those laws, `lab.mjs hlsl` and a bench of the step's cost at the defaults
+    (the cursor's pieces within 6 r_s, two pulls a piece, `kerrSeen` written out twice more), and a still.
 - **Law.** x(t_e) where the body's own geodesic put it, as F43 said.
 - **Target.** The geodesic stepped back in pieces over the delay wherever the third order leaves half a pixel
   (within some 4 r_s, and the near field at Base Speed 0.3 and up), in the step's own law with the knobs it is

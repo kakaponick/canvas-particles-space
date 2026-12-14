@@ -235,7 +235,9 @@ ${KINDS_GLSL}
   // When the light of each image the camera sees at the step's end left the particle, as retardedDelay solves it
   // (step_retarded.ts): the primary image's delay, 60 Hz frames before the step's end, and its ray's b, then the
   // second image's; read in as the last step left them, the seed of this one's solve, and written out as this
-  // one leaves them. A b of 0 seeds nothing: a newborn's, one made anew, one no image of which was solved
+  // one leaves them. A b of 0 seeds nothing: a newborn's, one made anew, one no image of which was solved. A body
+  // born in place (in orbit, a torn star's) keeps its age in the primary's b while it is young, -1 less the frames
+  // since its birth, and its primary image is solved unseeded till then (seenStroke)
   vec4 lightLeft;
 
   // What a loop hands on: main hands the loop one to fill, then makes the particle anew by it (rebirth) or
@@ -286,17 +288,24 @@ ${KINDS_GLSL}
     // light left: whether it has one, its place where the frame ends (the camera's measure, which seenStroke
     // writes), its speed there, the pull there and the pull's rate along its motion, in the scene's frame as the
     // loop writes them and the camera's measure once seenStroke has seen it, and the frame's length in 60 Hz
-    // frames
+    // frames; the speed it keeps by its own clock and the holes where the frame ends, in the scene's frame, from
+    // which its geodesic is stepped back (step_past.ts); and while a body born in place is young (in orbit, a torn
+    // star's), the frames since its birth, below 0 for none (seenStroke reads it from lightLeft's b)
     bool retarded;
     vec3 lineAt;
     vec3 lineSpeed;
     vec3 linePull;
     vec3 lineRate;
     float lineSpan;
+    vec3 lineKept;
+    vec3 lineFirst;
+    vec3 lineSecond;
+    float lineAge;
   };
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
-    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
+    return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0,
+      vec3(0.0), vec3(0.0), vec3(0.0), -1.0);
   }
 `

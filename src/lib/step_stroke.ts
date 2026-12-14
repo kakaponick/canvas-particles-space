@@ -73,14 +73,26 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
     // With a world line (lineOf) its primary image's ends stand where it stood when their light left
     // (step_retarded.ts): the end where the light this camera sees left it, the start where the light the camera
     // of the frame before saw did, solved from when the last step found it left (lightLeft). Without one no
-    // image's time is kept
+    // image's time is kept.
+    // A body born in place keeps its age in lightLeft's b while it is young (below 0, step_record.ts), and is
+    // solved unseeded: while the light the camera sees left before its birth nature draws nothing of it, and its
+    // stroke starts where it was born (retardedEnds). It is grown once its age passes both images' delays by two
+    // frames' spans, past which a delay, which changes slower than the clock, does not catch it
     if (did.retarded) {
       seeLine(seenTo, did);
       vec3 to;
       vec3 back;
       vec2 kept = lightLeft.xy;
+      if (kept.y < 0.0) {
+        did.lineAge = -1.0 - kept.y + did.lineSpan;
+        kept.y = 0.0;
+      }
       retardedEnds(did, imagingHole(did.lineAt, vec3(s_vanishX, s_vanishY, s_focal)), false, kept, to, back);
       lightLeft.xy = kept;
+      if (did.lineAge >= 0.0) {
+        if (kept.x > did.lineAge) return false;
+        if (did.lineAge > max(kept.x, lightLeft.z) + 2.0 * did.lineSpan) did.lineAge = -1.0;
+      }
       // What stood behind the camera when the light this camera sees left it is out of its view, as a body
       // that has flown past it: the near plane below cuts the stroke there and its share of the light
       seenTo = to * (pivot / s_focal);
@@ -260,6 +272,10 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
       vec2 secondStart = start;
       vec2 secondEnd = end;
       vec2 secondAway = away;
+      // Its motion when the second image's light left it, where its past is stepped (pastSeen), as the light
+      // block took the primary's (step_space_light.ts); else the motion the loop handed on
+      vec3 secondMotion = did.motion;
+      vec3 secondFrame = did.frame;
       if (did.retarded && near.y > 0.0) {
         vec3 to;
         vec3 back;
@@ -267,6 +283,9 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         retardedEnds(did, hole, true, kept, to, back);
         lightLeft.zw = kept;
         if (!(min(to.z, back.z) * (s_holeDepth / s_focal) >= NEAR)) near.y = 0.0;
+        // nothing of a young body before its birth (seenStroke)
+        if (did.lineAge >= 0.0 && kept.x > did.lineAge) near.y = 0.0;
+        if (pastShifted) secondMotion = pastSeen(secondFrame);
         secondStart = back.xy * (s_focal / back.z) + eye.xy;
         secondEnd = to.xy * (s_focal / to.z) + eye.xy;
         secondAway = vec2(back.z, to.z);
@@ -326,7 +345,7 @@ export const STROKE_GLSL = `  // A stroke is cut to the picture and at least thi
         else {
           secondTo = move;
           secondStretch = stretch;
-          secondShift = s_particleDoppler * (motionShift(did.motion, leaving) + framed(did.frame, leaving)) - did.doppler;
+          secondShift = s_particleDoppler * (motionShift(secondMotion, leaving) + framed(secondFrame, leaving)) - did.doppler;
         }
       }
       shifted *= near.xxyy;

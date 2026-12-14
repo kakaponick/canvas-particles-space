@@ -44,7 +44,7 @@ const LAWS = {
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
     'step_gas.ts', 'step_jet.ts', 'jet_table.ts', 'step_blast.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
-  'the picture of matter: a particle\'s stroke, the lines': ['step_retarded.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
+  'the picture of matter: a particle\'s stroke, the lines': ['step_past.ts', 'step_retarded.ts', 'step_stroke.ts', 'stroke_shaders.ts', 'line_shaders.ts'],
   'light: one shift of light, the lens, the disc, the ring, a black body, a blast\'s echo': [
     'shift_light.ts', 'black_body.ts', 'lens_trace.ts', 'blast_echo.ts', 'blast_echo_moving.ts', 'ray_image.ts', 'light_time.ts', 'disc_trace.ts', 'disc_kerr.ts', 'disc_heat.ts', 'disc_glsl.ts', 'ring_energy.ts', 'behind_glsl.ts', 'composite_lens.ts',
     'composite_bodies.ts'
