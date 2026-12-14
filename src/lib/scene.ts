@@ -18,7 +18,9 @@ import { createStarLean, equatorSpeed, poleScale, resonantField, starClimb, star
 import { blackBodyLight } from './black_body'
 import { climbSeen, grownPerPixel, heatScale, restWell } from './shift_light'
 import { PAIR_FALLS, PAIR_FLOORS, PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, pairMetric } from './pair_metric'
-import { createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type FrameInput, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
+import {
+  copyFrameSettings, createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type CompositeCopy,
+  type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type ParticleRenderer, type RendererCopy, type RendererPrograms } from './particle_renderer'
 import { PLACE_WORK } from './field_feedback'
 import { copyState, putState, type StateCopy } from './state_copy'
 import { createBlastFrame, FADED, SWEPT_FASTEST, sampleBlast } from './blast'
@@ -630,12 +632,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const seen = { x: 0, y: 0, depth: 1 }
 
   const background: [number, number, number] = [0, 0, 0]
-  const frame: FrameInput = {
+  // The frame at rest: what advance works out, before its first frame, and none of the settings it copies
+  const frameRest: Omit<FrameInput, FrameCopy> = {
     background,
     updateScene: true,
     present: true,
     fadeRate: 0,
-    lightEnergy: 0,
     field,
     fieldCount: 0,
     fieldBorn: 0,
@@ -663,7 +665,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     orbitX: 0,
     orbitY: 0,
     orbitUnit: 1,
-    orbitWidth: 1,
     orbitTurn: new Float32Array(9),
     orbitFocal: 0,
     orbitSpin: new Float32Array(4),
@@ -675,27 +676,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     shiftToward: createSceneColor(),
     shiftAway: createSceneColor(),
     heatScale: 1,
-    tintGradient: 1.7,
-    tintLimit: 0.8,
     vanishX: 0,
     vanishY: 0,
     flightX: 0,
     flightY: 0,
     flightZ: 1,
     flightFocal: 1,
-    cutZoom: 1.08,
-    cutShift: 80,
+    cutZoom: 1,
     ringTexels: ringEnergy.texels,
     ringFed: true,
     title: {
-      alpha: 0, x: 0, y: 0, reveal: 1, dissolve: 0, drift: 0, glow: 0, flash: 0, cooling: 1, dust: 0,
-      pull: 0, swirl: 0, reach: 0, capture: 0, scale: 1, fringe: 0, halo: 0, redshift: 0, grain: 1, burn: 0, fall: 0,
-      tidal: 2, spiral: 1, spread: 0.75, stream: 0.5, order: 0.3, trail: 0.8, trailCopies: 3, trailLag: 0.13, heat: 1.6,
-      speckSize: 2, currentSize: 11, beyondSpeed: 0.15, wink: 0.15, spiralRadius: 0.3, spiralMin: 0.4, spiralMax: 3,
-      burnGrain: 18, burnFine: 5, burnEnds: 0.45, burnRim: 2.5, burnRimWidth: 0.1,
-      currentContrast: 1.8, orderReach: 0.6, captureEdge: 0.25, reachFade: 1,
-      dustSize: 2.4, dustClumps: 0.55, dustLow: 0.15, dustHigh: 0.8, burnMix: 0.6, burnEdge: 0.06
-    },
+      alpha: 0, x: 0, y: 0, reveal: 1, dissolve: 0, pull: 0, swirl: 0, reach: 0, capture: 0, scale: 1, grain: 1, burn: 0, fall: 0
+    } satisfies Omit<TitleSettings, TitleCopy> as TitleSettings,
     composite: {
       time: 0,
       holeX: 0,
@@ -703,10 +695,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       horizon: 0,
       holeProjected: 0,
       einstein: 0,
-      absorption: 0,
       traceU: 0,
       traceScale: 1,
-      traceShare: 1,
       traceGrowth: 0,
       traceHorizon: 0,
       discShare: 0,
@@ -714,7 +704,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       discDoppler: 1,
       discTint: 1,
       discHeat: 0,
-      discKelvin: 20000,
       discHeatScale: 1,
       discReach: 1,
       discTurn: new Float32Array(9),
@@ -738,14 +727,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       horizonAxis: 0,
       horizonTurn: 0,
       horizonRate: 0,
-      horizonCells: 6,
-      horizonLine: 1.5,
-      horizonHaze: 0.3,
-      horizonHazeFrom: 4,
-      horizonHazeTo: 1.5,
-      horizonCellsAround: 0,
-      horizonShift: 0,
-      horizonCompanion: 0,
       companionGridScale: 1,
       companionGridTurn: 0,
       companionGridU: FAR_CAMERA,
@@ -754,24 +735,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       companionGridTilt: 0,
       companionGridAxis: 0,
       ring: 0,
-      ringWidth: 0,
-      ringGlow: 0,
       ringDoppler: 0,
       ringSide: 0,
-      beam: 4,
       cameraClimb: 0,
       ringPhase: 0,
       ringBase: 1,
       ringFeed: 0,
-      ringLineMin: 1.5,
-      ringOffset: 0.7,
       ringReach: RING_REACH,
-      ringSoftness: 0.45,
-      ringGlowCore: 0.035,
-      ringGlowSkirt: 0.18,
-      ringGlowCoreShare: 0.3,
-      ringGlowSkirtShare: 0.12,
-      neutron: 0,
       neutronDepth: 0,
       neutronEdge: 0,
       neutronGrowth: 0,
@@ -797,8 +767,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       planetTurn: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       planetSun: new Float64Array([0, 0, 1]),
       planetFacing: 0.5,
-      planetNight: 0,
-      planetHaze: 0,
       planetHazeColor: createSceneColor(),
       ringColor: createSceneColor(),
       ringApproaching: createSceneColor(),
@@ -812,25 +780,15 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       exposure: 1,
       lightRadius: 0,
       lightWidth: 1,
-      lightPower: 0,
+      lightPowerNow: 0,
       lightSpeed: 1,
-      echoPower: 0,
-      echoDecay: 0.5,
-      echoHoldThin: 0.4,
-      echoHoldThick: 1.8,
-      echoSwell: 0.15,
-      echoSwellMin: 0.02,
-      echoReach: 0.5,
+      echoPowerNow: 0,
       waveRadius: 0,
       waveStrength: 0,
       waveWidth: 1,
       remnantGlow: 0,
       remnantRedshift: 0,
       remnantRadius: 1,
-      remnantEmberAt: 0.5,
-      remnantWhiteness: 0.25,
-      remnantDeep: 0.6,
-      remnantDim: 0.7,
       holeOval: new Float32Array(11),
       ringBend: new Float32Array(11),
       cameraWave: new Float32Array(CAMERA_WAVE_FLOATS),
@@ -850,7 +808,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       pairLensMain: 0,
       pairLensCompanion: 0,
       pairNearer: 0,
-      companionLensCore: 0.5,
       companionSpin: 0,
       companionSpinAxis: 0,
       companionShape,
@@ -859,84 +816,37 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       companionRingFeed: 0,
       companionRingBase: 1,
       turn: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
-      skyCenter: 0,
       skyVanishX: 0,
       skyVanishY: 0,
-      skySize: 0,
       companionX: 0,
       companionY: 0,
       companionRadius: 0,
       companionEinstein: 0,
       companionProjected: 0,
-      frontWaves: 0,
       pairWave: 0,
       pairSource: 1,
       pairPitch: 0,
       backgroundStars: 0,
-      starCell: 26,
-      starDensity: 0,
-      starPlacement: 0.6,
-      starsPerCell: 1,
-      starNeighbors: 0,
-      starCellWarp: 1,
-      starSkyEven: 1,
-      starFlare: 0,
       nebula: 0,
       web: 0,
       webCell: 1,
-      webWidth: 0.06,
-      webGalaxies: 24,
-      webSize: 0.12,
       webHole: 0,
-      webFill: 0.42,
-      webClusters: 2,
-      webVoids: 0.03,
-      webSuper: 3.1,
-      webSuperContrast: 1,
       webColor: createSceneColor(),
       webStars: new Float64Array(WEB_STARS),
       plasma: 0,
       plasmaRadius: 0,
       plasmaDepth: 1,
-      plasmaGrain: 18,
-      plasmaMottle: 0.35,
-      plasmaWall: 0.55,
-      plasmaBoil: 0.3,
       plasmaColor: createSceneColor(),
       plasmaHot: createSceneColor(),
       nebulaColor: createSceneColor(),
       nebulaColorDeep: createSceneColor(),
       nebulaColorCore: createSceneColor(),
-      nebulaScale: 0,
-      nebulaSparseness: 0,
-      nebulaEdge: 0,
-      nebulaWarp: 0,
-      nebulaContrast: 0,
-      nebulaGrain: 0,
-      nebulaPatch: 0,
-      nebulaPatchShare: 0,
-      nebulaPatchSoftness: 0,
-      nebulaCore: 0,
-      nebulaCoreFrom: 0,
       nebulaSpaceX: 0,
       nebulaSpaceY: 0,
       nebulaSpaceZ: 0,
-      nebulaDetail: 3,
-      nebulaLacunarity: 2.1,
-      nebulaRoughness: 0.5,
-      nebulaCurlSize: 0.8,
-      nebulaGrainSize: 1.7,
       starWarm: createSceneColor(),
       starCool: createSceneColor(),
       starSpread: STAR_SPREAD,
-      starTwinkle: 0.15,
-      starTwinkleSpeed: 1,
-      starFaintest: 0.25,
-      starFlareDecay: 0.18,
-      dustScale: 220,
-      dustThreshold: 0.5,
-      lightDustContrast: 1,
-      dustSweep: 1,
       echo: 0,
       echoCamera: 0,
       echoDepth: 0,
@@ -955,7 +865,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoTurnX: 0,
       echoTurnY: 0,
       echoTurnZ: 0,
-      echoSlow: 1,
       echoSince: 0,
       echoFirstSpinX: 0,
       echoFirstSpinY: 0,
@@ -964,44 +873,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       echoSecondSpinY: 0,
       echoSecondSpinZ: 0,
       echoClock: new Float64Array(PAIR_CLOCK.length),
-      echoFront: 0,
       echoFrontFade: 0,
-      echoGlow: 0,
       echoGlowFade: 0,
-      echoShock: 0,
       echoShockReach: 1,
-      echoFloor: 0,
-      dustShock: 0,
-      dustBlow: 0,
+      dustShockNow: 0,
       dustDrift: 0,
-      dustBlowTime: 1.2,
-      dustDriftX: 0.8,
-      dustDriftY: -0.6,
-      dustShockOffset: 0.6,
-      dustShockSharpness: 3,
-      dustShockTint: 0.5,
-      dustLayers: 3,
-      dustFineness: 2.1,
-      dustRoughness: 0.5,
-      dustWarp: 0.9,
-      dustWarpScale: 0.8,
-      dustEdge: 0.22,
-      dustContrast: 0.55,
-      dustGrain: 0.3,
-      dustGrainSize: 1.7,
-      echoTintEase: 2,
-      skyGrid: 0,
-      gridCell: 64,
+      dustDriftX: 0,
+      dustDriftY: 0,
+      gridCell: 1,
       gridPull: 0,
-      gridHaze: 6,
-      gridHazeSpan: 0.5,
       gridColor: createSceneColor(),
       whiteHole: 0,
       whiteColor: createSceneColor(),
-      skyGridLine: 1.5,
-      gridSphere: 0,
-      gridSlant: 0.75,
-      gridDecades: 0,
       gridSide: 1,
       colorFlash: createSceneColor(),
       colorLight: createSceneColor(),
@@ -1013,20 +896,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       zoomY: 0,
       shakeX: 0,
       shakeY: 0,
-      lensFringe: 0,
-      lensFringeEase: 1,
-      vignette: 0,
-      filmGrain: 0,
-      letterbox: 0,
-      vignetteStart: 0.45,
-      vignetteEnd: 1.45,
-      filmKnee: 0.8
-    },
+      letterbox: 0
+    } satisfies Omit<CompositeSettings, CompositeCopy> as CompositeSettings,
     grid: settings.sheet,
     lattice: createLatticeSettings(),
     flows: FLOW_KEYS.map(() => createFlowSettings()),
     flowSeed: 0,
-    bloom: { strength: 0, threshold: 0.3, knee: 0.25, reach: 0.08, tail: 0.85, color: createSceneColor() },
+    bloom: { strength: 0, threshold: 0, knee: 0, reach: 0, tail: 0, color: createSceneColor() },
     grade: createGrade(),
     photons: createPhotonSettings(),
     beams: createBeamSettings(),
@@ -1034,6 +910,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     marks: createSheetMarks(),
     step: settings
   }
+  const frame = frameRest as FrameInput
+  // The settings the frame takes unchanged, from the first frame on (copyFrameSettings, as advance does)
+  copyFrameSettings(frame, input.settings)
 
   // The merger's table (merger_ring.ts): the sheet's rows along its two directions (`sheet`), laid whole and
   // again only when its directions or the ring moved, the table's version moved with them: the sheet's
@@ -1728,6 +1607,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // The settings the step takes unchanged, by their own keys (STEP_COPIES in particle_simulation.ts); the rest of
     // its numbers are worked out below
     copyStepSettings(settings, state)
+    // and those the frame, its title and its composite take unchanged (FRAME_COPIES, TITLE_COPIES and
+    // COMPOSITE_COPIES in particle_renderer.ts), whose numbers worked out from several follow below
+    copyFrameSettings(frame, state)
     settings.frameScale = frameScale
     settings.time = animationTime
     settings.speed = speed
@@ -2580,7 +2462,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       frame.orbitX = holeX
       frame.orbitY = holeY
       frame.orbitUnit = shadowRadius / SHADOW_RADII
-      frame.orbitWidth = state.orbitStarSize
       if (ringFed) stepRingEnergy(ringEnergy, dt, state.ringAfterglow, reducedMotion ? 0 : state.ringFlowSpeed)
     }
     // The flows turn round the main hole in its equator, each tipped out of it by its own Tilt and seen
@@ -2732,13 +2613,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     readSceneColor(frame.shiftToward, state.ringColorApproaching)
     readSceneColor(frame.shiftAway, state.ringColorReceding)
     frame.heatScale = heatScale(state.discKelvin, heatScratch)
-    frame.tintGradient = state.flightTintGradient
-    frame.tintLimit = state.flightTintLimit
     readBackground(state)
     // The trails fade every frame by its share of a 60 Hz frame's fade, and the particles' light is laid by
     // its share of a 60 Hz frame's (the renderer works both out from the frame's length)
     frame.fadeRate = trailRate(state.trailIntensity)
-    frame.lightEnergy = state.lightEnergy
 
     const title = frame.title
     title.alpha = titleSprite ? titleLife.alpha : 0
@@ -2786,11 +2664,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     title.y = titleY
     title.reveal = titleLife.reveal
     title.dissolve = titleLife.dissolve
-    title.drift = state.titleDrift
-    title.glow = state.titleGlow
-    title.flash = state.titleFlash
-    title.cooling = state.titleCooling
-    title.dust = state.titleDust
     // The crumbling dust follows the black hole's own settings: no hole, no pull
     const pullLimit = state.titlePullLimit
     title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
@@ -2799,43 +2672,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     title.reach = settings.gravityReach * holeScale
     title.capture = captureRadius * holeScale
     title.scale = titleScale * titleLife.fly
-    title.fringe = state.titleFringe
-    title.halo = state.titleHalo
-    title.redshift = state.titleRedshift
     title.grain = titleLife.grain
     title.burn = titleLife.burn
     title.fall = titleLife.fall
-    title.tidal = state.titleTidal
-    title.spiral = state.titleSpiral
-    title.spread = state.titleSpread
-    title.stream = state.titleStream
-    title.order = state.titleOrder
-    title.trail = state.titleTrail
-    title.trailCopies = state.titleTrailCopies
-    title.trailLag = state.titleTrailLag
-    title.heat = state.titleHeat
-    title.speckSize = state.titleSpeckSize
-    title.currentSize = state.titleCurrentSize
-    title.beyondSpeed = state.titleBeyondSpeed
-    title.wink = state.titleWink
-    title.spiralRadius = state.titleSpiralRadius
-    title.spiralMin = state.titleSpiralMin
-    title.spiralMax = state.titleSpiralMax
-    title.burnGrain = state.titleBurnGrain
-    title.burnFine = state.titleBurnFine
-    title.burnEnds = state.titleBurnEnds
-    title.burnRim = state.titleBurnRim
-    title.burnRimWidth = state.titleBurnRimWidth
-    title.currentContrast = state.titleCurrentContrast
-    title.orderReach = state.titleOrderReach
-    title.captureEdge = state.titleCaptureEdge
-    title.reachFade = state.titleReachFade
-    title.dustSize = state.titleDustSize
-    title.dustClumps = state.titleDustClumps
-    title.dustLow = state.titleDustLow
-    title.dustHigh = state.titleDustHigh
-    title.burnMix = state.titleBurnMix
-    title.burnEdge = state.titleBurnEdge
 
     composite.time = animationTime
     composite.holeX = holeX
@@ -2854,7 +2693,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // The rays are a planet's own mass's (lensU), through the same camera
       composite.traceU = lensU
       composite.traceScale = settings.focal
-      composite.traceShare = state.lensingFormed
       // and its sky the growth's horizon, while the camera moves with the growth (comovingSweep, F41)
       composite.traceGrowth = settings.lensGrowth
       composite.traceHorizon = settings.lensGrowth > 0 ? lensHorizon : 0
@@ -2899,7 +2737,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.discDoppler = Math.max(state.flowTraceDoppler, 0)
     composite.discTint = Math.max(state.flowTraceTint, 0)
     composite.discHeat = Math.max(state.flowTraceHeat, 0)
-    composite.discKelvin = state.discKelvin
     composite.discHeatScale = heatScale(state.discKelvin, heatScratch)
     // The disc's gas: its inner edge is the last stable orbit of the disc's tilt round the spin, its axis in the
     // spin's frame (discAxisOfSpin), whose z is the cosine of that tilt; its heat Page and Thorne's at the
@@ -2955,16 +2792,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       composite.horizonAxis = horizonAxis
       composite.horizonTurn = cameraLongitude - own.horizonTurned
       composite.horizonRate = horizonRate
-      composite.horizonCells = state.gridHorizonCells
-      composite.horizonLine = state.gridHorizonLine
-      composite.horizonHaze = state.gridHorizonHaze
-      composite.horizonHazeFrom = state.gridHorizonHazeFrom
-      composite.horizonHazeTo = state.gridHorizonHazeTo
-      composite.horizonCellsAround = state.gridHorizonCellsAround
-      composite.horizonShift = state.gridHorizonShift
-      composite.horizonCompanion = state.gridHorizonCompanion
     }
-    composite.absorption = state.lensingAbsorption
     composite.companionX = settings.companionX
     composite.companionY = settings.companionY
     composite.companionRadius = companionShadowPx
@@ -2990,19 +2818,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       }
     }
     composite.companionEinstein = lensShare * companionRingPx
-    // How far the matter front slides the light in front of the holes
-    composite.frontWaves = state.threeDFrontWaves
-    composite.companionLensCore = state.companionLensCore
     composite.companionSpin = companionSpin
     composite.companionSpinAxis = companionSpinAxis
     composite.pairPitch = pair.omega / world.light
     composite.ring = !state.ringEnabled ? 0 : state.ringBrightness * ringPower
-    composite.ringWidth = state.ringWidth
-    composite.ringGlow = state.ringGlow
     // A rolling 3D camera turns the bright side with the rest of the picture
     composite.ringDoppler = state.ringDoppler
     composite.ringSide = roll === 0 ? state.ringSide : state.ringSide + roll
-    composite.beam = state.particleBeam
     composite.cameraClimb = settings.cameraClimb
     // Follow Spin takes the bright side from the spin as the camera sees it, the circle, the head, the roll
     // and a merger's spin included: the limb coming toward the camera lies a half turn from the axis on the
@@ -3043,22 +2865,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.companionRingBase = ringBase
     composite.ringFeed = ringFed ? state.ringFeed : 0
     composite.companionRingFeed = ringFed ? state.ringFeed * state.companionRingFeed : 0
-    composite.ringLineMin = state.ringWidthMin
-    composite.ringOffset = state.ringOffset
-    composite.ringSoftness = state.ringSoftness
     // The line's width in shadow radii, at the camera's zoom
     const ringLine = state.ringWidth + state.ringWidthMin / Math.max(composite.horizon * cameraZoom * scene.pixelRatio, 1)
     composite.ringReach = RING_REACH + RING_FADES * Math.max(Math.max(state.ringGlowCore, state.ringGlowSkirt) - RING_GLOW_HELD, 0) +
       Math.max(state.ringOffset + RING_FADES * state.ringSoftness - RING_LINE_HELD, 0) * ringLine
-    composite.ringGlowCore = state.ringGlowCore
-    composite.ringGlowSkirt = state.ringGlowSkirt
-    composite.ringGlowCoreShare = state.ringGlowCoreShare
-    composite.ringGlowSkirtShare = state.ringGlowSkirtShare
     readSceneColor(composite.ringColor, state.ringColor)
     readSceneColor(composite.ringApproaching, state.ringColorApproaching)
     // The neutron star in the hole's stead, as its surface stands and its turn has run up
     own.neutronTurned = (own.neutronTurned + dt * state.neutronTurn * 2 * Math.PI) % (2 * Math.PI)
-    composite.neutron = state.neutronStar
     if (state.neutronStar > 0) {
       // Its face as its own gravity bends it (Surface Bend of nature's): how deep in its well the surface
       // lies, and how far round the star the rim's ray reaches it, which is all of it seen
@@ -3134,8 +2948,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       const swingScale = reducedMotion ? 0 : state.planetParallax
       composite.planetFacing = turnPlanet(seenTurn, state.planetLatitude, state.planetLongitude - own.planetTurned, state.planetRoll,
         state.planetSunX, state.planetSunY, from.tilt.x * swingScale, from.tilt.y * swingScale, composite.planetTurn, composite.planetSun)
-      composite.planetNight = state.planetNight
-      composite.planetHaze = state.planetHaze
       readSceneColor(composite.planetHazeColor, state.planetHazeColor)
     }
     readSceneColor(composite.ringReceding, state.ringColorReceding)
@@ -3150,19 +2962,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.exposure = blast.exposure
     composite.lightRadius = blast.lightFront * explosionReach * frontScale
     composite.lightWidth = state.lightWidth * shortSide
-    composite.lightPower = blast.lightPower
+    composite.lightPowerNow = blast.lightPower
     composite.lightSpeed = world.light / state.lightCrossTime * frontScale
-    composite.lightDustContrast = state.lightDustContrast
-    composite.echoPower = blast.echoPower
-    composite.echoDecay = state.echoDecay
-    composite.echoHoldThin = state.echoHoldThin
-    composite.echoHoldThick = state.echoHoldThick
-    composite.echoSwell = state.echoSwell
-    composite.echoSwellMin = state.echoSwellMin
-    composite.echoReach = state.echoReach
-    composite.dustScale = state.dustScale
-    composite.dustThreshold = state.dustThreshold
-    composite.dustSweep = state.dustSweep
+    composite.echoPowerNow = blast.echoPower
     // The light echo on the sheet of dust (blast_echo.ts). Round one hole the blast stands at it, and its rays
     // are the hole's: the camera stands where the lens's does (cameraU), in r_s of the mass that bends the light
     // (a planet lighter than the hole bends it by its own, traceU), or with no hole as far as the frame's focal
@@ -3205,7 +3007,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         // The blast stands between the two, no farther than the farther
         composite.echoCamera = 1 / Math.max(composite.echoMainFar, composite.echoSecondFar)
         composite.echoDepth = state.dustDepth * SHADOW_RADII
-        composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
+        composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
         composite.echoUnit = horizon * centreScale / SHADOW_RADII
         around = mass + secondSize
         // A pair that moves or spins (F16, blast_echo_moving.ts) while its light is bent: the pair's turn, its
@@ -3218,7 +3020,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.echoTurnX = turning * (pose[0] * pairPlane[6] + pose[1] * pairPlane[7] + pose[2] * pairPlane[8])
         composite.echoTurnY = turning * (pose[3] * pairPlane[6] + pose[4] * pairPlane[7] + pose[5] * pairPlane[8])
         composite.echoTurnZ = turning * (pose[6] * pairPlane[6] + pose[7] * pairPlane[7] + pose[8] * pairPlane[8])
-        composite.echoSlow = state.lightCrossTime
         composite.echoSince = state.blast / lightTime
         composite.echoFirstSpinX = spinRight * spinShare
         composite.echoFirstSpinY = -spinUp * spinShare
@@ -3280,7 +3081,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
         composite.echoCamera = cameraU * mass
         composite.echoDepth = state.dustDepth * SHADOW_RADII / mass
-        composite.echoTraced = composite.traceU > 0 ? composite.traceShare : 0
+        composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
         composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
         around = 1
         // While the camera moves with the growth (F41) its rays to the dust are its own, their light's times McVittie's,
@@ -3294,16 +3095,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
         composite.echoUnit = 1
       }
       const speed = Math.max(composite.lightSpeed, 1e-9)
-      composite.echoFront = state.lightPower
       composite.echoFrontFade = 1 / (speed * Math.max(state.lightPowerDecay, 1e-3))
-      composite.echoGlow = state.echoPower
       composite.echoGlowFade = 1 / (speed * Math.max(state.echoPowerDecay, 1e-3))
-      composite.echoShock = state.dustShock
       composite.echoShockReach = explosionReach * frontScale
       const nearest = Math.abs(composite.echoDepth) * composite.echoUnit
-      const struckNear = composite.echoShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
-      const lights = composite.echoFront * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
-        composite.echoGlow * Math.exp(-nearest * composite.echoGlowFade) >= FADED || struckNear
+      const struckNear = composite.dustShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
+      const lights = composite.lightPower * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
+        composite.echoPower * Math.exp(-nearest * composite.echoGlowFade) >= FADED || struckNear
       const blastX = echoPair ? centreX : holeX
       const blastY = echoPair ? centreY : holeY
       const sx = Math.max(blastX, viewportWidth - blastX)
@@ -3357,40 +3155,20 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       if ((lights && composite.lightRadius <= delayMost * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
       else dustDark = true
     }
-    composite.echoFloor = state.echoFloor
-    if (dustDark) composite.echoPower = 0
-    composite.dustShock = dustDark ? 0 : blast.dustShock
-    composite.dustBlow = state.dustBlow
+    if (dustDark) composite.echoPowerNow = 0
+    composite.dustShockNow = dustDark ? 0 : blast.dustShock
     composite.dustDrift = reducedMotion ? 0 : state.dustDrift
-    composite.dustBlowTime = state.dustBlowTime
     // The dust is read from where it was, so its picture moves the other way: the way the angle points,
     // on a screen whose y runs down
     const driftAngle = state.dustDriftAngle * Math.PI / 180
     composite.dustDriftX = -Math.cos(driftAngle)
     composite.dustDriftY = Math.sin(driftAngle)
-    composite.dustShockOffset = state.dustShockOffset
-    composite.dustShockSharpness = state.dustShockSharpness
-    composite.dustShockTint = state.dustShockTint
-    composite.dustLayers = state.dustLayers
-    composite.dustFineness = state.dustFineness
-    composite.dustRoughness = state.dustRoughness
-    composite.dustWarp = state.dustWarp
-    composite.dustWarpScale = state.dustWarpScale
-    composite.dustEdge = state.dustEdge
-    composite.dustContrast = state.dustContrast
-    composite.dustGrain = state.dustGrain
-    composite.dustGrainSize = state.dustGrainSize
-    composite.echoTintEase = state.echoTintEase
     composite.waveRadius = blast.matterFront * explosionReach * frontScale
     composite.waveStrength = blast.waveStrength * state.waveRefraction
     composite.waveWidth = state.waveWidth * shortSide
     composite.remnantGlow = blast.remnantGlow
     composite.remnantRedshift = blast.remnantRedshift
     composite.remnantRadius = state.remnantRadius * shortSide
-    composite.remnantEmberAt = state.remnantEmberAt
-    composite.remnantWhiteness = state.remnantWhiteness
-    composite.remnantDeep = state.remnantDeep
-    composite.remnantDim = state.remnantDim
     // The ringing horizon's shape, its harmonics worked out on the picture
     let shaped = 0
     for (let part = 0; part < holeShape.length; part++) shaped += Math.abs(holeShape[part])
@@ -3465,32 +3243,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.gravityWaveSpeed = world.light
     // Sky Light dims the whole sky together: the stars, the nebula, the cosmic web and the plasma
     composite.backgroundStars = state.skyLight * state.starsBrightness
-    composite.starCell = state.starCell
-    composite.starDensity = state.starDensity
-    composite.starPlacement = state.starsPlacement
-    composite.starsPerCell = state.starsPerCell
-    composite.starNeighbors = state.starsNeighbors
-    composite.starCellWarp = state.starsCellWarp
-    composite.starSkyEven = state.starsSkyEven
-    // The sky's centre and its sphere
-    composite.skyCenter = state.skyCenter
+    // The field's vanishing point, which Sky Center moves the sky's centre toward
     composite.skyVanishX = settings.vanishX
     composite.skyVanishY = settings.vanishY
-    composite.skySize = state.skySize
-    composite.starFlare = state.starFlare
     composite.nebula = state.skyLight * state.nebula
     // The cosmic web is part of the sky too
     composite.web = state.skyLight * state.cosmicWeb
     composite.webCell = state.cosmicWebCell / 100 * shortSide
-    composite.webWidth = state.cosmicWebWidth
-    composite.webGalaxies = state.cosmicWebGalaxies
-    composite.webSize = state.cosmicWebSize
     composite.webHole = state.cosmicWebHole / 100 * shortSide
-    composite.webFill = state.cosmicWebFill
-    composite.webClusters = state.cosmicWebClusters
-    composite.webVoids = state.cosmicWebVoids
-    composite.webSuper = state.cosmicWebSuper
-    composite.webSuperContrast = state.cosmicWebSuperContrast
     readSceneColor(composite.webColor, state.cosmicWebColor)
     // The web's galaxies by the stars they held when their light left, while the plasma's wall stands round them
     // and tells how far back each is seen; worked out again only when the age it is seen at moves
@@ -3502,32 +3262,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.plasma = state.skyLight * state.plasma
     composite.plasmaRadius = state.plasmaRadius / 100 * shortSide
     composite.plasmaDepth = state.plasmaDepth / 100 * shortSide
-    composite.plasmaGrain = state.plasmaGrain
-    composite.plasmaMottle = state.plasmaMottle
-    composite.plasmaWall = state.plasmaWall
-    composite.plasmaBoil = state.plasmaBoil
     readSceneColor(composite.plasmaColor, state.plasmaColor)
     readSceneColor(composite.plasmaHot, state.plasmaHotColor)
     readSceneColor(composite.nebulaColor, state.nebulaColor)
     readSceneColor(composite.nebulaColorDeep, state.nebulaColorDeep)
     readSceneColor(composite.nebulaColorCore, state.nebulaColorCore)
-    composite.nebulaScale = state.nebulaScale
-    composite.nebulaSparseness = state.nebulaSparseness
-    composite.nebulaEdge = state.nebulaEdge
-    composite.nebulaWarp = state.nebulaWarp
-    composite.nebulaContrast = state.nebulaContrast
-    composite.nebulaGrain = state.nebulaGrain
-    // The clouds are read further along the way opposite to their drift; the screen's y runs down
-    composite.nebulaPatch = state.nebulaPatch
-    composite.nebulaPatchShare = state.nebulaPatchShare
-    composite.nebulaPatchSoftness = state.nebulaPatchSoftness
-    composite.nebulaCore = state.nebulaCore
-    composite.nebulaCoreFrom = state.nebulaCoreFrom
-    composite.nebulaDetail = state.nebulaDetail
-    composite.nebulaLacunarity = state.nebulaLacunarity
-    composite.nebulaRoughness = state.nebulaRoughness
-    composite.nebulaCurlSize = state.nebulaCurlSize
-    composite.nebulaGrainSize = state.nebulaGrainSize
     // The sky's clouds are read further along through space by the drift, CSS pixels a second, along the
     // scene's own right and down or, by Drift Follows Camera, along the camera's, kept as the way they have
     // come so the camera's turn moves them on from where they are
@@ -3543,12 +3282,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.nebulaSpaceZ = nebulaSpace[2]
     const starSize = state.starsSize / STAR_SIZE
     composite.starSpread = STAR_SPREAD * starSize * starSize
-    composite.starTwinkle = state.starsTwinkle
-    composite.starTwinkleSpeed = state.starsTwinkleSpeed
-    composite.starFaintest = state.starsFaintest
     readSceneColor(composite.starWarm, state.starsColorWarm)
     readSceneColor(composite.starCool, state.starsColorCool)
-    composite.starFlareDecay = state.starFlareDecay
     readSceneColor(composite.colorFlash, state.colorFlash)
     readSceneColor(composite.colorLight, state.colorLight)
     readSceneColor(composite.colorDust, state.colorDust)
@@ -3561,7 +3296,6 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     composite.zoomY = zoomY
     // A camera that jumps further than this in a frame has cut, and the trails start afresh
     frame.cutZoom = 1 + state.cameraCutZoom
-    frame.cutShift = state.cameraCutShift
     // The shake's own clock runs at Shake Rate; kept as its lead over the scene's, which is none at rate 1,
     // so the rate can move along a film without the tremor jumping
     own.shakeLead += dt * (state.shakeRate - 1)
@@ -3571,15 +3305,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const second = Math.max(state.shakeSecond, 0)
     composite.shakeX = shake * (Math.sin(shakeTime * SHAKE_X[0]) + second * Math.sin(undertoneTime * SHAKE_X[1])) / (1 + second)
     composite.shakeY = shake * state.shakeVertical * (Math.sin(shakeTime * SHAKE_Y[0] + 1.3) + second * Math.sin(undertoneTime * SHAKE_Y[1] + 0.4)) / (1 + second)
-    // The film look: the fringe toward the corners, the vignette, the grain and the letterbox
-    composite.lensFringe = state.lensFringe
-    composite.lensFringeEase = state.lensFringeEase
-    composite.vignette = state.vignette
-    composite.filmGrain = state.filmGrain
+    // The film look's letterbox, its bars' height
     composite.letterbox = state.letterbox * viewportHeight
-    composite.vignetteStart = state.vignetteStart
-    composite.vignetteEnd = state.vignetteEnd
-    composite.filmKnee = state.filmKnee
     // The bloom over the finished frame, the sheet included
     const bloom = frame.bloom
     bloom.strength = state.bloom
@@ -3599,16 +3326,9 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     // Grid Zoom shrinks the lensed grid by powers of ten; with the decades only its part after the point,
     // which they draw seamlessly, so the cell never grows back on a track's way between two keys
     const gridZoom = state.gridSkyDecades > 0 ? state.gridSkyZoom - Math.floor(state.gridSkyZoom) : state.gridSkyZoom
-    composite.skyGrid = state.gridSky
     composite.gridPull = state.gridSkyPull * massShare
-    composite.gridHaze = state.gridSkyHaze
-    composite.gridHazeSpan = state.gridSkyHazeSpan
     readSceneColor(composite.gridColor, state.gridColor)
     composite.gridCell = gridCell * Math.pow(10, -gridZoom)
-    composite.skyGridLine = state.gridSkyLine
-    composite.gridSphere = state.gridSkySphere
-    composite.gridSlant = state.gridSkySlant
-    composite.gridDecades = state.gridSkyDecades
     composite.gridSide = shortSide
     // The flash on the sheet, which Light Front's band and the photons both run from: its place from the
     // main hole in the plane's units, against the plane's second direction as sheetPoint takes it. It is read

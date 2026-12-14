@@ -270,7 +270,7 @@ export default function light ({ law }, m) {
     u_skyLens: [W / 2, H / 2, F, F], u_turnRight: [1, 0, 0], u_turnDown: [0, 1, 0], u_turnAhead: [0, 0, 1],
     u_hole: [W / 2, H / 2], u_holeAhead: [0, 0, 1], u_holeRight: [1, 0, 0], u_holeDown: [0, 1, 0], u_horizon: R,
     u_ringWidth: ringLine.width, u_ringColor: [1, 0.8, 0.6], u_ringLine: [ringLine.floor, ringLine.offset, ringLine.reach, ringLine.soft],
-    u_ringBase: 1, u_beam: 4, u_ringEnergy: table(1, 1, [0])
+    u_ringBase: 1, u_particleBeam: 4, u_ringEnergy: table(1, 1, [0])
   }
   const { SCREEN_GAMMA } = m.shift_light
   const light = screen => screen.map(number => number ** SCREEN_GAMMA)
@@ -334,7 +334,7 @@ export default function light ({ law }, m) {
       const u = composite.traceU
       t.near(`the camera moved in to ${D} r_s: its distance as the lens's camera has it, r_s`, 1 / u, D, 0.01 * D)
       const g = 1 / Math.sqrt(1 - u)
-      const want = g ** composite.beam
+      const want = g ** composite.particleBeam
       for (const [name, run] of Object.entries(pass)) {
         for (const [part, { at, set }] of Object.entries(parts)) {
           const shot = climb => light(run({}, 'main();', ['fragColor.r', 'fragColor.g', 'fragColor.b'],

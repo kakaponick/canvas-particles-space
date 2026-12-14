@@ -229,7 +229,7 @@ ${CAMERA_LEG_GLSL}
       float k = u_holeStretch_star;
       seen += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * at.z + k * k, 0.0));
     }
-    return shiftedHeat(kelvin, seen, u_beam) * (limb * u_neutronHeat_scale);
+    return shiftedHeat(kelvin, seen, u_particleBeam) * (limb * u_neutronHeat_scale);
   }
 
   // A neutron star drawn in the hole's stead (Neutron Star above 0), "fromHole" from its middle: a ball of the
@@ -289,7 +289,7 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
       // The power is a constant for the frame's time: as a uniform it cost the composite pass of a scene with
       // no planet (docs/composite_cost.md, "Constants that stay constants")
       float slant = pow(1.0 - n.z, 2.5);
-      light = mix(light, screenLight(u_planetHaze) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
+      light = mix(light, screenLight(u_planetHazeColor) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
     }
     float edge = px / u_planet_radius;
     // Planet's brightness is a share of the screen's numbers, its light that share to the gamma, and g^Beaming
@@ -302,7 +302,7 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
       float k = u_holeStretch_planet;
       shift += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * n.z + k * k, 0.0));
     }
-    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(shift, u_beam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
+    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(shift, u_particleBeam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
   }`
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
@@ -437,9 +437,9 @@ export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
           float heat = u_discLook_heat * discHeat(0.5 * r, SHADOW_RADII, u_discOrbit_last, u_discOrbit_peak);
           vec3 hot = heatColor(u_discLook_kelvin * exp2(heat + shift)) * u_discLook_scale;
           float flows = dot(screenLight(matter.rgb), LUMA);
-          light += through * hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_beam) * shared);
+          light += through * hot * (flows * exp2(4.0 * heat) * shiftLight(shift, u_particleBeam) * shared);
         } else {
-          light += through * screenLight(shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding)) * (shiftLight(shift, u_beam) * shared);
+          light += through * screenLight(shiftTint(matter.rgb, shift * u_discLook_tint, u_ringApproaching, u_ringReceding)) * (shiftLight(shift, u_particleBeam) * shared);
         }
         through *= 1.0 - matter.a * u_disc_hide * u_disc_share;
       }
@@ -551,12 +551,12 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float shift = u_cameraClimb + u_holeStretch_main;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
         if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
-        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_beam);
+        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_particleBeam);
         gridShade = u_horizonGrid_light * lines;
       }
       // The white hole's surface stands at the hole: its light is stretched as the grid's
       color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) *
-        (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_beam) : climbed);
+        (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam) : climbed);
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's
@@ -567,7 +567,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float shift = u_cameraClimb + u_holeStretch_companion;
         vec3 gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
         color += screenLight(gridLight * u_horizonGrid_light * u_horizonLook_companion * lines * (1.0 - besideCompanion) * besideHole) *
-          (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_beam) : climbed);
+          (u_holeStretch_companion != 0.0 ? shiftLight(shift, u_particleBeam) : climbed);
       }
 
       // The second black hole's ring: the main ring's line along its own outline, lit by what falls into it
@@ -599,7 +599,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
           shift += log2((1.0 + 0.5 * u_companionRing_doppler * side) / (1.0 + 0.5 * u_companionRing_doppler));
           tint = shiftTint(u_ringColor, side * u_companionRing_doppler * u_companionRing_doppler, u_ringApproaching, u_ringReceding);
         }
-        color += screenLight(tint * u_ring * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_beam);
+        color += screenLight(tint * u_ring * lit * line * mix(besideHole, 1.0, clamp(u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_particleBeam);
       }
 
       // Photon ring: light that circled the hole before escaping, a hair-thin line hugging the shadow, along
@@ -645,7 +645,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         // dims the sides of a white ring, a strong one also turns them blue and red
         vec3 tint = shiftTint(u_ringColor, side * u_ringDoppler * u_ringDoppler, u_ringApproaching, u_ringReceding);
         // The ring's look is the screen's numbers, made light and added to the light behind it
-        color += screenLight(tint * u_ring * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_beam);
+        color += screenLight(tint * u_ring * line * mix(besideCompanion, 1.0, clamp(-u_pairDepth_nearer, 0.0, 1.0))) * shiftLight(shift, u_particleBeam);
       }
     }`
 

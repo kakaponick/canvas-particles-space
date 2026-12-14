@@ -2412,7 +2412,7 @@ export function mirrorRows (m) {
             u_neutronFace: [input.speed, input.doppler, input.darkening],
             u_neutronSpin: [input.sx, input.sy, input.sz],
             u_neutronMagnet: [input.mx, input.my, input.mz],
-            u_beam: [input.beam],
+            u_particleBeam: [input.beam],
             u_cameraClimb: [input.seen]
           })
         }),

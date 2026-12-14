@@ -82,7 +82,7 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
   // nearly bare, as the surveys show, by Supercluster Contrast (0: every filament alike)
   float webDensity (vec2 p) {
     vec2 fine = webFoam(p, u_webShape_width);
-    vec2 coarse = webFoam(p / u_webSuper + vec2(13.7, 5.3), 0.22);
+    vec2 coarse = webFoam(p / u_cosmicWebSuper + vec2(13.7, 5.3), 0.22);
     return (0.6 * fine.x + u_webMix_clusters * fine.y + u_webMix_voids) * mix(1.0, 0.35 + 0.65 * coarse.x + 0.9 * coarse.y, u_webMix_contrast);
   }
 
@@ -375,7 +375,7 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
 // what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
 export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
-      float flare = u_lightPower > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
+      float flare = u_lightPowerNow > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
       emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA);
     }
     if (u_nebula > 0.0) {

@@ -163,8 +163,68 @@ const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
   powerPreference: 'high-performance'
 }
 
+// The settings the frame takes unchanged, by the store's keys: each is a number of FrameInput, of its title
+// (TitleSettings) or of its composite (CompositeSettings) under its key, what it means is its spec's
+// (simulation_specs.ts), and copyFrameSettings hands them all over in one loop a list, so a slider the composite
+// reads is a key here and its reading in the shader, by a uniform u_<key> where it has one of its own. A number
+// worked out from several, or from one by more than a copy, keeps a name of its own
+export const FRAME_COPIES = ['orbitStarSize', 'flightTintGradient', 'flightTintLimit', 'lightEnergy', 'cameraCutShift'] as const
+export const TITLE_COPIES = [
+  'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',
+  'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleTrailCopies',
+  'titleTrailLag', 'titleHeat', 'titleSpeckSize', 'titleCurrentSize', 'titleBeyondSpeed', 'titleWink',
+  'titleSpiralRadius', 'titleSpiralMin', 'titleSpiralMax', 'titleBurnGrain', 'titleBurnFine', 'titleBurnEnds',
+  'titleBurnRim', 'titleBurnRimWidth', 'titleCurrentContrast', 'titleOrderReach', 'titleCaptureEdge',
+  'titleReachFade', 'titleDustSize', 'titleDustClumps', 'titleDustLow', 'titleDustHigh', 'titleBurnMix',
+  'titleBurnEdge'
+] as const
+export const COMPOSITE_COPIES = [
+  'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze', 'gridHorizonHazeFrom',
+  'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'lensingAbsorption',
+  'threeDFrontWaves', 'companionLensCore', 'ringWidth', 'ringGlow', 'particleBeam', 'ringWidthMin', 'ringOffset',
+  'ringSoftness', 'ringGlowCore', 'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'neutronStar',
+  'planetNight', 'planetHaze', 'lightDustContrast', 'echoDecay', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
+  'echoSwellMin', 'echoReach', 'dustScale', 'dustThreshold', 'dustSweep', 'lightCrossTime', 'lightPower',
+  'echoPower', 'dustShock', 'echoFloor', 'dustBlow', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness',
+  'dustShockTint', 'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp', 'dustWarpScale', 'dustEdge',
+  'dustContrast', 'dustGrain', 'dustGrainSize', 'echoTintEase', 'remnantEmberAt', 'remnantWhiteness', 'remnantDeep',
+  'remnantDim', 'starCell', 'starDensity', 'starsPlacement', 'starsPerCell', 'starsNeighbors', 'starsCellWarp',
+  'starsSkyEven', 'skyCenter', 'skySize', 'starFlare', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize',
+  'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuper', 'cosmicWebSuperContrast', 'plasmaGrain',
+  'plasmaMottle', 'plasmaWall', 'plasmaBoil', 'nebulaScale', 'nebulaSparseness', 'nebulaEdge', 'nebulaWarp',
+  'nebulaContrast', 'nebulaGrain', 'nebulaPatch', 'nebulaPatchShare', 'nebulaPatchSoftness', 'nebulaCore',
+  'nebulaCoreFrom', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness', 'nebulaCurlSize', 'nebulaGrainSize',
+  'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay', 'lensFringe', 'lensFringeEase', 'vignette',
+  'filmGrain', 'vignetteStart', 'vignetteEnd', 'filmKnee', 'gridSky', 'gridSkyHaze', 'gridSkyHazeSpan',
+  'gridSkyLine', 'gridSkySphere', 'gridSkySlant', 'gridSkyDecades'
+] as const
+export type FrameCopy = typeof FRAME_COPIES[number]
+export type TitleCopy = typeof TITLE_COPIES[number]
+export type CompositeCopy = typeof COMPOSITE_COPIES[number]
+// The state they are copied from: the scene's settings, whose defaults are the specs' (simulation_specs.ts)
+export type FrameCopied = Readonly<Record<FrameCopy | TitleCopy | CompositeCopy, number>>
+
+// Copies the settings the frame, its title and its composite take unchanged from `state` into `frame`,
+// allocating nothing
+export function copyFrameSettings (frame: FrameInput, state: FrameCopied) {
+  for (let i = 0; i < FRAME_COPIES.length; i++) {
+    const key = FRAME_COPIES[i]
+    frame[key] = state[key]
+  }
+  const title = frame.title
+  for (let i = 0; i < TITLE_COPIES.length; i++) {
+    const key = TITLE_COPIES[i]
+    title[key] = state[key]
+  }
+  const composite = frame.composite
+  for (let i = 0; i < COMPOSITE_COPIES.length; i++) {
+    const key = COMPOSITE_COPIES[i]
+    composite[key] = state[key]
+  }
+}
+
 // Every length here is in CSS pixels; the renderer scales to device pixels
-export interface CompositeSettings {
+export interface CompositeSettings extends Record<CompositeCopy, number> {
   time: number
   holeX: number
   holeY: number
@@ -174,24 +234,19 @@ export interface CompositeSettings {
   horizon: number
   holeProjected: number
   einstein: number
-  absorption: number
-  // 3D: the share of the waves' and the matter front's slide the light in front of the holes takes (Front
-  // Waves)
-  frontWaves: number
   // The Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), the camera's
   // focal length (a direction theta from the hole lies traceScale * tan(theta) from it, on the plane square to
-  // the hole's direction) and the share of the bend shown
+  // the hole's direction); the share of the bend shown is lensingFormed
   traceU: number
   traceScale: number
-  traceShare: number
   // The camera that moves with the growth (F41): the hole's growth H r_s / c (0 = the static camera) and 1 / the
   // growth's own horizon in its r_s
   traceGrowth: number
   traceHorizon: number
   // The traced disc (disc_trace.ts): its share (0 = off, and the flows are drawn as strokes), how much of what
   // is behind it a stroke hides, the Doppler shift as a multiple of nature's, the share of its colour a
-  // doubling of the shift turns, the power of a thin disc's heat (0: none, the flows' own colours), the heat
-  // of its hottest ring, kelvin, and what its black body's colour is multiplied by (heatScale), its map's
+  // doubling of the shift turns, the power of a thin disc's heat (0: none, the flows' own colours), what the
+  // colour of a black body at its hottest ring's heat (discKelvin) is multiplied by (heatScale), its map's
   // reach in black hole radii, and the equator's two directions and the axis the disc turns about
   // (anticlockwise seen from its tip) as the camera sees them, row by row; its gas's inner edge, the last
   // stable orbit of its tilt round the spin, in Schwarzschild radii, log2 of its hottest ring's flux and the
@@ -201,7 +256,6 @@ export interface CompositeSettings {
   discDoppler: number
   discTint: number
   discHeat: number
-  discKelvin: number
   discHeatScale: number
   discReach: number
   discTurn: Float32Array
@@ -227,8 +281,7 @@ export interface CompositeSettings {
   // The grid on the horizon: its brightness (0 turns it off); the camera it is seen from and the scale of the
   // picture, as traceU and traceScale but with the lens off too; the axis it is drawn about, as spinTilt and
   // spinAxis but kept while the hole does not spin; the longitude of the camera's meridian less the turn the
-  // horizon has made, radians, and the horizon's rate of turn, radians per M; its cells from pole to pole;
-  // the width of its lines in CSS pixels and the most light lines too dense to draw give
+  // horizon has made, radians, and the horizon's rate of turn, radians per M
   horizonGrid: number
   horizonGridU: number
   // The main hole's growth H r_s / c while the camera moves with the growth (F41), 0 for the static camera
@@ -238,21 +291,11 @@ export interface CompositeSettings {
   horizonAxis: number
   horizonTurn: number
   horizonRate: number
-  horizonCells: number
-  horizonLine: number
-  horizonHaze: number
-  // The cell size in CSS pixels below which its lines start to turn to haze and that at which the haze is
-  // whole; its cells round the equator; the share of the shift the horizon's turn gives its light; the share
-  // of its brightness the second hole's grid has, seen at companionGridScale pixels of tan(angle) from
+  // The second hole's grid, seen at companionGridScale pixels of tan(angle) from
   // that hole (CSS pixels) by a camera 1 / companionGridU of its Schwarzschild radii away, about an axis tilted
   // companionGridTilt from the line to the camera and turned companionGridAxis on the screen, with the
   // camera's meridian at companionGridTurn less the turn its horizon has made, its spin companionGridSpin and
   // that horizon turning at companionGridRate radians per M
-  horizonHazeFrom: number
-  horizonHazeTo: number
-  horizonCellsAround: number
-  horizonShift: number
-  horizonCompanion: number
   companionGridScale: number
   companionGridTurn: number
   companionGridU: number
@@ -261,37 +304,20 @@ export interface CompositeSettings {
   companionGridTilt: number
   companionGridAxis: number
   ring: number
-  // In black hole radii
-  ringWidth: number
-  // Strength of the soft light around the line; 0 leaves the bare line
-  ringGlow: number
+  // Doppler Contrast as Follow Spin turns it toward the spin's own
   ringDoppler: number
   // Radians
   ringSide: number
-  // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts)
-  beam: number
   // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen)
   cameraClimb: number
   // Radians the energy pattern has turned
   ringPhase: number
   ringBase: number
   ringFeed: number
-  // The line: its width at Thickness 0 in screen pixels, how far outside the shadow's edge it stands in
-  // its own widths, how far from the hole the ring and its glow are drawn, in shadow radii, and the width
-  // of the bell of light that draws the line, as a share of the line's own
-  ringLineMin: number
-  ringOffset: number
+  // How far from the hole the ring and its glow are drawn, in shadow radii
   ringReach: number
-  ringSoftness: number
-  // The glow: how far its tight core and its wide skirt reach, in black hole radii, and the share of the
-  // glow each holds at the line
-  ringGlowCore: number
-  ringGlowSkirt: number
-  ringGlowCoreShare: number
-  ringGlowSkirtShare: number
-  // A neutron star in the hole's stead: its brightness (0: none)
-  neutron: number
-  // How deep in its well its surface lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
+  // A neutron star in the hole's stead, of brightness neutronStar (0: none): how deep in its well its surface
+  // lies as its face is drawn (Schwarzschild radii in its radius, 0: a flat
   // ball), and how far round it the rim's ray leaves the surface, in radians (ray_image.ts)
   neutronDepth: number
   neutronEdge: number
@@ -330,15 +356,12 @@ export interface CompositeSettings {
   // A planet in the hole's stead (planet_map.ts): its light (0: none) and its radius in shadow radii; the turn
   // from a direction seen from the camera (right, up, toward it) to one on its map's world (x at 0 degrees east
   // on the equator, z north), row by row; its sun seen from the camera; the map's u at the place facing the
-  // camera, where its reading of the longitude is cut on the far side; its night's light, its air and the
-  // air's colour
+  // camera, where its reading of the longitude is cut on the far side; its air's colour
   planet: number
   planetSurface: number
   planetTurn: Float64Array
   planetSun: Float64Array
   planetFacing: number
-  planetNight: number
-  planetHaze: number
   planetHazeColor: SceneColor
   // The ring's colour and what its approaching and receding sides turn toward
   ringColor: SceneColor
@@ -354,30 +377,17 @@ export interface CompositeSettings {
   exposure: number
   lightRadius: number
   lightWidth: number
-  lightPower: number
+  // The light front's and the echo's brightness now, Light Power and Echo Power as they have faded since the
+  // blast (blast.ts)
+  lightPowerNow: number
   lightSpeed: number
-  echoPower: number
-  echoDecay: number
-  // How long thin haze and the thickest cloud hold the light, in multiples of echoDecay; how long the glow
-  // takes to swell, as a multiple of echoDecay and the seconds added to it; and the distance at which the
-  // glow is half as bright, as a share of the frame's width
-  echoHoldThin: number
-  echoHoldThick: number
-  echoSwell: number
-  echoSwellMin: number
-  echoReach: number
+  echoPowerNow: number
   waveRadius: number
   waveStrength: number
   waveWidth: number
   remnantGlow: number
   remnantRedshift: number
   remnantRadius: number
-  // The core's colours: the share of the redshift at which it is the ember, how much of the flash colour
-  // the ember keeps, the brightness of the deep colour it ends at and how much it has dimmed by then
-  remnantEmberAt: number
-  remnantWhiteness: number
-  remnantDeep: number
-  remnantDim: number
   // The ringing horizon's shape on the picture, a share of its radius for the direction n there, as harmonics of
   // its angle: the mean, then h_1 to h_5 (real, imaginary), mean + sum_k Re(h_k (n.x + i n.y)^k); zeros leave it
   // round
@@ -420,10 +430,9 @@ export interface CompositeSettings {
   companionRadius: number
   companionEinstein: number
   companionProjected: number
-  // Its lens: the radius it pulls no harder inside, in its shadow's radii; its own spin (a/M, 0 = none), the
-  // turn of its axis on the screen and its shadow's outline; its ring's Doppler contrast, the angle of the
+  // Its lens: its own spin (a/M, 0 = none), the turn of its axis on the screen and its shadow's outline (the
+  // radius it pulls no harder inside is companionLensCore); its ring's Doppler contrast, the angle of the
   // bright side and the light of what falls in
-  companionLensCore: number
   companionSpin: number
   companionSpinAxis: number
   companionShape: ShadowShape
@@ -452,70 +461,24 @@ export interface CompositeSettings {
   // The camera's turn, row by row: where its right, its down and its line of sight point in the scene (the
   // scene's own axes with 3D off). The sky is seen through it
   turn: Float32Array
-  // The sky's centre, as a share of the way from the middle of the screen to the field's vanishing point
-  // (skyVanishX, skyVanishY, CSS pixels); its sphere's radius in CSS pixels, 0 the focal length
-  skyCenter: number
+  // The field's vanishing point, CSS pixels, which Sky Center (skyCenter) moves the sky's centre toward
   skyVanishX: number
   skyVanishY: number
-  skySize: number
   backgroundStars: number
-  starCell: number
-  starDensity: number
-  // The share of its cell a star may stand in, the stars a cell may hold, the rings of neighbouring cells a
-  // star is drawn from; the 3D sky's cells from equal lengths on a face (0) to equal angles (1), and how far
-  // a cell's chance follows the share of sky it covers
-  starPlacement: number
-  starsPerCell: number
-  starNeighbors: number
-  starCellWarp: number
-  starSkyEven: number
-  starFlare: number
   // The nebula's brightness (0 turns it off) and its colours
   nebula: number
   nebulaColor: SceneColor
   nebulaColorDeep: SceneColor
   nebulaColorCore: SceneColor
-  // Its clouds: CSS pixels across, sparseness and edge (0..1 of the noise), how curled, how much denser in
-  // the middle, grain; CSS pixels a second they are read further along; the second colour's patches (in
-  // clouds across, share of the sky, softness); how far the thickest cloud turns to the core colour, and
-  // from what thickness
-  nebulaScale: number
-  nebulaSparseness: number
-  nebulaEdge: number
-  nebulaWarp: number
-  nebulaContrast: number
-  nebulaGrain: number
-  nebulaPatch: number
-  nebulaPatchShare: number
-  nebulaPatchSoftness: number
-  nebulaCore: number
-  nebulaCoreFrom: number
   // The CSS pixels of space the 3D sky's clouds have been read further along so far
   nebulaSpaceX: number
   nebulaSpaceY: number
   nebulaSpaceZ: number
-  // Its layers of noise: how many, each how many times finer, with what share of the light of the one before;
-  // the curling noise's size as a share of the clouds', the grain's as a multiple of the finest layer's
-  nebulaDetail: number
-  nebulaLacunarity: number
-  nebulaRoughness: number
-  nebulaCurlSize: number
-  nebulaGrainSize: number
-  // A background star: the two colours its tint lies between, the spread of its bell of light (the square
-  // of its radius, CSS pixels), the share of its light that twinkles and the rate of that as a multiple of
-  // its own, and the brightness of the faintest star as a share of the brightest
+  // A background star: the two colours its tint lies between and the spread of its bell of light (the square
+  // of its radius, CSS pixels)
   starWarm: SceneColor
   starCool: SceneColor
   starSpread: number
-  starTwinkle: number
-  starTwinkleSpeed: number
-  starFaintest: number
-  // Seconds a star stays flared after the light front passes it
-  starFlareDecay: number
-  dustScale: number
-  dustThreshold: number
-  lightDustContrast: number
-  dustSweep: number
   // The light echo on a sheet of dust (blast_echo.ts): 1 while it is drawn (the composite's variant with it),
   // 1 / the camera's distance from the blast and the sheet's depth toward the camera, in the hole's r_s or, with
   // no hole, in CSS pixels of the blast's depth, the share of the hole's bend its light takes, and the CSS
@@ -550,7 +513,6 @@ export interface CompositeSettings {
   echoTurnX: number
   echoTurnY: number
   echoTurnZ: number
-  echoSlow: number
   echoSince: number
   echoFirstSpinX: number
   echoFirstSpinY: number
@@ -562,74 +524,35 @@ export interface CompositeSettings {
   // or merges, the holes at every moment of the light's run
   echoClock: Float64Array
   // The blast's light at a grain of that sheet, by its distance from the blast: the front's and the echo's
-  // strength at the blast and their fade a CSS pixel out, the matter front's flare on the dust at the blast
-  // and the CSS pixels over which its push is spent
-  echoFront: number
+  // fade a CSS pixel out (their strength at the blast lightPower and echoPower), and the CSS pixels over which
+  // the matter front's push is spent (its flare on the dust at the blast dustShock)
   echoFrontFade: number
-  echoGlow: number
   echoGlowFade: number
-  echoShock: number
   echoShockReach: number
-  echoFloor: number
-  dustShock: number
-  // CSS pixels, and CSS pixels per second
-  dustBlow: number
+  // The matter front's flare on the dust now, Dust Shock by the wave's strength (blast.ts)
+  dustShockNow: number
+  // CSS pixels per second the dust drifts, and the way it is read from as it drifts
   dustDrift: number
-  // Seconds the blast takes to push the dust most of its way, and the way the dust is read from as it drifts
-  dustBlowTime: number
   dustDriftX: number
   dustDriftY: number
-  // The flare where the matter front strikes the dust: how far outside the front's middle it stands, in
-  // the front's widths, how thin it is, and its colour between the dust's (0) and the light's (1)
-  dustShockOffset: number
-  dustShockSharpness: number
-  dustShockTint: number
-  // The noise of the dust's clouds: its layers (a share brings the last in partly), how much finer and how
-  // much fainter each is than the one before, how far a slower noise curls them and how fine that one is
-  // next to the clouds; and the power of the freshness of struck dust's glow that is the light's colour in it
-  dustLayers: number
-  dustFineness: number
-  dustRoughness: number
-  dustWarp: number
-  dustWarpScale: number
-  dustEdge: number
-  dustContrast: number
-  dustGrain: number
-  dustGrainSize: number
-  echoTintEase: number
-  // The cosmic web: brightness (0 = off), a void's width in CSS pixels, the filaments' half width as a share of a
-  // void, galaxy places across a void, a galaxy's width as a share of the gap between places, and its colour
+  // The cosmic web: brightness (0 = off), a void's width in CSS pixels, and its colour
   web: number
   webCell: number
-  webWidth: number
-  webGalaxies: number
-  webSize: number
   // The radius round the sky's centre the web is faded inside, CSS pixels (0: none)
   webHole: number
-  webFill: number
-  webClusters: number
-  webVoids: number
-  webSuper: number
-  webSuperContrast: number
   webColor: SceneColor
   // The share of today's stars the web's galaxies held when the light we see of them left, at even steps of the
   // way from the sky's centre to the plasma's wall (WEB_STARS of them, fillWebStars in cosmic_clock.ts), read
   // while the plasma stands round the web
   webStars: Float64Array
   // The primordial plasma: brightness (0 turns it off), the wall's radius and the depth past it where it is
-  // hottest in CSS pixels, its mottles' size in CSS pixels, their share of its light and how fast they change,
-  // and its colours at the wall and where it is hottest
+  // hottest in CSS pixels, and its colours at the wall and where it is hottest
   plasma: number
   plasmaRadius: number
   plasmaDepth: number
-  plasmaGrain: number
-  plasmaMottle: number
-  plasmaWall: number
-  plasmaBoil: number
   plasmaColor: SceneColor
   plasmaHot: SceneColor
-  // Brightness of the flat grid on the sky behind the black hole (0 turns it off) and its cell size
-  skyGrid: number
+  // The cell size of the flat grid on the sky behind the black hole (its brightness gridSky, 0 off)
   gridCell: number
   // How far that grid is drawn in towards the hole (0 leaves it flat), and the colour of every grid
   gridPull: number
@@ -637,19 +560,7 @@ export interface CompositeSettings {
   // The white hole: the share of the shadow its surface's light fills (0 = a black hole's shadow), and that light's colour
   whiteHole: number
   whiteColor: SceneColor
-  // CSS pixels a cell of it pulled in shrinks to before its lines start to merge into a haze, and the share
-  // of that by which the haze is whole
-  gridHaze: number
-  gridHazeSpan: number
-  // The width of that grid's lines in CSS pixels
-  skyGridLine: number
-  // The share by which it lies on the sky's sphere in latitudes and longitudes rather than on its box, and the
-  // power of the slant its lines keep their width by
-  gridSphere: number
-  gridSlant: number
-  // How far that grid is drawn at every power of ten of its cell, and the frame's short side in CSS pixels,
-  // which each level's size on the screen is measured against
-  gridDecades: number
+  // The frame's short side in CSS pixels, which each power of ten of the sky grid's cell is measured against
   gridSide: number
   // Colours of the blast and of the title
   colorFlash: SceneColor
@@ -664,34 +575,17 @@ export interface CompositeSettings {
   zoomY: number
   shakeX: number
   shakeY: number
-  lensFringe: number
-  // How the fringe grows from the middle to the corners: the power of the distance, 1 evenly
-  lensFringeEase: number
-  vignette: number
-  filmGrain: number
   // Height of each black bar
   letterbox: number
-  // Where the vignette starts and where it is darkest, in half sizes of the frame from its middle
-  vignetteStart: number
-  vignetteEnd: number
-  // Brightness above which highlights are rolled off
-  filmKnee: number
 }
 
-export interface TitleSettings {
+export interface TitleSettings extends Record<TitleCopy, number> {
   alpha: number
   // Centre in CSS pixels
   x: number
   y: number
   reveal: number
   dissolve: number
-  // CSS pixels
-  drift: number
-  glow: number
-  flash: number
-  // Seconds
-  cooling: number
-  dust: number
   // The black hole's gravity relative to its default; 0 leaves the crumbling dust where it is
   pull: number
   // Radians the falling dust turns around the hole
@@ -702,71 +596,21 @@ export interface TitleSettings {
   // Size of the title relative to its sprite
   scale: number
   // CSS pixels
-  fringe: number
-  halo: number
-  redshift: number
   grain: number
   // 0..1 progress of the title burning away
   burn: number
   // 0..1 how far the title has been drawn towards the hole
   fall: number
-  // How the fall into the hole looks; see the uniforms of the same names
-  tidal: number
-  spiral: number
-  spread: number
-  stream: number
-  order: number
-  trail: number
-  // The streak's copies and how far each lags the one before, a share of the fall
-  trailCopies: number
-  trailLag: number
-  heat: number
-  // The specks: their size and the width of the currents they share, CSS pixels; the speed of dust beyond
-  // gravity's reach as a share; the share of the fall a speck takes to wink out
-  speckSize: number
-  currentSize: number
-  beyondSpeed: number
-  wink: number
-  // The winding at spiral 1: the distance that turns as set, a share of the frame's height, and the least
-  // and the most any part winds round
-  spiralRadius: number
-  spiralMin: number
-  spiralMax: number
-  // The burning: its ragged edge's two grains, CSS pixels; how much it eats in from the ends; its rim's
-  // brightness in ember colours and width
-  burnGrain: number
-  burnFine: number
-  burnEnds: number
-  burnRim: number
-  burnRimWidth: number
-  // The falling dust's finer shape: how much the currents differ in speed, the share of the frame's height
-  // the order of vanishing spans, the width of the horizon's edge as a share of its radius, and the width
-  // gravity's reach fades over in reaches
-  currentContrast: number
-  orderReach: number
-  captureEdge: number
-  reachFade: number
-  // The grain of the letters: CSS pixels across its clumps, the share of it that follows them, and the
-  // grain below which a letter is empty and above which it is solid
-  dustSize: number
-  dustClumps: number
-  dustLow: number
-  dustHigh: number
-  // The fire's edge: the share of its large grain in it, and how soft it is
-  burnMix: number
-  burnEdge: number
 }
 
-export interface FrameInput extends FieldInput {
+export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   background: readonly [number, number, number]
   // False keeps the scene texture as it is (a frozen frame) and only recomposites it
   updateScene: boolean
   // False draws into the scene only and shows nothing: a film's extra step between two of its frames
   present: boolean
-  // The trails: the e-folds of their light they lose over a 60 Hz frame (trailRate), and the light a particle
-  // of light 1 gives off over a 60 Hz frame onto each device pixel of its disc, in linear light (Light Energy)
+  // The trails: the e-folds of their light they lose over a 60 Hz frame (trailRate)
   fadeRate: number
-  lightEnergy: number
   // Stars in orbit: `orbitRow` holds the stretch each of the `orbitCount` stars is flying, in the scene's
   // three coordinates, in Schwarzschild radii from the black hole. The renderer keeps the stretches and
   // draws the traces from them
@@ -780,11 +624,10 @@ export interface FrameInput extends FieldInput {
   // True while a stretch still lit was flown round a spinning hole, whose ends carry the frame of the observer
   // who turns with space there (STRETCH_FRAME of orbiters.ts): the orbit program reads it only then
   orbitFramed: boolean
-  // The black hole the orbits circle, CSS pixels in a Schwarzschild radius, and the width of a trace
+  // The black hole the orbits circle, and CSS pixels in a Schwarzschild radius
   orbitX: number
   orbitY: number
   orbitUnit: number
-  orbitWidth: number
   // The camera sees the orbits through its turn: the columns of it (where it sends the scene's x, then y,
   // then z, three numbers each), its focal length in CSS pixels and the black hole's distance in the same
   // pixels (below 0: behind the camera, not drawn), which the flows are set at too
@@ -795,8 +638,7 @@ export interface FrameInput extends FieldInput {
   orbitSpin: Float32Array
   orbitDepth: number
   doppler: number
-  // The tint that shift gives the particles: its colours round the vanishing point and toward the edges,
-  // how fast it turns from one to the other per half screen diagonal, and the most of a colour it replaces
+  // The tint that shift gives the particles: its colours round the vanishing point and toward the edges
   tintAhead: SceneColor
   tintEdge: SceneColor
   // the colour it turns past a quarter turn off the line of flight, whole straight behind it
@@ -808,8 +650,6 @@ export interface FrameInput extends FieldInput {
   // What the colour of a disc's gas, a black body at the heat it is seen at (heatColor), is multiplied by:
   // (Disc Temperature / 1e6 K)^4 over the luminance of a black body at Disc Temperature (heatScale)
   heatScale: number
-  tintGradient: number
-  tintLimit: number
   // Vanishing point of the particle field in CSS pixels, then the line of flight the doppler tint is
   // measured from: where the field's far end lies for the camera (the scene's +z through the camera's
   // turn, 0, 0, 1 straight on) and the focal length in CSS pixels
@@ -819,10 +659,9 @@ export interface FrameInput extends FieldInput {
   flightY: number
   flightZ: number
   flightFocal: number
-  // A camera that zooms by more than this ratio in one frame, or moves the picture by more than this many
+  // A camera that zooms by more than this ratio in one frame, or moves the picture by more than cameraCutShift
   // CSS pixels, has cut: the particles' strokes then start afresh instead of crossing the screen
   cutZoom: number
-  cutShift: number
   // Photon ring energy around the circle, RING_BINS values
   ringTexels: Uint8Array
   // False while nothing feeds the ring: its energy is not read then, so it is not uploaded
@@ -1247,21 +1086,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const plainOrbitUniforms = orbitUniforms
   const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'absorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
-    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'beam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'lensingAbsorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'particleBeam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
-    'lightRadius', 'lightWidth', 'lightPower', 'lightSpeed', 'echoPower', 'echoDecay',
+    'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow', 'echoDecay',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
     'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
     'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
     'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
     'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
-    'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShock', 'dustBlow', 'dustDrift',
+    'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShockNow', 'dustBlow', 'dustDrift',
     'titleWinkRest', 'titleBurnRimWidth',
     'echoTintEase', 'starFlareRate',
-    'web', 'webHole', 'webSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'skyGrid', 'gridCell', 'skyGridLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
+    'web', 'webHole', 'cosmicWebSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'gridSky', 'gridCell', 'gridSkyLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet',
-    'planetX', 'planetY', 'planetZ', 'planetHaze',
+    'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
   ] as const
   // The composite's uniforms as one of its two programs holds them: the plain ones by these names, the
@@ -2066,7 +1905,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, particleUniforms.tintAhead, frame.tintAhead.r, frame.tintAhead.g, frame.tintAhead.b)
     setUniform3f(gl, particleUniforms.tintEdge, frame.tintEdge.r, frame.tintEdge.g, frame.tintEdge.b)
     setUniform3f(gl, particleUniforms.tintBehind, frame.tintBehind.r, frame.tintBehind.g, frame.tintBehind.b)
-    put2(gl, particleUniforms.tint, 'gradient', frame.tintGradient, 'limit', frame.tintLimit)
+    put2(gl, particleUniforms.tint, 'gradient', frame.flightTintGradient, 'limit', frame.flightTintLimit)
     setUniform3f(gl, particleUniforms.shiftToward, frame.shiftToward.r, frame.shiftToward.g, frame.shiftToward.b)
     setUniform3f(gl, particleUniforms.shiftAway, frame.shiftAway.r, frame.shiftAway.g, frame.shiftAway.b)
     setUniform2f(gl, particleUniforms.center, frame.vanishX, frame.vanishY)
@@ -2268,7 +2107,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'hole.x', frame.orbitX * ratio,
       'hole.y', frame.orbitY * ratio,
       'unit', frame.orbitUnit * ratio,
-      'width', frame.orbitWidth * ratio)
+      'width', frame.orbitStarSize * ratio)
     setUniform1f(gl, u.dimmed, frame.orbitDimmed)
     const turn = frame.orbitTurn
     put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
@@ -2611,7 +2450,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     // and stretched by the growth on its way to the camera (E9), on the map not: the composite stretches the traced disc
     if (!onMap) {
-      put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.beam)
+      put4(gl, u.heat, 'share', composite.discHeat, 'kelvin', composite.discKelvin, 'scale', composite.discHeatScale, 'beam', composite.particleBeam)
       put3(gl, u.toward, 'colour.r', frame.shiftToward.r, 'colour.g', frame.shiftToward.g, 'colour.b', frame.shiftToward.b)
     }
     put4(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
@@ -2901,7 +2740,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // to the camera worked out with it. Where its program does not build, or no light of the blast reaches the
   // camera, the composite is sent straight light. Leaves the screen bound
   function layMovingEcho (settings: CompositeSettings) {
-    echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.echoSlow,
+    echoMovingFrame(echoFrame, settings.echoTurnX, settings.echoTurnY, settings.echoTurnZ, settings.lightCrossTime,
       settings.echoFirstSpinX, settings.echoFirstSpinY, settings.echoFirstSpinZ, settings.echoSecondSpinX, settings.echoSecondSpinY, settings.echoSecondSpinZ, own.echoHere,
       settings.echoClock)
     sendClockTable(0, frameClockTable(echoFrame, settings.echoSince, clockData, frameSpan))
@@ -3006,7 +2845,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
-    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutron > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
+    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutronStar > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
       (settings.echo > 0 && own.echoMovingOn > 0 ? 8 : 0)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
@@ -3039,53 +2878,53 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform2f(gl, u.titleHalfSize, titleWidth * 0.5 * ratio, titleHeight * 0.5 * ratio)
       setUniform1f(gl, u.titleReveal, title.reveal)
       setUniform1f(gl, u.titleDissolve, title.dissolve)
-      setUniform1f(gl, u.titleDrift, title.drift * ratio)
-      setUniform1f(gl, u.titleGlow, title.glow)
-      setUniform1f(gl, u.titleFlash, title.flash)
-      setUniform1f(gl, u.titleCooling, Math.max(title.cooling, 0.003))
-      setUniform1f(gl, u.titleDust, title.dust)
+      setUniform1f(gl, u.titleDrift, title.titleDrift * ratio)
+      setUniform1f(gl, u.titleGlow, title.titleGlow)
+      setUniform1f(gl, u.titleFlash, title.titleFlash)
+      setUniform1f(gl, u.titleCooling, Math.max(title.titleCooling, 0.003))
+      setUniform1f(gl, u.titleDust, title.titleDust)
       setUniform1f(gl, u.titlePull, title.pull)
       setUniform1f(gl, u.titleSwirl, title.swirl)
       setUniform1f(gl, u.titleReach, title.reach * ratio)
       setUniform1f(gl, u.titleCapture, title.capture * ratio)
       setUniform1f(gl, u.titleScale, Math.max(title.scale, 0.01))
-      setUniform1f(gl, u.titleFringe, title.fringe * ratio)
-      setUniform1f(gl, u.titleHalo, title.halo)
-      setUniform1f(gl, u.titleRedshift, title.redshift)
+      setUniform1f(gl, u.titleFringe, title.titleFringe * ratio)
+      setUniform1f(gl, u.titleHalo, title.titleHalo)
+      setUniform1f(gl, u.titleRedshift, title.titleRedshift)
       setUniform1f(gl, u.titleGrain, title.grain)
       setUniform1f(gl, u.titleBurn, title.burn)
       setUniform1f(gl, u.titleFall, title.fall)
-      setUniform1f(gl, u.titleTidal, Math.max(title.tidal, 1))
-      setUniform1f(gl, u.titleSpiral, title.spiral)
-      setUniform1f(gl, u.titleSpread, title.spread)
-      setUniform1f(gl, u.titleStream, title.stream)
-      setUniform1f(gl, u.titleOrder, title.order)
-      setUniform1f(gl, u.titleTrail, title.trail)
+      setUniform1f(gl, u.titleTidal, Math.max(title.titleTidal, 1))
+      setUniform1f(gl, u.titleSpiral, title.titleSpiral)
+      setUniform1f(gl, u.titleSpread, title.titleSpread)
+      setUniform1f(gl, u.titleStream, title.titleStream)
+      setUniform1f(gl, u.titleOrder, title.titleOrder)
+      setUniform1f(gl, u.titleTrail, title.titleTrail)
       // The copies' brightness falls evenly to none past the last, the whole as Trail sets it at any count
-      const copies = Math.min(Math.max(Math.round(title.trailCopies), 0), 8)
-      put3(gl, u.titleTrailShape, 'copies', copies, 'lag', Math.max(title.trailLag, 0), 'share', copies > 0 ? 1.8 / (copies * (copies + 1)) : 0)
-      setUniform1f(gl, u.titleHeat, title.heat)
+      const copies = Math.min(Math.max(Math.round(title.titleTrailCopies), 0), 8)
+      put3(gl, u.titleTrailShape, 'copies', copies, 'lag', Math.max(title.titleTrailLag, 0), 'share', copies > 0 ? 1.8 / (copies * (copies + 1)) : 0)
+      setUniform1f(gl, u.titleHeat, title.titleHeat)
       put4(gl, u.titleSpeck,
-        'specks', 1 / Math.max(title.speckSize, 0.1),
-        'currents', 1 / Math.max(title.currentSize, 0.1),
-        'beyond', title.beyondSpeed,
-        'wink', Math.max(title.wink, 0.001))
-      setUniform1f(gl, u.titleWinkRest, 1 - title.wink)
-      put3(gl, u.titleWind, 'radius', title.spiralRadius, 'least', title.spiralMin, 'most', Math.max(title.spiralMax, title.spiralMin))
+        'specks', 1 / Math.max(title.titleSpeckSize, 0.1),
+        'currents', 1 / Math.max(title.titleCurrentSize, 0.1),
+        'beyond', title.titleBeyondSpeed,
+        'wink', Math.max(title.titleWink, 0.001))
+      setUniform1f(gl, u.titleWinkRest, 1 - title.titleWink)
+      put3(gl, u.titleWind, 'radius', title.titleSpiralRadius, 'least', title.titleSpiralMin, 'most', Math.max(title.titleSpiralMax, title.titleSpiralMin))
       put4(gl, u.titleBurnShape,
-        'grain', Math.max(title.burnGrain, 0.1),
-        'fine', Math.max(title.burnFine, 0.1),
-        'ends', title.burnEnds,
-        'rim', title.burnRim)
-      setUniform1f(gl, u.titleBurnRimWidth, Math.max(title.burnRimWidth, 0.001))
+        'grain', Math.max(title.titleBurnGrain, 0.1),
+        'fine', Math.max(title.titleBurnFine, 0.1),
+        'ends', title.titleBurnEnds,
+        'rim', title.titleBurnRim)
+      setUniform1f(gl, u.titleBurnRimWidth, Math.max(title.titleBurnRimWidth, 0.001))
       put4(gl, u.titleFallShape,
-        'contrast', title.currentContrast,
-        'order', Math.max(title.orderReach, 0.001),
-        'captureEdge', 1 + Math.max(title.captureEdge, 0),
-        'reachFade', 1 + Math.max(title.reachFade, 0.001))
-      put3(gl, u.titleDustShape, 'size', Math.max(title.dustSize, 0.1), 'clumps', title.dustClumps, 'rest', 1 - title.dustClumps)
-      put2(gl, u.titleDustCut, 'low', title.dustLow, 'high', Math.max(title.dustHigh, title.dustLow + 0.001))
-      put3(gl, u.titleBurnEdge, 'large', title.burnMix, 'rest', 1 - title.burnMix, 'soft', Math.max(title.burnEdge, 0.001))
+        'contrast', title.titleCurrentContrast,
+        'order', Math.max(title.titleOrderReach, 0.001),
+        'captureEdge', 1 + Math.max(title.titleCaptureEdge, 0),
+        'reachFade', 1 + Math.max(title.titleReachFade, 0.001))
+      put3(gl, u.titleDustShape, 'size', Math.max(title.titleDustSize, 0.1), 'clumps', title.titleDustClumps, 'rest', 1 - title.titleDustClumps)
+      put2(gl, u.titleDustCut, 'low', title.titleDustLow, 'high', Math.max(title.titleDustHigh, title.titleDustLow + 0.001))
+      put3(gl, u.titleBurnEdge, 'large', title.titleBurnMix, 'rest', 1 - title.titleBurnMix, 'soft', Math.max(title.titleBurnEdge, 0.001))
     }
     setUniform3f(gl, u.colorFlash, settings.colorFlash.r, settings.colorFlash.g, settings.colorFlash.b)
     setUniform3f(gl, u.colorLight, settings.colorLight.r, settings.colorLight.g, settings.colorLight.b)
@@ -3131,8 +2970,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       u.cameraWave.x = inWave ? 1 : 0
     }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
-    setUniform1f(gl, u.absorption, settings.absorption)
-    put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.traceShare, '', 0)
+    setUniform1f(gl, u.lensingAbsorption, settings.lensingAbsorption)
+    put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.lensingFormed, '', 0)
     put2(gl, u.traceGrowth, 'growth', settings.traceGrowth, 'horizon', settings.traceHorizon)
     put4(gl, u.disc,
       'share', settings.discShare,
@@ -3152,7 +2991,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'light', settings.horizonGrid,
       'camera', settings.horizonGridU,
       'scale', settings.horizonGridScale * ratio,
-      'line', 0.5 * settings.horizonLine * ratio)
+      'line', 0.5 * settings.gridHorizonLine * ratio)
     put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, '', 0)
     put4(gl, u.holeStretch,
       'main', settings.stretchMain,
@@ -3160,21 +2999,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'star', settings.stretchStar,
       'planet', settings.stretchPlanet)
     if (settings.horizonGrid > 0) {
-      const cellsPerRadian = settings.horizonCells / Math.PI
+      const cellsPerRadian = settings.gridHorizonCells / Math.PI
       put4(gl, u.horizonAxis,
         'cos', Math.cos(settings.horizonTilt),
         'sin', Math.sin(settings.horizonTilt),
         'turn', settings.horizonAxis,
-        'haze', settings.horizonHaze)
+        'haze', settings.gridHorizonHaze)
       // Cells round the equator: Horizon Cells Around, or twice those from pole to pole, which keeps them square there
-      const around = settings.horizonCellsAround > 0 ? Math.max(Math.round(settings.horizonCellsAround), 1) : 2 * settings.horizonCells
+      const around = settings.gridHorizonCellsAround > 0 ? Math.max(Math.round(settings.gridHorizonCellsAround), 1) : 2 * settings.gridHorizonCells
       put4(gl, u.horizonTurn, 'meridian', settings.horizonTurn, 'rate', settings.horizonRate, 'cells', cellsPerRadian, 'around', around)
-      const hazeFrom = Math.max(settings.horizonHazeFrom, 0.02)
+      const hazeFrom = Math.max(settings.gridHorizonHazeFrom, 0.02)
       put4(gl, u.horizonLook,
         'hazeFrom', hazeFrom * ratio,
-        'hazeTo', Math.min(Math.max(settings.horizonHazeTo, 0), hazeFrom - 0.01) * ratio,
-        'shift', settings.horizonShift,
-        'companion', settings.horizonCompanion)
+        'hazeTo', Math.min(Math.max(settings.gridHorizonHazeTo, 0), hazeFrom - 0.01) * ratio,
+        'shift', settings.gridHorizonShift,
+        'companion', settings.gridHorizonCompanion)
       put4(gl, u.companionGrid,
         'scale', Math.max(settings.companionGridScale * ratio, 0.0001),
         'turn', settings.companionGridAxis,
@@ -3195,13 +3034,13 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.ringGlow, settings.ringGlow)
     setUniform1f(gl, u.ringDoppler, settings.ringDoppler)
     setUniform1f(gl, u.ringSide, settings.ringSide)
-    setUniform1f(gl, u.beam, settings.beam)
+    setUniform1f(gl, u.particleBeam, settings.particleBeam)
     setUniform1f(gl, u.cameraClimb, settings.cameraClimb)
     setUniform1f(gl, u.ringPhase, settings.ringPhase)
     setUniform1f(gl, u.ringField, own.ringLit ? 1 : 0)
     setUniform1f(gl, u.ringBase, settings.ringBase)
     setUniform1f(gl, u.ringFeed, settings.ringFeed)
-    put4(gl, u.ringLine, 'floor', settings.ringLineMin, 'offset', settings.ringOffset, 'reach', settings.ringReach, 'soft', settings.ringSoftness)
+    put4(gl, u.ringLine, 'floor', settings.ringWidthMin, 'offset', settings.ringOffset, 'reach', settings.ringReach, 'soft', settings.ringSoftness)
     put4(gl, u.ringGlowShape,
       'reach.x', settings.ringGlowCore,
       'reach.y', settings.ringGlowSkirt,
@@ -3209,9 +3048,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'share.y', settings.ringGlowSkirtShare)
     setUniform3f(gl, u.ringColor, settings.ringColor.r, settings.ringColor.g, settings.ringColor.b)
     put2(gl, u.neutron,
-      'light', settings.horizon > 0 ? settings.neutron : 0,
+      'light', settings.horizon > 0 ? settings.neutronStar : 0,
       'radius', settings.neutronRadius * ratio)
-    if (settings.neutron > 0) {
+    if (settings.neutronStar > 0) {
       const spin = settings.neutronSpin
       const magnet = settings.neutronMagnet
       setUniform3f(gl, u.neutronSpin, spin[0], spin[1], spin[2])
@@ -3241,7 +3080,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'sun.y', settings.planetSun[1],
         'sun.z', settings.planetSun[2],
         'facing', settings.planetFacing)
-      setUniform3f(gl, u.planetHaze, settings.planetHazeColor.r, settings.planetHazeColor.g, settings.planetHazeColor.b)
+      setUniform3f(gl, u.planetHazeColor, settings.planetHazeColor.r, settings.planetHazeColor.g, settings.planetHazeColor.b)
     }
     setUniform3f(gl, u.ringApproaching, settings.ringApproaching.r, settings.ringApproaching.g, settings.ringApproaching.b)
     setUniform3f(gl, u.ringReceding, settings.ringReceding.r, settings.ringReceding.g, settings.ringReceding.b)
@@ -3255,9 +3094,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.exposure, settings.exposure ** SCREEN_GAMMA)
     setUniform1f(gl, u.lightRadius, settings.lightRadius * ratio)
     setUniform1f(gl, u.lightWidth, Math.max(settings.lightWidth * ratio, 1))
-    setUniform1f(gl, u.lightPower, settings.lightPower)
+    setUniform1f(gl, u.lightPowerNow, settings.lightPowerNow)
     setUniform1f(gl, u.lightSpeed, settings.lightSpeed * ratio)
-    setUniform1f(gl, u.echoPower, settings.echoPower)
+    setUniform1f(gl, u.echoPowerNow, settings.echoPowerNow)
     setUniform1f(gl, u.echoDecay, Math.max(settings.echoDecay, 0.01))
     put4(gl, u.echoShape,
       'thin', Math.max(settings.echoHoldThin, 0.001),
@@ -3347,20 +3186,20 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (settings.backgroundStars > 0) {
       const warm = settings.starWarm
       const cool = settings.starCool
-      put4(gl, u.starWarm, 'tint.r', warm.r, 'tint.g', warm.g, 'tint.b', warm.b, 'faintest', settings.starFaintest)
-      put4(gl, u.starCool, 'tint.r', cool.r, 'tint.g', cool.g, 'tint.b', cool.b, 'span', 1 - settings.starFaintest)
+      put4(gl, u.starWarm, 'tint.r', warm.r, 'tint.g', warm.g, 'tint.b', warm.b, 'faintest', settings.starsFaintest)
+      put4(gl, u.starCool, 'tint.r', cool.r, 'tint.g', cool.g, 'tint.b', cool.b, 'span', 1 - settings.starsFaintest)
       put4(gl, u.starLook,
         'radiusSq', settings.starSpread,
-        'steady', 1 - settings.starTwinkle,
-        'swing', settings.starTwinkle,
-        'rate', settings.starTwinkleSpeed)
+        'steady', 1 - settings.starsTwinkle,
+        'swing', settings.starsTwinkle,
+        'rate', settings.starsTwinkleSpeed)
       put3(gl, u.starGrid,
-        'spread', Math.min(Math.max(settings.starPlacement, 0), 1),
+        'spread', Math.min(Math.max(settings.starsPlacement, 0), 1),
         'perCell', Math.min(Math.max(Math.round(settings.starsPerCell), 1), STARS_PER_CELL),
-        'rings', Math.min(Math.max(Math.round(settings.starNeighbors), 0), STAR_RINGS))
+        'rings', Math.min(Math.max(Math.round(settings.starsNeighbors), 0), STAR_RINGS))
       // Half a face's angle, scaled by the warp, and its tangent
-      const warp = Math.min(Math.max(settings.starCellWarp, 0.01), 1) * Math.PI / 4
-      put3(gl, u.starSphere, 'angle', warp, 'tangent', Math.tan(warp), 'even', Math.min(Math.max(settings.starSkyEven, 0), 1))
+      const warp = Math.min(Math.max(settings.starsCellWarp, 0.01), 1) * Math.PI / 4
+      put3(gl, u.starSphere, 'angle', warp, 'tangent', Math.tan(warp), 'even', Math.min(Math.max(settings.starsSkyEven, 0), 1))
     }
     setUniform1f(gl, u.starFlareRate, decayRate(Math.max(settings.starFlareDecay, 0.001)))
     setUniform1f(gl, u.dustScale, Math.max(settings.dustScale, 1))
@@ -3368,7 +3207,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.lightDustContrast, settings.lightDustContrast)
     setUniform1f(gl, u.dustSweep, settings.dustSweep)
     setUniform1f(gl, u.echoFloor, settings.echoFloor)
-    setUniform1f(gl, u.dustShock, settings.dustShock)
+    setUniform1f(gl, u.dustShockNow, settings.dustShockNow)
     setUniform1f(gl, u.dustBlow, settings.dustBlow)
     setUniform1f(gl, u.dustDrift, settings.dustDrift)
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
@@ -3405,8 +3244,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.echoLookY, 'x', echoFrame[F.look + 3], 'y', echoFrame[F.look + 4], 'z', echoFrame[F.look + 5])
       put3(gl, u.echoLookZ, 'x', echoFrame[F.look + 6], 'y', echoFrame[F.look + 7], 'z', echoFrame[F.look + 8])
     }
-    put4(gl, u.echoLight, 'front', settings.echoFront, 'frontFade', settings.echoFrontFade / ratio, 'echo', settings.echoGlow, 'echoFade', settings.echoGlowFade / ratio)
-    put2(gl, u.echoShock, 'full', settings.echoShock, 'reach', Math.max(settings.echoShockReach * ratio, 1))
+    put4(gl, u.echoLight, 'front', settings.lightPower, 'frontFade', settings.echoFrontFade / ratio, 'echo', settings.echoPower, 'echoFade', settings.echoGlowFade / ratio)
+    put2(gl, u.echoShock, 'full', settings.dustShock, 'reach', Math.max(settings.echoShockReach * ratio, 1))
     put3(gl, u.dustFlare, 'offset', settings.dustShockOffset, 'thin', expRate(-settings.dustShockSharpness), 'tint', settings.dustShockTint)
     put3(gl, u.dustNoise,
       'layers', Math.min(Math.max(settings.dustLayers, 1), 6),
@@ -3425,7 +3264,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put3(gl, u.front,
       'on', frontScene.own.lit ? 1 : 0,
       'lines', frontScene.own.lit && own.frontLinesShown ? 1 : 0,
-      'waves', settings.frontWaves)
+      'waves', settings.threeDFrontWaves)
     setUniform1f(gl, u.web, settings.web)
     setUniform1f(gl, u.plasma, settings.plasma)
     if (settings.plasma > 0) {
@@ -3442,18 +3281,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (settings.web > 0) {
       put4(gl, u.webShape,
         'cell', Math.max(settings.webCell, 0.01),
-        'width', Math.max(settings.webWidth, 0.001),
-        'galaxies', Math.max(settings.webGalaxies, 1),
-        'size', Math.max(settings.webSize, 0.001))
+        'width', Math.max(settings.cosmicWebWidth, 0.001),
+        'galaxies', Math.max(settings.cosmicWebGalaxies, 1),
+        'size', Math.max(settings.cosmicWebSize, 0.001))
       setUniform3f(gl, u.webColor, settings.webColor.r, settings.webColor.g, settings.webColor.b)
       setUniform1f(gl, u.webHole, settings.webHole)
       put4(gl, u.webMix,
-        'fill', Math.max(settings.webFill, 0),
-        'clusters', Math.max(settings.webClusters, 0),
-        'voids', Math.max(settings.webVoids, 0),
-        'contrast', Math.min(Math.max(settings.webSuperContrast, 0), 1))
+        'fill', Math.max(settings.cosmicWebFill, 0),
+        'clusters', Math.max(settings.cosmicWebClusters, 0),
+        'voids', Math.max(settings.cosmicWebVoids, 0),
+        'contrast', Math.min(Math.max(settings.cosmicWebSuperContrast, 0), 1))
       // No smaller than a void's own cell: the foam over the web is the larger one
-      setUniform1f(gl, u.webSuper, Math.max(settings.webSuper, 1))
+      setUniform1f(gl, u.cosmicWebSuper, Math.max(settings.cosmicWebSuper, 1))
       if (settings.plasma > 0) {
         const stars = settings.webStars
         put4(gl, u.webStarsA, 's0', stars[0], 's1', stars[1], 's2', stars[2], 's3', stars[3])
@@ -3462,24 +3301,24 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         put4(gl, u.webStarsD, 's12', stars[12], 's13', stars[13], 's14', stars[14], 's15', stars[15])
       }
     }
-    setUniform1f(gl, u.skyGrid, settings.skyGrid)
-    if (settings.skyGrid > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
-    if (settings.skyGrid > 0) {
+    setUniform1f(gl, u.gridSky, settings.gridSky)
+    if (settings.gridSky > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
+    if (settings.gridSky > 0) {
       setUniform1f(gl, u.gridCell, Math.max(settings.gridCell, 1))
       setUniform1f(gl, u.gridPull, settings.gridPull)
       if (settings.gridPull > 0) {
-        const haze = Math.max(settings.gridHaze, 0.1) * ratio
-        put2(gl, u.gridHaze, 'from', haze, 'to', haze * (1 - Math.min(Math.max(settings.gridHazeSpan, 0.05), 0.95)))
+        const haze = Math.max(settings.gridSkyHaze, 0.1) * ratio
+        put2(gl, u.gridHaze, 'from', haze, 'to', haze * (1 - Math.min(Math.max(settings.gridSkyHazeSpan, 0.05), 0.95)))
       }
-      setUniform1f(gl, u.skyGridLine, settings.skyGridLine * 0.5)
-      put2(gl, u.gridDecades, 'share', Math.min(Math.max(settings.gridDecades, 0), 1), 'side', Math.max(settings.gridSide, 1))
+      setUniform1f(gl, u.gridSkyLine, settings.gridSkyLine * 0.5)
+      put2(gl, u.gridDecades, 'share', Math.min(Math.max(settings.gridSkyDecades, 0), 1), 'side', Math.max(settings.gridSide, 1))
       // On the sphere a latitude is a cell of the sky's sphere apart, a longitude as near that as a whole
       // number of them round the equator allows
       const gridCell = Math.max(settings.gridCell, 1)
       const around = Math.max(Math.round(2 * Math.PI * skyRadius / gridCell), 1)
       put4(gl, u.gridShape,
-        'sphere', Math.min(Math.max(settings.gridSphere, 0), 1),
-        'slant', Math.max(settings.gridSlant, 0),
+        'sphere', Math.min(Math.max(settings.gridSkySphere, 0), 1),
+        'slant', Math.max(settings.gridSkySlant, 0),
         'latitude', gridCell / skyRadius,
         'longitude', 2 * Math.PI / around)
     }
@@ -3598,7 +3437,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     put2(gl, u.clearing, 'from', grid.clearFrom, 'to', Math.max(grid.clearTo, grid.clearFrom))
     // The sheet's light, in the screen's numbers, comes in brighter by the camera's own climb out of the holes'
     // wells, as all it sees (the share the lines are sent, u_seen)
-    const seen = shiftLight(settings.cameraClimb, settings.beam / SCREEN_GAMMA)
+    const seen = shiftLight(settings.cameraClimb, settings.particleBeam / SCREEN_GAMMA)
     const lit = grid.brightness * seen
     put4(gl, u.color,
       'light.r', settings.gridColor.r * lit,
@@ -3696,7 +3535,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       own.layerZoomY = own.layerZoom > 1 ? frame.composite.zoomY : 0
       const turned = own.layerZoom / own.fromZoom
       const shifted = (Math.abs(own.layerZoomX - own.fromZoomX) + Math.abs(own.layerZoomY - own.fromZoomY)) * (Math.max(own.layerZoom, own.fromZoom) - 1)
-      if (turned > frame.cutZoom || turned * frame.cutZoom < 1 || shifted > frame.cutShift) {
+      if (turned > frame.cutZoom || turned * frame.cutZoom < 1 || shifted > frame.cameraCutShift) {
         own.fromZoom = own.layerZoom
         own.fromZoomX = own.layerZoomX
         own.fromZoomY = own.layerZoomY
@@ -3859,7 +3698,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       photonShadow[3] = radius * Math.max(frame.grid.clearTo, frame.grid.clearFrom)
       const front = sheetFront(frame)
       // Their light, in the screen's numbers, brighter by the camera's own climb, as the sheet's (drawGrid)
-      const seen = shiftLight(c.cameraClimb, c.beam / SCREEN_GAMMA)
+      const seen = shiftLight(c.cameraClimb, c.particleBeam / SCREEN_GAMMA)
       if (photonsShown) {
         if (photonDrawer === undefined && photonProgramReady()) photonDrawer = createPhotonDrawer(gl, undefined, false, takePhotonBuild())
         photonDrawer?.draw(frame.photons, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, photonShadow, front, seen)
@@ -3894,7 +3733,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         }
       }
       marksDrawer?.draw(frame.marks, frame.grid, c.zoomX, c.zoomY, zoom, c.shakeX, c.shakeY, width, height, ratio, marksBody, sheetFront(frame),
-        shiftLight(c.cameraClimb, c.beam / SCREEN_GAMMA))
+        shiftLight(c.cameraClimb, c.particleBeam / SCREEN_GAMMA))
     }
     if (finished) {
       const halo = bloomed ? bloom(frame.bloom) : 0

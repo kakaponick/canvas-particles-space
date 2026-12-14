@@ -26,7 +26,7 @@ Light seen g times bluer is g^Beaming times brighter, 4 nature's (I / nu^3 is th
 - What has none, a colour of the palette, a ring's or the grid's, turns toward the ring's two side colours by `shiftTint`, a look: Doppler Tint for a particle (`v_style.w`), Disc Tint, the ring's contrast squared, Horizon Shift. The blast's show turns its colours toward the ember's by it too.
 - The composite adds all it draws in light ("What the composite draws adds in light"), so the rings, the Horizon Grid, the traced disc and a neutron star's heat take `shiftLight` on that light.
 
-Reads: Beaming (`particleBeam`, `s_particleBeam`, `u_beam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
+Reads: Beaming (`particleBeam`, `s_particleBeam`, `u_particleBeam`), Disc Temperature (`discKelvin`, `s_discKelvin`, the stroke's `u_heatScale`, `u_discLook_kelvin` and `_scale`).
 
 Changes with it:
 

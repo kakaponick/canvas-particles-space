@@ -44,7 +44,7 @@ export default function blast ({ law }, m) {
   // not would still be read, and show the light it gives dust that is gone
   const run = readGlsl(cutFunction(m.webgl_shaders.compositeFragmentShaderSource, 'struckDust', ['d', 'shock', 'dustLeft']).text)
   // The light of a unit of the cloud `d` from the blast where the front strikes it (struckDust), Matter Lights
-  // Dust as the renderer sends it (u_dustShock), or as the light echo's grain has it there
+  // Dust as the renderer sends it (u_dustShockNow), or as the light echo's grain has it there
   const struck = (d, knobs = {}) => {
     const { shock, offset, sharpness, sweep } = { ...DEFAULTS, ...knobs }
     return run({ d, shock }, '', ['struckDust(d, shock)'], {
@@ -122,9 +122,9 @@ export default function blast ({ law }, m) {
           const [, away, tau] = echoStraight(d / focal, c.echoCamera, c.echoDepth)
           if (away >= 0) {
             const r = away * c.echoUnit
-            variant = Math.max(variant, flare((away + pace * (tau - away)) * c.echoUnit, c.echoShock * Math.max(1 - r / c.echoShockReach, 0)))
+            variant = Math.max(variant, flare((away + pace * (tau - away)) * c.echoUnit, c.dustShock * Math.max(1 - r / c.echoShockReach, 0)))
           }
-          flat = Math.max(flat, flare(d, c.dustShock))
+          flat = Math.max(flat, flare(d, c.dustShockNow))
         }
       }
       // The seconds of the clock the matter takes to run from the blast to the frame's corner

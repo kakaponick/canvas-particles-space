@@ -101,11 +101,11 @@ export default function heat ({ law }, m) {
   law('One shift of light: at the defaults every shifted light\'s brightness is g^4 at g = 0.5, 1 and 2, and a disc\'s gas is Planck\'s at g T', t => {
     const frame = frameOf(m, {})
     t.is('Beaming the step is handed (s_particleBeam), nature\'s', frame.step.particleBeam, 4)
-    t.is('Beaming the composite is handed (u_beam)', frame.composite.beam, 4)
+    t.is('Beaming the composite is handed (u_particleBeam)', frame.composite.particleBeam, 4)
     for (const [name, text] of Object.entries(PROGRAMS)) {
       const run = readGlsl(cutFunction(text, 'shiftLight').text)
       for (const g of [0.5, 1, 2]) {
-        t.within(`${name}: the light at g = ${g} over g^4`, run({ doublings: Math.log2(g), beam: frame.composite.beam }, '', ['shiftLight(doublings, beam)'])[0] / g ** 4, 1, 1e-12)
+        t.within(`${name}: the light at g = ${g} over g^4`, run({ doublings: Math.log2(g), beam: frame.composite.particleBeam }, '', ['shiftLight(doublings, beam)'])[0] / g ** 4, 1, 1e-12)
       }
     }
     // The climb out of the well: at Redshift 1 light from a body at rest is g = sqrt(1 - r_s / r) times redder,
@@ -210,7 +210,7 @@ export default function heat ({ law }, m) {
         const [kept, shifted] = flow({ x, sense },
           'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, 0.0), vec3(0.0, sense, 0.0), vec4(0.0), shifted);', ['kept', 'shifted'], {
             u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1, 1], u_flowFrom: [0, 300],
-            u_shift: [unit, frame.composite.discDoppler, 0, 0], u_heat: [0, 0, 0, frame.composite.beam]
+            u_shift: [unit, frame.composite.discDoppler, 0, 0], u_heat: [0, 0, 0, frame.composite.particleBeam]
           })
         const r = 2 * rs
         const toEye = [-x, -300, -1000].map(c => c / Math.hypot(x, 300, 1000))

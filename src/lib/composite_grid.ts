@@ -31,16 +31,16 @@ export const GRID_GLSL = `${DENT_GLSL}
   // cellSeen CSS pixels, drawn squeeze times smaller by its pull: its lines keep their width, and where the
   // pulled cells shrink to a few pixels they merge into a haze of the light they share
   float gridLineLight (float miss, float cellSeen, float squeeze) {
-    float line = clamp((u_skyGridLine - miss * u_cameraZoom / squeeze) * u_pixelRatio + 0.5, 0.0, 1.0);
+    float line = clamp((u_gridSkyLine - miss * u_cameraZoom / squeeze) * u_pixelRatio + 0.5, 0.0, 1.0);
     if (squeeze > 1.0) {
       float cellPx = cellSeen * u_cameraZoom * u_pixelRatio / squeeze;
-      line = mix(line, min(4.0 * u_skyGridLine * u_pixelRatio / cellPx, 1.0), smoothstep(u_gridHaze_from, u_gridHaze_to, cellPx));
+      line = mix(line, min(4.0 * u_gridSkyLine * u_pixelRatio / cellPx, 1.0), smoothstep(u_gridHaze_from, u_gridHaze_to, cellPx));
     }
     return line;
   }`
 
 // main: the grid's light where the bent ray comes from
-export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
+export const GRID_MAIN = `    if (u_gridSky > 0.0) {
       // A square grid on the sky, with a line through the sky's centre. It is read where the bent ray comes
       // from, so the lens, the gravitational wave and the matter front bend it like the stars, and it widens
       // where the lens magnifies
@@ -114,5 +114,5 @@ export const GRID_MAIN = `    if (u_skyGrid > 0.0) {
         float slant = pow(stretch, u_gridShape_slant) * u_skyLens_focal;
         line += u_gridShape_sphere * gridLineLight(min(latMiss, lonMiss) * slant, u_gridShape_latitude * slant, squeeze);
       }
-      emitted += screenLight(u_gridColor * u_skyGrid * line);
+      emitted += screenLight(u_gridColor * u_gridSky * line);
     }`

@@ -91,7 +91,7 @@ export const compositeFragmentShaderSource = `
   uniform vec3 u_companionDown;
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
-  uniform float u_absorption;    // light the lens's pull removes around the shadow
+  uniform float u_lensingAbsorption;    // light the lens's pull removes around the shadow
 ${declareRows(LENS_ROWS)}
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second
 #ifdef TRACED_DISC
@@ -124,14 +124,14 @@ ${declareRows(NEUTRON_ROWS)}
   uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
   uniform vec3 u_planetY;
   uniform vec3 u_planetZ;
-  uniform vec3 u_planetHaze;     // the colour of its air
+  uniform vec3 u_planetHazeColor; // the colour of its air
   uniform sampler2D u_planetMap; // its map: longitude -180..180 from left to right, latitude 90..-90 from top to bottom
   uniform vec3 u_ringApproaching;
   uniform vec3 u_ringReceding;
   uniform float u_ringGlow;      // strength of the soft light around the line; 0 leaves the bare line
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
-  uniform float u_beam;          // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts), 4 nature's
+  uniform float u_particleBeam;          // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts), 4 nature's
   uniform float u_cameraClimb;   // the doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of shift_light.ts), which every shift drawn here adds
   uniform sampler2D u_ringEnergy; // light left around the ring by the orbiting stars and the flows
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
@@ -149,9 +149,9 @@ ${declareRows(NEUTRON_ROWS)}
   uniform float u_exposure;      // the camera's exposure while the blast blinds it, a multiple of light
   uniform float u_lightRadius;   // light front
   uniform float u_lightWidth;
-  uniform float u_lightPower;
+  uniform float u_lightPowerNow;
   uniform float u_lightSpeed;    // pixels per second
-  uniform float u_echoPower;     // dust lit up behind the light front
+  uniform float u_echoPowerNow;     // dust lit up behind the light front
   uniform float u_echoDecay;     // seconds
 ${declareRows(SHOW_ROWS)}
   uniform float u_waveRadius;    // matter front
@@ -174,7 +174,7 @@ ${declareRows(SKY_ROWS)}
   uniform float u_lightDustContrast;
   uniform float u_dustSweep;       // how completely the matter front clears the dust it passes
   uniform float u_echoFloor;       // share of the dust's glow that stays until the matter clears it
-  uniform float u_dustShock;       // brightness of the dust where the matter front strikes it
+  uniform float u_dustShockNow;       // brightness of the dust where the matter front strikes it
   uniform float u_dustBlow;        // CSS pixels the blast pushes the dust outward
   uniform float u_dustDrift;       // CSS pixels per second the dust drifts on its own
   uniform float u_echoTintEase;    // the light's share of struck dust's colour is the freshness of its glow to this power
@@ -184,17 +184,17 @@ ${declareRows(SKY_ROWS)}
   uniform sampler2D u_frontLines;  // and the traces, the lattice and the flows nearer than them
   uniform float u_web;             // the cosmic web's brightness; 0 turns it off
   uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
-  uniform float u_webSuper;        // how many voids across a supercluster's cell is
+  uniform float u_cosmicWebSuper;        // how many voids across a supercluster's cell is
   uniform vec3 u_webColor;
   uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
   uniform float u_plasmaBoil;      // how fast the mottles change, in their own sizes a second
   uniform float u_plasmaWall;      // the plasma's light at its wall, as a share of its light where it is hottest
   uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
   uniform vec3 u_plasmaHot;        // the plasma where it is hottest
-  uniform float u_skyGrid;        // brightness of the flat grid on the sky behind the hole; 0 turns it off
+  uniform float u_gridSky;        // brightness of the flat grid on the sky behind the hole; 0 turns it off
   uniform float u_gridCell;        // CSS pixels per cell of that grid
 ${declareRows(GRID_ROWS)}
-  uniform float u_skyGridLine;     // half the width of a line of that grid, CSS pixels
+  uniform float u_gridSkyLine;     // half the width of a line of that grid, CSS pixels
   uniform float u_nebula;          // the nebula's brightness; 0 turns it off
   uniform vec3 u_nebulaColor;
   uniform vec3 u_nebulaColorDeep;
@@ -513,7 +513,7 @@ ${BLAST_FRONT_MAIN}
     // drawn here with no shift of its own (the title, the sky, the Lensed Grid, the blast's show, a white hole,
     // a planet) is that much brighter, g^Beaming; its colour, a palette's with no rate a doubling, stays. A white
     // hole and a planet also take growing space's stretch from the hole (u_holeStretch, E9: BODIES_MAIN, planetBody)
-    float climbed = shiftLight(u_cameraClimb, u_beam);
+    float climbed = shiftLight(u_cameraClimb, u_particleBeam);
     vec3 emitted = vec3(0.0);
 
 ${TITLE_MAIN}

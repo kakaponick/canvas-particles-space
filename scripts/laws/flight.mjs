@@ -535,7 +535,7 @@ export default function flight ({ law }, m) {
     t.is('the main ring\'s shift takes the main hole\'s stretch', text.includes('+ u_cameraClimb + u_holeStretch_main;'), true)
     t.is('the main grid\'s', text.includes('float shift = u_cameraClimb + u_holeStretch_main;'), true)
     t.is('the second hole\'s ring and grid take the second\'s, both', text.split('float shift = u_cameraClimb + u_holeStretch_companion;').length - 1, 2)
-    t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + u_holeStretch_main, u_beam)'), true)
+    t.is('the white hole\'s light', text.includes('shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam)'), true)
     t.is('the star\'s face, by its place', text.includes('float k = u_holeStretch_star;'), true)
     t.is('the planet\'s, by its place', text.includes('float k = u_holeStretch_planet;'), true)
   })

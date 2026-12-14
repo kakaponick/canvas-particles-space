@@ -138,7 +138,7 @@ export function layTable (m, table) {
       return [(x - sky[0]) / length, (y - sky[1]) / length, sky[2] / length]
     }
     echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
-    lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.echoSlow, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
+    lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.lightCrossTime, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
       c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
     depth = c.echoDepth
     since = c.echoSince

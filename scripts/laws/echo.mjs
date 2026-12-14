@@ -384,7 +384,7 @@ export default function echo ({ law, waiting }, m) {
     // The frames' time in r_s / c of the world's light: the blast's age handed, over the blast's clock
     const elapsed = FRAMES / 60 * seen.echoSince / settings.blast
     t.within('the angle the rate handed turns the pair by over the frames, against the picture\'s', rate * elapsed, Math.abs(turned), 0.002)
-    t.near('Light Crossing handed', seen.echoSlow, m.particle_store.useParticleStore.getState().lightCrossTime, 0)
+    t.near('Light Crossing handed', seen.lightCrossTime, m.particle_store.useParticleStore.getState().lightCrossTime, 0)
     // A spinning main hole, its axis tilted toward the camera's right: the spin handed is the lens's
     const spun = sceneOf(m, { ...settings, blackHoleSpin: 0.6, spinTilt: 90, spinAxis: 90, companionOwnSpin: 0.3, companionSpinTilt: 0 })
     for (let frame = 0; frame < 3; frame++) spun.scene.advance(1 / 60, spun.input)
@@ -420,7 +420,7 @@ export default function echo ({ law, waiting }, m) {
     const second = sent.get('u_sheetSecond') ?? [0, 0, 0, 0]
     t.within('the turn\'s rate sent, against the one advance hands', (sent.get('u_sheetTurn') ?? [0, 0, 0, 0])[3], rate, 1e-3)
     t.within('the second hole\'s size sent', (sent.get('u_sheetSizes') ?? [0, 0, 0, 0])[1], seen.echoSecondSize, 1e-3)
-    t.within('Light Crossing sent', (sent.get('u_sheetFirstSpin') ?? [0, 0, 0, 0])[3], seen.echoSlow, 1e-3)
+    t.within('Light Crossing sent', (sent.get('u_sheetFirstSpin') ?? [0, 0, 0, 0])[3], seen.lightCrossTime, 1e-3)
     t.above('the gap between the holes sent, r_s', Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]), 1)
     t.within('r0 sent, a quarter of the holes\' distances from the blast', (sent.get('u_sheetAxis') ?? [0, 0, 0, 0])[3], 0.25 * (Math.hypot(first[0], first[1], first[2]) + Math.hypot(second[0], second[1], second[2])), 1e-6)
   })
@@ -683,7 +683,7 @@ export default function echo ({ law, waiting }, m) {
       const { scene, input } = sceneOf(m, { companionSize: 0.7, blast: 3, ...settings })
       for (let frame = 0; frame < 3; frame++) scene.advance(1 / 60, input)
       const c = scene.frame.composite
-      return [name, { clock: Float64Array.from(c.echoClock), size: 0.7, from: -c.echoSince, to: c.echoSlow * c.echoSince + 100 }]
+      return [name, { clock: Float64Array.from(c.echoClock), size: 0.7, from: -c.echoSince, to: c.lightCrossTime * c.echoSince + 100 }]
     }),
     ...CLOCK_PAIRS.map(([name, pair]) => [name, { clock: steppedPair({ ...pair, frames: 0 }).clock, size: pair.size, from: -30, to: 400 }])
   ]
@@ -764,7 +764,7 @@ export default function echo ({ law, waiting }, m) {
     }
     const frame = new Float64Array(F.length)
     B.echoPairFrame(frame, ...toward(c.holeX, c.holeY), c.echoMainFar, c.echoMainSize, ...toward(c.companionX, c.companionY), c.echoSecondFar, c.echoSecondSize, c.echoDepth)
-    const lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.echoSlow, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
+    const lay = here => E.echoMovingFrame(frame, c.echoTurnX, c.echoTurnY, c.echoTurnZ, c.lightCrossTime, c.echoFirstSpinX, c.echoFirstSpinY, c.echoFirstSpinZ,
       c.echoSecondSpinX, c.echoSecondSpinY, c.echoSecondSpinZ, here, c.echoClock)
     lay(0)
     const here = E.sheetHere(E.echoSheetShape(new Float64Array(E.ECHO_SHEET.length), frame, c.echoDepth, c.echoSince))

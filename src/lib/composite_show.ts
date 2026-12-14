@@ -284,9 +284,9 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     vec2 grainAt = dustPx;
     vec2 grainWay = sourceOffset / max(sourceDist, 0.0001);
     bool grainSeen = true;
-    float frontAt = u_lightPower;
-    float echoAt = u_echoPower;
-    float shockAt = u_dustShock;
+    float frontAt = u_lightPowerNow;
+    float echoAt = u_echoPowerNow;
+    float shockAt = u_dustShockNow;
 #ifdef BLAST_ECHO
     {
       vec3 grain;
