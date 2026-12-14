@@ -64,7 +64,6 @@ Packages that edit one file take turns; the rest run side by side.
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
 | **`c_registry.md`** | | | |
-| C4 | One declaration for a setting: the composite's own sending | | `particle_renderer.ts` (`composite`), `composite_*.ts` |
 | C6 | The docs name the check behind each law written twice | G8 | `docs/scene/` |
 | **`e_matter.md`** | | | |
 | E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_pair.ts`, `units.ts`, `flows.ts` |

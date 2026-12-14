@@ -20,8 +20,6 @@ export const SHOW_ROWS = {
   // The dust's layers of noise (a share brings the last in partly), how much finer and how much fainter each
   // is than the last
   dustNoise: ['layers', 'finer', 'fainter'],
-  // How far the slower noise curls the dust's clouds, and how fine it is as a multiple of their size
-  dustWarp: ['curl', 'scale'],
   // The dust's clouds: the width of a cloud's edge in the noise's own range, how much a thick cloud outshines a thin one, the
   // grain's share of the light and its fineness against the last layer
   dustCloud: ['edge', 'contrast', 'grain', 'grainSize'],
@@ -103,10 +101,12 @@ export const SHOW_ROWS = {
 
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
   // coordinates, which hides the grid it is built on and pulls the clouds into wisps; a fine layer
-  // on top gives them grain. Layers, fineness, roughness and the curl are u_dustNoise and u_dustWarp
+  // on top gives them grain. Layers, fineness, roughness and the curl are u_dustNoise, u_dustWarp and
+  // u_dustWarpScale
   float dust (vec2 cssPx) {
-    vec2 p = cssPx / u_dustScale;
-    p += u_dustWarp_curl * (vec2(valueNoise(p * u_dustWarp_scale + 3.1), valueNoise(p * u_dustWarp_scale + 17.4)) - 0.5);
+    vec2 p = cssPx / max(u_dustScale, 1.0);
+    float curlScale = max(u_dustWarpScale, 0.01);
+    p += u_dustWarp * (vec2(valueNoise(p * curlScale + 3.1), valueNoise(p * curlScale + 17.4)) - 0.5);
     mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
     float n = 0.0;
     float amplitude = 0.5;
@@ -122,7 +122,7 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
     // Spread as three layers halving spread it, 0..0.875 around 0.44, whatever the layers. The threshold
     // slides the level the clouds start at, from haze everywhere to a few thin wisps
     n *= 0.875 / total;
-    float edge = mix(0.2, 0.62, u_dustThreshold);
+    float edge = mix(0.2, 0.62, min(u_dustThreshold, 0.99));
     float cloud = smoothstep(edge, edge + u_dustCloud_edge, n);
     return cloud * (1.0 - u_dustCloud_contrast + u_dustCloud_contrast * cloud) * (1.0 - u_dustCloud_grain + u_dustCloud_grain * valueNoise(p * u_dustCloud_grainSize));
   }
@@ -161,11 +161,12 @@ export const TITLE_GLSL = `  // The title mask at a point of the title's own box
   // first and is drawn out towards the hole while the far end still stands; the orbital force winds
   // the inner part further round than the outer
   vec2 titleSource (vec2 fromHole, float holeDist, float fall) {
-    float reach = TITLE_FALL_GAIN * u_titleDrift * u_titlePull * fall;
-    // u_titleTidal is how much sooner the near end goes: 1 slides the whole title the same distance,
-    // higher values leave the far end standing while the near end is already drawn out
-    float pulled = pow(holeDist, u_titleTidal) + sign(reach) * pow(abs(reach), u_titleTidal);
-    float stretch = pow(max(pulled, 0.0), 1.0 / u_titleTidal) / holeDist;
+    float reach = TITLE_FALL_GAIN * u_titleDrift * u_pixelRatio * u_titlePull * fall;
+    // Tidal Stretch is how much sooner the near end goes: 1 (and below) slides the whole title the same
+    // distance, higher values leave the far end standing while the near end is already drawn out
+    float tidal = max(u_titleTidal, 1.0);
+    float pulled = pow(holeDist, tidal) + sign(reach) * pow(abs(reach), tidal);
+    float stretch = pow(max(pulled, 0.0), 1.0 / tidal) / holeDist;
     float turn = u_titleSwirl * fall * mix(1.0, clamp(u_titleWind_radius * u_resolution.y / holeDist, u_titleWind_least, u_titleWind_most), u_titleSpiral);
     float c = cos(turn);
     float s = sin(turn);
@@ -237,7 +238,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         // A lens splits colours towards the edge of the frame: red is read a little closer to the
         // title's centre and blue a little further out; at a split as wide as the title's half red is read
         // at its centre, and a wider one would turn red's copy over, so it is held there
-        float fringe = min(u_titleFringe / max(u_titleHalfSize.x, 1.0), 1.0);
+        float fringe = min(u_titleFringe * u_pixelRatio / max(u_titleHalfSize.x, 1.0), 1.0);
         vec3 mask = max(vec3(titleMask(local * (1.0 - fringe)), titleMask(local), titleMask(local * (1.0 + fringe))), vec3(trail));
         float grain = u_titleDustShape_clumps * valueNoise(cssPx / u_titleDustShape_size) + u_titleDustShape_rest * hash12(grainCell + 7.0);
         // Fire eats the letters from the ends of the title inwards along a ragged edge, which glows
@@ -246,7 +247,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
           float fuel = mix(u_titleBurnEdge_large * valueNoise(cssPx / u_titleBurnShape_grain) + u_titleBurnEdge_rest * valueNoise(cssPx / u_titleBurnShape_fine), 1.0 - abs(local.x), u_titleBurnShape_ends);
           float burnt = u_titleBurn * 1.15;
           keep *= smoothstep(burnt - u_titleBurnEdge_soft, burnt, fuel);
-          burnRim = 1.0 - smoothstep(burnt, burnt + u_titleBurnRimWidth, fuel);
+          burnRim = 1.0 - smoothstep(burnt, burnt + max(u_titleBurnRimWidth, 0.001), fuel);
         }
         vec3 density = mask * keep * mix(1.0, smoothstep(u_titleDustCut_low, u_titleDustCut_high, grain), u_titleDust);
         // Glow around the letters, drawn out sideways like the flare of an anamorphic lens
@@ -254,7 +255,7 @@ export const TITLE_MAIN = `    // The title is a cloud of dust shaped like the w
         // The front arrives over its own width rather than as a hard edge
         float arrived = smoothstep(-u_lightWidth, u_lightWidth, u_lightRadius - sourceDist);
         float shown = mix(1.0, arrived, u_titleReveal);
-        float flash = lit >= 0.0 ? u_titleReveal * exp(-lit / u_titleCooling) : 0.0;
+        float flash = lit >= 0.0 ? u_titleReveal * exp(-lit / max(u_titleCooling, 0.003)) : 0.0;
         // Dust falling into the hole reddens and dims, as the collapsing core did: its colour, which has no
         // heat, turns toward the ember's as a shift redder (shiftTint). On the way it heats up first, brightest
         // in the middle of its fall
@@ -347,9 +348,10 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
     // it, and that front, the same one the particles are born behind, lights the dust it strikes
     float left = dustLeft(matterDist);
     float struck = grainSeen ? struckDust(matterDist, shockAt) : 0.0;
-    // The echo is over once the dust that holds its light longest has let go of it
+    // The echo is over once the dust that holds its light longest has let go of it; Echo Decay, seconds
+    float echoDecay = max(u_echoDecay, 0.01);
     bool echoing = grainSeen && echoAt > 0.0 && dustLit >= 0.0 && left > 0.001 &&
-      (u_echoFloor > 0.0 || exp(-dustLit / (u_echoShape_longest * u_echoDecay)) > 0.001);
+      (u_echoFloor > 0.0 || exp(-dustLit / (u_echoShape_longest * echoDecay)) > 0.001);
     if (front > 0.001 || echoing || struck > 0.001) {
       // The dust is never still: it drifts slowly all the time, and the blast pushes it outward once
       // the front has passed, quickly at first and then easing off
@@ -363,12 +365,12 @@ export const BLAST_ECHO_MAIN = `    // Light is invisible in empty space: the fr
       float fresh = 0.0;
       float glow = 0.0;
       if (echoAt > 0.0 && dustLit >= 0.0) {
-        float swell = 1.0 - exp(-dustLit / (u_echoSwell_share * u_echoDecay + u_echoSwell_least));
-        fresh = swell * exp(-dustLit / (u_echoDecay * mix(u_echoShape_thin, u_echoShape_thick, density)));
+        float swell = 1.0 - exp(-dustLit / (u_echoSwell_share * echoDecay + u_echoSwell_least));
+        fresh = swell * exp(-dustLit / (echoDecay * mix(u_echoShape_thin, u_echoShape_thick, density)));
         glow = mix(fresh, swell, u_echoFloor);
       }
       // Dust the front has just struck still shines with the front's colour and cools to its own
-      vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, u_echoTintEase));
+      vec3 echoColor = mix(u_colorDust, u_colorLight, pow(fresh, max(u_echoTintEase, 0.01)));
       emitted += screenLight(echoColor * echoAt * glow * density / (1.0 + grainDist / (u_echoShape_reach * u_resolution.x)));
       emitted += screenLight(mix(u_colorDust, u_colorLight, u_dustFlare_tint) * struck * cloud);
     }

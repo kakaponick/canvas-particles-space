@@ -9,15 +9,16 @@ import type { UniformRows } from './uniform_rows'
 export const FILM_ROWS = {
   // Where the corners start to darken and where they are darkest, in half sizes of the frame
   vignetteSpan: ['from', 'to'],
-  // Brightness above which highlights roll off, the room above it, how fast they fill it (a rate for exp2)
-  knee: ['level', 'room', 'rate']
+  // Brightness above which highlights roll off, the room above it, how fast they fill it (a rate for exp2); 1
+  // while the composite lays Film Grain, 0 on a frame the finish takes, which lays it after the halo (F36)
+  knee: ['level', 'room', 'rate', 'grain']
 } as const satisfies UniformRows
 
 export const FRINGE_GLSL = `  // How far the camera's lens splits red from blue at a pixel: Lens Fringe at the corners, towards the
-  // middle as the distance from it to the power u_lensFringeEase (1 grows evenly)
+  // middle as the distance from it to the power Lens Fringe Ease (1 grows evenly); Lens Fringe is CSS pixels
   vec2 fringeSplit (vec2 screen) {
     vec2 away = (screen - 0.5 * u_resolution) / (0.5 * length(u_resolution));
-    return away * pow(max(length(away), 1e-4), u_lensFringeEase - 1.0) * u_lensFringe;
+    return away * pow(max(length(away), 1e-4), max(u_lensFringeEase, 0.01) - 1.0) * u_lensFringe * u_pixelRatio;
   }`
 
 export const KNEE_GLSL = `  // Leaves everything below the knee untouched and rolls highlights off smoothly instead of clipping.
@@ -42,17 +43,15 @@ export const HASH_GLSL = `  // Hash without sine (Dave Hoskins), stable across G
 // the finish in its stead after the lens's halo and the grade (F36), the same text at the same pixel and second
 export const GRAIN_GLSL = '(hash12(screen + fract(u_time) * vec2(917.0, 613.0)) - 0.5) * u_filmGrain'
 
-// The Film Grain the composite lays: none on a frame the finish takes (`kneed` false), whose grain the finish
-// lays after the halo, as a camera's film takes the light its lens has scattered (F36). Laid before the halo,
-// the grain's swing G added 0.11 G^2 / s^2 of itself to the mean light of a screen's number s through it
-export const compositeGrain = (filmGrain: number, kneed: boolean) => kneed ? filmGrain : 0
-
 // main: the film over the finished light
 export const FILM_MAIN = `    // The film: dark corners, grain that changes every frame, and bars at the top and the bottom
     if (u_vignette > 0.0) {
       color *= 1.0 - u_vignette * smoothstep(u_vignetteSpan_from, u_vignetteSpan_to, length(screen / u_resolution * 2.0 - 1.0));
     }
-    if (u_filmGrain > 0.0) {
+    // None on a frame the finish takes (u_knee_grain 0), whose grain the finish lays after the halo, as a camera's
+    // film takes the light its lens has scattered (F36). Laid before the halo, the grain's swing G added
+    // 0.11 G^2 / s^2 of itself to the mean light of a screen's number s through it
+    if (u_filmGrain > 0.0 && u_knee_grain > 0.0) {
       color = max(color + ${GRAIN_GLSL}, 0.0);
     }
     color = softKnee(color);

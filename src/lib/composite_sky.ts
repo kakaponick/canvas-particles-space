@@ -44,8 +44,9 @@ export const SKY_ROWS = {
   // The nebula's look: how much denser the middle of a cloud is, its grain, how far the thickest cloud turns to the core colour,
   // and the thickness that starts at
   nebulaLook: ['contrast', 'grain', 'core', 'coreFrom'],
-  // The nebula's patches of the second colour: CSS pixels across, the two levels of a noise they turn over between
-  nebulaPatch: ['scale', 'low', 'high'],
+  // The two levels of a noise the nebula's patches of the second colour turn over between; they are Patch Size
+  // (u_nebulaPatch) of its clouds across
+  nebulaTone: ['low', 'high'],
   // The nebula's layers of noise: how many (the last by its fraction), each this many times finer, with this share of
   // the light of the one before, and the size of the curling noise as a share of the clouds'
   nebulaNoise: ['layers', 'finer', 'fainter', 'curl'],
@@ -79,10 +80,11 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
   // The cosmic web's density at a place of it, in voids: galaxies on the walls between voids (filaments, in a
   // slice) and thickest where three meet (clusters, Cluster Light), a few in the voids (Void Galaxies); and a
   // foam Supercluster Size times larger over it, the superclusters, so some filaments are rich and others
-  // nearly bare, as the surveys show, by Supercluster Contrast (0: every filament alike)
+  // nearly bare, as the surveys show, by Supercluster Contrast (0: every filament alike). That foam is no smaller
+  // than a void's own cell: it is the larger one
   float webDensity (vec2 p) {
     vec2 fine = webFoam(p, u_webShape_width);
-    vec2 coarse = webFoam(p / u_cosmicWebSuper + vec2(13.7, 5.3), 0.22);
+    vec2 coarse = webFoam(p / max(u_cosmicWebSuper, 1.0) + vec2(13.7, 5.3), 0.22);
     return (0.6 * fine.x + u_webMix_clusters * fine.y + u_webMix_voids) * mix(1.0, 0.35 + 0.65 * coarse.x + 0.9 * coarse.y, u_webMix_contrast);
   }
 
@@ -193,7 +195,7 @@ export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture
     float n = 0.5 * valueNoise3(vec3(p, boil)) + 0.3 * valueNoise3(vec3(p * 2.13 + 7.1, boil * 1.7))
       + 0.2 * valueNoise3(vec3(p * 4.37 + 3.7, boil * 2.3));
     float mottle = 1.0 + u_plasmaShape_mottle * (2.0 * n - 1.0);
-    return mix(u_plasmaColor, u_plasmaHot, heat) * mix(u_plasmaWall, 1.0, heat) * mottle * wall;
+    return mix(u_plasmaColor, u_plasmaHot, heat) * mix(clamp(u_plasmaWall, 0.0, 1.0), 1.0, heat) * mottle * wall;
   }
 
   // The share of the cosmic web's light seen d CSS pixels from the sky's centre while the plasma stands round
@@ -219,7 +221,7 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
   vec3 nebulaShade (float n, float grain, float tone) {
     float cloud = smoothstep(u_nebulaShape_level, u_nebulaShape_level + u_nebulaShape_edge, n);
     float density = cloud * (1.0 - u_nebulaLook_contrast + u_nebulaLook_contrast * cloud) * (1.0 - u_nebulaLook_grain + u_nebulaLook_grain * grain);
-    float other = smoothstep(u_nebulaPatch_low, u_nebulaPatch_high, tone);
+    float other = smoothstep(u_nebulaTone_low, u_nebulaTone_high, tone);
     vec3 tint = mix(u_nebulaColor, u_nebulaColorDeep, other);
     if (u_nebulaLook_core > 0.0) tint = mix(tint, u_nebulaColorCore, u_nebulaLook_core * smoothstep(u_nebulaLook_coreFrom, 1.0, cloud));
     return tint * density;
@@ -261,7 +263,7 @@ export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is,
     p += u_nebulaShape_warp * (valueNoise33(p * u_nebulaNoise_curl + 3.1) - 0.5);
     float n = nebulaLayers3(p);
     mat3 turn = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
-    return nebulaShade(n * u_nebulaNorm_sum, clamp(valueNoise3(p * u_nebulaNorm_grain), 0.0, 1.0), valueNoise3(turn * onSphere / u_nebulaPatch_scale + 23.0));
+    return nebulaShade(n * u_nebulaNorm_sum, clamp(valueNoise3(p * u_nebulaNorm_grain), 0.0, 1.0), valueNoise3(turn * onSphere / max(u_nebulaPatch * u_nebulaShape_scale, 1.0) + 23.0));
   }`
 
 export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the camera turns inside it: the stars and the nebula lie
@@ -351,7 +353,7 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
 
   vec3 sphereStar (vec2 cssPx, float flare) {
     vec3 onFace = skyFace(bentRay(cssPx), 1.0);
-    float cells = max(floor(2.0 * u_starSphere_angle * u_skyLens_radius / (u_starSphere_tangent * u_starCell) + 0.5), 1.0);
+    float cells = max(floor(2.0 * u_starSphere_angle * u_skyLens_radius / (u_starSphere_tangent * max(u_starCell, 1.0)) + 0.5), 1.0);
     vec2 home = min(floor((atan(onFace.xy * u_starSphere_tangent) / u_starSphere_angle * 0.5 + 0.5) * cells), cells - 1.0);
     if (u_starGrid_perCell < 1.5 && u_starGrid_rings < 0.5) return sphereCellStar(cssPx, home, onFace.z, cells, 0.0, flare);
     float rings = u_starGrid_rings;

@@ -17,15 +17,18 @@ the scene as an agent" keeps the rules.
   field's step takes unchanged is also its key in `STEP_COPIES` (`step_numbers.ts`) and its reading `s_<key>` in
   the shader, one the orbiting stars take unchanged its key in `ORBIT_COPIES` (`orbiters.ts`): `advance` copies
   each list in a loop, and the laws' stand-ins take them from the store (`createStepSettings`,
-  `createOrbitTuning`). A slider the composite reads unchanged is its key in `COMPOSITE_COPIES`
-  (`particle_renderer.ts`; the title's in `TITLE_COPIES`, the frame's own in `FRAME_COPIES`), which makes it a
-  number of `CompositeSettings` under the store's key, copied in `advance` by `copyFrameSettings`, and its
-  reading in the shader, `u_<key>`: a uniform declared in `composite_shader.ts`, named in `COMPOSITE_UNIFORMS`
-  and sent in the renderer's `composite`, or a number of a row its part sends. So such a slider is written in
-  its spec, its description, its row, the knobs map (`.claude/skills/space-scene/references/knobs/`), the copy
-  list and its reading in the shader, with the renderer's line that sends it. A number worked out from
-  several, or from one by more than a copy, keeps a name of its own, and the `frame` literal of `scene.ts`
-  holds only those, at rest.
+  `createOrbitTuning`). A slider the composite reads unchanged is its key in `COMPOSITE_SENT`
+  (`composite_shader.ts`; the title's in `TITLE_SENT`) and its reading in the shader, `u_<key>`: the list
+  declares the uniform, a float in the store's unit, leads `COMPOSITE_COPIES` (`TITLE_COPIES`) of
+  `particle_renderer.ts`, so `copyFrameSettings` copies it in `advance` into `CompositeSettings` under the
+  store's key, and one loop of the renderer's `composite` sends it. A floor, a ceiling, a length in device
+  pixels (times `u_pixelRatio`) or a half is taken where the GLSL reads it. So such a slider is written in its
+  spec, its description, its row, the knobs map (`.claude/skills/space-scene/references/knobs/`), the copy list
+  and its reading in the shader, and nowhere else. A copy the renderer packs into a row of its part beside
+  numbers worked out (`ringLine`, `nebulaShape`) is a key of the rest of `COMPOSITE_COPIES` (`TITLE_COPIES`)
+  with that row's line; a slider the frame takes unchanged is its key in `FRAME_COPIES`. A number worked out
+  from several, or from one by more than a copy, keeps a name of its own, and the `frame` literal of
+  `scene.ts` holds only those, at rest.
 
   | Kind | Spec | Description | Row | The scene reads it by |
   |---|---|---|---|---|

@@ -38,6 +38,8 @@ import {
   STARS_PER_CELL,
   STAR_RINGS,
   COMPOSITE_ROWS,
+  COMPOSITE_SENT,
+  TITLE_SENT,
   RIDE_ROWS,
   SIDE_ROWS,
   FADE_ROWS,
@@ -87,7 +89,6 @@ import {
 } from './blast_echo_moving'
 import { CLOCK_SPAN, CLOCK_TABLE, clockTableRows } from './pair_clock'
 import { CRITICAL_IMPACT, REFERENCE_FPS, SHADOW_RADII } from './units'
-import { compositeGrain } from './composite_film'
 import { SCREEN_GAMMA, grownPerPixel, shiftLight } from './shift_light'
 import { MERGER_LEAN_ROW, MERGER_ROWS, MERGER_SAMPLES, MERGER_TEXTURE_ROWS } from './merger_ring'
 import { copyMedium, createFrontField, createLightMedium, sameField, FRONT_FIELD_ANGLES, FRONT_FIELD_RADII, FRONT_FIELD_ROWS, type FrontField } from './light_front'
@@ -165,38 +166,35 @@ const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
 
 // The settings the frame takes unchanged, by the store's keys: each is a number of FrameInput, of its title
 // (TitleSettings) or of its composite (CompositeSettings) under its key, what it means is its spec's
-// (simulation_specs.ts), and copyFrameSettings hands them all over in one loop a list, so a slider the composite
-// reads is a key here and its reading in the shader, by a uniform u_<key> where it has one of its own. A number
-// worked out from several, or from one by more than a copy, keeps a name of its own
+// (simulation_specs.ts), and copyFrameSettings hands them all over in one loop a list. The title's and the
+// composite's begin with those the composite reads as uniforms of their own, u_<key> (COMPOSITE_SENT and
+// TITLE_SENT of composite_shader.ts), which composite sends in one loop; the rest are packed into a row of their
+// part beside numbers worked out, or read here. A number worked out from several, or from one by more than a
+// copy, keeps a name of its own
 export const FRAME_COPIES = ['orbitStarSize', 'flightTintGradient', 'flightTintLimit', 'lightEnergy', 'cameraCutShift'] as const
 export const TITLE_COPIES = [
-  'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',
-  'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleTrailCopies',
-  'titleTrailLag', 'titleHeat', 'titleSpeckSize', 'titleCurrentSize', 'titleBeyondSpeed', 'titleWink',
+  ...TITLE_SENT, 'titleTrailCopies', 'titleTrailLag', 'titleSpeckSize', 'titleCurrentSize', 'titleBeyondSpeed', 'titleWink',
   'titleSpiralRadius', 'titleSpiralMin', 'titleSpiralMax', 'titleBurnGrain', 'titleBurnFine', 'titleBurnEnds',
-  'titleBurnRim', 'titleBurnRimWidth', 'titleCurrentContrast', 'titleOrderReach', 'titleCaptureEdge',
+  'titleBurnRim', 'titleCurrentContrast', 'titleOrderReach', 'titleCaptureEdge',
   'titleReachFade', 'titleDustSize', 'titleDustClumps', 'titleDustLow', 'titleDustHigh', 'titleBurnMix',
   'titleBurnEdge'
 ] as const
 export const COMPOSITE_COPIES = [
-  'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze', 'gridHorizonHazeFrom',
-  'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion', 'lensingAbsorption',
-  'threeDFrontWaves', 'ringWidth', 'ringGlow', 'particleBeam', 'ringWidthMin', 'ringOffset',
-  'ringSoftness', 'ringGlowCore', 'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'neutronStar',
-  'planetNight', 'planetHaze', 'lightDustContrast', 'echoDecay', 'echoHoldThin', 'echoHoldThick', 'echoSwell',
-  'echoSwellMin', 'echoReach', 'dustScale', 'dustThreshold', 'dustSweep', 'lightCrossTime', 'lightPower',
-  'echoPower', 'dustShock', 'echoFloor', 'dustBlow', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness',
-  'dustShockTint', 'dustLayers', 'dustFineness', 'dustRoughness', 'dustWarp', 'dustWarpScale', 'dustEdge',
-  'dustContrast', 'dustGrain', 'dustGrainSize', 'echoTintEase', 'remnantEmberAt', 'remnantWhiteness', 'remnantDeep',
-  'remnantDim', 'starCell', 'starDensity', 'starsPlacement', 'starsPerCell', 'starsNeighbors', 'starsCellWarp',
-  'starsSkyEven', 'skyCenter', 'skySize', 'starFlare', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize',
-  'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuper', 'cosmicWebSuperContrast', 'plasmaGrain',
-  'plasmaMottle', 'plasmaWall', 'plasmaBoil', 'nebulaScale', 'nebulaSparseness', 'nebulaEdge', 'nebulaWarp',
-  'nebulaContrast', 'nebulaGrain', 'nebulaPatch', 'nebulaPatchShare', 'nebulaPatchSoftness', 'nebulaCore',
-  'nebulaCoreFrom', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness', 'nebulaCurlSize', 'nebulaGrainSize',
-  'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay', 'lensFringe', 'lensFringeEase', 'vignette',
-  'filmGrain', 'vignetteStart', 'vignetteEnd', 'filmKnee', 'gridSky', 'gridSkyHaze', 'gridSkyHazeSpan',
-  'gridSkyLine', 'gridSkySphere', 'gridSkySlant', 'gridSkyDecades'
+  ...COMPOSITE_SENT, 'lensingFormed', 'discKelvin', 'gridHorizonCells', 'gridHorizonLine', 'gridHorizonHaze',
+  'gridHorizonHazeFrom', 'gridHorizonHazeTo', 'gridHorizonCellsAround', 'gridHorizonShift', 'gridHorizonCompanion',
+  'threeDFrontWaves', 'ringWidthMin', 'ringOffset', 'ringSoftness', 'ringGlowCore',
+  'ringGlowSkirt', 'ringGlowCoreShare', 'ringGlowSkirtShare', 'neutronStar', 'planetNight', 'planetHaze',
+  'echoHoldThin', 'echoHoldThick', 'echoSwell', 'echoSwellMin', 'echoReach', 'lightCrossTime', 'lightPower',
+  'echoPower', 'dustShock', 'dustBlowTime', 'dustShockOffset', 'dustShockSharpness', 'dustShockTint', 'dustLayers',
+  'dustFineness', 'dustRoughness', 'dustEdge', 'dustContrast', 'dustGrain', 'dustGrainSize', 'remnantEmberAt',
+  'remnantWhiteness', 'remnantDeep', 'remnantDim', 'starsPlacement', 'starsPerCell', 'starsNeighbors',
+  'starsCellWarp', 'starsSkyEven', 'skyCenter', 'skySize', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize',
+  'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuperContrast', 'plasmaGrain', 'plasmaMottle',
+  'nebulaScale', 'nebulaSparseness', 'nebulaEdge', 'nebulaWarp', 'nebulaContrast', 'nebulaGrain', 'nebulaPatchShare',
+  'nebulaPatchSoftness', 'nebulaCore', 'nebulaCoreFrom', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness',
+  'nebulaCurlSize', 'nebulaGrainSize', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay',
+  'vignetteStart', 'vignetteEnd', 'filmKnee', 'gridSkyHaze', 'gridSkyHazeSpan', 'gridSkySphere', 'gridSkySlant',
+  'gridSkyDecades'
 ] as const
 export type FrameCopy = typeof FRAME_COPIES[number]
 export type TitleCopy = typeof TITLE_COPIES[number]
@@ -1091,28 +1089,29 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const orbitUniforms = orbitUniformsOf(orbitProgram)
   const plainOrbitUniforms = orbitUniforms
   const orbitCutUniforms = orbitUniformsOf(orbitCutProgram)
+  // The composite's plain uniforms but the settings it reads as they are (COMPOSITE_SENT, TITLE_SENT)
   const COMPOSITE_UNIFORMS = [
-    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'lensingAbsorption', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
-    'ringWidth', 'ringGlow', 'ringDoppler', 'ringSide', 'particleBeam', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
+    'background', 'trailScale', 'resolution', 'pixelRatio', 'time', 'hole', 'holeAhead', 'holeRight', 'holeDown', 'companionAhead', 'companionRight', 'companionDown', 'horizon', 'einstein', 'discX', 'discY', 'discAxis', 'whiteHole', 'whiteColor', 'ring',
+    'ringDoppler', 'ringSide', 'cameraClimb', 'ringPhase', 'ringField', 'ringBase', 'ringFeed', 'ringColor', 'ringApproaching', 'ringReceding',
     'center', 'starGlow', 'starRadius', 'sourcePower', 'glareRadius', 'exposure',
-    'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow', 'echoDecay',
+    'lightRadius', 'lightWidth', 'lightPowerNow', 'lightSpeed', 'echoPowerNow',
     'waveRadius', 'waveStrength', 'waveWidth', 'remnantGlow', 'remnantRedshift', 'remnantRadius',
     'turnRight', 'turnDown', 'turnAhead', 'backgroundStars',
-    'starCell', 'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast',
-    'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve', 'titleDrift', 'titleGlow',
-    'titleFlash', 'titleCooling', 'titleDust', 'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
-    'titleFringe', 'titleHalo', 'titleRedshift', 'titleGrain', 'titleBurn', 'titleFall', 'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'dustSweep', 'echoFloor', 'dustShockNow', 'dustBlow', 'dustDrift',
-    'titleWinkRest', 'titleBurnRimWidth',
-    'echoTintEase', 'starFlareRate',
-    'web', 'webHole', 'cosmicWebSuper', 'webColor', 'plasma', 'plasmaBoil', 'plasmaWall', 'plasmaColor', 'plasmaHot', 'gridSky', 'gridCell', 'gridSkyLine', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
+    'titleCenter', 'titleHalfSize', 'titleAlpha', 'titleReveal', 'titleDissolve',
+    'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
+    'titleGrain', 'titleBurn', 'titleFall', 'dustShockNow', 'dustDrift',
+    'titleWinkRest', 'starFlareRate',
+    'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
-    'cameraZoom', 'zoomCenter', 'shake', 'lensFringe', 'lensFringeEase', 'vignette', 'filmGrain', 'letterbox'
+    'cameraZoom', 'zoomCenter', 'shake', 'letterbox'
   ] as const
-  // The composite's uniforms as one of its two programs holds them: the plain ones by these names, the
-  // packed ones by their rows
+  // The composite's uniforms as one of its programs holds them: the plain ones by these names, the settings it
+  // reads as they are in their lists' order, the packed ones by their rows
   const compositeUniformsOf = (program: WebGLProgram) => ({
     ...getUniforms(gl, program, COMPOSITE_UNIFORMS),
+    sent: COMPOSITE_SENT.map(key => getUniform(gl, program, `u_${key}`)),
+    titleSent: TITLE_SENT.map(key => getUniform(gl, program, `u_${key}`)),
     ...rowUniforms(gl, program, COMPOSITE_ROWS),
     // The unit the coarse grid is read from, which its own pass points elsewhere (drawEchoGrid)
     echoGridTable: getUniform(gl, program, 'u_echoGridTable'),
@@ -2877,39 +2876,27 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // unit they hold
     setUniform3f(gl, u.background, Math.pow(background[0] / 255, 2.2), Math.pow(background[1] / 255, 2.2), Math.pow(background[2] / 255, 2.2))
     setUniform1f(gl, u.trailScale, 1 / trailCarried(own.trailOwed))
+    // The settings it reads as they are, the title's while it is shown, each under its store's key
+    for (let i = 0; i < COMPOSITE_SENT.length; i++) setUniform1f(gl, u.sent[i], settings[COMPOSITE_SENT[i]])
     const titleVisible = title.alpha > 0 && titleWidth > 0
     setUniform1f(gl, u.titleAlpha, titleVisible ? title.alpha : 0)
     if (titleVisible) {
+      for (let i = 0; i < TITLE_SENT.length; i++) setUniform1f(gl, u.titleSent[i], title[TITLE_SENT[i]])
       setUniform2f(gl, u.titleCenter, title.x * ratio, title.y * ratio)
       setUniform2f(gl, u.titleHalfSize, titleWidth * 0.5 * ratio, titleHeight * 0.5 * ratio)
       setUniform1f(gl, u.titleReveal, title.reveal)
       setUniform1f(gl, u.titleDissolve, title.dissolve)
-      setUniform1f(gl, u.titleDrift, title.titleDrift * ratio)
-      setUniform1f(gl, u.titleGlow, title.titleGlow)
-      setUniform1f(gl, u.titleFlash, title.titleFlash)
-      setUniform1f(gl, u.titleCooling, Math.max(title.titleCooling, 0.003))
-      setUniform1f(gl, u.titleDust, title.titleDust)
       setUniform1f(gl, u.titlePull, title.pull)
       setUniform1f(gl, u.titleSwirl, title.swirl)
       setUniform1f(gl, u.titleReach, title.reach * ratio)
       setUniform1f(gl, u.titleCapture, title.capture * ratio)
       setUniform1f(gl, u.titleScale, Math.max(title.scale, 0.01))
-      setUniform1f(gl, u.titleFringe, title.titleFringe * ratio)
-      setUniform1f(gl, u.titleHalo, title.titleHalo)
-      setUniform1f(gl, u.titleRedshift, title.titleRedshift)
       setUniform1f(gl, u.titleGrain, title.grain)
       setUniform1f(gl, u.titleBurn, title.burn)
       setUniform1f(gl, u.titleFall, title.fall)
-      setUniform1f(gl, u.titleTidal, Math.max(title.titleTidal, 1))
-      setUniform1f(gl, u.titleSpiral, title.titleSpiral)
-      setUniform1f(gl, u.titleSpread, title.titleSpread)
-      setUniform1f(gl, u.titleStream, title.titleStream)
-      setUniform1f(gl, u.titleOrder, title.titleOrder)
-      setUniform1f(gl, u.titleTrail, title.titleTrail)
       // The copies' brightness falls evenly to none past the last, the whole as Trail sets it at any count
       const copies = Math.min(Math.max(Math.round(title.titleTrailCopies), 0), 8)
       put3(gl, u.titleTrailShape, 'copies', copies, 'lag', Math.max(title.titleTrailLag, 0), 'share', copies > 0 ? 1.8 / (copies * (copies + 1)) : 0)
-      setUniform1f(gl, u.titleHeat, title.titleHeat)
       put4(gl, u.titleSpeck,
         'specks', 1 / Math.max(title.titleSpeckSize, 0.1),
         'currents', 1 / Math.max(title.titleCurrentSize, 0.1),
@@ -2922,7 +2909,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'fine', Math.max(title.titleBurnFine, 0.1),
         'ends', title.titleBurnEnds,
         'rim', title.titleBurnRim)
-      setUniform1f(gl, u.titleBurnRimWidth, Math.max(title.titleBurnRimWidth, 0.001))
       put4(gl, u.titleFallShape,
         'contrast', title.titleCurrentContrast,
         'order', Math.max(title.titleOrderReach, 0.001),
@@ -2941,16 +2927,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform2f(gl, u.zoomCenter, settings.zoomX * ratio, settings.zoomY * ratio)
     put4(gl, u.layerZoom, 'centre.x', own.layerZoomX * ratio, 'centre.y', own.layerZoomY * ratio, 'zoom', own.layerZoom, '', 0)
     setUniform2f(gl, u.shake, settings.shakeX * ratio, settings.shakeY * ratio)
-    setUniform1f(gl, u.lensFringe, settings.lensFringe * ratio)
-    setUniform1f(gl, u.lensFringeEase, Math.max(settings.lensFringeEase, 0.01))
-    setUniform1f(gl, u.vignette, settings.vignette)
-    setUniform1f(gl, u.filmGrain, compositeGrain(settings.filmGrain, kneed))
     setUniform1f(gl, u.letterbox, settings.letterbox * ratio)
     put2(gl, u.vignetteSpan, 'from', settings.vignetteStart, 'to', Math.max(settings.vignetteEnd, settings.vignetteStart + 0.001))
     // The knee and the room above it, which the roll-off fills; none, for a frame the finish knees
     const knee = Math.min(settings.filmKnee, 0.999)
-    if (kneed) put3(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee))
-    else put3(gl, u.knee, 'level', UNKNEED, 'room', 0, 'rate', 0)
+    if (kneed) put4(gl, u.knee, 'level', knee, 'room', 1 - knee, 'rate', decayRate(1 - knee), 'grain', 1)
+    else put4(gl, u.knee, 'level', UNKNEED, 'room', 0, 'rate', 0, 'grain', 0)
     setUniform1f(gl, u.time, settings.time)
     setUniform2f(gl, u.hole, settings.holeX * ratio, settings.holeY * ratio)
     setUniform1f(gl, u.horizon, settings.horizon * ratio)
@@ -2976,7 +2958,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       u.cameraWave.x = inWave ? 1 : 0
     }
     setUniform1f(gl, u.einstein, settings.einstein * ratio)
-    setUniform1f(gl, u.lensingAbsorption, settings.lensingAbsorption)
     put4(gl, u.trace, 'camera', settings.traceU, 'scale', settings.traceScale * ratio, 'share', settings.lensingFormed, '', 0)
     put2(gl, u.traceGrowth, 'growth', settings.traceGrowth, 'horizon', settings.traceHorizon)
     put4(gl, u.disc,
@@ -3036,11 +3017,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sendShadows(settings)
     sendMergerTable(settings)
     setUniform1f(gl, u.ring, settings.ring)
-    setUniform1f(gl, u.ringWidth, settings.ringWidth)
-    setUniform1f(gl, u.ringGlow, settings.ringGlow)
     setUniform1f(gl, u.ringDoppler, settings.ringDoppler)
     setUniform1f(gl, u.ringSide, settings.ringSide)
-    setUniform1f(gl, u.particleBeam, settings.particleBeam)
     setUniform1f(gl, u.cameraClimb, settings.cameraClimb)
     setUniform1f(gl, u.ringPhase, settings.ringPhase)
     setUniform1f(gl, u.ringField, own.ringLit ? 1 : 0)
@@ -3103,7 +3081,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.lightPowerNow, settings.lightPowerNow)
     setUniform1f(gl, u.lightSpeed, settings.lightSpeed * ratio)
     setUniform1f(gl, u.echoPowerNow, settings.echoPowerNow)
-    setUniform1f(gl, u.echoDecay, Math.max(settings.echoDecay, 0.01))
     put4(gl, u.echoShape,
       'thin', Math.max(settings.echoHoldThin, 0.001),
       'thick', Math.max(settings.echoHoldThick, 0.001),
@@ -3148,9 +3125,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal)
     }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
-    setUniform1f(gl, u.starCell, Math.max(settings.starCell, 1))
-    setUniform1f(gl, u.starDensity, settings.starDensity)
-    setUniform1f(gl, u.starFlare, settings.starFlare)
     setUniform1f(gl, u.nebula, settings.nebula)
     if (settings.nebula > 0) {
       setUniform3f(gl, u.nebulaColor, settings.nebulaColor.r, settings.nebulaColor.g, settings.nebulaColor.b)
@@ -3171,7 +3145,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       // to below it
       const soft = Math.max(settings.nebulaPatchSoftness, 0.001)
       const middle = 1 + soft / 2 - settings.nebulaPatchShare * (1 + soft)
-      put3(gl, u.nebulaPatch, 'scale', Math.max(settings.nebulaPatch * settings.nebulaScale, 1), 'low', middle - soft / 2, 'high', middle + soft / 2)
+      put2(gl, u.nebulaTone, 'low', middle - soft / 2, 'high', middle + soft / 2)
       setUniform3f(gl, u.nebulaSpace, settings.nebulaSpaceX, settings.nebulaSpaceY, settings.nebulaSpaceZ)
       // Its layers, and what brings their sum to the 0.875 of three halving ones, the span Sparseness is cut in
       const layers = Math.min(Math.max(settings.nebulaDetail, 1), NEBULA_LAYERS)
@@ -3208,13 +3182,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       put3(gl, u.starSphere, 'angle', warp, 'tangent', Math.tan(warp), 'even', Math.min(Math.max(settings.starsSkyEven, 0), 1))
     }
     setUniform1f(gl, u.starFlareRate, decayRate(Math.max(settings.starFlareDecay, 0.001)))
-    setUniform1f(gl, u.dustScale, Math.max(settings.dustScale, 1))
-    setUniform1f(gl, u.dustThreshold, Math.min(settings.dustThreshold, 0.99))
-    setUniform1f(gl, u.lightDustContrast, settings.lightDustContrast)
-    setUniform1f(gl, u.dustSweep, settings.dustSweep)
-    setUniform1f(gl, u.echoFloor, settings.echoFloor)
     setUniform1f(gl, u.dustShockNow, settings.dustShockNow)
-    setUniform1f(gl, u.dustBlow, settings.dustBlow)
     setUniform1f(gl, u.dustDrift, settings.dustDrift)
     put3(gl, u.dustMotion, 'way.x', settings.dustDriftX, 'way.y', settings.dustDriftY, 'ease', decayRate(Math.max(settings.dustBlowTime, 0.001)))
     const echoRound = settings.echo > 0 && settings.echoPair > 0
@@ -3257,13 +3225,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'layers', Math.min(Math.max(settings.dustLayers, 1), 6),
       'finer', Math.max(settings.dustFineness, 1),
       'fainter', Math.max(settings.dustRoughness, 0.01))
-    put2(gl, u.dustWarp, 'curl', settings.dustWarp, 'scale', Math.max(settings.dustWarpScale, 0.01))
     put4(gl, u.dustCloud,
       'edge', Math.max(settings.dustEdge, 0.001),
       'contrast', Math.min(Math.max(settings.dustContrast, 0), 1),
       'grain', Math.min(Math.max(settings.dustGrain, 0), 1),
       'grainSize', settings.dustGrainSize)
-    setUniform1f(gl, u.echoTintEase, Math.max(settings.echoTintEase, 0.01))
     setUniform1f(gl, u.orbits, own.orbitsShown ? 1 : 0)
     // The front layers are read while they hold light: the trails in front until they are dark, the lines
     // while the last stepped frame drew them; Front Waves says how far the waves slide them
@@ -3279,8 +3245,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'depth', Math.max(settings.plasmaDepth, 0),
         'grain', Math.max(settings.plasmaGrain, 1),
         'mottle', Math.min(Math.max(settings.plasmaMottle, 0), 1))
-      setUniform1f(gl, u.plasmaBoil, settings.plasmaBoil)
-      setUniform1f(gl, u.plasmaWall, Math.min(Math.max(settings.plasmaWall, 0), 1))
       setUniform3f(gl, u.plasmaColor, settings.plasmaColor.r, settings.plasmaColor.g, settings.plasmaColor.b)
       setUniform3f(gl, u.plasmaHot, settings.plasmaHot.r, settings.plasmaHot.g, settings.plasmaHot.b)
     }
@@ -3297,8 +3261,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         'clusters', Math.max(settings.cosmicWebClusters, 0),
         'voids', Math.max(settings.cosmicWebVoids, 0),
         'contrast', Math.min(Math.max(settings.cosmicWebSuperContrast, 0), 1))
-      // No smaller than a void's own cell: the foam over the web is the larger one
-      setUniform1f(gl, u.cosmicWebSuper, Math.max(settings.cosmicWebSuper, 1))
       if (settings.plasma > 0) {
         const stars = settings.webStars
         put4(gl, u.webStarsA, 's0', stars[0], 's1', stars[1], 's2', stars[2], 's3', stars[3])
@@ -3307,7 +3269,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         put4(gl, u.webStarsD, 's12', stars[12], 's13', stars[13], 's14', stars[14], 's15', stars[15])
       }
     }
-    setUniform1f(gl, u.gridSky, settings.gridSky)
     if (settings.gridSky > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
     if (settings.gridSky > 0) {
       setUniform1f(gl, u.gridCell, Math.max(settings.gridCell, 1))
@@ -3316,7 +3277,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         const haze = Math.max(settings.gridSkyHaze, 0.1) * ratio
         put2(gl, u.gridHaze, 'from', haze, 'to', haze * (1 - Math.min(Math.max(settings.gridSkyHazeSpan, 0.05), 0.95)))
       }
-      setUniform1f(gl, u.gridSkyLine, settings.gridSkyLine * 0.5)
       put2(gl, u.gridDecades, 'share', Math.min(Math.max(settings.gridSkyDecades, 0), 1), 'side', Math.max(settings.gridSide, 1))
       // On the sphere a latitude is a cell of the sky's sphere apart, a longitude as near that as a whole
       // number of them round the equator allows

@@ -56,6 +56,25 @@ export const COMPOSITE_ROWS = {
   ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
+// The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
+// from these lists in the store's unit, and the renderer sends them all in one loop (composite in
+// particle_renderer.ts), the title's while it is shown. What its spec means is the number the store holds: a
+// floor or a ceiling the GLSL needs, a length in device pixels (times u_pixelRatio) or a half is taken where the
+// GLSL reads it. They begin COMPOSITE_COPIES and TITLE_COPIES (particle_renderer.ts), so copyFrameSettings copies
+// them into the frame; a copy packed into a row of its part beside numbers worked out stays in the rest of those
+// lists, sent by its row. A new slider the pass reads unchanged is a key here and its reading in the shader
+export const COMPOSITE_SENT = [
+  'lensingAbsorption', 'ringWidth', 'ringGlow', 'particleBeam', 'echoDecay', 'echoFloor', 'echoTintEase', 'starCell',
+  'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast', 'dustSweep', 'dustBlow', 'dustWarp',
+  'dustWarpScale', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall', 'nebulaPatch', 'gridSky', 'gridSkyLine', 'lensFringe',
+  'lensFringeEase', 'vignette', 'filmGrain'
+] as const
+export const TITLE_SENT = [
+  'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',
+  'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'titleBurnRimWidth'
+] as const
+const SENT_GLSL = [...COMPOSITE_SENT, ...TITLE_SENT].map(key => `  uniform float u_${key};`).join('\n')
+
 export const compositeVertexShaderSource = `
   attribute vec2 a_position;
 
@@ -75,6 +94,8 @@ export const compositeFragmentShaderSource = `
   uniform vec2 u_resolution;
   uniform float u_pixelRatio;
   uniform float u_time;
+  // The settings read as they are, each under its store's key (COMPOSITE_SENT, TITLE_SENT)
+${SENT_GLSL}
 
   // Black hole
   uniform vec2 u_hole;
@@ -91,7 +112,6 @@ export const compositeFragmentShaderSource = `
   uniform vec3 u_companionDown;
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
-  uniform float u_lensingAbsorption;    // light the lens's pull removes around the shadow
 ${declareRows(LENS_ROWS)}
   // The Ray Traced lens is on (u_trace_camera, 1 / the camera's distance, is 0 with no lens)
 #define LENS_TRACED (u_trace_camera > 0.0)
@@ -107,7 +127,6 @@ ${declareRows(BODIES_ROWS)}
   uniform float u_whiteHole;     // the share of the shadow the light of a white hole's surface fills (0 = a black hole's black shadow)
   uniform vec3 u_whiteColor;     // that light's colour
   uniform float u_ring;          // photon ring brightness
-  uniform float u_ringWidth;     // thickness of the line beyond its floor, in black hole radii
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
 #ifdef NEUTRON_STAR
 ${declareRows(NEUTRON_ROWS)}
@@ -130,10 +149,8 @@ ${declareRows(NEUTRON_ROWS)}
   uniform sampler2D u_planetMap; // its map: longitude -180..180 from left to right, latitude 90..-90 from top to bottom
   uniform vec3 u_ringApproaching;
   uniform vec3 u_ringReceding;
-  uniform float u_ringGlow;      // strength of the soft light around the line; 0 leaves the bare line
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side
   uniform float u_ringSide;      // direction of the approaching side, radians
-  uniform float u_particleBeam;          // Beaming: the power of the shift g every shifted light's brightness goes as (shift_light.ts), 4 nature's
   uniform float u_cameraClimb;   // the doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen of shift_light.ts), which every shift drawn here adds
   uniform sampler2D u_ringEnergy; // light left around the ring by the orbiting stars and the flows
   uniform sampler2D u_ringLight;  // light the particle field left there, a bin a direction, neither spread nor saturated; round the main hole in the first row, round the second in the second
@@ -154,7 +171,6 @@ ${declareRows(NEUTRON_ROWS)}
   uniform float u_lightPowerNow;
   uniform float u_lightSpeed;    // pixels per second
   uniform float u_echoPowerNow;     // dust lit up behind the light front
-  uniform float u_echoDecay;     // seconds
 ${declareRows(SHOW_ROWS)}
   uniform float u_waveRadius;    // matter front
   uniform float u_waveStrength;  // refraction at the matter front, pixels
@@ -167,36 +183,21 @@ ${declareRows(SHOW_ROWS)}
   uniform vec3 u_turnAhead;      // and its line of sight point in the scene; the scene's own axes with 3D off
 ${declareRows(SKY_ROWS)}
   uniform float u_backgroundStars;
-  uniform float u_starCell;        // CSS pixels per background-star cell
-  uniform float u_starDensity;     // share of cells holding a star
-  uniform float u_starFlare;
   uniform float u_starFlareRate;   // how fast a star's flare falls once the light front has passed it: a rate for exp2 (see softKnee)
-  uniform float u_dustScale;       // CSS pixels
-  uniform float u_dustThreshold;
-  uniform float u_lightDustContrast;
-  uniform float u_dustSweep;       // how completely the matter front clears the dust it passes
-  uniform float u_echoFloor;       // share of the dust's glow that stays until the matter clears it
   uniform float u_dustShockNow;       // brightness of the dust where the matter front strikes it
-  uniform float u_dustBlow;        // CSS pixels the blast pushes the dust outward
   uniform float u_dustDrift;       // CSS pixels per second the dust drifts on its own
-  uniform float u_echoTintEase;    // the light's share of struck dust's colour is the freshness of its glow to this power
   uniform sampler2D u_orbitTrails; // the orbiting stars and the traces they leave
   uniform float u_orbits;          // 1 while there are orbiting stars; 0 leaves their layer unread
   uniform sampler2D u_frontImage;  // 3D: the particles nearer the camera than the black holes, trails of their own in linear light
   uniform sampler2D u_frontLines;  // and the traces, the lattice and the flows nearer than them
   uniform float u_web;             // the cosmic web's brightness; 0 turns it off
   uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
-  uniform float u_cosmicWebSuper;        // how many voids across a supercluster's cell is
   uniform vec3 u_webColor;
   uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
-  uniform float u_plasmaBoil;      // how fast the mottles change, in their own sizes a second
-  uniform float u_plasmaWall;      // the plasma's light at its wall, as a share of its light where it is hottest
   uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
   uniform vec3 u_plasmaHot;        // the plasma where it is hottest
-  uniform float u_gridSky;        // brightness of the flat grid on the sky behind the hole; 0 turns it off
   uniform float u_gridCell;        // CSS pixels per cell of that grid
 ${declareRows(GRID_ROWS)}
-  uniform float u_gridSkyLine;     // half the width of a line of that grid, CSS pixels
   uniform float u_nebula;          // the nebula's brightness; 0 turns it off
   uniform vec3 u_nebulaColor;
   uniform vec3 u_nebulaColorDeep;
@@ -211,30 +212,14 @@ ${declareRows(GRID_ROWS)}
   uniform float u_titleReveal;   // 1: lit by the light front; 0: shown whole
   uniform float u_titleDissolve; // 0..1 crumbling progress
   uniform float u_titleFall;     // 0..1 how far the title has been drawn towards the hole, already eased
-  uniform float u_titleDrift;    // pixels the crumbling dust moves towards the hole
-  uniform float u_titleGlow;
-  uniform float u_titleFlash;
-  uniform float u_titleCooling;  // seconds
-  uniform float u_titleDust;     // 0 solid letters, 1 grains only
   uniform float u_titlePull;     // the black hole's gravity relative to its default; negative pushes the dust away
   uniform float u_titleSwirl;    // radians the falling dust turns around the hole, from the orbital force
   uniform float u_titleReach;    // reach of gravity; dust beyond it falls late and slowly
   uniform float u_titleCapture;  // radius of no return; dust inside it is gone
   uniform float u_titleScale;    // slow push-in of the camera over the title's life
-  uniform float u_titleFringe;   // colour fringing at the title's edges, pixels
-  uniform float u_titleHalo;     // strength of the glow around the letters
-  uniform float u_titleRedshift; // how far falling dust reddens
   uniform float u_titleGrain;    // 1 = every speck falls on its own, 0 = the letters fall as one image
   uniform float u_titleBurn;     // 0..1 progress of the title burning away from its ends
-  uniform float u_titleTidal;    // how much sooner the end near the hole is drawn in; 1 moves it all alike
-  uniform float u_titleSpiral;   // 0 turns the title as one piece, 1 winds its inner part further round
-  uniform float u_titleSpread;   // how much the specks' speeds differ
-  uniform float u_titleStream;   // share of its speed a speck takes from the current around it
-  uniform float u_titleOrder;    // 0 specks wink out at random, 1 the ones nearest the hole first
-  uniform float u_titleTrail;    // brightness of the streak behind the moving letters
-  uniform float u_titleHeat;     // how much the falling title brightens midway
-  uniform float u_titleWinkRest; // the rest of the fall, 1 - that share
-  uniform float u_titleBurnRimWidth; // how far ahead of the fire the letters glow
+  uniform float u_titleWinkRest; // the rest of the fall past a speck's wink, 1 - Wink
 
   // Colours of the blast and of the title
   uniform vec3 u_colorFlash;     // the star, the glare and the white-hot core
@@ -248,10 +233,6 @@ ${declareRows(GRID_ROWS)}
   uniform vec2 u_zoomCenter;     // the point of the frame the zoom leaves where it is, pixels
 ${declareRows(LAYER_ROWS)}
   uniform vec2 u_shake;          // jolt of the camera, pixels
-  uniform float u_lensFringe;    // colour fringing of the scene at the frame's corners, pixels
-  uniform float u_lensFringeEase; // the power of the distance from the middle the fringe grows by, 1 evenly
-  uniform float u_vignette;      // darkening of the corners
-  uniform float u_filmGrain;
   uniform float u_letterbox;     // height of each black bar, pixels
 ${declareRows(FILM_ROWS)}
 

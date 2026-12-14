@@ -266,7 +266,7 @@ export default function light ({ law }, m) {
   const ringLine = { floor: 1.5, offset: 0.6, reach: 1.6, soft: 0.7, width: 0.04 }
   const still = {
     u_resolution: [W, H], u_pixelRatio: 1, u_cameraZoom: 1, u_zoomCenter: [W / 2, H / 2], u_layerZoom: [W / 2, H / 2, 1, 0],
-    u_trailScale: 1, u_background: [0, 0, 0], u_exposure: 1, u_knee: [1000, 1, -1],
+    u_trailScale: 1, u_background: [0, 0, 0], u_exposure: 1, u_knee: [1000, 1, -1, 0],
     u_skyLens: [W / 2, H / 2, F, F], u_turnRight: [1, 0, 0], u_turnDown: [0, 1, 0], u_turnAhead: [0, 0, 1],
     u_hole: [W / 2, H / 2], u_holeAhead: [0, 0, 1], u_holeRight: [1, 0, 0], u_holeDown: [0, 1, 0], u_horizon: R,
     u_ringWidth: ringLine.width, u_ringColor: [1, 0.8, 0.6], u_ringLine: [ringLine.floor, ringLine.offset, ringLine.reach, ringLine.soft],

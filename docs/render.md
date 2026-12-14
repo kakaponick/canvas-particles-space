@@ -176,9 +176,13 @@ texture, program or per-particle value joins it.
   rate) is a row of a table beside its shader (`LENS_ROWS`, `SHEET_ROWS`, `FLOW_ROWS`; `uniform_rows.ts` says
   how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it. A new uniform
   of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's in
-  `composite_shader.ts` and named in `COMPOSITE_UNIFORMS`; one that carries a setting unchanged is named
-  `u_<key>` after the store's key, the key of `COMPOSITE_COPIES` (or `TITLE_COPIES`) that `copyFrameSettings`
-  copies into the frame (`docs/settings.md`, "A new setting"). A new texture takes its unit as a row of
+  `composite_shader.ts` and named in `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`,
+  a float under the store's key, the key's place in `COMPOSITE_SENT` (or `TITLE_SENT`) of `composite_shader.ts`
+  its declaration and its send: `composite` sends the list in one loop through `setUniform1f`, allocating
+  nothing, and the lists lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame
+  (`docs/settings.md`, "A new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is
+  taken where the GLSL reads it, under the effect's gate as every read of it is: the loop sends it whether the
+  effect is on or not, and the dirty check sends nothing while it holds. A new texture takes its unit as a row of
   `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written, a unit no other texture takes,
   bound once when it is made (G18). All 32 a context is sure of are taken, so a new texture a program reads gets
   its unit where two that one program reads become one texture (the jets' motion and energy, two bands of one;

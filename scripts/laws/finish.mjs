@@ -156,7 +156,7 @@ export default function finish ({ law }, m) {
   const { compositeFragmentShaderSource, finishGrainFragmentShaderSource } = m.webgl_shaders
   // The finish the renderer draws while Film Grain is above 0, and the one it draws at 0
   const grainedFinish = both(mainOf(finishGrainFragmentShaderSource))
-  const { GRAIN_GLSL, compositeGrain } = m.composite_film
+  const { GRAIN_GLSL } = m.composite_film
   const grainText = 'uniform vec2 u_screen;\nuniform float u_time;\nuniform float u_filmGrain;\n' + cutFunction(compositeFragmentShaderSource, 'hash12').text +
     `\nfloat grainAt (vec2 screen) { return ${GRAIN_GLSL}; }`
   const grains = both(grainText)
@@ -168,18 +168,17 @@ export default function finish ({ law }, m) {
 
   law('The film\'s grain is laid after the lens\'s halo: the halo of a pixel is the same at Film Grain 0 and 0.5, and the grain the finish lays is the composite\'s at that pixel and second', t => {
     t.is('the composite\'s text lays the grain\'s expression', compositeFragmentShaderSource.includes(`color + ${GRAIN_GLSL}`), true)
+    t.is('only while its knee\'s grain is on, 0 on a finished frame', compositeFragmentShaderSource.includes('if (u_filmGrain > 0.0 && u_knee_grain > 0.0)'), true)
     for (const how of Object.keys(finished)) {
       const grainAt = (x, y, grain, time) => grains[how]({}, '', ['grainAt(u_screen)'], { u_screen: [x + 0.5, FRAME - y - 0.5], u_time: time, u_filmGrain: grain })[0]
       for (const time of [0.37, 41.9]) {
         // The finish's numbers at each pixel, Film Grain `grain`, with the halo or without, graded by `stops` or not.
-        // The frame is the composite's, its grain what the renderer sends it on a finished frame
+        // The frame is the composite's, which lays no grain on a finished frame (its knee's grain 0, held above)
         const finish = (grain, halo, stops) => {
-          const sent = compositeGrain(grain, false)
           const numbers = []
           for (let y = 0; y < FRAME; y++) {
             for (let x = 0; x < FRAME; x++) {
-              const swing = sent > 0 ? grainAt(x, y, sent, time) : 0
-              for (let i = 0; i < 3; i++) numbers.push(Math.max(lit[(y * FRAME + x) * 3 + i] ** (1 / SCREEN_GAMMA) + swing, 0))
+              for (let i = 0; i < 3; i++) numbers.push(Math.max(lit[(y * FRAME + x) * 3 + i] ** (1 / SCREEN_GAMMA), 0))
             }
           }
           const frame = table(FRAME, FRAME, numbers, { channels: 3 })

@@ -14,7 +14,7 @@
 // the film's knee once.
 //
 // The film's grain is laid after the halo (F36, 12.12.2026): a camera's lens scatters the light before its film
-// takes it, so the composite lays no grain on a frame the finish takes (compositeGrain, composite_film.ts), and
+// takes it, so the composite lays no grain on a frame the finish takes (u_knee_grain 0, composite_film.ts), and
 // the finish lays it on the light the lens and the grade gave, the composite's text at the same pixel and
 // second. The halo so spreads none of it, and Grade Exposure leaves it as it is. The grain is a program of its
 // own (finishGrainFragmentShaderSource), drawn while Film Grain is above 0: Direct3D flattens a branch this
