@@ -29,7 +29,7 @@ import { CAMERA_WAVE_FLOATS, cameraWave } from './camera_wave'
 import { RING_TERM_FLOATS, RING_TONES, createRing, ringForms, ringLongest, ringOval, ringQuadrupole, ringShape, shapeForm, strikeRing } from './ring_modes'
 import { createMergerFits, fitMerger, peakStrain, type MergerPhases } from './merger_fits'
 import { MERGER_ROWS, MERGER_SAMPLES, MERGER_SHEET_ROW, buildMergerRing, createMergerRing, mergerEnd, mergerShape, mergerShapeAlong, planeRows } from './merger_ring'
-import { createTitleLife, sampleTitle } from './title_life'
+import { createTitleLife, layTitle, sampleTitle } from './title_life'
 import type { SimulationSettings } from './simulation_presets'
 import { stepSpring, type Spring2D } from './black_hole_motion'
 import type { TitleSprite } from './title_sprite'
@@ -61,26 +61,18 @@ import { createShadowShape, updateShadowShape } from './kerr_shadow'
 import { createStreams, seedStreams } from './random'
 import { createSceneColor, readSceneColor } from './scene_color'
 import { WEB_STARS, fillWebStars } from './cosmic_clock'
-import { createGrade, readGrade } from './grade'
+import { createGrade } from './grade'
+import { layFilm } from './film_look'
 import { turnPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
+import { createShapeStep, layShape } from './step_shape'
+import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
 import { measureScene, type SceneMeasure } from './scene_measure'
 import { JET_KINDS, createJetSpinPair, jetLayer, jetSlice, jetSpinPair, type JetField } from './jet_table'
 export type { SceneMeasure } from './scene_measure'
 
-// The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
-// turns by this many radians at Dust Swirl 1
-const TITLE_REFERENCE_GRAVITY = 1
 // The black body at Disc Temperature, which the heat scale of a disc's gas is worked out in
 const heatScratch = createSceneColor()
-// The Orbital Force at which Dust Swirl 1 turns the dust by TITLE_SWIRL_RADIANS, the knob's unit; at nature's
-// 0, the default, the dust falls straight
-const TITLE_REFERENCE_ORBIT = 40
-const TITLE_SWIRL_RADIANS = 0.35
-// The camera's shake: two sines a side, the second slower (its weight is Shake Undertone, its pace a multiple
-// of its own), at these radians a second at Shake Rate 1
-const SHAKE_X = [83.1, 47.3] as const
-const SHAKE_Y = [71.7, 39.9] as const
 // A ringdown wobble smaller than this share of the radius no longer shows, so the oval is switched off
 const MIN_HOLE_OVAL = 1e-4
 // The strain of (2,2) at the peak of two equal holes without spin, which the oval a pair draws out is measured
@@ -110,11 +102,6 @@ const FAR_CAMERA = 1e-3
 const FAR_SHADOW = 1e4
 // Nothing of a black hole is drawn nearer the camera than this, in scene units
 const NEAR_DEPTH = 1
-// A shape's spring rate times Gather: a particle that sets out at rest stands within 2% of its place once
-// Gather is over, with no bounce ((1 + 6) e^-6)
-const SHAPE_SETTLE = 6
-// The shapes' places the scene keeps at most, half a megabyte each, beside the two a film or the page shows
-const SHAPE_LIBRARY = 24
 // A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
 // spread is the 0.6 the shader held before the size was a setting
 const STAR_SIZE = 1.55
@@ -196,12 +183,6 @@ function tiltPlane (tiltDegrees: number, nodeDegrees: number, out: Float64Array)
   out[6] = tiltSin * leanX
   out[7] = tiltSin * leanY
   out[8] = 1 - tiltFold
-}
-
-function keepInside (center: number, half: number, inset: number, size: number) {
-  const low = inset + half
-  const high = size - inset - half
-  return low > high ? size / 2 : Math.min(Math.max(center, low), high)
 }
 
 // What one frame is drawn from. The page fills it from its stores, a film from its own values
@@ -304,7 +285,7 @@ export interface Scene {
   setJetField: (field: JetField) => void
   // Takes the places of a shape of the field as it is written (shape_table.ts), made by the page or a film
   // before the shape shows; null for a text that is no shape, which is the field. A shape the scene has no
-  // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY it was given;
+  // places for yet keeps the last one its slot showed. The scene keeps the last SHAPE_LIBRARY (shape_library.ts) it was given;
   // one `kept` (a film's, made before its first frame and never again) it keeps for its life
   setShape: (written: string, table: ShapeTable | null, kept?: boolean) => void
   // Whether the scene has the places of a shape as it is written
@@ -488,9 +469,7 @@ function createSceneParts (seed: number, input: SceneInput) {
   }
   const jetPair = createJetSpinPair()
   // The shapes' places by what was written, and what each slot (Shape A, Shape B) last showed
-  const shapeLibrary = new Map<string, ShapeTable | null>()
-  const shapeShown: [ShapeTable | null, ShapeTable | null] = [null, null]
-  const shapeKept = new Set<string>()
+  const shapes = createShapeLibrary()
 
   const pointer: ScenePointer = { x: 0, y: 0, holding: false }
   const hole: Spring2D = { x: 0, y: 0, vx: 0, vy: 0 }
@@ -920,7 +899,8 @@ function createSceneParts (seed: number, input: SceneInput) {
     beams: createBeamSettings(),
     fieldRing: createFieldRingSettings(),
     marks: createSheetMarks(),
-    step: settings
+    step: settings,
+    shape: createShapeStep()
   }
   const frame = frameRest as FrameInput
   // The settings the frame takes unchanged, from the first frame on (copyFrameSettings, as advance does)
@@ -1080,7 +1060,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       wellStar: 0,
       marked: false
     },
-    titled: {
+    zoomed: {
       cameraZoom: 0,
       zoomX: 0,
       zoomY: 0
@@ -1093,7 +1073,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     }
   }
   return {
-    handed, held, jetHeld, own, jetPair, shapeLibrary, shapeShown, shapeKept, pointer, hole, photonTrace, fieldTrace,
+    handed, held, jetHeld, own, jetPair, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
     echoLined, streams, ringEnergy, nebulaSpace, field, orbiters, orbitTuning, starIndexTable, starSecond, pair,
@@ -1258,7 +1238,7 @@ interface LaidSheet {
   wellStar: number
   marked: boolean
 }
-interface Titled {
+interface Zoomed {
   cameraZoom: number
   zoomX: number
   zoomY: number
@@ -1280,7 +1260,7 @@ interface StageRecords {
   sights: Sights
   fronts: Fronts
   laidSheet: LaidSheet
-  titled: Titled
+  zoomed: Zoomed
   faces: Faces
   sheetLight: SheetLight
 }
@@ -1324,17 +1304,6 @@ function syncSpawn (p: SceneParts, state: SimulationSettings) {
   spawn.speed = own.speed
 }
 
-// The places a slot shows for what is written in it: none for no shape, the slot's last while the page
-// still makes the new one
-function shapeFor (p: SceneParts, slot: 0 | 1, written: string) {
-  const { shapeLibrary, shapeShown } = p
-  if (written.length === 0) shapeShown[slot] = null
-  else {
-    const table = shapeLibrary.get(written)
-    if (table !== undefined) shapeShown[slot] = table
-  }
-  return shapeShown[slot]
-}
 
 // Where the 3D camera sees a point of the scene (its pose, around the pivot at this depth), into `seen`
 function look (p: SceneParts, x: number, y: number, z: number, pivot: number, focal: number) {
@@ -1365,7 +1334,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
   const {
-    handed, held, jetHeld, own, shapeLibrary, shapeShown, shapeKept, pointer, hole, photonTrace, fieldTrace,
+    handed, held, jetHeld, own, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaSpace, field,
     orbiters, orbitTuning, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
@@ -1414,14 +1383,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   }
 
   function setShape (written: string, table: ShapeTable | null, kept = false) {
-    shapeLibrary.delete(written)
-    shapeLibrary.set(written, table)
-    if (kept) shapeKept.add(written)
-    // The oldest go first, never one a slot shows or one kept: half a megabyte of places each
-    for (const [key, held] of shapeLibrary) {
-      if (shapeLibrary.size <= SHAPE_LIBRARY) break
-      if (held !== shapeShown[0] && held !== shapeShown[1] && !shapeKept.has(key)) shapeLibrary.delete(key)
-    }
+    keepShape(shapes, written, table, kept)
   }
 
   function restart (from: SceneInput) {
@@ -1575,11 +1537,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const laidSheet = laySheetAndPast(parts, clocks, flown, camera, sights)
     stepStars(parts, clocks, twoHoles, flown, pulls, swirls, sights)
     stepFlows(parts, clocks, twoHoles, flown, camera, pulls, swirls, sights)
-    const titled = layTitle(parts, clocks, twoHoles, flown, swirls, sights)
-    layLens(parts, clocks, flown, camera, pulls, swirls, sights, fronts, titled)
+    const zoomed = layLook(parts, clocks, twoHoles, flown, swirls, sights)
+    layLens(parts, clocks, flown, camera, pulls, swirls, sights, fronts, zoomed)
     const faces = layFaces(parts, clocks, flown, camera, sights)
     layEcho(parts, clocks, twoHoles, flown, camera, pulls, sights, faces)
-    layWaves(parts, clocks, twoHoles, ringings, flown, sights, titled, faces)
+    layWaves(parts, clocks, twoHoles, ringings, flown, sights, zoomed, faces)
     const sheetLight = laySheetLight(parts, clocks, flown, sights, laidSheet)
     layMarksAndLattice(parts, clocks, twoHoles, flown, camera, swirls, sights, laidSheet, sheetLight)
     renderer.render(frame)
@@ -1592,13 +1554,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const carried = [
     own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
-    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapeShown, sheetLaid
+    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
   ]
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
     if (!renderer) return null
     const records = Object.values(field).filter(value => ArrayBuffer.isView(value))
-    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapeShown[0], shapeShown[1], handed.magnetosphere, ...shapeLibrary.values(), ...jetHeld])
+    const byReference = new Set<unknown>([...records, spawn.palette, frame.palette, shapes.shown[0], shapes.shown[1], handed.magnetosphere, ...shapes.tables.values(), ...jetHeld])
     const numbers = copyState(carried, byReference)
     const copy: SceneCopy = into && into.renderer === renderer ? into : { renderer, numbers, title: null, gpu: null, bytes: 0 }
     if (into && copy !== into) drop(into)
@@ -1676,7 +1638,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     setMergerPhases,
     setJetField,
     setShape,
-    hasShape: (written) => written.length === 0 || shapeLibrary.has(written),
+    hasShape: (written) => hasShape(shapes, written),
     restart,
     placeHole,
     reseed: (next) => {
@@ -3115,38 +3077,10 @@ function laySheetAndPast (
   grid.rideFar = state.gridRideFar
   grid.rideWave = state.gridRideWave
   grid.rideCut = state.gridRideCut
-  // A shape the field gathers into (stepShape in field_step.ts): laid on the screen at the black hole's
-  // depth, its height a share of the frame's, and its particles drawn to their places by a spring that
-  // settles in Gather
-  {
-    const shape = settings.shape
-    shape.a = shapeFor(p, 0, state.shapeA)
-    shape.b = shapeFor(p, 1, state.shapeB)
-    shape.held = shape.a || shape.b ? state.shape * state.shapeShare : 0
-    shape.share = state.shapeShare
-    shape.morph = state.shapeMorph
-    shape.stagger = state.shapeStagger
-    shape.shuffle = state.shapeShuffle
-    shape.centerX = state.shapeX * viewportWidth
-    shape.centerY = state.shapeY * viewportHeight
-    shape.scale = state.shapeSize * viewportHeight
-    const turn = state.shapeTurn * Math.PI / 180
-    shape.turnCos = Math.cos(turn)
-    shape.turnSin = Math.sin(turn)
-    shape.rate = SHAPE_SETTLE / (state.shapeGather * 60)
-    shape.damping = 1 - state.shapeBounce
-    shape.spread = state.shapeSpread
-    shape.stir = state.shapeStir
-    shape.stirRate = state.shapeStirRate
-    shape.timeBefore = animationTime - dt
-    shape.face = state.shapeFace
-    shape.depth = state.shapeDepth
-    shape.stirSpread = state.shapeStirSpread
-    shape.stirRateSpread = state.shapeStirRateSpread
-    shape.clockwise = state.shapeStirClockwise
-    shape.reach = state.shapeReach
-    shape.core = state.shapeCore
-  }
+  // A shape the field gathers into (stepShape of step_shape.ts), laid by its own module, the step told the share
+  // of the field it holds
+  layShape(frame.shape, state, shapeFor(p.shapes, 0, state.shapeA), shapeFor(p.shapes, 1, state.shapeB), viewportWidth, viewportHeight, animationTime, dt)
+  settings.shapeHeld = frame.shape.held
   // How long the step carries newborn through their past before they are first stepped or shown, under the
   // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
   // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
@@ -3470,11 +3404,11 @@ function stepFlows (
   }
 }
 
-// The particles' tint, the camera's zoom and where it looks, and the title's layout
-function layTitle (
+// The particles' tint, the camera's zoom and where it looks, and the title laid there (layTitle of title_life.ts)
+function layLook (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
   swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
-): Made<Titled, 'titled'> {
+): Made<Zoomed, 'zoomed'> {
   const { own, blast, titleLife, pair, settings, frame } = p
   const { titleSprite } = p.handed
   const { viewportWidth, viewportHeight, shortSide, state, reducedMotion } = clocks
@@ -3500,11 +3434,6 @@ function layTitle (
   // its share of a 60 Hz frame's (the renderer works both out from the frame's length)
   frame.fadeRate = trailRate(state.trailIntensity)
 
-  const title = frame.title
-  title.alpha = titleSprite ? titleLife.alpha : 0
-  // The words never leave the frame: whatever the title's position, its size, the screen's shape,
-  // the camera's zoom and the letterbox bars, they stay clear of the bars and the screen's edges.
-  // A title flying past the camera is the one exception, it is meant to outgrow the screen
   // The blast punches the zoom in for an instant, round the black hole as the Zoom setting's own is
   const cameraZoom = (1 + blast.kick) * state.cameraZoom
   let zoomX = centreX
@@ -3530,45 +3459,23 @@ function layTitle (
       own.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
     }
   }
-  let titleScale = 1 + state.titlePush
-  let titleX = centerX
-  let titleY = centerY + state.titleOffset * shortSide
-  if (titleSprite && titleSprite.textWidth > 0) {
-    const widest = Math.max(viewportWidth - 2 * state.titleMargin, 1) / (titleSprite.textWidth * cameraZoom)
-    titleScale = Math.min(titleScale, widest)
-    const bar = state.letterbox * viewportHeight
-    const halfWidth = titleSprite.textWidth * 0.5 * titleScale * cameraZoom
-    const halfHeight = titleSprite.textHeight * 0.5 * titleScale * cameraZoom
-    titleX = zoomX + (keepInside(zoomX + (titleX - zoomX) * cameraZoom, halfWidth, state.titleMargin, viewportWidth) - zoomX) / cameraZoom
-    titleY = zoomY + (keepInside(zoomY + (titleY - zoomY) * cameraZoom, halfHeight, bar + state.titleMargin, viewportHeight) - zoomY) / cameraZoom
-  }
-  title.x = titleX
-  title.y = titleY
-  title.reveal = titleLife.reveal
-  title.dissolve = titleLife.dissolve
-  // The crumbling dust follows the black hole's own settings: no hole, no pull
-  const pullLimit = state.titlePullLimit
-  title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
-  title.swirl = title.pull * Math.min(Math.max(settings.orbitalStrength / TITLE_REFERENCE_ORBIT, -pullLimit), pullLimit) *
-    TITLE_SWIRL_RADIANS * state.titleSwirl
-  title.reach = settings.gravityReach * holeScale
-  title.capture = captureRadius * holeScale
-  title.scale = titleScale * titleLife.fly
-  title.grain = titleLife.grain
-  title.burn = titleLife.burn
-  title.fall = titleLife.fall
-  const record = p.made.titled
+  // The title, laid round the point the zoom leaves where it is, by its own module (title_life.ts)
+  layTitle(
+    frame.title, titleLife, titleSprite, state, viewportWidth, viewportHeight, shortSide, centerX, centerY, cameraZoom, zoomX, zoomY,
+    horizon, gravity, settings.orbitalStrength, settings.gravityReach, captureRadius, holeScale
+  )
+  const record = p.made.zoomed
   record.cameraZoom = cameraZoom
   record.zoomX = zoomX
   record.zoomY = zoomY
-  return record as Made<Titled, 'titled'>
+  return record as Made<Zoomed, 'zoomed'>
 }
 
 // The composite's numbers: the holes, the lens, the traced disc, the horizons' grids, the rings
 function layLens (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, flown: Made<Flown, 'flown'>, camera: Made<Camera, 'camera'>,
   pulls: Made<Pulls, 'pulls'>, swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>,
-  fronts: Made<Fronts, 'fronts'>, titled: Made<Titled, 'titled'>
+  fronts: Made<Fronts, 'fronts'>, zoomed: Made<Zoomed, 'zoomed'>
 ): void {
   const { own, ringEnergy, pair, shadowShape, settings, world, pose, discAxis, frame } = p
   const { animationTime, dt, pixelRatio, state, reducedMotion } = clocks
@@ -3584,7 +3491,7 @@ function layLens (
     lensU, bodyRatio, companionHere, companionSlant, companionU, companionShadowPx, companionRingPx
   } = sights
   const { ringPower } = fronts
-  const { cameraZoom } = titled
+  const { cameraZoom } = zoomed
   composite.time = animationTime
   composite.holeX = holeX
   composite.holeY = holeY
@@ -4112,7 +4019,7 @@ function layEcho (
 function layWaves (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>,
   ringings: Made<Ringings, 'ringings'>, flown: Made<Flown, 'flown'>, sights: Made<Sights, 'sights'>,
-  titled: Made<Titled, 'titled'>, faces: Made<Faces, 'faces'>
+  zoomed: Made<Zoomed, 'zoomed'>, faces: Made<Faces, 'faces'>
 ): void {
   const {
     own, blast, mergerRing, struck, merged, holeShape, struckShape, struckQuad, nebulaSpace, pair, settings, world,
@@ -4123,7 +4030,7 @@ function layWaves (
   const { sinceRing, sinceMerger, mergerUnit } = ringings
   const { horizon, pairUnit } = flown
   const { composite, seenTurn, centreX, centreY, centreScale } = sights
-  const { cameraZoom, zoomX, zoomY } = titled
+  const { cameraZoom, zoomX, zoomY } = zoomed
   const { frontScale } = faces
   composite.dustDrift = reducedMotion ? 0 : state.dustDrift
   // The dust is read from where it was, so its picture moves the other way: the way the angle points,
@@ -4264,29 +4171,8 @@ function layWaves (
   composite.zoomY = zoomY
   // A camera that jumps further than this in a frame has cut, and the trails start afresh
   frame.cutZoom = 1 + state.cameraCutZoom
-  // The shake's own clock runs at Shake Rate; kept as its lead over the scene's, which is none at rate 1,
-  // so the rate can move along a film without the tremor jumping
-  own.shakeLead += dt * (state.shakeRate - 1)
-  own.undertoneLead += dt * state.shakeRate * (state.shakeSecondRate - 1)
-  const shakeTime = animationTime + own.shakeLead
-  const undertoneTime = shakeTime + own.undertoneLead
-  const second = state.shakeSecond
-  composite.shakeX = shake * (Math.sin(shakeTime * SHAKE_X[0]) + second * Math.sin(undertoneTime * SHAKE_X[1])) / (1 + second)
-  composite.shakeY = shake * state.shakeVertical * (Math.sin(shakeTime * SHAKE_Y[0] + 1.3) + second * Math.sin(undertoneTime * SHAKE_Y[1] + 0.4)) / (1 + second)
-  // The film look's letterbox, its bars' height
-  composite.letterbox = state.letterbox * viewportHeight
-  // The bloom over the finished frame, the sheet included
-  const bloom = frame.bloom
-  bloom.strength = state.bloom
-  if (state.bloom > 0) {
-    bloom.threshold = state.bloomThreshold
-    bloom.knee = state.bloomKnee
-    bloom.reach = state.bloomReach
-    bloom.tail = state.bloomTail
-    readSceneColor(bloom.color, state.bloomColor)
-  }
-  // The grade, the last thing done to the frame
-  readGrade(frame.grade, state)
+  // The film look: the shake, the letterbox, the bloom and the grade, laid by its own module (film_look.ts)
+  layFilm(composite, frame.bloom, frame.grade, own, state, shake, animationTime, dt, viewportHeight)
 }
 
 // The sheet as it is drawn: the flash, its photons, the beams, the field's ring

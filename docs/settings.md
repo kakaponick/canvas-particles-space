@@ -17,9 +17,10 @@ the scene as an agent" keeps the rules.
   field's step takes unchanged is also its key in `STEP_COPIES` (`step_numbers.ts`) and its reading `s_<key>` in
   the shader, one the orbiting stars take unchanged its key in `ORBIT_COPIES` (`orbiters.ts`): `advance` copies
   each list in a loop, and the laws' stand-ins take them from the store (`createStepSettings`,
-  `createOrbitTuning`). A slider the composite reads unchanged is its key in `COMPOSITE_SENT`
-  (`composite_shader.ts`; the title's in `TITLE_SENT`) and its reading in the shader, `u_<key>`: the list
-  declares the uniform, a float in the store's unit, leads `COMPOSITE_COPIES` (`TITLE_COPIES`) of
+  `createOrbitTuning`). A slider the composite reads unchanged is its key in its part's list, which
+  `COMPOSITE_SENT` (`composite_shader.ts`) gathers (`OWN_SENT` there for the laws'; the show's `DUST_SENT`
+  and the title's `TITLE_SENT` in `composite_show.ts`, `SKY_SENT`, `FILM_SENT`), and its reading in the
+  shader, `u_<key>`: the list declares the uniform, a float in the store's unit, leads `COMPOSITE_COPIES` (`TITLE_COPIES`) of
   `particle_renderer.ts`, so `copyFrameSettings` copies it in `advance` into `CompositeSettings` under the
   store's key, and one loop of the renderer's `composite` sends it. A floor, a ceiling, a length in device
   pixels (times `u_pixelRatio`) or a half is taken where the GLSL reads it. So such a slider is written in its

@@ -63,7 +63,11 @@ texture, program or per-particle value joins it.
   the scene in a plain loop (scene/birth.md, "Each draw of chance is a stream of its own").
 - **The modules the scene reaches are laws or show**: the kinds, the joints and what each may import are
   `scripts/scene_kinds.mjs`'s header and lists. A law that needs something of the show is handed it by a
-  joint.
+  joint: the step's runner (`field_feedback.ts`, a law) is handed the step's text and what a step may claim
+  (`FieldClaims`, a shape's census of `shape_census.ts`) by the renderer. The joints (`scene.ts`, the
+  renderer, `field_step.ts` and `composite_shader.ts`) hold no show of their own: a stage of `advance` calls
+  the show's module for what is its (`layTitle`, `layShape`, `layFilm`), and the composite's show declares
+  the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `FILM_UNIFORMS`).
 - **The scene's state is in one place.** What a step leaves for a later one on the main thread is a field of
   `own` or an object of `carried` in `createScene` (`scene.ts`), which a film's copy takes whole
   (`state_copy.ts`, save); the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps
@@ -126,7 +130,7 @@ texture, program or per-particle value joins it.
     (the main hole 0) and the main body's as `s_<key>`, its rows in `u_step` after the rest;
   - an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
     numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
-    (`fillShape`, `fillGas`), which `field_feedback.ts` sends; one another program reads too is a row instead
+    (`fillShape`, `fillGas`), which `shape_census.ts` and `field_feedback.ts` send; one another program reads too is a row instead
     (`u_ride` of `RIDE_ROWS`, filled by `fillRide` through `fill4`). Each component is read by its name;
   - what a particle leaves for the rest of the scene: a value of its record that a pass adds into a texture,
     as the ring's light does (`lightRing`);
@@ -175,10 +179,12 @@ texture, program or per-particle value joins it.
   colour), goes through `setUniform1f` to `setUniform4f`. A vector of separate numbers (a radius, a share, a
   rate) is a row of a table beside its shader (`LENS_ROWS`, `SHEET_ROWS`, `FLOW_ROWS`; `uniform_rows.ts` says
   how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it. A new uniform
-  of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's in
-  `composite_shader.ts` and named in `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`,
-  a float under the store's key, the key's place in `COMPOSITE_SENT` (or `TITLE_SENT`) of `composite_shader.ts`
-  its declaration and its send: `composite` sends the list in one loop through `setUniform1f`, allocating
+  of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's (a part
+  of the show's in its `*_UNIFORMS`, what the parts share in `composite_shader.ts`) and named in
+  `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`, a float under the store's key, the
+  key's place in its part's list (`OWN_SENT` of `composite_shader.ts` for the laws', `DUST_SENT` and
+  `TITLE_SENT` of `composite_show.ts`, `SKY_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its
+  declaration and its send: `composite` sends the list in one loop through `setUniform1f`, allocating
   nothing, and the lists lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame
   (`docs/settings.md`, "A new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is
   taken where the GLSL reads it, under the effect's gate as every read of it is: the loop sends it whether the

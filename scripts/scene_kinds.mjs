@@ -39,7 +39,8 @@ const LAWS = {
   'matter: the field as it is born, its newborn\'s past carried by their fall or placed in the stream\'s state, and the step\'s numbers, the flows, the blast': [
     'particle_simulation.ts', 'newborn_fall.ts', 'newborn_swirl.ts', 'orbit_age.ts', 'flows.ts', 'blast.ts'
   ],
-  'the step: its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, the jets\' field and its table, its light': [
+  'the step: its runner, its numbers, a particle\'s record and chance, its laws and Kerr\'s, its loops, the gas, the jets\' field and its table, its light': [
+    'field_feedback.ts',
     'step_numbers.ts', 'step_record.ts', 'step_chance.ts', 'step_laws.ts', 'step_bounds.ts', 'step_expansion.ts', 'step_kerr.ts', 'step_pair.ts', 'step_pair_kerr.ts', 'step_pair_boost.ts', 'step_pair_whirl.ts', 'step_stream.ts', 'step_space.ts', 'step_space_clock.ts', 'step_space_whirl.ts', 'step_space_past.ts', 'step_space_carry.ts', 'step_space_pair.ts', 'step_sheet.ts',
     'step_gas.ts', 'step_jet.ts', 'jet_table.ts', 'step_blast.ts', 'step_birth.ts', 'step_light.ts', 'step_space_light.ts', 'step_ring.ts'
   ],
@@ -49,8 +50,11 @@ const LAWS = {
     'composite_bodies.ts'
   ],
   'space and light on the sheet': [
-    'space_grid.ts', 'sheet_kerr.ts', 'sheet_light.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'photon_program.ts', 'beams.ts', 'field_ring.ts',
-    'sheet_marks.ts', 'marks_program.ts', 'sheet_glsl.ts', 'grid_shaders.ts', 'composite_grid.ts'
+    'space_grid.ts', 'sheet_kerr.ts', 'sheet_light.ts', 'space_lattice.ts', 'light_front.ts', 'photons.ts', 'beams.ts', 'field_ring.ts',
+    'sheet_marks.ts', 'sheet_glsl.ts', 'grid_shaders.ts', 'composite_grid.ts'
+  ],
+  'the sheet\'s two programs, the photons\' and the marks\', each built (gl_program.ts) and sent (gl_uniforms.ts) from the ground, its GLSL the stroke\'s and the sheet\'s': [
+    'photon_program.ts', 'marks_program.ts'
   ],
   'the universe\'s clock: how far light has come, the age and the stars made by then': ['cosmic_clock.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
@@ -58,28 +62,24 @@ const LAWS = {
 
 // The show: what a film puts on the frame beside the physics. It may read the laws
 const SHOW = {
-  'the shape the field gathers into': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts'],
-  'the title, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
+  'the shape the field gathers into, the library of its places, its numbers and its census, handed to the step\'s runner as what the step may claim': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts', 'shape_census.ts', 'shape_library.ts'],
+  'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
   'a planet\'s map': ['planet_turn.ts'],
-  'the film look': ['grade.ts', 'composite_film.ts', 'finish_shaders.ts']
+  'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts']
 }
 
-// The joints: the modules that put laws and show together, each with what it joins. The gas, the magnetic
-// field and the sky have no module of their own yet: they are parts of these
+// The joints: the modules that put laws and show together, each with what it joins, and holding neither a law
+// nor a show of its own: what is a law or the show stands in a module of its kind, which a joint calls or joins
 const JOINTS = {
-  'scene.ts': 'a frame\'s numbers for both, in the stages of advance; the title\'s layout is one of them (layTitle)',
-  'particle_renderer.ts': 'draws both',
+  'scene.ts': 'a frame\'s numbers for both, in the stages of advance, which call the show\'s modules for what is theirs (layTitle, layShape)',
+  'particle_renderer.ts': 'draws both, and hands the step\'s runner (field_feedback.ts) the step\'s text and a shape\'s census (shape_census.ts)',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
-  'webgl_shaders.ts': 'the door to the renderer\'s shaders, laws and show, which the renderer and the step\'s runner read',
-  'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke',
-  'field_feedback.ts': 'runs the step, and counts the field for the gas and for a shape'
+  'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke'
 }
 
 // A law's import the rules refuse, let through until the cut that ends it, which deletes its line here
-const WAITING = [
-  ['particle_simulation.ts', 'shape_spec.ts', 'G5: the shape\'s numbers leave the step\'s (ShapeStep in StepSettings)']
-]
+const WAITING = []
 
 // What a frame is handed, read by its type alone: the settings
 const INPUT_TYPES = ['simulation_presets.ts', '../store/particle_store.ts']

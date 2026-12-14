@@ -1,7 +1,9 @@
 // The particle field on the graphics card: the two buffers its particles live in, the pass that steps them
 // from one into the other (field_step.ts), the pass that adds what they leave to the photon ring's light, and
-// the passes that count the field before a step for what the step reads of it: the census of a shape that
-// gathers, and the map of the gas of matter in orbit.
+// the passes that count the field before a step for what the step reads of it: the map of the gas of matter in
+// orbit, and what a step may claim for the show (FieldClaims: the census of a shape that gathers, shape_census.ts).
+// The step's text and the claims are handed in by the renderer, which joins the laws and the show: this module
+// reads the step's parts, never its join.
 // Its GL objects are made by createFieldFeedback, which the renderer calls, so a restored context builds
 // them again with the rest.
 // The scene still makes a particle when the field grows, with its own random generator (spawnParticle);
@@ -10,23 +12,24 @@
 // many steps each. After that a particle is the card's: no frame reads anything of it back, and only
 // scene.measure, asked on demand, does (`read`).
 import { TEXTURE_UNITS } from './texture_units'
-import { ATTRIBUTE_LOCATIONS, BEHIND_GLSL, RIDE_GLSL, dropProgram, finishProgram, startProgram, type ProgramBuild } from './webgl_shaders'
+import { ATTRIBUTE_LOCATIONS, dropProgram, finishProgram, startProgram, type ProgramBuild } from './gl_program'
 import { RING_BINS } from './ring_energy'
 import { POSE_SLOTS, cameraPose } from './camera_pose'
 import { sendSheet } from './space_grid'
-import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type ShapeStep, type StepSettings } from './particle_simulation'
+import { SETTLE_SCALE, bornSpeed, type PaletteSampler, type ParticleField, type StepSettings } from './particle_simulation'
 import { fallLaid, fallSpent, layFall, placeNewborn, prepareFall } from './newborn_fall'
 import { SWIRL_NODES, layStream, laySwirl, placeStream, placeSwirl, prepareStream, prepareSwirl, streamKept, streamPasses, streamRinged, streamSpan, streamToLay, swirlLaid, swirlSpent } from './newborn_swirl'
 import { ORBIT_PLACED, orbitKind, orbitSpent, ownOrbit, ownSheet, placeOrbit, placeSheet, sheetKind } from './orbit_age'
-import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import {
-  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_PALETTE, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
-  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STEP_VECTOR_COUNT, fieldStepFragmentShaderSource, fieldStepVertexShaderSource,
-  fillPalette, fillStepNumbers, flightStepNumbers, settleStepNumbers, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource, GAS_SIDE,
-  ringDepositFragmentShaderSource, ringDepositVertexShaderSource, SHAPE_CENSUS_SIDE,
-  shapeCensusFragmentShaderSource, shapeCensusVertexShaderSource, shapeRowsFragmentShaderSource, shapeTallyFragmentShaderSource,
-  GAS_FLOATS, JET_FLOATS, PALETTE_SIZE_FLOATS, RIDE_FLOATS, SHAPE_FLOATS, STREAM_WAITS, fillGas, fillJet, fillPaletteSize, fillRide, fillShape
-} from './field_step'
+  COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
+  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, STREAM_WAITS, fieldStepFragmentShaderSource
+} from './step_record'
+import { STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
+import { FIELD_PALETTE, PALETTE_SIZE_FLOATS, fillPalette, fillPaletteSize } from './step_birth'
+import { GAS_FLOATS, GAS_SIDE, fillGas, gasCensusFragmentShaderSource, gasCensusVertexShaderSource, gasMeansFragmentShaderSource } from './step_gas'
+import { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
+import { JET_FLOATS, fillJet } from './step_jet'
+import { RIDE_FLOATS, fillRide } from './step_sheet'
 import { createJetStep, type JetField } from './jet_table'
 import { STREAMS, streamWord } from './step_chance'
 
@@ -101,8 +104,8 @@ export interface FieldCopy {
   records: { buffer: WebGLBuffer | null, bytes: number } | null
   held: number
   ring: CopyTarget | null
-  shapeHeld: number
-  shapeMorph: number
+  // What the claims carry from one step to the next (FieldClaims.save)
+  claims: number[]
   flown: number
   newbornFrom: number
   newbornFlight: number
@@ -253,8 +256,48 @@ function gasMapped (settings: StepSettings) {
   return (settings.fieldCollisions > 0 || settings.fieldPressure > 0) && settings.gasMatter > 0 && settings.gravityStrength > 0 && settings.holeRadius > 0
 }
 
-// One triangle over the whole target, for the pass that fades the ring's light
-const COVER_VERTEX = `#version 300 es
+// What a step may claim of the field for what the scene shows beside the laws: the share of it a shape that
+// gathers holds (shape_census.ts), which the renderer makes and hands in. Before each step the runner sends it
+// to the step's program in use and, where it may claim, has it count the field as the step is about to find
+// it; what it carries from one step to the next goes into a copy of the field and back
+export interface FieldClaims<Target> {
+  // A step's program, in use: its samplers set and its uniforms found, what `send` is then handed for it
+  ready: (program: WebGLProgram) => Target
+  // Sends what the step reads of the claims to the program `target` stands for, in use: true when the step
+  // may claim, which the field is then counted for first (count)
+  send: (target: Target) => boolean
+  // Counts the `count` records the step's vertex array `records` reads, by the step's numbers and the camera's
+  // pose this step (u_pose's rows), a pass over its targets drawn with `cover`. Leaves `program` in use, the
+  // frame buffer unbound and the viewport for the caller to set
+  count: (records: WebGLVertexArrayObject | null, cover: WebGLVertexArrayObject | null, count: number, numbers: Float32Array, pose: Float32Array, program: WebGLProgram) => void
+  save: (into: number[]) => void
+  load: (from: readonly number[]) => void
+}
+
+// The step's vertex shader (fieldStepVertexShaderSource of field_step.ts, its parts joined), of a frame's own
+// step or, `steps`, of the newborn's past, which the renderer hands in
+export type StepSource = (steps: boolean) => string
+
+// A float texture on the unit `unit` and the frame buffer that draws into it, for a pass that counts the field
+// (the gas's sums here, a shape's census in shape_census.ts)
+export function floatTarget (gl: WebGL2RenderingContext, unit: number, width: number, height: number, format: number) {
+  const texture = gl.createTexture()
+  gl.activeTexture(gl.TEXTURE0 + unit)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, format === gl.RG32F ? gl.RG : gl.RGBA, gl.FLOAT, null)
+  const framebuffer = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  return { texture, framebuffer }
+}
+
+// One triangle over the whole target, for the pass that fades the ring's light and the passes that sum a census
+export const COVER_VERTEX = `#version 300 es
   void main () {
     gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
   }
@@ -274,26 +317,17 @@ export interface FieldPrograms {
   step: ProgramBuild | null
   deposit: ProgramBuild | null
   cover: ProgramBuild | null
-  census: ProgramBuild | null
-  rows: ProgramBuild | null
-  tally: ProgramBuild | null
   gasCensus: ProgramBuild | null
   gasMeans: ProgramBuild | null
 }
 
-export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
+export function startFieldPrograms (gl: WebGL2RenderingContext, stepSource: StepSource): FieldPrograms {
   return {
-    step: startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS),
+    step: startProgram(gl, stepSource(false), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS),
     deposit: startProgram(gl, ringDepositVertexShaderSource, ringDepositFragmentShaderSource, {
       a_deposit: ATTRIBUTE_LOCATIONS.fieldDeposit
     }),
     cover: startProgram(gl, COVER_VERTEX, fieldStepFragmentShaderSource, {}),
-    census: startProgram(gl, shapeCensusVertexShaderSource, shapeCensusFragmentShaderSource, {
-      a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
-      a_look: ATTRIBUTE_LOCATIONS.fieldLook
-    }),
-    rows: startProgram(gl, COVER_VERTEX, shapeRowsFragmentShaderSource, {}),
-    tally: startProgram(gl, COVER_VERTEX, shapeTallyFragmentShaderSource, {}),
     gasCensus: startProgram(gl, gasCensusVertexShaderSource, gasCensusFragmentShaderSource, {
       a_place: ATTRIBUTE_LOCATIONS.fieldPlace,
       a_drift: ATTRIBUTE_LOCATIONS.fieldDrift,
@@ -303,17 +337,16 @@ export function startFieldPrograms (gl: WebGL2RenderingContext): FieldPrograms {
   }
 }
 
-export function createFieldFeedback (gl: WebGL2RenderingContext, programs: FieldPrograms): FieldFeedback | null {
+export function createFieldFeedback<Target> (
+  gl: WebGL2RenderingContext, programs: FieldPrograms, stepSource: StepSource, claims: FieldClaims<Target>
+): FieldFeedback | null {
   const stepProgram = finishProgram(gl, programs.step)
   const depositProgram = finishProgram(gl, programs.deposit)
   const coverProgram = finishProgram(gl, programs.cover)
-  const censusProgram = finishProgram(gl, programs.census)
-  const rowsProgram = finishProgram(gl, programs.rows)
-  const tallyProgram = finishProgram(gl, programs.tally)
   const gasCensusProgram = finishProgram(gl, programs.gasCensus)
   const gasMeansProgram = finishProgram(gl, programs.gasMeans)
-  const made = [stepProgram, depositProgram, coverProgram, censusProgram, rowsProgram, tallyProgram, gasCensusProgram, gasMeansProgram]
-  if (!stepProgram || !depositProgram || !coverProgram || !censusProgram || !rowsProgram || !tallyProgram || !gasCensusProgram || !gasMeansProgram) {
+  const made = [stepProgram, depositProgram, coverProgram, gasCensusProgram, gasMeansProgram]
+  if (!stepProgram || !depositProgram || !coverProgram || !gasCensusProgram || !gasMeansProgram) {
     for (const program of made) if (program) gl.deleteProgram(program)
     return null
   }
@@ -327,8 +360,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.uniform1i(uniform('u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(uniform('u_rayImage'), TEXTURE_UNITS.rayImage)
     gl.uniform1i(uniform('u_lightTime'), TEXTURE_UNITS.lightTime)
-    gl.uniform1i(uniform('u_shapePoints'), TEXTURE_UNITS.shapePlaces)
-    gl.uniform1i(uniform('u_shapeTally'), TEXTURE_UNITS.shapeTally)
     gl.uniform1i(uniform('u_gasMeans'), TEXTURE_UNITS.gasMeans)
     gl.uniform1i(uniform('u_jetTable'), TEXTURE_UNITS.jetTable)
     gl.uniform1i(uniform('u_mergerTable'), TEXTURE_UNITS.mergerTable)
@@ -376,17 +407,17 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
         sheetPairFront: uniform('u_sheetPairFront'),
         sheetShape: uniform('u_sheetShape'),
         rideShape: uniform('u_rideShape'),
-        shape: uniform('u_shape'),
         gas: uniform('u_gas'),
         jet: uniform('u_jet')
       },
       past,
+      // What the claims send to it (FieldClaims.ready)
+      claim: claims.ready(program),
       paletteSent: null as PaletteSampler | null,
       // The writing of the stars' table of mass it was last sent (StepSettings.starTableMade), -1 before any
       starTableSent: -1,
       // Whether it has been told that nothing rides the sheet, which is said once
       rideOff: false,
-      shapeHeldSent: -1,
       // What it was last told of the gas: its two numbers, 0 and 0 while it is off
       gasCollisionsSent: 0,
       gasPressureSent: 0,
@@ -417,7 +448,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function startPast () {
     if (pastStarted || !parallel) return
     pastStarted = true
-    pastBuild = startProgram(gl, fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, true), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
+    pastBuild = startProgram(gl, stepSource(true), fieldStepFragmentShaderSource, STEP_ATTRIBUTES, FIELD_VARYINGS)
   }
   function pastProgramReady () {
     if (pastStep || !pastBuild) return pastStep
@@ -434,16 +465,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
   gl.useProgram(gasMeansProgram)
   gl.uniform1i(gl.getUniformLocation(gasMeansProgram, 'u_gasSums'), TEXTURE_UNITS.gasSums)
-  const censusUniforms = {
-    step: gl.getUniformLocation(censusProgram, 'u_step'),
-    pose: gl.getUniformLocation(censusProgram, 'u_pose'),
-    shape: gl.getUniformLocation(censusProgram, 'u_shape')
-  }
-  gl.useProgram(rowsProgram)
-  gl.uniform1i(gl.getUniformLocation(rowsProgram, 'u_census'), TEXTURE_UNITS.shapeCensus)
-  gl.useProgram(tallyProgram)
-  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_census'), TEXTURE_UNITS.shapeCensus)
-  gl.uniform1i(gl.getUniformLocation(tallyProgram, 'u_rows'), TEXTURE_UNITS.shapeRows)
   const setUniform4 = gl.uniform4f.bind(gl)
   const depositPhase = gl.getUniformLocation(depositProgram, 'u_phase')
 
@@ -525,53 +546,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
-  // The places of the field's two shapes, A in the first SHAPE_SIDE rows and B in the next, as two floats a
-  // place. A texel stands in until a shape is first shown, so the step's sampler always reads a whole texture
-  const shapeTexture = gl.createTexture()
-  gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
-  gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, 1, 1, 0, gl.RG, gl.FLOAT, null)
-  gl.activeTexture(gl.TEXTURE0)
-  let shapeRoom = false
-  const shapeSent: [ShapeTable | null, ShapeTable | null] = [null, null]
-
-  // The census of a shape that gathers (shapeCensusVertexShaderSource): two counts in a texel, a bin for each
-  // square of the shape's curve and for each share of the ranks, counted in floats added up, which a card
-  // blends only with EXT_float_blend (every desktop WebGL2 has it, Devices); its rows summed, and the tally,
-  // which the step reads
-  gl.getExtension('EXT_float_blend')
-  const censusTarget = (unit: number, width: number, height: number, format: number) => {
-    const texture = gl.createTexture()
-    gl.activeTexture(gl.TEXTURE0 + unit)
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-    gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, format === gl.RG32F ? gl.RG : gl.RGBA, gl.FLOAT, null)
-    const framebuffer = gl.createFramebuffer()
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    return { texture, framebuffer }
-  }
-  const census = censusTarget(TEXTURE_UNITS.shapeCensus, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RG32F)
-  const censusRows = censusTarget(TEXTURE_UNITS.shapeRows, SHAPE_CENSUS_SIDE, 1, gl.RG32F)
-  const tally = censusTarget(TEXTURE_UNITS.shapeTally, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE, gl.RGBA32F)
-  gl.activeTexture(gl.TEXTURE0)
   // The packed uniforms' numbers as they go up, each filled by the part of the step that names them
-  const shapeNumbers = new Float32Array(SHAPE_FLOATS)
   const gasNumbers = new Float32Array(GAS_FLOATS)
   const rideNumbers = new Float32Array(RIDE_FLOATS)
   const paletteSize = new Float32Array(PALETTE_SIZE_FLOATS)
-  // The share the shape held and how far from A to B it stood at the step before, which tell the step what it
-  // comes to hold this step (main in field_step.ts)
-  let heldBefore = 0
-  let morphBefore = 0
   // The flight the field's records last flew at (NaN before the field's first step), and the records made
   // since that step, from `newbornFrom` on (0 for a field made anew), with the flight they were made at. A change of
   // the flight is the acceleration of the camera's and the holes' frame, which the next step pushes every particle
@@ -584,9 +562,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   let pairStood = true
 
   // The gas of matter in orbit (Collisions, Pressure): the census of it (gasCensusVertexShaderSource), floats
-  // added up as the shape's census is, with a spare column at each end of the angle, and its means, which the
-  // step reads. A texel stands in for the means until a gas is first asked for, so the step's sampler always
-  // reads a whole texture and a scene with no gas keeps no map
+  // added up, which a card blends only with EXT_float_blend (every desktop WebGL2 has it, Devices), with a spare
+  // column at each end of the angle, and its means, which the step reads. A texel stands in for the means until a
+  // gas is first asked for, so the step's sampler always reads a whole texture and a scene with no gas keeps no map
+  gl.getExtension('EXT_float_blend')
   const gasMeansTexture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.gasMeans)
   gl.bindTexture(gl.TEXTURE_2D, gasMeansTexture)
@@ -791,43 +770,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     return sentTo >= placeTo
   }
 
-  // A shape's places into its half of the texture, bound on its unit, when they are not there yet
-  function sendPlaces (slot: number, table: ShapeTable | null) {
-    if (!table || table === shapeSent[slot]) return
-    if (!shapeRoom) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, SHAPE_SIDE, SHAPE_SIDE * 2, 0, gl.RG, gl.FLOAT, null)
-      shapeRoom = true
-    }
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot * SHAPE_SIDE, SHAPE_SIDE, Math.ceil(table.count / SHAPE_SIDE), gl.RG, gl.FLOAT, table.points, 0)
-    shapeSent[slot] = table
-  }
-
-  // A shape's numbers as the step takes them (u_shape in field_step.ts), and its places when they changed.
-  // True when the step may claim particles, as the shape comes to hold more of them or a morph moves
-  function sendShape (shape: ShapeStep) {
-    if (shape.held <= 0) {
-      if (active.shapeHeldSent !== 0) {
-        shapeNumbers.fill(0)
-        gl.uniform4fv(active.uniforms.shape, shapeNumbers)
-        active.shapeHeldSent = 0
-      }
-      heldBefore = 0
-      return false
-    }
-    gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.shapePlaces)
-    gl.bindTexture(gl.TEXTURE_2D, shapeTexture)
-    sendPlaces(0, shape.a)
-    sendPlaces(1, shape.b)
-    gl.activeTexture(gl.TEXTURE0)
-    fillShape(shapeNumbers, shape, heldBefore, morphBefore)
-    gl.uniform4fv(active.uniforms.shape, shapeNumbers)
-    active.shapeHeldSent = shape.held
-    const claims = shape.held !== heldBefore || shape.morph !== morphBefore
-    heldBefore = shape.held
-    morphBefore = shape.morph
-    return claims
-  }
-
   // A pose as the shader takes it: a row of the turn and its share of the offset in each vec4
   function sendPose (location: WebGLUniformLocation | null) {
     for (let row = 0; row < 3; row++) {
@@ -938,10 +880,10 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
       gl.uniform1ui(target.uniforms.redrawPass, pass)
       gl.uniform1ui(target.uniforms.redrawAt, tick - passFrom - pass * passSpan)
     }
-    // The field round the shape is counted only for a step that may claim some of it
+    // The field is counted for the claims only for a step that may claim some of it
     let taken = target.past ? steps : 1
-    if (sendShape(settings.shape)) {
-      takeCensus(count)
+    if (claims.send(target.claim)) {
+      claims.count(stepArrays[current], coverArray, count, numbers, poseNow, target.program)
       taken = 1
     }
     // Matter in orbit is a gas while Collisions or Pressure is above 0, a hole pulls and the field has had
@@ -1185,7 +1127,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   // caller to set
   function takeGas (count: number, collisions: number, pressure: number) {
     if (!gasSums) {
-      gasSums = censusTarget(TEXTURE_UNITS.gasSums, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
+      gasSums = floatTarget(gl, TEXTURE_UNITS.gasSums, GAS_SIDE + 2, GAS_SIDE, gl.RGBA32F)
       gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.gasMeans)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, GAS_SIDE * 2, GAS_SIDE, 0, gl.RGBA, gl.FLOAT, null)
       gasMeansFramebuffer = gl.createFramebuffer()
@@ -1217,39 +1159,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.viewport(0, 0, pressure > 0 ? GAS_SIDE * 2 : GAS_SIDE, GAS_SIDE)
     gl.useProgram(gasMeansProgram)
     if (told) gl.uniform4fv(gasUniforms.means, gasNumbers)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.enable(gl.BLEND)
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.bindVertexArray(null)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.useProgram(active.program)
-  }
-
-  // Counts what a shape is to claim and the ranks it holds as the step is about to find them, for the claims
-  // it makes (claimRank in field_step.ts): the census, its rows summed, and the tally. Leaves the step's program in use, the frame
-  // buffer unbound (the step reads the tally) and the viewport for the caller to set
-  function takeCensus (count: number) {
-    gl.useProgram(censusProgram)
-    gl.uniform4fv(censusUniforms.step, numbers)
-    gl.uniform4fv(censusUniforms.pose, poseNow)
-    gl.uniform4fv(censusUniforms.shape, shapeNumbers)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, census.framebuffer)
-    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.blendFunc(gl.ONE, gl.ONE)
-    gl.bindVertexArray(stepArrays[current])
-    gl.drawArrays(gl.POINTS, 0, count)
-    // The sums are written, not blended
-    gl.disable(gl.BLEND)
-    gl.bindVertexArray(coverArray)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, censusRows.framebuffer)
-    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, 1)
-    gl.useProgram(rowsProgram)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tally.framebuffer)
-    gl.viewport(0, 0, SHAPE_CENSUS_SIDE, SHAPE_CENSUS_SIDE)
-    gl.useProgram(tallyProgram)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -1309,12 +1218,11 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
   function save (into: FieldCopy | null): FieldCopy {
     if (placing && placeInput) carryPast(placeInput, false)
     if (pastLeft > 0 && pastInput) carryPast(pastInput, false)
-    const copy = into ?? { records: null, held: 0, ring: null, shapeHeld: 0, shapeMorph: 0, flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
+    const copy = into ?? { records: null, held: 0, ring: null, claims: [], flown: NaN, newbornFrom: Infinity, newbornFlight: NaN, pairStood: true }
     copy.records = copyBuffer(gl, copy.records, held * FIELD_STRIDE)
     copyBytes(gl, buffers[current], copy.records.buffer, held * FIELD_STRIDE)
     copy.held = held
-    copy.shapeHeld = heldBefore
-    copy.shapeMorph = morphBefore
+    claims.save(copy.claims)
     copy.flown = flown
     copy.newbornFrom = newbornFrom
     copy.newbornFlight = newbornFlight
@@ -1335,8 +1243,7 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     pastInput = null
     placing = false
     placeInput = null
-    heldBefore = copy.shapeHeld
-    morphBefore = copy.shapeMorph
+    claims.load(copy.claims)
     flown = copy.flown
     newbornFrom = copy.newbornFrom
     newbornFlight = copy.newbornFlight
@@ -1372,11 +1279,6 @@ export function createFieldFeedback (gl: WebGL2RenderingContext, programs: Field
     gl.deleteVertexArray(coverArray)
     gl.deleteFramebuffer(ringFramebuffer)
     gl.deleteTexture(ringTexture)
-    gl.deleteTexture(shapeTexture)
-    for (const target of [census, censusRows, tally]) {
-      gl.deleteFramebuffer(target.framebuffer)
-      gl.deleteTexture(target.texture)
-    }
     gl.deleteTexture(gasMeansTexture)
     gl.deleteFramebuffer(gasMeansFramebuffer)
     gl.deleteTexture(jetTexture)

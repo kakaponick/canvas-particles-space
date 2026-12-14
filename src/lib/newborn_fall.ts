@@ -171,7 +171,7 @@ export function fallCarries (step: StepSettings, spawn: SpawnSettings, steps: nu
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0)) return false
   if (!(step.gravityStrength > 0) || step.speed !== 0 || !(step.gravityInertia >= 0) || step.expansion !== 0) return false
   if (step.companionRadius > 0 || step.orbitalStrength !== 0) return false
-  if (step.shape.held > 0) return false
+  if (step.shapeHeld > 0) return false
   if (step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0) return false
   // A hole in front of the camera's plane: no fall toward it crosses that plane
   if (!(step.holeWorldZ > 0)) return false

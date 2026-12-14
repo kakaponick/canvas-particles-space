@@ -1,6 +1,6 @@
 # A shape the field gathers into
 
-Matter told where to go, in the field itself, taken from round the shape as a hole takes what is near it. With Shape (`shape`) above 0 and a shape in Shape A or Shape B, a particle whose own number (`ownShape`) is below Shape times Shape Share, seen within Reach of the shape, leaves the flight for a fourth loop, `stepShape` in `src/lib/step_shape.ts`, picked in `main` (`field_step.ts`) behind `shape_held`, the first number of `u_shape`. The rest of the step does not run for it, so what a shape holds costs no more than the flight.
+Matter told where to go, in the field itself, taken from round the shape as a hole takes what is near it. With Shape (`shape`) above 0 and a shape in Shape A or Shape B, a particle whose own number (`ownShape`) is below Shape times Shape Share, seen within Reach of the shape, leaves the flight for a fourth loop, `stepShape` in `src/lib/step_shape.ts`, picked in `main` (`field_step.ts`) by `shapeTakes` (`step_claim.ts`), behind `shape_held`, the first number of `u_shape`. The scene lays the shape's numbers (`layShape`, `ShapeStep` of `step_shape.ts`) beside the step's, which carry only the share it holds (`shapeHeld`), and the renderer hands the step's runner the shape's census (`shape_census.ts`) as what a step may claim (`FieldClaims`). The rest of the step does not run for it, so what a shape holds costs no more than the flight.
 
 Gated: at Shape 0, or with no shape's places, `shape_held` is 0 and the step does one comparison a particle; nothing is uploaded and no census is taken. A shape that holds as it held the step before takes no census either: it claims nothing.
 
@@ -12,7 +12,7 @@ A shape is text (`src/lib/shape_spec.ts`).
 - A worker (`shape_worker.ts`) spreads 65 536 places over the drawing (`shape_spread.ts`), one to a grid square, as densely as the drawing is light, and lays them along a Hilbert curve (`SHAPE_CURVE` cells a side) over its box's square; the grid takes at most 2 million tries, so a shape of little ink holds fewer places.
 - A shape with no places yet keeps the last its slot showed.
 
-Reads: the scene reads no window. The page makes a table the first time a shape is written, and its words again when the title's look changes; a film's render makes every shape the film writes before its first frame, in the film's title look; each goes to `scene.setShape`. The scene keeps them by their text (a film's for its life) and sends the two a frame shows to unit 15 (`field_feedback.ts`) only when they change.
+Reads: the scene reads no window. The page makes a table the first time a shape is written, and its words again when the title's look changes; a film's render makes every shape the film writes before its first frame, in the film's title look; each goes to `scene.setShape`. The scene keeps them by their text (a film's for its life; `shape_library.ts`) and sends the two a frame shows to unit 15 (`shape_census.ts`) only when they change.
 
 ## It claims what the viewer sees near it, as it comes to hold it
 
@@ -26,7 +26,7 @@ How far the shape reaches a particle (`shapeSpot`) is reckoned where the particl
 
 A claimed particle's spot along the shape's curve is where it stands, laid onto the box's rim when outside it.
 
-- A census in the same frame before the step (`takeCensus` in `field_feedback.ts`, only for a step that may claim) counts into 64 × 64 texels (`shapeCensusVertexShaderSource`, float blending, `EXT_float_blend`) each particle the shape is still to claim, in the bin of 16 × 16 curve cells its spot falls in (its own number and the reach tell exactly whether it is claimed by the time the shape holds Shape Share), and each it goes on holding, in the 4096th of the ranks its rank falls in.
+- A census in the same frame before the step (`count` in `shape_census.ts`, which the step's runner asks only for a step that may claim) counts into 64 × 64 texels (`shapeCensusVertexShaderSource`, float blending, `EXT_float_blend`) each particle the shape is still to claim, in the bin of 16 × 16 curve cells its spot falls in (its own number and the reach tell exactly whether it is claimed by the time the shape holds Shape Share), and each it goes on holding, in the 4096th of the ranks its rank falls in.
 - The rows are summed, then each texel's counts before it (`shapeTallyFragmentShaderSource`), and a claim (`claimRank`, unit 19) takes the share of what is to come before its spot along the curve, its place in the bin by its own number, laid over the ranks the held particles leave free, in order.
 - So what a shape claims fills its places evenly however the field round it lies, each taking the free place nearest its spot along the curve: the matter nearest the shape gathers in a short way. The ranks come from the records alone, so a film's seek finds them as its play did.
 - The census counts particles, not their chances: a weight by the share the shape reaches crowded some places and emptied others once a shape gathered again what it had let go (the "Т" of "ТЫ" went missing).

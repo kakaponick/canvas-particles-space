@@ -67,7 +67,7 @@
 //   step_stroke.ts   seenStroke, the camera's view of a move, and stroke: width, opacity, the sheet, the layer
 //   step_ring.ts     the pass that adds what a capture leaves to the photon rings' light
 // The show
-//   step_claim.ts    what a shape claims (shapeSpot, claimRank), and the passes of its census
+//   step_claim.ts    what a shape claims (shapeSpot, claimRank, shapeTakes, which main asks), and the passes of its census
 //   step_shape.ts    stepShape, the loop of what a shape holds, u_shape
 // What it is handed and what it writes
 //   step_numbers.ts  the step's numbers, s_<name> (STEP_KEYS, fillStepNumbers), the bodies' table, each hole's
@@ -120,19 +120,11 @@ export { JET_FLOATS, fillJet } from './step_jet'
 export { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers, flightStepNumbers, settleStepNumbers } from './step_numbers'
 export {
   COLOR_KEPT, FIELD_COLOR_OFFSET, FIELD_DEPOSIT_OFFSET, FIELD_FLOATS, FIELD_HEAT_OFFSET, FIELD_LIGHT_LEFT_OFFSET, FIELD_SECOND_LIGHT_OFFSET, FIELD_SECOND_OFFSET,
-  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS
+  FIELD_SEGMENT_OFFSET, FIELD_STRIDE, FIELD_STYLE_OFFSET, FIELD_VARYINGS, fieldStepFragmentShaderSource
 } from './step_record'
 export { ringDepositFragmentShaderSource, ringDepositVertexShaderSource } from './step_ring'
 export { SHAPE_FLOATS, fillShape } from './step_shape'
 export { RIDE_FLOATS, fillRide } from './step_sheet'
-
-export const fieldStepFragmentShaderSource = `#version 300 es
-  precision lowp float;
-  out vec4 color;
-  void main () {
-    color = vec4(0.0);
-  }
-`
 
 // The step of the newborn's past (`steps`): main takes the steps a draw is told (u_steps) one after another,
 // each the step a draw of its own would take, numbered from u_tick on, so a particle's record is read and
@@ -211,32 +203,9 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     // Particles on Sheet: this share of the field lives on the sheet, chosen by each particle's own number,
     // and passes between the sheet and the flight as it changes, made anew where it now belongs
     bool onSheet = u_ride_share > 0.0 && ownSheet() < u_ride_share;
-    // A shape holds the share of the rest it is given, chosen by each particle's own number, while the morph
-    // has it in a shape and not in the field
-    float mine = 0.0;
-    bool shaped = !onSheet && shape_held > 0.0 && ownShape() < shape_held;
-    if (shaped) {
-      mine = shapeMine(shape_morph);
-      shaped = shapeHolds(mine);
-    }
-    // It claims a particle where it stands as it comes to hold it: as Shape times Shape Share passes the
-    // particle's own number over the share the shape reaches it by there (shapeSpot), or the morph passes its
-    // share of the way. One the shape held by those at the step before with no claim was not reached then and
-    // stays the field's, so the flight runs on through a shape that holds. One it does not hold is the
-    // field's, and a shape that gathers again claims it anew where it then stands
-    // A shape that holds as it held at the step before comes to hold nothing, and asks no particle where it
-    // stands
-    if (shaped && !isClaimed(look)) {
-      shaped = false;
-      if (shape_heldBefore != shape_held || shape_morphBefore != shape_morph) {
-        int key;
-        float reached = ownShape() / max(shapeSpot(place.xyz, key), 0.000001);
-        bool before = reached < shape_heldBefore && shapeHolds(shapeMine(shape_morphBefore));
-        shaped = reached < shape_held && !before;
-        if (shaped) claimRank(key);
-      }
-    }
-    if (!shaped) unclaim(look);
+    // A shape holds a share of the rest, the particles it claims (shapeTakes in step_claim.ts)
+    float mine;
+    bool shaped = shapeTakes(onSheet, mine);
     if (!onSheet && !shaped && s_burst > 0.0 && held && drawn(${streamGlslBy(STREAMS.burst, 'uint(gl_VertexID)', 'uint(s_burstSeed)')}) < s_burst) {
       // A share of the field is torn from a star this step, and draws nothing until the next
       burstBirth();

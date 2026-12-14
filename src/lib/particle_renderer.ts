@@ -1,58 +1,24 @@
 import {
-  ATTRIBUTE_LOCATIONS,
-  QUAD_VERTICES,
-  QUAD_VERTEX_COUNT,
-  createProgram,
-  finishProgram,
-  startProgram,
-  programDone,
-  dropProgram,
-  type ProgramBuild,
-  fadeVertexShaderSource,
-  fadeFragmentShaderSource,
-  brightestFragmentShaderSource,
-  BRIGHTEST_BLOCK,
-  particleVertexShaderSource,
-  particleFragmentShaderSource,
-  lineFragmentShaderSource,
-  orbitVertexShaderSource,
-  orbitFramedVertexShaderSource,
-  orbitCutVertexShaderSource,
-  compositeVertexShaderSource,
-  compositeFragmentShaderSource,
-  compositeVariantSource,
-  gridVertexShaderSource,
-  gridFragmentShaderSource,
-  latticeVertexShaderSource,
-  flowVertexShaderSource,
-  flowScanVertexShaderSource,
-  flowScanFragmentShaderSource,
-  flowLookupVertexShaderSource,
-  flowLookupFragmentShaderSource,
-  bloomBrightFragmentShaderSource,
-  bloomDownFragmentShaderSource,
-  bloomUpFragmentShaderSource,
-  finishFragmentShaderSource,
-  finishGrainFragmentShaderSource,
-  NEBULA_LAYERS,
-  STARS_PER_CELL,
-  STAR_RINGS,
-  COMPOSITE_ROWS,
-  COMPOSITE_SENT,
-  TITLE_SENT,
-  RIDE_ROWS,
-  SIDE_ROWS,
-  FADE_ROWS,
-  PARTICLE_ROWS,
-  ORBIT_ROWS,
-  LATTICE_ROWS,
-  FLOW_ROWS,
-  GRID_LINE_ROWS,
-  GRID_LIGHT_ROWS,
-  GRID_GHOST_ROWS,
-  BLOOM_ROWS,
-  FINISH_ROWS
-} from './webgl_shaders'
+  ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, programDone, dropProgram, type ProgramBuild
+} from './gl_program'
+import {
+  RIDE_ROWS
+} from './sheet_glsl'
+import {
+  QUAD_VERTICES, QUAD_VERTEX_COUNT, fadeVertexShaderSource, fadeFragmentShaderSource, brightestFragmentShaderSource, BRIGHTEST_BLOCK, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, FADE_ROWS, PARTICLE_ROWS
+} from './stroke_shaders'
+import {
+  orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource, flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS
+} from './line_shaders'
+import {
+  gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
+} from './grid_shaders'
+import {
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, NEBULA_LAYERS, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+} from './composite_shader'
+import {
+  bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS
+} from './finish_shaders'
 import {
   copyBuffer, copyBytes, copyPixels, copyTarget, createFieldFeedback, dropTarget, startFieldPrograms,
   type CopyTarget, type FieldCopy, type FieldFeedback, type FieldPrograms, type FieldInput
@@ -61,6 +27,11 @@ import { copyState, putState, type StateCopy } from './state_copy'
 import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
+import { fieldStepVertexShaderSource } from './field_step'
+import { BEHIND_GLSL } from './behind_glsl'
+import { RIDE_GLSL } from './sheet_glsl'
+import type { ShapeStep } from './step_shape'
+import { createShapeCensus, startShapePrograms, type ShapeCensus, type ShapePrograms } from './shape_census'
 import { STRETCH_FLOATS, STRETCH_FRAME, STRETCH_LIGHT, TRACE_CAPACITY, TRACE_ROWS } from './orbiters'
 import type { TitleSprite } from './title_sprite'
 import { RING_BINS } from './ring_energy'
@@ -608,6 +579,9 @@ export interface TitleSettings extends Record<TitleCopy, number> {
 }
 
 export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
+  // A shape the field gathers into, its numbers beside the step's (layShape in step_shape.ts), which the step's
+  // runner is handed through the shape's census (shape_census.ts)
+  shape: ShapeStep
   background: readonly [number, number, number]
   // False keeps the scene texture as it is (a frozen frame) and only recomposites it
   updateScene: boolean
@@ -871,7 +845,12 @@ export interface RendererPrograms {
   finish: ProgramBuild | null
   finishGrain: ProgramBuild | null
   field: FieldPrograms
+  shape: ShapePrograms
 }
+
+// The step's text, its parts joined (field_step.ts) round the sheet and the holes' sides, of a frame's own step
+// or of the newborn's past, which the step's runner is handed (field_feedback.ts)
+const fieldStepSource = (steps: boolean) => fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, steps)
 
 // Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
 // threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
@@ -920,7 +899,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
     finishGrain: startProgram(gl, compositeVertexShaderSource, finishGrainFragmentShaderSource, position),
-    field: startFieldPrograms(gl)
+    field: startFieldPrograms(gl, fieldStepSource),
+    shape: startShapePrograms(gl)
   }
 }
 
@@ -930,7 +910,7 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (!parallel) return true
   // The composite first: it is by far the longest to compile, and the others are done before it
-  const builds = [programs.composite, ...Object.values(programs.field), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish, programs.finishGrain]
+  const builds = [programs.composite, ...Object.values(programs.field), ...Object.values(programs.shape), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish, programs.finishGrain]
   for (const build of builds) {
     if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
   }
@@ -939,8 +919,8 @@ export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: Rend
 
 // Throws started programs away without waiting for them: a scene closed before its renderer was made
 export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const { field, ...own } = programs
-  for (const build of [...Object.values(own), ...Object.values(field)]) dropProgram(gl, build)
+  const { field, shape, ...own } = programs
+  for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape)]) dropProgram(gl, build)
 }
 
 export function createParticleRenderer (gl: WebGL2RenderingContext, built: RendererPrograms = startRendererPrograms(gl)): ParticleRenderer | null {
@@ -968,15 +948,21 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (program) gl.deleteProgram(program)
     }
     for (const build of Object.values(built.field)) dropProgram(gl, build)
+    for (const build of Object.values(built.shape)) dropProgram(gl, build)
     return null
   }
 
-  // The particle field: its buffers and the passes that step it
-  const madeField = createFieldFeedback(gl, built.field)
-  if (!madeField) {
+  // The particle field: its buffers and the passes that step it, with the census of a shape that gathers, what
+  // the step may claim of it for the show (FieldClaims), handed in
+  const madeCensus = createShapeCensus(gl, built.shape)
+  const madeField = madeCensus ? createFieldFeedback(gl, built.field, fieldStepSource, madeCensus) : null
+  if (!madeCensus || !madeField) {
     for (const program of programs) gl.deleteProgram(program)
+    if (!madeCensus) for (const build of Object.values(built.field)) dropProgram(gl, build)
+    madeCensus?.dispose()
     return null
   }
+  const shapeCensus: ShapeCensus = madeCensus
   const field: FieldFeedback = madeField
   // What the renderer carries from one frame to the next on the main thread, the numbers a frame reads from the
   // one before, which a film's copy takes whole (save, state_copy.ts) as it does the scene's `own`: a number a
@@ -3482,6 +3468,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     sendMergerTable(frame.composite)
     sendRayImage(frame.step.rayImage > 0)
     sendLightTime(frame.step.frontAway > 0)
+    shapeCensus.use(frame.shape)
     field.settle(frame)
   }
 
@@ -3511,6 +3498,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       sendMergerTable(frame.composite)
       sendRayImage(frame.step.rayImage > 0)
       sendLightTime(frame.step.frontAway > 0)
+      shapeCensus.use(frame.shape)
       field.step(frame)
       field.lightRing(frame)
       own.ringLit = field.ringKept && frame.step.ringEnergy !== null
@@ -4067,6 +4055,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.deleteTexture(flashTexture)
     gl.deleteBuffer(quadBuffer)
     field.dispose()
+    shapeCensus.dispose()
     gl.deleteBuffer(traceBuffer)
     gl.deleteBuffer(gridBuffer)
     gl.deleteBuffer(latticeBuffer)

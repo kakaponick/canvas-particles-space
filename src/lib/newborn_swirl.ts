@@ -496,7 +496,7 @@ export function streamKind (step: StepSettings, spawn: SpawnSettings) {
   const unit = step.holeDepth / step.focal
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   if (!(step.holeRadius > 0) || !placed || !(unit > 0) || !(step.farZ > 0) || !(step.holeWorldZ > 0)) return STREAM_NONE
-  if (!(step.gravityInertia >= 0) || step.expansion !== 0 || step.shape.held > 0) return STREAM_NONE
+  if (!(step.gravityInertia >= 0) || step.expansion !== 0 || step.shapeHeld > 0) return STREAM_NONE
   if ((step.fieldCollisions > 0 || step.fieldPressure > 0) && step.fieldOrbit > 0) return STREAM_NONE
   const plane = along(step.spinRight, step.spinUp, step.spinToward) && step.swirlZ !== 0 && along(step.swirlX, step.swirlY, step.swirlZ)
   setLaw(asked, step, spawn.radius, spawn.speedVariance)

@@ -2,7 +2,7 @@
 // web and the primordial plasma round the sky's centre. composite_shader.ts joins these into the
 // pass's fragment shader; the laws are in docs/scene.md, "3D's places and sky"
 
-import type { UniformRows } from './uniform_rows'
+import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 import { WEB_STARS } from './cosmic_clock'
 
 // The sky's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -54,6 +54,27 @@ export const SKY_ROWS = {
   // span three halving layers have
   nebulaNorm: ['grain', 'sum']
 } as const satisfies UniformRows
+
+// The settings the sky reads as they are, by the store's keys (COMPOSITE_SENT of composite_shader.ts)
+export const SKY_SENT = ['starCell', 'starDensity', 'starFlare', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall', 'nebulaPatch'] as const
+
+// The sky's uniforms, which only its text reads: its rows, the settings it reads as they are, the stars', the
+// cosmic web's, the primordial plasma's and the nebula's
+export const SKY_UNIFORMS = `${declareRows(SKY_ROWS)}
+${declareSent(SKY_SENT)}
+  uniform float u_backgroundStars;
+  uniform float u_starFlareRate;   // how fast a star's flare falls once the light front has passed it: a rate for exp2 (see softKnee)
+  uniform float u_web;             // the cosmic web's brightness; 0 turns it off
+  uniform float u_webHole;         // the radius round the sky's centre the web fades inside, CSS pixels (0: none)
+  uniform vec3 u_webColor;
+  uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
+  uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
+  uniform vec3 u_plasmaHot;        // the plasma where it is hottest
+  uniform float u_nebula;          // the nebula's brightness; 0 turns it off
+  uniform vec3 u_nebulaColor;
+  uniform vec3 u_nebulaColorDeep;
+  uniform vec3 u_nebulaColorCore;
+  uniform vec3 u_nebulaSpace;      // the sky's clouds: CSS pixels of space they have been read further along so far`
 
 export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how near the place is to a wall between two cells and to a
   // corner where three meet, each as a bell of the half width w (the corner half again as wide). The wall is

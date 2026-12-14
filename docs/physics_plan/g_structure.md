@@ -25,21 +25,23 @@ Sources: bodies 2.7.
 
 ### G5. What is a show leaves the laws
 
-Sources: step 1.5, bodies 1.8, light 1.1.
+Sources: step 1.5, light 1.1.
 
-- **Now.** `scripts/scene_kinds.mjs` (run by `pnpm lint`) enters each module the scene reaches as a law, show
-  or joint; what is left of the show among the laws stands inside the joints. In the step (`field_step.ts`,
-  `field_feedback.ts`): the shape the field gathers into and its census, its numbers among the step's own
-  (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the one import of `WAITING`). In the composite: the
-  title's dust, the cosmic web, the primordial plasma, the white hole, the film look. In `advance`: the
-  title's layout, its stage `layTitle` in `scene.ts`. The sheet's two programs (`photon_program.ts`,
-  `marks_program.ts`), laws, import parts that are laws: the program builders (`gl_program.ts`), the uniforms' senders (`gl_uniforms.ts`), the stroke's and
-  the sheet's GLSL.
-- **Target.** `WAITING` is empty: the shape's numbers travel beside the step's, from a module of the shape,
-  and a joint hands them to the step. The title's layout is a function of the title's module that a stage of
-  `advance` calls.
-- **Done when.** `WAITING` is empty, and its joints are `scene.ts`, the renderer and the modules that hold the
-  step's and the composite's `main`, each holding no law and no show of its own.
+- **Now.** `WAITING` of `scripts/scene_kinds.mjs` is empty and its joints are `scene.ts`, the renderer,
+  `field_step.ts` and `composite_shader.ts`: the step's runner (`field_feedback.ts`) is a law, handed the
+  step's text and a shape's census (`FieldClaims`, `shape_census.ts`) by the renderer; the shape's numbers
+  travel beside the step's (`ShapeStep` of `step_shape.ts`, the step keeping `shapeHeld`); the title's layout,
+  the shape library and the film look are functions of show modules a stage of `advance` calls (`layTitle`,
+  `shape_library.ts`, `layFilm`); the composite's show declares the uniforms only it reads in its modules, and
+  the ringing horizon's oval and the lens fringe left its `main`. Left: `scene.ts`'s stages still work the
+  laws' numbers of a frame themselves (G6 made each a function of `scene.ts`), a joint holding laws of its own;
+  the Horizon Grid's light in `BODIES_MAIN` (`composite_bodies.ts`, a law) gives way by White Hole, a number
+  of the show's; the planet drawn in the hole's stead stands in `composite_bodies.ts` (`PLANET_GLSL`) beside
+  its map's turn of the show's (`planet_turn.ts`).
+- **Target.** Each stage of `advance` hands its numbers to a function of its law's module, as `layTitle` and
+  `layShape` are the show's; a law's text reads no number of the show's.
+- **Done when.** `scene.ts`'s stages hold calls and no law's arithmetic, and no law's GLSL reads a uniform the
+  show declares.
 
 ### G17. A seek's frame of the merger over the sheet is the play's
 

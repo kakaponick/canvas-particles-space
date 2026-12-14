@@ -1,7 +1,8 @@
 // What a shape claims of the field (Shape): where the shape stands and which particles stand within its
 // reach, one text for the step and the census (SHAPE_SPOT_GLSL); the rank a claimed particle takes along
-// the shape's curve (claimRank), which field_step.ts joins; and the passes that count the field before a
-// step that may claim (takeCensus in field_feedback.ts): the census, its rows and the tally. What a shape
+// the shape's curve (claimRank) and whether a shape holds a particle this step (shapeTakes), which
+// field_step.ts joins; and the passes that count the field before a step that may claim (the census, its
+// rows and the tally), which shape_census.ts runs. What a shape
 // holds is moved by stepShape (step_shape.ts), which also names the shape's numbers (u_shape)
 import { SHAPE_CURVE } from './shape_spec'
 import { DRAWN_GLSL, STREAMS, streamGlsl } from './step_chance'
@@ -9,13 +10,13 @@ import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { SHAPE_NUMBERS_GLSL } from './step_shape'
 
-// The bins a side of the census of the field round a shape (field_feedback.ts), and how many of the
+// The bins a side of the census of the field round a shape (shape_census.ts), and how many of the
 // curve's cells each holds, as the bits of a key below its bin's: a bin is a square of 16 cells a side
 export const SHAPE_CENSUS_SIDE = 64
 const CENSUS_SHIFT = Math.round(Math.log2(SHAPE_CURVE * SHAPE_CURVE / (SHAPE_CENSUS_SIDE * SHAPE_CENSUS_SIDE)))
 
 // What a shape claims, one text for the field's step and the census of the field round the shape
-// (field_feedback.ts): where the shape stands, and which particles stand within its reach and where along its
+// (shape_census.ts): where the shape stands, and which particles stand within its reach and where along its
 // curve. It declares u_shape, its numbers by their names (shape_<name>), and reads the step's numbers
 // (s_<name>) and u_pose
 export const SHAPE_SPOT_GLSL = `
@@ -154,9 +155,9 @@ ${SHAPE_NUMBERS_GLSL}
 `
 
 // The rank of a claim, read from the census's tally
-export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (field_feedback.ts)
+export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the census of what the shape is to claim and of the ranks it holds, summed (shape_census.ts)
 
-  // The tally of the census (field_feedback.ts) at its index "index": in x and y how many of what the shape
+  // The tally of the census (shape_census.ts) at its index "index": in x and y how many of what the shape
   // is still to claim stand before that bin along the curve and in it, in z and w how many of the particles
   // it holds have their ranks before that share of the ranks and in it
   vec4 tallyAt (int index) {
@@ -198,12 +199,44 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     }
     claim(look, rank);
   }
+
+  // Whether a shape holds the particle this step (main in field_step.ts asks it once, before the loops), its
+  // share of the way along the morph into "mine". A shape holds the share of the rest of the field (not the
+  // sheet's) it is given, chosen by each particle's own number, while the morph has it in a shape and not in
+  // the field
+  bool shapeTakes (bool onSheet, out float mine) {
+    mine = 0.0;
+    bool shaped = !onSheet && shape_held > 0.0 && ownShape() < shape_held;
+    if (shaped) {
+      mine = shapeMine(shape_morph);
+      shaped = shapeHolds(mine);
+    }
+    // It claims a particle where it stands as it comes to hold it: as Shape times Shape Share passes the
+    // particle's own number over the share the shape reaches it by there (shapeSpot), or the morph passes its
+    // share of the way. One the shape held by those at the step before with no claim was not reached then and
+    // stays the field's, so the flight runs on through a shape that holds. One it does not hold is the
+    // field's, and a shape that gathers again claims it anew where it then stands
+    // A shape that holds as it held at the step before comes to hold nothing, and asks no particle where it
+    // stands
+    if (shaped && !isClaimed(look)) {
+      shaped = false;
+      if (shape_heldBefore != shape_held || shape_morphBefore != shape_morph) {
+        int key;
+        float reached = ownShape() / max(shapeSpot(place.xyz, key), 0.000001);
+        bool before = reached < shape_heldBefore && shapeHolds(shapeMine(shape_morphBefore));
+        shaped = reached < shape_held && !before;
+        if (shaped) claimRank(key);
+      }
+    }
+    if (!shaped) unclaim(look);
+    return shaped;
+  }
 `
 
 // The census of a shape that gathers, in two counts of one bin to a texel. Each particle the shape is still
 // to claim adds one to the first count, in the bin of its spot along the curve: one it does not hold, which
 // it did not pass over at the step before, and which it claims by the time the share it holds reaches Shape
-// Share, as the step claims (main there), from its own number and how far the shape reaches it. Each it
+// Share, as the step claims (shapeTakes), from its own number and how far the shape reaches it. Each it
 // holds and goes on holding adds one to the second, in the bin of its rank. The claims rank themselves by
 // both (claimRank): what is to come, in the order of the curve, over the ranks what is held leaves free. A
 // census of the field round the shape that weighed each particle by how far the shape reaches it held only

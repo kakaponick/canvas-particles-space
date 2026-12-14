@@ -31,6 +31,14 @@ export const FIELD_SECOND_OFFSET = 92
 export const FIELD_SECOND_LIGHT_OFFSET = 108
 export const FIELD_HEAT_OFFSET = 116
 export const FIELD_LIGHT_LEFT_OFFSET = 120
+// The step's programs write their records and draw nothing: their fragment shader
+export const fieldStepFragmentShaderSource = `#version 300 es
+  precision lowp float;
+  out vec4 color;
+  void main () {
+    color = vec4(0.0);
+  }
+`
 // What the feedback writes, in the record's order
 export const FIELD_VARYINGS = ['v_place', 'v_drift', 'v_look', 'v_segment', 'v_style', 'v_deposit', 'v_rushed', 'v_secondStroke', 'v_secondLight', 'v_heat', 'v_lightLeft']
 // A colour's bytes are kept in a float; this byte on top keeps that float an ordinary number, which a card

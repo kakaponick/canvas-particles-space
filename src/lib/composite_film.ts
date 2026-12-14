@@ -1,9 +1,10 @@
-// The composite pass's film look: the camera lens's colour fringe, the corners' vignette, the grain, the
-// knee that rolls highlights off and the letterbox. composite_shader.ts joins these into the pass's
-// fragment shader. The bloom and the grade are passes of their own (finish_shaders.ts), and a frame they
-// finish takes its knee and its grain there
+// The composite pass's film look: the camera lens's colour fringe (over the layers too, FRINGED_GLSL), the
+// corners' vignette, the grain, the knee that rolls highlights off and the letterbox. composite_shader.ts
+// joins these into the pass's fragment shader. The bloom and the grade are passes of their own
+// (finish_shaders.ts), and a frame they finish takes its knee and its grain there; the numbers a frame lays
+// for them are film_look.ts's
 
-import type { UniformRows } from './uniform_rows'
+import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 
 // The film look's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const FILM_ROWS = {
@@ -14,11 +15,45 @@ export const FILM_ROWS = {
   knee: ['level', 'room', 'rate', 'grain']
 } as const satisfies UniformRows
 
+// The settings the film look reads as they are, by the store's keys (COMPOSITE_SENT of composite_shader.ts)
+export const FILM_SENT = ['lensFringe', 'lensFringeEase', 'vignette', 'filmGrain'] as const
+
+// The film look's uniforms, which only its text and the composite's main read: its rows, the settings it reads
+// as they are, and the letterbox
+export const FILM_UNIFORMS = `${declareRows(FILM_ROWS)}
+${declareSent(FILM_SENT)}
+  uniform float u_letterbox;     // height of each black bar, pixels`
+
 export const FRINGE_GLSL = `  // How far the camera's lens splits red from blue at a pixel: Lens Fringe at the corners, towards the
   // middle as the distance from it to the power Lens Fringe Ease (1 grows evenly); Lens Fringe is CSS pixels
   vec2 fringeSplit (vec2 screen) {
     vec2 away = (screen - 0.5 * u_resolution) / (0.5 * length(u_resolution));
     return away * pow(max(length(away), 1e-4), max(u_lensFringeEase, 0.01) - 1.0) * u_lensFringe * u_pixelRatio;
+  }`
+
+// The layers through the camera's lens (drawn and drawnInFront of composite_shader.ts, after which it is joined)
+export const FRINGED_GLSL = `  // What is drawn at a point of the layers, through the camera's lens: a simple lens bends red less and blue
+  // more, and more so away from the middle of the frame (fringeSplit). Both layers go through it: red and blue
+  // taken from the particles alone would leave the orbits green
+  vec3 fringedDrawn (vec2 layerPx, vec2 screen) {
+    vec3 color = drawn(layerPx);
+    if (u_lensFringe > 0.0) {
+      vec2 split = fringeSplit(screen);
+      color.r = drawn(layerPx - split).r;
+      color.b = drawn(layerPx + split).b;
+    }
+    return color;
+  }
+
+  // The same of what stands in front of the holes
+  vec3 fringedInFront (vec2 layerPx, vec2 screen) {
+    vec3 front = drawnInFront(layerPx);
+    if (u_lensFringe > 0.0) {
+      vec2 split = fringeSplit(screen);
+      front.r = drawnInFront(layerPx - split).r;
+      front.b = drawnInFront(layerPx + split).b;
+    }
+    return front;
   }`
 
 export const KNEE_GLSL = `  // Leaves everything below the knee untouched and rolls highlights off smoothly instead of clipping.

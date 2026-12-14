@@ -1,8 +1,10 @@
 // The title's life, read off two numbers: Title (`title`), how far it has arrived, and Leaving
 // (`titleLeave`), how far it has left, each in the way its choice sets (Arrives, Leaves). Nothing here keeps
 // time: a film moves the two along tracks, and the same values draw the same title.
+// Where the title stands in a frame, round the camera's zoom, and what its dust takes of the hole's pull, is
+// layTitle, which a stage of advance (scene.ts) calls.
 import type { SimulationSettings } from './simulation_presets'
-import { TITLE_FONTS, type TitleFontKey, type TitleStyle } from './title_sprite'
+import { TITLE_FONTS, type TitleFontKey, type TitleSprite, type TitleStyle } from './title_sprite'
 
 export const TITLE_ENTRANCES = ['Lit by the light front', 'Fades in', 'Gathers from dust', 'Comes out of the black hole'] as const
 export const TITLE_EXITS = ['Falls into the black hole', 'Flies past the camera', 'Burns away', 'Fades out'] as const
@@ -119,4 +121,76 @@ export function sampleTitle (state: SimulationSettings, life: TitleLife) {
   }
   life.alpha = alpha
   return life
+}
+
+// The crumbling title follows the black hole's gravity: at these settings the dust travels Dust Pull and
+// turns by this many radians at Dust Swirl 1
+const TITLE_REFERENCE_GRAVITY = 1
+// The Orbital Force at which Dust Swirl 1 turns the dust by TITLE_SWIRL_RADIANS, the knob's unit; at nature's
+// 0, the default, the dust falls straight
+const TITLE_REFERENCE_ORBIT = 40
+const TITLE_SWIRL_RADIANS = 0.35
+
+// What the composite is handed of the title (TitleSettings of particle_renderer.ts holds it)
+export interface TitleLaid {
+  alpha: number
+  x: number
+  y: number
+  reveal: number
+  dissolve: number
+  pull: number
+  swirl: number
+  reach: number
+  capture: number
+  scale: number
+  grain: number
+  burn: number
+  fall: number
+}
+
+function keepInside (center: number, half: number, inset: number, size: number) {
+  const low = inset + half
+  const high = size - inset - half
+  return low > high ? size / 2 : Math.min(Math.max(center, low), high)
+}
+
+// The title's layout in a frame, a stage of advance (scene.ts) calls it: where its words stand, in CSS pixels,
+// round the point the camera's zoom leaves where it is, and what its dust takes of the black hole's pull. The
+// words never leave the frame: whatever the title's position, its size, the screen's shape, the camera's zoom
+// and the letterbox bars, they stay clear of the bars and the screen's edges. A title flying past the camera is
+// the one exception, it is meant to outgrow the screen. Numbers alone are handed, so a frame allocates nothing
+export function layTitle (
+  title: TitleLaid, life: TitleLife, sprite: TitleSprite | null, state: SimulationSettings,
+  viewportWidth: number, viewportHeight: number, shortSide: number, centerX: number, centerY: number,
+  cameraZoom: number, zoomX: number, zoomY: number,
+  horizon: number, gravity: number, orbitalStrength: number, gravityReach: number, captureRadius: number, holeScale: number
+) {
+  title.alpha = sprite ? life.alpha : 0
+  let titleScale = 1 + state.titlePush
+  let titleX = centerX
+  let titleY = centerY + state.titleOffset * shortSide
+  if (sprite && sprite.textWidth > 0) {
+    const widest = Math.max(viewportWidth - 2 * state.titleMargin, 1) / (sprite.textWidth * cameraZoom)
+    titleScale = Math.min(titleScale, widest)
+    const bar = state.letterbox * viewportHeight
+    const halfWidth = sprite.textWidth * 0.5 * titleScale * cameraZoom
+    const halfHeight = sprite.textHeight * 0.5 * titleScale * cameraZoom
+    titleX = zoomX + (keepInside(zoomX + (titleX - zoomX) * cameraZoom, halfWidth, state.titleMargin, viewportWidth) - zoomX) / cameraZoom
+    titleY = zoomY + (keepInside(zoomY + (titleY - zoomY) * cameraZoom, halfHeight, bar + state.titleMargin, viewportHeight) - zoomY) / cameraZoom
+  }
+  title.x = titleX
+  title.y = titleY
+  title.reveal = life.reveal
+  title.dissolve = life.dissolve
+  // The crumbling dust follows the black hole's own settings: no hole, no pull
+  const pullLimit = state.titlePullLimit
+  title.pull = horizon > 0 ? Math.min(Math.max(gravity / TITLE_REFERENCE_GRAVITY, -pullLimit), pullLimit) : 0
+  title.swirl = title.pull * Math.min(Math.max(orbitalStrength / TITLE_REFERENCE_ORBIT, -pullLimit), pullLimit) *
+    TITLE_SWIRL_RADIANS * state.titleSwirl
+  title.reach = gravityReach * holeScale
+  title.capture = captureRadius * holeScale
+  title.scale = titleScale * life.fly
+  title.grain = life.grain
+  title.burn = life.burn
+  title.fall = life.fall
 }

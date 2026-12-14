@@ -25,6 +25,11 @@ export type UniformRows = Readonly<Record<string, UniformParts>>
 const LETTERS = 'xyzw'
 const MEMBERS = ['xyzw', 'rgba']
 
+// The GLSL of settings a program reads as they are, a float each, u_<key>
+export function declareSent (keys: readonly string[]): string {
+  return keys.map(key => `  uniform float u_${key};`).join('\n')
+}
+
 // The GLSL of a table: every row's declaration, then the names of its components
 export function declareRows (rows: UniformRows): string {
   const lines: string[] = []

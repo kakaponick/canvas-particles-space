@@ -7,87 +7,10 @@ import type { RingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
 import { createJetStep, type JetField, type JetStep } from './jet_table'
-import type { ShapeTable } from './shape_spec'
 import { EXPANSE_MIDDLE, EXPANSE_SIDE, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
 import { REFERENCE_FPS, SHADOW_RADII } from './units'
 import { STAR_TABLE } from './tidal_debris'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
-
-// A shape the field gathers into (Shape, stepShape in field_step.ts), as a step reads it. The step takes it
-// in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
-export interface ShapeStep {
-  // The share of the field held by the shape this step (Shape times Shape Share; 0 leaves the rest unread)
-  held: number
-  // The share it holds at Shape 1 (Shape Share), which a gather comes to hold
-  share: number
-  // The two shapes' places (shape_table.ts), null for the field
-  a: ShapeTable | null
-  b: ShapeTable | null
-  // How far from A to B, how far the particles take turns at it, and how far each one's place in B leaves
-  // its share of the way along the shape
-  morph: number
-  stagger: number
-  shuffle: number
-  // The shape's middle on the screen and CSS pixels to its height there, at the black hole's depth; the
-  // cosine and sine of its turn
-  centerX: number
-  centerY: number
-  scale: number
-  turnCos: number
-  turnSin: number
-  // The spring that draws a particle to its place: its own rate in radians per 60 Hz frame and its damping
-  // ratio (1: no overshoot)
-  rate: number
-  damping: number
-  // A particle's scatter round its place, the radius of its circle and that circle's turns a second, the
-  // first two in the shape's height; the scene's clock at the step before, where the circle was then
-  spread: number
-  stir: number
-  stirRate: number
-  timeBefore: number
-  // How far it turns to face the camera as the camera stands (nothing with 3D off, where the camera does not turn)
-  face: number
-  // Its depth as a share of the black hole's; how far a particle's circle and its pace spread round Stir
-  // and Stir Rate, as shares of them; the share of the particles that circle clockwise on the screen
-  depth: number
-  stirSpread: number
-  stirRateSpread: number
-  clockwise: number
-  // How far round its box the shape claims particles, and the core of its pull, beyond which the pull falls
-  // with distance as a hole's does, both in its height
-  reach: number
-  core: number
-}
-
-export function createShapeStep (): ShapeStep {
-  return {
-    held: 0,
-    share: 0,
-    a: null,
-    b: null,
-    morph: 0,
-    stagger: 0,
-    shuffle: 0,
-    centerX: 0,
-    centerY: 0,
-    scale: 1,
-    turnCos: 1,
-    turnSin: 0,
-    rate: 0,
-    damping: 1,
-    spread: 0,
-    stir: 0,
-    stirRate: 0,
-    timeBefore: 0,
-    face: 0,
-    depth: 1,
-    stirSpread: 0,
-    stirRateSpread: 0,
-    clockwise: 0.5,
-    reach: 1,
-    core: 1
-  }
-}
 
 // Longest step one frame may advance, so a stall does not teleport the field
 const MAX_FRAME_SCALE = 6
@@ -327,8 +250,9 @@ export interface StepSettings extends Record<StepCopy, number> {
   ride: number
   rideDepth: number
   sheet: GridSettings
-  // A shape the field gathers into
-  shape: ShapeStep
+  // The share of the field a shape holds this step (`held` of ShapeStep in step_shape.ts, which the scene
+  // copies here): its matter follows the shape's loop and none of the laws', which the laws' shortcuts ask
+  shapeHeld: number
   // The way matter born in orbit goes round: 1 as Orbital Force turns, -1 the other
   orbitSense: number
   // Whether the field has had matter in orbit since it was last emptied (1) or never (0): a share born in
@@ -844,7 +768,7 @@ export function settleSteps (step: StepSettings, spawn: SpawnSettings) {
 function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
   if (step.orbitalStrength === 0 || step.gravityInertia < 1 || step.gravityFalloff !== 2 || !(step.gravityStrength > 0) ||
-    hasSecond(step) || spinning || step.shape.held > 0) return 0
+    hasSecond(step) || spinning || step.shapeHeld > 0) return 0
   const force = Math.abs(step.orbitalStrength)
   if (step.speed === 0) return step.gravityRelativity === 1 && (force === 5 || force >= 40) && Number.isFinite(falls) ? falls * ORBIT_FALLS : 0
   flowSpeed(step, spawn)
@@ -865,7 +789,7 @@ function orbitalSpan (step: StepSettings, spawn: SpawnSettings, falls: number) {
 function expansionHolds (step: StepSettings) {
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0 ||
     step.companionSpinRight !== 0 || step.companionSpinUp !== 0 || step.companionSpinToward !== 0
-  if (spinning || step.orbitalStrength !== 0 || step.shape.held > 0) return false
+  if (spinning || step.orbitalStrength !== 0 || step.shapeHeld > 0) return false
   if (!hasSecond(step)) return true
   const light = fieldLight(step) * step.holeDepth / step.focal
   const exact = step.gravityFalloff === 2 && step.gravityRelativity === 1 && step.gravityStrength === 1
@@ -936,7 +860,7 @@ function dampedFall (step: StepSettings, farthest: number) {
 function dampedCrossings (step: StepSettings, spawn: SpawnSettings) {
   const placed = Number.isFinite(step.holeWorldX) && Number.isFinite(step.holeWorldY) && Number.isFinite(step.holeWorldZ)
   const spinning = step.spinRight !== 0 || step.spinUp !== 0 || step.spinToward !== 0
-  if (!(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0 || hasSecond(step) ||
+  if (!(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shapeHeld > 0 || hasSecond(step) ||
     spinning || !placed) return NaN
   const unit = step.holeDepth / step.focal
   const slowest = step.speed * Math.min(1 + SPEED_LEAST * spawn.speedVariance, 1 + SPEED_MOST * spawn.speedVariance)
@@ -1032,7 +956,7 @@ export const settleFalls = () => birth[FALLS]
  */
 function flowSpeed (step: StepSettings, spawn: SpawnSettings) {
   birth[FLOW] = 0
-  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shape.held > 0) return
+  if (!(step.gravityInertia >= 1) || !(step.gravityStrength > 0) || !(step.speed > 0) || step.expansion !== 0 || step.shapeHeld > 0) return
   const unit = step.holeDepth / step.focal
   const light = fieldLight(step) * unit
   // The slowest share of the flight a particle is born with (spawnParticle, rebirth), the birth disc's place
@@ -1254,7 +1178,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     ride: 0,
     rideDepth: 0,
     sheet: createGridSettings(),
-    shape: createShapeStep(),
+    shapeHeld: 0,
     orbitSense: 1,
     gasMatter: 0,
     holeVelX: 0,

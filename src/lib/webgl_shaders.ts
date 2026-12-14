@@ -14,8 +14,9 @@
 // They run on WebGL2: the composite pass and the sheet are written in GLSL ES 1.00, which WebGL2 compiles
 // as it is, and the programs that fade and stamp strokes are GLSL ES 3.00, which lets one draw write two
 // targets.
-// The renderer and the step's runner read from here. A law's module reads the part it needs, since this
-// door opens on the show as well (scripts/scene_kinds.mjs).
+// The checks' scripts read from here (scripts/laws.mjs, the lab). The scene does not reach it: each of its
+// modules, the renderer and the step's runner too, reads the part it needs, since this door opens on the show
+// and the joints as well (scripts/scene_kinds.mjs).
 
 export { SHEET_GLSL, RIDE_GLSL, SHEET_ROWS, RIDE_ROWS } from './sheet_glsl'
 export { BEHIND_GLSL } from './behind_glsl'

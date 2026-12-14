@@ -23,7 +23,7 @@ export const shapeLookKey = (look: ShapeLook) =>
   `${look.font} ${look.uppercase} ${look.weight} ${look.tracking} ${look.lineHeight}`
 
 // The places a shape is spread over (shape_table.ts makes them): a texture of this many a side holds them
-// (field_feedback.ts)
+// (shape_census.ts)
 export const SHAPE_SIDE = 256
 export const SHAPE_POINTS = SHAPE_SIDE * SHAPE_SIDE
 // The cells a side of the Hilbert curve over the square a shape's box stands in, along which its places are

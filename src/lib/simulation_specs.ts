@@ -1245,7 +1245,7 @@ export const SIMULATION_SETTING_SPECS = {
     titleFont: spoken(choice('Font', TITLE_FONT_NAMES, 'The face the words are set in', { default: 0, gate: ['title'] }), 'Title Font'),
     titleUppercase: spoken(spec('Uppercase', 0, 1, 1, onOff, 'On: the words are set in capitals', { default: 1, gate: ['title'] }), 'Title Uppercase'),
     // Ends: -1.1 and 1.1, the frame's reach: in short sides, past the corner of a 16:9 frame (1.02) and the top
-    // of an upright one (0.89 at 9:16), where the words are held inside the screen (keepInside in scene.ts)
+    // of an upright one (0.89 at 9:16), where the words are held inside the screen (keepInside in title_life.ts)
     titleOffset: spoken(spec('Position', -1.1, 1.1, 0.01, share(0), 'Title height; negative = above center', { default: -0.3, gate: ['title'] }), 'Title Position'),
     titleSize: spoken(spec('Size', 0, 1, 0.01, share(0), 'Longest line, as % of screen width', { default: 0.6, gate: ['title'] }), 'Title Size'),
     // Ends: 100 and 900, where the picture stops: the faces' weight axes end there (Geist Mono's runs 100 to

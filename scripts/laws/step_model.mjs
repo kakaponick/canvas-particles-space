@@ -136,7 +136,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   if (spinning && step.companionRadius > 0 && step.ride + step.fieldOrbit > 0) {
     throw new Error('the step\'s model has a spin round one hole, or for the flight\'s matter of a pair')
   }
-  if (step.shape.held > 0) throw new Error('the step\'s model holds the flight\'s matter, matter in orbit and on the sheet alone')
+  if (step.shapeHeld > 0) throw new Error('the step\'s model holds the flight\'s matter, matter in orbit and on the sheet alone')
   const sheets = step.ride > 0 && step.gravityStrength > 0 && step.holeRadius > 0
   if (sheets && (step.companionRadius > 0 || step.fieldViscosity < 0)) throw new Error('the step\'s model holds matter on the sheet round one hole')
   const orbits = step.fieldOrbit > 0 && step.gravityStrength > 0 && step.holeRadius > 0

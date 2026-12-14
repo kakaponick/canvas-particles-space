@@ -1,10 +1,128 @@
 // A shape the field gathers into (Shape): its own numbers, which go up in u_shape and are named here once
 // (SHAPE), and the loop of a particle a shape holds, stepShape, which field_step.ts joins. Which particles a
 // shape takes, and where along its curve, is step_claim.ts
-import type { ShapeStep } from './particle_simulation'
-import { SHAPE_SIDE } from './shape_spec'
+import type { SimulationSettings } from './simulation_presets'
+import { SHAPE_SIDE, type ShapeTable } from './shape_spec'
 import { STREAMS, streamGlsl } from './step_chance'
 import { packed } from './step_numbers'
+
+// A shape the field gathers into, as a step reads it: the scene lays it (layShape) and hands it to the step's
+// runner beside the step's own numbers. The step takes it
+// in vec4s of its own (u_shape) rather than in its numbers, which a card keeps a whole vec4 apiece
+export interface ShapeStep {
+  // The share of the field held by the shape this step (Shape times Shape Share; 0 leaves the rest unread)
+  held: number
+  // The share it holds at Shape 1 (Shape Share), which a gather comes to hold
+  share: number
+  // The two shapes' places (shape_table.ts), null for the field
+  a: ShapeTable | null
+  b: ShapeTable | null
+  // How far from A to B, how far the particles take turns at it, and how far each one's place in B leaves
+  // its share of the way along the shape
+  morph: number
+  stagger: number
+  shuffle: number
+  // The shape's middle on the screen and CSS pixels to its height there, at the black hole's depth; the
+  // cosine and sine of its turn
+  centerX: number
+  centerY: number
+  scale: number
+  turnCos: number
+  turnSin: number
+  // The spring that draws a particle to its place: its own rate in radians per 60 Hz frame and its damping
+  // ratio (1: no overshoot)
+  rate: number
+  damping: number
+  // A particle's scatter round its place, the radius of its circle and that circle's turns a second, the
+  // first two in the shape's height; the scene's clock at the step before, where the circle was then
+  spread: number
+  stir: number
+  stirRate: number
+  timeBefore: number
+  // How far it turns to face the camera as the camera stands (nothing with 3D off, where the camera does not turn)
+  face: number
+  // Its depth as a share of the black hole's; how far a particle's circle and its pace spread round Stir
+  // and Stir Rate, as shares of them; the share of the particles that circle clockwise on the screen
+  depth: number
+  stirSpread: number
+  stirRateSpread: number
+  clockwise: number
+  // How far round its box the shape claims particles, and the core of its pull, beyond which the pull falls
+  // with distance as a hole's does, both in its height
+  reach: number
+  core: number
+}
+
+export function createShapeStep (): ShapeStep {
+  return {
+    held: 0,
+    share: 0,
+    a: null,
+    b: null,
+    morph: 0,
+    stagger: 0,
+    shuffle: 0,
+    centerX: 0,
+    centerY: 0,
+    scale: 1,
+    turnCos: 1,
+    turnSin: 0,
+    rate: 0,
+    damping: 1,
+    spread: 0,
+    stir: 0,
+    stirRate: 0,
+    timeBefore: 0,
+    face: 0,
+    depth: 1,
+    stirSpread: 0,
+    stirRateSpread: 0,
+    clockwise: 0.5,
+    reach: 1,
+    core: 1
+  }
+}
+
+// A shape's spring rate times Gather: a particle that sets out at rest stands within 2% of its place once
+// Gather is over, with no bounce ((1 + 6) e^-6)
+const SHAPE_SETTLE = 6
+
+/**
+ * Lays the shape a frame's step takes from the settings (a stage of advance in scene.ts calls it): `a` and `b`
+ * the places the slots show (null for none), laid on the screen at the black hole's depth, its height a share
+ * of the frame's, and its particles drawn to their places by a spring that settles in Gather.
+ */
+export function layShape (
+  shape: ShapeStep, state: SimulationSettings, a: ShapeTable | null, b: ShapeTable | null,
+  viewportWidth: number, viewportHeight: number, time: number, dt: number
+) {
+  shape.a = a
+  shape.b = b
+  shape.held = a || b ? state.shape * state.shapeShare : 0
+  shape.share = state.shapeShare
+  shape.morph = state.shapeMorph
+  shape.stagger = state.shapeStagger
+  shape.shuffle = state.shapeShuffle
+  shape.centerX = state.shapeX * viewportWidth
+  shape.centerY = state.shapeY * viewportHeight
+  shape.scale = state.shapeSize * viewportHeight
+  const turn = state.shapeTurn * Math.PI / 180
+  shape.turnCos = Math.cos(turn)
+  shape.turnSin = Math.sin(turn)
+  shape.rate = SHAPE_SETTLE / (state.shapeGather * 60)
+  shape.damping = 1 - state.shapeBounce
+  shape.spread = state.shapeSpread
+  shape.stir = state.shapeStir
+  shape.stirRate = state.shapeStirRate
+  shape.timeBefore = time - dt
+  shape.face = state.shapeFace
+  shape.depth = state.shapeDepth
+  shape.stirSpread = state.shapeStirSpread
+  shape.stirRateSpread = state.shapeStirRateSpread
+  shape.clockwise = state.shapeStirClockwise
+  shape.reach = state.shapeReach
+  shape.core = state.shapeCore
+}
 
 // A shape's numbers, u_shape, as the step and the census of the field round the shape read them, in the
 // order they go up

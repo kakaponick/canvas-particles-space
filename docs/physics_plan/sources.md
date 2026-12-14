@@ -14,9 +14,8 @@ numbers or on a still.
 
 ## step
 
-- **1.5 Not physics, in the step.** `stepShape` with `SHAPE_SPOT_GLSL`, `claimRank` and the census shaders;
-  the reveal behind a blast (`s_revealRadius`); the pulse; the light a capture and a skim leave in the ring
-  (`s_ringFeedCapture`, `s_ringFeedSkim`).
+- **1.5 Not physics, in the step.** The reveal behind a blast (`s_revealRadius`); the pulse; the light a capture
+  and a skim leave in the ring (`s_ringFeedCapture`, `s_ringFeedSkim`).
 - **2.8 The last stable orbit is 3 r_s whatever the spin**, in `magnetise` and in `discHeat`.
 - **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_fieldViscosity * turned,
   0.5)`.
@@ -28,9 +27,8 @@ numbers or on a still.
 
 ## light
 
-- **1.1 The composite holds the show among the laws**: the title's dust, the nebula, the cosmic web, the
-  blast's echo, the star, the planet and the film look beside the waves, the lens, the shadow and the rings.
-  The clean form: the sky, the lens, the bodies and the film in parts of their own, as `KERR_GLSL` is.
+- **1.1 The composite holds the show among the laws**: the planet beside the lens, the shadow and the rings
+  (`PLANET_GLSL` in `composite_bodies.ts`), and White Hole read by the Horizon Grid's light there.
 - **2.3 Matter behind a hole is bent as sky infinitely far away.** The layer is a screen texture read along
   the bent ray, rays past its edge mirrored. `lensShare` = d / (D + d) reaches 1 by Front Depth 2; in the band
   a stroke is drawn into both layers, a particle whole into one (`ownShare`). Ray Image gives the primary
@@ -65,9 +63,6 @@ numbers or on a still.
   `placeSheet` talk through `flat`, `space`, `shapeShare`, `shapeRim` (`space_grid.ts`); the same in
   `beams.ts`, `sheet_marks.ts`, `lens_trace.ts`. Shared by every scene of the thread (a film's render has two)
   and outside `carried`; safe today, as each is worked out before it is read.
-- **1.8 The show among the laws**: the title's layout in `advance` (its stage `layTitle`); the library of
-  shapes, the shake, the film, the bloom and the grade. The clean form: the title is an input, as a planet's
-  map is.
 - **1.9 The state a seek needs is copied by hand**: `carried` and `HELD`, numbered slots in three places. A
   new `let` without its row in `held` comes back wrong after a seek, in silence. Derived state is copied too
   (`frame`, `settings`, `blast`, `titleLife`).

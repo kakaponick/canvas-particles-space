@@ -1,6 +1,7 @@
 // The composite pass's bodies: what stands at the holes and is drawn over the bent sky. The shadows, the
-// Horizon Grid, a white hole's light, the photon rings, the traced disc, and a neutron star or a planet in
-// the main hole's stead. composite_shader.ts joins these into the pass's fragment shader; the laws are in
+// Horizon Grid (a white hole's light over it is the show's, whiteHoleLight of composite_show.ts), the photon
+// rings, the traced disc, and a neutron star or a planet in the main hole's stead. composite_shader.ts joins
+// these into the pass's fragment shader; the laws are in
 // docs/scene.md ("The lens", "The traced disc", "A second black hole")
 
 import { RING_BINS } from './ring_energy'
@@ -559,7 +560,56 @@ export const HORIZON_GLSL = `  // The ray through a point of a shadow, offset fr
   }
 `
 
-// main: the shadows, the Horizon Grid, a white hole's light and the two photon rings
+// main: a ringing horizon's oval, the measure the shadow, its ring, its grid, the traced disc and the lens near
+// the shadow take their distance in (dist), and ringLet, how far the struck hole's quadrupole bends the light there
+export const OVAL_MAIN = `    // A ringing horizon is an oval: longer along one axis by the share it is shorter along the other, so
+    // it keeps its area, as a quadrupole does, and the hole two leave has the higher modes' shapes on it too.
+    // Its outline seen from any side is, to first order, 1 + S(n) for n the direction on the picture and S
+    // the horizon's shape as the camera sees it (the struck hole's tones and the merger's modes, worked out on
+    // the main thread as harmonics of the angle: mean + sum_k Re(h_k (n.x + i n.y)^k), to k = 5). First
+    // order holds to 1% of the radius while the squash is within 0.1 of it (Wobble Size's top).
+    // The shadow, its photon ring, the horizon's grid, the traced disc and the lens near the shadow measure
+    // their distance in that oval, so they wobble together. Farther out a struck hole's light is bent by its
+    // tones' quadrupole at the light's own distance (ringBend, read in LENS_MAIN: each tone's quadrupole bends a
+    // ray as a still one round a hole without spin at the time it passes), and the struck hole's part of the
+    // oval is let go from the shadow's edge to RING_BEND_JOIN shadow radii, the law taking over as it goes
+    // (ringLet). Inside RING_BEND_JOIN this is a simplification, taken 13.12.2026 by the operator's standing
+    // word of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as recommended), until F9 of
+    // docs/physics_plan.md. What it leaves out: the bend the ringing gives light near the shadow, which only
+    // the ringing's metric reconstructed along Kerr's ray says; the shadow's edge wobbles by the oval's share
+    // and the law is blended in from the edge. Where it stops holding: within 1.5 shadow radii of the hole at
+    // every Wobble Size and spin, where the still law itself grows past 5 times flat space's toward the photon
+    // sphere and a ray lingers there through a phase of the ringing (docs/physics_plan/f_light.md, F9). What
+    // nature's law would cost: the ringing's metric reconstructed from the Teukolsky functions along Kerr's
+    // ray, the linearised geodesic through it in time, solved ahead into a table over b, the angle round the
+    // hole, the spin and the tone (days of work), and one read of it a pixel while the hole rings.
+    // The merger's modes and the closing pair's oval keep the stretch at every distance by the yes of
+    // 09.12.2026 (a simplification taken by the same standing word): what it leaves out is their own bend at the
+    // light's distance, which falls off faster than the oval; it stops holding away from the shadow's edge (at
+    // the default Einstein ring a struck hole's far law is 3.6% of the stretch without spin); nature's law
+    // would cost each merger mode's quadrupole beside the struck tones' and the same read
+    float ringLet = 0.0;
+    if (u_holeOval_on > 0.0) {
+      vec2 n = offset / max(dist, 0.0001);
+      vec2 n2 = vec2(n.x * n.x - n.y * n.y, 2.0 * n.x * n.y);
+      vec2 n3 = vec2(n2.x * n.x - n2.y * n.y, n2.x * n.y + n2.y * n.x);
+      vec2 n4 = vec2(n3.x * n.x - n3.y * n.y, n3.x * n.y + n3.y * n.x);
+      vec2 n5 = vec2(n4.x * n.x - n4.y * n.y, n4.x * n.y + n4.y * n.x);
+      float shape = u_holeOval_mean + dot(u_holeOval_one, vec2(n.x, -n.y)) + dot(u_holeOvalTwo_two, vec2(n2.x, -n2.y))
+        + dot(u_holeOvalTwo_three, vec2(n3.x, -n3.y)) + dot(u_holeOvalFour_four, vec2(n4.x, -n4.y)) + dot(u_holeOvalFour_five, vec2(n5.x, -n5.y));
+      if (u_ringBend_on > 0.0 && u_einstein > 0.0 && LENS_TRACED) {
+        // The ray's b in shadow radii, b = D sin(theta) / sqrt(1 - r_s / D) against b_c, theta the static camera's
+        // direction of the path (comovingStill, F41)
+        float slope = dist / u_trace_scale;
+        float seenB = comovingStill(slopeAngle(slope), u_trace_camera, u_traceGrowth_growth).x /
+          (u_trace_camera * sqrt(1.0 - u_trace_camera) * CRITICAL_IMPACT);
+        ringLet = smoothstep(1.0, RING_BEND_JOIN, seenB);
+        shape -= ringLet * (u_ringBendRest_mean + dot(u_ringOval_two, vec2(n2.x, -n2.y)) + dot(u_ringOval_four, vec2(n4.x, -n4.y)));
+      }
+      dist /= 1.0 + shape;
+    }`
+
+// main: the shadows, the Horizon Grid, a white hole's light (whiteHoleLight of composite_show.ts) and the two photon rings
 export const BODIES_MAIN = `    // Each black hole's shadow also hides the part of the other's ring that lies behind it: the nearer one's
     // hides the farther one's ring, and side by side each hides the other's; a traced ray that fell into the second
     // hole outside the outline drawn (secondFell) is its shadow's too
@@ -580,10 +630,9 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
       color *= besideHole;
 
       // The grid on the horizon, in the shadow it fills (horizonLines), in Grid Color shifted as far as Horizon
-      // Shift says by the horizon's turn (horizonShift). A white hole's shadow is its surface instead: the
-      // same lines run across its light as dark ones, so the grid is the surface's, and the light is what the
-      // shadow shows as its share of the white hole grows
-      float whiteShare = u_whiteHole * (1.0 - besideHole) * besideCompanion;
+      // Shift says by the horizon's turn (horizonShift). A white hole's shadow is its surface instead
+      // (whiteHoleLight in composite_show.ts): the same lines run across its light as dark ones, so the grid is
+      // the surface's, its own light giving way as the white hole grows
       float gridShade = 0.0;
       if (u_horizonGrid_light > 0.0 && (dist < shadowEdge + px || fallen > 0.0)) {
         float oval = dist / max(length(offset), 0.0001);
@@ -599,9 +648,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_particleBeam);
         gridShade = u_horizonGrid_light * lines;
       }
-      // The white hole's surface stands at the hole: its light is stretched as the grid's
-      color += screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) *
-        (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam) : climbed);
+      color += whiteHoleLight(besideHole, besideCompanion, gridShade, climbed);
       // The second hole's horizon carries the same grid, about its own spin's axis (the main grid's while it does
       // not spin), twisted and turning as its spin gives; the main hole's shadow covers it as its covers the
       // main one's

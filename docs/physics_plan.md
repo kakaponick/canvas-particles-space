@@ -74,7 +74,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `orbiters.ts` |
-| G5 | What is a show leaves the laws | | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
+| G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
 | G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |
 | G18 | Every texture on a unit of its own | | `texture_units.ts`, `particle_renderer.ts` |
 

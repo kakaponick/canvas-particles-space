@@ -1,9 +1,9 @@
 // The composite pass's show: the blast (its dust, its matter front, the light's echo, the core's ember, the
-// glare) and the title made of dust. composite_shader.ts joins these into the pass's fragment shader, each
+// glare), the title made of dust, and a white hole's surface in the main hole's shadow. composite_shader.ts joins these into the pass's fragment shader, each
 // where its name stands there; a slice is the text as it is handed to the driver, so it begins and ends
 // with no line of its own
 
-import type { UniformRows } from './uniform_rows'
+import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 
 // The show's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const SHOW_ROWS = {
@@ -99,6 +99,69 @@ export const SHOW_ROWS = {
   echoClockB: ['start', 'per', 'count', 'row']
 } as const satisfies UniformRows
 
+// The settings the show reads as they are, by the store's keys (COMPOSITE_SENT and TITLE_SENT of
+// composite_shader.ts, which the renderer sends in one loop): the blast's dust and its echo's, and the title's
+export const DUST_SENT = [
+  'echoDecay', 'echoFloor', 'echoTintEase', 'dustScale', 'dustThreshold', 'lightDustContrast', 'dustSweep', 'dustBlow', 'dustWarp',
+  'dustWarpScale'
+] as const
+export const TITLE_SENT = [
+  'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',
+  'titleTidal', 'titleSpiral', 'titleSpread', 'titleStream', 'titleOrder', 'titleTrail', 'titleHeat', 'titleBurnRimWidth'
+] as const
+
+// The show's uniforms, which only its text reads: its rows, the settings it reads as they are, the blast's, a white hole's,
+// the dust's, the title's and the colours of the blast and of the title
+export const SHOW_UNIFORMS = `${declareRows(SHOW_ROWS)}
+${declareSent(DUST_SENT)}
+${declareSent(TITLE_SENT)}
+  // The blast: the progenitor, the glare, the dust lit behind the light front, the matter front, the collapsing core
+  uniform float u_starGlow;      // the progenitor before it explodes
+  uniform float u_starRadius;
+  uniform float u_sourcePower;   // the explosion's glare in the camera
+  uniform float u_glareRadius;
+  uniform float u_lightWidth;
+  uniform float u_echoPowerNow;     // dust lit up behind the light front
+  uniform float u_waveRadius;    // matter front
+  uniform float u_waveStrength;  // refraction at the matter front, pixels
+  uniform float u_waveWidth;
+  uniform float u_remnantGlow;   // the collapsing core
+  uniform float u_remnantRedshift;
+  uniform float u_remnantRadius;
+  uniform float u_whiteHole;     // the share of the shadow the light of a white hole's surface fills (0 = a black hole's black shadow)
+  uniform vec3 u_whiteColor;     // that light's colour
+  uniform float u_dustShockNow;       // brightness of the dust where the matter front strikes it
+  uniform float u_dustDrift;       // CSS pixels per second the dust drifts on its own
+  uniform sampler2D u_title;     // white alpha mask of the title
+  uniform vec2 u_titleCenter;
+  uniform vec2 u_titleHalfSize;
+  uniform float u_titleAlpha;
+  uniform float u_titleReveal;   // 1: lit by the light front; 0: shown whole
+  uniform float u_titleDissolve; // 0..1 crumbling progress
+  uniform float u_titleFall;     // 0..1 how far the title has been drawn towards the hole, already eased
+  uniform float u_titlePull;     // the black hole's gravity relative to its default; negative pushes the dust away
+  uniform float u_titleSwirl;    // radians the falling dust turns around the hole, from the orbital force
+  uniform float u_titleReach;    // reach of gravity; dust beyond it falls late and slowly
+  uniform float u_titleCapture;  // radius of no return; dust inside it is gone
+  uniform float u_titleScale;    // slow push-in of the camera over the title's life
+  uniform float u_titleGrain;    // 1 = every speck falls on its own, 0 = the letters fall as one image
+  uniform float u_titleBurn;     // 0..1 progress of the title burning away from its ends
+  uniform float u_titleWinkRest; // the rest of the fall past a speck's wink, 1 - Wink
+
+  // Colours of the blast and of the title
+  uniform vec3 u_colorFlash;     // the star, the glare and the white-hot core
+  uniform vec3 u_colorLight;     // the light front and the flash it leaves on the title
+  uniform vec3 u_colorDust;      // dust glowing after the front has passed
+  uniform vec3 u_colorTitle;     // the lit letters
+  uniform vec3 u_colorEmber;     // the cooling core, falling and burning title dust
+  // A blur spreads the letters' light thin; this brings the glow back to a visible level. A number that only
+  // scales a knob is that knob's unit, Title Halo's here and Dust Pull's below (G9)
+  const float TITLE_HALO_GAIN = 1.5;
+  // Dust Pull is the distance a letter standing that far from the hole would be drawn; this turns
+  // it into the pull that draws the whole title in
+  const float TITLE_FALL_GAIN = 2.5;
+`
+
 export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read through a second, slower noise that bends its
   // coordinates, which hides the grid it is built on and pulls the clouds into wisps; a fine layer
   // on top gives them grain. Layers, fineness, roughness and the curl are u_dustNoise, u_dustWarp and
@@ -141,6 +204,17 @@ export const DUST_GLSL = `  // Soft clouds with curled edges. The noise is read 
     if (shock <= 0.0) return 0.0;
     float rim = (sourceDist - u_waveRadius) / u_waveWidth - u_dustFlare_offset;
     return shock * exp2(u_dustFlare_thin * rim * rim) * dustLeft(sourceDist);
+  }`
+
+// A white hole's surface in the main hole's shadow (White Hole, White Color): the light the shadow shows as the
+// white hole's share of it grows, where the main shadow is seen (1 - besideHole) and the second's does not hide
+// it (besideCompanion), the Horizon Grid's lines running dark across it (gridShade). It stands at the hole, so its
+// light is stretched as the grid's: by the growth's stretch from its hole beside the camera's climb, or the
+// climb alone (climbed). BODIES_MAIN of composite_bodies.ts adds it where the shadow is drawn
+export const WHITE_HOLE_GLSL = `  vec3 whiteHoleLight (float besideHole, float besideCompanion, float gridShade, float climbed) {
+    float whiteShare = u_whiteHole * (1.0 - besideHole) * besideCompanion;
+    return screenLight(u_whiteColor * whiteShare * (1.0 - gridShade)) *
+      (u_holeStretch_main != 0.0 ? shiftLight(u_cameraClimb + u_holeStretch_main, u_particleBeam) : climbed);
   }`
 
 export const TITLE_GLSL = `  // The title mask at a point of the title's own box, -1..1 on both axes; empty outside it
