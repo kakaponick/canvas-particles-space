@@ -1,6 +1,6 @@
 // The newborn's past where every newborn falls from rest toward one hole that does not spin: Base Speed 0, the
 // flight's matter alone, no Expansion, no second hole, no Orbital Force (E13, E13f,
-// docs/physics_plan/e_matter.md; docs/scene.md, "The field is born as the stream"). There the past is SETTLE_FALLS falls
+// docs/physics_plan.md, "Left as it is"; docs/scene.md, "The field is born as the stream"). There the past is SETTLE_FALLS falls
 // from the field's farthest place, which past Pull Falloff 4 runs for days to years on the card. Each newborn
 // is carried through it here instead, event by event, by the law the step follows, and goes up where its
 // fall puts it, with its fall's speed: so the card runs no step of it, and the field shows at once.

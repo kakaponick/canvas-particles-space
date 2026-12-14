@@ -63,9 +63,6 @@ Packages that edit one file take turns; the rest run side by side.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
-| **`f_light.md`** | | | |
-| F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
-| **`g_structure.md`** | | | |
 
 ## Left as it is, with the reason
 
@@ -241,3 +238,21 @@ stand unrun, their laws and rows in place:
   are declared by the laws that read them. Unrun: that the frame is the same bytes as before the move (`step_pair.mjs
   same`, a still against master's) and the white hole's law of `scripts/laws/light.mjs`. No tests, the operator's
   word of 13.12.2026.
+- **F9, light round a ringing horizon near the shadow.** Built 13.12.2026: the far law (a tone's quadrupole bends
+  light as a still one at the time the ray passes) and the still law near the hole (`ringBend`, `RING_BEND_FIT`,
+  `scripts/ringdown/bend_curved.mjs`), read from 1.5 shadow radii out. Inside 1.5 shadow radii the oval stands in,
+  its three facts dated 13.12.2026 over it in `composite_shader.ts` and `composite_bodies.ts`. Nature's law there,
+  a table of the bend through the ringing metric in time (spin 0 by Zerilli's function moved to a gauge flat far
+  away, some 1 to 2 days; every spin through Chrzanowski, Cohen and Kegeles' radiation gauge, most of a week),
+  leaves three questions open: the gauge at the sky end, whether the strike's front cancels against the hole's
+  curvature, and Kerr's radial function along the ray. A generator whose table is right only once it is run and
+  read is no code an agent writes blind: the coordinator's decision of 14.12.2026 under the operator's standing
+  word of 09.12.2026, beside the operator's word of 13.12.2026 (no tests). Its full section: `git log --
+  docs/physics_plan/f_light.md`.
+- **E13, a bound field's newborn stand where their fall puts them.** The law: a field nothing carries away is what
+  has fallen since the hole began to pull, no past cut (the operator's word of 09.12.2026), carried event by event
+  in `newborn_fall.ts` where every newborn falls from rest toward one hole that does not spin. Waiting since
+  09.12.2026: births a horizon holds, put on the far end's plane after their tries (`rebirth` in `step_birth.ts`),
+  and a bound birth where the pull leaves no well, which would give such a field a short past of its own: round
+  two holes no proof holds that a bound body finds no orbit, and a field born inside a horizon is no scene a film
+  makes. Its full section: `git log -- docs/physics_plan/e_matter.md`.

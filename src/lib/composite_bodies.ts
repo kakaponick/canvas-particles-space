@@ -529,7 +529,7 @@ export const OVAL_MAIN = `    // A ringing horizon is an oval: longer along one 
     // the ringing's metric reconstructed along Kerr's ray says; the shadow's edge wobbles by the oval's share
     // and the law is blended in from the edge. Where it stops holding: within 1.5 shadow radii of the hole at
     // every Wobble Size and spin, where the still law itself grows past 5 times flat space's toward the photon
-    // sphere and a ray lingers there through a phase of the ringing (docs/physics_plan/f_light.md, F9). What
+    // sphere and a ray lingers there through a phase of the ringing (docs/physics_plan.md, "Left as it is", F9). What
     // nature's law would cost: the ringing's metric reconstructed from the Teukolsky functions along Kerr's
     // ray, the linearised geodesic through it in time, solved ahead into a table over b, the angle round the
     // hole, the spin and the tone (days of work), and one read of it a pixel while the hole rings.

@@ -42,7 +42,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   moving pair each eighth is a frame of the scene of its own, a model for each, and the geodesic is the hole's own
   boosted, t = gamma (t' + beta . x' / c)).
 - Where: `docs/physics_plan.md`, "A new package" (the habit); `stepModel` in `scripts/laws/step_model.mjs`,
-  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's Size in `docs/physics_plan/e_matter.md`.
+  `climbedAt` and `motionShift` in `src/lib/step_light.ts`; E66's Size in the history of `docs/physics_plan/e_matter.md` (`git log -- docs/physics_plan/e_matter.md`).
 
 ### A lab scene that did not come up, the shader's error found by another command (2026-12-13)
 - Wanted / got: `lab.mjs units` on F39's orbits, after a turn in the queue, said only "the scene did not come up: a

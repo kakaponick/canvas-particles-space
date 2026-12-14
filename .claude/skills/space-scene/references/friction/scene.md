@@ -197,7 +197,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Cause: the sweeps lay every slider at a share of its range for the uniforms' sake.
 - Missing: a set of runs for the field's past whose field stands outside every horizon.
 - Where: `scenesOf` in `scripts/gl_calls.mjs` (its header says what to read before a run is a check),
-  docs/physics_plan/e_matter.md.
+  E13 under "Left as it is" in docs/physics_plan.md.
 
 ### Kerr's circle near a fast spin set going below its speed (2026-12-09)
 - Wanted / got: matter on the sheet set on Kerr's circles round spin 0.998; the circle 0.742 r_s out sank
@@ -220,7 +220,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### A past guessed from the code, four to sixteen orders short (2026-12-09)
 - Wanted / got: `gl_calls.mjs` on master never ended: its sweeps' newborn past is 1e10 to 1e20 steps, at
   some 24 000 a second; it now stops at 250 000.
-- Missing: the sweeps' own pasts (docs/physics_plan/e_matter.md, E13), and `space.mjs check` naming a past
+- Missing: the sweeps' own pasts (E13 under "Left as it is" in docs/physics_plan.md), and `space.mjs check` naming a past
   longer than a render carries.
 - Where: `PAST_MOST` in `scripts/gl_calls.mjs`, `settleSteps` in `src/lib/particle_simulation.ts`.
 

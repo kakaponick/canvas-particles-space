@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// What an agent reads is read in one call (docs/physics_plan/g_structure.md, G11): CLAUDE.md, in context on
+// What an agent reads is read in one call (G11 of the physics plan, landed: `git log --grep G11`): CLAUDE.md, in context on
 // every turn of every agent, holds at most 16 KB; every other Markdown file an agent is pointed at (docs/,
 // each skill of .claude/skills/, films/README.md, public/index.md) at most 40 KB, which the Read tool shows
 // whole; and no line of any of them is over 1 000 characters. `pnpm lint` runs this.
