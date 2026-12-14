@@ -58,8 +58,6 @@ numbers or on a still.
   Doppler.
 - **3.5 "One medium for light" is a convention**: three copies of the medium and three strengths
   (`gridFrontStrength`, held at 1 or more; `lightPathStrength`; none for the photons).
-- **3.6 Numbers of the picture with no knob**: the planet's twilight, the band `smoothstep(-0.3, 0.6, sun)` its
-  air's haze is lit over (`composite_bodies.ts`).
 
 ## bodies
 
@@ -86,8 +84,6 @@ numbers or on a still.
   agree; no L kept, no viscous drift v_r ~ α (H/R)² v_K, no pressure, no last stable orbit, no second hole.
   Gravity Pace ties Swirl to sqrt(GM/r³) / 2π and Life to the time of the fall, 0 by default and inert on a
   flow measured in metres.
-- **3.3 Numbers of the picture with no knob**: the shape of Camera Float, `sway` and its three axes' sizes, paces
-  and phases (`scene.ts`).
 - **3.4 Defaults in two homes**: the `frame` literal (`scene.ts`), `createStepSettings` and
   `createOrbitTuning` repeat `particle_store.ts`'s, dead, overwritten every frame.
 - **3.8 What hangs on the frame rate**: the stars' substeps and capture tests, the spring, `view.swing`, and

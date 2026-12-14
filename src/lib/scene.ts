@@ -128,8 +128,14 @@ const MAX_METRE_UNIT = 1e6
 // the page, looping or seeking): Scale Flight flies nothing for it. A dive crosses a power of ten in some tenths
 // of a second, a few steps
 const METRES_CUT = 1
-// Camera Float's sway: two sines a little out of step, at most 1 in size, slow enough to read as a hand
-const sway = (seconds: number, rate: number, phase: number) => (Math.sin(rate * seconds + phase) + 0.5 * Math.sin(2.3 * rate * seconds + 2 * phase)) / 1.5
+// Camera Float's sway: a sine and its overtone, Float Tremor's share of it, at most 1 in size, slow enough to
+// read as a hand. Its shape is the knobs' (G9): Hand Float's degrees, the roll's, Float Aside's and Float Up's
+// shares of them for the look, and Float Tremor. The rest decorrelate and shape nothing: the overtone's pace,
+// 2.3 times the sine's, off any whole multiple so the two never fall into step; each axis's pace, 0.6, 0.45 and
+// 0.7 times Float Pace's (their mean a slow hand's, Float Pace's unit), and phase, 1, 2 and 0.5 (the overtone's
+// twice it), so no two axes move together and the sway does not repeat within a film
+const SWAY_OVERTONE = 2.3
+const sway = (seconds: number, rate: number, phase: number, tremor: number) => (Math.sin(rate * seconds + phase) + tremor * Math.sin(SWAY_OVERTONE * rate * seconds + 2 * phase)) / (1 + tremor)
 
 // The longitude of the camera's meridian on a horizon whose axis the camera sees along (right, up, toward), a
 // unit vector, counted from a meridian that stands in the scene: the one toward the scene's right, or its up
@@ -2189,9 +2195,10 @@ function poseCamera (
     // still under reduced motion
     const hand = reducedMotion ? 0 : state.cameraFloat
     const pace = state.cameraFloatRate
-    roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(own.time, 0.6 * pace, 1)) * DEGREE
-    lookYaw = (state.cameraLookYaw + 0.7 * hand * sway(own.time, 0.45 * pace, 2)) * DEGREE
-    lookPitch = (state.cameraLookPitch + 0.5 * hand * sway(own.time, 0.7 * pace, 0.5)) * DEGREE
+    const tremor = state.cameraFloatTremor
+    roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(own.time, 0.6 * pace, 1, tremor)) * DEGREE
+    lookYaw = (state.cameraLookYaw + state.cameraFloatAside * hand * sway(own.time, 0.45 * pace, 2, tremor)) * DEGREE
+    lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(own.time, 0.7 * pace, 0.5, tremor)) * DEGREE
     // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
     const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
     moveRight = state.cameraMoveRight * moveUnit

@@ -175,6 +175,9 @@ function SettingsBody () {
             <SettingsGroup label="Sway">
               <SettingSlider field="cameraFloat" />
               <SettingSlider field="cameraFloatRate" />
+              <SettingSlider field="cameraFloatAside" />
+              <SettingSlider field="cameraFloatUp" />
+              <SettingSlider field="cameraFloatTremor" />
               <SettingSlider field="cameraBank" />
               <SettingSlider field="cameraBankLag" />
               <SettingSlider field="cameraBankMax" />
@@ -423,6 +426,8 @@ function SettingsBody () {
               <SettingSlider field="planetNight" />
               <SettingSlider field="planetHaze" />
               <SettingColor field="planetHazeColor" />
+              <SettingSlider field="planetTwilightFrom" />
+              <SettingSlider field="planetTwilightFull" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

@@ -290,7 +290,10 @@ export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet abov
       // The power is a constant for the frame's time: as a uniform it cost the composite pass of a scene with
       // no planet (docs/composite_cost.md, "Constants that stay constants")
       float slant = pow(1.0 - n.z, 2.5);
-      light = mix(light, screenLight(u_planetHazeColor) * smoothstep(-0.3, 0.6, sun), clamp(u_planet_air * slant, 0.0, 1.0));
+      // The air glows over the band of the sun's height Twilight From to Twilight Full, the second held a hair
+      // above the first where both stand at the horizon, as smoothstep needs
+      float twilight = smoothstep(u_planetTwilightFrom, max(u_planetTwilightFull, u_planetTwilightFrom + 0.01), sun);
+      light = mix(light, screenLight(u_planetHazeColor) * twilight, clamp(u_planet_air * slant, 0.0, 1.0));
     }
     float edge = px / u_planet_radius;
     // Planet's brightness is a share of the screen's numbers, its light that share to the gamma, and g^Beaming

@@ -67,7 +67,7 @@ export const COMPOSITE_SENT = [
   'lensingAbsorption', 'ringWidth', 'ringGlow', 'particleBeam', 'echoDecay', 'echoFloor', 'echoTintEase', 'starCell',
   'starDensity', 'starFlare', 'dustScale', 'dustThreshold', 'lightDustContrast', 'dustSweep', 'dustBlow', 'dustWarp',
   'dustWarpScale', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall', 'nebulaPatch', 'gridSky', 'gridSkyLine', 'lensFringe',
-  'lensFringeEase', 'vignette', 'filmGrain'
+  'lensFringeEase', 'vignette', 'filmGrain', 'planetTwilightFrom', 'planetTwilightFull'
 ] as const
 export const TITLE_SENT = [
   'titleDrift', 'titleGlow', 'titleFlash', 'titleCooling', 'titleDust', 'titleFringe', 'titleHalo', 'titleRedshift',

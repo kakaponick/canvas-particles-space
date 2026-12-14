@@ -4,8 +4,8 @@
 
 Keys: `threeD`; the circle `cameraYaw`, `cameraPitch`, `cameraSpin`; off the circle `cameraRoll`,
 `cameraLookYaw`, `cameraLookPitch`, `cameraMoveRight`, `cameraMoveUp`, `cameraMoveIn`; a hand `cameraFloat`,
-`cameraBank`, `cameraFloatRate`, `cameraBankLag`, `cameraBankMax`; the column `threeDEndFade`, `threeDNearest`
-(shares of `farZ`).
+`cameraFloatRate`, `cameraFloatAside`, `cameraFloatUp`, `cameraFloatTremor`, `cameraBank`, `cameraBankLag`,
+`cameraBankMax`; the column `threeDEndFade`, `threeDNearest` (shares of `farZ`).
 
 - The camera circles the hole half the frame's long side over the shadow's radius away: about 11 radii at the
   default size in a wide or a vertical frame, about 6 in a square one. `cameraMoveIn` near that distance is at

@@ -4,8 +4,8 @@ Needs `planet` above 0; a hole still forming (`blackHoleFormed` below 1) grows t
 look: no warm-up.
 
 Keys: `planet`, `planetSurface`, `planetMass`; its face `planetLatitude`, `planetLongitude`, `planetRoll`,
-`planetSpin`; its sun and air `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor`;
-`planetParallax` (film mode).
+`planetSpin`; its sun and air `planetSunX`, `planetSunY`, `planetNight`, `planetHaze`, `planetHazeColor`,
+`planetTwilightFrom`, `planetTwilightFull`; `planetParallax` (film mode).
 
 - The scene draws it, after the lens, the shadow and the rings: it hides them all, so a reel's clips that set
   the same keys show the same Earth. A circle of radius `planetSurface` at the hole lies on its rim, and every

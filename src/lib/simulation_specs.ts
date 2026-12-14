@@ -428,6 +428,13 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, frozen; 117, the frame rate: the sway's fastest wave (1.61 × this radians a second) turns half a
     // turn in a 60 Hz frame
     cameraFloatRate: curved(spoken(spec('Float Pace', 0, 117, 0.05, times(2), 'How fast the hand sways; 1 = a slow hand', { default: 1, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Pace'), 3),
+    // The look's sway, side to side and up and down, in shares of Hand Float's degrees, the roll's (G9). Ends: 0,
+    // a look held still; 2, its own range: at Hand Float's top the look swings a whole turn
+    cameraFloatAside: spoken(spec('Float Aside', 0, 2, 0.01, times(2), 'Look\'s side sway, a share of the roll\'s', { default: 0.7, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Aside'),
+    cameraFloatUp: spoken(spec('Float Up', 0, 2, 0.01, times(2), 'Look\'s up-down sway, share of the roll\'s', { default: 0.5, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Up'),
+    // The share of the sway's overtone, 2.3 times as fast, in each axis's sway (G9). Ends: 0, one smooth sine; 1,
+    // where the picture stops: past it the overtone leads and the sway is only a faster one, which Float Pace gives
+    cameraFloatTremor: spoken(spec('Float Tremor', 0, 1, 0.01, share(0), 'Faster wobble in the sway; 0 = smooth', { default: 0.5, gate: ['cameraFloat'], mode: '3d' }), 'Camera Hand Float Tremor'),
     // Ends: 0, at once; 3 600, an hour, the longest film: a lag past it never leans in within one
     cameraBankLag: curved(spoken(spec('Bank Lag', 0, LONGEST_FILM, 0.05, seconds(2), 'Seconds the lean trails the swing by', { default: 0.4, gate: ['cameraBank'], mode: '3d' }), 'Camera Bank Lag'), 5),
     // Ends: 0, no lean; 360, its own range: with Bank's top (0.5) a swing this fast leans 180°, the roll's half
@@ -769,6 +776,12 @@ export const SIMULATION_SETTING_SPECS = {
     planetSunY: spoken(spec('Sun Up', -2, 2, 0.01, times(2), 'Sun upward, its radii; 2 = behind it', { default: 0.35, gate: ['planet'] }), 'Planet Sun Up'),
     planetNight: spoken(spec('Night Light', 0, 1, 0.01, share(0), 'Light its night side keeps', { default: 0.06, gate: ['planet'] }), 'Planet Night Light'),
     planetHaze: spoken(spec('Air', 0, 1, 0.01, share(0), 'Air seen at its rim; 0 = none', { default: 0, gate: ['planet'] }), 'Planet Air'),
+    // The band of the sun's height, its sine, over which the air's glow comes on (G9). Ends: -1, the sun straight
+    // below, and 0, the horizon: below the horizon is where twilight lies (the Earth's ends near 18°
+    // down, a sine of -0.31)
+    planetTwilightFrom: spoken(spec('Twilight From', -1, 0, 0.01, plain(2), 'Sun height (sine) the air glow starts at', { default: -0.3, gate: ['planet', 'planetHaze'] }), 'Planet Twilight From'),
+    // Ends: 0, the horizon, a glow that is full as the sun rises; 1, the zenith, its own range
+    planetTwilightFull: spoken(spec('Twilight Full', 0, 1, 0.01, plain(2), 'Sun height (sine) the air glows fully at', { default: 0.6, gate: ['planet', 'planetHaze'] }), 'Planet Twilight Full'),
     // Ends: 0, still; 180°, its own range: a swing of half a turn round the planet
     planetParallax: curved(spoken(spec('Tilt Parallax', 0, 180, 1, deg(0), 'Swing round it at a phone\'s full tilt', { default: 20, gate: ['planet'] }), 'Planet Tilt Parallax'), 2)
   }),
