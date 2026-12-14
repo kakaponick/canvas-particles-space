@@ -81,8 +81,7 @@ Packages that edit one file take turns; the rest run side by side.
 | F38 | The sheet table's time is its slowest texels', those a hole leaves as their light gets there | F42 | `blast_echo_moving.ts` |
 | **`g_structure.md`** | | | |
 | G2 | The bodies are a list | | `step_laws.ts`, `step_space.ts`, `orbiters.ts` |
-| G5 | What is a show leaves the laws | G6 | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
-| G6 | `advance` in stages whose order is the code's | C4 | `scene.ts` |
+| G5 | What is a show leaves the laws | | `scripts/scene_kinds.mjs`, `particle_simulation.ts` |
 | G8 | One text for a law | | many |
 | G9 | Numbers that shape the picture have a name | | many |
 | G17 | A seek's frame of the merger over the sheet is the play's | | `particle_renderer.ts` |

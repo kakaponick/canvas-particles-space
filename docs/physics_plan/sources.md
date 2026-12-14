@@ -85,11 +85,6 @@ numbers or on a still.
 
 ## bodies
 
-- **1.1 `advance` is one function of 1 820 lines**: 336 locals, 558 distinct `state.*`, 304 lines of plain
-  copying (into `composite`, `settings`, `title`). Its concerns: the clocks and the pair, the hole's spring,
-  the camera's pose, the bodies' projections, the step's numbers, the stars, the flows, the title, the
-  composite, sky and film, the sheet, marks and grid. The clean form: an orchestrator of some ten functions,
-  the copying a table of key to field beside the specs.
 - **1.4 Laws written twice, held by the comment "A change to that law in the shader changes it here"**:
   `dragRate` (`sheet_marks.ts`) and `spaceTurn`; `orbitRate` and `circularSpeed`, `magnetise`, with the floor
   `Math.max(1 - share, 0.1)`; `marksView.light` and `lightIn`; `orbiters.ts` and `ownClock`, `wellPull` and the
@@ -98,12 +93,9 @@ numbers or on a still.
   `placeSheet` talk through `flat`, `space`, `shapeShare`, `shapeRim` (`space_grid.ts`); the same in
   `beams.ts`, `sheet_marks.ts`, `lens_trace.ts`. Shared by every scene of the thread (a film's render has two)
   and outside `carried`; safe today, as each is worked out before it is read.
-- **1.7 The blocks' order is held by comments.** `placeSheet` before the flows' loop, the flash (which reads
-  `grid.anchorX`, `grid.throat`) and `layMarks`; `stepOrbiters` after `equator`, `settings.ringEnergy` and
-  `seenTurn`, with `settings.burst = 0` set early and armed after; `waveSheet` after `composite.pairWave`;
-  the disc's loop after `traceU` and `stepFlow`; `marked` worked out long before it is read.
-- **1.8 The show among the laws**: the title's layout in `advance`; the library of shapes, the shake, the
-  film, the bloom and the grade. The clean form: the title is an input, as a planet's map is.
+- **1.8 The show among the laws**: the title's layout in `advance` (its stage `layTitle`); the library of
+  shapes, the shake, the film, the bloom and the grade. The clean form: the title is an input, as a planet's
+  map is.
 - **1.9 The state a seek needs is copied by hand**: `carried` and `HELD`, numbered slots in three places. A
   new `let` without its row in `held` comes back wrong after a seek, in silence. Derived state is copied too
   (`frame`, `settings`, `blast`, `titleLife`).
@@ -127,8 +119,6 @@ numbers or on a still.
   orbit (`sheet_marks.ts`).
 - **3.4 Defaults in two homes**: the `frame` literal (`scene.ts`), `createStepSettings` and
   `createOrbitTuning` repeat `particle_store.ts`'s, dead, overwritten every frame.
-- **3.5 Validation is spread**: the ranges are the specs', and `advance` clamps again here and there, as
-  `flows.ts` does.
 - **3.8 What hangs on the frame rate**: the stars' substeps and capture tests, the spring, `view.swing`, and
   the differences of two frames `holeVel` and `metresPace`. On the page `pacedFrameMs` and the cap of 6
   frames keep the scene's time off the wall's, on purpose.
@@ -149,7 +139,6 @@ numbers or on a still.
   `advance`, `StepSettings`, `STEP_KEYS`, `createStepSettings`, `s_<name>` in the shader; for the composite a
   uniform, its `setUniform` and its declaration. The clean form: one declaration, from which the store's
   type, the list of keys, the panel's rows and the step's names are made.
-- **10 The structure follows the pipeline, and its files do not fit a read**: `advance` is one function of
-  1 820 lines; the composite has 340 uniforms, 106 of them `vec4`s whose parts are named only by a comment
-  (as `u_shape[8]`, `u_ride`). The step's `#define s_<name>` made from one list is the pattern. The clean
-  form: a law's block is a module (its reading of settings, its GLSL, its uniforms packed with named fields).
+- **10 The structure follows the pipeline, and its files do not fit a read**: the composite has 340
+  uniforms, 106 of them `vec4`s whose parts are named only by a comment (as `u_shape[8]`, `u_ride`). The
+  step's `#define s_<name>` made from one list is the pattern. The clean form: a law's block is a module (its reading of settings, its GLSL, its uniforms packed with named fields).

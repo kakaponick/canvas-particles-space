@@ -25,41 +25,21 @@ Sources: bodies 2.7.
 
 ### G5. What is a show leaves the laws
 
-Sources: step 1.5, bodies 1.8, light 1.1. Waits for the title's layout from G6.
+Sources: step 1.5, bodies 1.8, light 1.1.
 
 - **Now.** `scripts/scene_kinds.mjs` (run by `pnpm lint`) enters each module the scene reaches as a law, show
   or joint; what is left of the show among the laws stands inside the joints. In the step (`field_step.ts`,
   `field_feedback.ts`): the shape the field gathers into and its census, its numbers among the step's own
   (`ShapeStep` in `StepSettings`, `particle_simulation.ts`: the one import of `WAITING`). In the composite: the
   title's dust, the cosmic web, the primordial plasma, the white hole, the film look. In `advance`: the
-  title's layout. The sheet's two programs (`photon_program.ts`, `marks_program.ts`), laws, import parts that
-  are laws: the program builders (`gl_program.ts`), the uniforms' senders (`gl_uniforms.ts`), the stroke's and
+  title's layout, its stage `layTitle` in `scene.ts`. The sheet's two programs (`photon_program.ts`,
+  `marks_program.ts`), laws, import parts that are laws: the program builders (`gl_program.ts`), the uniforms' senders (`gl_uniforms.ts`), the stroke's and
   the sheet's GLSL.
 - **Target.** `WAITING` is empty: the shape's numbers travel beside the step's, from a module of the shape,
   and a joint hands them to the step. The title's layout is a function of the title's module that a stage of
-  `advance` calls (with G6).
+  `advance` calls.
 - **Done when.** `WAITING` is empty, and its joints are `scene.ts`, the renderer and the modules that hold the
   step's and the composite's `main`, each holding no law and no show of its own.
-
-### G6. `advance` in stages whose order is the code's
-
-Sources: bodies 1.1, 1.7, 3.4, 3.5; registry 10.
-
-- **First, a cut that changes no behaviour**, proven by the same text or the same frame before and after
-  (`node scripts/shader_hash.mjs`, `node scripts/step_hash.mjs`, `node scripts/gl_calls.mjs`: every call a
-  scene makes on the card, taken in Node). Take it before the packages of E and F that edit `scene.ts`, when
-  no other worktree has it changed (`git worktree list`, then `git diff master...<branch> --stat`).
-- **Now.** `advance` is one function of 1 820 lines: 336 locals, 304 lines that copy a setting into
-  `composite`, `settings` or `title`. Its order is held by comments (bodies 1.7). Ranges are clamped again
-  here and there, apart from the specs.
-- **Target.** Stages as functions of the module: the clocks, the world (`layLight`, `layHole`), the bodies,
-  the camera, the step's numbers, the stars and the flows, the sheet and its marks, the composite's numbers. A
-  stage takes what the stages before it made, by type, so one cannot be called early. They write into the
-  objects made once with the scene and allocate nothing; no closure is made a frame. The plain copies are one
-  list of keys and one loop (with C4).
-- **Done when.** `advance` is under 150 lines of calls and no stage over 250; `advance`'s time on the main
-  thread, a mean over 600 frames of the default scene in a lab page, is no higher than before (both numbers in
-  the commit).
 
 ### G8. One text for a law
 

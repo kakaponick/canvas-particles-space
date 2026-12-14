@@ -68,7 +68,7 @@ const SHOW = {
 // The joints: the modules that put laws and show together, each with what it joins. The gas, the magnetic
 // field and the sky have no module of their own yet: they are parts of these
 const JOINTS = {
-  'scene.ts': 'a frame\'s numbers for both; the title\'s layout stands in advance (G6 cuts it into stages)',
+  'scene.ts': 'a frame\'s numbers for both, in the stages of advance; the title\'s layout is one of them (layTitle)',
   'particle_renderer.ts': 'draws both',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'webgl_shaders.ts': 'the door to the renderer\'s shaders, laws and show, which the renderer and the step\'s runner read',
