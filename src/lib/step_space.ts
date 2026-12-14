@@ -376,6 +376,17 @@ ${SPACE_RING_GLSL}
     vec3 seenTo;
     if (!seenStroke(was, at, did, seenTo)) return;
 
+    // Its light round a pair's spinning hole reads Kerr's law, which no pair's static frame takes (E38).
+    // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+    // taken as recommended), 14.12.2026, E38: round a spinning hole of a pair in a growing space its light climbs by
+    // Kerr's lapse (kerrLapse), and its matter's motion is read in Kerr's frame (kerrBeside, boundTo), not Kerr and de
+    // Sitter's of its own growth over its top at its own turnaround radius. Where it stops holding: exact at Expansion 0
+    // and at Spin 0 (a still hole's lift takes Kottler's); the top, 1 - 3 r_s / (2 R_t) on the axis, puts the clocks some
+    // 0.81 of each other near the hole at the default pair's 4.4 r_s at Expansion 3, worked out, not measured. What
+    // nature's law would cost: kerrLapse handed the hole's index and grownLapse its push, reach and top (a reach more a
+    // hole in the step's numbers), a few operations a light read
+    if (grownPair) grownFrame = 0.0;
+    grownPair = false;
 ${SPACE_LIGHT_GLSL}
   }
 `

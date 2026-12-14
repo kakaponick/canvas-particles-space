@@ -889,8 +889,9 @@ export default function birth ({ law }, m) {
   // its own grown sphere, Kottler's by H r_s / c of its own mass (noReturn of units.ts, scene.ts's secondTaken), where
   // its light, which climbs out of that hole's grown well (holeWell, the step's lifts), is under half a level of the
   // screen. A body let go at rest within a hole's own sphere is not carried, so it falls as the pair's metric moves it
-  // and is taken there. The step's model carries the pair's frame once E38's section says it does (written 14.12.2026,
-  // not run: the operator's word of 13.12.2026)
+  // and is taken there. The step's model does not carry the pair's frame: a check's tooling left with E38
+  // (docs/physics_plan.md, "Left as it is"), so this law is written 14.12.2026 and not run (the operator's word of
+  // 13.12.2026)
   law('In a growing space a pair\'s holes take a body at their grown spheres: round a still pair at Expansion 3 (Companion Size 0.5) the sphere the frame hands the step for each hole is the larger of its grown horizon and the sphere its grown well leaves its light under half a level at, by the growth of its own mass, past the sphere it takes at with no growth; and a body let go at rest 1.1 and 1.2 r_s from either hole, within that hole\'s own turnaround radius, is taken within 600 frames on the step\'s model, standing a frame before no more than a tenth of an r_s past that sphere, with its light there under half a level', t => {
     const { LEAST_CLIMB, PHOTON_SPHERE, grownHorizon, grownCapture, holeWell, noReturn } = m.units
     const settings = { companionSize: 0.5, expansion: 3 }

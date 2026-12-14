@@ -3,21 +3,42 @@
 // keeps its speed beside the hole and space carries nothing (step_space_carry.ts hands it over as it crosses). The
 // law and its derivation are kerr_orbit.ts's, its twin function for function (GROWN, grownHeld, grownTurn,
 // grownClock, and kerrPull's terms of the growth); HOLE_GLSL of step_laws.ts joins this text above kerrHeld, which
-// reads it, as kerrPull, kerrTurn and kerrClock of step_kerr.ts do
+// reads it, as kerrPull, kerrTurn and kerrClock of step_kerr.ts do. Round a pair the same pieces hold for a spinning
+// hole within the pair's static frame, each hole's own push read in (grownFor), and a body's w there is had from its u
+// and back as Kerr's is (grownBeside, grownMotion, which kerrBeside and kerrMotion of step_space_pair.ts hand on to)
 
 export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body the step moves keeps its speed in a lone spinning hole's static
   // frame in a growing space, else 0: stepSpace sets it as a frame of a body opens (step_space_carry.ts), and Kerr's
   // pieces read it (kerrHeld, kerrPull, kerrTurn, kerrClock), so every other loop, which never sets it, keeps Kerr's
   float grownFrame = 0.0;
+  // and the sphere its grown horizon takes at and the top of its well on the axis (s_spinCapture, s_spinTop round a lone
+  // hole), with it
+  float grownCapture = 0.0;
+  float grownTop = 1.0;
+  // Round a pair within its static frame in a growing space each hole's own (grownPair): x its push (H r_s / c)^2 by
+  // its own mass, 0 for a hole that does not spin, y that sphere and z that top, its well's at its own turnaround radius
+  // on its axis (s_pairMainSpun, s_pairSecondSpun); stepSpace sets them as a body's frame opens there
+  // (step_space_carry.ts), and grownFor(k) makes hole k's the pieces' before a loop reads them round it, so a spinning
+  // hole of a pair takes Kerr and de Sitter's pieces there as a lone one does. The growth's own push, about the frame's
+  // centre, is the loop's (pairGrown), not spunPull's
+  bool grownPair = false;
+  vec3 grownHoles[2] = vec3[2](vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0));
+
+  void grownFor (int k) {
+    if (!grownPair) return;
+    grownFrame = grownHoles[k].x;
+    grownCapture = grownHoles[k].y;
+    grownTop = grownHoles[k].z;
+  }
 
   // Kerr and de Sitter's metric (Carter 1968) at a body "at" from the hole, in its Schwarzschild radii, round a spin
   // of "spin" about the unit "axis", with the push grownFrame: x the radius, held no nearer than the sphere the grown
-  // horizon takes at (s_spinCapture), y the cosine of its angle from the axis, z Delta_r = (r^2 + a^2)(1 - push r^2) -
+  // horizon takes at (grownCapture), y the cosine of its angle from the axis, z Delta_r = (r^2 + a^2)(1 - push r^2) -
   // r and w Delta_theta = 1 + push a^2 cos^2 theta. Kerr's Delta and 1 at push 0
   vec4 grownPlace (vec3 at, vec3 axis, float spin) {
     float a2 = 0.25 * spin * spin;
     float placed = length(at);
-    float r = max(placed, s_spinCapture);
+    float r = max(placed, grownCapture);
     float up = dot(at, axis) / placed;
     return vec4(r, up, (r * r + a2) * (1.0 - grownFrame * r * r) - r, 1.0 + grownFrame * a2 * up * up);
   }
@@ -90,7 +111,7 @@ export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body t
 
   // The pace of its clocks with the constants "held" (grownClock of kerr_orbit.ts): x its own against the camera's, a
   // clock at rest at the turnaround radius on the axis, Sigma Delta_r Delta_theta / ((Xi E A - a F Xi L) root(top))
-  // (s_spinTop), the root of kerrLapse's at rest on the axis; y its own against s, Sigma / r^2
+  // (grownTop), the root of kerrLapse's at rest on the axis; y its own against s, Sigma / r^2
   vec2 grownClock (vec3 at, vec3 axis, float spin, vec4 held) {
     float a = 0.5 * spin;
     float a2 = a * a;
@@ -102,7 +123,52 @@ export const GROWN_GLSL = `  // The growth's push (H r_s / c)^2 while the body t
     float sum = r2 + a2;
     float big = place.w * sum * sum - a2 * place.z * (1.0 - cosSq);
     float frame = grownFrame * sum * sigma + r;
-    return vec2(sigma * place.z * place.w / ((big * held.x - a * frame * held.y) * sqrt(s_spinTop)), sigma / r2);
+    return vec2(sigma * place.z * place.w / ((big * held.x - a * frame * held.y) * sqrt(grownTop)), sigma / r2);
+  }
+
+  // A body's w in that frame from its u = dx / dtau and dt / dtau "time" by the camera's clock (kerrBeside's twin, read
+  // round a moving hole of a pair in its own frame: step_space_pair.ts), and back, its u from w with its Xi E "energy"
+  // (kerrMotion's). Along the radius and theta w is Sigma / r^2 of u, as Kerr's; round the axis Xi p_phi / (r sin theta),
+  // p_phi = g_tphi dt / dtau + g_phiphi dphi / dtau, g_phiphi = A sin^2 theta / (Xi^2 Sigma) and g_tphi = -a F sin^2 theta
+  // / (Xi^2 Sigma), and the camera's dt is root(top) / Xi of Boyer and Lindquist's (grownClock), so
+  //   w = (Sigma / r^2) u + a^2 (Xi Sigma + r) / (Xi Sigma r^2) (m . u) m - a F c T / (Sigma r root(top)) m,
+  //   u = (r^2 / Sigma) (w + (push a^2 (m . w) / Delta_theta + Xi a (F Xi E c / r - Delta_theta a (m . w)) / (Delta_theta
+  //   Delta_r)) m),
+  // m = axis x n, as long as sin theta (A - Xi Sigma^2 = a^2 sin^2 theta (Xi Sigma + r), and (Delta_r - Delta_theta a^2
+  // sin^2 theta) A + a^2 F^2 sin^2 theta = Sigma^2 Delta_r Delta_theta, the metric's t-phi block): neither divides by
+  // sin theta. Kerr's at push 0
+  vec3 grownBeside (vec3 at, vec3 u, float time, vec3 axis, float spin, float schwarzschild, float light) {
+    float placed = max(length(at), 0.000001);
+    vec3 n = at / placed;
+    float r = placed / schwarzschild;
+    float a = 0.5 * spin;
+    float a2 = a * a;
+    float up = dot(n, axis);
+    float rr = r * r;
+    float sigma = rr + a2 * up * up;
+    float xi = 1.0 + grownFrame * a2;
+    float frame = grownFrame * (rr + a2) * sigma + r;
+    vec3 m = cross(axis, n);
+    return u * (sigma / rr) + m * (a2 * (xi * sigma + r) / (xi * sigma * rr) * dot(m, u) - a * frame * light * time / (sigma * r * sqrt(grownTop)));
+  }
+
+  vec3 grownMotion (vec3 at, vec3 w, float energy, vec3 axis, float spin, float schwarzschild, float light) {
+    float placed = max(length(at), 0.000001);
+    vec3 n = at / placed;
+    float r = placed / schwarzschild;
+    float a = 0.5 * spin;
+    float a2 = a * a;
+    float up = dot(n, axis);
+    float rr = r * r;
+    float sigma = rr + a2 * up * up;
+    float sum = rr + a2;
+    float deltaR = sum * (1.0 - grownFrame * rr) - r;
+    float deltaT = 1.0 + grownFrame * a2 * up * up;
+    float xi = 1.0 + grownFrame * a2;
+    float frame = grownFrame * sum * sigma + r;
+    vec3 m = cross(axis, n);
+    float across = dot(m, w);
+    return (rr / sigma) * (w + m * (grownFrame * a2 * across / deltaT + xi * a * (frame * energy * light / r - deltaT * a * across) / (deltaT * deltaR)));
   }
 
 `

@@ -5,7 +5,8 @@
 // of its shadow and the radius it takes a body at, which those loops' lists of the holes read too. Its text is joined
 // into step_laws.ts's last, after Expansion's, whose comoving pull it calls. A loop hands each law what it gates:
 // the spin it leaves the body (none with gravity off, on the pair's metric, or for the other hole inside a floor),
-// whether a piece is open round it and what a growing space pushes
+// whether a piece is open round it and what a growing space pushes. Round a spinning hole of a pair within its static
+// frame in a growing space each makes the hole's own Kerr and de Sitter's pieces the ones read (grownFor, E38)
 export const BODY_LAWS_GLSL = `
   // ---- A body by its index k (step_bodies.ts) ----
   // Its measure in the unit "unit" turns CSS pixels at the main hole's depth into: the radius of its shadow, the
@@ -32,6 +33,7 @@ export const BODY_LAWS_GLSL = `
     float unit, float light, inout float pace, inout vec3 closing) {
     float shadow = bodyShadow(k, unit);
     if (spin > 0.0) {
+      grownFor(k);
       float lean = 0.5 * spin * (shadow / SHADOW_RADII) * dot(from, axis) / (away * away);
       pace *= 1.0 + s_gravityRelativity * lean * lean;
       if (closes) closing += kerrClose(from, away, axis, spin, held, shadow, unit, pushes);
@@ -48,6 +50,7 @@ export const BODY_LAWS_GLSL = `
   // round at there (kerrRate, times the distance from the axis), which bounds the piece
   float bodyTurn (int k, vec3 from, float away, vec3 kept, float spin, vec3 axis, bool pushes, float unit, float light, out vec4 held, inout vec3 opening) {
     float shadow = bodyShadow(k, unit);
+    grownFor(k);
     opening += kerrOpen(from, away, kept, axis, spin, shadow, unit, light, pushes, held);
     return abs(kerrRate(from, away, axis, spin, held, shadow, light)) * length(cross(axis, from));
   }

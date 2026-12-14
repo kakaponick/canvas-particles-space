@@ -240,10 +240,11 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // does, the push the turning of space gives what moves through it: Frame Drag's share (dragAt), a third of
   // Drag Falloff more, as a turn that falls one power faster pushes, or 0 for what keeps no speed
   // In a lone spinning hole's static frame in a growing space the growth pushes it out by H^2 r too (grownFrame,
-  // E38), as Kottler's frame round a still hole does (stepSpace's "pushed")
+  // E38), as Kottler's frame round a still hole does (stepSpace's "pushed"); in a pair's the loop pushes it about the
+  // frame's centre (pairGrown)
   vec3 spunPull (vec3 from, float away, vec3 axis, float spin, vec4 held, float schwarzschild, float push, float newton) {
     vec3 spun = kerrPull(from / schwarzschild, axis, spin, held);
-    vec3 grown = grownFrame > 0.0 ? from * (s_expansion * s_expansion) : vec3(0.0);
+    vec3 grown = grownFrame > 0.0 && !grownPair ? from * (s_expansion * s_expansion) : vec3(0.0);
     return grown - (from * (1.0 + s_gravityRelativity * spun.x + push * spun.y) + axis * (away * s_gravityRelativity * spun.z)) * newton;
   }
 

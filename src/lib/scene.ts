@@ -2394,6 +2394,17 @@ function layPulls (
   settings.pairTurn = pairGrowth > 0 ? turnaroundRadius(pairGrowth) : 0
   settings.pairMainLift = pairGrowth > 0 ? turnaroundLift(mainOwnGrowth) : 0
   settings.pairSecondLift = pairGrowth > 0 ? turnaroundLift(secondGrowth) : 0
+  // and a spinning hole's Kerr and de Sitter's push, the sphere its grown horizon takes at and the top of its well on the
+  // axis, by its own growth, which its pieces take within that frame (grownFor in step_kerr_grown.ts); spunGrowth keeps
+  // one answer, so each is read out before the next
+  const mainSpun = pairGrowth > 0 && spin > 0 ? spunGrowth(spin, mainOwnGrowth) : null
+  settings.pairMainPush = mainSpun && mainSpun[2] > 0 ? mainOwnGrowth * mainOwnGrowth : 0
+  settings.pairMainCapture = mainSpun && settings.pairMainPush > 0 ? mainSpun[5] : 0
+  settings.pairMainTop = mainSpun && settings.pairMainPush > 0 ? mainSpun[3] : 1
+  const secondSpun = pairGrowth > 0 && companionSpin > 0 ? spunGrowth(companionSpin, secondGrowth) : null
+  settings.pairSecondPush = secondSpun && secondSpun[2] > 0 ? secondGrowth * secondGrowth : 0
+  settings.pairSecondCapture = secondSpun && settings.pairSecondPush > 0 ? secondSpun[5] : 0
+  settings.pairSecondTop = secondSpun && settings.pairSecondPush > 0 ? secondSpun[3] : 1
   // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
   const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
   settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII

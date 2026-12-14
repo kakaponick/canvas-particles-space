@@ -57,6 +57,7 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
           vec3 from = there - centres[h];
           float away = max(length(from), 1.0);
           if (spins[h] > 0.0 && !paired) {
+            grownFor(h);
             if (s_gravityFarClock > 0.0) clock.x *= mix(1.0, kerrClock(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]).x, s_gravityFarClock);
             float lean = 0.5 * spins[h] * (shadows[h] / SHADOW_RADII) * dot(from, axes[h]) / (away * away);
             clock.y *= 1.0 + s_gravityRelativity * lean * lean;
@@ -86,12 +87,13 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
           int other = 1 - ownHole;
           float rate;
           if (ownOpened) {
+            grownFor(ownHole);
             rate = kerrClock(there / schwarzschild, axis, spins[ownHole], ownHeld).x;
             motion = kerrMotion(there, moving, ownHeld.x, axis, spins[ownHole], schwarzschild, light);
-          } else rate = ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, 0.0);
+          } else rate = ownClock(there, max(max(length(there), 1.0), captures[ownHole]), shadows[ownHole], moving, light, lifts[ownHole]);
           clock.x = mix(1.0, ownPace(rate, motion, boost, light), s_gravityFarClock);
           vec3 from = centres[ownHole] + labPlace(there, boost) - centres[other];
-          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], motion, light, 0.0), s_gravityFarClock);
+          if (by[other]) clock.x *= mix(1.0, ownClock(from, max(max(length(from), 1.0), captures[other]), shadows[other], motion, light, lifts[other]), s_gravityFarClock);
         }
 ` : ''}        // That frame's clock (comovingClock), at any distance, as space carries it at any distance
         if (s_gravityFarClock > 0.0 && comoved) clock.x = mix(1.0, comovingClock(comoving(there - centres[0]), normalize(there - centres[0]), moving, light), s_gravityFarClock);

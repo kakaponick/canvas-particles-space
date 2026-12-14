@@ -63,8 +63,6 @@ Packages that edit one file take turns; the rest run side by side.
 
 | Package | In a line | Waits for | Edits mainly |
 |---|---|---|---|
-| **`e_matter.md`** | | | |
-| E38 | Round a spinning hole and a pair in a growing space the metric takes the growth |  | `step_kerr.ts`, `step_expansion.ts`, `step_space_carry.ts`, `step_pair.ts`, `units.ts`, `step_model.mjs` |
 | **`f_light.md`** | | | |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | F43 | Every image of a field particle is drawn where the particle stood when its light left: a long past | | `step_retarded.ts`, `step_past.ts`, `step_stroke.ts` |
@@ -208,3 +206,19 @@ stand unrun, their laws and rows in place:
   light gets there, whose search set the table's time, are laid by the front, and the search covers only the
   slivers the front leaves dark. Whether the search's lanes would still pay off there is a measure, unrun: no
   tests, the operator's word of 13.12.2026.
+- **E38, round a spinning hole and a pair in a growing space the metric takes the growth.** Built 13 and 14.12.2026:
+  a lone spinning hole has Kerr and de Sitter's well, horizon, capture and, within its turnaround radius on the axis,
+  static frame (`step_kerr_grown.ts`); a pair has its static frame within the turnaround radius of its whole mass or of
+  a hole's own (`pairHeld`, `pairGrown`), where a newborn is not drawn, the push and each hole's grown well reach inside
+  a moving or spinning hole's floor, and a spinning hole's pieces are Kerr and de Sitter's of its own mass (`grownFor`,
+  `grownBeside`, `grownMotion`). Left, as simplifications whose three facts stand dated over their code under the
+  standing word of 09.12.2026: the growth's term in the pair's lapse alone (`pairGrown`); past a spinning hole's
+  turnaround radius its comoving frame, whose nature's way is a table of the observers' geodesics solved once a frame
+  (`kerrClock`, `spunOver`, and the carry round a pair's spinning hole, `carryPace`); a pair's spinning hole's light by
+  Kerr's lapse (over the light in `step_space.ts`); the stars round a pair with no grown well (`bodyLift` in
+  `orbiters.ts`). Tooling for a check: the step's model (`scripts/laws/step_model.mjs`) and `pair_metric.ts` with its
+  mirror rows taking the pair's frame, on which the pair's law runs. Unrun: "In a growing space a spinning hole takes a
+  body ..." and "In a growing space a spinning hole's static frame is Kerr and de Sitter's"
+  (`scripts/laws/kerr_matter.mjs`), "In a growing space a flow's path is Kottler's" (`scripts/laws/flows.mjs`), "In a
+  growing space a pair's holes take a body at their grown spheres" (`scripts/laws/birth.mjs`), the step's frame at
+  Expansion 0 (`step_pair.mjs same`) and its cost within the pair's frame. No tests, the operator's word of 13.12.2026.

@@ -180,6 +180,15 @@ export interface StepSettings extends Record<StepCopy, number> {
   pairTurn: number
   pairMainLift: number
   pairSecondLift: number
+  // and a spinning hole's own Kerr and de Sitter's push (H r_s / c)^2, the sphere its grown horizon takes at and the top
+  // of its well on its axis (spunGrowth's [5] and [3]), the main hole's and the second's; push 0 for a hole that does
+  // not spin, and with no growth
+  pairMainPush: number
+  pairMainCapture: number
+  pairMainTop: number
+  pairSecondPush: number
+  pairSecondCapture: number
+  pairSecondTop: number
   // The jets' field round the main hole (jetHolds in step_jet.ts): its numbers (u_jet), and its table, a
   // kind's at every spin, on two textures of its own
   jet: JetStep
@@ -1145,6 +1154,12 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     pairTurn: 0,
     pairMainLift: 0,
     pairSecondLift: 0,
+    pairMainPush: 0,
+    pairMainCapture: 0,
+    pairMainTop: 1,
+    pairSecondPush: 0,
+    pairSecondCapture: 0,
+    pairSecondTop: 1,
     jet: createJetStep(),
     jetField: null,
     revealRadius: 0,

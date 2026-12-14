@@ -76,10 +76,11 @@ export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel
         vec4 constants = vec4(0.0);
         float time;
         if (spins[ownHole] > 0.0) {
+          grownFor(ownHole);
           constants = kerrHeld(at / schwarzschild, kept / light, axes[ownHole], spins[ownHole]);
           own = kerrMotion(at, kept, constants.x, axes[ownHole], spins[ownHole], schwarzschild, light);
           time = 1.0 / kerrClock(at / schwarzschild, axes[ownHole], spins[ownHole], constants).x;
-        } else time = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
+        } else time = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, lifts[ownHole]);
         // and the root of the coordinates' clock it leaves on, which its first round reads off its alpha (E49)
         drift.w = alphaOf(drift.w) + (ownRootOther(at, kept, spins[ownHole] > 0.0 ? constants.x : (1.0 - schwarzschild / max(length(at), schwarzschild)) * time,
           spins[ownHole], schwarzschild, ownBoostOf(pair, ownHole, light), light) ? ROOT_WORD : 0.0) + stillHeld;
@@ -177,6 +178,7 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
         if (handed) at = ownPlace(at - centres[ownHole], ownBoost);
         else labAt = pairLab(at, pair, ownHole, light);
         if (handed && spunOwn) {
+          grownFor(ownHole);
           kept = kerrBeside(at, kept, lapse, axis, spins[ownHole], schwarzschild, light);
           ownHeld = kerrHeld(at / schwarzschild, kept / light, axis, spins[ownHole]);
           ownOpened = true;
@@ -204,11 +206,15 @@ export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
           // (the other's spin left out, as the header says)
           force -= bodyPull(k, from, away, kept, 0.0, vec3(0.0), vec4(0.0), false, false, pushed, worldPerPixel, light, sPace, closeForce);
         }
+        // Within a pair's static frame in a growing space the growth's push about the frame's centre, H^2 R, read where
+        // the place stands in the coordinates, as outside the floor (pairGrown, E38)
+        if (pairGrown.x > 0.0) force += pairGrown.x * light * light * (labAt - pairGrown.y * centres[0] - pairGrown.z * centres[1]);
         if (handed) force = carry;
         handed = false;
         // The hole's own pull (bodyPull): round a spinning hole Kerr's with the constants the piece opened with, which
-        // closes it, and the push of its turning space, s's pace its Sigma / r^2; else Schwarzschild's by its own clock,
-        // which no growing space pushes; less the hole's own fall, which the frame shares
+        // closes it, and the push of its turning space, s's pace its Sigma / r^2, Kerr and de Sitter's within a pair's
+        // static frame in a growing space (grownFor, E38); else Schwarzschild's by its own clock, whose push the line
+        // above gives; less the hole's own fall, which the frame shares
         force -= bodyPull(ownHole, at, max(length(at), 1.0), kept, spins[ownHole], axis, ownHeld, ownOpened, true, 0.0, worldPerPixel, light, sPace, closeForce);
         force -= ownHole == 0 ? pair.firstFall : pair.secondFall;
         swirlRate *= sPace;
@@ -257,10 +263,11 @@ export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66)
       float ownTime = 1.0;
       if (spins[ownHole] > 0.0) {
         float schwarzschild = shadows[ownHole] / SHADOW_RADII;
+        grownFor(ownHole);
         vec4 constants = kerrHeld(at / schwarzschild, kept / light, axes[ownHole], spins[ownHole]);
         own = kerrMotion(at, kept, constants.x, axes[ownHole], spins[ownHole], schwarzschild, light);
         ownTime = 1.0 / kerrClock(at / schwarzschild, axes[ownHole], spins[ownHole], constants).x;
-      } else ownTime = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, 0.0);
+      } else ownTime = 1.0 / ownClock(at, length(at), shadows[ownHole], kept, light, lifts[ownHole]);
       vec4 boost = ownBoostOf(ended, ownHole, light);
       litSpeed = labSpeedOf(own, ownTime, boost, light);
       litTime = boost.w * (ownTime + dot(boost.xyz, own) / light);
@@ -351,8 +358,10 @@ export const PAIR_HOLDS_GLSL = `  // A hole's boost at the velocity "v": beta = 
   //   w = (Sigma / r^2) u + a^2 (Sigma + r) / (Sigma r^2) (m . u) m - (a c T / Sigma) m,
   // m = axis x n, as long as sin theta, r and a in r_s; and back, its u from w with its energy E ("energy", kerrHeld's
   // x), u = (r^2 / Sigma) (w + a (E c - a (m . w)) / Delta m), dt / dtau being 1 / kerrClock's x. Neither divides
-  // by sin theta, so the axis holds as any place does
+  // by sin theta, so the axis holds as any place does. Within a pair's static frame in a growing space Kerr and de
+  // Sitter's (grownBeside, grownMotion: E38)
   vec3 kerrBeside (vec3 at, vec3 u, float time, vec3 axis, float spin, float schwarzschild, float light) {
+    if (grownFrame > 0.0) return grownBeside(at, u, time, axis, spin, schwarzschild, light);
     float placed = max(length(at), 0.000001);
     vec3 n = at / placed;
     float r = placed / schwarzschild;
@@ -365,6 +374,7 @@ export const PAIR_HOLDS_GLSL = `  // A hole's boost at the velocity "v": beta = 
   }
 
   vec3 kerrMotion (vec3 at, vec3 w, float energy, vec3 axis, float spin, float schwarzschild, float light) {
+    if (grownFrame > 0.0) return grownMotion(at, w, energy, axis, spin, schwarzschild, light);
     float placed = max(length(at), 0.000001);
     vec3 n = at / placed;
     float r = placed / schwarzschild;

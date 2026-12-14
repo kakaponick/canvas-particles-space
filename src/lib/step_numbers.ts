@@ -84,7 +84,8 @@ const LENS_KEYS = ['lensMass', 'lensGrowth'] as const satisfies readonly (keyof 
 // A lone spinning hole's well in a growing space, Kerr and de Sitter's (E38), after them all for the same reason
 const SPUN_KEYS = ['spinGrowth', 'spinReach', 'spinTop', 'spinCapture'] as const satisfies readonly (keyof StepSettings)[]
 // A pair's static frame in a growing space (E38), after them all for the same reason
-const PAIR_GROWN_KEYS = ['pairTurn', 'pairMainLift', 'pairSecondLift'] as const satisfies readonly (keyof StepSettings)[]
+const PAIR_GROWN_KEYS = ['pairTurn', 'pairMainLift', 'pairSecondLift', 'pairMainPush', 'pairMainCapture', 'pairMainTop', 'pairSecondPush',
+  'pairSecondCapture', 'pairSecondTop'] as const satisfies readonly (keyof StepSettings)[]
 const STEP = packed('u_step', 's', [...STEP_KEYS, ...DERIVED_KEYS, ...FRAME_KEYS, ...FRAME_DERIVED_KEYS, ...BLAST_KEYS, ...LENS_KEYS, ...SPUN_KEYS, ...PAIR_GROWN_KEYS])
 
 // The bodies (G2 of docs/physics_plan.md): the holes as a list, the main one first, BODIES of them, each a row of

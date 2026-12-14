@@ -622,7 +622,12 @@ const BODIES = 2
 const bodyLaw = [new Float64Array(6), new Float64Array(6)]
 const bodyTaken = new Float64Array(BODIES)
 // Each body's well's lift in a growing space (holeWell of units.ts): the main hole's alone while it does not spin, 0
-// with no growth (a pair's waits for E38 of docs/physics_plan.md)
+// with no growth. A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here"),
+// 14.12.2026, E38: round a pair the stars keep no grown well and no static frame. What it leaves out: each hole's
+// Kottler's well of its own mass and the pair's push H^2 R about its static frame's centre (pairGrown of the step).
+// Where it stops holding: exact at Expansion 0; a star's orbit near the pair's turnaround radius (5.5 r_s of its whole
+// mass at Expansion 3), where the push is the pull's own size. What nature's law would cost: the step's lifts and
+// push laid on the stars' bodies (bodyLift, bodyLaw), a few operations a star a frame
 const bodyLift = new Float64Array(BODIES)
 const bodyFrom = new Float64Array(3 * BODIES)
 const bodyMove = new Float64Array(3 * BODIES)

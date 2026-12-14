@@ -29,9 +29,14 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
     // frame, Kerr and de Sitter's, whose terms Kerr's pieces take while grownFrame is the push (E38), handed over as it
     // crosses (spunOver); past it space carries it, matter in orbit too
     grownFrame = 0.0;
+    grownPair = false;
     if (s_spinGrowth > 0.0 && inertial && hasHole) {
       still = s_gravityStrength > 0.0 && length(at - hole) < s_spinReach * heavy / SHADOW_RADII;
-      if (still) grownFrame = s_spinGrowth;
+      if (still) {
+        grownFrame = s_spinGrowth;
+        grownCapture = s_spinCapture;
+        grownTop = s_spinTop;
+      }
       if (still != (drift.w < 0.0)) {
         drift.xyz = spunOver(drift.xyz, at - hole, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), heavy, bodySpin(0), lightIn(worldPerPixel), still);
         drift.w = still ? -1.0 - alphaOf(drift.w) : alphaOf(drift.w);
@@ -47,28 +52,25 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
     // mass that sphere is of: the pair beyond its holes is Kottler's to the order its metric is taken), the frame on
     // alpha's STILL_WORD, which stillHeld writes back as the frame ends; matter in orbit, which space carries nowhere round
     // a pair, takes the frame's push alone. Nothing within the frame is carried: a carry slowed by a grown well beside the
-    // pair's clock, which took none, outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle at Expansion 3
+    // pair's clock, which took none, outran a fall 1.1 r_s from a main hole 7 r_s off the field's middle at Expansion 3.
+    // Within it a spinning hole's pieces are Kerr and de Sitter's of its own mass (grownHoles, grownFor), as a lone one's
     pairGrown = vec3(0.0);
     float stillHeld = 0.0;
     if (s_pairTurn > 0.0 && hasSecond && inertial && s_gravityStrength > 0.0) {
-      float whole = heavy + secondRadius;
-      vec3 middle = (heavy * hole + secondRadius * second) / whole;
-      float byPair = length(at - middle) - s_pairTurn * whole / SHADOW_RADII;
-      float byFirst = length(at - hole) - (PHOTON_SPHERE + s_pairMainLift) * heavy / SHADOW_RADII;
-      float byOther = length(at - second) - (PHOTON_SPHERE + s_pairSecondLift) * secondRadius / SHADOW_RADII;
-      bool aboutPair = byPair < 0.0 || (byPair <= byFirst && byPair <= byOther);
-      bool aboutFirst = !aboutPair && byFirst <= byOther;
-      vec2 shares = aboutPair ? vec2(heavy, secondRadius) / whole : (aboutFirst ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-      bool held = min(byPair, min(byFirst, byOther)) < 0.0;
+      vec4 sphere = pairHeld(at, hole, second, heavy, secondRadius);
+      bool held = sphere.x < 0.0;
       if (!orbiting && held != stillWord(drift.w)) {
-        drift.xyz = handOver(drift.xyz, at - shares.x * hole - shares.y * second, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), aboutPair ? whole :
-          (aboutFirst ? heavy : secondRadius), aboutPair ? s_pairTurn - PHOTON_SPHERE : (aboutFirst ? s_pairMainLift : s_pairSecondLift), lightIn(worldPerPixel), held);
+        drift.xyz = handOver(drift.xyz, at - sphere.y * hole - sphere.z * second, s_expansion * (at - vec3(0.0, 0.0, s_holeDepth)), sphere.w == 0.0 ?
+          heavy + secondRadius : (sphere.w == 1.0 ? heavy : secondRadius), sphere.w == 0.0 ? s_pairTurn - PHOTON_SPHERE : (sphere.w == 1.0 ? s_pairMainLift :
+          s_pairSecondLift), lightIn(worldPerPixel), held);
       }
       if (held) {
         float pairLight = lightIn(worldPerPixel);
-        pairGrown = vec3(pairLight > 0.0 ? s_expansion * s_expansion / (pairLight * pairLight) : 0.0, shares);
+        pairGrown = vec3(pairLight > 0.0 ? s_expansion * s_expansion / (pairLight * pairLight) : 0.0, sphere.yz);
         still = !orbiting;
         stillHeld = orbiting ? 0.0 : STILL_WORD;
+        grownPair = true;
+        grownHoles = vec3[2](vec3(s_pairMainPush, s_pairMainCapture, s_pairMainTop), vec3(s_pairSecondPush, s_pairSecondCapture, s_pairSecondTop));
       }
     }
     if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0 || s_spinGrowth > 0.0)) {

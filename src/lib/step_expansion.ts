@@ -272,11 +272,29 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // (a / r)^2 terms, and the frame of space's turn. Where it stops holding: exact at Spin 0; near a spinning hole, where
   // the spin's terms are the well's, the carry stops at Kottler's horizon, about 1 r_s, where Kerr and de Sitter's stands
   // nearer (0.72 r_s at Spin 0.9), and past a few r_s the two part by under (a / r)^2. What nature's law would cost: the
-  // comoving frame round a spinning hole, the same solve the stand-ins over kerrClock and spunOver wait on
+  // comoving frame round a spinning hole, the same solve the stand-ins over kerrClock and spunOver wait on, past the
+  // hole's turnaround radius, where alone a body that keeps its speed is carried round a pair (the frame's pieces within
+  // it are Kerr and de Sitter's: grownFor), and within it, for a body that keeps none, Kerr and de Sitter's lapse
+  // (grownLapse) of each hole's own push and top in place of Kottler's, a few dozen operations a piece
   float carryPace (vec3 fromMain, vec3 fromSecond, bool hasHole, bool hasSecond, float shadow, float secondShadow) {
     float pace = hasHole ? (s_holeLift > 0.0 ? comoving(fromMain).x : shellPace(fromMain, shadow, hasSecond ? s_pairMainLift : 0.0)) : 1.0;
     if (hasSecond) pace *= shellPace(fromSecond, secondShadow, s_pairSecondLift);
     return mix(1.0, pace, s_gravityFarClock);
+  }
+
+  // A pair's static frame in a growing space (E38, step_space_carry.ts): of the turnaround sphere of the pair's whole
+  // mass about its centre of mass (s_pairTurn, in that mass's r_s) and each hole's own about the hole, the one that holds
+  // a body "at", or held by none the nearest to holding it, the holes at "first" and "second" with shadows "heavy" and
+  // "other" across: x how far out of it the body stands, below 0 within, y and z the shares the holes' places take in
+  // its centre, w the sphere, 0 the pair's, 1 the main hole's own, 2 the second's. The pair's sphere holds where it
+  // reaches; past it, a hole's own
+  vec4 pairHeld (vec3 at, vec3 first, vec3 second, float heavy, float other) {
+    float whole = heavy + other;
+    float byPair = length(at - (heavy * first + other * second) / whole) - s_pairTurn * whole / SHADOW_RADII;
+    float byFirst = length(at - first) - (PHOTON_SPHERE + s_pairMainLift) * heavy / SHADOW_RADII;
+    float byOther = length(at - second) - (PHOTON_SPHERE + s_pairSecondLift) * other / SHADOW_RADII;
+    if (byPair < 0.0 || (byPair <= byFirst && byPair <= byOther)) return vec4(min(byPair, min(byFirst, byOther)), vec2(heavy, other) / whole, 0.0);
+    return byFirst <= byOther ? vec4(byFirst, 1.0, 0.0, 1.0) : vec4(byOther, 0.0, 1.0, 2.0);
   }
 
   // Half a frame of Expansion for the flight's matter at "p" keeping the speed "u" (at Inertia above 0) with its own

@@ -310,6 +310,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
   void rebirth (bool onSheet, Stepped did) {
     // In a past run in passes the flight's matter whose cycle ended may wait for the next pass instead
     if (u_redrawSpan > 0u && redrawWaits(onSheet)) return;
+    // (a pair's static frame the frame left behind holds no newborn's pieces: Kerr's, as stepSpace's light reads, E38)
+    if (grownPair) grownFrame = 0.0;
+    grownPair = false;
     // A field that flies away from the camera (s_speed below 0) is made anew just in front of it instead, where
     // a field flying in leaves, somewhere within one step of its flight: the same field run backward
     // (a flight toward the camera draws no number here, so its field is the one it always was)
@@ -318,11 +321,14 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float endZ = bornZ;
     // While space grows or shrinks (Expansion) matter is made anew at every depth of the field alike, but within a lone
     // hole's turnaround radius, where its static frame holds and space carries nothing (E40; a spinning one's on its
-    // axis, E38): one drawn there comes from the far end, as with no growth
+    // axis, E38), and within a pair's static frame (pairHeld, E38): one drawn there comes from the far end, as with no
+    // growth
     if (s_expansion != 0.0) bornZ = mix(NEAREST_BIRTH, s_farZ, chance());
     vec3 stillAt = vec3(s_holeWorldX, s_holeWorldY, s_holeWorldZ);
     float turn = s_expansion != 0.0 && (s_holeLift > 0.0 || s_spinGrowth > 0.0) && s_gravityStrength > 0.0 ?
       (s_holeLift > 0.0 ? PHOTON_SPHERE + s_holeLift : s_spinReach) * s_holeRadius * s_holeMass * s_holeDepth / (s_focal * SHADOW_RADII) : 0.0;
+    bool pairStill = s_expansion != 0.0 && s_pairTurn > 0.0 && s_gravityStrength > 0.0 && s_hasHole > 0.5 && b_size(1) > 0.0;
+    float unit = s_holeDepth / s_focal;
     // How far behind the horizon's centre the place where it is born lies
     float deep = bornZ - did.horizonAt.z;
     vec2 at = vec2(0.0);
@@ -331,7 +337,8 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       float angle = chance() * TWO_PI;
       float radius = s_spawnRadius * sqrt(chance());
       at = vec2(cos(angle), sin(angle)) * radius;
-      if (turn > 0.0 && distance(vec3(at, bornZ), stillAt) < turn) {
+      if ((turn > 0.0 && distance(vec3(at, bornZ), stillAt) < turn) ||
+        (pairStill && pairHeld(vec3(at, bornZ), bodyAt(0), bodyAt(1), bodyShadow(0, unit), bodyShadow(1, unit)).x < 0.0)) {
         bornZ = endZ;
         deep = bornZ - did.horizonAt.z;
       }
