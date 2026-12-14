@@ -18,13 +18,17 @@
 // The lines are a static buffer of segments the grid vertex shader places, so the sheet costs the main
 // thread a few numbers per frame and nothing while it is off.
 import { cameraTurn, turnOnto } from './camera_pose'
-import { createSceneColor, type SceneColor } from './scene_color'
+import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
 import { createLightMedium, type LightMedium } from './light_front'
 import { SHEET_RING_ROWS, SHEET_ROWS } from './sheet_glsl'
 import { MERGER_SAMPLES, MERGER_SHEET_ROW, mergerSum } from './merger_ring'
 import { RING_TERM_FLOATS, RING_TONES, ringTone } from './ring_modes'
 import { kerrSheetNearest, kerrSheetRise, kerrSheetSlowed, kerrSheetThroat } from './sheet_kerr'
 import { SHADOW_RADII } from './units'
+import type { SimulationSettings } from './simulation_presets'
+import type { StepSettings } from './particle_simulation'
+import { massWell } from './hole_stead'
+import { marksFieldShown } from './sheet_marks'
 
 // The well of slowed time's depth at the shadow's edge at Well Depth 1, in the hole's radii. Nature gives
 // that well no length: it is how far clocks are slowed, a share with no unit, so its depth is the scene's,
@@ -810,4 +814,183 @@ export function sendSheet<U> (set: SheetSetter<U>, u: SheetUniforms<U>, grid: Gr
   put(set, u, 'sheetPairAt', 'at.x', wave[12], 'at.y', wave[13], '', wave[14], '', wave[15])
   put(set, u, 'sheetPairFront', 'since', wave[16], 'speed', wave[17], 'soft', wave[18], '', wave[19])
   put(set, u, 'sheetShape', 'space', grid.shape, 'rim', grid.span, 'scale', spaceScale(grid.wellWidth), 'spin', grid.spin)
+}
+
+// The sheet as it is laid before the step (advance's stage laySheetAndPast in scene.ts): the record it hands the
+// stages after it
+export interface SheetLaid {
+  grid: GridSettings
+  wellWidth: number
+  wellStar: number
+  marked: boolean
+}
+// What laySheetBeforeStep reads of a frame's clocks (scene.ts's Clocks)
+export interface SheetClocks {
+  viewportWidth: number
+  viewportHeight: number
+  shortSide: number
+  state: SimulationSettings
+}
+// What laySheetBeforeStep reads of where the holes flew and what stands in the main one's stead (scene.ts's Flown)
+export interface SheetFlown {
+  horizon: number
+  planetAt: number
+  massShare: number
+  kickedX: number
+  kickedY: number
+  kickedZ: number
+  companionRadius: number
+}
+
+// The sheet laid before the particles are stepped, and the share of the field that rides it, told the step;
+// `nearDepth` is the nearest the camera anything of a hole is drawn. Allocates nothing
+export function laySheetBeforeStep (
+  frame: { grid: GridSettings }, settings: StepSettings, hole: { x: number, y: number }, pair: { phase: number },
+  sheetPose: Float64Array, equator: Float64Array, pairPlane: Float64Array, turned: Float64Array, clocks: SheetClocks,
+  flown: SheetFlown, camera: { pivot: number, sheetSeen: Float64Array }, sights: { holeScale: number }, nearDepth: number,
+  record: SheetLaid
+) {
+  const { viewportWidth, viewportHeight, shortSide, state } = clocks
+  const { horizon, planetAt, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
+  const { pivot, sheetSeen } = camera
+  const { holeScale } = sights
+  // The space sheet is a piece of the main hole's equator. It is laid out here, before the particles are
+  // stepped, because Particles on Sheet draws them on it. It is seen through a pose of the scene's camera:
+  // in 3D the camera's own, as the particles are; with 3D off the camera at rest turned about the hole by
+  // Sheet Tilt, so the sheet is seen at a slant under a field seen straight on. Its well's bottom is on the
+  // hole
+  const grid = frame.grid
+  const onSheet = state.gridRide > 0 && horizon > 0
+  // A planet lighter than the hole dents the sheet as a hole that many times smaller would, which is the well
+  // of its mass, in slowed time and in curved space alike: Well Width times its share, the well's depth at
+  // its own throat kept. Held above nothing, where the sheet lies flat
+  const wellWidth = massWell(state.gridWellWidth, massShare)
+  // The main well's bottom: a star's surface, or a planet's, which has no throat under it, in the throat's radii
+  const wellStar = planetAt > 0 ? Math.max(state.neutronSurface, planetAt / wellWidth, 1) : state.neutronSurface
+  // The flash's photons ride the sheet too, drawn or not
+  // and so do Sheet Marks
+  const marked = state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || marksFieldShown(state)
+  if (state.gridSheet > 0 || onSheet || state.gridFrontPhotons > 0 || state.gridBeams > 0 || marked) {
+    const worldPerPixel = pivot / settings.focal
+    // Well Shape: the wells drawn from slowed time toward curved space, whose well is cut at the sheet's edge
+    grid.shape = state.gridWellShape
+    grid.wellWidth = wellWidth
+    const wellRim = state.gridSpan * Math.max(viewportWidth, viewportHeight) / Math.max(horizon * holeScale * wellWidth, 0.000001)
+    // Wave Turn: the second hole along its orbit laid flat onto the equator
+    const orbitShare = companionRadius > 0 ? state.gridWaveOrbit : 0
+    let orbitX = 0
+    let orbitY = 0
+    if (orbitShare > 0) {
+      orbitOnSheet(pairPlane, pair.phase, equator[6], equator[7], equator[8], turned)
+      orbitX = turned[0] * equator[0] + turned[1] * equator[1] + turned[2] * equator[2]
+      orbitY = turned[0] * equator[3] + turned[1] * equator[4] + turned[2] * equator[5]
+    }
+    tiltedPose(state.gridTilt, pivot, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, sheetPose)
+    // Well Width draws the main well as a hole that many times larger would dent it. Well Depth is a multiple
+    // of nature's depth: the well of time TIME_WELL of the hole's own radii deep at the shadow's edge, whatever
+    // Well Width is, the well of space that larger hole's Flamm surface (spaceScale). Round a spin the well is
+    // Kerr's equator for the spin's part along the sheet's normal, the one matter on the sheet moves by
+    // (sheetSpin in step_sheet.ts)
+    const sheetSpin = settings.spinRight * equator[6] - settings.spinUp * equator[7] - settings.spinToward * equator[8]
+    laySheet(
+      grid, sheetSeen, pivot, settings.focal, settings.vanishX, settings.vanishY, worldPerPixel, nearDepth, equator,
+      settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, horizon * wellWidth, state.gridDepth * TIME_WELL / wellWidth,
+      settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, companionRadius,
+      (hole.x - settings.vanishX + kickedX) * worldPerPixel, (hole.y - settings.vanishY + kickedY) * worldPerPixel,
+      pivot + kickedZ * worldPerPixel, pairPlane[6], pairPlane[7], pairPlane[8], orbitX, orbitY, orbitShare, state.gridLift, state.gridWell2Bottom, wellStar, sheetSpin, wellRim
+    )
+    placeSheet(grid, equator, state.gridCell / 100 * shortSide, viewportWidth, viewportHeight, state.gridSpan, state.gridFade)
+    grid.waveLift = state.gridWaveLift
+  }
+  // Particles on Sheet: that share of the field lives on the sheet (stepSheet in field_step.ts), and the
+  // flows within Ride Depth of the equator are laid on it, as it lies now. Seen through the sheet of the
+  // frame before, as a stroke of the 3D camera is, every slow particle would be drawn as a long line while
+  // the camera moves
+  settings.ride = onSheet ? state.gridRide : 0
+  settings.rideDepth = state.gridRideDepth * horizon
+  grid.rideSoft = state.gridRideSoft
+  grid.rideFar = state.gridRideFar
+  grid.rideWave = state.gridRideWave
+  grid.rideCut = state.gridRideCut
+  record.grid = grid
+  record.wellWidth = wellWidth
+  record.wellStar = wellStar
+  record.marked = marked
+}
+
+// What the composite is handed of the lensed grid (CompositeSettings of particle_renderer.ts holds it)
+export interface GridSkyLaid {
+  gridPull: number
+  gridColor: SceneColor
+  gridCell: number
+  gridSide: number
+}
+
+/**
+ * Lays the lensed grid on the composite: `massShare` the share of the hole's mass the pull grows with,
+ * `shortSide` CSS pixels.
+ */
+export function layGridSky (composite: GridSkyLaid, state: SimulationSettings, massShare: number, shortSide: number) {
+  // The space grid: the flat one is read through the lens in the composite pass, the sheet is laid
+  // over the frame with its well under the black hole
+  const gridCell = state.gridCell / 100 * shortSide
+  // Grid Zoom shrinks the lensed grid by powers of ten; with the decades only its part after the point,
+  // which they draw seamlessly, so the cell never grows back on a track's way between two keys
+  const gridZoom = state.gridSkyDecades > 0 ? state.gridSkyZoom - Math.floor(state.gridSkyZoom) : state.gridSkyZoom
+  composite.gridPull = state.gridSkyPull * massShare
+  readSceneColor(composite.gridColor, state.gridColor)
+  composite.gridCell = gridCell * Math.pow(10, -gridZoom)
+  composite.gridSide = shortSide
+}
+
+/**
+ * Lays what the sheet's drawing reads of its lines, its light and Light Front's band, while the sheet is drawn:
+ * `planetAt` a planet's radius on the screen (0 for none), `wellWidth` the well's, `flashX` and `flashY` the
+ * flash's place from the main hole in the plane's units.
+ */
+export function laySheetLines (
+  grid: GridSettings, state: SimulationSettings, planetAt: number, wellWidth: number, flashX: number, flashY: number
+) {
+  if (state.gridSheet > 0) {
+    grid.lineWidth = state.gridLine
+    grid.lineScale = state.gridLineNear
+    grid.clearFrom = state.gridClearing
+    grid.clearTo = state.gridClearingEdge
+    grid.rings = state.gridRings
+    grid.spokes = state.gridSpokes
+    grid.ringSpacing = state.gridRingSpacing
+    grid.lensed = state.gridLensed
+    grid.throatGlow = state.gridThroatGlow
+    grid.body = planetAt > 0 ? Math.max(planetAt / wellWidth, 1) : 0
+    grid.throatCurve = state.gridThroatCurve
+    grid.light = state.gridLight
+    grid.lightReach = state.gridLightReach
+    readSceneColor(grid.lightColor, state.gridLightColor)
+    grid.front = state.gridFront
+    if (state.gridFront > 0) {
+      grid.frontX = flashX
+      grid.frontY = flashY
+      grid.frontRun = state.gridFrontRun
+      const width = state.gridFrontWidth
+      const lead = state.gridFrontLead
+      grid.frontLead = width * lead
+      grid.frontTail = width * (1 - lead)
+      grid.frontGhost = state.gridFrontGhost
+      grid.frontPulses = Math.round(state.gridFrontPulses)
+      grid.frontPulseGap = state.gridFrontPulseGap
+      readSceneColor(grid.frontColor, state.gridFrontColor)
+      readSceneColor(grid.frontGhostColor, state.gridFrontGhostColor)
+    }
+  }
+}
+
+/**
+ * Lays the sheet's waves (waveSheet) while anything draws the sheet or rides it: its lines, the field riding its
+ * wave (`ride` the step's Ride), the photons, the beams, the field's ring (`ringShown` its brightness) or Sheet
+ * Marks (`marked`).
+ */
+export function waveRidden (
+  grid: GridSettings, waves: SheetWaveSource, state: SimulationSettings, ride: number, ringShown: number, marked: boolean
+) {
+  if (state.gridSheet > 0 || (ride > 0 && state.gridRideWave > 0) || state.gridFrontPhotons > 0 || state.gridBeams > 0 || ringShown > 0 || marked) waveSheet(grid, waves)
 }

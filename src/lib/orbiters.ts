@@ -45,6 +45,8 @@ import {
   PAIR_LIGHT, PAIR_PLACES, PAIR_ROW, PAIR_SIZES, PAIR_SPEEDS, PAIR_SPIN, kerrBeside, kerrMotion, labPlace, labSpeedOf, ownPace as framePace, ownPlace,
   ownSpeedOf, pairBoostBy, pairClock, pairClockOf, pairField as pairFieldAt, pairLapse, pairMotion, pairSeen, pairTimeRate, pairWhirled
 } from './pair_metric'
+import type { StepSettings } from './particle_simulation'
+import type { SimulationSettings } from './simulation_presets'
 
 // A star's motion as the picture shows it, then as the observers at rest beside the holes count it (stepOrbiters)
 const shownMotion = new Float64Array(3)
@@ -2846,4 +2848,152 @@ export function stepOrbiters (
   }
 
   return count
+}
+
+// What a frame of the stars hands the renderer (FrameInput of particle_renderer.ts holds it)
+export interface StarsLaid {
+  orbitCount: number
+  orbitRowNew: boolean
+  orbitDimmed: number
+  orbitFramed: boolean
+  orbitSpin: Float32Array
+  orbitX: number
+  orbitY: number
+  orbitUnit: number
+}
+
+// What the scene keeps of the stars from one frame to the next (its `own`)
+export interface StarsOwn {
+  starIndexMade: number
+  tearings: number
+}
+
+/**
+ * Steps a frame of the orbiting stars and a torn star's debris, a stage of advance (scene.ts) calls it on a frame
+ * that moves the scene: their tuning and the second hole as the stars' unit takes them, the stars themselves
+ * (stepOrbiters), a star torn this frame handed to the step (`settings`) and what the renderer draws them by.
+ * Lengths of the scene are CSS pixels, `dt` seconds, `speed` the flight as kickOrbiters takes it.
+ */
+export function stepTheStars (
+  frame: StarsLaid, own: StarsOwn, orbiters: Orbiters, orbitTuning: OrbitTuning, starIndexTable: Float64Array, starBodies: StarBody[],
+  pair: StarsPair, settings: StepSettings, state: SimulationSettings, world: StarsWorld, palette: PaletteSampler,
+  equator: ArrayLike<number>, seenTurn: ArrayLike<number>, dt: number, speed: number,
+  mainSceneX: number, mainSceneY: number, mainSceneZ: number, companionSceneX: number, companionSceneY: number, companionSceneZ: number,
+  shadowRadius: number, mainTaken: number, secondTaken: number, holeGrowth: number, massShare: number, lighter: number, starPush: number,
+  holeX: number, holeY: number
+) {
+  // The orbiting stars circle the hole at its full size and light up as it forms. The renderer keeps
+  // the stretches they fly and draws the traces from them, around the hole as it is this frame
+  // A star is torn where its size and mass say (tidal_debris.ts): Tidal Radius times its r_t round each hole,
+  // the star's radius and mass a power of ten of the main hole's Schwarzschild radius and mass, carried
+  // into the stars' unit, the hole as it has grown; Debris Spread times nature's spread of its debris's
+  // energy. Its table of mass is solved anew when Star Index changes
+  orbitTuning.starRadius = Math.pow(10, state.orbitStarRadius) / pair.growth
+  orbitTuning.starMass = Math.pow(10, state.orbitStarMass) / pair.growth
+  orbitTuning.starTable = starIndexTable
+  if (state.orbitStarIndex !== own.starIndexMade && state.orbitTidal > 0 && state.orbitCount > 0) {
+    own.starIndexMade = state.orbitStarIndex
+    starTable(state.orbitStarIndex, starIndexTable)
+  }
+  // They move by Kerr's law round the spin the field feels, about its axis as it stands in the scene (x
+  // right, y down, z away), and are born near the equator. They are taken at the surface of no return
+  // the field is taken at (noReturn in units.ts), pulled by the mass of what stands there (a planet's
+  // own; round a lone hole in a growing space the comoving camera's lighter hole the step pulls with, F41, so
+  // their well, lift and push are that hole's), as much of it as has formed, as the field is, and move by Far
+  // Clock of a far camera's clock. The
+  // second hole pulls them by the same law from where it stands off the main one, round its own spin, in
+  // their unit, the Schwarzschild radius of the main hole as it has grown, at its full size as they are;
+  // its mass is what the main one has not taken of it yet, so the two weigh together what the pair weighs
+  // less what its waves have carried away, all the way into one (leaveMass). It takes them at its own
+  // surface of no return, which no planet in the main hole's stead moves. Each is a row of the bodies' list
+  // (StarBody), the main one at the stars' origin, its Schwarzschild radius its mass
+  const starUnit = SHADOW_RADII / pair.growth
+  const first = starBodies[0]
+  first.mass = massShare * lighter * holeGrowth
+  first.x = 0
+  first.y = 0
+  first.z = 0
+  first.radius = first.mass
+  first.taken = mainTaken * holeGrowth
+  first.spinX = settings.spinRight
+  first.spinY = -settings.spinUp
+  first.spinZ = -settings.spinToward
+  const second = starBodies[1]
+  second.mass = pair.companion * (1 - pair.merged) / pair.growth
+  second.x = (companionSceneX - mainSceneX) * starUnit
+  second.y = (companionSceneY - mainSceneY) * starUnit
+  second.z = (companionSceneZ - mainSceneZ) * starUnit
+  second.radius = pair.companion / pair.growth
+  second.taken = secondTaken * second.radius
+  second.spinX = settings.companionSpinRight
+  second.spinY = -settings.companionSpinUp
+  second.spinZ = -settings.companionSpinToward
+  // A change of the flight pushes them as it pushes the field, in the world's speed of light, scene units
+  // per 60 Hz frame at the hole's depth; they keep time by it, Orbit Speed times
+  kickOrbiters(orbiters, speed, settings.light * settings.holeDepth / settings.focal)
+  frame.orbitCount = stepOrbiters(
+    orbiters, state.orbitCount, state.orbitSize, state.orbitEccentricity, state.orbitSpeed, dt,
+    shadowRadius, starBodies, equator, world.light,
+    holeGrowth * state.orbitBrightness, state.orbitTrail, palette, settings.ringEnergy, orbitTuning, seenTurn,
+    state.gravityFarClock, settings.holeLift, starPush
+  )
+  // A star torn this frame, whole or in part: Debris Share of the field times the share of the star the pass
+  // took becomes its debris, from its outer layers, on its orbit (field_step.ts), placed by its own table of
+  // mass, sent to the step when it is not the last sent: Star Index's, or what an earlier pass left of it
+  if (orbiters.torn && state.orbitTidalShare > 0) {
+    const torn = orbiters.tornAt
+    let sameTable = true
+    for (let j = 0; j < STAR_TABLE; j++) sameTable = sameTable && settings.starTable[j] === Math.fround(orbiters.tornTable[j])
+    if (!sameTable) {
+      settings.starTable.set(orbiters.tornTable)
+      settings.starTableMade++
+    }
+    settings.burst = state.orbitTidalShare * torn[12]
+    settings.burstLost = torn[12]
+    settings.burstX = torn[0]
+    settings.burstY = torn[1]
+    settings.burstZ = torn[2]
+    settings.burstVX = torn[3]
+    settings.burstVY = torn[4]
+    settings.burstVZ = torn[5]
+    settings.burstRadius = torn[13]
+    settings.burstIndex = torn[14]
+    settings.burstBodyVX = torn[6]
+    settings.burstBodyVY = torn[7]
+    settings.burstBodyVZ = torn[8]
+    settings.burstKickX = torn[9]
+    settings.burstKickY = torn[10]
+    settings.burstKickZ = torn[11]
+    settings.burstSeed = ++own.tearings % 65536
+    settings.gasMatter = 1
+  }
+  frame.orbitRowNew = orbiters.rowNew
+  frame.orbitDimmed = orbiters.dimmed
+  frame.orbitFramed = orbiters.dimmed <= orbiters.framedTill
+  // The main hole's spin as the stars move round it (stepOrbiters' own: with gravity on and a mass to pull them),
+  // its axis turned round where their time runs backwards, as their motion's is: Kerr's ray of each image takes it
+  // (starKerr of line_shaders.ts, F40)
+  const starSpin = massShare * holeGrowth > 0 && orbitTuning.gravity > 0
+    ? Math.sqrt(settings.spinRight * settings.spinRight + settings.spinUp * settings.spinUp + settings.spinToward * settings.spinToward)
+    : 0
+  const starAxis = starSpin > 0 ? (state.orbitSpeed * dt < 0 ? -1 : 1) / starSpin : 0
+  frame.orbitSpin[0] = settings.spinRight * starAxis
+  frame.orbitSpin[1] = -settings.spinUp * starAxis
+  frame.orbitSpin[2] = -settings.spinToward * starAxis
+  frame.orbitSpin[3] = starSpin
+  frame.orbitX = holeX
+  frame.orbitY = holeY
+  frame.orbitUnit = shadowRadius / SHADOW_RADII
+}
+
+// The pair as the stars take it (Pair of companion.ts): its growth, the second hole's size and how much of it has merged
+export interface StarsPair {
+  growth: number
+  companion: number
+  merged: number
+}
+
+// The world's speed of light as the stars take it (World of units.ts)
+export interface StarsWorld {
+  light: number
 }

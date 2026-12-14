@@ -63,6 +63,7 @@ import { kerrTone, readSpinNodes } from './ringdown'
 import { CRITICAL_IMPACT } from './units'
 import { KERR_TONE_NODES } from './ringdown_table'
 import { RING_SHAPE_SHARES, RING_STRAIN_RATIOS } from './ring_strain_table'
+import { mergerShape, type MergerRing } from './merger_ring'
 
 // The strain a struck hole sends far away, for each tone, against its horizon's shape: the tone's own ratio Q,
 // read again only when the spin moves from the table scripts/ringdown/strain.mjs solves from Teukolsky's
@@ -677,3 +678,115 @@ export const RING_GLSL = `  // One term of a ringing hole read along the directi
     vec2 form = xx * (n.x * n.x) + xy * (n.x * n.y) + yy * (n.y * n.y);
     return exp(-fade * max(t, 0.0)) * (form.x * cos(pitch * t) + form.y * sin(pitch * t));
   }`
+
+// The numbers of the ringing a frame reads: since the strike and the merger (in the merger's unit), the merger's
+// ringing of the light and the most of its oval
+export interface RingingNow {
+  sinceRing: number
+  sinceMerger: number
+  mergerUnit: number
+  ringing: number
+  mergerMost: number
+}
+
+// A struck hole's ringing and the horizon's shape as a frame lays them, in the plane `ringPlane` the ringing oval
+// lies in, about the spin as the camera sees it (`sceneRight`, `sceneUp`, `sceneToward`; the hole's own tilt and
+// axis while it has none): the ring's swing into `own.ringdown`, the horizon's harmonics into `holeShape`
+// (`struckShape`, `ringNow` and `ringRead` scratch), and the ring's light returned
+export function layRinging (
+  struck: Ring, ringTiming: { frequency: number, decay: number }, ringPlane: ArrayLike<number>, ringNow: Float64Array,
+  ringRead: Float64Array, holeShape: Float64Array, struckShape: Float64Array, pairOval: Float64Array, merged: MergerRing,
+  seenTurn: ArrayLike<number>, own: { ringdown: number },
+  state: { ringdownAmplitude: number, ringFormed: number, ringFlicker: number }, ringings: RingingNow, spin: number,
+  sceneRight: number, sceneUp: number, sceneToward: number, ownTilt: number, ownAxis: number
+): number {
+  const { sinceRing, sinceMerger, mergerUnit, ringing, mergerMost } = ringings
+  // A struck hole rings in its five tones about its spin as it now stands (ring_modes.ts): the strike pushes
+  // the horizon toward an oval in this plane, long along its first direction, and each tone takes its part.
+  // Without spin the oval swings along the plane's first direction and across, as a bell does
+  const struckAxis = Math.hypot(sceneRight, sceneUp, sceneToward)
+  strikeRing(
+    struck, spin,
+    struckAxis > 0 ? sceneRight / struckAxis : -Math.sin(ownTilt) * Math.sin(ownAxis),
+    struckAxis > 0 ? -sceneUp / struckAxis : -Math.sin(ownTilt) * Math.cos(ownAxis),
+    struckAxis > 0 ? -sceneToward / struckAxis : -Math.cos(ownTilt),
+    ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5],
+    2 * Math.PI * ringTiming.frequency, 1 / ringTiming.decay
+  )
+  ringShape(struck, sinceRing, ringNow)
+  // The ring's light flickers with the oval's swing along the strike's own, and with the merger's
+  shapeForm(ringNow, ringPlane[0], ringPlane[1], ringPlane[2], ringPlane[3], ringPlane[4], ringPlane[5], ringRead, 0)
+  const ringdown = state.ringdownAmplitude * 0.5 * (ringRead[0] - ringRead[2]) + ringing
+  const ringPower = state.ringFormed * Math.max(1 + state.ringFlicker * ringdown, 0)
+  own.ringdown = ringdown
+  // The horizon's shape on the picture as harmonics of its angle (holeShape: the mean, then h_1 to h_5): Wobble
+  // Size times the struck hole's shape, its l = 2 and l = 4 parts about its spin (ringOval), the pair's oval as
+  // they close, and once they are one the merger's modes, Merger Oval times their share of the radius
+  holeShape.fill(0)
+  if (mergerMost !== 0) {
+    mergerShape(merged, sinceMerger / mergerUnit, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], mergerMost, holeShape, 0)
+  }
+  struckShape.fill(0)
+  ringOval(struck, sinceRing, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], state.ringdownAmplitude, struckShape, 0)
+  for (let part = 0; part < holeShape.length; part++) holeShape[part] += struckShape[part]
+  // xx n.x^2 + xy n.x n.y + yy n.y^2 = (xx + yy) / 2 + Re((xx - yy - i xy) / 2 (n.x + i n.y)^2)
+  shapeForm(pairOval, seenTurn[0], seenTurn[1], seenTurn[2], seenTurn[3], seenTurn[4], seenTurn[5], ringRead, 0)
+  holeShape[0] += 0.5 * (ringRead[0] + ringRead[2])
+  holeShape[3] += 0.5 * (ringRead[0] - ringRead[2])
+  holeShape[4] -= 0.5 * ringRead[1]
+  return ringPower
+}
+
+// A ringdown wobble smaller than this share of the radius no longer shows, so the oval is switched off
+const MIN_HOLE_OVAL = 1e-4
+
+// What the composite is handed of the ringing horizon (CompositeSettings of particle_renderer.ts holds it)
+export interface HoleRingLaid {
+  holeOval: Float32Array
+  ringBend: Float32Array
+}
+
+/**
+ * Lays the ringing horizon's oval and the struck hole's quadrupole bend on the composite and says whether the
+ * horizon is an oval: `horizon` the shadow's radius on the screen, `since` seconds since the strike, `wobble`
+ * Wobble Size, `holeShape` the horizon's harmonics, `struckShape` the struck hole's, `quad` scratch for its
+ * quadrupole, `seenTurn` the camera's right, down and ahead in the scene.
+ */
+export function layHoleRing (
+  composite: HoleRingLaid, struck: Ring, horizon: number, since: number, wobble: number,
+  holeShape: Float64Array, struckShape: Float64Array, quad: Float64Array, seenTurn: ArrayLike<number>
+) {
+  // The ringing horizon's shape, its harmonics worked out on the picture
+  let shaped = 0
+  for (let part = 0; part < holeShape.length; part++) shaped += Math.abs(holeShape[part])
+  const oval = horizon > 0 && shaped > MIN_HOLE_OVAL
+  for (let part = 0; part < holeShape.length; part++) composite.holeOval[part] = oval ? holeShape[part] : 0
+  // The struck hole's quadrupole in the camera's right, down and ahead, Wobble Size times its own, M^3 (xx,
+  // yy, zz, then xy, xz, yz), and its part of the oval (the mean, h_2 and h_4), which the composite lets go
+  // where the quadrupole's bend takes over (ringBend in ring_modes.ts); all nought while it does not ring
+  const bent = composite.ringBend
+  bent.fill(0)
+  if (oval && struck.rings && since > 0 && wobble !== 0) {
+    ringQuadrupole(struck, since, quad)
+    const q = quad
+    for (let row = 0; row < 3; row++) {
+      for (let col = row; col < 3; col++) {
+        const ax = seenTurn[3 * row]
+        const ay = seenTurn[3 * row + 1]
+        const az = seenTurn[3 * row + 2]
+        const bx = seenTurn[3 * col]
+        const by = seenTurn[3 * col + 1]
+        const bz = seenTurn[3 * col + 2]
+        const value = wobble * (
+          ax * (q[0] * bx + q[1] * by + q[2] * bz) + ay * (q[1] * bx + q[3] * by + q[4] * bz) + az * (q[2] * bx + q[4] * by + q[5] * bz))
+        bent[row === col ? row : row + col + 2] = value
+      }
+    }
+    bent[6] = struckShape[0]
+    bent[7] = struckShape[3]
+    bent[8] = struckShape[4]
+    bent[9] = struckShape[7]
+    bent[10] = struckShape[8]
+  }
+  return oval
+}

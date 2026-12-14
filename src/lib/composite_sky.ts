@@ -3,13 +3,13 @@
 // pass's fragment shader; the laws are in docs/scene.md, "3D's places and sky"
 
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
-import { WEB_STARS } from './cosmic_clock'
+import { WEB_STARS, fillWebStars } from './cosmic_clock'
+import { readSceneColor, type SceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
+import { DEGREE } from './units'
 
 // The sky's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const SKY_ROWS = {
-  // The sky's centre on the picture and the focal length the camera sees it through, then the radius of its
-  // sphere, CSS pixels
-  skyLens: ['centre.x', 'centre.y', 'focal', 'radius'],
   // The share of its cell a star may stand in, the stars a cell may hold, the rings of neighbouring cells
   // whose stars are drawn here
   starGrid: ['spread', 'perCell', 'rings'],
@@ -418,3 +418,94 @@ export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
       // Round the sky's centre too, the wall the cosmic web lies within
       emitted += screenLight(primordialPlasma(cssPx - u_skyLens_centre) * u_plasma);
     }`
+
+// A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
+// spread is the 0.6 the shader held before the size was a setting
+const STAR_SIZE = 1.55
+export const STAR_SPREAD = 0.6
+
+// What the composite is handed of the sky (CompositeSettings of particle_renderer.ts holds it)
+export interface SkyLaid {
+  backgroundStars: number
+  skyVanishX: number
+  skyVanishY: number
+  nebula: number
+  web: number
+  webCell: number
+  webHole: number
+  webColor: SceneColor
+  webStars: Float64Array
+  plasma: number
+  plasmaRadius: number
+  plasmaDepth: number
+  plasmaColor: SceneColor
+  plasmaHot: SceneColor
+  nebulaColor: SceneColor
+  nebulaColorDeep: SceneColor
+  nebulaColorCore: SceneColor
+  turn: Float32Array
+  nebulaSpaceX: number
+  nebulaSpaceY: number
+  nebulaSpaceZ: number
+  starSpread: number
+  starWarm: SceneColor
+  starCool: SceneColor
+}
+
+// The age the web's galaxies were last worked out at: a number the scene carries from one frame to the next (its `own`)
+export interface WebStarsHeld {
+  webStarsAge: number
+}
+
+/**
+ * Lays a frame's sky: `vanishX` and `vanishY` the field's vanishing point, `shortSide` CSS pixels, `dt` the
+ * frame's length in seconds, `nebulaSpace` the way the clouds have come through space, carried from frame to frame.
+ */
+export function laySky (
+  composite: SkyLaid, held: WebStarsHeld, nebulaSpace: number[], state: SimulationSettings,
+  vanishX: number, vanishY: number, shortSide: number, dt: number
+) {
+  // Sky Light dims the whole sky together: the stars, the nebula, the cosmic web and the plasma
+  composite.backgroundStars = state.skyLight * state.starsBrightness
+  // The field's vanishing point, which Sky Center moves the sky's centre toward
+  composite.skyVanishX = vanishX
+  composite.skyVanishY = vanishY
+  composite.nebula = state.skyLight * state.nebula
+  // The cosmic web is part of the sky too
+  composite.web = state.skyLight * state.cosmicWeb
+  composite.webCell = state.cosmicWebCell / 100 * shortSide
+  composite.webHole = state.cosmicWebHole / 100 * shortSide
+  readSceneColor(composite.webColor, state.cosmicWebColor)
+  // The web's galaxies by the stars they held when their light left, while the plasma's wall stands round them
+  // and tells how far back each is seen; worked out again only when the age it is seen at moves
+  if (composite.web > 0 && state.skyLight * state.plasma > 0 && state.cosmicWebAge !== held.webStarsAge) {
+    fillWebStars(composite.webStars, state.cosmicWebAge)
+    held.webStarsAge = state.cosmicWebAge
+  }
+  // The primordial plasma beyond the cosmic web, round the same centre
+  composite.plasma = state.skyLight * state.plasma
+  composite.plasmaRadius = state.plasmaRadius / 100 * shortSide
+  composite.plasmaDepth = state.plasmaDepth / 100 * shortSide
+  readSceneColor(composite.plasmaColor, state.plasmaColor)
+  readSceneColor(composite.plasmaHot, state.plasmaHotColor)
+  readSceneColor(composite.nebulaColor, state.nebulaColor)
+  readSceneColor(composite.nebulaColorDeep, state.nebulaColorDeep)
+  readSceneColor(composite.nebulaColorCore, state.nebulaColorCore)
+  // The sky's clouds are read further along through space by the drift, CSS pixels a second, along the
+  // scene's own right and down or, by Drift Follows Camera, along the camera's, kept as the way they have
+  // come so the camera's turn moves them on from where they are
+  const driftX = -state.nebulaDrift * Math.cos(state.nebulaDriftAngle * DEGREE)
+  const driftY = state.nebulaDrift * Math.sin(state.nebulaDriftAngle * DEGREE)
+  const driftFollow = state.nebulaDriftFollow
+  const driftTurn = composite.turn
+  nebulaSpace[0] += (driftX * (1 - driftFollow + driftFollow * driftTurn[0]) + driftY * driftFollow * driftTurn[3]) * dt
+  nebulaSpace[1] += (driftX * driftFollow * driftTurn[1] + driftY * (1 - driftFollow + driftFollow * driftTurn[4])) * dt
+  nebulaSpace[2] += (driftX * driftFollow * driftTurn[2] + driftY * driftFollow * driftTurn[5]) * dt
+  composite.nebulaSpaceX = nebulaSpace[0]
+  composite.nebulaSpaceY = nebulaSpace[1]
+  composite.nebulaSpaceZ = nebulaSpace[2]
+  const starSize = state.starsSize / STAR_SIZE
+  composite.starSpread = STAR_SPREAD * starSize * starSize
+  readSceneColor(composite.starWarm, state.starsColorWarm)
+  readSceneColor(composite.starCool, state.starsColorCool)
+}

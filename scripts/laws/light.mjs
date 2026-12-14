@@ -311,7 +311,7 @@ export default function light ({ law }, m) {
     // shadow's light; the glare 2 R from the hole, which is where it is read
     const parts = {
       sky: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_plasma: 1, u_plasmaHot: [0.3, 0.22, 0.4] } },
-      'white hole': { at: [W / 2, H / 2, 0, 1], set: { u_whiteHole: 1, u_whiteColor: [0.6, 0.5, 0.45] } },
+      'white hole': { at: [W / 2, H / 2, 0, 1], set: { u_whiteHole: 1, u_horizonGrowth: [0, 1], u_whiteColor: [0.6, 0.5, 0.45] } },
       glare: { at: [W / 2 + 3 * R, H / 2, 0, 1], set: { u_sourcePower: 0.5, u_glareRadius: 60, u_center: [W / 2 + 2 * R, H / 2], u_colorFlash: [1, 0.9, 0.7] } },
       planet: {
         at: [W / 2 + 0.3 * R, H / 2 - 0.2 * R, 0, 1],

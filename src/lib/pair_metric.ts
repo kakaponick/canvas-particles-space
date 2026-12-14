@@ -14,9 +14,10 @@
 // The main thread steps the stars by it every frame, so what it works with allocates nothing: a pair is one
 // row of numbers (PAIR_ROW), a body another, and what a point of the field is lives in this module's arrays.
 
-import { kerrLapse } from './kerr_orbit'
-import { heldStill, kerrSeen } from './shift_light'
-import { SHADOW_RADII, LEAST_CLIMB, holeWell } from './units'
+import { grownRest, kerrLapse } from './kerr_orbit'
+import { climbSeen, heldStill, kerrSeen, restWell } from './shift_light'
+import { PAIR_FLOOR, SHADOW_RADII, LEAST_CLIMB, holeWell, shellPace } from './units'
+import type { StepSettings } from './particle_simulation'
 
 export type Vec3 = [number, number, number]
 
@@ -1663,4 +1664,113 @@ export function pairSeen (
   frame[1] = fy / weights
   frame[2] = fz / weights
   return out
+}
+
+// The camera's climb out of the holes' wells, as a frame lays it into the step's settings (cameraClimb): the camera
+// at pose's c - A^T b, the pivot at the black hole's depth; climbPair, climbPlace and climbMetric are scratch (the
+// pair's row, the camera's place and the metric there), made once with the scene
+export function layCameraClimb (
+  settings: StepSettings, pose: ArrayLike<number>, pivot: number, climbPair: Float64Array, climbPlace: Float64Array,
+  climbMetric: Float64Array
+) {
+  // The camera's own climb: it stands at rest in the holes' wells, where its clock runs slower than a far one's,
+  // so all it sees comes in bluer by the root of -g_00 there, 1.018 times 28.9 r_s from the default hole at
+  // Redshift 1 (restWell, climbSeen), to the power of Redshift as a particle's climb is; the step, the lines and
+  // the composite take it. It stands at c - A^T b in the scene (cameraPose), by its true distance from each hole,
+  // the step's r_s of each, and round a spin by its angle from the axis as the step has it. Round two holes it is
+  // the pair's metric's (F34 of docs/physics_plan.md, 13.12.2026, where F29's product of the two wells stood):
+  // -g_00 where the camera stands (pairMetric of pair_metric.ts), the product of the holes' own with the terms the
+  // two share, Einstein, Infeld and Hoffmann's interaction and the gauge's, and where the holes move or spin the
+  // terms of their motion and Kerr's, at their speeds this frame (above) and the accelerations of their circle
+  // about their centre of mass, as the step's pairAt carries them. The camera stands at rest in the coordinates,
+  // so its clock runs sqrt(-g_00) of theirs, exactly, and a body at rest beside it, whose light the step climbs out
+  // of the same metric (pairLapse of step_light.ts), is seen unshifted
+  let cameraClimb = 0
+  if (settings.holeRadius > 0 && settings.gravityRedshift > 0 && settings.holeWorldX === settings.holeWorldX) {
+    const perPixel = pivot / settings.focal / SHADOW_RADII
+    const atX = -(pose[0] * pose[9] + pose[3] * pose[10] + pose[6] * pose[11])
+    const atY = -(pose[1] * pose[9] + pose[4] * pose[10] + pose[7] * pose[11])
+    const atZ = pivot - (pose[2] * pose[9] + pose[5] * pose[10] + pose[8] * pose[11])
+    const turns = settings.gravityStrength > 0 && settings.light > 0
+    const pairLight = settings.light * pivot / settings.focal
+    if (settings.companionRadius > 0 && pairLight > 0) {
+      const firstRs = settings.holeRadius * settings.holeMass * perPixel
+      const secondRs = settings.companionRadius * perPixel
+      const dx = settings.companionWorldX - settings.holeWorldX
+      const dy = settings.companionWorldY - settings.holeWorldY
+      const dz = settings.companionWorldZ - settings.holeWorldZ
+      const vx = settings.companionVelX - settings.holeVelX
+      const vy = settings.companionVelY - settings.holeVelY
+      const vz = settings.companionVelZ - settings.holeVelZ
+      // The circle's rate squared, |d x v|^2 / d^4, and each hole's acceleration toward the centre at its share
+      const tx = dy * vz - dz * vy
+      const ty = dz * vx - dx * vz
+      const tz = dx * vy - dy * vx
+      const gapSq = dx * dx + dy * dy + dz * dz
+      const rateSq = gapSq > 0 ? (tx * tx + ty * ty + tz * tz) / (gapSq * gapSq) : 0
+      const firstShare = firstRs / Math.max(firstRs + secondRs, 1e-12)
+      const secondShare = 1 - firstShare
+      climbPair[PAIR_PLACES] = settings.holeWorldX
+      climbPair[PAIR_PLACES + 1] = settings.holeWorldY
+      climbPair[PAIR_PLACES + 2] = settings.holeWorldZ
+      climbPair[PAIR_PLACES + 3] = settings.companionWorldX
+      climbPair[PAIR_PLACES + 4] = settings.companionWorldY
+      climbPair[PAIR_PLACES + 5] = settings.companionWorldZ
+      climbPair[PAIR_SPEEDS] = settings.holeVelX
+      climbPair[PAIR_SPEEDS + 1] = settings.holeVelY
+      climbPair[PAIR_SPEEDS + 2] = settings.holeVelZ
+      climbPair[PAIR_SPEEDS + 3] = settings.companionVelX
+      climbPair[PAIR_SPEEDS + 4] = settings.companionVelY
+      climbPair[PAIR_SPEEDS + 5] = settings.companionVelZ
+      climbPair[PAIR_FALLS] = secondShare * rateSq * dx
+      climbPair[PAIR_FALLS + 1] = secondShare * rateSq * dy
+      climbPair[PAIR_FALLS + 2] = secondShare * rateSq * dz
+      climbPair[PAIR_FALLS + 3] = -firstShare * rateSq * dx
+      climbPair[PAIR_FALLS + 4] = -firstShare * rateSq * dy
+      climbPair[PAIR_FALLS + 5] = -firstShare * rateSq * dz
+      climbPair[PAIR_SIZES] = firstRs
+      climbPair[PAIR_SIZES + 1] = secondRs
+      // (no camera stands within a floor: there it would be inside a horizon)
+      climbPair[PAIR_FLOORS] = PAIR_FLOOR * firstRs
+      climbPair[PAIR_FLOORS + 1] = PAIR_FLOOR * secondRs
+      climbPair[PAIR_LIGHT] = pairLight
+      climbPair[PAIR_SPIN] = turns ? settings.spinRight : 0
+      climbPair[PAIR_SPIN + 1] = turns ? -settings.spinUp : 0
+      climbPair[PAIR_SPIN + 2] = turns ? -settings.spinToward : 0
+      climbPair[PAIR_SPIN + 3] = turns ? settings.companionSpinRight : 0
+      climbPair[PAIR_SPIN + 4] = turns ? -settings.companionSpinUp : 0
+      climbPair[PAIR_SPIN + 5] = turns ? -settings.companionSpinToward : 0
+      climbPlace[0] = atX
+      climbPlace[1] = atY
+      climbPlace[2] = atZ
+      pairMetric(climbPair, climbPlace, climbMetric)
+      cameraClimb = climbSeen(-climbMetric[0], settings.gravityRedshift)
+    } else {
+      for (let k = 0; k < 2; k++) {
+        const rs = (k === 0 ? settings.holeRadius * settings.holeMass : settings.companionRadius) * perPixel
+        if (rs <= 0) continue
+        const fromX = atX - (k === 0 ? settings.holeWorldX : settings.companionWorldX)
+        const fromY = atY - (k === 0 ? settings.holeWorldY : settings.companionWorldY)
+        const fromZ = atZ - (k === 0 ? settings.holeWorldZ : settings.companionWorldZ)
+        const dist = Math.sqrt(fromX * fromX + fromY * fromY + fromZ * fromZ)
+        const axisX = k === 0 ? settings.spinRight : settings.companionSpinRight
+        const axisY = -(k === 0 ? settings.spinUp : settings.companionSpinUp)
+        const axisZ = -(k === 0 ? settings.spinToward : settings.companionSpinToward)
+        const spin = turns ? Math.sqrt(axisX * axisX + axisY * axisY + axisZ * axisZ) : 0
+        const up = spin > 0 && dist > 0 ? (fromX * axisX + fromY * axisY + fromZ * axisZ) / (spin * dist) : 0
+        // The camera that moves with the growth (F41) keeps no clock at rest: its own runs shellPace of the step's far
+        // clock (McVittie's comoving observer, F / sqrt(F + (H D / c)^2 / g_0) within the turnaround radius, the
+        // free fall's count past it), which every particle's climb is counted against (wellOf of step_laws.ts), so all
+        // it sees comes in 1 / pace bluer, whichever way it comes; its well for climbSeen is pace^2. The light's
+        // stretch over its way (E9, stretched of step_light.ts, by McVittie's clock while this camera stands) carries
+        // the Doppler of the camera's carry against the static frame, so no term of its direction joins it
+        const comovingClimb = k === 0 && settings.lensGrowth !== 0 && settings.holeLift > 0
+        const pace = comovingClimb ? shellPace(dist / rs, settings.holeLift) : 0
+        const well = comovingClimb ? pace * pace : k === 0 && spin > 0 && settings.spinGrowth > 0 ?
+          grownRest(dist / rs, up, spin, settings.spinGrowth, settings.spinReach, settings.spinTop) : restWell(dist / rs, up, spin, k === 0 ? settings.holeLift : 0)
+        cameraClimb += climbSeen(well, settings.gravityRedshift)
+      }
+    }
+  }
+  settings.cameraClimb = cameraClimb
 }

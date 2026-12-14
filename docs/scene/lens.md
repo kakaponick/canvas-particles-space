@@ -33,7 +33,7 @@ Checked (`pnpm test`):
 
 The White Hole (`u_whiteHole`, its colour `u_whiteColor`) lights the shadow instead of blacking it.
 
-- The composite's shadow block multiplies the colour by `besideHole` (0 inside the shadow) and adds the surface's light where it is 0, weighted by the second hole's shadow (`besideCompanion`) and darkened by the horizon grid's lines (`gridShade`, the same `horizonLines` as a black hole's grid, lensed the same way).
+- The composite's shadow block multiplies the colour by `besideHole` (0 inside the shadow) and adds the surface's light where it is 0, weighted by the second hole's shadow (`besideCompanion`) and darkened by the horizon grid's lines (`gridShade`, the same `horizonLines` as a black hole's grid, lensed the same way). The surface is the show's (`whiteHoleLight`, `composite_show.ts`): the grid's own light, a law's, gives way by the share the renderer hands it as a number of its own (`u_horizonGrowth_given`, White Hole), and reads no uniform of the show.
 - At 0 the shadow stays black; the shadow's edge, the lens and the photon ring do not change with it.
 - The surface is the shadow itself, so it needs one (`horizon` above 0), and the field's laws are untouched: a white hole's matter is a flow told to leave (knobs.md, section 4).
 

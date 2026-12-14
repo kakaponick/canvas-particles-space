@@ -1,6 +1,8 @@
 // A planet in the black hole's stead (Planet above 0), as the scene turns it each frame: how the camera sees
 // the ball its map is wrapped on. The map itself is read by the page and by a film's render (planet_map.ts)
-// and handed over (scene.setPlanetMap); the composite pass draws the ball (planetBody).
+// and handed over (scene.setPlanetMap); the composite pass draws the ball (planetBody, composite_planet.ts).
+import { readSceneColor, type SceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
 
 const DEGREE = Math.PI / 180
 
@@ -95,4 +97,42 @@ export function turnPlanet (
   }
   // The place facing the camera: where the turn sends the direction toward it
   return Math.atan2(turn[5], turn[2]) / (2 * Math.PI) + 0.5
+}
+
+// What the planet hands the composite (CompositeSettings of particle_renderer.ts holds it)
+export interface PlanetLaid {
+  planet: number
+  planetSurface: number
+  planetFacing: number
+  planetTurn: Float64Array
+  planetSun: Float64Array
+  planetHazeColor: SceneColor
+}
+
+// How far the planet has turned on the scene's clock, in degrees, kept by the scene from one frame to the next
+// (its `own`)
+export interface PlanetTurned {
+  planetTurned: number
+}
+
+/**
+ * Lays a frame's planet in the hole's stead, a stage of advance (scene.ts) calls it: its turn run up by `dt`
+ * seconds, and where it stands (`planetAt` its surface, 0 for none) seen through `seenTurn`, this frame's pose,
+ * swung round by the viewer's tilt `tiltX`, `tiltY` unless `reducedMotion`, the page's.
+ */
+export function layPlanet (
+  composite: PlanetLaid, own: PlanetTurned, state: SimulationSettings, seenTurn: ArrayLike<number>, planetAt: number, dt: number,
+  tiltX: number, tiltY: number, reducedMotion: boolean
+) {
+  // The planet in the hole's stead, as it stands in the scene, its turn run up on the scene's clock, seen
+  // through this frame's pose and swung round by the viewer's tilt
+  own.planetTurned = (own.planetTurned + dt * state.planetSpin) % 360
+  composite.planet = planetAt > 0 ? state.planet : 0
+  if (planetAt > 0) {
+    composite.planetSurface = planetAt
+    const swingScale = reducedMotion ? 0 : state.planetParallax
+    composite.planetFacing = turnPlanet(seenTurn, state.planetLatitude, state.planetLongitude - own.planetTurned, state.planetRoll,
+      state.planetSunX, state.planetSunY, tiltX * swingScale, tiltY * swingScale, composite.planetTurn, composite.planetSun)
+    readSceneColor(composite.planetHazeColor, state.planetHazeColor)
+  }
 }

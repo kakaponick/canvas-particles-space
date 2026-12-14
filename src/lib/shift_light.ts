@@ -21,9 +21,10 @@
 // The TypeScript twins below are what the mirror rows `shiftLight`, `shiftTint` and `heatColor` hold the
 // GLSL to.
 
-import type { SceneColor } from './scene_color'
+import { type SceneColor, readSceneColor } from './scene_color'
 import { BLACK_BODY_GLSL, LUMA, blackBodyLight } from './black_body'
 import { LEAST_CLIMB, holeWell, leastCapture } from './units'
+import type { SimulationSettings } from './simulation_presets'
 
 // The heat heatColor counts a body's whole light from: a body this hot has a luminance of 1 (black_body.ts)
 export const HEAT_UNIT = 1e6
@@ -229,3 +230,36 @@ export const SHIFT_GLSL = `${BLACK_BODY_GLSL}
     float most = max(color.r, max(color.g, color.b));
     return mix(color, (turn > 0.0 ? toward : away) * most, min(abs(turn), 1.0));
   }`
+
+// The flight's tint grows over at least this span of Flight Tint From to Full, in c, so it never divides by 0
+const MIN_TINT_SPAN = 1e-6
+
+// What the particles' tint hands the renderer (FrameInput of particle_renderer.ts holds it)
+export interface TintLaid {
+  doppler: number
+  tintAhead: SceneColor
+  tintEdge: SceneColor
+  tintBehind: SceneColor
+  shiftToward: SceneColor
+  shiftAway: SceneColor
+}
+
+/**
+ * Lays a frame's tint of the particles, a stage of advance (scene.ts) calls it: how far a fast flight tints them,
+ * `flightU` the flight in c, and the colours it and a particle's own shift turn toward. `reducedMotion` is the
+ * page's.
+ */
+export function layFlightTint (frame: TintLaid, state: SimulationSettings, flightU: number, reducedMotion: boolean) {
+  // A fast flight tints the particles: from Flight Tint From, growing evenly to its fullest at Flight Tint Full,
+  // both in c as the flight is
+  const tintSpan = Math.max(state.flightTintFull - state.flightTintFrom, MIN_TINT_SPAN)
+  // Halved under the page's reduced motion, which is the reader's, not the picture's: a film's render runs
+  // without it, so no knob of a film reaches it (G9)
+  frame.doppler = Math.min(Math.max((flightU - state.flightTintFrom) / tintSpan, 0), 1) * (reducedMotion ? 0.5 : 1)
+  readSceneColor(frame.tintAhead, state.flightTintAhead)
+  readSceneColor(frame.tintEdge, state.flightTintEdge)
+  readSceneColor(frame.tintBehind, state.flightTintBehind)
+  // A particle's light shifted by its own motion turns toward the photon ring's two colours
+  readSceneColor(frame.shiftToward, state.ringColorApproaching)
+  readSceneColor(frame.shiftAway, state.ringColorReceding)
+}

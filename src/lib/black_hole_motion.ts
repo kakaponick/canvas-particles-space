@@ -1,6 +1,8 @@
 // Motion of the black hole on screen: a damped spring toward its target, critically damped unless told
 // otherwise, which makes it feel heavy.
 
+import type { SimulationSettings } from './simulation_presets'
+
 export interface Spring2D {
   x: number
   y: number
@@ -66,4 +68,54 @@ export function stepSpring (spring: Spring2D, targetX: number, targetY: number, 
   spring.y = targetY + cos * uy + sine * (vy + lean * uy)
   spring.vx = cos * vx - sine * (lean * vx + stiffness * ux)
   spring.vy = cos * vy - sine * (lean * vy + stiffness * uy)
+}
+
+// The point the hole is pulled toward, CSS pixels, and whether a hand holds it (ScenePointer of scene.ts)
+export interface HoleTarget {
+  x: number
+  y: number
+  holding: boolean
+}
+
+// The hole's saved resting place, CSS pixels (the scene's `own`)
+export interface HoleAnchor {
+  anchorX: number
+  anchorY: number
+}
+
+// What a frame lays of the hole's place (Flown of scene.ts holds it): the frame's middle, CSS pixels
+export interface HoleCentre {
+  centerX: number
+  centerY: number
+}
+
+/**
+ * Lays the frame's middle into `laid` and, unless Follow is on or a hand holds it, puts the hole's target at its
+ * saved resting place: the spring (stepSpring) then pulls it there.
+ */
+export function aimHole (
+  laid: HoleCentre, pointer: HoleTarget, own: HoleAnchor, following: boolean, viewportWidth: number, viewportHeight: number
+) {
+  // The black hole: pulled toward its target on a spring.
+  // An anchored hole rests at its saved position, which a slider or a preset may have just moved
+  const centerX = viewportWidth / 2
+  const centerY = viewportHeight / 2
+  if (!following && !pointer.holding) {
+    pointer.x = own.anchorX
+    pointer.y = own.anchorY
+  }
+  laid.centerX = centerX
+  laid.centerY = centerY
+}
+
+// Where the black hole rests: its saved position, CSS pixels, which the scene carries (its `own`)
+export interface HoleRest {
+  anchorX: number
+  anchorY: number
+}
+
+// Where the black hole rests: its saved position
+export function locateHole (own: HoleRest, state: SimulationSettings, width: number, height: number) {
+  own.anchorX = state.blackHoleX * width
+  own.anchorY = state.blackHoleY * height
 }

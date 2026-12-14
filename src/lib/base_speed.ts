@@ -1,7 +1,10 @@
 // Base Speed: the flight's speed in c, u by a particle's own clock (docs/scene.md, "The flight is a particle's
 // own speed"), its range, and how scrolling or swiping over the scene turns it like a dial
 
-import { PHOTON_SPHERE, holeWell } from './units'
+import { PHOTON_SPHERE, REFERENCE_FPS, holeWell, lightAcross } from './units'
+import { blastCrossing, sampleBlast, type BlastFrame } from './blast'
+import { pivotOf } from './camera_pose'
+import type { SimulationSettings } from './simulation_presets'
 
 // Ends: 0, still; 8.8, where the picture stops: the flight is then within 0.7% of light's pace, and what it
 // carries toward the camera is seen g = 2u bluer, its light (2u)^4 times its own at Beaming 4, past the knee's
@@ -112,3 +115,61 @@ export function turnSpeedDial (dial: SpeedDial, current: number, pixels: number,
   dial.value = Math.round(dial.position / BASE_SPEED_STEP) / Math.round(1 / BASE_SPEED_STEP)
   return dial.value
 }
+
+// A step in which Frame Size moves by this many powers of ten or more is a cut, not a pace (a film starting on
+// the page, looping or seeking): Scale Flight flies nothing for it. A dive crosses a power of ten in some tenths
+// of a second, a few steps
+const METRES_CUT = 1
+
+// What a frame's flight lays (Flown of scene.ts holds it): its speed in c, u by a particle's own clock, and in
+// the field's own measure, scene units a 60 Hz frame
+export interface FlightLaid {
+  flightU: number
+  speed: number
+}
+
+// The flight's numbers the scene carries from one frame to the next (its `own`): Frame Size at the last step,
+// NaN before the first, and the flight that step worked out
+export interface FlightHeld {
+  metresWas: number
+  speed: number
+}
+
+/**
+ * Steps a frame's flight, `dt` seconds long, into `laid` and `own`: `speedBoost` a blast's boost of it, and
+ * `depthLight` the world's light in the field's own measure at the hole's depth (lightAtDepth, below).
+ */
+export function stepFlight (
+  laid: FlightLaid, own: FlightHeld, state: SimulationSettings, dt: number, speedBoost: number, depthLight: number
+) {
+  // The flight: Base Speed the way Direction says, and with Scale Flight the frame's own pace through the
+  // powers of ten, in while it shrinks and back while it grows; within Base Speed's range either way. A step
+  // with no time in it, or one the frame jumps in, flies nothing, and the next is measured from where it
+  // left. It is the motion of the camera's and the holes' frame through the matter: a change of it pushes
+  // every particle and star that keeps its speed at once (flightKick in step_laws.ts, kickOrbiters), and
+  // the newborn are made at it. It is a speed in c, u by a particle's own clock, and the step keeps it in
+  // the field's own measure (lightAtDepth). Scale Flight's pace is the mean over the step, so the flight
+  // over a film's second is the metres its track moved, at any frame rate
+  const metresMoved = Number.isFinite(own.metresWas) ? state.frameMetres - own.metresWas : 0
+  own.metresWas = state.frameMetres
+  const metresPace = dt > 0 && Math.abs(metresMoved) < METRES_CUT ? metresMoved / dt : 0
+  const flight = state.baseSpeed * state.flightDirection - state.scaleFlight * metresPace
+  const flightU = heldFlight(flight) * speedBoost
+  const speed = flightU * depthLight
+  own.speed = speed
+  laid.flightU = flightU
+  laid.speed = speed
+}
+
+// The world's light in the field's own measure, scene units a 60 Hz frame at the hole's depth, in a frame
+// `width` by `height` whose focal length is half its long side: what a speed in c, the flight's, is in the
+// numbers the step keeps (s_light times s_holeDepth / s_focal). None in a frame of no size yet
+export const lightAtDepth = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
+  ? lightAcross(Math.min(width, height)) / REFERENCE_FPS * pivotOf(state) / (Math.max(width, height) / 2)
+  : 0
+// The flight a field made anew is made at, scene units a 60 Hz frame: Base Speed, in c, the way Direction
+// says, with a blast's boost and no pace of the frame through the powers of ten, which the step after a field
+// is made anew does not fly either (advance)
+export const restingFlight = (blast: BlastFrame, state: SimulationSettings, width: number, height: number) =>
+  heldFlight(state.baseSpeed * state.flightDirection) * sampleBlast(state, blastCrossing(state, width, height), blast).speedBoost *
+  lightAtDepth(state, width, height)

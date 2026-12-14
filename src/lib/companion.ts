@@ -16,10 +16,12 @@
 // modes about the orbit's axis carried about its own spin (merger_ring.ts).
 import { finalMass, peakFrequency } from './merger_fits'
 import {
-  type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare, waveKick
+  type Remnant, REMNANT_FITS, REMNANT_KICK, REMNANT_MASS, REMNANT_SPIN, REMNANT_TRAINED, WAVE_REACH, leftAsMet, mirrorShare, remnantShare,
+  waveKick
 } from './remnant_fit'
 import { kerrTone } from './ringdown'
-import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN, horizonRadius } from './units'
+import { LIGHT_KM_S, SHADOW_RADII, THORNE_SPIN, horizonRadius, DEGREE, holeTime, type World } from './units'
+import type { SimulationSettings } from './simulation_presets'
 
 // How far the pair's wave moves the sky, in main hole radii times the gap in them, for a second hole of
 // the main one's mass: the quadrupole formula's strain h = 4 G^2 m1 m2 / (c^4 a D) of a pair a apart moves
@@ -1151,4 +1153,467 @@ export function precessPair (
   stepLaw[P.second + 1] = secondY * secondShare
   stepLaw[P.second + 2] = secondZ * secondShare
   precessionTurn(pair.carried, 0, stepLaw, 0, 0, dt)
+}
+
+// The law the hole a merger leaves is read by, its kick, its mass and its spin (kickLaw in createScene): none
+// while the two are apart, the closed forms alone, or the surrogate where numerical relativity holds one
+export const KICK_NONE = 0
+export const KICK_FIT = 1
+export const KICK_SURROGATE = 2
+
+// The two holes as a frame steps them (stepTwoHoles), which advance (scene.ts) hands on by name
+export interface TwoHoles {
+  shadowShare: number
+  pairTime: number
+  ownTilt: number
+  ownAxis: number
+  secondAxis: number
+  secondSpin: number
+  pairRatio: number
+  pairTurn: number
+  chi1: number
+  chi2: number
+  mainSceneX: number
+  mainSceneY: number
+  mainSceneZ: number
+  companionSceneX: number
+  companionSceneY: number
+  companionSceneZ: number
+  shadowRadius: number
+}
+
+// The scene's parts the two holes are stepped in: its clock and the law their merger is read by, the pair, its
+// plane, the holes' spins, and what the kick was last worked out from (kickFrom) and is asked of now
+export interface HolesParts {
+  own: { time: number, kickLaw: number }
+  pair: Pair
+  pairPlane: Float64Array
+  spins: Float64Array
+  kickAsked: Float64Array
+  kickFrom: Float64Array
+  held: { kickHeld: boolean }
+}
+
+/**
+ * Lays the pair's time into `out`: Black Hole Size's share of the short side, and the time the pair keeps,
+ * by the world's light. Allocates nothing.
+ */
+export function layPairTime (world: World, state: SimulationSettings, shortSide: number, out: TwoHoles) {
+  // A second black hole turns with the main one around the place the black hole stands; the main one
+  // grows as it takes the companion in. The pair's time is the main hole's r_s / c before it grew, by the
+  // world's light, Orbit Speed times
+  const shadowShare = state.blackHoleSize / 100
+  const pairTime = holeTime(world, shadowShare * shortSide) / 2
+  out.shadowShare = shadowShare
+  out.pairTime = pairTime
+  return out
+}
+
+/**
+ * Steps the two holes a frame of `dt` seconds, their plane laid (pairPlane) and their time (layPairTime) in
+ * `out`: their spins, the pair's step and precession, the kick, the spin and mass they leave and where they
+ * stand, into `out`. Allocates nothing.
+ */
+export function stepTwoHoles (
+  parts: HolesParts, remnant: Remnant | null, state: SimulationSettings, dt: number, shortSide: number, out: TwoHoles
+) {
+  const { own, kickAsked, kickFrom, held, pair, pairPlane, spins } = parts
+  const { shadowShare, pairTime } = out
+  // The holes' own spins along the scene's x, y and z (its y runs down, its z away from the camera), as
+  // Spin Tilt and Spin Axis, and the second hole's own, set them straight on
+  const ownTilt = state.spinTilt * DEGREE
+  const ownAxis = state.spinAxis * DEGREE
+  const secondTilt = state.companionSpinTilt * DEGREE
+  const secondAxis = state.companionSpinAxis * DEGREE
+  const secondSpin = state.companionSize > 0 && pairTime > 0 ? state.companionOwnSpin : 0
+  spins[0] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.sin(ownAxis)
+  spins[1] = -state.blackHoleSpin * Math.sin(ownTilt) * Math.cos(ownAxis)
+  spins[2] = -state.blackHoleSpin * Math.cos(ownTilt)
+  spins[3] = -secondSpin * Math.sin(secondTilt) * Math.sin(secondAxis)
+  spins[4] = -secondSpin * Math.sin(secondTilt) * Math.cos(secondAxis)
+  spins[5] = -secondSpin * Math.cos(secondTilt)
+  // The pair steps at its Orbit Floor, worked out from each spin along the orbit as precession has carried the
+  // two to the step's start (orbitFloor), the way the pair turns the way Orbit Speed runs
+  const floorSense = state.companionSpeed > 0 ? 1 : -1
+  stepPair(
+    pair, state.companionSize, state.companionDistance, state.companionSpeed, state.companionWaves, pairTime, dt, own.time,
+    state.companionClosest, state.companionInspiral, state.companionPhase * DEGREE, state.merger, state.blackHoleSpin, state.companionOwnSpin,
+    spinAlong(pair.carried, CARRIED.first, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2]),
+    spinAlong(pair.carried, CARRIED.second, floorSense, pairPlane[6], pairPlane[7], pairPlane[8], spins[3], spins[4], spins[5])
+  )
+  // Precession: each spin turns at its own rate about the orbit's angular momentum and the other spin, the orbit
+  // takes what they give, and the waves take it down along itself (precessPair). The plane and each spin are
+  // carried from where the knobs lay them by a turn of their own, the plane's with no turn about its normal, so
+  // the pair's angle is counted along its own directions as they are carried
+  if (pair.companion > 0 && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)) {
+    precessPair(
+      pair, state.companionSize, state.companionSpeed, pairTime, dt, state.companionPrecession,
+      pairPlane[6], pairPlane[7], pairPlane[8], spins[0], spins[1], spins[2], spins[3], spins[4], spins[5]
+    )
+  }
+  const carried = pair.carried
+  if (carried[CARRIED.plane] !== 1 || carried[CARRIED.first] !== 1 || carried[CARRIED.second] !== 1) {
+    for (let column = 0; column < 9; column += 3) {
+      carry(carried, CARRIED.plane, pairPlane[column], pairPlane[column + 1], pairPlane[column + 2], pairPlane, column)
+    }
+    carry(carried, CARRIED.first, spins[0], spins[1], spins[2], spins, 0)
+    carry(carried, CARRIED.second, spins[3], spins[4], spins[5], spins, 3)
+  }
+  // The pair as the model reads it: the heavier hole's mass over the lighter's, and each one's spin along the
+  // orbit's axis; the main hole is the heavier while the second is no larger
+  let pairRatio = 1
+  let pairTurn = 1
+  let chi1 = 0
+  let chi2 = 0
+  if (pair.companion > 0) {
+    const mainHeavier = state.companionSize <= 1
+    pairRatio = mainHeavier ? 1 / state.companionSize : state.companionSize
+    pairTurn = pair.since >= 0 ? pair.mergedTurn : pair.omega > 0 ? 1 : -1
+    const mainAlong = pairTurn * (spins[0] * pairPlane[6] + spins[1] * pairPlane[7] + spins[2] * pairPlane[8])
+    const secondAlong = pairTurn * (spins[3] * pairPlane[6] + spins[4] * pairPlane[7] + spins[5] * pairPlane[8])
+    chi1 = mainHeavier ? mainAlong : secondAlong
+    chi2 = mainHeavier ? secondAlong : mainAlong
+  }
+  // Once they are one, the waves have kicked the hole they leave, and where numerical relativity holds it its
+  // mass and its spin are the surrogate's (kickPair): its frame turned with the line they met on, from the
+  // lighter hole to the heavier, and the orbit's axis the way they turned. Worked out when those, the masses
+  // or the spins move, and kept meanwhile, by the law the merger was first read by. Before the spin and the
+  // mass below, which take what it adds to the closed forms the frame it is worked out
+  if (pair.companion > 0 && pair.since >= 0) {
+    if (own.kickLaw === KICK_NONE) own.kickLaw = remnant ? KICK_SURROGATE : KICK_FIT
+    const sense = state.companionSize <= 1 ? -1 : 1
+    const cos = Math.cos(pair.mergedPhase)
+    const sin = Math.sin(pair.mergedPhase)
+    kickAsked[0] = state.companionSize
+    for (let part = 0; part < 6; part++) kickAsked[1 + part] = spins[part]
+    for (let part = 0; part < 3; part++) {
+      kickAsked[7 + part] = pairTurn * pairPlane[6 + part]
+      kickAsked[10 + part] = sense * (cos * pairPlane[part] + sin * pairPlane[3 + part])
+    }
+    let moved = !held.kickHeld
+    for (let part = 0; part < kickAsked.length; part++) {
+      if (kickAsked[part] !== kickFrom[part]) moved = true
+      kickFrom[part] = kickAsked[part]
+    }
+    if (moved) {
+      kickPair(
+        pair, kickAsked[0], kickAsked[1], kickAsked[2], kickAsked[3], kickAsked[4], kickAsked[5], kickAsked[6],
+        kickAsked[7], kickAsked[8], kickAsked[9], kickAsked[10], kickAsked[11], kickAsked[12],
+        own.kickLaw === KICK_SURROGATE ? remnant : null
+      )
+      held.kickHeld = true
+    }
+  } else {
+    pair.kickX = 0
+    pair.kickY = 0
+    pair.kickZ = 0
+    pair.massOff = 0
+    pair.spinOffX = 0
+    pair.spinOffY = 0
+    pair.spinOffZ = 0
+    held.kickHeld = false
+    own.kickLaw = KICK_NONE
+  }
+  // The spin the two leave as they become one, from their own spins as precession has turned them and the
+  // orbit's angular momentum: a pair turning the way its plane's angles run (clockwise to the eye at no tilt)
+  // turns about the way the plane faces, its third direction, and once they are one about the way they turned as
+  // they met. The mass they leave comes of the pair as the
+  // model reads it (leaveMass), and the main hole grows toward that mass as their shadows overlap, so the hole
+  // drawn, its lens, its pull and its ringing weigh what the two leave, the pair less what its waves carried.
+  // Both are the closed forms' until the two are one, and from that frame what the surrogate adds to them.
+  // A simplification, with its three facts, taken on 11.12.2026 under the operator's standing word
+  // (09.12.2026): what it leaves out is the line they will meet on, which the surrogate's mass and spin move
+  // with (4e-4 of the pair's mass and 0.005 of the spin, the medians; 0.8% and 5 degrees of lean for two equal
+  // holes of spin 0.8 the same way in the plane) about as far as the closed forms stand from them. Where it stops holding: spins in the plane, while the shadows overlap; at
+  // the frame they meet the hole's mass steps by 1.4e-4 of the pair's (the median; 2.3e-3 at most), its spin by
+  // 0.025 (0.07) and 2.3 degrees (5.7; 10 for those two). What nature's would cost: nature has no such hole until they meet; the
+  // surrogate read each frame of the overlap as if they met then is 1 ms a frame, 2 near equal masses, and
+  // wobbles with the line
+  if (pair.companion > 0) {
+    mergeSpins(
+      pair, state.companionSize, state.companionSpin, spins[0], spins[1], spins[2], spins[3], spins[4], spins[5],
+      pairTurn * pairPlane[6], pairTurn * pairPlane[7], pairTurn * pairPlane[8]
+    )
+    leaveMass(pair, pairRatio, chi1, chi2)
+  }
+  // Where the two stand from their centre, in the scene's x, y and z, in radii of the main hole before it grew
+  const mainSceneX = pair.mainX * pairPlane[0] + pair.mainY * pairPlane[3]
+  const mainSceneY = pair.mainX * pairPlane[1] + pair.mainY * pairPlane[4]
+  const mainSceneZ = pair.mainX * pairPlane[2] + pair.mainY * pairPlane[5]
+  const companionSceneX = pair.companionX * pairPlane[0] + pair.companionY * pairPlane[3]
+  const companionSceneY = pair.companionX * pairPlane[1] + pair.companionY * pairPlane[4]
+  const companionSceneZ = pair.companionX * pairPlane[2] + pair.companionY * pairPlane[5]
+  const shadowRadius = shadowShare * shortSide * pair.growth
+  out.ownTilt = ownTilt
+  out.ownAxis = ownAxis
+  out.secondAxis = secondAxis
+  out.secondSpin = secondSpin
+  out.pairRatio = pairRatio
+  out.pairTurn = pairTurn
+  out.chi1 = chi1
+  out.chi2 = chi2
+  out.mainSceneX = mainSceneX
+  out.mainSceneY = mainSceneY
+  out.mainSceneZ = mainSceneZ
+  out.companionSceneX = companionSceneX
+  out.companionSceneY = companionSceneY
+  out.companionSceneZ = companionSceneZ
+  out.shadowRadius = shadowRadius
+  return out
+}
+
+// What a frame lays of the pair's lengths and the kick (Flown of scene.ts holds it): CSS pixels to a radius of
+// the main hole before it grew, how far the kick has carried the hole the two leave, CSS pixels along the scene's
+// x, y and z, and the second hole's radius, CSS pixels
+export interface KickLaid {
+  pairUnit: number
+  kickedX: number
+  kickedY: number
+  kickedZ: number
+  companionRadius: number
+}
+
+/**
+ * Lays the pair's unit and the kick's carry into `laid`, round a main hole whose shadow is `horizon` CSS pixels
+ * as it stands: `sinceMerger` the seconds since the two became one (0 before), `orbitSpeed` Orbit Speed and
+ * `pairTime` the Schwarzschild radii of the main hole light runs a second by the pair's clock.
+ */
+export function layKick (laid: KickLaid, pair: Pair, horizon: number, sinceMerger: number, orbitSpeed: number, pairTime: number) {
+  // The pair's lengths are in radii of the main hole before it grew; alone, the hole is its centre
+  const pairUnit = horizon / pair.growth
+  // How far the kick has carried the hole they leave, and the pair's centre with it, since the merger, CSS
+  // pixels at the pivot's distance along the scene's x, y and z: its velocity in c by the pair's clock, light
+  // running `pairTime` Schwarzschild radii of the main hole a second, Orbit Speed times. The hole, the second
+  // one it took in, its lens, the field's and the stars' pull, the sheet's well, the flows and the waves'
+  // source all stand from that centre
+  const kicked = sinceMerger > 0 ? sinceMerger * Math.abs(orbitSpeed) * pairTime / SHADOW_RADII * pairUnit : 0
+  const kickedX = pair.kickX * kicked
+  const kickedY = pair.kickY * kicked
+  const kickedZ = pair.kickZ * kicked
+  const companionRadius = pair.companion * pairUnit
+  laid.pairUnit = pairUnit
+  laid.kickedX = kickedX
+  laid.kickedY = kickedY
+  laid.kickedZ = kickedZ
+  laid.companionRadius = companionRadius
+}
+
+// What a frame lays of the holes' spins as the camera sees them (Camera of scene.ts holds it): the spin along
+// the scene's right, up and toward the camera, and as the camera sees it; its size across the line of sight,
+// its size a/M, tilt and axis; the second hole's the same way; and the axis the grid on the horizon is drawn
+// about, a unit vector the camera sees, with its turn on the screen
+export interface SpinsSeen {
+  sceneRight: number
+  sceneUp: number
+  sceneToward: number
+  spinRight: number
+  spinUp: number
+  spinToward: number
+  across: number
+  spin: number
+  spinTilt: number
+  spinAxis: number
+  secondRight: number
+  secondUp: number
+  secondToward: number
+  seenRight: number
+  seenUp: number
+  seenToward: number
+  companionSpin: number
+  companionSpinTilt: number
+  companionSpinAxis: number
+  axisRight: number
+  axisUp: number
+  axisToward: number
+  horizonAxis: number
+}
+
+/**
+ * Lays the holes' spins as the camera sees them into `seen`: `spins` the holes' own (a/M along the scene's x, y
+ * and z, the main one's then the second one's), `pose` the camera's (cameraPose), `horizon` and `companionRadius`
+ * the two holes' radii (0 with none), and `ownTilt`, `ownAxis` and `secondAxis` Spin Tilt and Spin Axis in
+ * radians, which stand while a hole does not spin.
+ */
+export function seeSpins (
+  seen: SpinsSeen, pair: Pair, spins: Float64Array, pose: ArrayLike<number>, horizon: number, companionRadius: number,
+  ownTilt: number, ownAxis: number, secondAxis: number
+) {
+  // Spin: the hole's own and, as two black holes merge, that of the hole they leave, which keeps the two
+  // holes' own spins by the squares of their shares of the mass and gains what the orbit leaves along its
+  // axis (mergeSpins). They add as vectors in the share the merger has come
+  const keep = 1 - pair.merged
+  // The spin the two leave (mergeSpins) along its axis; the scene's y runs down and its z away from the camera
+  const mergedSpin = pair.spin * pair.merged
+  const sceneRight = spins[0] * keep + mergedSpin * pair.spinX
+  const sceneUp = -(spins[1] * keep + mergedSpin * pair.spinY)
+  const sceneToward = -(spins[2] * keep + mergedSpin * pair.spinZ)
+  // Spin Tilt and Spin Axis are seen by the camera at rest. The axis stands in the scene and the camera
+  // circles it, so the shadow, the lens and the ring see it turned by the camera (the scene's y runs down
+  // and its z away from the camera); the particles and the orbiting stars feel it as it stands
+  const spinRight = pose[0] * sceneRight - pose[1] * sceneUp - pose[2] * sceneToward
+  const spinUp = -(pose[3] * sceneRight - pose[4] * sceneUp - pose[5] * sceneToward)
+  const spinToward = -(pose[6] * sceneRight - pose[7] * sceneUp - pose[8] * sceneToward)
+  const across = Math.sqrt(spinRight * spinRight + spinUp * spinUp)
+  // The most a black hole spins, a/M, is the top of the Spin slider
+  const spin = horizon > 0 ? Math.min(Math.sqrt(across * across + spinToward * spinToward), THORNE_SPIN) : 0
+  const spinTilt = Math.atan2(across, spinToward)
+  const spinAxis = across > 0 ? Math.atan2(-spinRight, spinUp) : ownAxis
+  // The second hole's own spin, fading as it merges, seen the same way
+  const secondRight = spins[3] * keep
+  const secondUp = -spins[4] * keep
+  const secondToward = -spins[5] * keep
+  const seenRight = pose[0] * secondRight - pose[1] * secondUp - pose[2] * secondToward
+  const seenUp = -(pose[3] * secondRight - pose[4] * secondUp - pose[5] * secondToward)
+  const seenToward = -(pose[6] * secondRight - pose[7] * secondUp - pose[8] * secondToward)
+  const secondAcross = Math.sqrt(seenRight * seenRight + seenUp * seenUp)
+  const companionSpin = companionRadius > 0 ? Math.min(Math.sqrt(secondAcross * secondAcross + seenToward * seenToward), THORNE_SPIN) : 0
+  const companionSpinTilt = Math.atan2(secondAcross, seenToward)
+  const companionSpinAxis = secondAcross > 0 ? Math.atan2(-seenRight, seenUp) : secondAxis
+  // The grid on the horizon is drawn about the spin's axis, and about Spin Tilt and Spin Axis while the hole
+  // does not spin, seen as the spin is. Its longitudes are counted from a meridian that stands in the
+  // scene (the one toward the scene's right, or its up while the axis lies along the right), so the
+  // camera's own meridian, the one the ray tracer starts from, is that far round
+  let axisRight = spinRight
+  let axisUp = spinUp
+  let axisToward = spinToward
+  if (across === 0 && spinToward === 0) {
+    const ownRight = -Math.sin(ownTilt) * Math.sin(ownAxis)
+    const ownUp = Math.sin(ownTilt) * Math.cos(ownAxis)
+    const ownToward = Math.cos(ownTilt)
+    axisRight = pose[0] * ownRight - pose[1] * ownUp - pose[2] * ownToward
+    axisUp = -(pose[3] * ownRight - pose[4] * ownUp - pose[5] * ownToward)
+    axisToward = -(pose[6] * ownRight - pose[7] * ownUp - pose[8] * ownToward)
+  }
+  const axisLength = Math.sqrt(axisRight * axisRight + axisUp * axisUp + axisToward * axisToward)
+  axisRight /= axisLength
+  axisUp /= axisLength
+  axisToward /= axisLength
+  // The camera's meridian runs toward it from the axis; looking straight down the axis the ray tracer takes it
+  // opposite the way the axis points on the screen
+  const horizonAxis = axisRight !== 0 || axisUp !== 0 ? Math.atan2(-axisRight, axisUp) : ownAxis
+  seen.sceneRight = sceneRight
+  seen.sceneUp = sceneUp
+  seen.sceneToward = sceneToward
+  seen.spinRight = spinRight
+  seen.spinUp = spinUp
+  seen.spinToward = spinToward
+  seen.across = across
+  seen.spin = spin
+  seen.spinTilt = spinTilt
+  seen.spinAxis = spinAxis
+  seen.secondRight = secondRight
+  seen.secondUp = secondUp
+  seen.secondToward = secondToward
+  seen.seenRight = seenRight
+  seen.seenUp = seenUp
+  seen.seenToward = seenToward
+  seen.companionSpin = companionSpin
+  seen.companionSpinTilt = companionSpinTilt
+  seen.companionSpinAxis = companionSpinAxis
+  seen.axisRight = axisRight
+  seen.axisUp = axisUp
+  seen.axisToward = axisToward
+  seen.horizonAxis = horizonAxis
+}
+
+// Where the two black holes stood when the field was last stepped, in scene units, so matter born round a hole
+// moves with it, and how many holes it had (a cut where that changes, E57)
+export interface HoleMotion {
+  stepped: boolean
+  holes: number
+  x: number
+  y: number
+  z: number
+  companionX: number
+  companionY: number
+  companionZ: number
+}
+
+// What the holes' motion reads and writes of the step's settings (StepSettings of particle_simulation.ts): where
+// each stands, the main hole's radius, the light's pace and the focal length, and each hole's speed
+export interface HolesMoving {
+  focal: number
+  light: number
+  holeRadius: number
+  holeWorldX: number
+  holeWorldY: number
+  holeWorldZ: number
+  companionWorldX: number
+  companionWorldY: number
+  companionWorldZ: number
+  holeVelX: number
+  holeVelY: number
+  holeVelZ: number
+  companionVelX: number
+  companionVelY: number
+  companionVelZ: number
+}
+
+// How fast each hole moves, per 60 Hz frame, from where it stood at the last step: the mean over the step,
+// which carries what moves with the hole (a newborn, the pair's turn of the field) the hole's own way at
+// any frame rate, a knob's glide (a film's key) with it. A step that moves a hole at or past light is no
+// motion (E57): no hole of a pair moves so on its own clock (E42, E50), so a hole that did was put there, by a
+// knob's jump (Orbit Phase, Distance, either Size, the hole's place), or by the merger, where each place becomes
+// their centre's. So is a step where a hole appears, goes or two become one, and a restart (E53). Such a step is
+// a cut: both holes move at no speed in it, so the field meets one change, a still pair's, and the step after it
+// makes each body's momentum of the still field (s_pairStood); their speeds run from where it left them. Read
+// as motion, a jump of Orbit Phase by 0.1 rad threw bodies within a horizon's tenth at 1.4e4 c by their own
+// clock, of Distance by 0.5 at 3.8e6 c, and of Black Hole Size from 8 to 9 at 3.0e4 c, on the step's model
+export function stepHoleMotion (
+  settings: HolesMoving, holeMotion: HoleMotion, pivot: number, frameScale: number, companionRadius: number,
+  sinceMerger: number
+) {
+  const worldPerPixel = pivot / settings.focal
+  const nowX = settings.holeWorldX
+  const nowY = settings.holeWorldY
+  const nowZ = settings.holeWorldZ
+  const secondX = settings.companionWorldX
+  const secondY = settings.companionWorldY
+  const secondZ = settings.companionWorldZ
+  const paired = companionRadius > 0
+  const holes = (settings.holeRadius > 0 ? 1 : 0) + (paired && sinceMerger < 0 ? 1 : 0)
+  const lightMoves = settings.light * worldPerPixel * frameScale
+  const mainMoved = Math.hypot(nowX - holeMotion.x, nowY - holeMotion.y, nowZ - holeMotion.z)
+  const secondMoved = paired ? Math.hypot(secondX - holeMotion.companionX, secondY - holeMotion.companionY, secondZ - holeMotion.companionZ) : 0
+  const moving = holeMotion.stepped && frameScale > 0 && holes === holeMotion.holes && mainMoved < lightMoves && secondMoved < lightMoves
+  const perFrame = 1 / Math.max(frameScale, 1e-6)
+  settings.holeVelX = moving ? (nowX - holeMotion.x) * perFrame : 0
+  settings.holeVelY = moving ? (nowY - holeMotion.y) * perFrame : 0
+  settings.holeVelZ = moving ? (nowZ - holeMotion.z) * perFrame : 0
+  settings.companionVelX = moving && paired ? (secondX - holeMotion.companionX) * perFrame : 0
+  settings.companionVelY = moving && paired ? (secondY - holeMotion.companionY) * perFrame : 0
+  settings.companionVelZ = moving && paired ? (secondZ - holeMotion.companionZ) * perFrame : 0
+  if (frameScale > 0) {
+    holeMotion.stepped = true
+    holeMotion.holes = holes
+    holeMotion.x = nowX
+    holeMotion.y = nowY
+    holeMotion.z = nowZ
+    holeMotion.companionX = secondX
+    holeMotion.companionY = secondY
+    holeMotion.companionZ = secondZ
+  }
+}
+
+/**
+ * The plane `tiltDegrees` from the plane across the line of flight, its side `nodeDegrees` round the screen
+ * (0 the top, 90 the left) tipped away from the camera: its two directions are the scene's x and y carried
+ * there by the shortest turn, then the way it faces, row by row into `out`. At no tilt it is the scene's
+ * own axes, and at 180 the same plane faced the other way.
+ */
+export function tiltPlane (tiltDegrees: number, nodeDegrees: number, out: Float64Array) {
+  const tilt = tiltDegrees * DEGREE
+  const tiltSin = Math.sin(tilt)
+  const tiltFold = 1 - Math.cos(tilt)
+  const leanX = Math.sin(nodeDegrees * DEGREE)
+  const leanY = Math.cos(nodeDegrees * DEGREE)
+  out[0] = 1 - tiltFold * leanX * leanX
+  out[1] = -tiltFold * leanX * leanY
+  out[2] = -tiltSin * leanX
+  out[3] = -tiltFold * leanX * leanY
+  out[4] = 1 - tiltFold * leanY * leanY
+  out[5] = -tiltSin * leanY
+  out[6] = tiltSin * leanX
+  out[7] = tiltSin * leanY
+  out[8] = 1 - tiltFold
 }

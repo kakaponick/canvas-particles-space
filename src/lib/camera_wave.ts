@@ -302,3 +302,22 @@ export function cameraWaveSeen (data: ArrayLike<number>, n: readonly number[], a
   out[2] = seen[2] / len
   return out
 }
+
+/**
+ * Lays the camera's place in the struck hole's own field once its wave gets there into `out`, nought while it
+ * does not: `oval` whether the horizon rings on the picture, `since` seconds since the strike, `shadowRadius`
+ * CSS pixels, `lensCamera` the camera's distance in the shadow's radii, `light` the world's speed of light,
+ * `wobble` Wobble Size, `turn` the camera's right, down and ahead in the scene.
+ */
+export function layCameraWave (
+  ring: Ring, oval: boolean, since: number, shadowRadius: number, lensCamera: number, light: number, wobble: number,
+  turn: ArrayLike<number>, out: Float32Array
+) {
+  // The camera stands in the struck hole's own field once its wave gets there (camera_wave.ts): M in seconds of
+  // the world's light, as the tones are, and the camera's distance in M, where the lens sees the hole from
+  const massTime = Math.max(shadowRadius, 4) / (2 * SHADOW_RADII * light)
+  if (!(oval && ring.rings && since > 0 && lensCamera > 0 && light > 0 &&
+    cameraWave(ring, since, massTime, 2 * lensCamera, wobble, turn, out))) {
+    out.fill(0)
+  }
+}

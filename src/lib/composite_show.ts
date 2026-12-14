@@ -4,6 +4,22 @@
 // with no line of its own
 
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
+import { readSceneColor, type SceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
+
+// A white hole's surface as a frame lays it on the composite: the share of the shadow its light fills (0 = a
+// black hole's shadow) and that light's colour
+export interface WhiteHoleLaid {
+  whiteHole: number
+  whiteColor: SceneColor
+}
+
+// Lays the white hole's surface, `horizon` the shadow's radius it fills
+export function layWhiteHole (composite: WhiteHoleLaid, state: SimulationSettings, horizon: number) {
+  // The white hole's surface is the shadow itself, so it needs one (its share is 0 without)
+  composite.whiteHole = horizon > 0 ? state.whiteHole : 0
+  if (composite.whiteHole > 0) readSceneColor(composite.whiteColor, state.whiteHoleColor)
+}
 
 // The show's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const SHOW_ROWS = {
@@ -47,56 +63,12 @@ export const SHOW_ROWS = {
   titleDustCut: ['low', 'high'],
   // The edge of the title's fire: the share of its large grain, the rest, and how soft it is
   titleBurnEdge: ['large', 'rest', 'soft'],
-  // The light echo on a sheet of dust (blast_echo.ts), in the variant that draws it: 1 / the camera's distance
-  // from the blast, the sheet's depth toward the camera, both in the hole's r_s (or in pixels at the blast's
-  // depth with no hole), the share of the hole's bend the light takes, and the device pixels of that unit at the
-  // blast's depth, the measure its fronts are drawn in
-  echo: ['camera', 'depth', 'traced', 'unit'],
-  // The blast's light where it reaches a grain of that sheet, by the grain's distance from the blast, as the
+  // The blast's light where it reaches a grain of the echo's sheet of dust (u_echo, blast_echo.ts), by the grain's distance from the blast, as the
   // front and the echo fade while they spread: the front's strength at the blast and its fade a device pixel
   // out, the echo's, and the flare of the matter front on the dust at the blast and the device pixels over
   // which its push is spent
   echoLight: ['front', 'frontFade', 'echo', 'echoFade'],
-  echoShock: ['full', 'reach'],
-  // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts), in that hole's r_s and
-  // r_s / c: the carry, how much sooner the blast's light reached where the camera stood when it saw the blast's own
-  // light than where it stands, below 0 while space shrinks; the turnaround radius's lift past the photon sphere and
-  // that radius, and the hole's horizon in the growth, which the step's far clock is counted by along the camera's line
-  echoGrowth: ['carry', 'lift', 'turn', 'deep'],
-  // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
-  // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
-  // table of the blast's light; the holes' places and r_s; the blast's place and its distance; the sheet's unit
-  // normal and its level; the camera's own frame, h^(-1/2) at the camera, by rows
-  echoPair: ['on', 'shared', 'r0', 'span'],
-  echoFirst: ['x', 'y', 'z', 'size'],
-  echoSecond: ['x', 'y', 'z', 'size'],
-  echoBlast: ['x', 'y', 'z', 'far'],
-  echoSheet: ['x', 'y', 'z', 'level'],
-  echoLookX: ['x', 'y', 'z'],
-  echoLookY: ['x', 'y', 'z'],
-  echoLookZ: ['x', 'y', 'z'],
-  // Round a pair that moves or spins (F16, blast_echo_moving.ts), in the variant that draws it: the pair's turn,
-  // its axis and its rate in radians per r_s / c of the world's light; how many times slower than the world's
-  // the blast's light runs, how much later than its distance at c the blast's own light reaches the camera, and
-  // the nearest a distance from each hole is taken, its horizon met; each hole's spin, chi along its axis; and
-  // the direction the sheet's table counts its angles from
-  echoTurn: ['x', 'y', 'z', 'rate'],
-  echoMoving: ['slow', 'here', 'firstFloor', 'secondFloor'],
-  echoFirstSpin: ['x', 'y', 'z'],
-  echoSecondSpin: ['x', 'y', 'z'],
-  echoSheetAxis: ['x', 'y', 'z'],
-  // The coarse grid of the camera's rays (F30, echoMovingSeen): 1 in its pass, 1 while it is drawn for the frame, and its
-  // texels across and down
-  echoGrid: ['pass', 'on', 'width', 'height'],
-  // The pair's clock at the frame, its table's rows (clockTableRows of pair_clock.ts, frameClockTable of
-  // blast_echo_moving.ts): the turn from the table's frame to the camera's with the closing's rate, the merger and
-  // the gap; the run above the Orbit Floor, its first moment, steps a unit of time, moments and where the floor is
-  // reached; the run below it and the table's first row
-  echoClockX: ['way.x', 'way.y', 'way.z', 'closing'],
-  echoClockY: ['way.x', 'way.y', 'way.z', 'merger'],
-  echoClockZ: ['way.x', 'way.y', 'way.z', 'gap'],
-  echoClockA: ['start', 'per', 'count', 'split'],
-  echoClockB: ['start', 'per', 'count', 'row']
+  echoShock: ['full', 'reach']
 } as const satisfies UniformRows
 
 // The settings the show reads as they are, by the store's keys (COMPOSITE_SENT and TITLE_SENT of

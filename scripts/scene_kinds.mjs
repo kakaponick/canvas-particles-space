@@ -65,14 +65,14 @@ const SHOW = {
   'the shape the field gathers into, the library of its places, its numbers and its census, handed to the step\'s runner as what the step may claim': ['shape_spec.ts', 'step_shape.ts', 'step_claim.ts', 'shape_census.ts', 'shape_library.ts'],
   'the title, its layout in a frame, and the blast\'s light on it': ['title_sprite.ts', 'title_life.ts', 'composite_show.ts'],
   'the sky': ['composite_sky.ts'],
-  'a planet\'s map': ['planet_turn.ts'],
+  'a planet in the hole\'s stead: its map\'s turn and its ball in the composite': ['planet_turn.ts', 'composite_planet.ts'],
   'the film look: the shake, the letterbox, the bloom and the grade a frame lays, and their passes': ['film_look.ts', 'grade.ts', 'composite_film.ts', 'finish_shaders.ts']
 }
 
 // The joints: the modules that put laws and show together, each with what it joins, and holding neither a law
 // nor a show of its own: what is a law or the show stands in a module of its kind, which a joint calls or joins
 const JOINTS = {
-  'scene.ts': 'a frame\'s numbers for both, in the stages of advance, which call the show\'s modules for what is theirs (layTitle, layShape)',
+  'scene.ts': 'a frame\'s numbers for both, in the stages of advance, each of which hands its numbers to the laws\' modules and the show\'s (layClocks to stepFrameClock, layLens to layLensTrace and layWhiteHole, layLook to layTitle) and works none out itself',
   'particle_renderer.ts': 'draws both, and hands the step\'s runner (field_feedback.ts) the step\'s text and a shape\'s census (shape_census.ts)',
   'composite_shader.ts': 'the composite pass: its parts, laws and show, round main',
   'field_step.ts': 'the step\'s main and the join of its parts: the laws beside the shape and the stroke'

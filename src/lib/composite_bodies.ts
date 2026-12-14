@@ -1,6 +1,7 @@
 // The composite pass's bodies: what stands at the holes and is drawn over the bent sky. The shadows, the
 // Horizon Grid (a white hole's light over it is the show's, whiteHoleLight of composite_show.ts), the photon
-// rings, the traced disc, and a neutron star or a planet in the main hole's stead. composite_shader.ts joins
+// rings, the traced disc, and a neutron star in the main hole's stead (a planet there is the show's,
+// composite_planet.ts). composite_shader.ts joins
 // these into the pass's fragment shader; the laws are in
 // docs/scene.md ("The lens", "The traced disc", "A second black hole")
 
@@ -39,8 +40,9 @@ export const BODIES_ROWS = {
   // radii, pixels of tan(angle) from the hole, half the width of a line in pixels of the screen
   horizonGrid: ['light', 'camera', 'scale', 'line'],
   // The main hole's growth H r_s / c while the camera moves with the growth (F41; 0 for the static camera), whose
-  // pixels' paths the grid follows as the static camera's (comovingStill)
-  horizonGrowth: ['growth', ''],
+  // pixels' paths the grid follows as the static camera's (comovingStill); and the share of its light the grid gives way
+  // where a white hole's surface fills the shadow (the show's White Hole, whose light whiteHoleLight of composite_show.ts draws)
+  horizonGrowth: ['growth', 'given'],
   // The axis the Horizon Grid is drawn about: cosine and sine of its angle to the line to the camera, its turn on screen
   // from up toward the left; and the most light lines too dense to draw give
   horizonAxis: ['cos', 'sin', 'turn', 'haze'],
@@ -63,11 +65,6 @@ export const BODIES_ROWS = {
   // The photon ring's glow: how far its tight core (x) and its wide skirt (y) reach, in black hole radii, and the share of the glow
   // each holds at the line
   ringGlowShape: ['reach.x', 'reach.y', 'share.x', 'share.y'],
-  // A planet in the hole's stead: its light (0 = none), its radius, the light its night keeps, its air at the
-  // rim
-  planet: ['light', 'radius', 'night', 'air'],
-  // The planet's sun seen from the camera; the map's u at the place of it facing the camera
-  planetSun: ['sun.x', 'sun.y', 'sun.z', 'facing'],
   // Growing space's stretch of what is drawn at the holes (E9; all 0 with no growth): the doublings of the straight
   // line from the main hole to the camera and of the line from the second (grownPerPixel of shift_light.ts times
   // each), and the radius of a neutron star and of a planet in the main hole's stead over the camera's distance from
@@ -262,53 +259,6 @@ ${CAMERA_LEG_GLSL}
   .replace(/LEAN_TABLE_ROW/g, `${MERGER_LEAN_ROW}.0`)
   .replace(/LEAN_TABLE_HEIGHT/g, `${MERGER_TEXTURE_ROWS}.0`)
 
-export const PLANET_GLSL = `  // A planet drawn in the hole's stead (Planet above 0), "fromHole" from its middle: a ball of the radius of
-  // its surface wrapped in its map, seen from far enough that its face is a disc, lit by its sun as a matte
-  // surface is, its night keeping a share of the light and its air tinting the rim where the light crosses
-  // most of it. The light is worked out on the map's colours made light, as the eye adds light. The map is read in uniform control flow, every pixel alike, at the place of the ball nearest the
-  // pixel (its rim for a pixel beyond it), so the GPU's level of detail holds along the limb (GLSL ES 1.00
-  // under WebGL2 has no textureGrad nor derivatives to give it otherwise). It covers whatever is behind it, never lets it through: its light only dims it
-  vec3 planetBody (vec3 color, vec2 fromHole, float px) {
-    vec2 p = fromHole / u_planet_radius;
-    float d = length(p);
-    vec2 q = p / max(d, 1.0);
-    vec3 n = vec3(q.x, -q.y, sqrt(max(1.0 - dot(q, q), 0.0)));
-    vec3 w = vec3(dot(u_planetX, n), dot(u_planetY, n), dot(u_planetZ, n));
-    // A hair off the pole's own point, where atan has no answer
-    float u = atan(w.y, w.x + 1e-7) / (2.0 * PI) + 0.5;
-    float v = 0.5 - asin(clamp(w.z, -1.0, 1.0)) / PI;
-    // Two readings of the longitude, one cut on the far meridian and one on the near, each blended out where
-    // its cut is: the GPU picks a read's level of detail from its neighbours' places, and across a cut, where
-    // the place jumps a whole turn, it reads the smallest level, a dark line from a pole to the rim
-    float off = fract(u - u_planetSun_facing + 0.5) - 0.5;
-    float nearCut = smoothstep(0.3, 0.42, abs(off));
-    vec3 farRead = texture2D(u_planetMap, vec2(u_planetSun_facing + off, v)).rgb;
-    vec3 nearRead = texture2D(u_planetMap, vec2(u_planetSun_facing + fract(u - u_planetSun_facing), v)).rgb;
-    vec3 ground = screenLight(mix(farRead, nearRead, nearCut));
-    float sun = dot(n, u_planetSun_sun);
-    vec3 light = ground * (u_planet_night + (1.0 - u_planet_night) * max(sun, 0.0));
-    if (u_planet_air > 0.0) {
-      // The power is a constant for the frame's time: as a uniform it cost the composite pass of a scene with
-      // no planet (docs/composite_cost.md, "Constants that stay constants")
-      float slant = pow(1.0 - n.z, 2.5);
-      // The air glows over the band of the sun's height Twilight From to Twilight Full, the second held a hair
-      // above the first where both stand at the horizon, as smoothstep needs
-      float twilight = smoothstep(u_planetTwilightFrom, max(u_planetTwilightFull, u_planetTwilightFrom + 0.01), sun);
-      light = mix(light, screenLight(u_planetHazeColor) * twilight, clamp(u_planet_air * slant, 0.0, 1.0));
-    }
-    float edge = px / u_planet_radius;
-    // Planet's brightness is a share of the screen's numbers, its light that share to the gamma, and g^Beaming
-    // brighter by the camera's own climb out of the holes' wells, as all light it sees, and dimmer by growing
-    // space's stretch over the straight line from the place to the camera (E9, as neutronLight's: n.z its way
-    // toward the camera, the stars' simplification over starLight in line_shaders.ts; nothing with no growth); its
-    // colours, a map's, have no rate a doubling and stay
-    float shift = u_cameraClimb;
-    if (u_holeStretch_main != 0.0) {
-      float k = u_holeStretch_planet;
-      shift += u_holeStretch_main * sqrt(max(1.0 - 2.0 * k * n.z + k * k, 0.0));
-    }
-    return mix(color, light * (pow(u_planet_light, SCREEN_GAMMA) * shiftLight(shift, u_particleBeam)), 1.0 - smoothstep(1.0 - edge, 1.0 + edge, d));
-  }`
 
 // The traced disc's light, in the program built for it alone (TRACED_DISC)
 export const DISC_LIGHT_GLSL = `#ifdef TRACED_DISC
@@ -645,7 +595,7 @@ export const BODIES_MAIN = `    // Each black hole's shadow also hides the part 
         float shift = u_cameraClimb + u_holeStretch_main;
         if (u_horizonLook_shift > 0.0 && u_horizonTurn_rate > 0.0) shift += u_horizonLook_shift * log2(horizonShift(offset, dist));
         if (shift != 0.0) gridLight = shiftTint(u_gridColor, shift, u_ringApproaching, u_ringReceding);
-        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_whiteHole)) * shiftLight(shift, u_particleBeam);
+        color += screenLight(gridLight * u_horizonGrid_light * lines * (1.0 - besideHole) * besideCompanion * (1.0 - u_horizonGrowth_given)) * shiftLight(shift, u_particleBeam);
         gridShade = u_horizonGrid_light * lines;
       }
       color += whiteHoleLight(besideHole, besideCompanion, gridShade, climbed);

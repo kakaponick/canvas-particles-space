@@ -3118,7 +3118,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'camera', settings.horizonGridU,
       'scale', settings.horizonGridScale * ratio,
       'line', 0.5 * settings.gridHorizonLine * ratio)
-    put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, '', 0)
+    // The share of its light the grid gives way is the show's White Hole, handed to the grid as a number of its own
+    put2(gl, u.horizonGrowth, 'growth', settings.horizonGrowth, 'given', settings.whiteHole)
     put4(gl, u.holeStretch,
       'main', settings.stretchMain,
       'companion', settings.stretchCompanion,

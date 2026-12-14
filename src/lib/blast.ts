@@ -9,6 +9,7 @@
 // field's step, blastSweep in step_blast.ts): the matter it sweeps up moves on with it, as the swept shell of a
 // young remnant does.
 import type { SimulationSettings } from './simulation_presets'
+import { REFERENCE_FPS, lightAcross } from './units'
 
 // Every front is a share of the blast's reach: Front Reach times the distance from the explosion to the farthest
 // screen corner
@@ -75,7 +76,7 @@ export const SWEPT_FASTEST = 0.99
 const progress = (t: number, start: number, duration: number) => Math.min(Math.max((t - start) / Math.max(duration, 0.0001), 0), 1)
 const lit = (value: number) => value < FADED ? 0 : value
 
-// `crossing` is the seconds the world's light takes to run the blast's reach (blastCrossing in scene.ts)
+// `crossing` is the seconds the world's light takes to run the blast's reach (blastCrossing, below)
 export function sampleBlast (state: SimulationSettings, crossing: number, frame: BlastFrame) {
   const since = state.blast
   const exploded = since > 0
@@ -112,3 +113,136 @@ export function sampleBlast (state: SimulationSettings, crossing: number, frame:
   frame.shake = exploded ? lit(state.shakeAmount * Math.exp(-since / state.shakeDecay)) : 0
   return frame
 }
+
+// What layBlastSweep writes of the step's numbers (StepSettings of particle_simulation.ts), and reads of them
+export interface BlastSwept {
+  focal: number
+  vanishX: number
+  vanishY: number
+  revealRadius: number
+  revealX: number
+  revealY: number
+  blastSpeed: number
+  blastPush: number
+  blastFront: number
+}
+
+// The blast's sphere a field it bears is revealed in and the sweep of its matter front, laid for the step each
+// frame (advance's stage laySwirl in scene.ts): `own` keeps the Blast Clock the step before ran at. Allocates nothing
+export function layBlastSweep (
+  settings: BlastSwept, own: { blastClock: number }, blast: BlastFrame, hole: { x: number, y: number }, spawn: { radius: number },
+  state: SimulationSettings, explosionReach: number, pivot: number, frameScale: number
+) {
+  // A blast that bears the field (Births Field) shows a sphere round the blast's place, which goes on
+  // growing after its matter front has left the screen, until it holds the whole field
+  {
+    const front = state.blastBirth >= 0.5 ? blast.matterFront : Infinity
+    const revealRadius = explosionReach * front
+    const worldPerPixel = pivot / settings.focal
+    const blastAside = Math.hypot(hole.x - settings.vanishX, hole.y - settings.vanishY) * worldPerPixel
+    const farthest = Math.hypot(blastAside + spawn.radius, Math.max(pivot, state.farZ - pivot))
+    settings.revealRadius = revealRadius * worldPerPixel >= farthest ? Infinity : revealRadius
+  }
+  settings.revealX = hole.x
+  settings.revealY = hole.y
+  // and its matter front takes along the field it overtakes (blastSweep in step_blast.ts), a sphere round the same
+  // place, in scene units at the hole's depth, at Matter Push of the speed it moves at through this step: its own
+  // by the Blast Clock's seconds, times the seconds of that clock the step's own second took (a film's slow motion
+  // slows it; a step with none before takes a second a second, and a clock run back sweeps nothing)
+  {
+    const before = own.blastClock
+    const pace = frameScale > 0 && Number.isFinite(before) ? Math.max((state.blast - before) * REFERENCE_FPS / frameScale, 0) : 1
+    settings.blastSpeed = blast.frontSpeed * pace
+    settings.blastPush = Math.min(state.matterPush * settings.blastSpeed, SWEPT_FASTEST)
+    settings.blastFront = explosionReach * blast.matterFront * pivot / settings.focal
+    if (frameScale > 0) own.blastClock = state.blast
+  }
+}
+
+// What the blast as the camera sees it hands the composite (CompositeSettings of particle_renderer.ts holds it)
+export interface BlastSeen {
+  centerX: number
+  centerY: number
+  starGlow: number
+  starRadius: number
+  sourcePower: number
+  glareRadius: number
+  exposure: number
+  lightRadius: number
+  lightWidth: number
+  lightPowerNow: number
+  lightSpeed: number
+  echoPowerNow: number
+}
+
+/**
+ * Lays the blast as the camera sees it, a stage of advance (scene.ts) calls it: at the black hole seen at
+ * `centreX`, `centreY` (CSS pixels), its fronts as much larger as it stands nearer (`frontScale`), `blast` this
+ * frame's (sampleBlast), `explosionReach` its fronts' reach and `light` the world's speed of light.
+ */
+export function layBlastSeen (
+  composite: BlastSeen, blast: BlastFrame, state: SimulationSettings, centreX: number, centreY: number, frontScale: number,
+  shortSide: number, explosionReach: number, light: number
+) {
+  composite.centerX = centreX
+  composite.centerY = centreY
+  composite.starGlow = blast.starGlow
+  composite.starRadius = blast.starRadius * shortSide
+  composite.sourcePower = blast.sourcePower
+  composite.glareRadius = state.glareRadius * shortSide
+  composite.exposure = blast.exposure
+  composite.lightRadius = blast.lightFront * explosionReach * frontScale
+  composite.lightWidth = state.lightWidth * shortSide
+  composite.lightPowerNow = blast.lightPower
+  composite.lightSpeed = light / state.lightCrossTime * frontScale
+  composite.echoPowerNow = blast.echoPower
+}
+
+// What the composite is handed of the blast's dust and waves (CompositeSettings of particle_renderer.ts holds it)
+export interface BlastWavesLaid {
+  dustDrift: number
+  dustDriftX: number
+  dustDriftY: number
+  waveRadius: number
+  waveStrength: number
+  waveWidth: number
+  remnantGlow: number
+  remnantRedshift: number
+  remnantRadius: number
+}
+
+/**
+ * Lays the blast's dust drift, its wave's front and the remnant's glow on the composite: `explosionReach` the
+ * front's reach in CSS pixels, `frontScale` the front's scale on the picture, `shortSide` CSS pixels.
+ */
+export function layBlastWaves (
+  composite: BlastWavesLaid, blast: BlastFrame, state: SimulationSettings, reducedMotion: boolean,
+  explosionReach: number, frontScale: number, shortSide: number
+) {
+  composite.dustDrift = reducedMotion ? 0 : state.dustDrift
+  // The dust is read from where it was, so its picture moves the other way: the way the angle points,
+  // on a screen whose y runs down
+  const driftAngle = state.dustDriftAngle * Math.PI / 180
+  composite.dustDriftX = -Math.cos(driftAngle)
+  composite.dustDriftY = Math.sin(driftAngle)
+  composite.waveRadius = blast.matterFront * explosionReach * frontScale
+  composite.waveStrength = blast.waveStrength * state.waveRefraction
+  composite.waveWidth = state.waveWidth * shortSide
+  composite.remnantGlow = blast.remnantGlow
+  composite.remnantRedshift = blast.remnantRedshift
+  composite.remnantRadius = state.remnantRadius * shortSide
+}
+
+// How far a blast's fronts run before its matter's push is spent, CSS pixels: Front Reach times the way from
+// the hole's resting place to the farthest corner of a frame `width` by `height`
+export const blastReach = (state: SimulationSettings, width: number, height: number) => {
+  const x = state.blackHoleX * width
+  const y = state.blackHoleY * height
+  return Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * state.lightReach
+}
+// The seconds the world's light takes to run it, which times the blast's fronts (sampleBlast): from the
+// frame's size alone, so the flight a field is made at has it before a frame is laid. A frame of no size yet,
+// before its first resize, is taken as a square
+export const blastCrossing = (state: SimulationSettings, width: number, height: number) => width > 0 && height > 0
+  ? blastReach(state, width, height) / lightAcross(Math.min(width, height))
+  : blastReach(state, 1, 1) / lightAcross(1)

@@ -68,9 +68,10 @@ texture, program or per-particle value joins it.
   `scripts/scene_kinds.mjs`'s header and lists. A law that needs something of the show is handed it by a
   joint: the step's runner (`field_feedback.ts`, a law) is handed the step's text and what a step may claim
   (`FieldClaims`, a shape's census of `shape_census.ts`) by the renderer. The joints (`scene.ts`, the
-  renderer, `field_step.ts` and `composite_shader.ts`) hold no show of their own: a stage of `advance` calls
-  the show's module for what is its (`layTitle`, `layShape`, `layFilm`), and the composite's show declares
-  the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `FILM_UNIFORMS`).
+  renderer, `field_step.ts` and `composite_shader.ts`) hold neither a law nor a show of their own: a stage of `advance` hands its numbers to the
+  law's module (`stepFrameClock` of `units.ts`, `layLensTrace` of `lens_trace.ts`, `stepTheStars` of `orbiters.ts`)
+  and the show's (`layTitle`, `layShape`, `layFilm`, `layWhiteHole`) and works none of them out itself, and the composite's show declares
+  the uniforms only it reads in its own modules (`SHOW_UNIFORMS`, `SKY_UNIFORMS`, `PLANET_UNIFORMS`, `FILM_UNIFORMS`); a law's GLSL reads none of them, and a show's number a law's light gives way by is handed to the law as a uniform of its own (White Hole to the Horizon Grid, `u_horizonGrowth_given`).
 - **The scene's state is in one place.** What a step leaves for a later one on the main thread is a field of
   `own` or an object of `carried` in `createScene` (`scene.ts`), which a film's copy takes whole
   (`state_copy.ts`, save); the `Scene`'s time and readouts are `own`'s. A memo whose output the copy takes keeps
@@ -186,7 +187,7 @@ texture, program or per-particle value joins it.
   of the show's in its `*_UNIFORMS`, what the parts share in `composite_shader.ts`) and named in
   `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`, a float under the store's key, the
   key's place in its part's list (`OWN_SENT` of `composite_shader.ts` for the laws', `DUST_SENT` and
-  `TITLE_SENT` of `composite_show.ts`, `SKY_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its
+  `TITLE_SENT` of `composite_show.ts`, `SKY_SENT`, `PLANET_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its
   declaration and its send: `composite` sends the list in one loop through `setUniform1f`, allocating
   nothing, and the lists lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame
   (`docs/settings.md`, "A new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is

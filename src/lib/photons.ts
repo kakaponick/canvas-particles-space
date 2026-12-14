@@ -28,9 +28,13 @@
 // runs faster and passes nearer than one going against it, and the two critical ones circle at 0.779 and 1.955
 // r_s round a spin of 0.9: on the rim and at 0.952 of the round throat's radius on the sheet.
 
-import { FRONT_RS, copyMedium, createLightMedium, mediumFlat, mediumFloor, mediumRun, rayHold, rayStep, sameField, zoneIndexSlope, type LightMedium } from './light_front'
+import { FRONT_RS, copyMedium, createLightMedium, mediumFlat, mediumKerr, mediumFloor, mediumRun, rayHold, rayStep, sameField, zoneIndexSlope, type LightMedium } from './light_front'
 import { KERR_THROAT_M, kerrRadialTime, kerrRadiusAt, kerrRay, kerrRayRate, kerrRayStart, kerrRayStep, kerrRayTaken, kerrSeenAt, kerrSeenSlope, kerrSheetThroat } from './sheet_light'
 import { kerrSheetBottom } from './sheet_kerr'
+import { laySheetLines, type GridSettings } from './space_grid'
+import type { PhotonSettings } from './photon_program'
+import { readSceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
 
 // The horizon's radius in isotropic coordinates, rs / 4
 const HORIZON = FRONT_RS / 4
@@ -437,4 +441,95 @@ export function followFlash (trace: PhotonTrace, x: number, y: number, run: numb
   }
   // The spin is followed at once, as the trace always followed it
   if (medium) trace.medium.spin = medium.spin
+}
+
+// Where the flash was laid on the sheet: numbers the scene carries from one frame to the next (its `own`), the
+// anchor of the sheet's fixed point it was read from and the place it was set to
+export interface FlashHeld {
+  flashAnchorX: number
+  flashAnchorY: number
+  flashPlaceX: number
+  flashPlaceY: number
+}
+
+/**
+ * Lays the flash on the sheet, the sheet's drawing (laySheetLines in space_grid.ts), the medium its light runs
+ * in, Light Front's field and the flash's photons: `planetAt` a planet's radius on the screen (0 for none),
+ * `wellWidth` the well's, `wellStar` a star's surface in the well, `fieldTrace` and `photonTrace` the traces
+ * held for the field and the photons.
+ */
+export function laySheetFlash (
+  grid: GridSettings, own: FlashHeld, state: SimulationSettings, planetAt: number, wellWidth: number, wellStar: number,
+  fieldTrace: PhotonTrace, photonTrace: PhotonTrace, photons: PhotonSettings
+) {
+  // The flash on the sheet, which Light Front's band and the photons both run from: its place from the
+  // main hole in the plane's units, against the plane's second direction as sheetPoint takes it. It is read
+  // from the hole while Front Run is 0 and then held on the sheet: the anchor (where the sheet's fixed point
+  // stood from the hole, grid.anchorX/Y) is taken again while the run is 0, while neither draws and when the
+  // place changes, and every place fixed on the sheet moves against the hole as its fixed point does
+  const flashing = (state.gridSheet > 0 && state.gridFront > 0) || state.gridFrontPhotons > 0
+  let flashX = 0
+  let flashY = 0
+  if (flashing) {
+    if (state.gridFrontRun <= 0 || state.gridFrontX !== own.flashPlaceX || state.gridFrontY !== own.flashPlaceY) {
+      own.flashAnchorX = grid.anchorX
+      own.flashAnchorY = grid.anchorY
+      own.flashPlaceX = state.gridFrontX
+      own.flashPlaceY = state.gridFrontY
+    }
+    flashX = state.gridFrontX * grid.throat + grid.anchorX - own.flashAnchorX
+    flashY = -state.gridFrontY * grid.throat + grid.anchorY - own.flashAnchorY
+  } else {
+    own.flashPlaceX = NaN
+  }
+  // The sheet was laid out before the particles were stepped (above); here is what only its drawing reads
+  grid.brightness = state.gridSheet
+  // A star's (or a planet's) surface shapes the surface itself, which the photons, the beams and Sheet Marks ride with the
+  // lines off too
+  grid.star = wellStar
+  // The medium all the light on the sheet runs in, one for Light Front, the photons and Light Path
+  // (light_front.ts, LightMedium): its field, the floor a star's surface sets, and the spin whose equator the
+  // sheet is, signed the way matter on the sheet goes round
+  const medium = grid.medium
+  medium.strength = state.gridFrontStrength
+  medium.zone = state.gridFrontField
+  medium.even = state.gridFrontFieldEven
+  medium.star = wellStar >= 1 ? wellStar : 0
+  medium.spin = grid.spin * grid.spinSense
+  laySheetLines(grid, state, planetAt, wellWidth, flashX, flashY)
+  // The flash's distance from the main hole Light Front's field is solved for (layFlash in
+  // particle_renderer.ts). Round a spin at the real strength the field is laid from Kerr's rays (solveKerrField,
+  // sheet_light.ts), 75 to 103 ms a solve, and is held as the photons' trace is (followFlash): while the
+  // flash's distance keeps moving it stays as last solved, read about the flash where it now is, and is solved
+  // again the first frame the distance stands still. The medium's march, 3 to 6 ms, follows every frame.
+  // This is a cut for frame time, taken on 10.12.2026 by the operator's standing word (a decision is taken as
+  // recommended). What it leaves out: while a hole is dragged after the flash, or the flash moves, the light's
+  // delay round the hole is the one of the distance last solved, so the front's bend behind the hole lags the
+  // motion. Where it stops holding: any frame whose flash distance moved since the last, round a spin along
+  // the sheet's normal at Light Strength 1 with no Light Field, worst near the hole, where the delay changes
+  // fastest with the distance. What nature's law would cost: a solve each such frame, some 90 ms of the main
+  // thread a frame
+  const flashDistance = Math.hypot(flashX, flashY) / Math.max(grid.throat, 1e-6)
+  const kerrField = mediumKerr(medium)
+  followFlash(fieldTrace, flashDistance, 0, kerrField && state.gridSheet > 0 && state.gridFront > 0 && grid.throat > 0 ? state.gridFrontRun : 0)
+  grid.frontSolve = kerrField && !Number.isNaN(fieldTrace.x) ? fieldTrace.x : flashDistance
+  // The flash's photons (photons.ts), at the flash's place and run, riding the sheet as its lit lines do
+  photons.brightness = state.gridFrontPhotons
+  // A frame with no photons, or a sheet with no throat, starts their trace afresh
+  followFlash(photonTrace, flashX / Math.max(grid.throat, 1e-6), flashY / Math.max(grid.throat, 1e-6),
+    state.gridFrontPhotons > 0 && grid.throat > 0 ? state.gridFrontRun : 0, medium)
+  if (state.gridFrontPhotons > 0) {
+    photons.count = state.gridPhotonCount
+    photons.x = photonTrace.lastX
+    photons.y = photonTrace.lastY
+    photons.traceX = photonTrace.x
+    photons.traceY = photonTrace.y
+    photons.spin = medium.spin
+    copyMedium(photons.medium, photonTrace.medium)
+    photons.run = state.gridFrontRun
+    photons.trail = state.gridPhotonTrail
+    photons.width = state.gridPhotonWidth
+    photons.fade = state.gridPhotonFade
+    readSceneColor(photons.color, state.gridPhotonColor)
+  }
 }

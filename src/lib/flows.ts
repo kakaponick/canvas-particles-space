@@ -24,12 +24,18 @@
 // With Particles on Sheet a flow lies on the sheet (RIDE_GLSL in sheet_glsl.ts), a flow
 // that ends inside the horizon lights the photon ring, and Around sets a flow round the second black hole
 // or the centre the two turn about.
-import { GROWN, circleSpeed, kerrClock, kerrHeld, kerrTurn } from './kerr_orbit'
+import { GROWN, circleSpeed, kerrClock, kerrHeld, kerrTurn, lastOrbit } from './kerr_orbit'
 import { circularSpeed } from './orbit_age'
 import { STRETCH_FLOATS, TRACE_CAPACITY, bodyPull, ownPace, type OrbitTuning } from './orbiters'
 import { createRandom, nextRandom } from './random'
-import { createSceneColor, type SceneColor } from './scene_color'
-import { LAST_ORBIT, PHOTON_SPHERE, SHADOW_RADII, grownCapture, holeWell, spunGrowth, turnaroundLift } from './units'
+import { createSceneColor, readSceneColor, type SceneColor } from './scene_color'
+import { DEGREE, LAST_ORBIT, PHOTON_SPHERE, REFERENCE_FPS, SHADOW_RADII, grownCapture, holeWell, spunGrowth, turnaroundLift } from './units'
+import { discHeatPeak, discSpin } from './disc_heat'
+import { discAxisOfSpin } from './disc_kerr'
+import { feedRing, type RingEnergy } from './ring_energy'
+import type { Spring2D } from './black_hole_motion'
+import type { StepSettings } from './particle_simulation'
+import type { SimulationSettings } from './simulation_presets'
 
 export const FLOW_SLOTS = ['A', 'B', 'C'] as const
 export type FlowSlot = typeof FLOW_SLOTS[number]
@@ -1078,4 +1084,172 @@ export function createFlowIndices (): Uint16Array {
     for (let corner = 0; corner < 6; corner++) indices[quad * 6 + corner] = quad * 4 + triangles[corner]
   }
   return indices
+}
+
+// A flow measured in metres keeps its radius within these multiples of the frame's short side, where float
+// arithmetic holds
+const MIN_METRE_UNIT = 1e-6
+const MAX_METRE_UNIT = 1e6
+
+// What a frame of the flows hands the renderer (FrameInput of particle_renderer.ts holds it), and whether the
+// frame moves the scene
+export interface FlowsLaid {
+  flowSeed: number
+  flows: FlowSettings[]
+  updateScene: boolean
+}
+
+/**
+ * Lays a frame's flows, a stage of advance (scene.ts) calls it: each flow's plane, the Kerr circle it turns on,
+ * its path under Gravity Pace (layPath), its clock (stepFlow), where it is seen and the ring it feeds. Lengths are
+ * CSS pixels, `dt` seconds; `flowLeaned`, `flowBase`, `flowAxis` and `flowOrbits` are the scene's scratch and
+ * the flows' kept last orbits.
+ */
+export function layFlows (
+  frame: FlowsLaid, settings: StepSettings, state: SimulationSettings, hole: Spring2D, ringEnergy: RingEnergy, orbitTuning: OrbitTuning,
+  equator: ArrayLike<number>, pairPlane: ArrayLike<number>, flowLeaned: Float64Array, flowBase: Float64Array, flowAxis: Float64Array,
+  flowOrbits: Float64Array, shortSide: number, dt: number, shadowRadius: number, horizon: number, massShare: number,
+  kickedX: number, kickedY: number, kickedZ: number, companionRadius: number, pivot: number, spin: number, spinTilt: number,
+  spinAxis: number, companionSpin: number, companionSpinTilt: number, companionSpinAxis: number, lighter: number, aloneGrowth: number,
+  ringFed: boolean, seenTurn: ArrayLike<number>, holeX: number, holeY: number, holeScale: number, companionScale: number,
+  centreX: number, centreY: number, centreScale: number
+) {
+  // The flows turn round the main hole in its equator, each tipped out of it by its own Tilt and seen
+  // through the camera's turn (none straight on), at the size the hole has now; without a hole they keep
+  // the lattice's stand-in for its radius. Around moves a flow to the centre a pair turns about and on to
+  // the second hole, whose radii it then takes, its plane leaning toward the pair's orbit by Pair Plane as
+  // it goes; Face Camera leans it toward the camera's own plane. Their clocks run with the scene
+  const flowUnit = shadowRadius > 0 ? horizon : state.gridLatticeUnit * shortSide
+  // A flow measured in metres (its Metres above the lowest) takes its radius from Frame Size instead, so it
+  // keeps its true size whatever the hole does: CSS pixels in one radius, held where float arithmetic holds
+  const pixelsPerMetre = shortSide * Math.pow(10, -state.frameMetres)
+  frame.flowSeed = Math.round(state.flowSeed)
+  for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
+    const keys = FLOW_KEYS[slot]
+    const flow = frame.flows[slot]
+    // Gravity Pace: the flow turns and falls as the field's matter does round the body it turns round, on the
+    // path layPath (flows.ts) lays by the law of gravity the stars and the step move by and the far camera's
+    // clock at Far Clock's share, in the main hole's Schwarzschild radii (its shadow over SHADOW_RADII) and the
+    // time light takes to cross one at the scene's speed of light (CSS pixels a 60 Hz frame); the shader takes
+    // Gravity Pace's share of its place from that path and the rest from the flow's own powers, and a life
+    // runs the same share of the path's seconds
+    let life = state[keys.life]
+    const inMetres = state[keys.metres] > FLOW_METRES_OFF
+    const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
+    const pace = state.flowGravity
+    const around = companionRadius > 0 ? state[keys.pair] : -1
+    const paceUnit = around > 0 ? ownUnit + (companionRadius - ownUnit) * around : ownUnit
+    const towardPair = around <= -1 ? 0 : Math.min(around + 1, 1)
+    leanPlane(flowLeaned, equator, pairPlane[6], pairPlane[7], pairPlane[8], state.flowPairPlane * towardPair)
+    leanPlane(flowBase, flowLeaned, seenTurn[6], seenTurn[7], seenTurn[8], state[keys.face])
+    turnFlow(flow, flowBase, equator, seenTurn, state[keys.tilt] * DEGREE, state[keys.node] * DEGREE)
+    // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
+    // reached as Around reaches it)
+    flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
+    // Round a spinning hole its gas is the traced disc's (flowLight), and Gravity Pace's path runs on its circles
+    // (layPath): on Kerr's circle in the equator whose last stable orbit is that of its tilt round the spin of the
+    // hole it turns about (the second's once Around is past halfway to it, as its radius mostly is), the axis it
+    // turns about anticlockwise against the way its plane faces for a positive Swirl, as the traced disc's
+    // (discTurn), its heat Page and Thorne's from that edge. Each flow keeps its own answer, so the three flows'
+    // tilts and the disc's do not outrun lastOrbit's two
+    const toSecond = around > 0.5
+    const orbitSpin = flow.hole > 0 ? toSecond ? companionSpin : spin : 0
+    const orbit = flow.orbit
+    if (orbitSpin > 0) {
+      const sense = state[keys.swirl] < 0 ? -1 : 1
+      for (let i = 0; i < 3; i++) flowAxis[i] = -sense * flow.turn[6 + i]
+      discAxisOfSpin(flowAxis, toSecond ? companionSpinTilt : spinTilt, toSecond ? companionSpinAxis : spinAxis, flowAxis)
+      const kept = 3 * slot
+      if (flowOrbits[kept] !== orbitSpin || flowOrbits[kept + 1] !== flowAxis[2]) {
+        flowOrbits[kept] = orbitSpin
+        flowOrbits[kept + 1] = flowAxis[2]
+        flowOrbits[kept + 2] = lastOrbit(orbitSpin, flowAxis[2])
+      }
+      const last = flowOrbits[kept + 2]
+      orbit[0] = discSpin(last)
+      orbit[1] = last
+      orbit[2] = discHeatPeak(last)
+    } else {
+      orbit[0] = 0
+      orbit[1] = LAST_ORBIT
+      orbit[2] = 0
+    }
+    // A flow measured in metres keeps its own Swirl and Life: the hole's pull is in CSS pixels, and its radius in
+    // them follows Frame Size, so a Kepler pace would change with the zoom
+    if (pace > 0 && state[keys.brightness] > 0 && !inMetres && settings.gravityStrength > 0 && settings.light > 0 && horizon > 0 && paceUnit > 0 && (massShare > 0 || around > 0)) {
+      // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
+      // mass its size. Round a lone hole in a growing space it is the comoving camera's lighter hole the step pulls
+      // with (F41), whose growth, H r_s / c, is the path's (E38: layPath takes its grown well)
+      const paceMass = around > 0 ? massShare + (companionRadius / horizon - massShare) * around : massShare * lighter
+      const schwarzschild = horizon / SHADOW_RADII
+      const laid = layPath(
+        flow, state[keys.from], state[keys.to], state[keys.spread], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
+        orbitTuning, state.gravityFarClock, state[keys.swirl], state.flowViscosity, state[keys.thick], state[keys.flare], orbit[0],
+        around <= -1 ? aloneGrowth : 0
+      )
+      flow.pace[0] = laid ? pace : 0
+      // A ring turns its own life on its circles; a fall's life is the path's at Gravity Pace's share
+      if (laid && flow.pace[2] === 0) flow.pace[1] = Math.max(life, 0.01)
+      else if (laid) life += (flow.pace[1] - life) * pace
+    } else {
+      flow.pace[0] = 0
+    }
+    stepFlow(
+      flow, frame.updateScene ? dt : 0, ownUnit > 0 ? state[keys.brightness] : 0, state[keys.count], state[keys.from], state[keys.to],
+      state[keys.spread], state[keys.swirl], life, state[keys.trail], state[keys.size], state[keys.thick],
+      state[keys.fall], state[keys.falloff], state[keys.flare], state[keys.bell], state[keys.arms], state[keys.armWidth], state.flowArmTurn, state[keys.armPitch]
+    )
+    shareFlow(
+      flow, state.flowLiftPower, state.flowPhaseSpread, state.flowLiftRenew, state.flowFadeIn, state.flowFadeOut,
+      state.flowDimmest, state.flowTrailFade, state.flowNearFade, state.flowNearGone
+    )
+    readSceneColor(flow.color, state[keys.color])
+    let seenScale = holeScale
+    flow.unit = ownUnit
+    if (around <= -1) {
+      flow.x = holeX
+      flow.y = holeY
+    } else if (around <= 0) {
+      const share = around + 1
+      flow.x = holeX + (centreX - holeX) * share
+      flow.y = holeY + (centreY - holeY) * share
+      seenScale = holeScale + (centreScale - holeScale) * share
+    } else {
+      flow.x = centreX + (settings.companionX - centreX) * around
+      flow.y = centreY + (settings.companionY - centreY) * around
+      seenScale = centreScale + (companionScale - centreScale) * around
+      if (!inMetres) flow.unit = ownUnit + (companionRadius - ownUnit) * around
+    }
+    flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
+    // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main
+    // hole in the equator, CSS pixels at the hole's distance
+    if (settings.ride > 0) {
+      const worldPerPixel = pivot / settings.focal
+      const pairX = (hole.x - settings.vanishX + kickedX) * worldPerPixel
+      const pairY = (hole.y - settings.vanishY + kickedY) * worldPerPixel
+      const pairZ = pivot + kickedZ * worldPerPixel
+      const toward = around <= -1 ? 0 : around <= 0 ? around + 1 : around
+      const fromX = around <= 0 ? settings.holeWorldX : pairX
+      const fromY = around <= 0 ? settings.holeWorldY : pairY
+      const fromZ = around <= 0 ? settings.holeWorldZ : pairZ
+      const toX = around <= 0 ? pairX : settings.companionWorldX
+      const toY = around <= 0 ? pairY : settings.companionWorldY
+      const toZ = around <= 0 ? pairZ : settings.companionWorldZ
+      const offX = (fromX + (toX - fromX) * toward - settings.holeWorldX) / worldPerPixel
+      const offY = (fromY + (toY - fromY) * toward - settings.holeWorldY) / worldPerPixel
+      const offZ = (fromZ + (toZ - fromZ) * toward - settings.holeWorldZ) / worldPerPixel
+      flow.plane[3] = equator[0] * offX + equator[1] * offY + equator[2] * offZ
+      flow.plane[7] = equator[3] * offX + equator[4] * offY + equator[5] * offZ
+      flow.plane[11] = equator[6] * offX + equator[7] * offY + equator[8] * offZ
+    }
+    // Matter that ends inside the main hole's surface of no return, the one the field is taken at, lights its
+    // ring, by Ring Feed as much as the field's would: a particle a life, each leaving what a captured
+    // particle leaves, unevenly by Ring Flicker
+    if (ringFed && frame.updateScene && around <= -1 && flow.brightness > 0 && state[keys.to] * ownUnit < settings.captureRadius) {
+      feedRing(
+        ringEnergy, flow.count / Math.max(life, 0.01) * dt * state.ringFeedCapture * Math.min(flow.brightness, 1) * state.flowRingFeed,
+        state.flowRingFlicker
+      )
+    }
+  }
 }

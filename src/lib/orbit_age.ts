@@ -22,13 +22,18 @@
 // the spin's axis among them; matter on the sheet the same in the equator of the spin's part along its normal
 // (Q = 0), by the one-dimensional integrals above with Kerr's R, turn and clock. Off nature's knobs the step
 // mixes Kerr's terms in by shares, which keep no such constant, and both keep the falls.
-import { edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings } from './particle_simulation'
+import {
+  edgePull, fieldLight, ROUNDING, type ParticleField, type StepSettings, SETTLE_SCALE, settleFalls, settleSteps, type SpawnSettings
+} from './particle_simulation'
 import { COLOR_KEPT, SHEET_SHARE } from './step_record'
 import { PHOTON_SPHERE, SHADOW_RADII } from './units'
 import { BIRTH_BAND_LEAST, BIRTH_CAPTURE_PAD, BIRTH_OFF_CAPTURE, BIRTH_OFF_WELL } from './step_bounds'
 import { circleSpeed, kerrHeld, orbitMotion, orbitRate } from './kerr_orbit'
 import { kerrSheetTaken } from './sheet_kerr'
 import { STREAMS, streamWord } from './step_chance'
+import { fallCarries } from './newborn_fall'
+import { STREAM_NONE, STREAM_PLACED, STREAM_REDRAWN, streamKind } from './newborn_swirl'
+import type { FieldInput } from './field_feedback'
 
 // What matter in orbit's past is (orbitKind): none in the field, placed at its age on the main thread, carried
 // by the card for its own span, or the whole of the field's past
@@ -1432,3 +1437,43 @@ function aged (i: number, seed: number) {
   at[2] = radial
 }
 
+// The steps of the past a class of matter asks (orbitKind, sheetKind), its span carried or the falls
+function classPast (kind: number, span: number) {
+  const carried = kind === ORBIT_CARRIED ? Math.ceil(span / SETTLE_SCALE) : 0
+  return kind === ORBIT_WHOLE || !Number.isFinite(carried) ? settleFalls() : carried
+}
+
+// What layNewbornPast reads and writes of a frame (FieldInput of field_feedback.ts)
+export type PastFrame = Pick<FieldInput,
+  'fieldBorn' | 'fieldCount' | 'fieldWork' | 'fieldPending' | 'fieldSettle' | 'fieldPlaced' | 'fieldRedrawn' | 'fieldOrbitPlaced' | 'fieldSheetPlaced'>
+
+// The newborn's past, under the step's numbers of this frame (advance's stage laySheetAndPast in scene.ts): how
+// it is carried, told the frame; `held` keeps the work its classes spent. Allocates nothing
+export function layNewbornPast (settings: StepSettings, spawn: SpawnSettings, frame: PastFrame, held: { kindSpent: number }) {
+  // How long the step carries newborn through their past before they are first stepped or shown, under the
+  // numbers gathered above: the renderer does it whenever newborn go up, a frame with no time in it too. Where
+  // every newborn falls from rest toward one hole, the main thread carries them through it by the fall itself
+  // as they go up (newborn_fall.ts), and under Orbital Force with no flight it places them in the stream's
+  // state (newborn_swirl.ts): the card runs none of it. Where no meridian plane holds there (a spin's axis or
+  // the swirl's off the line of flight) the card runs the stream's state in passes, whose steps the far end's
+  // births give as the newborn go up (fieldRedrawn)
+  const pastSteps = settleSteps(settings, spawn)
+  const fell = fallCarries(settings, spawn, pastSteps)
+  const stream = fell ? STREAM_NONE : streamKind(settings, spawn)
+  const placed = fell || stream === STREAM_PLACED
+  // Matter in orbit and on the sheet each ask a past of their own (orbit_age.ts), worked out only as newborn go
+  // up: placed at their age on the main thread, carried by the card over their own span, or the field's whole
+  // past, the falls. The field's past is the longest its classes ask. A frame of the past (settle) works them
+  // out for its budget of work, one class at a time, and the newborn wait until both are (fieldPending)
+  const newborn = frame.fieldBorn < frame.fieldCount
+  const spentBefore = orbitSpent()
+  const orbit = newborn ? orbitKind(settings, frame.fieldWork) : ORBIT_NONE
+  const sheet = newborn && orbit !== ORBIT_PENDING ? sheetKind(settings, Math.max(frame.fieldWork - (orbitSpent() - spentBefore), 0)) : ORBIT_NONE
+  held.kindSpent += orbitSpent() - spentBefore
+  frame.fieldPending = orbit === ORBIT_PENDING || sheet === ORBIT_PENDING
+  frame.fieldSettle = Math.max(placed ? 0 : pastSteps, classPast(orbit, orbitSpan()), classPast(sheet, sheetSpan()))
+  frame.fieldPlaced = placed ? Math.max(pastSteps, 1) : 0
+  frame.fieldRedrawn = stream === STREAM_REDRAWN
+  frame.fieldOrbitPlaced = orbit === ORBIT_PLACED
+  frame.fieldSheetPlaced = sheet === ORBIT_PLACED
+}

@@ -22,6 +22,7 @@
 import { ringRatio, shadowAngle } from './lens_trace'
 import { surfaceDepth } from './ray_image'
 import { SHADOW_RADII } from './units'
+import type { SimulationSettings } from './simulation_presets'
 
 // The least share of the hole's mass the step is handed, and the least Well Width a planet's sheet is laid
 // with: floors against a division by a shadow, and by a throat, of no size. Below them nothing shows
@@ -108,4 +109,37 @@ export function massWell (wellWidth: number, mass: number) {
 /** The share of the hole's mass the field's step is handed, held above nothing (LEAST_MASS). */
 export function stepMass (mass: number) {
   return Math.max(mass, LEAST_MASS)
+}
+
+// What a frame lays of what stands in the hole's stead (Flown of scene.ts holds it): a planet's surface and a
+// neutron star's rim and surface, in shadow radii, the body's share of the hole's mass, and the circle the
+// title's dust is taken at, CSS pixels
+export interface SteadLaid {
+  planetAt: number
+  starSeen: number
+  starAt: number
+  massShare: number
+  captureRadius: number
+}
+
+/** Lays what stands in the stead of a hole whose shadow is `horizon` CSS pixels as it stands, into `laid`. */
+export function layStead (laid: SteadLaid, state: SimulationSettings, horizon: number) {
+  // A planet in the hole's stead (its surface in shadow radii, 0 = none) takes what reaches its surface
+  const planetAt = planetRadius(state.planet, state.planetSurface)
+  // So does a neutron star's: Star Surface is where its rim is seen, in shadow radii, a star from 1 up (the
+  // sheet's rule), and a star that is drawn is as wide as the shadow at least. Its surface itself lies
+  // nearer, at the radius whose grazing light is seen there (hole_stead.ts)
+  const starSeen = starRim(state.neutronSurface, state.neutronStar)
+  const starAt = starRadius(starSeen)
+  // The mass of what stands in the hole's stead, as a share of the hole's: a planet has its own, Planet
+  // Mass, and a neutron star the hole's. Black Hole Size stays the unit of every length; the mass alone
+  // scales the pull, the lens and the well
+  const massShare = bodyMass(planetAt, state.planetMass)
+  const captureReach = captureCircle(state.horizonScale, planetAt, starSeen)
+  const captureRadius = horizon * captureReach
+  laid.planetAt = planetAt
+  laid.starSeen = starSeen
+  laid.starAt = starAt
+  laid.massShare = massShare
+  laid.captureRadius = captureRadius
 }

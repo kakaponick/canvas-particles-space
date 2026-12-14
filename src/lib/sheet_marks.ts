@@ -39,9 +39,13 @@ import { createSceneColor, readSceneColor, type SceneColor } from './scene_color
 import type { SimulationSettings } from './simulation_presets'
 import type { GridSettings } from './space_grid'
 import { createLoopTrace, createMagnetoField, fillDipole, fillTwisted, traceLoop, type LoopTrace, type MagnetoField, type Magnetosphere } from './magnetosphere'
-import { jetLines, type JetField, type JetSpinPair } from './jet_table'
+import { jetLines, jetSlice, type JetField, type JetSpinPair } from './jet_table'
 import { spaceTurn } from './kerr_orbit'
-import { PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { DEGREE, PHOTON_SPHERE, SHADOW_RADII } from './units'
+import { resonantField, starFrame } from './star_surface'
+import { surfaceDepth } from './ray_image'
+import { blackBodyLight } from './black_body'
+import type { StepSettings } from './particle_simulation'
 
 // Points a line is drawn through, and the rows of the table the renderer uploads: a texel a point, its place
 // on the plane in throat radii (x along the plane's first direction, y along its second), its depth below the
@@ -1235,4 +1239,97 @@ function dipoleDraw (marks: SheetMarks, mx: number, my: number, mz: number, ex: 
   line.glowRow = lightRow
   line.resonance = resonance
   line.soft = resonance > 0 ? 1 : 0
+}
+
+// The screen's numbers are light's to the power 1 / 2.2: what a colour worked out as light is brought to
+const SCREEN_ROOT = 1 / 2.2
+
+// What the marks read of the scene's own numbers, carried from one frame to the next (its `own`): the jets'
+// field's clock and the neutron star's turn
+export interface MarksHeld {
+  fieldTime: number
+  neutronTurned: number
+}
+
+/**
+ * Lays what Sheet Marks see of the scene (sheet_marks.ts): the traced path of light and its twin, the spin's
+ * axis, the drag's rings, the magnetic field's lines. `horizon` the shadow's radius on the screen, `light` the
+ * world's speed of light, `wellWidth` the well's, `planetAt` a planet's radius on the screen, `starSeen` a
+ * star's surface as the lens sees it, `dt` the frame's length in seconds, `starTurn` scratch for the star's frame;
+ * the hole's spin: its axis in the camera's right, up and toward (`sceneRight`, `sceneUp`, `sceneToward`, of
+ * length `spinLength`), its a/M (`spin`), Spin Tilt and Spin Axis in radians while there is none (`ownTilt`, `ownAxis`).
+ */
+export function layMarksView (
+  marksView: MarksView, state: SimulationSettings, settings: StepSettings, own: MarksHeld,
+  jetPair: JetSpinPair, starTurn: Float64Array, magnetosphere: Magnetosphere | null,
+  horizon: number, light: number, wellWidth: number, planetAt: number, starSeen: number, dt: number,
+  spin: number, spinLength: number, sceneRight: number, sceneUp: number, sceneToward: number, ownTilt: number, ownAxis: number
+) {
+  marksView.shadow = horizon
+  marksView.light = light
+  marksView.wellWidth = wellWidth
+  // The drag: the spin's axis times Frame Drag, and the spin the rings turn at Kerr's rate for, while the
+  // hole pulls (Frame Drag's gate)
+  const dragAxis = spin > 0 && settings.gravityStrength > 0 ? state.frameDrag / spinLength : 0
+  marksView.dragX = sceneRight * dragAxis
+  marksView.dragY = -sceneUp * dragAxis
+  marksView.dragZ = -sceneToward * dragAxis
+  marksView.spin = spin
+  // The axis the spin turns about, or Spin Tilt and Spin Axis while there is none
+  marksView.spinning = spinLength > 0
+  if (spinLength > 0) {
+    marksView.axisX = sceneRight / spinLength
+    marksView.axisY = -sceneUp / spinLength
+    marksView.axisZ = -sceneToward / spinLength
+  } else {
+    marksView.axisX = -Math.sin(ownTilt) * Math.sin(ownAxis)
+    marksView.axisY = -Math.sin(ownTilt) * Math.cos(ownAxis)
+    marksView.axisZ = -Math.cos(ownTilt)
+  }
+  // The body a line behind it hides in: the shadow, a neutron star's surface or a planet's
+  marksView.body = Math.max(state.neutronStar > 0 ? Math.max(state.neutronSurface, 1) : 1, planetAt)
+  marksView.dt = dt
+  // The jets' field's lines, read off the table the step reads, at its snapshot and its spins: about
+  // the swirl's axis, the way the disc turns, in the hole's gravitational radii
+  marksView.fieldX = settings.swirlX * settings.orbitSense
+  marksView.fieldY = settings.swirlY * settings.orbitSense
+  marksView.fieldZ = settings.swirlZ * settings.orbitSense
+  marksView.jet = settings.jetField
+  marksView.jetLow = jetPair.low
+  marksView.jetHigh = jetPair.high
+  marksView.jetMix = jetPair.mix
+  marksView.jetSlice = settings.jetField ? jetSlice(settings.jetField, own.fieldTime) : 0
+  marksView.gravitational = 0.5 * settings.holeMass / SHADOW_RADII
+  marksView.jetShape = state.jetShape
+  // A neutron star's dipole: its magnetic north pole and the meridian that has turned with it, in the
+  // scene's coordinates, made as the composite's face makes them (starFrame) from the same axis and a
+  // meridian that stood toward the scene's right, so its loops stand on the caps the face draws; how deep
+  // the star is; the field at its pole over the field that resonates with its light, and that light's
+  // colour as the screen shows it, a black body at its pole's heat at its brightest channel's full
+  if (state.neutronStar > 0) {
+    let toward = Math.cos(ownTilt)
+    let right = -Math.sin(ownTilt) * Math.sin(ownAxis)
+    let up = Math.sin(ownTilt) * Math.cos(ownAxis)
+    if (spinLength > 0) {
+      right = sceneRight / spinLength
+      up = sceneUp / spinLength
+      toward = sceneToward / spinLength
+    }
+    starFrame(right, up, toward, 1, 0, 0, own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
+    marksView.meridianX = starTurn[0]
+    marksView.meridianY = -starTurn[1]
+    marksView.meridianZ = -starTurn[2]
+    marksView.magnetX = starTurn[3]
+    marksView.magnetY = -starTurn[4]
+    marksView.magnetZ = -starTurn[5]
+    marksView.starDepth = surfaceDepth(starSeen)
+    marksView.magnetosphere = magnetosphere
+    const poleKelvin = state.neutronHeat
+    marksView.resonance = resonantField(state.neutronField, poleKelvin)
+    const loop = blackBodyLight(poleKelvin, marksView.loopColor)
+    const brightest = Math.max(loop.r, loop.g, loop.b, 1e-30)
+    loop.r = (loop.r / brightest) ** SCREEN_ROOT
+    loop.g = (loop.g / brightest) ** SCREEN_ROOT
+    loop.b = (loop.b / brightest) ** SCREEN_ROOT
+  }
 }

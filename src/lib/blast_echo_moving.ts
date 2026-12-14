@@ -54,6 +54,7 @@
 // Lengths in the main hole's Schwarzschild radii, times in them over the world's light, places in the frame of
 // the sky's camera (composite_lens.ts), as blast_echo.ts has them.
 
+import type { UniformRows } from './uniform_rows'
 import {
   ECHO_LEG_AIM, ECHO_LEG_STEP, ECHO_NONE, ECHO_PAIR_FRAME, ECHO_PAIR_GLSL, ECHO_PAIR_STEP, ECHO_PAIR_STEPS, ECHO_TABLE_RADII, PAIR_FINE, pairStride, roundLength,
   type PairSteps
@@ -3900,3 +3901,29 @@ export const ECHO_MOVING_READ_GLSL = `  // A texel of the sheet's table, read at
     }
     return echoMovingRay(look);
   }`
+
+// The moving echo's packed uniforms in the composite (uniform_rows.ts), which composite_shader.ts declares
+export const ECHO_MOVING_ROWS = {
+  // Round a pair that moves or spins (F16, blast_echo_moving.ts), in the variant that draws it: the pair's turn,
+  // its axis and its rate in radians per r_s / c of the world's light; how many times slower than the world's
+  // the blast's light runs, how much later than its distance at c the blast's own light reaches the camera, and
+  // the nearest a distance from each hole is taken, its horizon met; each hole's spin, chi along its axis; and
+  // the direction the sheet's table counts its angles from
+  echoTurn: ['x', 'y', 'z', 'rate'],
+  echoMoving: ['slow', 'here', 'firstFloor', 'secondFloor'],
+  echoFirstSpin: ['x', 'y', 'z'],
+  echoSecondSpin: ['x', 'y', 'z'],
+  echoSheetAxis: ['x', 'y', 'z'],
+  // The coarse grid of the camera's rays (F30, echoMovingSeen): 1 in its pass, 1 while it is drawn for the frame, and its
+  // texels across and down
+  echoGrid: ['pass', 'on', 'width', 'height'],
+  // The pair's clock at the frame, its table's rows (clockTableRows of pair_clock.ts, frameClockTable of
+  // blast_echo_moving.ts): the turn from the table's frame to the camera's with the closing's rate, the merger and
+  // the gap; the run above the Orbit Floor, its first moment, steps a unit of time, moments and where the floor is
+  // reached; the run below it and the table's first row
+  echoClockX: ['way.x', 'way.y', 'way.z', 'closing'],
+  echoClockY: ['way.x', 'way.y', 'way.z', 'merger'],
+  echoClockZ: ['way.x', 'way.y', 'way.z', 'gap'],
+  echoClockA: ['start', 'per', 'count', 'split'],
+  echoClockB: ['start', 'per', 'count', 'row']
+} as const satisfies UniformRows

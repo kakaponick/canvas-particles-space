@@ -14,8 +14,6 @@ numbers or on a still.
 
 ## step
 
-- **1.5 Not physics, in the step.** The reveal behind a blast (`s_revealRadius`); the pulse; the light a capture
-  and a skim leave in the ring (`s_ringFeedCapture`, `s_ringFeedSkim`).
 - **2.8 The last stable orbit is 3 r_s whatever the spin**, in `magnetise` and in `discHeat`.
 - **2.9 Viscosity removes angular momentum** and carries none: `around * max(1.0 - s_fieldViscosity * turned,
   0.5)`.
@@ -27,8 +25,6 @@ numbers or on a still.
 
 ## light
 
-- **1.1 The composite holds the show among the laws**: the planet beside the lens, the shadow and the rings
-  (`PLANET_GLSL` in `composite_bodies.ts`), and White Hole read by the Horizon Grid's light there.
 - **2.3 Matter behind a hole is bent as sky infinitely far away.** The layer is a screen texture read along
   the bent ray, rays past its edge mirrored. `lensShare` = d / (D + d) reaches 1 by Front Depth 2; in the band
   a stroke is drawn into both layers, a particle whole into one (`ownShare`). Ray Image gives the primary

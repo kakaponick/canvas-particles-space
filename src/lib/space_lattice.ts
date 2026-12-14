@@ -9,6 +9,8 @@
 // is bent by it and the shadow covers it. The buffer is made the first time the lattice is shown, and the
 // lattice costs the main thread a few numbers a frame while it is on and nothing while it is off.
 import { POSE_SLOTS } from './camera_pose'
+import type { SimulationSettings } from './simulation_presets'
+import type { StepSettings } from './particle_simulation'
 
 // Lines on each side of the black hole across each axis, and the pieces each line is drawn in
 export const LATTICE_LINES_PER_SIDE = 12
@@ -137,4 +139,52 @@ export function createLatticeInstances (): Float32Array {
 export function latticeAnchor (offset: number, cell: number) {
   const cells = offset / cell
   return cells - Math.floor(cells)
+}
+
+/**
+ * Lays the lattice as the camera sees it: `pose` the camera's turn, `pivot` the distance to the point it circles,
+ * in scene units; `shadowRadius`, `shortSide`, `horizon` and `companionRadius` CSS pixels.
+ */
+export function layLattice (
+  lattice: LatticeSettings, state: SimulationSettings, settings: StepSettings, pose: Float64Array, pivot: number,
+  shadowRadius: number, shortSide: number, horizon: number, companionRadius: number
+) {
+  // The lattice stands in the scene around the black hole and is seen by the camera. Its cells are counted
+  // in the hole's full radius, so it is there before the hole forms; the pull grows with the hole
+  lattice.brightness = state.gridLattice
+  if (state.gridLattice > 0) {
+    const worldPerPixel = pivot / settings.focal
+    lattice.turn.set(pose)
+    lattice.holeX = settings.holeWorldX
+    lattice.holeY = settings.holeWorldY
+    lattice.holeZ = settings.holeWorldZ
+    lattice.companionX = settings.companionWorldX
+    lattice.companionY = settings.companionWorldY
+    lattice.companionZ = settings.companionWorldZ
+    // With no black hole the cells are measured from a shadow that is a share of the short side
+    const unit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * worldPerPixel
+    lattice.cell = state.gridLatticeCell * unit
+    // No farther than its lines go
+    lattice.reach = state.gridLatticeReach * lattice.cell
+    lattice.fadeFrom = (1 - state.gridLatticeFade) * lattice.reach
+    lattice.warp = state.gridLatticeWarp
+    lattice.edge = horizon * worldPerPixel
+    lattice.companionEdge = companionRadius * worldPerPixel
+    lattice.anchorX = latticeAnchor(lattice.holeX, lattice.cell)
+    lattice.anchorY = latticeAnchor(lattice.holeY, lattice.cell)
+    lattice.anchorZ = latticeAnchor(lattice.holeZ - pivot, lattice.cell)
+    // Line n across lies n less its anchor cells from the hole, and one past the reach is not lit
+    const reachCells = state.gridLatticeReach
+    lattice.lines = Math.min(LATTICE_LINES_PER_SIDE, Math.floor(reachCells + Math.max(lattice.anchorX, lattice.anchorY, lattice.anchorZ)))
+    lattice.pivot = pivot
+    lattice.focal = settings.focal
+    lattice.vanishX = settings.vanishX
+    lattice.vanishY = settings.vanishY
+    // The lines fade out as they come nearer the camera than a share of the distance to that point
+    lattice.near = pivot * state.gridLatticeNear
+    lattice.gone = lattice.near * state.gridLatticeNearEdge
+    lattice.farthest = state.gridLatticeFar
+    lattice.lineWidth = state.gridLatticeLine
+    lattice.gain = state.gridLatticeGain
+  }
 }

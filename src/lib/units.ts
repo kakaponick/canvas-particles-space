@@ -391,6 +391,27 @@ export function layHole (world: World, shadow: number) {
   return world
 }
 
+// What a frame lays of the main hole's size (Flown of scene.ts holds it): the share of its horizon formed, and
+// its shadow's radius as it stands, CSS pixels at its distance
+export interface HorizonLaid {
+  holeGrowth: number
+  horizon: number
+}
+
+/**
+ * Lays the main hole's shadow as it stands, `formed` (Black Hole Formed) of the radius `shadowRadius` CSS
+ * pixels a hole of its mass casts, into `laid`, and the world's measures round it (layHole).
+ */
+export function layHorizon (laid: HorizonLaid, world: World, formed: number, shadowRadius: number) {
+  // The visible size and the radius of no return are set apart; both grow as the horizon forms.
+  // The ringdown does not resize the horizon: it squashes it into an oval (composite.holeOval)
+  const holeGrowth = formed
+  const horizon = shadowRadius * holeGrowth
+  layHole(world, horizon)
+  laid.holeGrowth = holeGrowth
+  laid.horizon = horizon
+}
+
 /**
  * Lays `world` whole for a frame whose short side is `shortSide` CSS pixels, round a main hole whose shadow's
  * radius is `shadow` CSS pixels at its distance, as it stands.
@@ -402,3 +423,46 @@ export function layWorld (world: World, shortSide: number, shadow: number) {
 // The time of a hole whose shadow's radius is `shadow` CSS pixels, in its masses M (G M / c^3) a second of the
 // world: c / (r_s / 2), 0 with no hole
 export const holeTime = (world: World, shadow: number) => shadow > 0 ? 2 * SHADOW_RADII * world.light / shadow : 0
+
+// The clock a scene keeps: the seconds its frames have run
+export interface SceneTime {
+  time: number
+}
+
+// A frame's clocks and size, as stepFrameClock lays them
+export interface FrameClock {
+  frameScale: number
+  viewportWidth: number
+  viewportHeight: number
+  animationTime: number
+  shortSide: number
+  dt: number
+}
+
+/**
+ * Steps the scene's clock by `dt` seconds and lays the world's light for a frame `viewportWidth` by
+ * `viewportHeight` CSS pixels, into `out`: the first thing advance (scene.ts) does a frame. Allocates nothing.
+ */
+export function stepFrameClock (
+  clock: SceneTime, world: World, dt: number, viewportWidth: number, viewportHeight: number, out: FrameClock
+) {
+  // One time, in seconds; the field's step and the laws written a 60 Hz frame at a time read it as frames
+  const frameScale = dt * REFERENCE_FPS
+
+  clock.time += dt
+  const animationTime = clock.time
+
+  // The world's light first: everything that keeps time reads it (units.ts)
+  const shortSide = Math.min(viewportWidth, viewportHeight)
+  layLight(world, shortSide)
+  out.frameScale = frameScale
+  out.viewportWidth = viewportWidth
+  out.viewportHeight = viewportHeight
+  out.animationTime = animationTime
+  out.shortSide = shortSide
+  out.dt = dt
+  return out
+}
+
+// A degree, in radians: what a knob set in degrees is turned into
+export const DEGREE = Math.PI / 180

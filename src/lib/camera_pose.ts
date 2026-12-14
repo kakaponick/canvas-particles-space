@@ -1,6 +1,8 @@
 // The 3D camera: where it stands and looks. The step of the field (field_step.ts), the lattice and the scene
 // see the scene through these numbers; straight on, at a turn and an elevation of 0, they draw what the flat
 // view draws.
+import type { SimulationSettings } from './simulation_presets'
+import { DEGREE } from './units'
 
 // The turn from scene space to the camera's, a row-major 3 × 3: q = M (p - C) + C, where C is the point
 // the camera circles. Yaw turns the camera around the screen's vertical (positive: the near side moves
@@ -128,3 +130,454 @@ export function turnOnto (
   out[offset + 1] = y * cos + (kz * x - kx * z) * sin + ky * along
   out[offset + 2] = z * cos + (kx * y - ky * x) * sin + kz * along
 }
+
+// A whole turn, in radians
+export const FULL_TURN = Math.PI * 2
+
+// Camera Float's sway: a sine and its overtone, Float Tremor's share of it, at most 1 in size, slow enough to
+// read as a hand. Its shape is the knobs' (G9): Hand Float's degrees, the roll's, Float Aside's and Float Up's
+// shares of them for the look, and Float Tremor. The rest decorrelate and shape nothing: the overtone's pace,
+// 2.3 times the sine's, off any whole multiple so the two never fall into step; each axis's pace, 0.6, 0.45 and
+// 0.7 times Float Pace's (their mean a slow hand's, Float Pace's unit), and phase, 1, 2 and 0.5 (the overtone's
+// twice it), so no two axes move together and the sway does not repeat within a film
+const SWAY_OVERTONE = 2.3
+const sway = (seconds: number, rate: number, phase: number, tremor: number) => (Math.sin(rate * seconds + phase) + tremor * Math.sin(SWAY_OVERTONE * rate * seconds + 2 * phase)) / (1 + tremor)
+
+// What a frame lays of the camera (Camera of scene.ts holds it): its turn, elevation, roll and head in radians,
+// its move right, up and in in scene units, the point it circles, and the pose the sheet is seen through
+export interface CameraLaid {
+  yaw: number
+  pitch: number
+  roll: number
+  lookYaw: number
+  lookPitch: number
+  moveRight: number
+  moveUp: number
+  moveIn: number
+  pivot: number
+  sheetSeen: Float64Array
+}
+
+// The camera's numbers the scene carries from one frame to the next (its `view`): the radians Auto Orbit has
+// turned it, the circle's angle last frame in degrees (-1e9 before the first) and how fast it swings, smoothed
+export interface CameraHeld {
+  spin: number
+  circle: number
+  swing: number
+}
+
+/**
+ * Lays a frame's camera into `laid` and its pose into `pose`, `dt` seconds after the last: `time` the scene's
+ * clock, `pivot` the depth it circles, `sheetPose` the pose the sheet is seen through with 3D off, and its moves'
+ * unit from `shadowRadius` (the hole at its full size, 0 with none), the frame's `shortSide` and its middle
+ * `centerX`, `centerY`, CSS pixels.
+ */
+export function layCamera (
+  laid: CameraLaid, view: CameraHeld, pose: Float64Array, sheetPose: Float64Array, state: SimulationSettings,
+  dt: number, reducedMotion: boolean, time: number, pivot: number, shadowRadius: number, shortSide: number,
+  centerX: number, centerY: number
+) {
+  // The field is stepped in space and seen by a camera that circles the point at the black hole's depth on
+  // the line of flight. With 3D off the camera stands at rest there: its pose has no turn and no move, so it
+  // looks down the line of flight, and every knob of the camera waits for 3D. That is the only thing 3D
+  // switches. The camera's turn and elevation, in radians, then where it stands and looks beyond its
+  // circle: its roll and the turn of its head, in radians, and its move right, up and in, in scene units.
+  // Things have their places in the scene; the pose is how they are seen
+  let yaw = 0
+  let pitch = 0
+  let roll = 0
+  let lookYaw = 0
+  let lookPitch = 0
+  let moveRight = 0
+  let moveUp = 0
+  let moveIn = 0
+  if (state.threeD) {
+    view.spin = (view.spin + state.cameraSpin * DEGREE * dt) % FULL_TURN
+    yaw = state.cameraYaw * DEGREE + view.spin
+    pitch = state.cameraPitch * DEGREE
+    // Camera Bank: the camera leans into a swing round the hole, by degrees for each degree a second it
+    // swings, the swing smoothed over Bank Lag seconds and counted up to Bank Limit degrees a second, so a
+    // whip leans no further than a fast turn; a turn of more than Cut at Turn in one frame is a cut and
+    // leans nothing. The smoothing is a lag's own, 1 - e^(-dt / lag) of the way a step, so a swing held
+    // steady leans the same after a second at any frame rate; the first step, with no circle before it,
+    // swings at Auto Orbit's own pace, and a turn is read the short way round, so Auto Orbit's spin coming
+    // round past a whole turn is no cut
+    const circle = state.cameraYaw + view.spin / DEGREE
+    if (dt > 0) {
+      const turn = view.circle > -1e8 ? ((circle - view.circle) % 360 + 540) % 360 - 180 : state.cameraSpin * dt
+      const swing = Math.abs(turn * DEGREE) > state.cameraCutTurn ? 0 : Math.max(-state.cameraBankMax, Math.min(turn / dt, state.cameraBankMax))
+      view.swing += (swing - view.swing) * -Math.expm1(-dt / Math.max(state.cameraBankLag, 1e-3))
+    }
+    view.circle = circle
+    // Camera Float: a hand on the camera, a slow sway of its roll and head of about this many degrees that
+    // does not repeat within a film, on the scene's own clock, Float Pace times as fast as a slow hand's;
+    // still under reduced motion
+    const hand = reducedMotion ? 0 : state.cameraFloat
+    const pace = state.cameraFloatRate
+    const tremor = state.cameraFloatTremor
+    roll = (state.cameraRoll + state.cameraBank * view.swing + hand * sway(time, 0.6 * pace, 1, tremor)) * DEGREE
+    lookYaw = (state.cameraLookYaw + state.cameraFloatAside * hand * sway(time, 0.45 * pace, 2, tremor)) * DEGREE
+    lookPitch = (state.cameraLookPitch + state.cameraFloatUp * hand * sway(time, 0.7 * pace, 0.5, tremor)) * DEGREE
+    // The moves are in radii of the hole at its full size, or of the lattice's stand-in without one
+    const moveUnit = (shadowRadius > 0 ? shadowRadius : state.gridLatticeUnit * shortSide) * pivot / Math.max(centerX, centerY)
+    moveRight = state.cameraMoveRight * moveUnit
+    moveUp = state.cameraMoveUp * moveUnit
+    moveIn = state.cameraMoveIn * moveUnit
+  } else {
+    view.spin = 0
+    view.circle = -1e9
+    view.swing = 0
+  }
+  cameraPose(yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot, pose)
+  // The sheet is seen through the camera's pose in 3D, and with 3D off through the camera at rest turned
+  // about the hole by Sheet Tilt (tiltedPose, laid with the sheet below)
+  const sheetSeen = state.threeD ? pose : sheetPose
+  laid.yaw = yaw
+  laid.pitch = pitch
+  laid.roll = roll
+  laid.lookYaw = lookYaw
+  laid.lookPitch = lookPitch
+  laid.moveRight = moveRight
+  laid.moveUp = moveUp
+  laid.moveIn = moveIn
+  laid.pivot = pivot
+  laid.sheetSeen = sheetSeen
+}
+
+// Nothing of a black hole is drawn nearer the camera than this, in scene units
+export const NEAR_DEPTH = 1
+
+// Where the camera sees a point: across, down and how far ahead, written by lookAt
+export interface PointSeen {
+  x: number
+  y: number
+  depth: number
+}
+
+// Where the 3D camera sees a point of the scene (its pose, around the pivot at this depth), into `seen`
+export function lookAt (
+  pose: ArrayLike<number>, vanishX: number, vanishY: number, x: number, y: number, z: number, pivot: number, focal: number,
+  seen: PointSeen
+) {
+  const away = z - pivot
+  const depth = pose[6] * x + pose[7] * y + pose[8] * away + pose[11]
+  const scale = focal / Math.max(depth, NEAR_DEPTH)
+  seen.x = (pose[0] * x + pose[1] * y + pose[2] * away + pose[9]) * scale + vanishX
+  seen.y = (pose[3] * x + pose[4] * y + pose[5] * away + pose[10]) * scale + vanishY
+  seen.depth = depth
+}
+
+// What the camera's sight of the holes reads and writes of the step's settings (StepSettings of
+// particle_simulation.ts): the focal length and the vanishing point, where each hole stands in the scene and on
+// the screen, and the camera's pose this frame and the one the strokes start from
+export interface HolesPlaced {
+  focal: number
+  vanishX: number
+  vanishY: number
+  holeWorldX: number
+  holeWorldY: number
+  holeWorldZ: number
+  companionWorldX: number
+  companionWorldY: number
+  companionWorldZ: number
+  companionX: number
+  companionY: number
+  holeX: number
+  holeY: number
+  holeDepth: number
+  cameraYaw: number
+  cameraPitch: number
+  cameraRoll: number
+  cameraLookYaw: number
+  cameraLookPitch: number
+  cameraMoveRight: number
+  cameraMoveUp: number
+  cameraMoveIn: number
+  cameraYawFrom: number
+  cameraPitchFrom: number
+  cameraRollFrom: number
+  cameraLookYawFrom: number
+  cameraLookPitchFrom: number
+  cameraMoveRightFrom: number
+  cameraMoveUpFrom: number
+  cameraMoveInFrom: number
+}
+
+// What a frame (FrameInput of particle_renderer.ts) is handed of the camera's turn: the line of flight the
+// particles' tint is measured from, the turn the orbiting stars and the flows are drawn with, and the composite's
+export interface FrameTurned {
+  flightX: number
+  flightY: number
+  flightZ: number
+  flightFocal: number
+  orbitTurn: Float32Array
+  orbitFocal: number
+  orbitDepth: number
+  composite: { turn: Float32Array }
+}
+
+// The camera's pose the field was last stepped with, and whether it has been
+export interface CameraFrom {
+  stepped: boolean
+  yaw: number
+  pitch: number
+  roll: number
+  lookYaw: number
+  lookPitch: number
+  moveRight: number
+  moveUp: number
+  moveIn: number
+}
+
+// The camera this frame: its turns and moves, and the depth it circles
+export interface CameraStands {
+  yaw: number
+  pitch: number
+  roll: number
+  lookYaw: number
+  lookPitch: number
+  moveRight: number
+  moveUp: number
+  moveIn: number
+  pivot: number
+}
+
+// Where the two holes stand about their centre, in the pair's units, and where that centre stands
+export interface PairStands {
+  mainSceneX: number
+  mainSceneY: number
+  mainSceneZ: number
+  companionSceneX: number
+  companionSceneY: number
+  companionSceneZ: number
+}
+export interface PairKicked {
+  pairUnit: number
+  kickedX: number
+  kickedY: number
+  kickedZ: number
+}
+
+// Where each black hole, and the centre they turn about, stand: on the screen, how much larger than at the
+// pivot's distance each looks (0 hides one behind the camera), and how far in front of the camera
+export interface HolesSeen {
+  holeX: number
+  holeY: number
+  holeScale: number
+  companionScale: number
+  centreX: number
+  centreY: number
+  centreScale: number
+  holeAway: number
+  companionAway: number
+}
+
+// The holes as the camera sees them this frame, into `out`, and the camera's pose into the step's settings and
+// the frame; `seen` is scratch, `state` gives the cut (Cut at Turn, Cut at Move)
+export function layHolesSeen (
+  out: HolesSeen, settings: HolesPlaced, frame: FrameTurned, pose: ArrayLike<number>, hole: { x: number, y: number },
+  view: CameraFrom, seen: PointSeen, state: Pick<SimulationSettings, 'cameraCutTurn' | 'cameraCutShift'>,
+  twoHoles: PairStands, flown: PairKicked, camera: CameraStands
+) {
+  const { mainSceneX, mainSceneY, mainSceneZ, companionSceneX, companionSceneY, companionSceneZ } = twoHoles
+  const { pairUnit, kickedX, kickedY, kickedZ } = flown
+  const { yaw, pitch, roll, lookYaw, lookPitch, moveRight, moveUp, moveIn, pivot } = camera
+  const composite = frame.composite
+  // What the composite pass sees through the camera's turn (the sky, the waves, the ringing oval) and
+  // where a swallowed star's light lands: the pose's own turn, none with 3D off
+  const seenTurn = composite.turn
+  for (let slot = 0; slot < 9; slot++) seenTurn[slot] = pose[slot]
+  // The particles' tint is measured from the line of flight: the scene's depth seen through that turn
+  frame.flightX = seenTurn[2]
+  frame.flightY = seenTurn[5]
+  frame.flightZ = seenTurn[8]
+  frame.flightFocal = settings.focal
+  // Where each black hole, and the centre they turn about, stand: on the screen, how much larger than at
+  // the pivot's distance each looks (0 hides one behind the camera), and how far in front of the camera,
+  // in units of the scene
+  // The camera never circles a point nearer than a share of Field Depth (pivot, above), so a black hole
+  // at depth 0 still has room around it
+  const focal = settings.focal
+  const worldPerPixel = pivot / focal
+  // The pair's centre is a place of the scene: where the camera at rest shows the black hole, as far
+  // away as the pivot. A camera that turns sees it move across the screen as it sees everything else.
+  // The two turn around it in the plane of their orbit, which the camera sees at an angle
+  const pairX = (hole.x - settings.vanishX + kickedX) * worldPerPixel
+  const pairY = (hole.y - settings.vanishY + kickedY) * worldPerPixel
+  const pairZ = pivot + kickedZ * worldPerPixel
+  const unit = pairUnit * worldPerPixel
+  settings.holeWorldX = pairX + mainSceneX * unit
+  settings.holeWorldY = pairY + mainSceneY * unit
+  settings.holeWorldZ = pairZ + mainSceneZ * unit
+  settings.companionWorldX = pairX + companionSceneX * unit
+  settings.companionWorldY = pairY + companionSceneY * unit
+  settings.companionWorldZ = pairZ + companionSceneZ * unit
+  lookAt(pose, settings.vanishX, settings.vanishY, settings.companionWorldX, settings.companionWorldY, settings.companionWorldZ, pivot, focal, seen)
+  settings.companionX = seen.x
+  settings.companionY = seen.y
+  const companionAway = seen.depth
+  const companionScale = companionAway > NEAR_DEPTH ? pivot / companionAway : 0
+  lookAt(pose, settings.vanishX, settings.vanishY, settings.holeWorldX, settings.holeWorldY, settings.holeWorldZ, pivot, focal, seen)
+  const holeX = seen.x
+  const holeY = seen.y
+  // A hole the camera has flown past is not drawn
+  const holeAway = seen.depth
+  const holeBehind = holeAway <= NEAR_DEPTH
+  const holeScale = holeBehind ? 0 : pivot / holeAway
+  lookAt(pose, settings.vanishX, settings.vanishY, pairX, pairY, pairZ, pivot, focal, seen)
+  out.centreX = seen.x
+  out.centreY = seen.y
+  out.centreScale = seen.depth > NEAR_DEPTH ? pivot / seen.depth : 0
+  settings.holeX = holeX
+  settings.holeY = holeY
+  settings.holeDepth = pivot
+  settings.cameraYaw = yaw
+  settings.cameraPitch = pitch
+  settings.cameraRoll = roll
+  settings.cameraLookYaw = lookYaw
+  settings.cameraLookPitch = lookPitch
+  settings.cameraMoveRight = moveRight
+  settings.cameraMoveUp = moveUp
+  settings.cameraMoveIn = moveIn
+  // Strokes start where the particles were seen in the frame before, unless the camera jumped: turned
+  // by more than Cut at Turn, or moved by more than Cut at Move would show at the pivot
+  let turned = yaw - view.yaw
+  turned -= FULL_TURN * Math.round(turned / FULL_TURN)
+  const cutTurn = state.cameraCutTurn
+  const moved = Math.hypot(moveRight - view.moveRight, moveUp - view.moveUp, moveIn - view.moveIn) / worldPerPixel
+  const cut = !view.stepped || Math.abs(turned) > cutTurn || Math.abs(pitch - view.pitch) > cutTurn ||
+    Math.abs(roll - view.roll) > cutTurn || Math.abs(lookYaw - view.lookYaw) > cutTurn ||
+    Math.abs(lookPitch - view.lookPitch) > cutTurn || moved > state.cameraCutShift
+  settings.cameraYawFrom = cut ? yaw : view.yaw
+  settings.cameraPitchFrom = cut ? pitch : view.pitch
+  settings.cameraRollFrom = cut ? roll : view.roll
+  settings.cameraLookYawFrom = cut ? lookYaw : view.lookYaw
+  settings.cameraLookPitchFrom = cut ? lookPitch : view.lookPitch
+  settings.cameraMoveRightFrom = cut ? moveRight : view.moveRight
+  settings.cameraMoveUpFrom = cut ? moveUp : view.moveUp
+  settings.cameraMoveInFrom = cut ? moveIn : view.moveIn
+  // The orbiting stars circle the main hole: the renderer turns what they draw with the camera's
+  // columns (where it sends the scene's x, then y, then z) and sets them and the flows at the hole's
+  // distance (below 0: the hole is behind the camera and they are not drawn)
+  const orbitTurn = frame.orbitTurn
+  orbitTurn[0] = pose[0]
+  orbitTurn[1] = pose[3]
+  orbitTurn[2] = pose[6]
+  orbitTurn[3] = pose[1]
+  orbitTurn[4] = pose[4]
+  orbitTurn[5] = pose[7]
+  orbitTurn[6] = pose[2]
+  orbitTurn[7] = pose[5]
+  orbitTurn[8] = pose[8]
+  frame.orbitFocal = focal
+  frame.orbitDepth = holeBehind ? -1 : focal / holeScale
+  out.holeX = holeX
+  out.holeY = holeY
+  out.holeScale = holeScale
+  out.companionScale = companionScale
+  out.holeAway = holeAway
+  out.companionAway = companionAway
+}
+
+// The camera's zoom as a frame lays it, which the title, the lens and the stages after read (a record of scene.ts)
+export interface Zoomed {
+  cameraZoom: number
+  zoomX: number
+  zoomY: number
+}
+
+// Where the camera's look moves the hole on the screen, kept by the scene from one frame to the next (its `own`)
+export interface ZoomShift {
+  holeShiftX: number
+  holeShiftY: number
+}
+
+/**
+ * Lays a frame's zoom and where the camera looks, a stage of advance (scene.ts) calls it, into `record`: `kick` the
+ * blast's punch of the zoom, `companion` the second hole's size (0 for none) and `companionX`, `companionY` where
+ * it is seen, `centreX`, `centreY` the pair's centre and `holeX`, `holeY` the main hole as seen, `shadowRadius`
+ * the shadow's, all in CSS pixels.
+ */
+export function layZoom (
+  record: Zoomed, own: ZoomShift, state: ZoomSettings, kick: number, companion: number, companionX: number, companionY: number,
+  shadowRadius: number, centreX: number, centreY: number, holeX: number, holeY: number, viewportWidth: number, viewportHeight: number
+) {
+  // The blast punches the zoom in for an instant, round the black hole as the Zoom setting's own is
+  const cameraZoom = (1 + kick) * state.cameraZoom
+  let zoomX = centreX
+  let zoomY = centreY
+  const zoomed = 1 - 1 / cameraZoom
+  // The camera looks beside the black hole: the point that far from it (in a pair, a share of the way to either
+  // hole, and radii to the right and up) stands where the hole would. It is the zoom's fixed point that
+  // moves, and it stays inside the frame, so the camera never looks past the picture the scene draws:
+  // the farther in the zoom, the farther it can look, and at no zoom there is nowhere to look
+  own.holeShiftX = 0
+  own.holeShiftY = 0
+  if (zoomed > 1e-6) {
+    // In a pair the zoom holds their common centre still: towards the second hole above 0, the main one below
+    const inPair = companion > 0 ? state.cameraPair : 0
+    const lookX = (inPair > 0 ? companionX - centreX : centreX - holeX) * inPair + state.cameraX * shadowRadius
+    const lookY = (inPair > 0 ? companionY - centreY : centreY - holeY) * inPair - state.cameraY * shadowRadius
+    if (lookX !== 0 || lookY !== 0) {
+      const stillX = zoomX
+      const stillY = zoomY
+      zoomX = Math.min(Math.max(zoomX + lookX / zoomed, 0), viewportWidth)
+      zoomY = Math.min(Math.max(zoomY + lookY / zoomed, 0), viewportHeight)
+      own.holeShiftX = (stillX - zoomX) * (cameraZoom - 1)
+      own.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
+    }
+  }
+  record.cameraZoom = cameraZoom
+  record.zoomX = zoomX
+  record.zoomY = zoomY
+}
+
+// The settings the zoom reads (SimulationSettings of simulation_presets.ts holds them)
+export interface ZoomSettings {
+  cameraZoom: number
+  cameraPair: number
+  cameraX: number
+  cameraY: number
+}
+
+// The longitude of the camera's meridian on a horizon whose axis the camera sees along (right, up, toward), a
+// unit vector, counted from a meridian that stands in the scene: the one toward the scene's right, or its up
+// while the axis lies along the right. axisTurn is the axis's turn on the screen, from up toward the left
+export function meridianLongitude (pose: ArrayLike<number>, axisRight: number, axisUp: number, axisToward: number, axisTurn: number): number {
+  // The scene's right, and its up, as the camera sees them
+  let refRight = pose[0]
+  let refUp = -pose[3]
+  let refToward = -pose[6]
+  let along = refRight * axisRight + refUp * axisUp + refToward * axisToward
+  if (Math.abs(along) > 0.999) {
+    refRight = -pose[1]
+    refUp = pose[4]
+    refToward = pose[7]
+    along = refRight * axisRight + refUp * axisUp + refToward * axisToward
+  }
+  // The camera's meridian runs toward it from the axis: the line to the camera, (0, 0, 1), less its part
+  // along the axis. Looking straight down the axis the ray tracer takes it opposite the way the axis
+  // points on the screen, and so does this
+  let meridianRight = -axisToward * axisRight
+  let meridianUp = -axisToward * axisUp
+  let meridianToward = 1 - axisToward * axisToward
+  if (meridianToward < 1e-9) {
+    meridianRight = Math.sin(axisTurn)
+    meridianUp = -Math.cos(axisTurn)
+    meridianToward = 0
+  }
+  // Its longitude: along the reference's part across the axis, and along the axis times that
+  const firstRight = refRight - along * axisRight
+  const firstUp = refUp - along * axisUp
+  const firstToward = refToward - along * axisToward
+  return Math.atan2(
+    meridianRight * (axisUp * firstToward - axisToward * firstUp) + meridianUp * (axisToward * firstRight - axisRight * firstToward) + meridianToward * (axisRight * firstUp - axisUp * firstRight),
+    meridianRight * firstRight + meridianUp * firstUp + meridianToward * firstToward
+  )
+}
+
+// The most a camera may zoom in a frame without having cut (the trails start afresh past it): Cut Zoom over 1
+export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
+
+// The point the camera circles, the hole's depth: Black Hole Depth of the field, no nearer than 3D Nearest
+export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)

@@ -12,12 +12,13 @@
 import { SHADOW_SAMPLES } from './kerr_shadow'
 import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 import { SHOW_ROWS, SHOW_UNIFORMS, DUST_SENT, TITLE_SENT, DUST_GLSL, TITLE_GLSL, WHITE_HOLE_GLSL, BLAST_FRONT_MAIN, TITLE_MAIN, BLAST_ECHO_MAIN, BLAST_GLARE_MAIN } from './composite_show'
-import { ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
-import { ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
+import { ECHO_ROWS, ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GLSL } from './blast_echo'
+import { ECHO_MOVING_ROWS, ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
 import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GLSL, HASH_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
 import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
-import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, PLANET_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
+import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
+import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
@@ -55,7 +56,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -66,8 +67,8 @@ export const COMPOSITE_ROWS = {
 // them into the frame; a copy packed into a row of its part beside numbers worked out stays in the rest of those
 // lists, sent by its row. A new slider the pass reads unchanged is a key here and its reading in the shader
 // The laws' and the shared ones here, declared here (OWN_SENT); the show's from its modules, each declared there
-const OWN_SENT = ['lensingAbsorption', 'ringWidth', 'ringGlow', 'particleBeam', 'gridSky', 'gridSkyLine', 'planetTwilightFrom', 'planetTwilightFull'] as const
-export const COMPOSITE_SENT = [...OWN_SENT, ...DUST_SENT, ...SKY_SENT, ...FILM_SENT] as const
+const OWN_SENT = ['lensingAbsorption', 'ringWidth', 'ringGlow', 'particleBeam', 'gridSky', 'gridSkyLine'] as const
+export const COMPOSITE_SENT = [...OWN_SENT, ...DUST_SENT, ...SKY_SENT, ...PLANET_SENT, ...FILM_SENT] as const
 export { TITLE_SENT }
 const SENT_GLSL = declareSent(OWN_SENT)
 
@@ -119,6 +120,8 @@ ${declareRows(DISC_ROWS)}
   uniform sampler2D u_discMap;   // the flows of the equator seen from straight above it, out to the map's reach each way
 #endif
 ${declareRows(BODIES_ROWS)}
+${declareRows(ECHO_ROWS)}
+${declareRows(ECHO_MOVING_ROWS)}
   uniform float u_ring;          // photon ring brightness
   uniform vec3 u_ringColor;      // the ring's colour, and what its approaching and receding sides turn toward
 #ifdef NEUTRON_STAR
@@ -135,11 +138,7 @@ ${declareRows(NEUTRON_ROWS)}
   uniform sampler2D u_echoSheetTable; // the same round a pair that moves or spins (blast_echo_moving.ts), over the dust's sheet: a row a distance from the foot of the blast on the sheet, each of the angle round it
   uniform sampler2D u_echoGridTable; // the coarse grid of the camera's rays (echoMovingSeen, F30): the place on the sheet and the light-time each meets it at, the time -1 where it meets none, a texel the ray of every second pixel each way
 #endif
-  uniform vec3 u_planetX;        // the turn from a direction seen from the camera (right, up, toward it) to one on its map's world, row by row
-  uniform vec3 u_planetY;
-  uniform vec3 u_planetZ;
-  uniform vec3 u_planetHazeColor; // the colour of its air
-  uniform sampler2D u_planetMap; // its map: longitude -180..180 from left to right, latitude 90..-90 from top to bottom
+${PLANET_UNIFORMS}
   uniform vec3 u_ringApproaching;
   uniform vec3 u_ringReceding;
   uniform float u_ringDoppler;   // contrast between the approaching and the receding side

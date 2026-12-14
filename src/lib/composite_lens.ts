@@ -9,6 +9,9 @@ import type { UniformRows } from './uniform_rows'
 
 // The lens's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
 export const LENS_ROWS = {
+  // The sky's centre on the picture and the focal length the camera sees it through, then the radius of its
+  // sphere, CSS pixels
+  skyLens: ['centre.x', 'centre.y', 'focal', 'radius'],
   // Ray Traced lens: 1 / the camera's distance in Schwarzschild radii (0 = no lens), pixels of 2 tan(angle /
   // 2) from the hole, share of the bend shown
   trace: ['camera', 'scale', 'share', ''],

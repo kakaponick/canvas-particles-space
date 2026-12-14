@@ -66,7 +66,6 @@ Packages that edit one file take turns; the rest run side by side.
 | **`f_light.md`** | | | |
 | F9 | Light round a ringing horizon is bent at its own distance: near the shadow (the far law and the still law landed) | | `scripts/ringdown/strain.mjs`, `composite_shader.ts`, `ring_modes.ts`, a table as `magnetosphere_table.ts` |
 | **`g_structure.md`** | | | |
-| G5 | What is a show leaves the laws: the stages' laws (`WAITING` empty, the joints four) | | `scene.ts`, `composite_bodies.ts` |
 
 ## Left as it is, with the reason
 
@@ -235,3 +234,10 @@ stand unrun, their laws and rows in place:
   `u_step`) that no stand-in hands; `lab.mjs hlsl` and a bench of the step's cost at the defaults (`bench.mjs
   passes`: the cursor's pieces within 6 r_s, two pulls a piece, `kerrSeen` written out twice more); a still of a
   place behind the camera and its second image. No tests, the operator's word of 13.12.2026.
+- **G5, what is a show leaves the laws.** Built 14.12.2026: each stage of `advance` hands its numbers to its
+  law's module or the show's (`stepFrameClock`, `stepTwoHoles`, `layLensTrace`, `stepTheStars`, `layWhiteHole` and the
+  rest) and works none out itself; the planet is a show module of its own (`composite_planet.ts`); the Horizon Grid
+  gives way by White Hole handed to it as its own number (`u_horizonGrowth_given`); the echo's rows and the sky's lens
+  are declared by the laws that read them. Unrun: that the frame is the same bytes as before the move (`step_pair.mjs
+  same`, a still against master's) and the white hole's law of `scripts/laws/light.mjs`. No tests, the operator's
+  word of 13.12.2026.

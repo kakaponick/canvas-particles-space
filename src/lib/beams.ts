@@ -10,7 +10,9 @@
 
 import { LONGEST_RUN, PHOTON_COLUMNS, PHOTON_SAMPLES, layTicks, setClock, type PhotonClock } from './photons'
 import { kerrSheetThroat } from './sheet_kerr'
-import { sheetDent, spaceScale } from './space_grid'
+import { sheetDent, spaceScale, type GridSettings } from './space_grid'
+import { readSceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
 import { createPhotonSettings, type PhotonSettings } from './photon_program'
 
 // The step the walk along the surface takes across the plane, in throat radii: far finer than a tick of run
@@ -109,5 +111,41 @@ export function createBeamTrace () {
     layTicks(clock, ticks)
     walk(table, 0, beams.start, beams.near, beams, ticks, throatRim)
     if (count > 1) walk(table, 1, beams.start, -beams.far, beams, ticks, throatRim)
+  }
+}
+
+/**
+ * Lays the sheet's two beams (Sheet Beams) on the sheet as `grid` lies, its throat, dent and spin; their trace is
+ * made again (`version`) only when what it runs along moves.
+ */
+export function layBeams (beams: BeamSettings, grid: GridSettings, state: SimulationSettings) {
+  beams.brightness = grid.throat > 0 ? state.gridBeams : 0
+  if (beams.brightness > 0) {
+    beams.count = 2
+    beams.x = 0
+    beams.y = 0
+    beams.traceX = 0
+    beams.traceY = 0
+    beams.run = state.gridBeamRun
+    beams.trail = state.gridBeamTrail
+    beams.width = state.gridBeamWidth
+    beams.fade = state.gridBeamFade
+    const depth = grid.depth / grid.throat
+    const rim = grid.span / Math.max(grid.throat, 0.000001)
+    const scale = spaceScale(grid.wellWidth)
+    if (beams.start !== state.gridBeamX || beams.near !== state.gridBeamNear || beams.far !== state.gridBeamFar || beams.depth !== depth || beams.star !== grid.star ||
+      beams.shape !== grid.shape || beams.rim !== rim || beams.scale !== scale || beams.spin !== grid.spin) {
+      beams.start = state.gridBeamX
+      beams.near = state.gridBeamNear
+      beams.far = state.gridBeamFar
+      beams.depth = depth
+      beams.star = grid.star
+      beams.shape = grid.shape
+      beams.rim = rim
+      beams.scale = scale
+      beams.spin = grid.spin
+      beams.version++
+    }
+    readSceneColor(beams.color, state.gridBeamColor)
   }
 }

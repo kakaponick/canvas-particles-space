@@ -33,6 +33,10 @@
 import { blackBodyLight, lightLuma } from './black_body'
 import { shiftedHeat } from './shift_light'
 import { createSceneColor, type SceneColor } from './scene_color'
+import { surfaceDepth, surfaceEdge } from './ray_image'
+import { CRITICAL_IMPACT, DEGREE, holeWell } from './units'
+import { FAR_SHADOW, comovingSeen } from './lens_trace'
+import type { SimulationSettings } from './simulation_presets'
 
 // Eddington's grey atmosphere: the share of its light the limb loses toward the rim, I(0) = 2/5 of I(1)
 export const GREY_LIMB = 0.6
@@ -302,4 +306,140 @@ export function starFrame (axisX: number, axisY: number, axisZ: number, refX: nu
   out[4] = Math.cos(tilt) * axisY + Math.sin(tilt) * out[1]
   out[5] = Math.cos(tilt) * axisZ + Math.sin(tilt) * out[2]
   return out
+}
+
+
+// What a neutron star's face hands the composite (CompositeSettings of particle_renderer.ts holds it)
+export interface NeutronLaid {
+  neutronDepth: number
+  neutronEdge: number
+  neutronReach: number
+  neutronSine: number
+  neutronRim: number
+  neutronCarry: number
+  neutronRadius: number
+  neutronSpin: Float64Array
+  neutronMagnet: Float64Array
+  neutronKelvin: number
+  neutronGrowth: number
+  neutronScale: number
+  neutronChi: number
+  neutronSpotInside: number
+  neutronSpotOutside: number
+  neutronSpotHeat: number
+  neutronSpeed: number
+  neutronDoppler: number
+  neutronDarkening: number
+}
+
+// How far the neutron star has turned, kept by the scene from one frame to the next (its `own`), in radians
+export interface NeutronTurn {
+  neutronTurned: number
+}
+
+// The step's numbers the neutron star's face reads (StepSettings of particle_simulation.ts holds them)
+export interface NeutronSettings {
+  lensGrowth: number
+  focal: number
+  holeLift: number
+}
+
+/**
+ * Lays a frame's neutron star in the hole's stead, a stage of advance (scene.ts) calls it: its turn run up by `dt`
+ * seconds, and while it shows its face as its gravity bends it and the camera at `seenU` (the lens's camera in the
+ * star's own r_s) sees it, its frame (`pose` the camera's, `axisRight`, `axisUp`, `axisToward` its spin's axis,
+ * `starTurn` written) and its surface's heat. `starSeen` is the star's r_s over its radius as the lens takes it.
+ * Returns how deep in its well the surface lies (surfaceDepth), 0 while it does not show; the stage hands that to
+ * its magnetosphere (updateStarLean) and then to layNeutronSpot.
+ */
+export function layNeutronFace (
+  composite: NeutronLaid, own: NeutronTurn, starTurn: Float64Array, settings: NeutronSettings, state: SimulationSettings,
+  pose: ArrayLike<number>, dt: number, starSeen: number, seenU: number, axisRight: number, axisUp: number, axisToward: number
+) {
+  // The neutron star in the hole's stead, as its surface stands and its turn has run up
+  own.neutronTurned = (own.neutronTurned + dt * state.neutronTurn * 2 * Math.PI) % (2 * Math.PI)
+  if (state.neutronStar > 0) {
+    // Its face as its own gravity bends it (Surface Bend of nature's): how deep in its well the surface
+    // lies, and how far round the star the rim's ray reaches it, which is all of it seen
+    const depth = surfaceDepth(starSeen)
+    const bend = state.neutronBend * depth
+    if (bend !== composite.neutronDepth) {
+      composite.neutronDepth = bend
+      composite.neutronEdge = bend > 0 ? surfaceEdge(bend) : 0
+    }
+    // and the camera it is seen from, where the lens's stands (seenU, the lens's camera in the star's own r_s):
+    // the rim's ray, its impact parameter starSeen shadows', reaches a static camera there at the sine b sqrt(1 -
+    // r_s / D) / D, so the rim is drawn at tan of that angle, as the shadow is (shadowSeen), and the face as that
+    // camera sees it, less of it the nearer it is.
+    // While the camera moves with the growth (F41) it sees the rim's path, Schwarzschild's of that b', where
+    // comovingSeen carries the static camera's sine (the shadow's own law, comovingShadow), Infinity's stand-in
+    // FAR_SHADOW where that is a hemisphere or more or past the camera's cone; the composite reads each pixel's
+    // path back by the camera's g D / s (neutronCarry) and over the static sine of the rim's (neutronSine)
+    const rimImpact = starSeen * CRITICAL_IMPACT
+    const rimSine = Math.min(rimImpact * seenU * Math.sqrt(1 - seenU), 0.999)
+    composite.neutronReach = rimImpact * seenU
+    composite.neutronSine = rimSine
+    if (settings.lensGrowth !== 0) {
+      const rimSeen = comovingSeen(rimSine, Math.sqrt(1 - rimSine * rimSine), seenU, settings.lensGrowth)
+      composite.neutronRim = rimSeen && rimSeen.cosine > 0 ? Math.min(rimSeen.sine / rimSeen.cosine, FAR_SHADOW) : FAR_SHADOW
+      composite.neutronCarry = settings.lensGrowth / (seenU * Math.sqrt(1 - seenU))
+    } else {
+      composite.neutronRim = rimSine / Math.sqrt(1 - rimSine * rimSine)
+      composite.neutronCarry = 0
+    }
+    composite.neutronRadius = settings.focal * composite.neutronRim
+    // Its own frame as the camera sees it (star_surface.ts): the spin's axis, the one the Horizon Grid and
+    // Sheet Marks stand about, and the magnetic north pole Magnetic Tilt from the axis toward a meridian that
+    // stood toward the scene's right, turned about the axis as far as the star has turned
+    composite.neutronSpin[0] = axisRight
+    composite.neutronSpin[1] = axisUp
+    composite.neutronSpin[2] = axisToward
+    starFrame(axisRight, axisUp, axisToward, pose[0], -pose[3], -pose[6], own.neutronTurned, state.neutronTilt * DEGREE, starTurn)
+    composite.neutronMagnet[0] = starTurn[3]
+    composite.neutronMagnet[1] = starTurn[4]
+    composite.neutronMagnet[2] = starTurn[5]
+    // Its surface's heat: the pole's own, seen from afar redder by the climb out of the well as far as Surface
+    // Bend draws its gravity on its light; the crust's conduction across the field, which sets the poles'
+    // contrast; how far the field leans from the normal, at the surface's true depth, the dipole's in the
+    // star's gravity and, with Field Twist, its magnetosphere's twisted field's once its table is handed
+    // over; the hot spot round the magnetic north pole, whole to half its size
+    // In a growing space, while the camera moves with the growth (F41), the surface stands at rest in Kottler's
+    // well, its clock sqrt(holeWell) of the step's far clock, which the camera's own climb is counted against
+    // (cameraClimb), and its light leaves at the angle the composite works out with (H R / c)^2 there
+    // (neutronGrowth); a surface past the growth's horizon, where nothing stands at rest, has no clock (holeWell 0).
+    // A simplification, taken by the coordinator's decision of 14.12.2026 closing F41, on the operator's standing word
+    // of 09.12.2026 (CLAUDE.md, "Working here": a decision is taken as recommended). What it leaves out: a star whose
+    // surface lies past the growth's horizon is no body nature has, since nothing stands at rest there; the frame draws
+    // that face dark (holeWell 0) and its light leaving at sine 0 (w at or below 0 where the composite bends it), the step
+    // still takes matter at that surface. Where it stops holding: Star Surface past the growth's horizon of the lighter
+    // hole, past 29 r_s while space grows (the comoving camera keeps g at 0.0337 or under), nearer while it shrinks (g
+    // up to 0.3849, its horizon down to 1.5 r_s). What nature's law would cost: a star carried with the flow there, its
+    // surface moving, its own Doppler and clock, no static solution to stand in: a model of its own
+    const poleKelvin = state.neutronHeat
+    const surfaceGrown = settings.lensGrowth !== 0 && bend > 0
+    composite.neutronKelvin = poleKelvin * (surfaceGrown ? Math.sqrt(holeWell(1 / bend, settings.holeLift)) : starClimb(bend))
+    composite.neutronGrowth = surfaceGrown ? (settings.lensGrowth / bend) ** 2 : 0
+    composite.neutronScale = poleScale(poleKelvin)
+    composite.neutronChi = state.neutronCaps ** -4
+    return depth
+  }
+  return 0
+}
+
+/**
+ * Lays the rest of a frame's neutron star while it shows, after its magnetosphere's lean (updateStarLean): the
+ * hot spot round the magnetic north pole and its face's turn, `spin` the star's spin and `depth` what
+ * layNeutronFace returned.
+ */
+export function layNeutronSpot (composite: NeutronLaid, state: SimulationSettings, spin: number, depth: number) {
+  const poleKelvin = state.neutronHeat
+  const spot = state.neutronSpotSize * DEGREE
+  composite.neutronSpotInside = Math.cos(0.5 * spot)
+  composite.neutronSpotOutside = Math.cos(spot)
+  composite.neutronSpotHeat = state.neutronSpot > 0 && poleKelvin > 0 ? (state.neutronSpot / poleKelvin) ** 4 : 0
+  // Its face: the equator's speed the spin gives a star that deep, the turn's Doppler shift as a multiple of
+  // nature's, the limb's darkening
+  composite.neutronSpeed = state.neutronDoppler > 0 ? equatorSpeed(spin, depth) : 0
+  composite.neutronDoppler = state.neutronDoppler
+  composite.neutronDarkening = state.neutronShade
 }

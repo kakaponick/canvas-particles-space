@@ -45,12 +45,16 @@
 // static direction a pixel carries to may lie past a quarter turn from the hole, a ray that left the camera outward,
 // its light come in from farther; the camera saw the blast's own light where its line stood then, farther out, so the
 // carry is below 0; and past the growth's horizon, the past region, where all, light too, moves in, the blast's light
-// never got, so no grain there is lit. A camera that stands past that horizon (skyOnly of scene.ts) sees no echo: no
+// never got, so no grain there is lit. A camera that stands past that horizon (skyOnly, layHolePulls of particle_simulation.ts) sees no echo: no
 // light of the blast or of its dust gets to the past region.
 
+import type { UniformRows } from './uniform_rows'
 import { MCVITTIE_LEG_GLSL } from './light_time'
-import { PAIR_CLOCK } from './pair_clock'
-import { CRITICAL_IMPACT, shellPace } from './units'
+import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
+import { CRITICAL_IMPACT, SHADOW_RADII, grownHorizon, shellPace, type World } from './units'
+import { FADED, type BlastFrame } from './blast'
+import { closingSpan, type Pair } from './companion'
+import type { SimulationSettings } from './simulation_presets'
 
 // The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
 // the blast's direction near the camera, where the ray barely bends, and never more than takes the ray halfway
@@ -1507,3 +1511,344 @@ export function echoPairTraced (frame: Float64Array, look: readonly number[]) {
   const from = Math.hypot(hit.place[0] - blast[0], hit.place[1] - blast[1], hit.place[2] - blast[2])
   return [hit.place[0], hit.place[1], hit.place[2], from, from + there + hit.time - frame[F.blast + 3] - here]
 }
+
+// The composite's numbers of the light echo on the sheet of dust a frame lays (layDustEcho): the fields of them
+// it writes and reads
+export interface EchoLaid {
+  echo: number
+  echoPair: number
+  echoMoving: number
+  echoCarry: number
+  echoLift: number
+  echoTurn: number
+  echoDeep: number
+  traceU: number
+  traceGrowth: number
+  traceHorizon: number
+  lensingFormed: number
+  echoMainFar: number
+  echoMainSize: number
+  echoSecondFar: number
+  echoSecondSize: number
+  echoCamera: number
+  echoDepth: number
+  echoTraced: number
+  echoUnit: number
+  echoTurnX: number
+  echoTurnY: number
+  echoTurnZ: number
+  echoSince: number
+  echoFirstSpinX: number
+  echoFirstSpinY: number
+  echoFirstSpinZ: number
+  echoSecondSpinX: number
+  echoSecondSpinY: number
+  echoSecondSpinZ: number
+  echoClock: Float64Array
+  lightSpeed: number
+  lightPower: number
+  lightRadius: number
+  lightWidth: number
+  echoPower: number
+  echoPowerNow: number
+  echoFrontFade: number
+  echoGlowFade: number
+  echoShockReach: number
+  dustShock: number
+  dustShockNow: number
+}
+
+// What layDustEcho reads of the scene's parts: the blast, the pair and its plane and spins, the camera's pose,
+// the world's light, and the scratch it works in (echoLined, sceneClock)
+export interface EchoParts {
+  blast: BlastFrame
+  echoLined: Float64Array
+  pair: Pair
+  settings: { focal: number, vanishX: number, vanishY: number, holeLift: number, holeTurn: number }
+  world: World
+  pose: ArrayLike<number>
+  pairPlane: ArrayLike<number>
+  spins: ArrayLike<number>
+  sceneClock: Float64Array
+}
+
+// What layDustEcho reads of the frame's clocks and size
+export interface EchoClocks {
+  viewportWidth: number
+  viewportHeight: number
+  shortSide: number
+  explosionReach: number
+  state: SimulationSettings
+}
+
+// What layDustEcho reads of how the camera sees the holes' spins
+export interface EchoCamera {
+  spinRight: number
+  spinUp: number
+  spinToward: number
+  spin: number
+  seenRight: number
+  seenUp: number
+  seenToward: number
+  companionSpin: number
+}
+
+// What layDustEcho reads of where the frame sees the holes and the blast
+export interface EchoSeen {
+  composite: EchoLaid
+  holeX: number
+  holeY: number
+  holeScale: number
+  centreX: number
+  centreY: number
+  centreScale: number
+  holeSeen: boolean
+  cameraU: number
+  companionHere: boolean
+  companionU: number
+}
+
+// The light echo on the sheet of dust, and the pair's clock it is seen by, laid on the composite
+export function layDustEcho (
+  p: EchoParts, clocks: EchoClocks, twoHoles: { pairTime: number, secondSpin: number },
+  flown: { horizon: number, massShare: number, companionRadius: number }, camera: EchoCamera,
+  pulls: { spinShare: number, secondShare: number, skyOnly: boolean }, sights: EchoSeen, faces: { frontScale: number }
+): void {
+  const { blast, echoLined, pair, settings, world, pose, pairPlane, spins, sceneClock } = p
+  const { viewportWidth, viewportHeight, shortSide, explosionReach, state } = clocks
+  const { pairTime, secondSpin } = twoHoles
+  const { horizon, massShare, companionRadius } = flown
+  const { spinRight, spinUp, spinToward, spin, seenRight, seenUp, seenToward, companionSpin } = camera
+  const { spinShare, secondShare, skyOnly } = pulls
+  const {
+    composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionHere, companionU
+  } = sights
+  const { frontScale } = faces
+  // The light echo on the sheet of dust (blast_echo.ts). Round one hole the blast stands at it, and its rays
+  // are the hole's: the camera stands where the lens's does (cameraU), in r_s of the mass that bends the light
+  // (a planet lighter than the hole bends it by its own, traceU), or with no hole as far as the frame's focal
+  // length times the slant of the blast's direction, in CSS pixels of the blast's depth, the sheet Dust Depth
+  // radii toward it (the lattice's stand-in for a radius with no hole). Round a pair (F13) it stands at their
+  // centre, between the two, and the rays are the pair's field's: each hole where its lens sees it, the main
+  // one 1 / cameraU of its r_s away with the mass that bends its light, the second 1 / companionU of its own,
+  // which are its size's share of the main one's, all in the main hole's r_s and those at the blast's depth.
+  // The light a grain gets is the blast's as far out as the grain stands, which the front and the echo fade
+  // by as they spread (their Fade, in seconds of the front's run), and the matter's flare by the share of
+  // its reach the front has spent there, however late the grain's light comes to the camera; so the variant
+  // is drawn while a grain on the frame may still be seen lit: while the light the nearest grain got is
+  // above what 8 bits show, and the front's seen run is short of the farthest grain's, at the frame's
+  // corner, twice its distance (its two legs less the camera's) and what the holes' bend may add, plus what
+  // the echo holds after the front has passed; or while the matter's flare on the nearest grain shows and its
+  // band may still stand on a grain of the frame. Once none may, the dust gives the frame no echo and no
+  // flare, which the flat front would draw in the blast's plane, seen at once
+  composite.echo = 0
+  composite.echoPair = 0
+  composite.echoMoving = 0
+  composite.echoCarry = 0
+  composite.echoLift = 0
+  composite.echoTurn = 0
+  composite.echoDeep = 0
+  let grownEcho = false
+  let dustDark = false
+  // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
+  // blast's light; one that merges while the light runs keeps its clock (F27)
+  const echoPair = companionRadius > 0 && companionHere && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
+  // A camera past the growth's horizon of a shrinking space (skyOnly, F41) stands in the past region, where all, light
+  // too, moves in: neither the blast's light nor its dust's gets there, so the dust gives it no echo and no flare
+  if (state.blast > 0 && skyOnly) dustDark = true
+  else if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
+    let around = 0
+    if (echoPair) {
+      const mass = composite.traceU > 0 ? composite.traceU / cameraU : massShare
+      const secondSize = companionRadius / horizon
+      composite.echoPair = 1
+      composite.echoMainFar = 1 / cameraU
+      composite.echoMainSize = mass
+      composite.echoSecondFar = secondSize / companionU
+      composite.echoSecondSize = secondSize
+      // The blast stands between the two, no farther than the farther
+      composite.echoCamera = 1 / Math.max(composite.echoMainFar, composite.echoSecondFar)
+      composite.echoDepth = state.dustDepth * SHADOW_RADII
+      composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
+      composite.echoUnit = horizon * centreScale / SHADOW_RADII
+      around = mass + secondSize
+      // A pair that moves or spins (F16, blast_echo_moving.ts) while its light is bent: the pair's turn, its
+      // axis times its rate, radians per r_s / c of the world's light, as the camera sees it turned (the sky
+      // camera's frame, x right, y down, z ahead, the scene's own through this frame's pose), none once the
+      // two are one; the blast's light's pace; how long ago the star exploded, in r_s / c; and each hole's
+      // spin as the lens sees it
+      const lightTime = horizon / (SHADOW_RADII * world.light)
+      const turning = pair.since >= 0 ? 0 : pair.omega * lightTime
+      composite.echoTurnX = turning * (pose[0] * pairPlane[6] + pose[1] * pairPlane[7] + pose[2] * pairPlane[8])
+      composite.echoTurnY = turning * (pose[3] * pairPlane[6] + pose[4] * pairPlane[7] + pose[5] * pairPlane[8])
+      composite.echoTurnZ = turning * (pose[6] * pairPlane[6] + pose[7] * pairPlane[7] + pose[8] * pairPlane[8])
+      composite.echoSince = state.blast / lightTime
+      composite.echoFirstSpinX = spinRight * spinShare
+      composite.echoFirstSpinY = -spinUp * spinShare
+      composite.echoFirstSpinZ = -spinToward * spinShare
+      composite.echoSecondSpinX = seenRight * secondShare
+      composite.echoSecondSpinY = -seenUp * secondShare
+      composite.echoSecondSpinZ = -seenToward * secondShare
+      // The pair's clock (F27, pair_clock.ts), in the main hole's r_s as it stands (the lens's, the merger's
+      // growth in it) and r_s / c of the world's light: Kepler's rate, Peters' closing and the Orbit Floor as
+      // stepPair keeps them, the merger then (Infinity where the gap never closes, before now once they are one),
+      // the spins' precession as precessPair keeps it, the plane as precession has carried it and the line in
+      // it, the spins as it has turned them, each as the lens sees it and as precession weighs it, and the hole
+      // the two leave, its mass and spin as the closed forms hold them, Merger Spin and, once it is one, the kick
+      // it flies at by the pair's clock; all as they stand now, or as the merger left them; turned into the
+      // camera's frame as the turn is
+      const C = PAIR_CLOCK
+      const unit = 1 / pair.growth
+      const size = state.companionSize
+      const merged = pair.since >= 0
+      const closing = pair.closing * lightTime * unit ** 4
+      const precessing = !merged && state.companionPrecession > 0 && (state.blackHoleSpin > 0 || secondSpin > 0)
+      const pairSense = pair.omega < 0 ? -1 : 1
+      sceneClock[C.kepler] = state.companionSpeed * pairTime * lightTime * Math.sqrt((1 + size) / 2) * unit ** 1.5
+      sceneClock[C.closing] = closing
+      sceneClock[C.floor] = pair.floor * unit
+      sceneClock[C.gap] = pair.gap * SHADOW_RADII * unit
+      sceneClock[C.top] = pair.top * lightTime * unit
+      sceneClock[C.meet] = pair.meet * unit
+      sceneClock[C.merger] = merged ? -pair.since / lightTime : closing > 0 ? closingSpan(sceneClock[C.gap], sceneClock[C.meet], closing, sceneClock[C.top]) : Infinity
+      sceneClock[C.precess] = precessing ? 2 * state.companionSpeed * pairTime * state.companionPrecession * lightTime * unit ** 3 / 8 : 0
+      sceneClock[C.lean] = precessing ? pairSense * size * Math.sqrt(2 / (1 + size) / unit) : 0
+      sceneClock[C.ratio] = size
+      sceneClock[C.share] = state.companionSpin
+      for (let c = 0; c < 3; c++) {
+        sceneClock[C.own + c] = precessing ? spins[c] : 0
+        sceneClock[C.own + 3 + c] = precessing ? size * size * spins[3 + c] : 0
+        sceneClock[C.base + c] = pairPlane[6 + c]
+        sceneClock[C.line + c] = Math.cos(pair.phase) * pairPlane[c] + Math.sin(pair.phase) * pairPlane[3 + c]
+        sceneClock[C.spins + c] = spins[c] * (spinShare > 0 ? spinShare : 1)
+        sceneClock[C.spins + 3 + c] = spins[3 + c] * (secondShare > 0 ? secondShare : 1)
+        sceneClock[C.mergedAt + c] = 0
+        sceneClock[C.kick + c] = merged ? Math.abs(state.companionSpeed) * (c === 0 ? pair.kickX : c === 1 ? pair.kickY : pair.kickZ) : 0
+      }
+      sceneClock[C.mergedSize] = merged || closing > 0 ? mass * (1 + size) * pair.remnant * unit : 0
+      // The spin the two leave, as mergeSpins has it from the spins as precession has turned them: the clock
+      // works it out again from the spins as it carries them to the merger
+      sceneClock[C.mergedSpin] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinX : 0
+      sceneClock[C.mergedSpin + 1] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinY : 0
+      sceneClock[C.mergedSpin + 2] = sceneClock[C.mergedSize] > 0 ? pair.spin * pair.spinZ : 0
+      composite.echoMainSize = mass * unit
+      composite.echoClock.set(sceneClock)
+      for (const vector of CLOCK_VECTORS) {
+        for (let row = 0; row < 3; row++) {
+          composite.echoClock[vector + row] = pose[3 * row] * sceneClock[vector] + pose[3 * row + 1] * sceneClock[vector + 1] + pose[3 * row + 2] * sceneClock[vector + 2]
+        }
+      }
+      composite.echoMoving = composite.echoTraced > 0 && (turning !== 0 || spin > 0 || companionSpin > 0 || clockOn(composite.echoClock, 0)) ? 1 : 0
+    } else if (holeSeen) {
+      const mass = composite.traceU > 0 ? composite.traceU / cameraU : 1
+      composite.echoCamera = cameraU * mass
+      composite.echoDepth = state.dustDepth * SHADOW_RADII / mass
+      composite.echoTraced = composite.traceU > 0 ? composite.lensingFormed : 0
+      composite.echoUnit = horizon * holeScale / SHADOW_RADII * mass
+      around = 1
+      // While the camera moves with the growth (F41) its rays to the dust are its own, their light's times McVittie's,
+      // and it saw the blast's own light where its comoving line stood then (echoGrain, echoLine of blast_echo.ts):
+      // nearer the hole while space grows, farther while it shrinks (traceGrowth below 0)
+      grownEcho = composite.echoTraced > 0 && composite.traceGrowth !== 0
+    } else {
+      const slant = Math.hypot(1, (centreX - settings.vanishX) / settings.focal, (centreY - settings.vanishY) / settings.focal)
+      composite.echoCamera = 1 / (settings.focal * slant)
+      composite.echoDepth = state.dustDepth * state.gridLatticeUnit * shortSide * centreScale
+      composite.echoTraced = 0
+      composite.echoUnit = 1
+    }
+    const speed = Math.max(composite.lightSpeed, 1e-9)
+    composite.echoFrontFade = 1 / (speed * state.lightPowerDecay)
+    composite.echoGlowFade = 1 / (speed * state.echoPowerDecay)
+    composite.echoShockReach = explosionReach * frontScale
+    const nearest = Math.abs(composite.echoDepth) * composite.echoUnit
+    const struckNear = composite.dustShock * Math.max(1 - nearest / Math.max(composite.echoShockReach, 1e-9), 0) >= FADED
+    const lights = composite.lightPower * Math.exp(-nearest * composite.echoFrontFade) >= FADED ||
+      composite.echoPower * Math.exp(-nearest * composite.echoGlowFade) >= FADED || struckNear
+    const blastX = echoPair ? centreX : holeX
+    const blastY = echoPair ? centreY : holeY
+    const sx = Math.max(blastX, viewportWidth - blastX)
+    const sy = Math.max(blastY, viewportHeight - blastY)
+    const corner = Math.hypot(sx, sy) / settings.focal
+    const far = 1 / Math.max(composite.echoCamera, 1e-12)
+    const reach = Math.hypot(composite.echoDepth, Math.max(far - composite.echoDepth, 0) * corner)
+    // Each hole's light-time grows by some 2 r_s ln of the distances, and a ray round a hole by its photon
+    // sphere's turn
+    const bend = around * (2 * Math.log(1 + far * reach) + 10)
+    // The farthest grain's delay, 2 reach + bend. While the camera moves with the growth (F41) by McVittie's clock
+    // that bound over e, e = sqrt(1 - (g b')^2) of the frame corner's ray, with the radial light's time to the
+    // camera, at most far + ln(far), times 1 / e - 1: the ray's leg out takes off its growth's share at least
+    // the radial light's, its term g / (u (e s u + g S)) the larger, and the leg in behind the hole is held by the
+    // second bend; plus the carry, then the step's far clock's run along the camera's line over it, the clock the
+    // front is drawn by (echoLine); no end where that line meets the hole's horizon first. While space shrinks the
+    // line goes back out, its end the growth's horizon (1 / traceHorizon), which the blast's light never passes, the
+    // carry is below 0, and a grain past the camera adds how much the radial light slows toward that horizon
+    // (echoOutward), the term no growing space has
+    let delayMost = 2 * reach + bend
+    if (grownEcho) {
+      const g = composite.traceGrowth
+      const u = composite.echoCamera
+      const lift = settings.holeLift
+      const deep = grownHorizon(Math.abs(g))
+      const edge = g < 0 && composite.traceHorizon > 0 ? 1 / composite.traceHorizon : Infinity
+      composite.echoLift = lift
+      composite.echoTurn = settings.holeTurn
+      composite.echoDeep = deep
+      echoLine(far, g, lift, deep, composite.lightRadius / Math.max(composite.echoUnit, 1e-12), true, echoLined, edge)
+      composite.echoCarry = echoLined[2]
+      const s = Math.sqrt(1 - u)
+      const aside = s * corner / Math.hypot(1, corner)
+      const along = g * far + s / Math.hypot(1, corner)
+      const cornerB = aside / Math.hypot(aside, along) / (u * s)
+      const e = Math.sqrt(Math.max(1 - (g * cornerB) ** 2, 1e-6))
+      const outward = echoOutward(far, reach, g, edge)
+      const most = (2 * reach + 2 * bend + (far + Math.log(far)) * (1 - e) + outward) / e + composite.echoCarry
+      echoLine(far, g, lift, deep, most, false, echoLined, edge)
+      delayMost = echoLined[1] < most * (1 - 1e-9) ? Infinity : echoLined[0]
+    }
+    const holds = state.echoFloor > 0 ? Infinity : 7 * Math.max(state.echoHoldThin, state.echoHoldThick) * state.echoDecay * speed
+    // The matter front lights a grain r from the blast once it has run r, and is seen there while its radius
+    // is r + (Matter Speed)(tau - r): for a grain within the flare's reach and the frame corner's, (1 - s) r +
+    // s tau of that corner's at most. Its flare stands from Flare Place of the front's widths outside its
+    // middle to as many inside it as Flare Sharpness keeps above what 8 bits show, every width at Sharpness 0
+    let struck = false
+    if (struckNear) {
+      const s = state.matterSpeed
+      const seen = (1 - s) * Math.min(reach * composite.echoUnit, composite.echoShockReach) + (s > 0 ? s * delayMost * composite.echoUnit : 0)
+      const band = state.dustShockSharpness > 0
+        ? state.waveWidth * shortSide * (Math.sqrt(Math.log(state.dustShock / FADED) / state.dustShockSharpness) - state.dustShockOffset)
+        : Infinity
+      struck = blast.matterFront * composite.echoShockReach <= seen + band
+    }
+    if ((lights && composite.lightRadius <= delayMost * composite.echoUnit + holds + 3 * composite.lightWidth) || struck) composite.echo = 1
+    else dustDark = true
+  }
+  if (dustDark) composite.echoPowerNow = 0
+  composite.dustShockNow = dustDark ? 0 : blast.dustShock
+}
+
+// The echo's packed uniforms in the composite (uniform_rows.ts), which composite_shader.ts declares: a row's components in the order they are packed
+export const ECHO_ROWS = {
+  // The light echo on a sheet of dust (blast_echo.ts), in the variant that draws it: 1 / the camera's distance
+  // from the blast, the sheet's depth toward the camera, both in the hole's r_s (or in pixels at the blast's
+  // depth with no hole), the share of the hole's bend the light takes, and the device pixels of that unit at the
+  // blast's depth, the measure its fronts are drawn in
+  echo: ['camera', 'depth', 'traced', 'unit'],
+  // Round one hole while the camera moves with the growth (F41, echoLine of blast_echo.ts), in that hole's r_s and
+  // r_s / c: the carry, how much sooner the blast's light reached where the camera stood when it saw the blast's own
+  // light than where it stands, below 0 while space shrinks; the turnaround radius's lift past the photon sphere and
+  // that radius, and the hole's horizon in the growth, which the step's far clock is counted by along the camera's line
+  echoGrowth: ['carry', 'lift', 'turn', 'deep'],
+  // Round a pair (F13, blast_echo.ts), in the main hole's r_s and the sky camera's frame: 1 while the echo is
+  // drawn round two holes, their shared term s1 s2 / (2 gap), and r0 and the span of the distances of the
+  // table of the blast's light; the holes' places and r_s; the blast's place and its distance; the sheet's unit
+  // normal and its level; the camera's own frame, h^(-1/2) at the camera, by rows
+  echoPair: ['on', 'shared', 'r0', 'span'],
+  echoFirst: ['x', 'y', 'z', 'size'],
+  echoSecond: ['x', 'y', 'z', 'size'],
+  echoBlast: ['x', 'y', 'z', 'far'],
+  echoSheet: ['x', 'y', 'z', 'level'],
+  echoLookX: ['x', 'y', 'z'],
+  echoLookY: ['x', 'y', 'z'],
+  echoLookZ: ['x', 'y', 'z']
+} as const satisfies UniformRows

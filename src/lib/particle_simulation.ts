@@ -3,14 +3,21 @@
 // holds what the step's shader is told.
 import type { ParticleColor } from '../store/particle_store'
 import { discHeatPeak } from './disc_heat'
-import type { RingEnergy } from './ring_energy'
+import { type RingEnergy, clearRingEnergy } from './ring_energy'
 import { nextRandom, type Random } from './random'
 import { createGridSettings, type GridSettings } from './space_grid'
-import { createJetStep, type JetField, type JetStep } from './jet_table'
+import { createJetStep, type JetField, type JetStep, JET_KINDS, jetLayer, jetSlice, jetSpinPair, type JetSpinPair } from './jet_table'
 import { EXPANSE_MIDDLE, EXPANSE_SIDE, SPEED_LEAST, SPEED_MOST, speedTail } from './step_bounds'
-import { REFERENCE_FPS, SHADOW_RADII } from './units'
+import {
+  REFERENCE_FPS, SHADOW_RADII, CRITICAL_IMPACT, GROWN_MOST, PHOTON_SPHERE, THORNE_SPIN, growthOf, noReturn, spunGrowth, turnaroundLift, turnaroundRadius,
+  type World
+} from './units'
 import { STAR_TABLE } from './tidal_debris'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
+import type { SimulationSettings } from './simulation_presets'
+import { cameraAt, comovingCamera, growthHorizon, pastHorizon } from './lens_trace'
+import { stepMass } from './hole_stead'
+import { lastOrbit } from './kerr_orbit'
 
 // Longest step one frame may advance, so a stall does not teleport the field
 const MAX_FRAME_SCALE = 6
@@ -1085,12 +1092,386 @@ export function setParticleCount (field: ParticleField, requested: number, spawn
   field.count = count
 }
 
+// What a frame's step is handed of the field's count and of how its newborn are made (FieldInput of
+// field_feedback.ts holds it)
+export interface FieldCounted {
+  fieldCount: number
+  fieldBorn: number
+  palette: PaletteSampler
+  spawnRadius: number
+  speedVariance: number
+}
+
+/**
+ * Brings the field to `fieldCount` particles, the count the settings ask (none with the field off), and hands
+ * `frame` its count and how its newborn are made.
+ */
+export function countField (frame: FieldCounted, field: ParticleField, spawn: SpawnSettings, fieldCount: number) {
+  if (fieldCount !== field.count) {
+    // The newborn go to the graphics card with the next step
+    if (fieldCount > field.count) frame.fieldBorn = Math.min(frame.fieldBorn, field.count)
+    setParticleCount(field, fieldCount, spawn)
+  }
+  frame.fieldCount = field.count
+  frame.palette = spawn.palette
+  frame.spawnRadius = spawn.radius
+  frame.speedVariance = spawn.speedVariance
+}
+
 // Copies the settings the step takes unchanged from `state` into `settings`, allocating nothing
 export function copyStepSettings (settings: StepSettings, state: StepCopied) {
   for (let i = 0; i < STEP_COPIES.length; i++) {
     const key = STEP_COPIES[i]
     settings[key] = state[key]
   }
+}
+
+// What the holes pull with, take and turn, laid for the step each frame (advance's stage layPulls in scene.ts):
+// the record it hands the stages after it
+export interface HolePulls {
+  lighter: number
+  aloneGrowth: number
+  spaceRate: number
+  lensGrowth: number
+  lensHorizon: number
+  skyOnly: boolean
+  mainTaken: number
+  secondTaken: number
+  starPush: number
+  spinShare: number
+  secondLength: number
+  secondShare: number
+}
+// What layHolePulls reads of a frame's clocks (scene.ts's Clocks)
+export interface PullsClocks {
+  frameScale: number
+  viewportWidth: number
+  viewportHeight: number
+  animationTime: number
+  state: SimulationSettings
+}
+// What layHolePulls reads of where the holes flew and what stands in the main one's stead (scene.ts's Flown)
+export interface PullsFlown {
+  speed: number
+  centerX: number
+  centerY: number
+  horizon: number
+  planetAt: number
+  starAt: number
+  massShare: number
+  companionRadius: number
+}
+// What layHolePulls reads of the camera and the spins as they stand in the scene (scene.ts's Camera)
+export interface PullsCamera {
+  sceneRight: number
+  sceneUp: number
+  sceneToward: number
+  spinToward: number
+  across: number
+  spin: number
+  secondRight: number
+  secondUp: number
+  secondToward: number
+  companionSpin: number
+}
+
+// The step's numbers worked out from several: what the holes pull with, take and turn, after the settings it
+// takes unchanged (copyStepSettings); the frame is told the point the field is born around. Allocates nothing
+export function layHolePulls (
+  hole: { x: number, y: number }, settings: StepSettings, world: World, frame: { vanishX: number, vanishY: number },
+  clocks: PullsClocks, flown: PullsFlown, camera: PullsCamera, record: HolePulls
+) {
+  const { frameScale, viewportWidth, viewportHeight, animationTime, state } = clocks
+  const { speed, centerX, centerY, horizon, planetAt, starAt, massShare, companionRadius } = flown
+  const {
+    sceneRight, sceneUp, sceneToward, spinToward, across, spin, secondRight, secondUp, secondToward, companionSpin
+  } = camera
+  settings.frameScale = frameScale
+  settings.time = animationTime
+  settings.speed = speed
+  settings.width = viewportWidth
+  settings.height = viewportHeight
+  settings.focal = Math.max(centerX, centerY)
+  // Field at Hole moves the point the field is born around from the screen centre toward the black hole (a
+  // pair's centre), wherever that stands
+  settings.vanishX = centerX + (hole.x - centerX) * state.fieldAtHole
+  settings.vanishY = centerY + (hole.y - centerY) * state.fieldAtHole
+  frame.vanishX = settings.vanishX
+  frame.vanishY = settings.vanishY
+  settings.companionRadius = companionRadius
+  // What a hole takes: its surface of no return (noReturn in units.ts), here in shadow radii: Event Horizon of
+  // its horizon's radius, which its spin draws in, never nearer than the sphere its light is lost at while there
+  // is one (leastCapture), so what stands in front of the hole is seen against the shadow down to there, fading
+  // out; or a planet's
+  // surface or a neutron star's, the sphere of its own radius, where that lies farther out. In a growing space a
+  // lone hole that does not spin has its own horizon, farther out (growthOf, its H r_s / c, by the mass the step
+  // pulls with, stepMass), whose well its clocks, light and carry take in the step (holeWell); a lone spinning hole
+  // Kerr and de Sitter's, whose well its clocks and light take (spunGrowth in units.ts, grownLapse in step_kerr.ts:
+  // E38); each hole of a pair its own, Kottler's or Kerr and de Sitter's by its own growth, H r_s / c of its own mass,
+  // and within the pair's static frame its metric's lapse takes the growth's term (pairGrown of step_pair_boost.ts, E38)
+  const crossing = world.light > 0 ? world.rs / world.light : 0
+  const alone = companionRadius === 0
+  const lone = spin === 0 && alone
+  // In a growing space round a lone still hole the scene's camera moves with the growth (F41 of
+  // docs/physics_plan.md, McVittie's comoving observer; comovingCamera of lens_trace.ts): Black Hole Size is the
+  // shadow that camera sees from the pivot's distance, and the hole's r_s, worked out from it, is "lighter" of the
+  // one a static camera there would see that shadow round, the camera as many metres off (H D / c stays). So the
+  // step pulls with that mass and takes its growth, the lens sees from that camera, and a 3D camera that moves
+  // nearer the hole meets the same hole. A neutron star in the hole's stead takes the same camera: it has the
+  // hole's mass, Size the shadow a hole of it would cast, and Star Surface its rim in that hole's shadow radii, so
+  // it lies as deep in its well whatever the growth (F41's last part). A planet, whose own mass is Planet Mass of
+  // the hole's, keeps the static camera.
+  // In a shrinking space the camera moves in with it (F41's remainder, 14.12.2026): within the growth's horizon it sees
+  // the shadow smaller than a static camera would, so Size's shadow asks a heavier hole (lighter above 1); past that
+  // horizon, the past region, no light that passed the hole reaches it and it sees the sky alone (skyOnly): no shadow,
+  // no lens, the field's images straight (no hole in front of the camera).
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 14.12.2026, F41's remainder. What it leaves out: past that horizon the hole's bend of the
+  // light that comes in to the camera from places farther out, and the loss of all light from places nearer the hole
+  // than the camera, which moves in and never reaches it; the stepped past and McVittie's light time there (the static
+  // straight line's). Where it stops holding: the camera past the growth's horizon of a shrinking space, below
+  // Expansion -1.33 round the default hole (not measured: no tests, 13.12.2026). What nature's law would cost: the
+  // comoving camera's rays from the past's infinity traced for each image of the field and the lines, with their
+  // light time by McVittie's clock, the lens's sweep of rays that never pass the hole
+  const comovingAt = lone && state.expansion !== 0 && horizon > 0 && planetAt <= 0 && crossing > 0
+  const pivotU = comovingAt ? cameraAt(horizon / CRITICAL_IMPACT, settings.focal) : 0
+  const comoving = comovingAt ? comovingCamera(pivotU, state.expansion * stepMass(massShare) * crossing) : null
+  const skyOnly = comoving !== null && pastHorizon(comoving.u, comoving.g)
+  const lighter = comoving && comoving.g !== 0 && !skyOnly ? comoving.u / pivotU : 1
+  const massCrossing = stepMass(massShare) * lighter * crossing
+  const aloneGrowth = alone ? growthOf(state.expansion, massCrossing) : 0
+  const mainGrowth = lone ? aloneGrowth : 0
+  // Past GROWN_MOST the hole keeps its last well, and the space it stands in grows at the H that well is held at,
+  // GROWN_MOST c / r_s (E59): Kottler's metric, McVittie's at a steady H, has one H, and the hole's comoving frame,
+  // which reaches the whole field (E61), is built of the held one, so the carry, the hand-over into the hole's
+  // static frame, Hubble's drag, the growth's push and a newborn's carry take it too.
+  // In a growing space the camera that moves with the growth keeps the hole's growth under Nariai's (F41: 0.329 at
+  // Expansion 128 round a hole of Size 102), so there GROWN_MOST holds only precision, as its comment in units.ts
+  // says: its well's room past it, Expansion times Size 119.8 to 120.0 of a static camera's r_s, which the
+  // comoving camera's r_s does not reach at the ends of Expansion and Size.
+  // In a shrinking space the comoving camera stands within the growth's horizon, u^2 (1 - u) above g^2, so its growth
+  // stays under sqrt(4 / 27), 0.3849, and GROWN_MOST holds only precision there too (F41's remainder, 14.12.2026).
+  // Where it stands past that horizon (skyOnly) E59's hold stays, nothing else standing there: Size is the shadow's
+  // own radius, SHADOW_RADII r_s, and past Expansion times Size -119.8 (Expansion -14.4 at the default Size, -1.17 at Size 102) the field grows
+  // at the held H. What it leaves out: the field's growth past the held H, to 14.4 times as fast at -215. Where it
+  // stops holding: Expansion times Size below -119.8. Nature's law: past Nariai's no hole stands still in the
+  // growth, and the step would need Kantowski and Sachs's space, a law of its own (GROWN_MOST says so). Taken by
+  // E59 on the operator's standing word (CLAUDE.md, "Working here": a decision is taken as recommended),
+  // 13.12.2026; lifted for a growing space by F41 on the same word, 13.12.2026
+  const spaceRate = aloneGrowth > 0 && Math.abs(state.expansion) * massCrossing > GROWN_MOST ?
+    Math.sign(state.expansion) * GROWN_MOST / massCrossing : state.expansion
+  // The lens's growth and the horizon it sees its sky at (comovingSweep): the hole's own, H r_s / c, while the
+  // camera moves with the growth, below 0 while space shrinks; none where it sees the sky alone
+  const lensGrowth = comoving && comoving.g !== 0 && !skyOnly ? Math.sign(state.expansion) * mainGrowth : 0
+  const lensHorizon = lensGrowth !== 0 ? growthHorizon(lensGrowth) : 0
+  settings.lensMass = lighter
+  settings.lensGrowth = lensGrowth !== 0 && lensHorizon > 0 ? lensGrowth : 0
+  // What it takes, in the r_s Size gives: the sphere of the comoving camera's lighter hole, or a surface, a neutron
+  // star's as many of that hole's r_s out as Star Surface puts it (a planet keeps lighter 1)
+  const mainOwnGrowth = alone ? aloneGrowth : growthOf(state.expansion, massCrossing)
+  const secondGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, crossing * companionRadius / horizon)
+  const mainTaken = lighter * noReturn(state.horizonScale, spin, Math.max(planetAt, starAt) * SHADOW_RADII, mainOwnGrowth)
+  const secondTaken = noReturn(state.horizonScale, companionSpin, 0, secondGrowth)
+  settings.holeLift = turnaroundLift(mainGrowth)
+  settings.holeTurn = settings.holeLift > 0 ? PHOTON_SPHERE + settings.holeLift : 0
+  settings.holeStretch = settings.holeLift > 0 ? settings.holeTurn / settings.holeLift : 1
+  // McVittie's comoving frame's numbers round it (E61, particle_simulation.ts says which)
+  settings.holeWay = settings.holeLift > 0 ? Math.sign(state.expansion) : 0
+  settings.holeFlow = settings.holeLift > 0 ? settings.holeWay / Math.sqrt(2 * settings.holeTurn) : 0
+  settings.holeRoot = Math.sqrt(settings.holeLift)
+  settings.holeTop = 2 * Math.sqrt(settings.holeLift * settings.holeTurn)
+  // A lone spinning hole's well, Kerr and de Sitter's (E38): the growth's push, the turnaround radius on its axis and
+  // the axis's Delta_r / (r^2 + a^2) there (spunGrowth in units.ts; Kerr's, none, where no place on the axis is at rest)
+  const spun = spin > 0 && aloneGrowth > 0 ? spunGrowth(spin, aloneGrowth) : null
+  settings.spinReach = spun ? spun[2] : 0
+  settings.spinTop = spun && spun[2] > 0 ? spun[3] : 1
+  settings.spinGrowth = settings.spinReach > 0 ? aloneGrowth * aloneGrowth : 0
+  // and the sphere its grown horizon takes at, where the terms of its static frame hold r (grownPlace, E38)
+  settings.spinCapture = settings.spinReach > 0 && spun ? spun[5] : 0
+  // A pair's static frame in a growing space (E38, step_space_carry.ts): the turnaround radius of its whole mass about its
+  // centre, in that mass's r_s, the shadows' sum being the measure of the masses' (bodyShadow), and each hole's own well
+  const pairGrowth = alone || horizon <= 0 ? 0 : growthOf(state.expansion, massCrossing + crossing * companionRadius / horizon)
+  settings.pairTurn = pairGrowth > 0 ? turnaroundRadius(pairGrowth) : 0
+  settings.pairMainLift = pairGrowth > 0 ? turnaroundLift(mainOwnGrowth) : 0
+  settings.pairSecondLift = pairGrowth > 0 ? turnaroundLift(secondGrowth) : 0
+  // and a spinning hole's Kerr and de Sitter's push, the sphere its grown horizon takes at and the top of its well on the
+  // axis, by its own growth, which its pieces take within that frame (grownFor in step_kerr_grown.ts); spunGrowth keeps
+  // one answer, so each is read out before the next
+  const mainSpun = pairGrowth > 0 && spin > 0 ? spunGrowth(spin, mainOwnGrowth) : null
+  settings.pairMainPush = mainSpun && mainSpun[2] > 0 ? mainOwnGrowth * mainOwnGrowth : 0
+  settings.pairMainCapture = mainSpun && settings.pairMainPush > 0 ? mainSpun[5] : 0
+  settings.pairMainTop = mainSpun && settings.pairMainPush > 0 ? mainSpun[3] : 1
+  const secondSpun = pairGrowth > 0 && companionSpin > 0 ? spunGrowth(companionSpin, secondGrowth) : null
+  settings.pairSecondPush = secondSpun && secondSpun[2] > 0 ? secondGrowth * secondGrowth : 0
+  settings.pairSecondCapture = secondSpun && settings.pairSecondPush > 0 ? secondSpun[5] : 0
+  settings.pairSecondTop = secondSpun && settings.pairSecondPush > 0 ? secondSpun[3] : 1
+  // The orbiting stars' push, (H r_s / c)^2 in their unit of the main hole's Schwarzschild radius
+  const starPush = mainGrowth > 0 ? (mainGrowth / (stepMass(massShare) * lighter)) ** 2 : 0
+  settings.companionCapture = companionRadius * secondTaken / SHADOW_RADII
+  settings.holeRadius = horizon
+  settings.captureRadius = horizon * mainTaken / SHADOW_RADII
+  // Matter moves round the spin the shadow is drawn for by Kerr's law: the same vector, held to the fastest
+  // spin there is, about the axis as it stands in the scene; Frame Drag multiplies its turn of space
+  const spinShare = spin > 0 ? spin / Math.sqrt(across * across + spinToward * spinToward) : 0
+  settings.spinRight = sceneRight * spinShare
+  settings.spinUp = sceneUp * spinShare
+  settings.spinToward = sceneToward * spinShare
+  // The second hole moves matter round its own spin by the same law
+  const secondLength = Math.hypot(secondRight, secondUp, secondToward)
+  const secondShare = companionSpin > 0 ? companionSpin / secondLength : 0
+  settings.companionSpinRight = secondRight * secondShare
+  settings.companionSpinUp = secondUp * secondShare
+  settings.companionSpinToward = secondToward * secondShare
+  record.lighter = lighter
+  record.aloneGrowth = aloneGrowth
+  record.spaceRate = spaceRate
+  record.lensGrowth = lensGrowth
+  record.lensHorizon = lensHorizon
+  record.skyOnly = skyOnly
+  record.mainTaken = mainTaken
+  record.secondTaken = secondTaken
+  record.starPush = starPush
+  record.spinShare = spinShare
+  record.secondLength = secondLength
+  record.secondShare = secondShare
+}
+
+// The ring's feed, gravity and the swirl, laid for the step each frame (advance's stage laySwirl in scene.ts): the
+// record it hands the stages after it
+export interface HoleSwirls {
+  ringFed: boolean
+  gravity: number
+  spinLength: number
+}
+// What layHoleSwirl keeps from one frame to the next (scene.ts's own): whether the ring was fed, the jets' clock
+export interface SwirlHeld {
+  ringWasFed: boolean
+  fieldTime: number
+}
+
+// The step's numbers: the ring's feed, gravity, the swirl, the jets, the last orbits and the equator, worked out
+// from the holes' pulls (layHolePulls); the frame is told whether the ring is fed or cleared. Allocates nothing
+export function layHoleSwirl (
+  settings: StepSettings, world: World, frame: { ringClear: boolean, ringFed: boolean }, own: SwirlHeld,
+  ringEnergy: RingEnergy, jetHeld: (JetField | null)[], jetPair: JetSpinPair, equator: Float64Array,
+  clocks: { frameScale: number, state: SimulationSettings }, flown: { horizon: number, massShare: number }, camera: PullsCamera,
+  pulls: HolePulls, record: HoleSwirls
+) {
+  const { frameScale, state } = clocks
+  const { horizon, massShare } = flown
+  const { sceneRight, sceneUp, sceneToward, spin, secondRight, secondUp, secondToward, companionSpin } = camera
+  const { lighter, spaceRate, secondLength } = pulls
+  // With the feed off the simulation stops collecting light, and old light does not return later
+  const ringFed = state.ringEnabled && state.ringFeedEnabled
+  if (own.ringWasFed && !ringFed) {
+    clearRingEnergy(ringEnergy)
+    frame.ringClear = true
+  }
+  own.ringWasFed = ringFed
+  settings.ringEnergy = ringFed ? ringEnergy : null
+  settings.companionFed = ringFed && state.companionRingFeed > 0 ? 1 : 0
+  frame.ringFed = ringFed
+  settings.gravityReach = horizon * state.gravityReach
+  // The field's gravity is nature's for a hole this size, the stars' and the pair's: G M = c^2 r_s / 2 with c
+  // the world's speed of light, so the pull at the shadow's edge is c^2 / (2 SHADOW_RADII R), and Gravity is
+  // its multiple alone. The step is handed both, Gravity and the light in CSS pixels per 60 Hz frame, and works
+  // the pull out from them (edgePull in step_laws.ts); its clocks keep the world's light at any Gravity. A
+  // larger hole pulls less at its edge, as a heavier one does. With no hole nothing pulls
+  const gravity = state.gravityStrength
+  settings.gravityStrength = horizon > 0 ? gravity : 0
+  settings.light = world.light / REFERENCE_FPS
+  // What stands at the main hole pulls and slows clocks by its own mass (a planet's), the comoving camera's
+  // lighter hole in a growing space (F41)
+  settings.holeMass = stepMass(massShare) * lighter
+  // In space the orbital force turns about the line of flight, toward the camera, and the more the hole
+  // spins the more about the spin's axis as it stands in the scene, by Swirl Follows Spin, along the
+  // spin raised to Follow Curve
+  const spinLength = Math.hypot(sceneRight, sceneUp, sceneToward)
+  // Expansion: the share of every distance space grows by a second, here per 60 Hz frame, round a lone still hole
+  // past GROWN_MOST the H its well is held at (spaceRate)
+  settings.expansion = spaceRate / REFERENCE_FPS
+  const swirlShare = spinLength > 0 ? state.orbitalSpinFollow * Math.pow(Math.min(spinLength, 1), state.orbitalSpinFollowCurve) : 0
+  const toSpin = spinLength > 0 ? swirlShare / spinLength : 0
+  const swirlX = sceneRight * toSpin
+  const swirlY = -sceneUp * toSpin
+  const swirlZ = -(1 - swirlShare) - sceneToward * toSpin
+  const swirlLength = Math.hypot(swirlX, swirlY, swirlZ)
+  const swirlHeld = swirlLength > 1e-6
+  settings.swirlX = swirlHeld ? swirlX / swirlLength : 0
+  settings.swirlY = swirlHeld ? swirlY / swirlLength : 0
+  settings.swirlZ = swirlHeld ? swirlZ / swirlLength : -1
+  // The jets' field round the hole (jetHolds in step_jet.ts) stands about the swirl's axis, the disc's own,
+  // the way the disc turns, and is read from the table of the kind Magnetic Field names at the spin along
+  // that axis, against the disc's turn below 0. Its time runs as the hole's own clock: light crosses r_g
+  // in light / r_g of a 60 Hz frame, light the world's (lightIn in step_laws.ts). No pull, no field
+  const jetSpin = Math.min(spinLength, THORNE_SPIN)
+  const spinAlongSwirl = spinLength > 0 ? (sceneRight * settings.swirlX - sceneUp * settings.swirlY - sceneToward * settings.swirlZ) / spinLength : 0
+  const jet = settings.jet
+  const jetKind = Math.round(state.magnet)
+  const jetLight = settings.light
+  const gravitational = 0.5 * horizon * settings.holeMass / SHADOW_RADII
+  if (jetLight > 0 && gravitational > 0) own.fieldTime += frameScale * jetLight / gravitational
+  // A spin the kind's tables do not cover (jetSpinPair: one whose table is missing) holds nothing
+  const jetField = jetKind > 0 && jetKind < JET_KINDS.length ? jetHeld[jetKind] : null
+  if (jetField) jetSpinPair(jetField, jetSpin * spinAlongSwirl * (state.orbitalStrength < 0 ? -1 : 1), jetPair)
+  jet.on = gravity > 0 && horizon > 0 && jetField !== null && jetPair.covered ? 1 : 0
+  settings.jetField = jet.on > 0 ? jetField : null
+  if (jetField && jet.on > 0) {
+    const slice = jetSlice(jetField, own.fieldTime)
+    jet.low = jetLayer(jetField, jetPair.low, slice)
+    jet.high = jetLayer(jetField, jetPair.high, slice)
+    jet.mix = jetPair.mix
+    jet.inner = jetField.inner
+    jet.outer = jetField.outer
+    jet.most = 1 + 1 / state.jetLoading
+    jet.shape = state.jetShape
+  }
+  // The last stable orbit of a disc round each hole (lastOrbit in kerr_orbit.ts), the inner edge of its heat:
+  // of an orbit about the swirl's axis going the way Orbital Force turns, whose tilt from the spin's axis is
+  // the spin's share along the swirl, as a cosine
+  const orbitSense = state.orbitalStrength < 0 ? -1 : 1
+  settings.lastOrbit = lastOrbit(spin, spinAlongSwirl * orbitSense)
+  const secondAlongSwirl = secondLength > 0 ? (secondRight * settings.swirlX - secondUp * settings.swirlY - secondToward * settings.swirlZ) / secondLength : 0
+  settings.companionLastOrbit = lastOrbit(companionSpin, secondAlongSwirl * orbitSense)
+  // Matter on the sheet moves in the equator of each spin's part along the sheet's normal, the swirl's axis
+  // (stepSheet in step_sheet.ts), so its last stable orbit is that spin's in its equator, going with it where
+  // the part along the swirl turns the way Orbital Force does
+  settings.sheetLastOrbit = lastOrbit(spin * spinAlongSwirl * orbitSense, 1)
+  settings.companionSheetLastOrbit = lastOrbit(companionSpin * secondAlongSwirl * orbitSense, 1)
+  // The hottest ring's flux of each, which a disc's heat is measured from (discHeatPeak in disc_heat.ts)
+  settings.heatPeak = discHeatPeak(settings.lastOrbit)
+  settings.companionHeatPeak = discHeatPeak(settings.companionLastOrbit)
+  settings.sheetHeatPeak = discHeatPeak(settings.sheetLastOrbit)
+  settings.companionSheetHeatPeak = discHeatPeak(settings.companionSheetLastOrbit)
+  // The equator faces the way the swirl turns about: down the line of flight while the hole stands still,
+  // the spin's axis as far as the swirl follows it. Its two directions are the scene's x and y carried
+  // there by the shortest turn, so a plane that does not tilt keeps its places
+  const faceX = -settings.swirlX
+  const faceY = -settings.swirlY
+  const faceZ = -settings.swirlZ
+  if (faceZ > -0.999999) {
+    const fold = 1 / (1 + faceZ)
+    equator[0] = 1 - faceX * faceX * fold
+    equator[1] = -faceX * faceY * fold
+    equator[2] = -faceX
+    equator[3] = -faceX * faceY * fold
+    equator[4] = 1 - faceY * faceY * fold
+    equator[5] = -faceY
+  } else {
+    // Facing straight back up the flight there is no shortest turn: it turns over about the scene's x
+    equator[0] = 1
+    equator[1] = 0
+    equator[2] = 0
+    equator[3] = 0
+    equator[4] = -1
+    equator[5] = 0
+  }
+  equator[6] = faceX
+  equator[7] = faceY
+  equator[8] = faceZ
+  record.ringFed = ringFed
+  record.gravity = gravity
+  record.spinLength = spinLength
 }
 
 // The step's settings as the scene holds them before its first frame: the settings of `state` (copyStepSettings),
@@ -1238,4 +1619,32 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
   } satisfies Omit<StepSettings, StepCopy> as StepSettings
   copyStepSettings(settings, state)
   return settings
+}
+
+// The way matter in orbit turns, whether the field has matter in orbit, and no burst yet, as a frame lays them
+export function layFieldOrbit (settings: StepSettings, state: { orbitalStrength: number, fieldOrbit: number }) {
+  // The pull near the horizon, matter born in orbit and the light of a particle's own motion
+  // (field_step.ts). Matter in orbit is made anew past its band three times over, past the flight's reach
+  // and past a second hole's orbit round the main one, all in the main hole's radii
+  settings.orbitSense = state.orbitalStrength < 0 ? -1 : 1
+  // The field has matter in orbit from the first frame a share of it is born there
+  if (state.fieldOrbit > 0) settings.gasMatter = 1
+  settings.burst = 0
+}
+
+// The newborn's settings as the frame asks them, made at `speed`, the flight the card's rebirth makes them at
+export function syncSpawn (spawn: SpawnSettings, state: SimulationSettings, speed: number) {
+  if (state.colorPalette !== spawn.palette.source) spawn.palette = createPaletteSampler(state.colorPalette)
+  spawn.farZ = state.farZ
+  spawn.speedVariance = state.speedVariance
+  spawn.speedTail = state.speedVarianceTail
+  spawn.glowLeast = state.particleGlowLeast
+  spawn.radius = state.spawnRadius
+  // The newborn are made at the flight the card's rebirth makes them at, the one the scene last worked out
+  spawn.speed = speed
+}
+
+// The particles the settings ask the field to hold: none while it is off
+export function fieldAsked (settings: SimulationSettings) {
+  return settings.fieldEnabled ? settings.numParticles : 0
 }
