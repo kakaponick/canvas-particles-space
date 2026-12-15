@@ -2,7 +2,11 @@
 // and how bright a body seen from afar is drawn at its depth (footprint, discOf), and whether a stroke lies off the
 // picture or how much of it is left inside (offPicture, clipAgainst), which seenStroke and stroke read
 
-export const DISC_GLSL = `  // A stroke is cut to the picture and at least this margin round it, in CSS pixels, wide enough to hide
+export const DISC_GLSL = `  // The sine of the most an image's stroke reaches round a hole's centre each way past its end (alongRing): a
+  // forty-eighth of a turn, whose chord stands off the ring by 0.86% of the image's distance from the centre
+  const float ARC_SINE = ${Math.sin(Math.PI / 24).toFixed(8)};
+
+  // A stroke is cut to the picture and at least this margin round it, in CSS pixels, wide enough to hide
   // its ends
   const float MIN_CLIP_MARGIN = 4.0;
 
@@ -34,13 +38,45 @@ export const DISC_GLSL = `  // A stroke is cut to the picture and at least this 
     return vec3(wide, bright, width < wide ? (width / wide) * (width / wide) : 1.0);
   }
 
-  // The disc a particle "did" draws, its move ending at "end" on the screen and standing "away" (CSS
-  // pixels seen straight on) at its ends: its own width (Size Spread) at its depth (footprint)
-  vec3 discOf (vec2 away, vec2 end) {
+  // A particle's own width at the hole's depth, CSS pixels: Size, and each particle its own width, 2 to the power of
+  // Size Spread times its number between -1 and 1
+  float ownSize () {
     float size = s_particleSize;
-    // Each particle is its own width, 2 to the power of Size Spread times its number between -1 and 1
     if (s_particleSizeSpread > 0.0) size *= exp2(s_particleSizeSpread * (2.0 * ownWidth() - 1.0));
-    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, size, s_particleSizeMin, s_depthFade);
+    return size;
+  }
+
+  // The disc a particle "did" draws, its move ending at "end" on the screen and standing "away" (CSS
+  // pixels seen straight on) at its ends: its own width (ownSize) at its depth (footprint)
+  vec3 discOf (vec2 away, vec2 end) {
+    return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, ownSize(), s_particleSizeMin, s_depthFade);
+  }
+
+  // An image the rays stretch round a hole's centre ("centre" on the picture) is no round disc: across the line from
+  // the centre it is "tangential" (b / b0, imageGain's stretch across that line) times the body's width, so near the
+  // shadow, where that runs to hundreds, nature's image is a thin arc along the ring holding the magnified light at
+  // the body's own surface brightness (lensing keeps it, I / nu^3). The stroke is drawn so: its ends pushed apart
+  // round the centre by half the width the stretch adds, each way of the stroke's own turn round it, so the stamp
+  // spreads the image's light (its gain, which the caller keeps) along the arc as it spreads a moving disc's, where
+  // a round disc of the body's width carrying it all was a bead some hundred times as bright as the body.
+  // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+  // taken as recommended), 15.12.2026. What it leaves out: the arc's curve and its width along the line from the
+  // centre: the stroke is one straight capsule as wide as the body, where nature's arc follows the ring and is
+  // narrower by the stretch along that line (the image's light whole, its surface brightness that much lower). Where
+  // it stops holding: an image stretched past ARC_SINE of its distance from the centre each way, near the Einstein
+  // ring and the shadow's edge, whose arc is held to that length, its light brighter on it than nature's, and its
+  // chord off the ring by up to 0.86% of that distance; an arc under a pixel wide looks the same either way. What
+  // nature's law would cost: a particle's image drawn in slices round the ring as a line's is (pieceSlice of
+  // line_shaders.ts), a quad of the stamp a slice for every image of every particle, and the stamp's chords through
+  // an ellipse
+  vec4 alongRing (vec2 from, vec2 to, vec2 centre, float tangential, float width) {
+    vec2 offset = to - centre;
+    float apart = length(offset);
+    float reach = min(0.5 * width * (tangential - 1.0), apart * ARC_SINE);
+    if (!(reach > 0.0)) return vec4(from, to);
+    vec2 round = vec2(-offset.y, offset.x) / apart;
+    float way = dot(to - from, round) < 0.0 ? -reach : reach;
+    return vec4(from - round * way, to + round * way);
   }
 
   // Whether a stroke from "start" to "end" on the screen, "width" wide, lies off the picture past one of

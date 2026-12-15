@@ -79,11 +79,15 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   }
 
   // How far a shadow of "radius" reaches toward "from" on the picture: round, or while "spin.x" is 1 the
-  // outline of a spinning hole whose axis is turned "spin.y" on the picture (the second hole does not spin)
+  // outline of the spinning main hole whose axis is turned "spin.y" on the picture. The texture holds two rows,
+  // the main hole's and under it the second's, read between its texels: the main hole's is the middle of the
+  // first, 0.25 (the composite's row, shadowScale of composite_bodies.ts). Read at 0.5 it was the mean of the
+  // two, the main outline halfway to the second hole's or to a round one, and matter's images and the dark of
+  // the lens's share were laid by it, off the shadow the composite draws (fixed 15.12.2026)
   float shadowToward (vec2 from, float radius, vec2 spin) {
     if (spin.x <= 0.0) return radius;
     float around = (atan(-from.y, from.x) - spin.y) / 6.2831853;
-    return radius * texture(u_behindShape, vec2(around + HALF_SAMPLE, 0.5)).r;
+    return radius * texture(u_behindShape, vec2(around + HALF_SAMPLE, 0.25)).r;
   }
 
   // The thin lens's share of a thing "behind" the plane of a hole "plane" from the camera, whole at "depth"

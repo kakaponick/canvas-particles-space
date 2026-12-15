@@ -2,6 +2,16 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### Stills of a change while the film server's previews were down (2026-12-15)
+- Wanted / got: stills of the operator's settings before and after a fix; `space.mjs` previews failed on master, so a
+  scratch server drove a headless Chrome a build over CDP (`window.space.step` at a seed, `Page.captureScreenshot`):
+  a cold page came up in 192 to 304 s, 15 s once its profile's shader cache was warm, and its getting ready waited up
+  to 37 minutes behind other agents' measurements. What drew a fan of strokes was read by keeping `measure()`'s
+  records on `globalThis` in a scratch build and listing the strokes ending at the fan's point.
+- Missing: `space.mjs still --dist <dist> --set '<json>' --seed <n>`, a build's page in a profile kept warm, and
+  `measure({ list })` handing the records a region's strokes come from (their ends, light and delays).
+- Where: `.claude/skills/space-scene/scripts/space.mjs`, `measureField` in `src/lib/scene_measure.ts`.
+
 ### A still's defect traced to its particles by variant builds (2026-12-13)
 - Wanted / got: which particles drew F43's dark dots, dark arc and bright bands, which its law (cases from a
   quarter of the hole's depth, 4 r_s out) never met; nine builds each cutting one kind of stroke, a still of each

@@ -56,6 +56,17 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
       if (did.retarded) {
         retardedEnds(did, hole, image > 0, solve, to, back);
         if (pastOn) motion = pastSeen(frame);
+        // An image whose solve met no root (imageLost) is not drawn, its kept solve none, so the next frame's starts
+        // afresh from the place where it ends: the primary's stroke nothing, the second's ends on the camera's plane,
+        // which the stroke draws no second image between
+        if (imageLost) {
+          if (image == 0) {
+            lightLeft = vec4(0.0);
+            return false;
+          }
+          to = vec3(0.0);
+          back = vec3(0.0);
+        }
       }
       if (image > 0) {
         did.secondSolved = true;
@@ -85,16 +96,32 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
       // carries the light of the disc footprint gives the point opposite, the area its depth and its stretch off the
       // picture's middle give it: the second image's gain reads the place in that flat measure (imageGain), whose
       // stretch the area takes back, as in front, so the image carries its share of the inverse square of the distance
+      // A body is cut no nearer than its own radius, half its width at the hole's depth (ownSize) in the scene's
+      // measure, where the camera would stand inside it: its disc on the picture is then 2 focal lengths across at
+      // most, where the near plane of one CSS pixel let it reach Size times the hole's depth (2 250 px at the
+      // defaults, 6 000 at Size 4), every pixel of it shaded and blended by the stamp (F10's footprint).
+      // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a
+      // decision is taken as recommended), 15.12.2026. What it leaves out: the camera inside a body sees it all
+      // round, its light on every pixel of the picture for the share of the frame it stays inside; that light is
+      // cut away with the move. Where it stops holding: a body that passes within its own radius of the camera
+      // (0.75 hole-depth CSS pixels at Size 1.5, 1.4 scene units at the defaults' depth and a 1600-pixel-wide
+      // frame, where the plane stood at 1), which the flight's bodies do in passing; most at a large Size or a field
+      // gathered at the camera, where each such body lit the whole frame.
+      // What nature's law would cost: a blend of the whole frame into both trails' targets for every such body
+      // (0.09 ms each at 1600 x 900 on the RTX 3070, read off Min Size 64 over the default field, 5 ms a step for
+      // 77 million pixels; 2.2 s a frame for a field of 24 000 gathered there), or a pass
+      // that sums their light for the composite, a texture unit of its own, none being free
+      float near = max(NEAR, 0.5 * ownSize() * pivot / s_focal);
       float kept = 1.0;
       bool behind = did.retarded && seenFrom.z <= -NEAR && seenTo.z <= -NEAR && s_rayImage > 0.0 && s_frontAway > 0.0;
-      if (!behind && (seenFrom.z < NEAR || seenTo.z < NEAR)) {
-        if (seenFrom.z < NEAR && seenTo.z < NEAR) return false;
-        float cut = (NEAR - seenFrom.z) / (seenTo.z - seenFrom.z);
-        if (seenFrom.z < NEAR) {
-          seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+      if (!behind && (seenFrom.z < near || seenTo.z < near)) {
+        if (seenFrom.z < near && seenTo.z < near) return false;
+        float cut = (near - seenFrom.z) / (seenTo.z - seenFrom.z);
+        if (seenFrom.z < near) {
+          seenFrom = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, near);
           kept = 1.0 - cut;
         } else {
-          seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, NEAR);
+          seenTo = vec3(seenFrom.xy + (seenTo.xy - seenFrom.xy) * cut, near);
           kept = cut;
         }
       }

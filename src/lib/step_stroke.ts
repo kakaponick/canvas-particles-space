@@ -252,7 +252,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         vec2 seenTo = secondEnd + secondTo - hole.xy;
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
-          secondStroke = vec4(secondStart + secondFrom, secondEnd + secondTo);
+          // a thin arc along the ring, its light the area's (alongRing)
+          secondStroke = alongRing(secondStart + secondFrom, secondEnd + secondTo, hole.xy, length(seenTo) / max(length(across), least), lineWidth);
           float secondTone = seenShift + secondShift;
           secondLight = vec2(opacity * rayShare * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_particleBeam),
             did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_particleDopplerTint);
@@ -264,7 +265,12 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         heat = did.hot ? s_discKelvin * exp2(did.heat + seenShift) : 0.0;
         return;
       }
-      if (near.y > 0.0) gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
+      // The primary image's stretch round the centre at the end, b / b0, by the ray's share
+      float tangential = 1.0;
+      if (near.y > 0.0) {
+        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
+        tangential = mix(1.0, length(end - hole.xy + primaryTo) / max(length(end - hole.xy), least), near.y);
+      }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
       if (imaged && rayTorn(shifted.xy, shifted.zw, max(b_seen(0), b_seen(1)))) return;
       start += shifted.xy;
@@ -276,8 +282,15 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
       // The image's light is its area's, as the lens's own is for what it reads behind the holes, shifted along
-      // its own ray
-      if (front) opacity *= gain;
+      // its own ray, laid along the arc the rays stretch it into round the centre (alongRing)
+      if (front) {
+        opacity *= gain;
+        if (cut == 0.0) {
+          vec4 arc = alongRing(start, end, hole.xy, tangential, lineWidth);
+          start = arc.xy;
+          end = arc.zw;
+        }
+      }
       if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_particleBeam);
     }
     segment = vec4(start, end);

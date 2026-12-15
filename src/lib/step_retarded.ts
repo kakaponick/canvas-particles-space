@@ -39,6 +39,8 @@ import { SHADOW_RADII } from './units'
 const IMAGE_KERR_GLSL = `  // The main hole's spin while the field's images are solved round it (F45): its unit axis in the camera's frame and
   // chi, which retardedEnds sets; 0 round the second hole, which does not spin in Ray Image, and at Spin 0
   vec4 imageKerr = vec4(0.0);
+  // Whether the last image's solve along the stepped past met no root (retardedDelay), which draws nothing of it
+  bool imageLost = false;
 
 `
 
@@ -274,8 +276,10 @@ ${stepped ? `    if (pastOn) {
   // While the camera moves with the growth (F41) each place is taken back along McVittie's flow (pastPlace) and
   // its light's time by McVittie's clock (mcVittieTime): the reach is where the place's comoving line leaves the
   // hole's horizon (growthReach), and a slope may lie far below -1, the light time growing as the place recedes.
-  // Where the geodesic is stepped back (pastOn) no line's reach holds it, only PAST_REACH, and each time is the one
-  // the cursor reached, which falls short of the one asked where a call's pieces ran out.
+  // Where the geodesic is stepped back (pastOn) no line's reach holds it but the longest a light's time of the field
+  // can be (pastMost), and each time is the one the cursor reached, which falls short of the one asked where a call's
+  // pieces ran out; a solve that ends at that bound or before -shared met no root: it hands back no kept solve and
+  // sets imageLost, and the image is not drawn this frame.
   // The frame before stood the camera's own clock's span earlier by McVittie's clock (cameraSpan); a place past the
   // cone enters no secant (pastCone), and a solve that ends past it keeps its time and no b, so the next frame's
   // solve, unseeded, starts there and goes on over the frames that follow
@@ -289,7 +293,8 @@ ${stepped ? `    if (pastOn) {
     float reach = grown ? growthReach(at, hole, eye, light) : lineReach(speed, pull, rate, light);
     span = cameraSpan(span, hole, eye);
     float lost = grown ? 0.5 * ${MCVITTIE_LOST.toFixed(1)} * hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)} * light) - shared : 1.0e30;
-${stepped ? '    if (pastOn) reach = PAST_REACH;\n' : ''}    bool seeded = kept.y > 0.0;
+${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, light);\n' : ''}    imageLost = false;
+    bool seeded = kept.y > 0.0;
     float seed = kept.y;
     float s0 = kept.x + span;
     float d0 = kept.x;
@@ -309,7 +314,11 @@ ${stepped ? '    if (pastOn) reach = PAST_REACH;\n' : ''}    bool seeded = kept.
         float end = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
         float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
         kept = vec2(end, d1 >= lost ? 0.0 : seed);
-        delay = vec2(end, min(start, reach + span));
+${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || end < -shared - span)) {
+          imageLost = true;
+          kept = vec2(0.0);
+        }
+` : ''}        delay = vec2(end, min(start, reach + span));
         if (!ends) break;
         if (age >= 0.0) delay.y = min(delay.y, max(age, delay.x));
       }

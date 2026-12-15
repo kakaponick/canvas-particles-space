@@ -53,8 +53,13 @@ const PAST_GROWTH_SHARE = 0.1
 
 export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   const int PAST_PIECES = ${PAST_PIECES};
-  // How far back, or on, a delay solved along the stepped past may reach, in frames: a floor under a solve that ran
-  // off, as lineReach is the line's (a bound the shader's numbers hold, not nature's)
+  // How many of the light's times past the main hole's r_s / c a delay along the stepped past may take past the
+  // straight line's across the field (pastMost): light that winds round a photon sphere for the light time's table's two
+  // and a half half turns (some 12 r_s / c) and climbs from LEAST_CLIMB's place by a horizon (some 7) takes less
+  const float PAST_WINDS = 100.0;
+  // How far back, or on, a delay solved along the stepped past may reach while the camera moves with the growth, in
+  // frames: a floor under a solve that ran off, as lineReach is the line's (a bound the shader's numbers hold, not
+  // nature's); McVittie's clock (pastCone) tells a place none of whose light reaches the camera
   const float PAST_REACH = 100000.0;
   const float PAST_GROWTH_SHARE = ${PAST_GROWTH_SHARE.toFixed(2)};
 
@@ -92,6 +97,18 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // The camera's measure in the scene's units, which comoving and comovingMove read
   float pastScale () {
     return s_holeDepth / s_focal;
+  }
+
+  // The longest the light of a place of the field takes to the camera, frames past the delay every body shares
+  // ("shared"; "light" its speed a frame): twice the field's depth straight and PAST_WINDS of the heavier hole's r_s / c
+  // round it. A delay solved along the stepped past is held within it, and one that comes to it, or below -shared (light
+  // that reaches the camera before it left), met no root: the secant ran off along a past the cursor could not reach in
+  // its pieces, and a kept delay so lost seeded the next frame's solve there and kept the past open for good, which drew
+  // strokes thousands of frames long through the shadow (round a hole of Spin 0.998, Size 25, seen from its plane: 401
+  // of 24 000 particles with a delay past 1 000 frames, to 30 767, where PAST_REACH held it; 15.12.2026). While the
+  // camera moves with the growth PAST_REACH holds it still
+  float pastMost (float shared, float light) {
+    return 2.0 * s_farZ / (pastScale() * light) + shared + PAST_WINDS * max(pastShadow[0], pastShadow[1]) / (SHADOW_RADII * light);
   }
 
   // Whether a place "from" the lone still hole stands within its turnaround radius, where its static frame holds what

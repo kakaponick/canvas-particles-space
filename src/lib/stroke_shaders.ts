@@ -67,6 +67,12 @@ export const QUAD_VERTEX_COUNT = 4
 // reach of a whole pixel made a particle's quad twice its light's area
 export const STROKE_REACH = '0.5625'
 
+// The most the frame's layers of strokes hold (R11F_G11F_B10F, the blue's ten bits the least of the three): what a
+// stroke lays on a pixel, carried as the trails carry it (trailCarried of particle_renderer.ts), is held within it,
+// so no stroke writes an infinity there, which no fade takes away. Precision holds this bound, not a law: the
+// composite reads the trails no brighter than a half float's most anyway
+export const STROKE_MOST = 64512
+
 export const fadeVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;
 
@@ -167,7 +173,14 @@ ${SHIFT_GLSL}
     float opacity = abs(light);
     v_front = light < 0.0 ? 1.0 : 0.0;
     v_cut = vec2(0.0);
-    if (opacity <= 0.0) {
+    // Nor does a stroke whose light, ends or width are no finite number: abs(NaN) passes a test of "<= 0", and
+    // a stroke so drawn writes NaN into both targets (Inf times the share 0 of the other), which the trails'
+    // fade keeps for ever and the composite shows black (the step holds its strokes finite too, stroke of
+    // step_stroke.ts; this is the trails' own guard, so nothing another writer leaves reaches them)
+    vec4 own = vec4(a_style.xzw, a_heat);
+    vec2 second = u_second > 0.0 ? a_secondLight : vec2(0.0);
+    if (opacity <= 0.0 || isnan(opacity) || isinf(opacity) || any(isnan(a_segment)) || any(isinf(a_segment)) || any(isnan(own)) || any(isinf(own)) ||
+      any(isnan(second)) || any(isinf(second))) {
       v_ends = vec2(0.0);
       v_across = 0.0;
       v_halfWidth = 0.0;
@@ -228,7 +241,8 @@ ${SHIFT_GLSL}
     // light over the disc drawn
     float spread = width < 1.0 ? width * width : 1.0;
     vec3 shines = kelvin > 0.0 ? heatColor(kelvin) * u_heatScale : pow(tinted, vec3(2.2));
-    v_color = vec4(shines * (opacity * u_energy * spread), 0.0);
+    // held within the most the layer it is laid in holds (STROKE_MOST)
+    v_color = vec4(min(shines * min(opacity * u_energy * spread, ${STROKE_MOST}.0), vec3(${STROKE_MOST}.0)), 0.0);
 
     // Rows stay top-down in the scene texture, which is the layout the composite pass samples
     gl_Position = vec4(pixel / u_resolution * 2.0 - 1.0, 0.0, 1.0);
