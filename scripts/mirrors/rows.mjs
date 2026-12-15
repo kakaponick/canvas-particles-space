@@ -524,6 +524,14 @@ export function mirrorRows (m) {
   let rayTableMade = null
   const rayTable = () => (rayTableMade ??= table(RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, rayImageTable(), { channels: RAY_IMAGE_CHANNELS }))
   const roundShadow = table(1, 1, [1])
+  // Two outlines of spinning holes as the renderer sends them (kerr_shadow.ts): the main hole's in the texture's
+  // first row of texels, the second's in its second, each a radius round the hole in round-shadow radii, two shapes
+  // apart all the way round, so a read of one hole's row in the other's, or between the two, shows
+  const OUTLINE_SAMPLES = m.kerr_shadow.SHADOW_SAMPLES
+  const outlines = table(OUTLINE_SAMPLES, 2, Array.from({ length: 2 * OUTLINE_SAMPLES }, (_, at) => {
+    const around = 2 * Math.PI * (at % OUTLINE_SAMPLES) / OUTLINE_SAMPLES
+    return at < OUTLINE_SAMPLES ? 1 - 0.12 * Math.cos(around) : 0.9 + 0.08 * Math.sin(2 * around + 0.5)
+  }))
   // The sweep of a ray of the impact parameter b past a camera `camera` from the hole (cameraLeg of
   // BEHIND_GLSL), summed finely: Gauss-Legendre's four points on each of sixteen stretches of its angle, u =
   // sin(t) / (b sqrt(1 - 1 / camera)), which reaches every ray through the camera (F44's find, 13.12.2026)
@@ -2192,6 +2200,33 @@ export function mirrorRows (m) {
       // u; a sign of the slope read wrong, or a turn the wrong way round the hole, shows as tenths
       said: 0.003,
       tolerance: 0.003
+    },
+    {
+      name: 'outlineRows',
+      law: 'how far a spinning hole\'s shadow reaches toward a place on the picture, the main hole\'s and the second\'s, as the step lays matter\'s images and the band by it and as the composite draws that hole\'s shadow',
+      // The step reads a hole's outline in the row its settings name (shadowToward, the bodies' table's shape:
+      // OUTLINE_ROWS of lens_trace.ts), the composite in the row of the hole it draws (shadowEdgeOf, 0.25 and
+      // 0.75): both off one texture of two rows, which differ all the way round. The step read 0.5, the two rows'
+      // mean, until 15.12.2026, and the second hole round until 16.12.2026, which this row would have shown
+      sides: [
+        glsl('step', 'shadowToward', {
+          run: 'float edge = shadowToward(vec2(fx, fy), radius, vec2(row, turn));',
+          gives: ['edge'],
+          uniforms: () => ({ u_behindShape: outlines })
+        }),
+        glsl('composite', 'shadowEdgeOf', {
+          run: 'float edge = shadowEdgeOf(vec2(fx, fy), radius, 1.0, turn, row);',
+          gives: ['edge'],
+          uniforms: () => ({ u_shadowShape: outlines })
+        })
+      ],
+      // Both holes' rows, the axis turned three ways, places all the way round the centre 30 px off a shadow of
+      // radius 40
+      inputs: m.lens_trace.OUTLINE_ROWS.flatMap(row => [0, 1.1, -2.5].flatMap(turn =>
+        Array.from({ length: 17 }, (_, k) => ({ fx: 30 * Math.cos(0.37 * k), fy: 30 * Math.sin(0.37 * k), radius: 40, turn, row })))),
+      // One text's arithmetic in both, a card's atan alike, and 2 pi written to eight digits beside PI: a read of
+      // the other row moves the edge by up to a fifth of the radius
+      tolerance: 1e-5
     },
     {
       name: 'sweptSlopes',

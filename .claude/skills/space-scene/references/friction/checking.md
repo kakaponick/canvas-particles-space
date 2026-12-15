@@ -10,7 +10,10 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   records on `globalThis` in a scratch build and listing the strokes ending at the fan's point.
 - Missing: `space.mjs still --dist <dist> --set '<json>' --seed <n>`, a build's page in a profile kept warm, and
   `measure({ list })` handing the records a region's strokes come from (their ends, light and delays).
-- Where: `.claude/skills/space-scene/scripts/space.mjs`, `measureField` in `src/lib/scene_measure.ts`.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`, `measureField` in `src/lib/scene_measure.ts`. The habit
+  (16.12.2026): a stroke's factors are read by a scratch build that writes them into record slots no frame reads back
+  (deposit, heat, rushed; never lightLeft, the next frame's seed), the records kept on globalThis by `read` of
+  `field_feedback.ts`, a page driven by `openBrowser` of `scripts/chrome.mjs` under `getReady` and `takeTurn`.
 
 ### A still's defect traced to its particles by variant builds (2026-12-13)
 - Wanted / got: which particles drew F43's dark dots, dark arc and bright bands, which its law (cases from a

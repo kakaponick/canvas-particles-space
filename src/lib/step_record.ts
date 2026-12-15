@@ -11,26 +11,26 @@
 // share of the way along it crosses to the other side, 0 when it does not, and how far its light is shifted,
 // the doublings of its frequency times Doppler Tint), the light it leaves in the ring (where round the
 // hole, how much), how much of the frame its pieces ran out before (rushed), its second image's stroke,
-// its ends, its light, which lies in front of the holes (docs/scene/front.md, "The image"), and its colour
-// (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint), the heat
+// its ends, its light, which lies in front of the holes (docs/scene/front.md, "The image"), its colour
+// (its own ray's shift: the heat it is seen at for a disc's gas, else its turn by Doppler Tint) and its width, the heat
 // a disc's gas is seen at, kelvin (0: none), and when the light of each image the camera saw at the step's end
 // left it (lightLeft, step_retarded.ts). The speed share of a particle born in orbit is 0 (it does not
 // fly), and of one torn from a star below 0; while a past run in passes carries the flight's matter its share
 // rides a mark, a power of two times it (STREAM_WAITS, STREAM_KEPT below), which the past's last step takes
 // away
-export const FIELD_FLOATS = 34
+export const FIELD_FLOATS = 35
 export const FIELD_STRIDE = FIELD_FLOATS * 4
 
 // Where in the record the colour's four bytes, the stroke, its style, the ring's light, the second image's
-// stroke, its light and colour, the heat seen and when each image's light left lie, in bytes
+// stroke, its light, colour and width, the heat seen and when each image's light left lie, in bytes
 export const FIELD_COLOR_OFFSET = 40
 export const FIELD_SEGMENT_OFFSET = 44
 export const FIELD_STYLE_OFFSET = 60
 export const FIELD_DEPOSIT_OFFSET = 76
 export const FIELD_SECOND_OFFSET = 92
 export const FIELD_SECOND_LIGHT_OFFSET = 108
-export const FIELD_HEAT_OFFSET = 116
-export const FIELD_LIGHT_LEFT_OFFSET = 120
+export const FIELD_HEAT_OFFSET = 120
+export const FIELD_LIGHT_LEFT_OFFSET = 124
 // The step's programs write their records and draw nothing: their fragment shader
 export const fieldStepFragmentShaderSource = `#version 300 es
   precision lowp float;
@@ -215,7 +215,7 @@ export const RECORD_GLSL = `  in vec4 a_place;   // x, y, z in scene units, the 
   out vec3 v_deposit;   // light for the photon ring: where round the hole it lands, how much
   out float v_rushed;   // the 60 Hz frames the last of its pieces took past its bound (stepSpace, sheetFall), 0 when the pieces were enough
   out vec4 v_secondStroke;    // its second image's stroke, the ray the other way round a hole (Ray Image): where it starts and ends, CSS pixels
-  out vec2 v_secondLight;   // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing), and its colour: shifted along its own ray, the heat it is seen at for a disc's gas (kelvin), else its shift times Doppler Tint, as v_style's
+  out vec3 v_secondLight;   // that stroke's light, drawn in front of the holes as the stroke's is (0 draws nothing), its colour: shifted along its own ray, the heat it is seen at for a disc's gas (kelvin), else its shift times Doppler Tint, as v_style's; and its width, CSS pixels, the image's own (imageShape)
   out float v_heat;     // the heat its light is seen at, kelvin, when it is a disc's gas (both strokes' colour); 0 when it has none
   out vec4 v_lightLeft;   // when the light of each image the camera sees at this step's end left it (lightLeft)
 
@@ -230,7 +230,7 @@ ${KINDS_GLSL}
   vec3 deposit;
   float rushed;
   vec4 secondStroke;
-  vec2 secondLight;
+  vec3 secondLight;
   float heat;
   // When the light of each image the camera sees at the step's end left the particle, as retardedDelay solves it
   // (step_retarded.ts): the primary image's delay, 60 Hz frames before the step's end, and its ray's b, then the
@@ -306,7 +306,9 @@ ${KINDS_GLSL}
     // (retardedEnds): whether they were solved, the hole whose image it is (1 the second hole), where the light the
     // camera sees and the one it saw a frame before left, and the solve the record keeps (lightLeft's zw), which the
     // stroke takes where it draws the image. And where the past is stepped each image's motion when its light left
-    // and its observer's turn (pastSeen), the primary's, then the second's
+    // and its observer's turn (pastSeen), the primary's, then the second's; where it stood then, the cursor's place
+    // (pastAt, the camera's measure), the primary's and the second's, which the light block climbs each image's light
+    // from; and the doublings the second image's light climbs by past the primary's, which the stroke adds to it
     bool secondSolved;
     int secondHole;
     vec3 secondTo;
@@ -316,11 +318,15 @@ ${KINDS_GLSL}
     vec3 pastFrame;
     vec3 secondMotion;
     vec3 secondFrame;
+    vec3 pastPlace;
+    vec3 secondPlace;
+    float secondClimb;
   };
 
   // What a loop is handed: a particle that flies on and draws nothing yet
   Stepped stood () {
     return Stepped(0, vec3(0.0), 0.0, false, vec2(0.0), vec2(0.0), vec2(1.0), 1.0, vec3(0.0, 1.0, 1.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, false, 0.0, vec3(0.0), vec3(0.0), 0.0, false, 0.0, false, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0,
-      vec3(0.0), vec3(0.0), vec3(0.0), -1.0, false, 0, vec3(0.0), vec3(0.0), vec2(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+      vec3(0.0), vec3(0.0), vec3(0.0), -1.0, false, 0, vec3(0.0), vec3(0.0), vec2(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0),
+      vec3(0.0), 0.0);
   }
 `

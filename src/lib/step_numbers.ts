@@ -62,8 +62,8 @@ export type StepCopied = Readonly<Record<StepCopy, number>>
 const STEP_WORKED = [
   'frameScale', 'time', 'speed', 'width', 'height', 'focal', 'vanishX', 'vanishY', 'gravityReach', 'holeDepth', 'expansion',
   'holeLift', 'holeTurn', 'holeStretch', 'gravityStrength', 'light', 'swirlX', 'swirlY', 'swirlZ', 'revealRadius', 'revealX',
-  'revealY', 'opacityScale', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo', 'frontPower', 'rayImage', 'spinShape',
-  'spinTurn', 'orbitSense', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius',
+  'revealY', 'opacityScale', 'frontAway', 'frontDepth', 'frontReach', 'frontLetGo', 'frontPower', 'rayImage',
+  'orbitSense', 'cameraClimb', 'burst', 'burstX', 'burstY', 'burstZ', 'burstVX', 'burstVY', 'burstVZ', 'burstRadius',
   'burstIndex', 'burstLost', 'burstBodyVX', 'burstBodyVY', 'burstBodyVZ', 'burstKickX', 'burstKickY', 'burstKickZ', 'burstSeed'
 ] as const satisfies readonly (keyof StepSettings)[]
 const STEP_KEYS = [...STEP_COPIES, ...STEP_WORKED] as const
@@ -109,7 +109,10 @@ const BODY_TABLE: ReadonlyArray<readonly [string, BodyFrom, BodyFrom]> = [
   // Its disc's last stable orbit and the radius its heat peaks at, in space and on the sheet (discHeat)
   ['lastOrbit', 'lastOrbit', 'companionLastOrbit'], ['heatPeak', 'heatPeak', 'companionHeatPeak'], ['sheetLastOrbit', 'sheetLastOrbit', 'companionSheetLastOrbit'], ['sheetHeatPeak', 'sheetHeatPeak', 'companionSheetHeatPeak'],
   // Whether what falls into it lights its ring
-  ['fed', 1, 'companionFed']
+  ['fed', 1, 'companionFed'],
+  // Its shadow's outline on the picture while it spins (shadowToward of behind_glsl.ts): the row of the outlines' texture
+  // it lies in, 0 for a round one, and its axis's turn
+  ['shape', 'spinShape', 'companionSpinShape'], ['turn', 'spinTurn', 'companionSpinTurn']
 ]
 const BODY_ROWS = Math.ceil(BODY_TABLE.length / 4)
 const BODY_AT = STEP.floats / 4

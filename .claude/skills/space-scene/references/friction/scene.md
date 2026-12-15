@@ -2,6 +2,18 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A finding's cause named from one factor of a stroke's light (2026-12-16)
+- Wanted / got: the beads 049aa50d named, "second images of bodies near the camera, their gain in the radial
+  stretch"; imageShift's stretches, run in Node over bodies 2 to 50 r_s from a 32 r_s camera, gave every such second
+  image a gain under 0.04. The brightest second images at the defaults were places behind the camera (no primary),
+  opacity 350 438 times gain 2.9e-5: the footprint of the point opposite took the straight line's stretch D / z for
+  a ray that leaves toward the hole.
+- Missing: `measure({ list })` handing a region's strokes with each factor of their light (opacity, gain, the two
+  stretches, the shift), so a bead is named by its factor and not guessed from a still.
+- Where: `stroke` in `src/lib/step_stroke.ts`, `measureField` in `src/lib/scene_measure.ts`; the habit meanwhile, in
+  friction/checking.md's entry of 2026-12-15: a scratch build writes the factors into record slots no frame reads
+  back (deposit, heat, rushed), never lightLeft, the next frame's seed.
+
 ### A stepped past's delay that ran to its floor and kept the past open (2026-12-15)
 - Wanted / got: Ray Image round Spin 0.998 at Size 25 seen from the hole's plane; a fan of bright strokes from the
   shadow's flat edge out past the frame. 401 of 24 000 records held a delay past 1 000 frames (to 30 767, the floor
@@ -9,19 +21,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Cause: the stepped past's secant along a cursor that reaches 48 pieces a call ran off, with nothing to say its root
   was no light's time; F43 landed with no still of a fast spin near the camera.
 - Missing: a law that runs the stepped past's solve over a field round a fast spin from a near camera and holds each
-  delay to the light's time of the place it names; and the light of a stepped image climbed from where it left (the
-  light block takes the climb where the frame ends, the Doppler where the light left).
+  delay to the light's time of the place it names.
 - Where: `retardedDelay` in `src/lib/step_retarded.ts`, `pastMost` and `seeLine` in `src/lib/step_past.ts` (the
   habit, in `pastMost`'s comment: a delay is held within the longest a light's time of the field can be).
-
-### A texture of two rows read at its middle (2026-12-15)
-- Wanted / got: matter's images round a spinning hole laid by its outline; the step's `shadowToward` read the
-  outlines' texture at v 0.5 since 8a238be0 gave it the second hole's row, the mean of the two rows under linear
-  filtering (with no second hole halfway to a round shadow), while the composite drew each row at 0.25 and 0.75.
-- Missing: a mirror row that reads the step's outline against the composite's (`shadowEdgeOf`) on the same
-  two-row texture; the mirrors bind a round shadow of one texel, where any row reads the same.
-- Where: `shadowToward` in `src/lib/behind_glsl.ts`, `shadowEdgeOf` in `src/lib/composite_bodies.ts`, `roundShadow`
-  in `scripts/mirrors/rows.mjs`.
 
 ### A closing that named a simplification's yes over code that had none (2026-12-14)
 - Wanted / got: F41 closed as "simplifications already taken with their dated yes over their code"; the neutron

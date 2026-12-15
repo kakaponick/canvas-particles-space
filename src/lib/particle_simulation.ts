@@ -264,10 +264,13 @@ export interface StepSettings extends Record<StepCopy, number> {
   // distance from a hole is drawn at (ray_image.ts; 0 while nothing can be in front, with the lens off, and
   // for matter drawn at its straight projection)
   rayImage: number
-  // 1 while the main hole spins and something can stand in front of it: the band reads its shadow's
-  // outline (kerr_shadow.ts), turned spinTurn radians on the picture
+  // While the main hole spins and something can stand in front of it, the row of the outlines' texture its shadow's
+  // outline lies in (OUTLINE_ROWS of lens_trace.ts; 0 for a round shadow), which the band and the images read
+  // (shadowToward of behind_glsl.ts), turned spinTurn radians on the picture; the second hole's the same way
   spinShape: number
   spinTurn: number
+  companionSpinShape: number
+  companionSpinTurn: number
   // Particles on Sheet: the share of the field that lives on the sheet, in the main hole's equator (stepSheet
   // in field_step.ts), 0 leaving it alone and the rest unread; the half thickness of the slab whose flows
   // are laid on the sheet (RIDE_GLSL in sheet_glsl.ts), CSS pixels at the hole's distance; the sheet as
@@ -1596,6 +1599,8 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     rayImage: 0,
     spinShape: 0,
     spinTurn: 0,
+    companionSpinShape: 0,
+    companionSpinTurn: 0,
     ride: 0,
     rideDepth: 0,
     sheet: createGridSettings(),

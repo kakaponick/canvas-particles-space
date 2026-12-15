@@ -1251,7 +1251,7 @@ export default function rays ({ law, waiting }, m) {
   const pieceRun = readGlsl(pieceText, { ...CARD, uniforms: imageTable })
   const shaderPiece = (D, from, to, width, other) => {
     const inputs = { ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, least: Math.max(0.8660254 * width, 0.25) }
-    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec2(0.0), vec4(0.0), ${moved}, ${shape}, ray)`
+    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec4(0.0), vec4(0.0), ${moved}, ${shape}, ray)`
     const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); vec4 ray = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
     const [litA, litB, fromX, fromY, toX, toY, apart, ...maps] = pieceRun(inputs, run,
       ['litA', 'litB', 'ax + movedA.x', 'ay + movedA.y', 'bx + movedA.z', 'by + movedA.w', 'length(movedA - movedB)',
@@ -2711,5 +2711,35 @@ export default function rays ({ law, waiting }, m) {
     t.above('a flow tilted 50 degrees: its edge past the one going with the spin, r_s', tilted[1], lastOrbit(0.9, 1) + 0.01)
     t.above('and short of the one going against it', lastOrbit(0.9, -1) - 0.01, tilted[1])
     t.near('the equator\'s spin with that edge', tilted[0], discSpin(tilted[1]), 1e-6)
+  })
+
+  // An image of a body as the step lays it (imageShape of step_disc.ts): the body's disc across its ray mapped by the
+  // rays to an ellipse, drawn as one capsule as large as it, every pixel the stamp covers taking the body's light. Run
+  // as a card rounds it, round a hole's centre 110 px off: a body's own image, an arc along the ring, a thin dash along
+  // the line from the centre, a second image of a place behind the camera far under a pixel, and arcs past a
+  // forty-eighth of a turn each way, whose capsule is held to that and widened to the ellipse's area
+  law('An image of a body is drawn as large as the ellipse the rays map its disc to, its light the image\'s and each pixel of it as bright as the body: the stroke\'s capsule covers the ellipse\'s area within 1e-5, it holds the light it is handed, and round the centre it reaches no farther than a forty-eighth of a turn each way', t => {
+    const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
+    const shape = readGlsl(cutFunction(text, 'imageShape').text, CARD)
+    const apart = 110
+    const ARC = Math.sin(Math.PI / 24)
+    const cases = [[1, 1], [20, 0.5], [0.5, 3], [0.031, 0.0009], [300, 0.2], [60, 60], [2, 0.01]]
+    for (const [across, along] of cases) {
+      const width = 2
+      const light = across * along
+      const [ax, ay, bx, by, wide, handed] = shape({ w: width, l: light, t: across * width, r: along * width, apart },
+        'vec2 drawn; vec4 ends = imageShape(vec2(apart, -1.0), vec2(apart, 1.0), vec2(0.0), vec2(t, r), l, w, drawn);',
+        ['ends.x', 'ends.y', 'ends.z', 'ends.w', 'drawn.x', 'drawn.y'])
+      // each end pushed apart from where it was handed, along one axis: the capsule a still image lays
+      const reach = Math.hypot(bx - apart, by - 1)
+      const capsule = wide * 2 * reach + Math.PI * wide * wide / 4
+      const ellipse = Math.PI / 4 * across * along * width * width
+      const said = `an image ${across} times the disc round the centre and ${along} along the line from it`
+      // the capsule as large as the ellipse, past the floor of a thousandth of a pixel that the width keeps
+      if (wide > 0.0011) t.within(`${said}: the capsule's area over the ellipse's`, capsule, ellipse, 1e-5)
+      t.within(`and the light it lays, as a multiple of the body's disc's`, handed * wide * wide, light * width * width, 1e-5)
+      // the move of 2 px it was handed along the ring, and as far again each way as it is pushed
+      t.below('and how far each end is pushed, as a share of the centre\'s distance', reach / Math.hypot(apart, 1), across >= along ? ARC + 1e-6 : 1)
+    }
   })
 }

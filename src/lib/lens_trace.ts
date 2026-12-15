@@ -19,6 +19,12 @@ import type { SimulationSettings } from './simulation_presets'
 // The nearest the camera may stand, outside the photon sphere at 1.5
 export const CLOSEST_CAMERA = 2
 
+// The rows of the spinning holes' outlines' texture (kerr_shadow.ts) a shader reads, between its texels: the main
+// hole's outline is its first row of texels (the renderer's texSubImage2D at row 0) and the second hole's its second,
+// so each row's middle is 0.25 and 0.75, the composite's (shadowEdgeOf of composite_bodies.ts) and the step's and
+// the lines' (shadowToward of behind_glsl.ts)
+export const OUTLINE_ROWS = [0.25, 0.75] as const
+
 // Radians a ray travels round the hole from the camera until it is off to infinity, for a ray that leaves the
 // camera theta from the direction of the hole. Its orbit obeys (du/dphi)^2 = 1/b^2 - u^2 + u^3, whose roots
 // u1 < 0 < u2 <= u3 are written so that none of them is the small difference of two large numbers; u2 is the
@@ -672,10 +678,12 @@ export interface FrontsSeen {
 
 // What stands in front of the holes and how the nearer one's lens bends the farther's light, as a frame lays it
 // into the step's settings and the composite's pair lens: the main hole's shadow `horizon` pixels at the pivot's
-// depth, the second's `companionRadius`, the planet's share of the mass `massShare`, the spin and its axis's turn
+// depth, the second's `companionRadius`, the planet's share of the mass `massShare`, each hole's spin and its axis's
+// turn on the picture (`spin`, `spinAxis`; `companionSpin`, `companionSpinAxis`)
 export function layLensFronts (
   settings: StepSettings, composite: PairLensed, state: SimulationSettings, sights: FrontsSeen, horizon: number,
-  companionRadius: number, massShare: number, pivot: number, spin: number, spinAxis: number
+  companionRadius: number, massShare: number, pivot: number, spin: number, spinAxis: number, companionSpin: number,
+  companionSpinAxis: number
 ) {
   const {
     holeScale, companionScale, holeAway, companionAway, einsteinRatio, bodyRatio, companionShadowPx, companionRingPx,
@@ -730,8 +738,12 @@ export function layLensFronts (
   // hole, whose image is its own mass's, it stays whole
   const imageShare = companionRadius > 0 ? 1 : massShare
   settings.rayImage = frontAway > 0 && lensOn ? state.threeDImage * state.lensingFormed * imageShare : 0
-  settings.spinShape = frontAway > 0 && spin > 0 ? 1 : 0
+  // Each hole's outline as its matter's images and the band read it (shadowToward of behind_glsl.ts): the row of the
+  // outlines' texture it lies in while the hole spins, 0 for a round shadow, and its axis's turn on the picture
+  settings.spinShape = frontAway > 0 && spin > 0 ? OUTLINE_ROWS[0] : 0
   settings.spinTurn = spinAxis
+  settings.companionSpinShape = secondBefore && companionSpin > 0 ? OUTLINE_ROWS[1] : 0
+  settings.companionSpinTurn = companionSpinAxis
 }
 
 // The composite's numbers of the main hole's lens a frame lays (layLensTrace): the fields of them it writes

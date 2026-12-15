@@ -127,7 +127,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
       vec4 secondHole = b_row(1, 0);
       vec4 band = vec4(s_frontDepth, s_frontReach, s_frontLetGo, s_frontPower);
-      vec2 spin = vec2(s_spinShape, s_spinTurn);
+      // Each hole's outline (shadowToward): the main hole's, then the second's
+      vec4 spin = vec4(s_spinShape, s_spinTurn, b_shape(1), b_turn(1));
       vec2 behind = vec2(0.0);
       vec4 shifted = vec4(0.0);
       // Each end's share seen through the lens, and with Ray Image the way the holes' rays move it and the
@@ -201,6 +202,9 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       float chi = s_gravityStrength > 0.0 ? length(spinning) : 0.0;
       vec4 kerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
       float secondShift = 0.0;
+      // The depth of the way each image's ray leaves the body, as its solve hands it (the still hole's ray, whose
+      // stretches the image's are): the primary's, the second's (imageShape's)
+      vec2 leaves = vec2(1.0);
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
         int by = primary ? k / 2 : which;
@@ -214,7 +218,11 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         float depth = primary ? (fromStart ? away.x : away.y) : (fromStart ? secondAway.x : secondAway.y);
         // The end of each image by the hole whose image it is comes with its stretch and its own ray
         bool solved = !fromStart && by == which;
-        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin : vec2(0.0), !primary, seed, solved, stretch, leaving);
+        vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin.xy : spin.zw, !primary, seed, solved, stretch, leaving);
+        if (solved) {
+          if (primary) leaves.x = leaving.z;
+          else leaves.y = leaving.z;
+        }
         if (solved && which == 0 && kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, mainHole, eye, kerr, leaving);
         if (primary) {
           if (fromStart) shifted.xy += move;
@@ -229,7 +237,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         else {
           secondTo = move;
           secondStretch = stretch;
-          secondShift = s_particleDoppler * (motionShift(secondMotion, leaving) + framed(secondFrame, leaving)) - did.doppler;
+          // and where its past is stepped, the climb from where its own light left past the primary's (the light block's)
+          secondShift = s_particleDoppler * (motionShift(secondMotion, leaving) + framed(secondFrame, leaving)) - did.doppler + did.secondClimb;
         }
       }
       shifted *= near.xxyy;
@@ -247,19 +256,37 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // a disc is no narrower than a CSS pixel for it
       float least = 0.25 * max(lineWidth, 1.0);
       float gain = 1.0;
+      // Each image is the body's disc across its own ray mapped by the rays (imageShape): the disc's flat measure
+      // at the primary's end (did.end, did.away), which its light was laid by, is the disc seen along the straight
+      // line, sec = D / z times its round area, and an image whose ray leaves the body at the depth n_z of its way
+      // holds 1 / (sec n_z) of that, the disc that ray crosses carried onto the picture's plane along it, which the
+      // rays' stretches map. Behind the camera, where the light was laid by the point opposite, the second image's
+      // ray leaves toward the hole and not through the camera: counted as the straight line it was up to sec times
+      // too bright, the beads round the ring at the defaults (16.12.2026). "flatWidth" is the width of the disc's flat
+      // area at the primary's end, whose light the stroke's opacity holds over its width squared: the width drawn,
+      // or behind the camera, where the disc is drawn as wide as a body's at its distance (seenStroke), that times
+      // sec to the power 1.5 (flatWidth)
+      float sec = length(vec3((did.end - eye.xy) / s_focal, 1.0));
+      float flatWidth = behindCamera ? lineWidth * sec * sqrt(sec) : lineWidth;
       if (second) {
         vec2 seenFrom = secondStart + secondFrom - hole.xy;
         vec2 seenTo = secondEnd + secondTo - hole.xy;
         // A stroke the rays sweep round the ring is not drawn (rayTorn), from the centre as it is seen there
         if (!rayTorn(seenFrom, seenTo, hole.z)) {
-          // a thin arc along the ring, its light the area's (alongRing)
-          secondStroke = alongRing(secondStart + secondFrom, secondEnd + secondTo, hole.xy, length(seenTo) / max(length(across), least), lineWidth);
+          // laid as the rays lay the body's disc, its light on each pixel the body's (imageShape), with the width it
+          // is drawn at: the disc at its own place, whose depth "nearer" times the primary's end's, across its ray
+          float nearer = abs(did.away.y) / max(abs(secondAway.y), 0.000001);
+          float secondGain = imageGain(across, secondTo, secondStretch, least) * nearer * nearer / (sec * max(abs(leaves.y), 0.001));
+          float secondAcross = length(seenTo) / max(length(across), least) * flatWidth * nearer;
+          vec2 drawn;
+          secondStroke = imageShape(secondStart + secondFrom, secondEnd + secondTo, hole.xy, vec2(secondAcross, secondGain * flatWidth * flatWidth / max(secondAcross, 0.000001)),
+            secondGain, lineWidth, drawn);
           float secondTone = seenShift + secondShift;
-          secondLight = vec2(opacity * rayShare * imageGain(across, secondTo, secondStretch, least) * shiftLight(secondShift, s_particleBeam),
-            did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_particleDopplerTint);
+          secondLight = vec3(opacity * rayShare * drawn.y * shiftLight(secondShift, s_particleBeam),
+            did.hot ? s_discKelvin * exp2(did.heat + secondTone) : secondTone * s_particleDopplerTint, drawn.x);
         }
       }
-      // Behind the camera the second image is all it draws: its width the second stamp reads, no light of its own
+      // Behind the camera the second image is all it draws: no light of its own
       if (behindCamera) {
         style = vec4(lineWidth, 0.0, 0.0, 0.0);
         heat = did.hot ? s_discKelvin * exp2(did.heat + seenShift) : 0.0;
@@ -268,7 +295,9 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // The primary image's stretch round the centre at the end, b / b0, by the ray's share
       float tangential = 1.0;
       if (near.y > 0.0) {
-        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least), near.y);
+        // (across its ray where that ray left the end it was solved at, the end as the picture's margin leaves it, whose
+        // straight line holds 1 / sec of its depth)
+        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least) / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001)), near.y);
         tangential = mix(1.0, length(end - hole.xy + primaryTo) / max(length(end - hole.xy), least), near.y);
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn
@@ -282,14 +311,18 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
       // The image's light is its area's, as the lens's own is for what it reads behind the holes, shifted along
-      // its own ray, laid along the arc the rays stretch it into round the centre (alongRing)
+      // its own ray, laid as the rays lay the body's disc, each pixel of it as bright as the body (imageShape); a
+      // stroke that crosses to the layer behind keeps the body's width and its cut, its light the image's
       if (front) {
-        opacity *= gain;
         if (cut == 0.0) {
-          vec4 arc = alongRing(start, end, hole.xy, tangential, lineWidth);
-          start = arc.xy;
-          end = arc.zw;
+          vec2 drawn;
+          vec4 shaped = imageShape(start, end, hole.xy, vec2(tangential, gain / tangential) * lineWidth, gain, lineWidth, drawn);
+          start = shaped.xy;
+          end = shaped.zw;
+          lineWidth = drawn.x;
+          opacity *= drawn.y;
         }
+        else opacity *= gain;
       }
       if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_particleBeam);
     }

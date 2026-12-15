@@ -78,16 +78,17 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return cosine < 0.0 ? 3.1415927 - angle : angle;
   }
 
-  // How far a shadow of "radius" reaches toward "from" on the picture: round, or while "spin.x" is 1 the
-  // outline of the spinning main hole whose axis is turned "spin.y" on the picture. The texture holds two rows,
-  // the main hole's and under it the second's, read between its texels: the main hole's is the middle of the
-  // first, 0.25 (the composite's row, shadowScale of composite_bodies.ts). Read at 0.5 it was the mean of the
-  // two, the main outline halfway to the second hole's or to a round one, and matter's images and the dark of
-  // the lens's share were laid by it, off the shadow the composite draws (fixed 15.12.2026)
+  // How far a shadow of "radius" reaches toward "from" on the picture: round while "spin.x" is 0, else the
+  // outline of a spinning hole whose axis is turned "spin.y" on the picture, read in the row "spin.x" of the
+  // outlines' texture. It holds two rows, the main hole's and under it the second's, read between its texels at
+  // the middle of each, 0.25 and 0.75 (OUTLINE_ROWS of lens_trace.ts; the composite's rows, shadowEdgeOf of
+  // composite_bodies.ts). Read at 0.5 it was the mean of the two (fixed 15.12.2026); and the second hole was read
+  // round, so a spinning second hole's images and the band behind it were laid off the outline the composite
+  // draws (16.12.2026)
   float shadowToward (vec2 from, float radius, vec2 spin) {
     if (spin.x <= 0.0) return radius;
     float around = (atan(-from.y, from.x) - spin.y) / 6.2831853;
-    return radius * texture(u_behindShape, vec2(around + HALF_SAMPLE, 0.25)).r;
+    return radius * texture(u_behindShape, vec2(around + HALF_SAMPLE, spin.x)).r;
   }
 
   // The thin lens's share of a thing "behind" the plane of a hole "plane" from the camera, whole at "depth"
@@ -108,17 +109,18 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
   // The share of a thing "away" from the camera seen at "at" that is seen through the layer behind the holes
   // (main, second: each hole's shadow there and its distance from the camera). band: Front Depth, how far
   // the nearer hole's lens reaches on the picture in its shadow's radii, the multiple of that by which it
-  // lets go, Front Curve. spin: 1 while the main hole spins, its axis's turn on the picture.
+  // lets go, Front Curve. spin: each hole's outline as shadowToward reads it, the main hole's (xy) and the
+  // second's (zw): the row of the outlines' texture while it spins (0 round) and its axis's turn on the picture.
   // Behind both holes it is all the lens's. What stands behind the nearer hole and before the farther is the
   // nearer one's alone to bend, which the layer behind cannot draw (it is read through both lenses): it goes
   // there only where the nearer hole's lens reaches it on the picture, and is drawn in front elsewhere,
   // so the matter round the farther hole is not bent by its own hole's lens
-  float behindShare (float away, vec2 at, vec4 main, vec4 second, vec4 band, vec2 spin) {
+  float behindShare (float away, vec2 at, vec4 main, vec4 second, vec4 band, vec4 spin) {
     float rawOne = main.z > 0.0 ? lensShare(away - main.w, main.w, band.x, band.w) : 0.0;
-    float one = rawOne > 0.0 && rawOne < 1.0 ? max(rawOne, shadowed(at, main, spin)) : rawOne;
+    float one = rawOne > 0.0 && rawOne < 1.0 ? max(rawOne, shadowed(at, main, spin.xy)) : rawOne;
     if (second.z <= 0.0) return one;
     float rawTwo = lensShare(away - second.w, second.w, band.x, band.w);
-    float two = rawTwo > 0.0 && rawTwo < 1.0 ? max(rawTwo, shadowed(at, second, vec2(0.0))) : rawTwo;
+    float two = rawTwo > 0.0 && rawTwo < 1.0 ? max(rawTwo, shadowed(at, second, spin.zw)) : rawTwo;
     vec4 nearer = main.w <= second.w ? main : second;
     float reached = 1.0 - smoothstep(band.y, band.z * band.y, length(at - nearer.xy) / nearer.z);
     return max(min(one, two), max(one, two) * reached);
@@ -301,7 +303,8 @@ ${CAMERA_LEG_GLSL}
   // its ray's angle at the camera less the straight line's, over the focal length; so what stands in front
   // of the hole stays where it is, and far from it the move is the weak lens's. The second ("other") stands
   // on the far side of the centre, where the camera sees its ray: the shadow's edge, the ray of b_c, is where
-  // the lens draws it. A spinning hole's outline toward the image stretches both
+  // the lens draws it. A spinning hole's outline toward the image stretches both ("spin", shadowToward's of this
+  // hole: the main hole's row or the second's).
   // "seed" is the b of a place beside it already solved (0: none), and comes back this image's.
   // With "stretched", "stretch" comes back the image's stretch along that line at the point itself: how far
   // the image moves along it for a step of the point outward along it, at its depth, below 0 for the second

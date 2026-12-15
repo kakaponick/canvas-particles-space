@@ -56,44 +56,73 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // moves or spins its distance in that hole's own frame: E67, E66, F47), and round a spinning hole by its angle
     // from the axis too, as a clock that does not turn against space keeps time there; round a pair out of the pair's
     // metric, the wells' product with the terms the two share (pairLapse, F34)
+    // Where its past is stepped (step_past.ts, F43) each image's light climbs from where that light left the body, the
+    // cursor's place as seenStroke solved the image (did.pastPlace, did.secondPlace), where its Doppler is taken too
+    // (pastSeen): the primary's climb goes into its shift and light here, the second's to the stroke as the doublings
+    // it climbs by past the primary's (did.secondClimb). Taken where the frame ends, a stepped image's light climbed
+    // out of the well of a place it had not reached when that light left, its Doppler of the place it had (15.12.2026,
+    // mended 16.12.2026). Round a pair that moves or spins nothing is stepped (lit), and both stay where the frame ends
+    bool pastClimbs = did.retarded && pastOn && !lit;
     if (hasHole && s_gravityRedshift > 0.0) {
-      float climb = 1.0;
-      for (int k = 0; k < holes; k++) {
-        vec3 from = at - centres[k];
-        if (lit) from = litFrom[k];
-        float dist = length(from);
-        if (spins[k] > 0.0) {
-          float schwarzschild = shadows[k] / SHADOW_RADII;
-          climb *= kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]);
-        } else if (k == 0 && pushed < 0.0) {
-          // carried with the growth (F41): its clock is McVittie's comoving frame's, pace of the far one (comoving),
-          // not a clock at rest's, as the camera that moves with the growth counts its own (cameraClimb in scene.ts)
-          float pace = comoving(from).x;
-          climb *= pace * pace;
+      // Both images' climbs in one loop of a count the compiler is not told, so it writes the wells out once
+      int climbs = pastClimbs && did.secondSolved ? 2 : 1;
+      float primaryClimb = 0.0;
+      for (int image = 0; image < climbs; image++) {
+        // Each hole's place from it, in the scene's frame and units: where the frame ends, or where the light left
+        vec3 froms[2] = vec3[2](at - centres[0], at - centres[1]);
+        for (int k = 0; k < holes; k++) {
+          if (lit) froms[k] = litFrom[k];
+          if (!pastClimbs) continue;
+          vec3 seen = (image == 0 ? did.pastPlace : did.secondPlace) - pastCentre[k];
+          froms[k] = (u_pose[0].xyz * seen.x + u_pose[1].xyz * seen.y + u_pose[2].xyz * seen.z) * pastScale();
+        }
+        float climb = 1.0;
+        for (int k = 0; k < holes; k++) {
+          vec3 from = froms[k];
+          float dist = length(from);
+          if (spins[k] > 0.0) {
+            float schwarzschild = shadows[k] / SHADOW_RADII;
+            climb *= kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]);
+          } else if (k == 0 && (pastClimbs ? pastGrown && !pastWithin(from) : pushed < 0.0)) {
+            // carried with the growth (F41): its clock is McVittie's comoving frame's, pace of the far one (comoving),
+            // not a clock at rest's, as the camera that moves with the growth counts its own (cameraClimb in scene.ts);
+            // where the light left, the frame the stepped past was in there (pastWithin, as pastSeen reads it)
+            float pace = comoving(from).x;
+            climb *= pace * pace;
+          } else {
+            climb *= wellOf(dist, shadows[k], lifts[k]);
+          }
+        }
+        // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
+        // taken as recommended), 13.12.2026, F34 of docs/physics_plan.md: round a pair one of whose holes spins the wells'
+        // product is each hole's own, alpha^2 of the observer who turns with space beside it (kerrLapse), as kerrSeen counts
+        // the body's motion by that observer. What it leaves out: the cross terms of the two holes' turns of space in the
+        // pair's own N^2 = L + b . B / c^2 (pairField's), some 2 (a1 r_s1 / r1^2)(a2 r_s2 / r2^2) of the lapse squared (a
+        // each hole's Kerr a), and the spins' terms in what the two share. Where it stops holding: only where both holes
+        // spin; worked out, not measured, some 5e-5 of the lapse squared 10 r_s from each of two holes at 0.998, growing
+        // as the square of the nearness to both. What nature's law would cost: the pair's whirled field (pairWhirled's b,
+        // B and N^2) laid once more where the frame ends for every lit particle round a spinning pair, its text in the
+        // step's cold compile
+        if (holes == 2) {
+          vec3 line = centres[1] - centres[0];
+          float gap = length(line);
+          vec3 from1 = froms[0];
+          vec3 from2 = froms[1];
+          float carried = -0.5 * (shadows[0] * dot(from1, pair.firstFall) / max(length(from1), 0.000001) +
+            shadows[1] * dot(from2, pair.secondFall) / max(length(from2), 0.000001)) / (SHADOW_RADII * max(light * light, 0.000001));
+          climb = pairLapse(climb, carried, from1, from2, line / max(gap, 0.000001), gap, vec2(shadows[0], shadows[1]) / SHADOW_RADII);
+        }
+        // the doublings it climbs by, the primary's taken into its light and shift
+        float climbed = 0.0;
+        float climbLight = climbedBy(climb, climbed);
+        if (image == 0) {
+          shown *= climbLight;
+          did.shift += climbed;
+          primaryClimb = climbed;
         } else {
-          climb *= wellOf(dist, shadows[k], lifts[k]);
+          did.secondClimb = climbed - primaryClimb;
         }
       }
-      // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-      // taken as recommended), 13.12.2026, F34 of docs/physics_plan.md: round a pair one of whose holes spins the wells'
-      // product is each hole's own, alpha^2 of the observer who turns with space beside it (kerrLapse), as kerrSeen counts
-      // the body's motion by that observer. What it leaves out: the cross terms of the two holes' turns of space in the
-      // pair's own N^2 = L + b . B / c^2 (pairField's), some 2 (a1 r_s1 / r1^2)(a2 r_s2 / r2^2) of the lapse squared (a
-      // each hole's Kerr a), and the spins' terms in what the two share. Where it stops holding: only where both holes
-      // spin; worked out, not measured, some 5e-5 of the lapse squared 10 r_s from each of two holes at 0.998, growing
-      // as the square of the nearness to both. What nature's law would cost: the pair's whirled field (pairWhirled's b,
-      // B and N^2) laid once more where the frame ends for every lit particle round a spinning pair, its text in the
-      // step's cold compile
-      if (holes == 2) {
-        vec3 line = centres[1] - centres[0];
-        float gap = length(line);
-        vec3 from1 = lit ? litFrom[0] : at - centres[0];
-        vec3 from2 = lit ? litFrom[1] : at - centres[1];
-        float carried = -0.5 * (shadows[0] * dot(from1, pair.firstFall) / max(length(from1), 0.000001) +
-          shadows[1] * dot(from2, pair.secondFall) / max(length(from2), 0.000001)) / (SHADOW_RADII * max(light * light, 0.000001));
-        climb = pairLapse(climb, carried, from1, from2, line / max(gap, 0.000001), gap, vec2(shadows[0], shadows[1]) / SHADOW_RADII);
-      }
-      shown *= climbedBy(climb, did.shift);
     }
     // Matter in orbit that the nearer hole holds (boundTo) is a disc's gas, as hot as a disc is at its
     // distance from that hole; what the jets' field holds, and what flies off for good (a jet's matter the

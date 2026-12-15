@@ -2169,6 +2169,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'focal', step.focal * scale,
       'rayImage', step.rayImage * image)
     put3(gl, u.sideShape, 'curve', step.frontPower, 'spins', step.spinShape, 'spinTurn', step.spinTurn)
+    put2(gl, u.sideSecondShape, 'spins', step.companionSpinShape, 'spinTurn', step.companionSpinTurn)
     // The field's camera, which the lines' images are seen by: the one that moves with the growth (F41) or the static
     put2(gl, u.sideLens, 'mass', step.lensMass, 'growth', step.lensGrowth)
     // The camera's own climb out of the holes' wells, its doublings g^Beaming in light, the lines being drawn in

@@ -137,14 +137,14 @@ export const particleVertexShaderSource = MODERN_VERTEX + `
   attribute vec4 a_segment;   // x0, y0, x1, y1 in CSS pixels, top-left origin
   attribute vec4 a_style;     // line width in CSS pixels; its light, a share of Light Energy (field_step.ts), below 0 when its start is in front of the holes; the share of the way along it crosses to the other side (0: it does not); its light's shift by its own motion, doublings times Doppler Tint (above 0 bluer), 0 for a disc's gas
   attribute vec4 a_color;     // rgb as normalized bytes, the palette's
-  attribute vec2 a_secondLight;   // the second image's light and its colour, its own ray's shift (step_record.ts): the heat a disc's gas is seen at there, else its shift times Doppler Tint; read while u_second is 1
+  attribute vec3 a_secondLight;   // the second image's light, its colour, its own ray's shift (step_record.ts): the heat a disc's gas is seen at there, else its shift times Doppler Tint, and its width, CSS pixels; read while u_second is 1
   attribute float a_heat;     // the heat a disc's gas is seen at, kelvin (step_record.ts); 0 for the palette's particles
 
   uniform vec2 u_resolution;  // drawing buffer size in device pixels
   uniform float u_pixelRatio;
   uniform vec2 u_center;      // vanishing point in CSS pixels
-  // 1 while the strokes drawn are the particles' second images: a_segment is then that stroke, its light
-  // and its shift a_secondLight's, in front of the holes, and its width the particle's own (a_style)
+  // 1 while the strokes drawn are the particles' second images: a_segment is then that stroke, its light, its
+  // shift and its width a_secondLight's, in front of the holes
   uniform float u_second;
 ${declareRows(PARTICLE_ROWS)}
   uniform float u_doppler;    // 0 at rest, 1 near the speed of light
@@ -178,7 +178,7 @@ ${SHIFT_GLSL}
     // fade keeps for ever and the composite shows black (the step holds its strokes finite too, stroke of
     // step_stroke.ts; this is the trails' own guard, so nothing another writer leaves reaches them)
     vec4 own = vec4(a_style.xzw, a_heat);
-    vec2 second = u_second > 0.0 ? a_secondLight : vec2(0.0);
+    vec3 second = u_second > 0.0 ? a_secondLight : vec3(0.0);
     if (opacity <= 0.0 || isnan(opacity) || isinf(opacity) || any(isnan(a_segment)) || any(isinf(a_segment)) || any(isnan(own)) || any(isinf(own)) ||
       any(isnan(second)) || any(isinf(second))) {
       v_ends = vec2(0.0);
@@ -200,7 +200,7 @@ ${SHIFT_GLSL}
     vec2 normal = vec2(-direction.y, direction.x);
 
     // A particle under a pixel wide is drawn a pixel wide, its disc's light spread over the wider disc
-    float width = a_style.x * u_pixelRatio * u_zoom_zoom;
+    float width = (u_second > 0.0 ? a_secondLight.z : a_style.x) * u_pixelRatio * u_zoom_zoom;
     float drawWidth = max(width, 1.0);
     float halfWidth = drawWidth * 0.5;
     float extent = halfWidth + ${STROKE_REACH};

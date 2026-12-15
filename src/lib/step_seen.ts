@@ -46,16 +46,21 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
     // (PAST_GLSL). The second is solved once the primary's stroke is seen, by the hole whose image it is as the
     // stroke picks it, where the stroke draws it: with a world line, while Ray Image draws and a hole stands in front,
     // where the picture's margin leaves the stroke. Each round reads, where the past is stepped, the motion its light
-    // left with where the cursor then stands (pastSeen), which the light block and the stroke take
+    // left with where the cursor then stands (pastSeen), which the light block and the stroke take, and that place,
+    // which the light block climbs the image's light from
     int images = 1;
     for (int image = 0; image < images; image++) {
       vec3 to = vec3(0.0);
       vec3 back = vec3(0.0);
       vec3 frame = vec3(0.0);
       vec3 motion = vec3(0.0);
+      vec3 left = vec3(0.0);
       if (did.retarded) {
         retardedEnds(did, hole, image > 0, solve, to, back);
-        if (pastOn) motion = pastSeen(frame);
+        if (pastOn) {
+          motion = pastSeen(frame);
+          left = pastAt;
+        }
         // An image whose solve met no root (imageLost) is not drawn, its kept solve none, so the next frame's starts
         // afresh from the place where it ends: the primary's stroke nothing, the second's ends on the camera's plane,
         // which the stroke draws no second image between
@@ -75,6 +80,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
         did.secondKept = solve;
         did.secondMotion = motion;
         did.secondFrame = frame;
+        did.secondPlace = left;
         continue;
       }
       if (did.retarded) {
@@ -140,6 +146,7 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
       did.disc = disc;
       did.pastMotion = motion;
       did.pastFrame = frame;
+      did.pastPlace = left;
       // The second image's round, where the stroke draws it (did.retarded, imaged, rayShare above 0): its hole the one
       // the stroke picks from the end as the picture's margin leaves it (the stroke's own cut, before imagedBy)
       vec4 mainHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);

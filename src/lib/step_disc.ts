@@ -2,7 +2,7 @@
 // and how bright a body seen from afar is drawn at its depth (footprint, discOf), and whether a stroke lies off the
 // picture or how much of it is left inside (offPicture, clipAgainst), which seenStroke and stroke read
 
-export const DISC_GLSL = `  // The sine of the most an image's stroke reaches round a hole's centre each way past its end (alongRing): a
+export const DISC_GLSL = `  // The sine of the most an image's stroke reaches round a hole's centre each way past its end (imageShape): a
   // forty-eighth of a turn, whose chord stands off the ring by 0.86% of the image's distance from the centre
   const float ARC_SINE = ${Math.sin(Math.PI / 24).toFixed(8)};
 
@@ -52,31 +52,44 @@ export const DISC_GLSL = `  // The sine of the most an image's stroke reaches ro
     return footprint(away / s_focal, (end - vec2(s_vanishX, s_vanishY)) / s_focal, ownSize(), s_particleSizeMin, s_depthFade);
   }
 
-  // An image the rays stretch round a hole's centre ("centre" on the picture) is no round disc: across the line from
-  // the centre it is "tangential" (b / b0, imageGain's stretch across that line) times the body's width, so near the
-  // shadow, where that runs to hundreds, nature's image is a thin arc along the ring holding the magnified light at
-  // the body's own surface brightness (lensing keeps it, I / nu^3). The stroke is drawn so: its ends pushed apart
-  // round the centre by half the width the stretch adds, each way of the stroke's own turn round it, so the stamp
-  // spreads the image's light (its gain, which the caller keeps) along the arc as it spreads a moving disc's, where
-  // a round disc of the body's width carrying it all was a bead some hundred times as bright as the body.
+  // An image of a body as the rays lay it (docs/scene/front.md, "The image"): lensing keeps a body's surface
+  // brightness (I / nu^3, the shift aside), so its image is the body's disc across its ray mapped by the rays, an
+  // ellipse "axes.x" CSS pixels round the hole's centre "centre" on the picture and "axes.y" along the line from it,
+  // every pixel of it as bright as the body. Its light is "light" times the body's, the light the stroke's opacity
+  // lays over a disc "width" wide. The stroke is drawn so: as wide as the ellipse's narrower axis, its ends pushed
+  // apart along the longer, round the centre or along the line from it, each way of the stroke's own move along that
+  // axis, so far that the capsule the stamp lays is as large as the ellipse (a capsule c wide whose ends stand L apart
+  // covers c L + pi c^2 / 4). Comes back the stroke's ends, and in "drawn" the width it is drawn at and the multiple
+  // of the opacity the stamp is handed, the image's light over the drawn width's share of "width" squared, so each
+  // pixel the stamp covers takes the body's.
   // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
-  // taken as recommended), 15.12.2026. What it leaves out: the arc's curve and its width along the line from the
-  // centre: the stroke is one straight capsule as wide as the body, where nature's arc follows the ring and is
-  // narrower by the stretch along that line (the image's light whole, its surface brightness that much lower). Where
-  // it stops holding: an image stretched past ARC_SINE of its distance from the centre each way, near the Einstein
-  // ring and the shadow's edge, whose arc is held to that length, its light brighter on it than nature's, and its
-  // chord off the ring by up to 0.86% of that distance; an arc under a pixel wide looks the same either way. What
-  // nature's law would cost: a particle's image drawn in slices round the ring as a line's is (pieceSlice of
-  // line_shaders.ts), a quad of the stamp a slice for every image of every particle, and the stamp's chords through
-  // an ellipse
-  vec4 alongRing (vec2 from, vec2 to, vec2 centre, float tangential, float width) {
+  // taken as recommended), 15.12.2026 and 16.12.2026. What it leaves out: the arc's curve, a straight capsule standing
+  // for an ellipse bent round the ring, and a map of the rays that turns the ellipse off the line from the centre
+  // (shear). Where it stops holding: an image stretched round the centre past ARC_SINE of its distance from it each
+  // way, near the Einstein ring and the shadow's edge, whose capsule is held to that length and widened to the
+  // ellipse's area, a shorter, wider dash of the body's surface brightness, its chord off the ring by up to 0.86% of
+  // that distance; an image under a pixel wide looks the same either way. What nature's law would cost: a particle's
+  // image drawn in slices round the ring as a line's is (pieceSlice of line_shaders.ts), a quad of the stamp a slice
+  // for every image of every particle, and the stamp's chords through an ellipse
+  vec4 imageShape (vec2 from, vec2 to, vec2 centre, vec2 axes, float light, float width, out vec2 drawn) {
+    drawn = vec2(width, light);
+    if (!(light > 0.0) || !(axes.x > 0.0) || !(axes.y > 0.0) || !(width > 0.0)) return vec4(from, to);
     vec2 offset = to - centre;
     float apart = length(offset);
-    float reach = min(0.5 * width * (tangential - 1.0), apart * ARC_SINE);
+    vec2 outward = apart > 0.0 ? offset / apart : vec2(1.0, 0.0);
+    bool aroundCentre = axes.x >= axes.y;
+    vec2 axis = aroundCentre ? vec2(-outward.y, outward.x) : outward;
+    // How far each end is pushed: half of pi / 4 of the length the longer axis adds, round the centre no farther than
+    // ARC_SINE of the image's distance from it, along the line from it no farther than the centre
+    float reach = min(0.39269908 * abs(axes.x - axes.y), apart * (aroundCentre ? ARC_SINE : 1.0));
+    // The width whose capsule, its ends 2 reach apart, is as large as the ellipse, pi / 4 axes.x axes.y: the narrower
+    // axis where the reach is whole, wider where it is held (the root taken so that no difference of near numbers is)
+    float area = 0.78539816 * axes.x * axes.y;
+    float wide = max(2.0 * area / (sqrt(4.0 * reach * reach + 3.14159265 * area) + 2.0 * reach), 0.001);
+    drawn = vec2(wide, light * (width / wide) * (width / wide));
     if (!(reach > 0.0)) return vec4(from, to);
-    vec2 round = vec2(-offset.y, offset.x) / apart;
-    float way = dot(to - from, round) < 0.0 ? -reach : reach;
-    return vec4(from - round * way, to + round * way);
+    float way = dot(to - from, axis) < 0.0 ? -reach : reach;
+    return vec4(from - axis * way, to + axis * way);
   }
 
   // Whether a stroke from "start" to "end" on the screen, "width" wide, lies off the picture past one of

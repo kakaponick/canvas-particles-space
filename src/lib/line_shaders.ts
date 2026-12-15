@@ -168,8 +168,11 @@ export const SIDE_ROWS = {
   // The camera as the layer has it: its vanishing point and its focal length, device pixels at the camera's
   // zoom; Ray Image (0: matter is drawn at its straight projection)
   sideEye: ['vanish.x', 'vanish.y', 'focal', 'rayImage'],
-  // Front Curve; 1 while the main hole spins, its axis's turn on the picture
+  // Front Curve; while the main hole spins the row of the outlines' texture its outline lies in (0 round: the
+  // step's spinShape, shadowToward of behind_glsl.ts), its axis's turn on the picture
   sideShape: ['curve', 'spins', 'spinTurn'],
+  // The second hole's outline the same way
+  sideSecondShape: ['spins', 'spinTurn'],
   // The camera the lines' images are seen by (BEHIND_GLSL's imageMass and imageGrowth): round a lone still hole in a
   // growing space the one that moves with the growth (F41), the hole's mass over the one Size gives and its growth H
   // r_s / c, the step's lensMass and lensGrowth; 1 and 0, the static camera, otherwise
@@ -213,11 +216,16 @@ ${BEHIND_GLSL}
     imageGrowth = u_sideLens_growth;
   }
 
+  // Each hole's outline as shadowToward reads it (BEHIND_GLSL): the main hole's (xy), the second's (zw)
+  vec4 sideOutlines () {
+    return vec4(u_sideShape_spins, u_sideShape_spinTurn, u_sideSecondShape_spins, u_sideSecondShape_spinTurn);
+  }
+
   // The share of an end of a piece "away" from the camera, landing at "at" in the layer, that is drawn in
   // front of the holes
   float frontShare (float away, vec2 at) {
     if (u_side_on <= 0.0) return 0.0;
-    return 1.0 - behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), vec2(u_sideShape_spins, u_sideShape_spinTurn));
+    return 1.0 - behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), sideOutlines());
   }
 
   // A piece of a line at one of its images (Ray Image; docs/scene/front.md, "The image"): in "moved" the way
@@ -246,7 +254,7 @@ ${BEHIND_GLSL}
   // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, this
   // corner's end by the hole whose image it is with its stretch. The ends are solved with no seed, so two
   // pieces of a line meet at one place
-  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec2 spin, vec4 kerr, out vec4 moved, out vec4 shape, out vec4 ray) {
+  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec4 spin, vec4 kerr, out vec4 moved, out vec4 shape, out vec4 ray) {
     moved = vec4(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
     ray = vec4(0.0);
@@ -271,7 +279,7 @@ ${BEHIND_GLSL}
       float stretch;
       // The way the light leaves the line
       vec3 leaving;
-      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin : vec2(0.0), other, seed, mapped, stretch, leaving);
+      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin.xy : spin.zw, other, seed, mapped, stretch, leaving);
       if (atLast) moved.zw += move;
       else moved.xy += move;
       if (mapped) {
@@ -445,7 +453,7 @@ ${BEHIND_GLSL}
     ray = vec4(0.0);
     bool other = u_second > 0.0;
     if (u_side_on <= 0.0) return other ? 0.0 : 1.0;
-    vec2 spin = vec2(u_sideShape_spins, u_sideShape_spinTurn);
+    vec4 spin = sideOutlines();
     float image = u_sideEye_rayImage * imaged;
     float near = rayNear(u_sideMain, u_sideSecond, image);
     float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, kerr, moved, shape, ray);

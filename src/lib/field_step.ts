@@ -163,7 +163,7 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
     secondStroke = vec4(0.0);
-    secondLight = vec2(0.0);
+    secondLight = vec3(0.0);
     heat = 0.0;
     for (pastTaken = redrawFirst(max(u_steps, 1u)); pastTaken < max(u_steps, 1u); pastTaken++) {
 `
@@ -218,7 +218,7 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
     deposit = vec3(0.0);
     rushed = 0.0;
     secondStroke = vec4(0.0);
-    secondLight = vec2(0.0);
+    secondLight = vec3(0.0);
     heat = 0.0;
     uint tick = ${steps ? 'u_tick + pastTaken' : 'u_tick'};
     seed = ${streamGlslBy(STREAMS.chance, 'uint(gl_VertexID)', 'tick')};

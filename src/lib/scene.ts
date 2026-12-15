@@ -1658,12 +1658,12 @@ function layFronts (
   const { state } = clocks
   const { ownTilt, ownAxis } = twoHoles
   const { horizon, massShare, companionRadius } = flown
-  const { pivot, sceneRight, sceneUp, sceneToward, spin, spinAxis } = camera
+  const { pivot, sceneRight, sceneUp, sceneToward, spin, spinAxis, companionSpin, companionSpinAxis } = camera
   const { composite, seenTurn } = sights
   // The camera's own climb out of the holes' wells (pair_metric.ts)
   layCameraClimb(settings, pose, pivot, climbPair, climbPlace, climbMetric)
   // What stands in front of the holes, and the nearer one's lens over the farther's light (lens_trace.ts)
-  layLensFronts(settings, composite, state, sights, horizon, companionRadius, massShare, pivot, spin, spinAxis)
+  layLensFronts(settings, composite, state, sights, horizon, companionRadius, massShare, pivot, spin, spinAxis, companionSpin, companionSpinAxis)
   // The plane the ringing oval lies in: the pair's while there is one. A hole alone has no orbit, and its
   // ringing keeps the plane across the line of flight, the one a blast at the hole is seen in
   const inPlane = pair.companion > 0

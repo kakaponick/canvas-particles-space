@@ -455,6 +455,6 @@ export default function light ({ law }, m) {
         composite.cameraClimb, -Math.log2(shellPace(D, step.holeLift)), 1e-5)
     }
     const stepText = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
-    t.is('the step\'s climb of a body carried with the growth is its comoving frame\'s pace squared', /k == 0 && pushed < 0\.0\) \{[^}]*float pace = comoving\(from\)\.x;\s*climb \*= pace \* pace;/.test(stepText), true)
+    t.is('the step\'s climb of a body carried with the growth is its comoving frame\'s pace squared, and where its past is stepped of one the past carried where its light left', /k == 0 && \(pastClimbs \? pastGrown && !pastWithin\(from\) : pushed < 0\.0\)\) \{[^}]*float pace = comoving\(from\)\.x;\s*climb \*= pace \* pace;/.test(stepText), true)
   })
 }
