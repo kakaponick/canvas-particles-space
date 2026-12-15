@@ -12,6 +12,8 @@ import {
   type Timeline, type TimelineLane, type TimelineSpan
 } from '../lib/film_timeline'
 import type { Patch } from '../lib/agent_values'
+import { Spinner } from './controls/pending'
+import { useLate } from '../hooks/use_late'
 
 // The film mode's timeline: a dock under the transport (film_player.tsx mounts it) that shows the film as the
 // planner understood it, a lane to each thing that moves, with its keys at their seconds, and changes it: a
@@ -41,7 +43,8 @@ const shareOf = (time: number, duration: number) => `${Math.min(Math.max(time / 
 // Writes a change into the film; the planner's refusal is shown and the film stays as it was
 async function apply (before: Patch, next: Patch, pick?: { lane: string, index: number } | null) {
   const store = useTimelineStore.getState()
-  const problem = await editFilm(next)
+  store.setPending(1)
+  const problem = await editFilm(next).finally(() => store.setPending(-1))
   if (problem) {
     store.setProblem(problem)
     return
@@ -54,7 +57,8 @@ function undo () {
   const store = useTimelineStore.getState()
   const before = store.takeBack()
   if (!before) return
-  void editFilm(before).then((problem) => {
+  store.setPending(1)
+  void editFilm(before).finally(() => store.setPending(-1)).then((problem) => {
     store.setProblem(problem ?? '')
     store.refresh()
   })
@@ -403,6 +407,8 @@ function FilmTimeline () {
   const picked = useTimelineStore(state => state.picked)
   const problem = useTimelineStore(state => state.problem)
   const canUndo = useTimelineStore(state => state.history.length > 0)
+  // A change the planner takes a while over says so in the header
+  const reading = useLate(useTimelineStore(state => state.pending > 0))
 
   // The film is read again when another is opened and after every change taken
   const read = useMemo(() => {
@@ -447,6 +453,12 @@ function FilmTimeline () {
               ? <KeyEditor lane={lane} index={key} timeline={timeline} source={source} />
               : <span className="truncate text-text-light/50">Pick a key to change it; drag it to another second</span>}
           </>
+        )}
+        {reading && (
+          <span className="flex items-center gap-1.5 text-text-light/70">
+            <Spinner className="h-3 w-3" />
+            <span role="status">Reading the change…</span>
+          </span>
         )}
         {problem && <p role="alert" className="basis-full truncate text-[#ff6b6b]" title={problem}>{problem}</p>}
       </header>

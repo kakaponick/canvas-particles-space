@@ -10,7 +10,10 @@ import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_RATES, useFilmStore } from '../store/film_store'
 import { useTimelineStore } from '../store/timeline_store'
 import { loadFilmTimeline } from '../lib/mode_chunks'
-import { clock, pickFiles, saveLeft, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
+import { clock, pickFiles, saveWords, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
+import { libraryFilmOf } from '../lib/film_library'
+import { Spinner } from './controls/pending'
+import { useLate } from '../hooks/use_late'
 import { setFilmStage } from '../lib/film_page'
 import {
   FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, endScrub, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
@@ -909,7 +912,25 @@ const FilmTimelineChunk = lazy(loadFilmTimeline)
 function TimelineDock () {
   const open = useTimelineStore(state => state.open)
   if (!open) return null
-  return <div id={TIMELINE_ID} className="contents"><Suspense fallback={null}><FilmTimelineChunk /></Suspense></div>
+  return <div id={TIMELINE_ID} className="contents"><Suspense fallback={<TimelineLoading />}><FilmTimelineChunk /></Suspense></div>
+}
+
+// The dock's frame and name while its chunk comes, the ring once that takes a while
+function TimelineLoading () {
+  const late = useLate(true)
+  return (
+    <section aria-label="Timeline" className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-neon-cyan/20 bg-[rgb(10,10,15)] font-mono text-xs text-text-light">
+      <header className="flex min-h-9 items-center gap-2 border-b border-neon-cyan/20 px-2 py-1">
+        <h2 className="font-orbitron text-xs uppercase tracking-[1px] text-neon-cyan">Timeline</h2>
+      </header>
+      {late && (
+        <p className="flex items-center gap-2 px-2 py-3 text-text-light/80">
+          <Spinner />
+          <span role="status">Loading the timeline…</span>
+        </p>
+      )}
+    </section>
+  )
 }
 
 // Puts a globe the viewer turned or zoomed back as the film draws it: a finger's R
@@ -1026,7 +1047,10 @@ function StageMessage () {
   const problem = useFilmStore(state => state.problem)
   const needs = useFilmStore(state => state.needs)
   const waiting = useFilmStore(state => state.waiting)
-  const preparing = status === 'loading' || (status === 'ready' && waiting)
+  // A film on its way before it is read (opening) is prepared too, but over a film still playing, where the
+  // badge at the top says it (OpeningBadge)
+  const opening = useFilmStore(state => state.opening !== null)
+  const preparing = status === 'loading' || (status === 'ready' && waiting) || (opening && status !== 'ready')
   const past = useFilmPast(preparing)
 
   if (preparing) {
@@ -1203,14 +1227,12 @@ function FullscreenTitle ({ hidden }: { hidden: boolean }) {
 function SaveBadge ({ fullscreen }: { fullscreen: boolean }) {
   const saving = useFilmStore(state => state.saving)
   if (!saving) return null
-  const share = Math.round(saving.frame / Math.max(1, saving.frames) * 100)
-  const left = saveLeft(saving)
   return (
     <div className={cn('absolute inset-x-0 z-[5] flex justify-center px-3', fullscreen ? 'top-3' : TOP_CLEAR)}>
       <div className="flex items-center gap-3 bg-black/85 py-1.5 pl-3 pr-1.5">
         <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin text-neon-cyan motion-reduce:animate-none" />
         <p className="font-mono text-xs tabular-nums text-text-light">
-          Saving the video · {share}%{left && <span className="text-text-light/70"> · {left}</span>}
+          Saving the video · {saveWords(saving)}
         </p>
         <Button variant="outline" onClick={() => { void cancelVideo() }} className={ACTION}>CANCEL</Button>
       </div>
@@ -1238,6 +1260,32 @@ function SeekBadge ({ fullscreen }: { fullscreen: boolean }) {
       <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-xs tabular-nums text-text-light">
         <LoaderCircle className="h-3.5 w-3.5 animate-spin text-neon-cyan motion-reduce:animate-none" />
         Going to {clock(seekTo)} · {Math.round(seekDone * 100)}%
+      </p>
+    </div>
+  )
+}
+
+// A film on its way while another plays (the store's opening: its text fetched, its file read, the engine
+// fetched), named at the top of the picture once it has taken a moment, so the click is seen to be taken
+function OpeningBadge ({ fullscreen }: { fullscreen: boolean }) {
+  const opening = useFilmStore(state => state.opening)
+  const playing = useFilmStore(state => state.status === 'ready' && !state.waiting)
+  const shown = opening !== null && playing
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!shown) {
+      setLate(false)
+      return
+    }
+    const timer = window.setTimeout(() => setLate(true), SEEK_BADGE_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [shown])
+  if (!shown || !late) return null
+  return (
+    <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', fullscreen ? 'top-3' : TOP_CLEAR)}>
+      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-xs text-text-light">
+        <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-neon-cyan motion-reduce:animate-none" />
+        <span role="status">Opening {libraryFilmOf(opening)?.title ?? opening}…</span>
       </p>
     </div>
   )
@@ -1568,6 +1616,7 @@ export function Stage () {
         <StartOverlay />
         <EndOverlay />
         <SeekBadge fullscreen={fullscreen} />
+        <OpeningBadge fullscreen={fullscreen} />
         <SaveBadge fullscreen={fullscreen} />
         <ResumeNotice fullscreen={fullscreen} />
         <CenterFlash />

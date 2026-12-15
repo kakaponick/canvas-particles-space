@@ -48,8 +48,19 @@ export const setMenuHoldsEscape = (holds: boolean) => { menuHoldsEscape = holds 
 const GUESS_AFTER_SHARE = 0.03
 const GUESS_AFTER_MS = 3000
 
+// What a save of the video is doing, in a few words for its bar and the stage's badge: making ready (with the
+// field's past while it runs), its share of the frames with the time left, or finishing the file
+export function saveWords (saving: FilmSaving) {
+  if (saving.phase === 'preparing') return saving.pastWords ? `Preparing · ${saving.pastWords}` : 'Preparing'
+  if (saving.phase === 'finishing') return 'Finishing the file'
+  const share = Math.round(saving.frame / Math.max(1, saving.frames) * 100)
+  const left = saveLeft(saving)
+  return left ? `${share}% · ${left}` : `${share}%`
+}
+
 // How long a save of the video has left, from its pace so far: "about 2 min left", or '' while too early
 export function saveLeft (saving: FilmSaving) {
+  if (saving.phase !== 'rendering') return ''
   const spent = performance.now() - saving.startedAt
   const share = saving.frames > 0 ? saving.frame / saving.frames : 0
   if (share < GUESS_AFTER_SHARE || spent < GUESS_AFTER_MS) return ''

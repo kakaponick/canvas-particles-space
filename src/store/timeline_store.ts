@@ -22,9 +22,13 @@ interface TimelineState {
   revision: number
   // The film's JSON as it was before each change taken, the newest last
   history: Patch[]
+  // Changes and undos the planner is still reading the film for, which the dock's header shows
+  pending: number
   setOpen: (open: boolean) => void
   pick: (picked: TimelinePick | null) => void
   setProblem: (problem: string) => void
+  // A change or an undo starts or ends its reading
+  setPending: (change: 1 | -1) => void
   // A change was taken: `before` is the film it was made to
   taken: (before: Patch) => void
   // The newest of the films to go back to, taken off the list; null when there is none
@@ -41,7 +45,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   problem: '',
   revision: 0,
   history: [],
+  pending: 0,
   setOpen: open => set({ open }),
+  setPending: change => set(state => ({ pending: Math.max(0, state.pending + change) })),
   pick: picked => set({ picked }),
   setProblem: problem => set({ problem }),
   taken: before => set(state => ({ revision: state.revision + 1, problem: '', history: [...state.history.slice(-(MOST_UNDO - 1)), before] })),

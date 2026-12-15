@@ -6,6 +6,8 @@ import { DEFAULT_PALETTE, DEFAULT_RATE, DEFAULT_TARGET, FRACTAL_PALETTES, FRACTA
 const STORAGE_KEY = 'mandelbrot-v1'
 
 export interface FractalSaving {
+  // Making ready (the renderer's chunks, the encoder), drawing the frames, or finishing the file
+  phase: 'preparing' | 'rendering' | 'finishing'
   frame: number
   frames: number
 }

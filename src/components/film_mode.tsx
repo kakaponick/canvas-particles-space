@@ -1,20 +1,20 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { ArrowLeft, Check, ChevronRight, Copy, Download, FileDown, FolderOpen, Link2, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Copy, Download, FileDown, FolderOpen, Link2, LoaderCircle, Play, RotateCcw, Search, SlidersHorizontal, WandSparkles, X } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_QUALITIES, useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { useFractalStore } from '../store/fractal_store'
-import { LIBRARY, libraryDetails, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
+import { LIBRARY, libraryDetails, libraryDetailsCame, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
-  cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
+  SCENE_FILM, cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
   openPasted, resetFilmSettings, saveFilmFile, saveVideo, startFilmSettings, stopFilmSettings
 } from '../lib/film_session'
 import ToggleButton from './controls/toggle_button'
 import { FILMS_PANEL_ID } from '../lib/film_page'
 import { LIBRARY_SEARCH_ID, Stage } from './film_player'
-import { clock, pickFiles, playerHoldsEscape, saveLeft, titleOf } from '../lib/film_ui'
+import { clock, pickFiles, playerHoldsEscape, saveWords, titleOf } from '../lib/film_ui'
 
 // The page's film mode: a film played live on a stage beside its panel, from a file, a drop, a paste, the
 // library of this repository's films or the scene itself, and saved as its file or an mp4. The stage and its
@@ -140,6 +140,8 @@ function NowLoaded () {
   const title = film?.title ?? entry.name
   const part = film && !own ? partName(film.parts.find(found => found.path === key)?.label ?? entry.name) : ''
   const about = film ? (own ? details?.about ?? '' : part) : ORIGIN_LABELS[entry.origin]
+  // A library film's line while the meta files come: two quiet bars in its two lines' place
+  const aboutComing = film !== null && own && !libraryDetailsCame()
   const makers = [...new Set(details?.made.map(line => line.model) ?? [])]
   const made = !film || !details ? '' : makers.length > 0 ? `Made by ${makers.join(', ')}` : 'Maker not recorded'
   const factsLine = facts
@@ -160,7 +162,19 @@ function NowLoaded () {
           </p>
         )}
       </div>
-      <p className={cn('mt-1 min-h-10 text-xs leading-5 text-text-light/80', !open && 'line-clamp-2')}>{about}</p>
+      <p className={cn('mt-1 min-h-10 text-xs leading-5 text-text-light/80', !open && 'line-clamp-2')}>
+        {aboutComing
+          ? (
+            <>
+              <span aria-hidden="true" className="flex h-10 flex-col justify-center gap-2.5">
+                <span className="block h-2 w-11/12 animate-pulse bg-text-light/10 motion-reduce:animate-none" />
+                <span className="block h-2 w-3/5 animate-pulse bg-text-light/10 motion-reduce:animate-none" />
+              </span>
+              <span className="sr-only">Loading the film's line</span>
+            </>
+          )
+          : about}
+      </p>
       <p className="mt-1 h-5 truncate font-mono text-xs leading-5 text-text-light/70">{factsLine}</p>
       {/* As tall as a target needs to be: 24 px, and a finger's 40 px on a touch screen */}
       <div className="flex h-6 items-center font-mono text-xs leading-5 [@media(pointer:coarse)]:h-10">
@@ -304,6 +318,8 @@ export function FilmSettingsNote () {
 // The panel's own actions in its header, there however far the library scrolls: a film from a file, and a
 // film made of the scene as it is set now
 function OpenActions () {
+  // While the film engine comes for the scene's film the button turns, and a second press waits for the first
+  const filming = useFilmStore(state => state.opening === SCENE_FILM)
   return (
     <div className="ml-auto flex gap-1">
       <Hint text="A .json or .js film; drop or paste works" label="Open a film">
@@ -316,8 +332,10 @@ function OpenActions () {
       </Hint>
       <Hint text="A film of the scene as it is set now" label="Film the scene">
         {describedBy => (
-          <Button variant="outline" aria-describedby={describedBy} onClick={() => { void openFromScene() }} className={QUIET_ACTION}>
-            <WandSparkles aria-hidden="true" className="h-3.5 w-3.5" />
+          <Button variant="outline" aria-describedby={describedBy} aria-busy={filming || undefined} onClick={() => { if (!filming) void openFromScene() }} className={QUIET_ACTION}>
+            {filming
+              ? <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+              : <WandSparkles aria-hidden="true" className="h-3.5 w-3.5" />}
             Film the scene
           </Button>
         )}
@@ -337,11 +355,13 @@ interface FilmRowProps {
   about?: string
   // The parts of a film, opened and closed by a button at the row's end
   parts?: { open: boolean, onToggle: () => void, controls: string }
+  // Its text is on its way (the store's opening): the play sign's place turns
+  busy?: boolean
 }
 
 // One film to open, a plain line until the pointer is on it: the one in the mode is marked with the play
-// sign and the accent
-function FilmRow ({ name, current, onOpen, onForget, aside, about, parts }: FilmRowProps) {
+// sign and the accent, and the one on its way with a turning ring in that place
+function FilmRow ({ name, current, onOpen, onForget, aside, about, parts, busy = false }: FilmRowProps) {
   return (
     // A long name wraps onto a second line rather than ending in an ellipsis only a pointer can read past
     <div data-film-row={current ? 'current' : undefined} className="flex min-h-7 items-stretch [@media(pointer:coarse)]:min-h-10">
@@ -349,6 +369,7 @@ function FilmRow ({ name, current, onOpen, onForget, aside, about, parts }: Film
         type="button"
         data-film-open=""
         aria-current={current || undefined}
+        aria-busy={busy || undefined}
         title={about ? `${name}: ${about}` : name}
         onClick={onOpen}
         className={cn(
@@ -358,7 +379,9 @@ function FilmRow ({ name, current, onOpen, onForget, aside, about, parts }: Film
         )}
       >
         <span aria-hidden="true" className="flex w-2.5 shrink-0 justify-center">
-          {current && <Play className="h-2.5 w-2.5 fill-current" />}
+          {busy
+            ? <LoaderCircle className="h-3 w-3 animate-spin text-neon-cyan motion-reduce:animate-none" />
+            : current && <Play className="h-2.5 w-2.5 fill-current" />}
         </span>
         <span className="min-w-0 flex-1 break-words py-1.5 leading-4">{name}</span>
         {aside && <span className="shrink-0 text-[11px] text-text-light/60"><span className="sr-only">, </span>{aside}</span>}
@@ -415,6 +438,7 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
   const shownByItself = holdsCurrent || (searched && parts.length > 0)
   const [choice, setChoice] = useState<boolean | null>(null)
   useEffect(() => setChoice(null), [shownByItself])
+  const opening = useFilmStore(state => state.opening)
   const shown = choice ?? shownByItself
   return (
     <li className="flex flex-col">
@@ -423,6 +447,7 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
         about={libraryDetails(film.path)?.about || undefined}
         aside={kindAside(film)}
         current={film.path === current}
+        busy={film.path === opening}
         onOpen={() => { void openLibraryFilm(film.path) }}
         parts={parts.length > 0 ? { open: shown, onToggle: () => setChoice(!shown), controls: partsId } : undefined}
       />
@@ -434,6 +459,7 @@ function LibraryRow ({ film, current, parts }: { film: LibraryFilm, current: str
               <FilmRow
                 name={partName(part.label)}
                 current={part.path === current}
+                busy={part.path === opening}
                 onOpen={() => { void openLibraryFilm(part.path) }}
               />
             </li>
@@ -649,8 +675,10 @@ function SaveVideo () {
     setSaid(isSaving ? 'Saving the video' : failed ? '' : pressed.current === 'cancel' ? 'Saving stopped' : 'Video saved')
     pressed.current = null
   }, [isSaving])
-  const share = saving ? Math.round(saving.frame / Math.max(1, saving.frames) * 100) : 0
-  const left = saving ? saveLeft(saving) : ''
+  // While it makes ready the bar has no share to show: it is marked as running and says what it does
+  const share = !saving || saving.phase === 'preparing' ? 0 : saving.phase === 'finishing' ? 100 : Math.round(saving.frame / Math.max(1, saving.frames) * 100)
+  const words = saving ? saveWords(saving) : ''
+  const preparing = saving?.phase === 'preparing'
   const off = !canSaveVideo || !ready
   const hint = !canSaveVideo
     ? 'Saving video needs Chrome or Edge'
@@ -665,14 +693,21 @@ function SaveVideo () {
               aria-label="Saving video"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={share}
-              aria-valuetext={left ? `${share}%, ${left}` : `${share}%`}
-              className="relative h-8 min-w-0 flex-1 border border-neon-cyan/40 [@media(pointer:coarse)]:h-10"
+              aria-valuenow={preparing ? undefined : share}
+              aria-valuetext={words}
+              aria-busy={preparing || undefined}
+              className="relative h-8 min-w-0 flex-1 overflow-hidden border border-neon-cyan/40 [@media(pointer:coarse)]:h-10"
             >
-              <div className="absolute inset-y-0 left-0 bg-neon-cyan/20" style={{ width: `${share}%` }} />
-              <div className="absolute inset-y-0 w-px bg-neon-cyan" style={{ left: `${share}%` }} />
+              {preparing
+                ? <div className="absolute inset-0 animate-pulse bg-neon-cyan/10 motion-reduce:animate-none" />
+                : (
+                  <>
+                    <div className="absolute inset-y-0 left-0 bg-neon-cyan/20" style={{ width: `${share}%` }} />
+                    <div className="absolute inset-y-0 w-px bg-neon-cyan" style={{ left: `${share}%` }} />
+                  </>
+                )}
               <span aria-hidden="true" className="absolute inset-0 flex items-center truncate whitespace-nowrap px-3 font-mono text-xs tabular-nums text-text-light/90">
-                Saving {share}%{left && ` · ${left}`}
+                Saving · {words}
               </span>
             </div>
             <Button

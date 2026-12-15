@@ -214,7 +214,7 @@ export async function openFilm (entry: FilmEntry) {
   loaded = null
   // The settings taken over belong to the film they were changed in
   overrides = {}
-  useFilmStore.setState({ open: true, entry, status: 'loading', facts: null, problem: '', needs: [], playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, saveProblem: '', resumedAt: null, changed: [] })
+  useFilmStore.setState({ open: true, opening: null, entry, status: 'loading', facts: null, problem: '', needs: [], playing: false, ended: false, time: 0, seekTo: null, seekDone: 0, saveProblem: '', resumedAt: null, changed: [] })
   nameInAddress(entry.origin === 'library' ? addressName(entry.name) : null)
   try {
     const { loadFilm, MissingFiles } = await engine()
@@ -291,11 +291,15 @@ export async function editFilm (source: Patch): Promise<string | null> {
 }
 
 // A film of the library by its folder's name or its path in films/; it is kept under its path
+// While its text is fetched the mode is open and says the film comes (opening); a film opened meanwhile wins
 export async function openLibraryFilm (name: string) {
   const path = resolveLibraryFilm(name)
+  const mine = ++loads
+  if (path) useFilmStore.setState({ open: true, opening: path })
   const text = path ? await libraryText(path) : null
+  if (mine !== loads) return
   if (path === null || text === null) {
-    useFilmStore.setState({ open: true, status: 'failed', problem: `The library has no film called ${name}` })
+    useFilmStore.setState({ open: true, opening: null, status: 'failed', problem: `The library has no film called ${name}` })
     return
   }
   await openFilm({ name: path, text, origin: 'library' })
@@ -305,6 +309,11 @@ export async function openLibraryFilm (name: string) {
 // play under it. The film to play is a reel when one came, else the first film; with no film among them they
 // complete the one waiting, and a sound alone goes under the film in the mode
 export async function openFiles (files: File[]) {
+  // A film among them is read before it opens: the mode says it comes meanwhile
+  const first = files.find(file => FILM_FILE.test(file.name))
+  // and an open under way gives way to it; files with no film leave it be
+  const mine = first ? ++loads : loads
+  if (first) useFilmStore.setState({ open: true, opening: first.name })
   const films: FilmEntry[] = []
   const ignored: string[] = []
   let audio: string | undefined
@@ -320,6 +329,10 @@ export async function openFiles (files: File[]) {
     } else {
       ignored.push(file.name)
     }
+  }
+  if (first) {
+    if (mine !== loads) return
+    useFilmStore.setState({ opening: null })
   }
   if (films.length > 0) {
     const reel = films.find(film => /"clips"\s*:/.test(film.text))
@@ -342,10 +355,21 @@ export function openPasted (text: string) {
   void openFilm({ name: json ? 'pasted.json' : 'pasted.js', text, origin: 'paste' })
 }
 
-// The scene on the page as a film, to play, edit or render
+// The name the scene is opened under as a film
+export const SCENE_FILM = 'scene.json'
+
+// The scene on the page as a film, to play, edit or render. The film engine is a chunk of its own: while it
+// comes the button and the stage say the film comes (opening)
 export async function openFromScene () {
-  const { filmFromScene } = await engine()
-  void openFilm({ name: 'scene.json', text: JSON.stringify(filmFromScene(), null, 2) + '\n', origin: 'scene' })
+  const mine = ++loads
+  useFilmStore.setState({ opening: SCENE_FILM })
+  try {
+    const { filmFromScene } = await engine()
+    if (mine !== loads) return
+    void openFilm({ name: SCENE_FILM, text: JSON.stringify(filmFromScene(), null, 2) + '\n', origin: 'scene' })
+  } catch {
+    if (mine === loads) useFilmStore.setState({ opening: null, status: 'failed', problem: 'The film player could not be loaded' })
+  }
 }
 
 // The film named in the address, when the page opens with one
@@ -737,13 +761,21 @@ export async function saveVideo () {
   const { entry, quality } = useFilmStore.getState()
   const film = loaded
   if (!entry || !film) return
-  const startedAt = performance.now()
-  useFilmStore.setState({ saving: { frame: 0, frames: film.frames, startedAt }, saveProblem: '' })
+  let startedAt = performance.now()
+  useFilmStore.setState({ saving: { phase: 'preparing', frame: 0, frames: film.frames, startedAt, pastWords: '' }, saveProblem: '' })
   player?.hold(true)
   const [{ renderLoaded }, { filmProgress }] = await Promise.all([engine(), import('./film_render')])
+  // The time left is guessed from the frames' own pace: their clock starts with the first of them
+  let drawing = false
   const timer = window.setInterval(() => {
     const progress = filmProgress()
-    if (progress.frames > 0) useFilmStore.setState({ saving: { frame: progress.frame, frames: progress.frames, startedAt } })
+    const phase = progress.phase === 'rendering' || progress.phase === 'finishing' ? progress.phase : 'preparing'
+    if (phase !== 'preparing' && !drawing) {
+      drawing = true
+      startedAt = performance.now()
+    }
+    const frames = progress.frames > 0 ? progress.frames : film.frames
+    useFilmStore.setState({ saving: { phase, frame: progress.frame, frames, startedAt, pastWords: phase === 'preparing' ? progress.pastWords : '' } })
   }, PROGRESS_MS)
   try {
     // What is on the screen is what is saved: the viewer's settings go into the video

@@ -27,6 +27,7 @@ import { setShapeProblem } from '../store/shape_problem_store'
 import { createPastPace, followPast } from '../lib/past_pace'
 import { usePastStore } from '../store/past_store'
 import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
+import { holdSceneLoad, startSceneLoad } from '../store/scene_loads_store'
 
 // The opening's light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
@@ -78,6 +79,18 @@ const PREPARE_DELAY_MS = 8000
 // How often the page asks prepare again until it has started every program: its second stage waits for the
 // driver to finish the first, which takes seconds
 const PREPARE_AGAIN_MS = 1000
+// How often the page asks whether a part its settings turn on still waits for the driver (scene.compiling),
+// for the line that says so (scene_loads.tsx): a timer's, not a frame's
+const COMPILING_ASKED_MS = 500
+// What that line names each wait by
+const LOAD_NAMES = {
+  planet: 'the planet\'s map',
+  magnetosphere: 'the magnetosphere',
+  merger: 'the merger\'s tables',
+  jets: 'the jets',
+  shape: 'a shape',
+  programs: 'an effect\'s shaders'
+} as const
 // The scene's programs as the page first renders, before the driver is asked how far it is
 const NOTHING_BUILT: ProgramsCount = { done: 0, total: 0 }
 // What the canvas is, for a screen reader and for an agent that reads the page instead of seeing it
@@ -251,6 +264,7 @@ function ParticleCanvas () {
           for (const kept of shapesMade.keys()) if (!scene.hasShape(kept)) shapesMade.delete(kept)
         }
       }
+      const loaded = startSceneLoad(LOAD_NAMES.shape)
       const making = import('../lib/shape_table')
         .then(({ makeShapeTable }) => makeShapeTable(written, look, urls, TITLE_FONT_TIMEOUT_MS))
         .then(table => {
@@ -270,7 +284,10 @@ function ParticleCanvas () {
             if (shapesMade.get(written) === madeIn) shapesMade.delete(written)
           }, SHAPE_RETRY_MS)
         })
-        .finally(() => shapesAsked.delete(written))
+        .finally(() => {
+          shapesAsked.delete(written)
+          loaded()
+        })
       shapesAsked.set(written, making)
       return making
     }
@@ -395,24 +412,28 @@ function ParticleCanvas () {
       if (state.planet > 0 && !planetMapAsked) {
         planetMapAsked = true
         // A map that cannot be read leaves the planet the ocean's blue: asking every frame would flood the network
-        readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined)
+        const loaded = startSceneLoad(LOAD_NAMES.planet)
+        readPlanetMap().then(map => { if (!disposed) scene.setPlanetMap(map) }, () => undefined).finally(loaded)
       }
       // So is a twisted star's magnetosphere, whose loops are not drawn till it comes (magnetosphere_load.ts)
       if (showsTwistedStar(state) && !magnetosphereAsked) {
         magnetosphereAsked = true
-        readMagnetosphereTable().then(table => { if (!disposed) scene.setMagnetosphere(table) }, () => { magnetosphereAsked = false })
+        const loaded = startSceneLoad(LOAD_NAMES.magnetosphere)
+        readMagnetosphereTable().then(table => { if (!disposed) scene.setMagnetosphere(table) }, () => { magnetosphereAsked = false }).finally(loaded)
       }
       // So is the surrogate of the hole two leave, the first frame a second hole is there to merge
       // (remnant_load.ts): two that become one before it comes are kicked by the fit alone, and keep that kick
       if (state.companionSize > 0 && !remnantAsked) {
         remnantAsked = true
-        readRemnantTable().then(table => { if (!disposed) scene.setRemnant(table) }, () => { remnantAsked = false })
+        const loaded = startSceneLoad(LOAD_NAMES.merger)
+        readRemnantTable().then(table => { if (!disposed) scene.setRemnant(table) }, () => { remnantAsked = false }).finally(loaded)
       }
       // And the merger's phases (merger_load.ts): a merger before they come rings with the phases of none, and
       // its ringing is built again the frame they come
       if (state.companionSize > 0 && !mergerPhasesAsked) {
         mergerPhasesAsked = true
-        readMergerPhases().then(phases => { if (!disposed) scene.setMergerPhases(phases) }, () => { mergerPhasesAsked = false })
+        const loaded = startSceneLoad(LOAD_NAMES.merger)
+        readMergerPhases().then(phases => { if (!disposed) scene.setMergerPhases(phases) }, () => { mergerPhasesAsked = false }).finally(loaded)
       }
       // The jets' tables of the kind Magnetic Field names are read the first time it names it (jet_load.ts).
       // Tables that could not be read are asked for again when Magnetic Field next comes to their kind:
@@ -425,7 +446,8 @@ function ParticleCanvas () {
       }
       if (jetKind > 0 && !jetsAsked.has(jetKind)) {
         jetsAsked.add(jetKind)
-        readJetField(jetKind).then(field => { if (!disposed) scene.setJetField(field) }, () => { jetsFailed.add(jetKind) })
+        const loaded = startSceneLoad(LOAD_NAMES.jets)
+        readJetField(jetKind).then(field => { if (!disposed) scene.setJetField(field) }, () => { jetsFailed.add(jetKind) }).finally(loaded)
       }
       askShape(state.shapeA)
       askShape(state.shapeB)
@@ -829,6 +851,10 @@ function ParticleCanvas () {
     }
     awaitPrograms()
 
+    // A part a setting turned on that the driver still compiles is left out of the frame till it is done: the
+    // line at the top left says it comes
+    const compilingId = window.setInterval(() => holdSceneLoad(LOAD_NAMES.programs, scene.compiling() > 0), COMPILING_ASKED_MS)
+
     return () => {
       disposed = true
       if (sceneHooks.makeShapes === makeShapes) sceneHooks.makeShapes = null
@@ -865,6 +891,8 @@ function ParticleCanvas () {
       if (resizeFrameId) cancelAnimationFrame(resizeFrameId)
       if (buildFrameId) cancelAnimationFrame(buildFrameId)
       window.clearTimeout(prepareId)
+      window.clearInterval(compilingId)
+      holdSceneLoad(LOAD_NAMES.programs, false)
       scene.dispose()
     }
   }, [])

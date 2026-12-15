@@ -44,10 +44,17 @@ export interface FilmFacts {
 }
 
 export interface FilmSaving {
+  // What the save does now: makes ready (the engine, the sound, the tables, the field's past, which can take
+  // minutes), draws and encodes the frames, or finishes the file
+  phase: 'preparing' | 'rendering' | 'finishing'
   frame: number
   frames: number
-  // When the save began, on the page's clock (performance.now), for the time it has left
+  // When its frames began, on the page's clock (performance.now), for the time it has left; the save's
+  // start while it makes ready
   startedAt: number
+  // While it makes ready, how much of the field's past is left and how long that takes (past_pace.ts); ''
+  // while none runs
+  pastWords: string
 }
 
 interface FilmState {
@@ -57,6 +64,9 @@ interface FilmState {
   inScene: boolean
   entry: FilmEntry | null
   status: 'empty' | 'loading' | 'ready' | 'failed'
+  // The film being fetched or read before it is opened (a library film's text, a dropped file, the scene as a
+  // film), by the name it is opened under: the row, the button and the stage say it comes. null otherwise
+  opening: string | null
   facts: FilmFacts | null
   // Why the film could not be read or drawn; one problem a line
   problem: string
@@ -150,6 +160,7 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   inScene: false,
   entry: null,
   status: 'empty',
+  opening: null,
   facts: null,
   problem: '',
   needs: [],

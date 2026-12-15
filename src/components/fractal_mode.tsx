@@ -10,6 +10,7 @@ import type { LiveView } from '../lib/fractal_live'
 import SliderControl from './controls/slider_control'
 import ToggleButton from './controls/toggle_button'
 import { SettingsRow } from './controls/settings_section'
+import { Spinner } from './controls/pending'
 
 // The page's Mandelbrot mode: a live zoom into the Mandelbrot set drawn over the resting particle scene, and
 // its panel. The code that draws it is loaded when the mode is first opened, so visitors who never open it
@@ -157,12 +158,13 @@ function SaveVideo ({ live }: { live: React.MutableRefObject<LiveView | null> })
   const save = async () => {
     setProblem('')
     const state = useFractalStore.getState()
-    setSaving({ frame: 0, frames: 1 })
+    setSaving({ phase: 'preparing', frame: 0, frames: 1 })
     live.current?.hold(true)
     const [{ liveFilm, renderFractal }, { filmProgress }] = await Promise.all([import('../lib/fractal_render'), import('../lib/film_render')])
     const timer = window.setInterval(() => {
       const progress = filmProgress()
-      if (progress.frames > 0) setSaving({ frame: progress.frame, frames: progress.frames })
+      const phase = progress.phase === 'rendering' || progress.phase === 'finishing' ? progress.phase : 'preparing'
+      if (progress.frames > 0) setSaving({ phase, frame: progress.frame, frames: progress.frames })
     }, PROGRESS_MS)
     try {
       const film = liveFilm({ target: state.target, palette: state.palette, rate: state.rate, depth: state.depth, seconds })
@@ -182,7 +184,10 @@ function SaveVideo ({ live }: { live: React.MutableRefObject<LiveView | null> })
     cancelFilm()
   }
 
-  const share = saving ? Math.round(saving.frame / Math.max(1, saving.frames) * 100) : 0
+  // While it makes ready the bar has no share to show: it is marked as running and says what it does
+  const preparing = saving?.phase === 'preparing'
+  const share = !saving || preparing ? 0 : saving.phase === 'finishing' ? 100 : Math.round(saving.frame / Math.max(1, saving.frames) * 100)
+  const words = !saving ? '' : preparing ? 'Preparing' : saving.phase === 'finishing' ? 'Finishing the file' : `${share}%`
   return (
     <div className="flex flex-col gap-1">
       <SettingsRow label="Video length" help={canSaveVideo ? 'Saves the zoom from here as an MP4' : 'Saving video needs Chrome or Edge'}>
@@ -213,12 +218,20 @@ function SaveVideo ({ live }: { live: React.MutableRefObject<LiveView | null> })
               aria-label="Saving video"
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={share}
-              className="relative h-7 min-w-0 flex-1 bg-text-light/[0.06]"
+              aria-valuenow={preparing ? undefined : share}
+              aria-valuetext={words}
+              aria-busy={preparing || undefined}
+              className="relative h-7 min-w-0 flex-1 overflow-hidden bg-text-light/[0.06]"
             >
-              <div className="absolute inset-y-0 left-0 bg-neon-cyan/20" style={{ width: `${share}%` }} />
-              <div className="absolute inset-y-0 left-0 w-px bg-neon-cyan" style={{ left: `${share}%` }} />
-              <span className="absolute inset-0 flex items-center px-3 font-mono text-xs text-text-light/90">Saving {share}%</span>
+              {preparing
+                ? <div className="absolute inset-0 animate-pulse bg-neon-cyan/10 motion-reduce:animate-none" />
+                : (
+                  <>
+                    <div className="absolute inset-y-0 left-0 bg-neon-cyan/20" style={{ width: `${share}%` }} />
+                    <div className="absolute inset-y-0 left-0 w-px bg-neon-cyan" style={{ left: `${share}%` }} />
+                  </>
+                )}
+              <span aria-hidden="true" className="absolute inset-0 flex items-center px-3 font-mono text-xs tabular-nums text-text-light/90">Saving · {words}</span>
             </div>
             <Button variant="outline" onClick={cancel} className="h-7 gap-1 border-text-light/40 px-2 font-mono text-xs text-text-light/80 hover:bg-neon-cyan/20 hover:text-neon-cyan">
               <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -246,6 +259,9 @@ function SaveVideo ({ live }: { live: React.MutableRefObject<LiveView | null> })
 function LiveCanvas ({ live }: { live: React.MutableRefObject<LiveView | null> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState('')
+  // The engine's chunk, its programs and the target's orbit come before the first picture: till then the
+  // canvas says so
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     let disposed = false
@@ -256,6 +272,7 @@ function LiveCanvas ({ live }: { live: React.MutableRefObject<LiveView | null> }
       try {
         const view = createLiveView(canvas, depth => useFractalStore.getState().setDepth(depth))
         live.current = view
+        setReady(true)
         const apply = (state = useFractalStore.getState()) => view.set({ target: state.target, palette: state.palette, rate: state.rate, playing: state.playing })
         apply()
         let restarts = useFractalStore.getState().restarts
@@ -281,6 +298,14 @@ function LiveCanvas ({ live }: { live: React.MutableRefObject<LiveView | null> }
   return (
     <>
       <canvas ref={canvasRef} role="img" aria-label="A live zoom into the Mandelbrot set" className="fixed inset-0 z-40 h-full w-full bg-black" />
+      {!ready && !failed && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+          <p className="flex items-center gap-2 font-orbitron text-[11px] uppercase tracking-[1px] text-neon-cyan">
+            <Spinner className="h-4 w-4" />
+            <span role="status">Loading the Mandelbrot set</span>
+          </p>
+        </div>
+      )}
       {failed && (
         <div role="alert" className="fixed inset-0 z-40 flex items-center justify-center p-8 text-center font-mono text-sm text-text-light">
           {failed}

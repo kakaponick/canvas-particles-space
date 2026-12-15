@@ -153,6 +153,9 @@ export function loadLibraryDetails () {
   return metasComing
 }
 
+// Whether the meta files have come (loadLibraryDetails), so a film with no line has none rather than not yet
+export const libraryDetailsCame = () => metas !== null
+
 // The line and the makers of the film a path in films/ is of (the take's own makers for a take's file): null
 // for a file of no folder, or before loadLibraryDetails has brought them
 export function libraryDetails (path: string): FilmDetails | null {
