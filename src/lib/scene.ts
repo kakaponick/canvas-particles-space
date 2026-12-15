@@ -17,7 +17,7 @@ import { createStarLean, layNeutronFace, layNeutronSpot } from './star_surface'
 import { heatScale, layFlightTint } from './shift_light'
 import { PAIR_ROW, layCameraClimb } from './pair_metric'
 import {
-  copyFrameSettings, createParticleRenderer, dropRendererPrograms, rendererProgramsDone, startRendererPrograms, trailRate, type CompositeCopy,
+  copyFrameSettings, createParticleRenderer, dropRendererPrograms, rendererProgramsCount, rendererProgramsDone, startRendererPrograms, trailRate, type CompositeCopy,
   type CompositeSettings, type FrameCopy, type FrameInput, type TitleCopy, type TitleSettings, type ParticleRenderer, type RendererCopy,
   type RendererPrograms
 } from './particle_renderer'
@@ -133,6 +133,9 @@ export interface Scene {
   ready: (wait?: boolean) => boolean
   // True while the programs compile, until ready() makes the renderer
   starting: () => boolean
+  // While they compile, how many the driver has finished and of how many, for the line the page shows
+  // meanwhile (scene_loading.tsx); null once the renderer is made, or with no context
+  programsCount: () => { done: number, total: number } | null
   // True when the programs did not build: the page can show nothing
   failed: () => boolean
   // Lets the driver compile, while the scene runs, the programs made only when an effect first turns on, in
@@ -1373,6 +1376,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       return build(wait)
     },
     starting: () => programs !== null,
+    programsCount: () => programs && !gl.isContextLost() ? rendererProgramsCount(gl, programs) : null,
     failed: () => failed,
     prepare: () => renderer?.prepare() ?? true,
     resize,

@@ -26,6 +26,7 @@ import { drawnInLook, shapeLookKey } from '../lib/shape_spec'
 import { setShapeProblem } from '../store/shape_problem_store'
 import { createPastPace, followPast } from '../lib/past_pace'
 import { usePastStore } from '../store/past_store'
+import SceneLoading, { type ProgramsCount } from './controls/scene_loading'
 
 // The opening's light front reaches the title about 0.85 s in; a face that is not ready by then is swapped in later
 const TITLE_FONT_TIMEOUT_MS = 700
@@ -77,6 +78,8 @@ const PREPARE_DELAY_MS = 8000
 // How often the page asks prepare again until it has started every program: its second stage waits for the
 // driver to finish the first, which takes seconds
 const PREPARE_AGAIN_MS = 1000
+// The scene's programs as the page first renders, before the driver is asked how far it is
+const NOTHING_BUILT: ProgramsCount = { done: 0, total: 0 }
 // What the canvas is, for a screen reader and for an agent that reads the page instead of seeing it
 const SCENE_LABEL = 'Particles flying through space around a black hole that bends their light. To script the scene, open the page with ?agent and call space.help().'
 
@@ -92,6 +95,8 @@ function ParticleCanvas () {
   const statusRef = useRef<HTMLParagraphElement>(null)
   const keysHelpId = useId()
   const [unsupported, setUnsupported] = useState(false)
+  // How far the driver is with the scene's programs until the renderer is made, null from then on
+  const [building, setBuilding] = useState<ProgramsCount | null>(NOTHING_BUILT)
   // The Mandelbrot and film modes stand in front of the scene: it is then no stop for the Tab key
   const fractalOpen = useFractalStore(state => state.open)
   const filmOpen = useFilmStore(state => state.open)
@@ -797,14 +802,26 @@ function ParticleCanvas () {
     // The scene's programs compile on the driver's threads (scene.ready) while the page stays live; the loop
     // starts once they are done. Then the programs an effect builds on first use compile in idle time, so
     // turning it on does not hold a frame
+    // Meanwhile the page's line counts the programs the driver has finished (scene_loading.tsx), told only
+    // when the count moves
     let buildFrameId = 0
+    let toldDone = -1
+    let toldTotal = -1
     function awaitPrograms () {
       buildFrameId = 0
       if (!scene.ready()) {
-        if (scene.starting()) buildFrameId = requestAnimationFrame(awaitPrograms)
-        else if (scene.failed()) setUnsupported(true)
+        if (scene.starting()) {
+          const count = scene.programsCount()
+          if (count && (count.done !== toldDone || count.total !== toldTotal)) {
+            toldDone = count.done
+            toldTotal = count.total
+            setBuilding(count)
+          }
+          buildFrameId = requestAnimationFrame(awaitPrograms)
+        } else if (scene.failed()) setUnsupported(true)
         return
       }
+      setBuilding(null)
       settleField()
       if (!frameId) scene.drawIdle()
       syncLoop()
@@ -867,6 +884,7 @@ function ParticleCanvas () {
       />
       <p id={keysHelpId} className="sr-only">{CAMERA_KEYS_HELP}</p>
       <p ref={statusRef} role="status" className="sr-only" />
+      <SceneLoading count={unsupported ? null : building} />
       {unsupported && (
         <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center font-mono text-sm text-text-light">
           This experience needs WebGL 2. Turn on hardware acceleration in your browser settings, or open the page in an up-to-date browser.

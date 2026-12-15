@@ -906,17 +906,32 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
   }
 }
 
+// Every build of the renderer's programs, the composite first: it is by far the longest to compile, and the
+// others are done before it. Every one of them, so createParticleRenderer waits for none (the flows' scan,
+// lookup and cut were left out of the ask before 15.12.2026)
+function rendererBuilds (programs: RendererPrograms) {
+  const { composite, field, shape, ...own } = programs
+  return [composite, ...Object.values(field), ...Object.values(shape), ...Object.values(own)] as (ProgramBuild | null)[]
+}
+
 // Whether the driver has finished every program, so createParticleRenderer will not wait. Without
 // KHR_parallel_shader_compile there is no asking, and it says yes: the renderer is then made at once
 export function rendererProgramsDone (gl: WebGL2RenderingContext, programs: RendererPrograms) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   if (!parallel) return true
-  // The composite first: it is by far the longest to compile, and the others are done before it
-  const builds = [programs.composite, ...Object.values(programs.field), ...Object.values(programs.shape), programs.fade, programs.particle, programs.orbit, programs.grid, programs.lattice, programs.flow, programs.bloomBright, programs.bloomDown, programs.bloomUp, programs.finish, programs.finishGrain]
-  for (const build of builds) {
+  for (const build of rendererBuilds(programs)) {
     if (build && !gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)) return false
   }
   return true
+}
+
+// How many of the renderer's programs the driver has finished, and of how many, for the line the page shows
+// while it waits (scene_loading.tsx). Without KHR_parallel_shader_compile every one reads finished
+export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: RendererPrograms) {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  const builds = rendererBuilds(programs).filter((build): build is ProgramBuild => build !== null)
+  const done = parallel ? builds.filter(build => gl.getProgramParameter(build.program, parallel.COMPLETION_STATUS_KHR)).length : builds.length
+  return { done, total: builds.length }
 }
 
 // Throws started programs away without waiting for them: a scene closed before its renderer was made
