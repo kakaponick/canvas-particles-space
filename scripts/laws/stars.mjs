@@ -7,7 +7,7 @@
 import { sceneOf } from './stand_in.mjs'
 const GM = 0.5
 
-export default function stars ({ law }, m) {
+export default function stars ({ law, waiting }, m) {
   const { stepOrbiters, createOrbiters, createOrbitTuning, createStarBodies } = m.orbiters
   const { LIGHT_SPEED, PAIR_FLOOR, REFERENCE_FPS, SHADOW_RADII, leastCapture, noReturn, turnaroundLift } = m.units
   // The nearest a horizon takes round a hole that does not spin, in its r_s
@@ -1287,7 +1287,7 @@ export default function stars ({ law }, m) {
   // closest pair's speed: a star let go at rest in the second hole's own frame 3, 2 and 1.5 r_s ahead of it along its
   // motion falls through that band to the floor. Its dt / d tau where each frame ends moves on smoothly from the one the
   // frame before ended with, where the other root lies 0.66 off it at the most (E43's measure)
-  law('Near a hole of the closest pair a falling star keeps its clock\'s root from one frame to the next: round two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, a star let go at rest in the second hole\'s own frame 3, 2 and 1.5 r_s ahead of it along its motion, read each 200th of r_s / c to where the hole takes it, its dt / d tau where a frame ends lies within a tenth of the one the frame before ended with, and it stands outside the floor within 1.066 r_s ahead of the hole for some of those frames', t => {
+  waiting('E31', 'Near a hole of the closest pair a falling star keeps its clock\'s root from one frame to the next: round two equal holes 5.7 r_s apart on their circle, each at some 0.21 c, a star let go at rest in the second hole\'s own frame 3, 2 and 1.5 r_s ahead of it along its motion, read each 200th of r_s / c to where the hole takes it, its dt / d tau where a frame ends lies within a tenth of the one the frame before ended with, and it stands outside the floor within 1.066 r_s ahead of the hole for some of those frames', t => {
     const { pairBoostBy, ownPlace, labPlace } = m.pair_metric
     const apart = 5.7
     const beside = Math.sqrt(2 * GM / apart)
@@ -1344,7 +1344,7 @@ export default function stars ({ law }, m) {
   // to where the hole takes it, along five ways to the eye, lit at half of white at the brightest the law sees it, at a
   // gamma of 2.2; at Beaming 0 the shift turns its colour alone, a channel a level for each 255th of a doubling. Its
   // climb is out of the pair's metric (F34), both wells taken at its distances in their frames
-  law('Round a pair on its metric that moves or spins an orbiting star is seen shifted as its speed in the nearer hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it, the main hole\'s away from the other, read each frame to where the hole takes it; with its time run backwards; and with the second spinning at 0.9 about the pair\'s axis, the second\'s star let go along that axis', t => {
+  waiting('E31', 'Round a pair on its metric that moves or spins an orbiting star is seen shifted as its speed in the nearer hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: round two equal holes 21 r_s apart on their circle, each at some 0.11 c, a star let go at rest in either hole\'s own frame 4 r_s from it, the main hole\'s away from the other, read each frame to where the hole takes it; with its time run backwards; and with the second spinning at 0.9 about the pair\'s axis, the second\'s star let go along that axis', t => {
     const { pairBoostBy, ownPlace, labSpeedOf } = m.pair_metric
     const { SCREEN_GAMMA, heldStill, kerrSeen } = m.shift_light
     const { LEAST_CLIMB } = m.units

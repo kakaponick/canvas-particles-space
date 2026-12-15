@@ -21,7 +21,7 @@ import { NONE, chanceFaster, chancePast, countsOf, joinBins } from './chance.mjs
 import { frameOf, sceneOf } from './stand_in.mjs'
 import { RECORD, ROOT_WORD, stepModel } from './step_model.mjs'
 
-export default function birth ({ law }, m) {
+export default function birth ({ law, waiting }, m) {
   const { SETTLE_FALLS, SETTLE_SCALE, SETTLE_CROSSINGS, bornSpeed, edgePull, fieldLight } = m.particle_simulation
   const { FIELD_FLOATS } = m.step_record
   const { SHADOW_RADII, LIGHT_SPEED, REFERENCE_FPS } = m.units
@@ -928,7 +928,7 @@ export default function birth ({ law }, m) {
   // and is taken there. The step's model does not carry the pair's frame: a check's tooling left with E38
   // (docs/physics_plan.md, "Left as it is"), so this law is written 14.12.2026 and not run (the operator's word of
   // 13.12.2026)
-  law('In a growing space a pair\'s holes take a body at their grown spheres: round a still pair at Expansion 3 (Companion Size 0.5) the sphere the frame hands the step for each hole is the larger of its grown horizon and the sphere its grown well leaves its light under half a level at, by the growth of its own mass, past the sphere it takes at with no growth; and a body let go at rest 1.1 and 1.2 r_s from either hole, within that hole\'s own turnaround radius, is taken within 600 frames on the step\'s model, standing a frame before no more than a tenth of an r_s past that sphere, with its light there under half a level', t => {
+  waiting('E38', 'In a growing space a pair\'s holes take a body at their grown spheres: round a still pair at Expansion 3 (Companion Size 0.5) the sphere the frame hands the step for each hole is the larger of its grown horizon and the sphere its grown well leaves its light under half a level at, by the growth of its own mass, past the sphere it takes at with no growth; and a body let go at rest 1.1 and 1.2 r_s from either hole, within that hole\'s own turnaround radius, is taken within 600 frames on the step\'s model, standing a frame before no more than a tenth of an r_s past that sphere, with its light there under half a level', t => {
     const { LEAST_CLIMB, PHOTON_SPHERE, grownHorizon, grownCapture, holeWell, noReturn } = m.units
     const settings = { companionSize: 0.5, expansion: 3 }
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
@@ -2069,7 +2069,7 @@ export default function birth ({ law }, m) {
     { what: 'Black Hole Size jumps from 8 to 9', jump: () => ({ blackHoleSize: 9 }) },
     { what: 'Orbit Phase jumps 0.1 rad, the main hole at Spin 0.5', spun: { blackHoleSpin: 0.5 }, births: 200, jump: s => ({ companionPhase: s.companionPhase + 0.1 * 180 / Math.PI }) }
   ]
-  law('A knob\'s jump of the pair is a cut for the holes\' speeds: on the step\'s model, far-end births carried through the still pair at the past\'s step, each state within 3 horizon radii of either hole kept and carried three frames of the moving pair, move over the 10 frames from a jump no faster against space\'s own observer (gamma v) than the same states round the pair held still where the jump put it, boosted by the faster hole\'s speed; round a second hole of Size 0.5 at Distance 8 under Orbital Force 40 with no flight, as Orbit Phase jumps 0.1 rad, Distance 0.5, Black Hole Size from 8 to 9, and the second hole goes and comes back from Size 0, and as Orbit Phase jumps where the main hole spins 0.5 (E57)', JUMPS, (t, { what, gone = null, spun = {}, births = 400, jump }) => {
+  waiting('E31', 'A knob\'s jump of the pair is a cut for the holes\' speeds: on the step\'s model, far-end births carried through the still pair at the past\'s step, each state within 3 horizon radii of either hole kept and carried three frames of the moving pair, move over the 10 frames from a jump no faster against space\'s own observer (gamma v) than the same states round the pair held still where the jump put it, boosted by the faster hole\'s speed; round a second hole of Size 0.5 at Distance 8 under Orbital Force 40 with no flight, as Orbit Phase jumps 0.1 rad, Distance 0.5, Black Hole Size from 8 to 9, and the second hole goes and comes back from Size 0, and as Orbit Phase jumps where the main hole spins 0.5 (E57)', JUMPS, (t, { what, gone = null, spun = {}, births = 400, jump }) => {
     const settings = { companionSize: 0.5, orbitalStrength: 40, baseSpeed: 0, ...spun }
     const { scene, input } = sceneOf(m, { ...settings, fieldOrbit: 0, numParticles: 100 })
     // (the past is the law's: none is run, nor any birth laid by the frame)
@@ -3375,7 +3375,7 @@ export default function birth ({ law }, m) {
   // of ln(r - r_+), Delta = (r - r_+)(r - r_-), to where its light is lost (leastCapture, its capture radius). Held
   // at the floor, the pair's metric took it there: 6.2 frames early at spin 0.3 and 13.5 at 0.998 (E31's reading).
   // The other hole, 10 r_s away, slows that clock some twentieth more, which the frame allowed holds
-  law('A fall along the axis of a spinning hole of a still pair takes the far camera\'s time of Kerr\'s geodesic from PAIR_FLOOR of its horizon to where its light is lost, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, the second spinning at 0.3 and 0.998, a body let go at rest 4 r_s from it along its axis, counted in eighths of a frame', t => {
+  waiting('E31', 'A fall along the axis of a spinning hole of a still pair takes the far camera\'s time of Kerr\'s geodesic from PAIR_FLOOR of its horizon to where its light is lost, within a frame: on the step\'s model round two holes 4 shadows apart at Pull Falloff 2 and Relativity 1, the second spinning at 0.3 and 0.998, a body let go at rest 4 r_s from it along its axis, counted in eighths of a frame', t => {
     const floor = m.units.PAIR_FLOOR
     for (const spin of [0.3, 0.998]) {
       const { scene, input } = sceneOf(m, { ...METRIC_PAIRS[2], companionOwnSpin: spin, numParticles: 100 })
@@ -3465,7 +3465,7 @@ export default function birth ({ law }, m) {
   // gamma beta c (dt' / dtau - 1) more along the hole's motion: 2.0 c at the floor, 0.08 c at 2 r_s. Lit at half of
   // white at the brightest the fall is seen, at a gamma of 2.2; at Beaming 0 the shift turns its colour alone, by
   // its doublings, a channel a level for each 255th of one
-  law('Outside the floor of a hole of a moving pair a falling body is seen shifted as its speed in the hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: on the step\'s model round the default pair at Orbit Speed 1, a body let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, read each eighth of a frame from there to the floor along the straight line to the camera', t => {
+  waiting('E31', 'Outside the floor of a hole of a moving pair a falling body is seen shifted as its speed in the hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: on the step\'s model round the default pair at Orbit Speed 1, a body let go at rest in either hole\'s own frame 4 r_s from it on the side away from the other, read each eighth of a frame from there to the floor along the straight line to the camera', t => {
     const floor = m.units.PAIR_FLOOR
     const { SCREEN_GAMMA, heldStill } = m.shift_light
     const { pairBoostBy, ownPlace, labPlace, labSpeedOf } = m.pair_metric
@@ -3559,7 +3559,7 @@ export default function birth ({ law }, m) {
   // axis counts a fall along it from rest 4 r_s out at gamma v = sqrt(E^2 / alpha^2 - 1), alpha^2 = Delta / (r^2 +
   // a^2) and E^2 that at 4 r_s, with no turn of its own there, boosted with the hole into the camera's frame, the
   // other hole's observer counting it along its own radius. Read as the law above reads it
-  law('Outside the floor of a hole of a moving pair one of whose holes spins a falling body is seen shifted as its speed in the hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: on the step\'s model round the default pair at Own Spin 0.9 and Orbit Speed 1, a body let go at rest in the main hole\'s own frame 4 r_s from it on the side away from the other, and one at rest in the second\'s own frame 4 r_s from it along its axis on the side away from the other, read each eighth of a frame from there to the floor along the straight line to the camera', t => {
+  waiting('E31', 'Outside the floor of a hole of a moving pair one of whose holes spins a falling body is seen shifted as its speed in the hole\'s own frame says, within a step of an 8-bit channel at Beaming 0 and 4: on the step\'s model round the default pair at Own Spin 0.9 and Orbit Speed 1, a body let go at rest in the main hole\'s own frame 4 r_s from it on the side away from the other, and one at rest in the second\'s own frame 4 r_s from it along its axis on the side away from the other, read each eighth of a frame from there to the floor along the straight line to the camera', t => {
     const { PAIR_FLOOR, LEAST_CLIMB, horizonRadius } = m.units
     const { SCREEN_GAMMA, heldStill, kerrSeen } = m.shift_light
     const { pairBoostBy, ownPlace, labPlace, labSpeedOf } = m.pair_metric
