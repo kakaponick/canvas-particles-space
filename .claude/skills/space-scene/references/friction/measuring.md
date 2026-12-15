@@ -2,6 +2,21 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### A browser frozen by a page torn down, and a past's slices, read by scratch probes (2026-12-15)
+- Wanted / got: why a hard reload of the scene froze every tab of the browser 12 to 17 s, and why a visible tab
+  drew a frame a second through a past; no command tears a page down or watches another tab, so a scratch probe
+  loaded the page cold, logged each program it linked and when the driver had it (a wrapper of `linkProgram`
+  and `COMPLETION_STATUS_KHR` asked every 250 ms), reloaded, closed or left it while a second tab counted its
+  frames, and traced the GPU process (`Tracing.start` on the browser's socket); another drove a Chrome window on
+  a kept profile; each run waited out a cold compile of 3 to 6 minutes, and a second navigation 3 s into the
+  first held the browser 161 s by itself. `readout().compiling` read 0 while the page drew nothing, so the probes waited for `fps` instead.
+- Cause: the GPU process waits for every compile in flight before it lets a context go; a headless tab does not
+  wait for the card to show a frame, so the past's fences told nothing there.
+- Missing: `bench.mjs teardown [<dist> ...] --at <s> --mode reload|close|navigate`, the programs in flight and the
+  longest frame of a watching tab; and `bench.mjs past --headed`, the frames of a visible tab through a past.
+- Where: `scripts/bench.mjs`, docs/render.md ("The page never waits for a shader", the habit: a large program is
+  never started on speculation), `paceReady` in `src/lib/field_feedback.ts`.
+
 ### fxc's seconds of two trees, one read from the cache of a quieter run (2026-12-14)
 - Wanted / got: the frame's step with both images' retarded solve in one call against `3ad578e9`; `lab.mjs hlsl` read
   fxc 581.5 -> 881.7 s, the before side read from its cache of a run that compiled it alone, the after side compiled

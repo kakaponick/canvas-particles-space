@@ -138,9 +138,9 @@ export interface Scene {
   programsCount: () => { done: number, total: number } | null
   // True when the programs did not build: the page can show nothing
   failed: () => boolean
-  // Lets the driver compile, while the scene runs, the programs made only when an effect first turns on, in
-  // two stages (the renderer's prepare): true once every one is started, and true with no renderer to ask.
-  // The page asks once the scene is up, and again until it is told true
+  // Lets the driver compile, while the scene runs, the small programs made only when an effect first turns on
+  // (the renderer's prepare; the large ones start with the first frame that wants them): true once every one is
+  // started, and true with no renderer to ask. The page asks once the scene is up, and again until it is told true
   prepare: () => boolean
   // Returns whether the size changed
   resize: (width: number, height: number, pixelRatio: number, force?: boolean) => boolean
@@ -193,8 +193,15 @@ export interface Scene {
   // once every particle is through its past, and with no renderer
   past: (settings?: SceneInput['settings']) => number
   // How many parts the last frame left out while the driver compiled their programs (the renderer's
-  // compiling): 0 once the page's frame shows every part its settings turn on, and with no renderer
+  // compiling): 0 once the page's frame shows every part its settings turn on. Before the renderer is made, the
+  // programs it waits for that the driver still compiles, so a page that draws nothing yet never reads 0 (bench.mjs
+  // page counted the frames of a page still compiling so, 15.12.2026); 0 with no context
   compiling: () => number
+  // How many programs a frame drawn whole may take that the driver still compiles: the renderer's own while it is
+  // not made, then those an effect builds on first use, every one started by the call (the renderer's waiting).
+  // A film's render asks until it is 0 before it asks ready(true), so no frame waits for the driver; 0 with no
+  // context
+  waiting: () => number
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -202,9 +209,15 @@ export interface Scene {
   // live through a past of minutes. The steps and their numbers are those advance() would take at once, so
   // the field the past ends in is the same. Newborn placed on the main thread before their past are placed
   // for `work` of it at most (PLACE_WORK where none is given, field_feedback.ts), which placeSpent() then
-  // tells how much of was spent, so a caller with a clock sizes the next. Returns past()
-  settle: (input: SceneInput, work?: number) => number
+  // tells how much of was spent, so a caller with a clock sizes the next; `gap` is how long its last such frame
+  // took by that clock (ms, 0 with none), by which a slice that held the card for frames sizes the next
+  // (paceReady in field_feedback.ts). Returns past()
+  settle: (input: SceneInput, work?: number, gap?: number) => number
   placeSpent: () => number
+  // Starts the step of the newborn's past compiling, which a past long enough to pay for its compile of minutes
+  // starts itself (PAST_PROGRAM_FROM in field_feedback.ts): for the laws, whose pasts are far shorter. Never the
+  // page's: a page closed or reloaded while it compiles holds every tab of the browser till the compile ends
+  preparePast: () => void
   // Shows the background while nothing animates
   drawIdle: () => void
   // A copy of the scene as its last step left it, to come back to (a film's seek, film_live.ts): what it
@@ -489,6 +502,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     fieldOrbitPlaced: false,
     fieldSheetPlaced: false,
     fieldWork: Infinity,
+    fieldGap: 0,
     fieldPending: false,
     fieldSeed: seed,
     fieldTick: 0,
@@ -1224,6 +1238,13 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     return true
   }
 
+  // The renderer's programs the driver still compiles while it is not made; 0 with none started or no context
+  function unbuilt () {
+    if (!programs || gl.isContextLost()) return 0
+    const count = rendererProgramsCount(gl, programs)
+    return count.total - count.done
+  }
+
   function drawIdle () {
     if (!build(false) || !renderer) return
     // Nothing is stepped and the ring's light keeps what it has: only the picture is put together again. The
@@ -1258,16 +1279,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   // so it ends in the field one call would have made, however many frames it takes. Newborn not yet up are
   // made, sent and begun by a frame with no time in it, under `from`: with none under way, and in the same
   // call where a past went with the field it was of (made anew, turned off)
-  function settle (from: SceneInput, work = PLACE_WORK) {
+  function settle (from: SceneInput, work = PLACE_WORK, gap = 0) {
     if (!renderer) return 0
     held.kindSpent = 0
     frame.fieldPaced = true
     frame.fieldWork = work
+    frame.fieldGap = gap
     const under = renderer.fieldPast() > 0
     if (under) renderer.settle(frame)
     if (!under || (renderer.fieldPast() === 0 && newbornWait(fieldAsked(from.settings)))) advance(0, from, false)
     frame.fieldPaced = false
     frame.fieldWork = Infinity
+    frame.fieldGap = 0
     return past(from.settings)
   }
 
@@ -1396,10 +1419,14 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     },
     advance,
     past,
-    compiling: () => renderer?.compiling() ?? 0,
+    compiling: () => renderer ? renderer.compiling() : unbuilt(),
+    waiting: () => renderer ? renderer.waiting() : unbuilt(),
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     placeSpent: () => held.kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),
+    preparePast: () => {
+      if (build(true)) renderer?.fieldPreparePast()
+    },
     drawIdle,
     save,
     load,
@@ -1419,11 +1446,12 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       programs = null
     },
     restoreContext: (from) => {
-      programs = null
-      renderer = createParticleRenderer(gl)
-      failed = renderer === null
-      if (renderer && handed.titleSprite) renderer.setTitle(handed.titleSprite)
-      if (renderer && handed.planetMap) renderer.setPlanetMap(handed.planetMap)
+      // The programs go to the driver again and the renderer is made once it is done (ready), as on the first
+      // load: made here at once, it waited for their compile of minutes on the page's main thread and the GPU
+      // process's, every tab of the browser held meanwhile. It is then handed what the scene was handed (build)
+      renderer = null
+      failed = false
+      programs = startRendererPrograms(gl)
       // The field's particles were on the card that was lost: they go up again as they were born, at the
       // flight the scene flies now, which the step carries them through their past at
       for (let i = 0; i < field.count; i++) field.vz[i] = -own.speed * field.speedMultiplier[i]

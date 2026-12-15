@@ -73,11 +73,10 @@ const ORBIT_DEGREES_PER_PIXEL = 0.3
 const MAX_CAMERA_PITCH = 89
 // The settings the title's words are drawn from: when one changes, they are drawn again
 const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
-// How long after the scene is up the programs an effect builds on first use start compiling (scene.prepare):
-// past the opening's first seconds, so they do not take the driver's threads while it plays
+// How long after the scene is up the small programs an effect builds on first use start compiling
+// (scene.prepare): past the opening's first seconds, so they do not take the driver's threads while it plays
 const PREPARE_DELAY_MS = 8000
-// How often the page asks prepare again until it has started every program: its second stage waits for the
-// driver to finish the first, which takes seconds
+// How often the page asks prepare again until it says every program it starts is started
 const PREPARE_AGAIN_MS = 1000
 // How often the page asks whether a part its settings turn on still waits for the driver (scene.compiling),
 // for the line that says so (scene_loads.tsx): a timer's, not a frame's
@@ -233,11 +232,12 @@ function ParticleCanvas () {
     }
 
     // A frame of the past (scene.settle), its placing on the main thread sized to PLACE_SLICE_MS by what the
-    // last one took: so no frame waits on it much longer, however much a newborn's placing costs. Returns
-    // what is left of the past
-    function settleSlice () {
+    // last one took: so no frame waits on it much longer, however much a newborn's placing costs. `gap` is how
+    // long the frame before took (ms, 0 at the past's first), by which the card's slices are held to a frame or
+    // two. Returns what is left of the past
+    function settleSlice (gap = 0) {
       const began = performance.now()
-      const left = scene.settle(input, placeWork)
+      const left = scene.settle(input, placeWork, gap)
       const spent = scene.placeSpent()
       if (spent > 0) {
         const took = Math.max(performance.now() - began, 0.1)
@@ -459,7 +459,7 @@ function ParticleCanvas () {
       // field turned off ends the wait at once. A line over the scene says how much of it is left
       if (scene.past(state) > 0) {
         input.settings = opening.step(state, 0)
-        tellPast(settleSlice(), now)
+        tellPast(settleSlice(lastFrameTime < 0 ? 0 : now - lastFrameTime), now)
         lastFrameTime = now
         reportFps(now)
         return
@@ -758,11 +758,17 @@ function ParticleCanvas () {
       syncLoop()
     }
 
+    // The restored context compiles the scene's programs again, which the page waits for as on its first load
+    // (awaitPrograms), its line counting them, and prepares the rest after
     const handleContextRestored = () => {
       scene.restoreContext(readInput())
       syncLoop()
       window.clearTimeout(prepareId)
-      prepareId = window.setTimeout(prepare, PREPARE_DELAY_MS)
+      prepareId = 0
+      if (buildFrameId) cancelAnimationFrame(buildFrameId)
+      toldDone = -1
+      toldTotal = -1
+      awaitPrograms()
     }
 
     applyViewportSize(true)
@@ -853,7 +859,8 @@ function ParticleCanvas () {
 
     // A part a setting turned on that the driver still compiles is left out of the frame till it is done: the
     // line at the top left says it comes
-    const compilingId = window.setInterval(() => holdSceneLoad(LOAD_NAMES.programs, scene.compiling() > 0), COMPILING_ASKED_MS)
+    // (while the scene's own programs compile, the line of scene_loading.tsx counts them instead)
+    const compilingId = window.setInterval(() => holdSceneLoad(LOAD_NAMES.programs, !scene.starting() && scene.compiling() > 0), COMPILING_ASKED_MS)
 
     return () => {
       disposed = true

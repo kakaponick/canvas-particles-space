@@ -216,34 +216,51 @@ texture, program or per-particle value joins it.
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
   so programs are handed to the driver together and asked about only after (`startProgram`, then
   `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
-  `rendererProgramsDone`), live meanwhile; a film's render waits for them (`ready(true)`). A new program joins
-  `startRendererPrograms`, or, when an effect builds it on first use, the renderer's `prepare`, which the page
-  calls a few seconds after the scene is up and again each second until it answers that every program is
-  started. It starts them in two stages, each in the order the page's defaults first draw them: the composite's
-  variants of one part (`ONE_PART`: the echo, which the opening's blast lights, the traced disc, the star) and
-  the small programs (the still pair's echo table, the photons', the marks', the trails' brightest); once the
-  driver has those (`programDone`), the variants of more parts (`MORE_PARTS`) with the moving pair's sheet
-  table, which only they read, and the newborn's past. Started all at once
-  they queued: the traced disc's variant waited 23.0 s beside them, 14.0 beside the one-part variants.
+  `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
+  (`restoreContext`, then the page's `awaitPrograms` again). A film's render waits for them without a GL call
+  that waits (`sceneBuilt` in `film_render.ts`): it asks `ready()` until the renderer is made, then
+  `scene.waiting()`, which starts every program a frame drawn whole may take and counts those the driver still
+  compiles, until 0, and only then `ready(true)`. Asked at once, `ready(true)` made the renderer on programs the
+  driver was still compiling: since F43 the step's compile of minutes held the GPU process past Chrome's watchdog,
+  the context was lost, and from 13.12.2026 every preview ended "its shaders did not build". A new program joins
+  `startRendererPrograms`, or, when an effect builds it on first use, starts with the first frame that wants it;
+  a small one (some 30 KB of text at most, done a second after it starts) also in the renderer's `prepare`,
+  which the page calls a few seconds after the scene is up: the still pair's echo table, the photons', the
+  marks', the trails' brightest. **No large program is started on speculation**, nor one that waits for nothing:
+  a page closed, reloaded or left while the driver still compiles a program holds every tab of the browser until
+  that compile ends, the GPU process waiting for it to let the context go (15.12.2026, a probe that reloads,
+  closes or leaves the page in headless Chrome: a second tab drew no frame for 17.4 s at a reload 20 s past the first frame, three
+  composite variants of 316 KB of text still compiling; for over 40 s with the past's step compiling, and at a
+  tab closed 40 s in, fifteen programs compiling; none over 11 ms on `a0d93144`, whose programs were done by then;
+  with none in flight, 567 ms at a reload, 117 ms at a closed tab, 6 ms at a page left). Chrome's trace names the wait: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`,
+  inside it `Program::MainLinkLoadEvent::wait`. **Still open**: the scene's own programs compile for minutes on a
+  cold load (the step's, docs/step_cost.md), and a page reloaded, closed or left meanwhile holds every tab till
+  they are done: a page left 3 s into a cold load held that thread 160.9 s (145.5 s of it in that wait), and a
+  tab of another window drew no frame for 170 to 247 s; only a step that compiles in seconds ends it. A render
+  starts them all before its first frame
+  (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`).
   A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the page
-  a frame that wants it while the driver compiles it, or before `prepare` has started it (which that frame
-  does), draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`), the echo's light
-  straight while its table's program compiles, no photons or marks till theirs is done. A scene asked
-  `ready(true)` (a film's render, the film mode, the labs) has its renderer draw every frame whole
-  (`drawWhole`), waiting for such a program, so a film's frame always shows every part it sets. **A new
-  variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
-  `VARIANT_FALLBACK`, its one-part variant in `ONE_PART` and the others in `MORE_PARTS`, placed by what the
-  defaults draw first; **a new program an effect builds on first use** starts in `prepare`'s stage of its kind,
-  is taken through `programDone` unless the frame is whole, and is dropped in `dispose`. On a cold page (RTX,
+  a frame that wants it while the driver compiles it, or before it is started (which that frame does), draws
+  without the part, through the parts a variant keeps (`VARIANT_FALLBACK`), the echo's light straight while its
+  table's program compiles, no photons or marks till theirs is done. A scene asked `ready(true)` (a film's
+  render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), waiting for such a
+  program, so a film's frame always shows every part it sets; a render has started and waited for every one
+  first, so none of its frames waits. **A new variant** is a part's bit in `compositeVariantSource` and in
+  `composite`'s wanted parts, its sums in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the
+  defaults draw first; **a new program an effect builds on first use** starts with the frame that wants it and in
+  `startLarge` (or `startSmall`, which `prepare` runs, where it is small), is counted by `waiting`, is taken
+  through `programDone` unless the frame is whole, and is dropped in `dispose`. On a cold page (RTX,
   11.12.2026) the traced disc set 10 s after the first frame was drawn 8.9 and 11.4 s later with no task of
   50 ms meanwhile at 180 frames a second, where the page had stood frozen 12.1 and 18.1 s for it; the
   opening's echo, frozen 9.3 and 10.5 s at the first frame, now comes some ten seconds in. A long task on a
   cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells `LINK_STATUS` and
-  the program) before the driver is blamed; `readout().compiling` says whether the last frame left a part out.
-  A program that only does faster what another does is waited for
-  by nothing, a render included, and starts when it would pay or in `prepare`: the step of the newborn's past
-  (half a minute and more of cold compile) starts with a long past or in `prepare`, and the frame's step takes
-  the past until the driver has it (`startPast` in `field_feedback.ts`).
+  the program) before the driver is blamed; `readout().compiling` says whether the last frame left a part out,
+  and before the first frame how many of the scene's programs the driver still compiles (it read 0 there before
+  15.12.2026, and `bench.mjs page` timed pages that drew nothing). A program that only does faster what another
+  does is waited for by nothing, a render included, and starts only where it would pay: the step of the
+  newborn's past (some twenty minutes of cold compile since F43) starts with a past the frame's step takes
+  longer over than that (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
+  (`startPast` in `field_feedback.ts`).
 - **The loop runs only while it is visible**: `syncLoop` stops it while the scene is paused, the tab hidden or
   the context lost.
 - **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`. The

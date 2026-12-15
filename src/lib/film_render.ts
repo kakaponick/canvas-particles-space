@@ -108,6 +108,8 @@ const PREPARED_KEYS = new Set<string>([...TITLE_DRAWN_KEYS, 'planet'])
 const LOOP_WARM_PER_FRAME = 1
 // Milliseconds between two asks whether a new second scene's programs are compiled, in the film mode
 const LOOP_POLL_MS = 50
+// and whether a film's scene's programs are, before its first frame
+const PROGRAMS_POLL_MS = 100
 // Fades a stretch drawn again from a copy begins earlier than the light it must outlast (fadeFrames): its first
 // step's strokes, drawn where the copy's zoom jumps to the viewer's, are as old as the stretch and go too. They
 // are one frame's light, which the trails at the copy hold too, with what came before it, so the brightest of
@@ -135,6 +137,26 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
   }
 }
 type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
+
+// Waits, the page live meanwhile, until the driver has compiled every program `target`'s frames may take (its
+// renderer's, then those an effect builds on first use: scene.waiting), and then has its every frame drawn whole
+// (scene.ready(true)), which then waits for none. Asked at once, that wait held the GPU process through the
+// step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
+// context: from 13.12.2026 every preview ended "its shaders did not build", and the next "WebGL 2 is not
+// available". False when the programs did not build or the context went
+async function sceneBuilt (target: Scene) {
+  const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+  while (!target.ready()) {
+    if (target.failed() || !target.starting()) return false
+    checkCancelled()
+    await wait()
+  }
+  while (target.waiting() > 0) {
+    checkCancelled()
+    await wait()
+  }
+  return target.ready(true)
+}
 
 // The film's own scene and the canvas its finished frames land on, captions included. `through` is the last
 // frame the caller will draw: a looping film makes its second scene only when that reaches the frames the
@@ -184,11 +206,19 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dropSecond()
   }
   // A render waits for the programs here, so the first frame is drawn like every other
-  if (!scene.ready(true)) {
+  const built = await sceneBuilt(scene).catch((error: unknown) => {
+    dispose()
+    throw error
+  })
+  if (!built) {
     dispose()
     fail('The scene could not start: its shaders did not build')
   }
-  if (loops && through >= warmFrom && !second?.scene.ready(true)) {
+  const secondBuilt = second ? await sceneBuilt(second.scene).catch((error: unknown) => {
+    dispose()
+    throw error
+  }) : false
+  if (loops && through >= warmFrom && !secondBuilt) {
     dropSecond()
     plan.notes.push(note('loop', 'loop', 'loop: the second scene could not be made, so the film\'s end does not dissolve into its start'))
   }
@@ -451,18 +481,21 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const nextSecond = async () => {
     await new Promise(resolve => setTimeout(resolve, LOOP_NEXT_MS))
     if (disposed) return
+    await makeSecond()
+  }
+  // A new second scene, its programs waited for while the film plays on (sceneBuilt) and handed what the first
+  // was; none while a second is there by then, or the player is gone
+  const makeSecond = async () => {
     const next = makeFilmScene(plan, input)
     if (!next) return
-    while (!disposed && !next.scene.ready() && !next.scene.failed()) await new Promise(resolve => setTimeout(resolve, LOOP_POLL_MS))
-    if (!disposed && next.scene.ready()) {
-      next.scene.resize(plan.width, plan.height, pixel, true)
-      if (startTitle) next.scene.useTitle(startTitle)
-      handOver(next.scene)
-    }
-    if (disposed || !next.scene.ready() || second) {
+    const built = await sceneBuilt(next.scene).catch(() => false)
+    if (disposed || !built || second) {
       next.dispose()
       return
     }
+    next.scene.resize(plan.width, plan.height, pixel, true)
+    if (startTitle) next.scene.useTitle(startTitle)
+    handOver(next.scene)
     second = next
   }
 
@@ -624,21 +657,15 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const drop = (copy: FilmCopy) => {
     if (copy.scene === scene) scene.drop(copy.at)
   }
-  // A looping film's second scene as it is before its work begins, made now in place of one that has begun it
+  // A looping film's second scene as it is before its work begins, made in place of one that has begun it: its
+  // programs compile while the film plays on, as the next round's do (nextSecond), and it catches up on its work
+  // once it is there (secondWork)
   const freshSecond = () => {
     dropSecond()
     secondStarted = false
     secondWarmed = 0
     secondLed = 0
-    const next = makeFilmScene(plan, input)
-    if (!next || !next.scene.ready(true)) {
-      next?.dispose()
-      return
-    }
-    next.scene.resize(plan.width, plan.height, pixel, true)
-    if (startTitle) next.scene.useTitle(startTitle)
-    handOver(next.scene)
-    second = next
+    void makeSecond()
   }
   // How many frames back from frame `index` light as bright as `brightest` still shows in it: the trails keep
   // e^(-rate) of their light over each 60th of a second (trailRate in particle_renderer.ts), so it is dark

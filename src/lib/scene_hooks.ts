@@ -7,7 +7,8 @@
 // scene has them, so such a film makes its shapes before its first frame. `measure` is the page's own too:
 // its scene's state in numbers (scene.measure), which the agent API asks for between frames and the loop never
 // calls; `past`, the steps of the field's past still to run (scene.past), which reads nothing back;
-// `compiling`, the parts the page's last frame left out while the driver compiled their programs; and
+// `compiling`, the parts the page's last frame left out while the driver compiled their programs, or before
+// its first frame the scene's own programs the driver still compiles (scene.compiling); and
 // `step`, the page's scene stepped `count` times by `dt` seconds by the agent API, the page
 // paused first so its loop steps nothing between, from the field made anew under `seed` when one is given
 import type { Scene, SceneMeasure } from './scene'

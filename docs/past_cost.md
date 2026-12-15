@@ -112,8 +112,11 @@ while the driver compiled the past's program, and a MiB a frame none of 50 ms in
   draw.
 - **The past's program is waited for by nothing.** Started beside the programs the first frame waits for, it
   delayed the first frame from 12 to 19 s to 21; so only a past of more than `PAST_PROGRAM_FROM` particle-steps
-  starts it, and so does `prepare`. Until the driver has it (some 40 s into a first load on the integrated card,
-  at once from the browser's cache) the past runs a step a draw.
+  starts it, a past the frame's step takes longer over than the program's cold compile (some 1 160 s on the RTX
+  3070 since F43, so 2 x 10^11 particle-steps; 5 x 10^7 while it took 32 to 38 s). Started by `prepare` and by
+  every past at 200 000, it held a reload of the page, a closed tab or a page left, and every tab of the browser
+  with it, while it compiled (15.12.2026: frozen past 40 s, docs/render.md). Until the driver has it (at once from
+  the browser's cache) the past runs a step a draw.
 - **The past as old as the stream.** Where the flight carries every birth away the past is `SETTLE_CROSSINGS`
   crossings of the field's sphere, 1 223 to 1 738 steps at any Pull Falloff: 0.7 to 1.0 s at 24 000 and 5 to 7 s
   at 200 000 on a busy integrated card.

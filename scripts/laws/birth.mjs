@@ -37,7 +37,7 @@ export default function birth ({ law, waiting }, m) {
   // damped fall
   const DRAGGED_CORNER = { ...STILL_CORNER, gravityInertia: 0.99 }
   // The corner at 99% with a slow flight, whose crossings at the speed Inertia leaves the card carries: a past
-  // long enough for its own program at the default count and at 200 000 (PAST_PROGRAM_FROM particle-steps)
+  // of thousands of steps, carried by its own program once asked for (scene.preparePast)
   const DRAGGED_FLIGHT = { ...CORNER, gravityInertia: 0.99, baseSpeed: 0.148 }
 
   // The span the falls give at `settings` over the defaults, on a view of 1920 x 1080, worked out here from the
@@ -3844,8 +3844,10 @@ export default function birth ({ law, waiting }, m) {
     const { PAST_DRAW_MOST } = m.field_feedback
     for (const particles of [PARTICLES, 200000]) {
       const sink = stepSink()
-      // A past long enough for its own program at both counts (PAST_PROGRAM_FROM particle-steps)
+      // The past's program asked for first: a past long enough to start it itself (PAST_PROGRAM_FROM
+      // particle-steps, its cold compile's worth since 15.12.2026) runs millions of steps
       const { scene, input } = sceneOf(m, { ...DRAGGED_FLIGHT, numParticles: particles }, { calls: sink })
+      scene.preparePast()
       scene.advance(0, input, false)
       const asked = scene.frame.fieldSettle
       const most = Math.floor(PAST_DRAW_MOST / particles)
@@ -3928,16 +3930,24 @@ export default function birth ({ law, waiting }, m) {
       const { scene, input } = sceneOf(m, settings, { calls })
       let slices = 0
       let most = 0
-      let sends = 0
+      // The sends of the whole field, and the slice each came in; the last slice that placed. A past the card
+      // carries after the send takes slices of its own (a slice of the past a frame or two of the card's since
+      // 15.12.2026), which place nothing
+      const fieldSends = () => calls.filter(([name, args]) => name === 'bufferSubData' && args[4] === particles * FIELD_FLOATS).length
+      const sentIn = []
+      let lastPlacing = -1
       for (let left = scene.past(input.settings); left > 0 && slices < 100000; slices++) {
+        const before = fieldSends()
         left = scene.settle(input, work)
         most = Math.max(most, scene.placeSpent())
-        if (left > 0) sends += calls.filter(([name, args]) => name === 'bufferSubData' && args[4] === particles * FIELD_FLOATS).length
+        if (scene.placeSpent() > 0) lastPlacing = slices
+        for (let sent = fieldSends() - before; sent > 0; sent--) sentIn.push(slices)
       }
       const name = dragged ? 'dragged at Inertia 0.5' : 'on the sheet and in orbit'
-      t.above(`${name}: the slices the placing came in`, slices, 10)
+      t.above(`${name}: the slices the placing came in`, lastPlacing + 1, 10)
       t.below('the most work a slice spent, over its budget', most / work, 2)
-      t.below('the sends of the field before the last slice', sends, 1)
+      t.below('the sends of the field before the last slice that placed', sentIn.filter(at => at < lastPlacing).length, 1)
+      t.is('the sends of the field, one', sentIn.length, 1)
       const sliced = sentOf(calls)
       t.is('the records it went up as, those one call places', sliced !== null && whole !== null && sliced.every((value, k) => Object.is(value, whole[k])), true)
     }

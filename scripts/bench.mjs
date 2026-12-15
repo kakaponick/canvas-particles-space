@@ -386,19 +386,22 @@ const PAST_MS = 600000
 // first frame, this long at most
 const FIRST_FRAME_MS = 180000
 
-// A cold page draws a part it is set to (the traced disc, a star, an echo, photons, marks) only once the
-// driver has compiled its program, the frames before drawn without it (docs/render.md): the count waits until
-// the last frame left nothing out (readout().compiling, absent on a build from before it), this long at most.
-// The frame's full step is such a part, the plain step's frames drawn before it: since F43 its cold compile takes
-// some 990 s on the RTX 3070 under load (14.12.2026), so the wait is step_pair.mjs's half hour
+// A cold page draws nothing until the driver has compiled the scene's programs, the step's among them, whose
+// cold compile takes some 575 to 990 s on the RTX 3070 since F43 (docs/step_cost.md), and then a part it is set
+// to (the traced disc, a star, an echo, photons, marks) only once the driver has compiled its program, the
+// frames before drawn without it (docs/render.md). The count waits for the page's loop (readout().fps above 0:
+// it runs only once the scene's programs are built), then until the last frame left nothing out
+// (readout().compiling, absent on a build from before it), this long at most: step_pair.mjs's half hour. Before
+// 15.12.2026 it waited for compiling alone, which read 0 while no renderer was made, and page timed the rAF
+// ticks of a page that drew nothing (master read 58 to 74% faster than a0d93144 so)
 const PARTS_MS = 1800000
 async function partsDrawn (evaluate, label) {
   await sleep(200)
   for (let waited = 0; waited < PARTS_MS; waited += 200) {
-    if (!(await evaluate('window.space.readout().compiling > 0'))) return
+    if (await evaluate('(() => { const read = window.space.readout(); return read.fps > 0 && !(read.compiling > 0) })()')) return
     await sleep(200)
   }
-  throw new Error(`${label} still left a part out after ${PARTS_MS / 1000} s: its program did not compile`)
+  throw new Error(`${label} drew nothing, or still left a part out, after ${PARTS_MS / 1000} s: its program did not compile`)
 }
 
 async function firstFrame (evaluate, label) {

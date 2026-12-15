@@ -47,7 +47,8 @@ const HELP = `window.space: the scene for agents. Every call returns plain JSON-
                            newborn's past still to run, which the scene waits for before the field moves (a
                            new field, a grown one); 0 once it is through, as it is before a measure; and
                            compiling: the parts the last frame left out while their shaders compile (a cold
-                           page draws a part it is first set to seconds later); 0 before a measure
+                           page draws a part it is first set to seconds later), or before the first frame the
+                           scene's own shaders still compiling (minutes on a cold page); 0 before a measure
   measure({ from?, to?, light? })  the scene's state in numbers, as its last frame left it. Lengths round the hole are in
                            Schwarzschild radii (r_s) of the main hole and speeds in the speed of light, so GM is 1/2:
                            world   shadow and rs, the shadow's radius and r_s in CSS pixels; gm, c^2 r_s / 2; light,

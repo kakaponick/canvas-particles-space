@@ -142,6 +142,10 @@ export interface FieldInput {
   // evaluations (orbitSpent in orbit_age.ts, SEND_WORK a newborn besides): whoever calls settle sizes it to a
   // slice of its frame by its own clock, which the scene does not read
   fieldWork: number
+  // How long the caller's last paced frame took, by its own clock (the page's frames, ms), which a slice of the
+  // past the card held a frame past PAST_GAP_MOST sizes the next by (paceReady); 0 where there is no clock (a
+  // film's render)
+  fieldGap: number
   // Whether the classes' kinds are still being worked out (orbitKind, sheetKind, ORBIT_PENDING): the newborn
   // wait to go up until they are
   fieldPending: boolean
@@ -173,8 +177,9 @@ export interface FieldFeedback {
   pastSpan: () => number
   // The work the last settle or step spent placing newborn on the main thread, in the units of `fieldWork`
   placeSpent: () => number
-  // Starts the step of the newborn's past compiling, which a past long enough to want it starts itself: the
-  // renderer's prepare, for the pasts that come after the page's first seconds
+  // Starts the step of the newborn's past compiling, which a past long enough to pay for its compile starts
+  // itself (PAST_PROGRAM_FROM): asked by a caller whose browser no one closes while it compiles (the laws' scene,
+  // which holds a past's draws of many steps on a past far shorter), never by the page
   preparePast: () => void
   // Sends the newborn and carries them through all of their past that is left, and steps every particle once
   step: (input: FieldInput) => void
@@ -202,25 +207,33 @@ export interface FieldFeedback {
 // u_steps in field_step.ts), so a particle's record is read and written once a draw, not once a step: that was
 // what a step of the past cost the card, not its arithmetic (0.32 ms a step of 24 000 particles on the
 // integrated card, docs/step_cost.md), and a draw costs what PAST_DRAW particles do besides (35 us a step of
-// 500 newborn). A draw holds PAST_DRAW_MOST particle-steps at most, what that card does in about a frame (some
-// 12 ms in the corner of docs/scene.md, "The field is born as the stream", at 24 000 particles and at 200 000),
-// and one step where the step counts the field before it moves it (a shape's census, the gas's map), which a
-// draw of several steps could not hold. The steps, their numbers and their step numbers are those of a draw a
-// step, so the field it ends in is the same bytes.
+// 500 newborn). A draw holds PAST_DRAW_MOST particle-steps at most, what the RTX 3070 does in about a frame by
+// the step's cost since F43, and one step where the step counts the field before it moves it (a shape's census,
+// the gas's map), which a draw of several steps could not hold. The steps, their numbers and their step numbers
+// are those of a draw a step, so the field it ends in is the same bytes.
 // A past carried a slice a frame (fieldPaced) is sliced in particle-steps. The card holds two slices at most,
-// so it has the next while it does one. The first holds what that card does in some 12 ms; when the older is
-// done by the first frame that asks, the next slice is twice as large, and when the card is still on it at the
-// third, half: so a slice keeps the card one to two frames, it never waits for the page, and the page's own
-// frames come. Frame time sets these numbers, and none of them changes what the past does
-export const PAST_DRAW_MOST = 4_000_000
+// so it has the next while it does one. The first holds what the card does in some 16 ms; when the older is
+// done by the first frame that asks, the next slice is twice as large, up to PAST_BUDGET_MOST, about two
+// frames, and when the card is still on it at the third, half: so a slice keeps the card one to two frames, it
+// never waits for the page, and the page's own frames come. A step of the past cost the card some 16 ns a
+// particle on the RTX 3070 by 15.12.2026 (a visible tab at 200 000 from the defaults drew a frame in 1.0 to
+// 1.13 s at the slices' old most of 64 x 10^6, so a draw of the old 4 x 10^6 some 65 ms); sized when a
+// step was a twentieth of that (0.18 ms a step of 200 000, docs/past_cost.md), the slices held the card and every tab with it a second a frame, which on a slower
+// card trips Windows' two seconds of TDR. Frame time sets these numbers, and none of them changes what the past
+// does
+export const PAST_DRAW_MOST = 1_000_000
 // The most floats of newborn a paced frame sends up to the card, a MiB: the card takes them at some 4 ms a MiB
 // on the RTX machine, and 200 000 newborn in one send, 18 MiB, held the main thread 80 to 90 ms
 export const SEND_FLOATS_MOST = 262_144
 const PAST_DRAW = 2_700
-// A past of more particle-steps than this starts the past's program at once (startPast): the frame's step
-// takes some 0.6 s over them on the integrated card. A shorter one is through before a cold compile of the
-// program could come (32 to 38 s there, against 8 to 15 for the frame's step), and leaves it to the page's prepare, past the opening's first seconds
-export const PAST_PROGRAM_FROM = 50_000_000
+// A past of more particle-steps than this starts the past's program at once (startPast): one the frame's step
+// takes longer over, a draw a step, than the program's cold compile takes. That compile is some 1 160 s on the
+// RTX 3070 since F43 (docs/step_cost.md), and the frame's step there 5.9 ns a particle (1 170 us at 200 000), so
+// some 2 x 10^11 particle-steps. A shorter past is through before the program could come; and a program still
+// compiling holds every tab of the browser when the page is closed, reloaded or left, till its compile ends
+// (docs/render.md, "The page never waits for a shader"): at 5 x 10^7, as it stood since the compile took 32 to
+// 38 s, every past at 200 000 particles started it, and a reload in the twenty minutes after froze the browser
+export const PAST_PROGRAM_FROM = 200_000_000_000
 // The most steps a past spreads its births in orbit over (orbitWaits in step_birth.ts), the last of its steps:
 // the card counts the steps from the first of them as a signed 32-bit word (2^31 steps of 24 000 particles
 // take it some three days)
@@ -237,9 +250,14 @@ const REDRAW_STEPS_MOST = 2 ** 32 - 1
 // (RTX, Spin 0.9, 11.12.2026)
 const PASS_SHARE_LEAST = 1 / 32
 const PASS_STRETCHES = 16
-const PAST_BUDGET_FIRST = 4_000_000
+const PAST_BUDGET_FIRST = 1_000_000
 const PAST_BUDGET_LEAST = 50_000
-const PAST_BUDGET_MOST = 64_000_000
+const PAST_BUDGET_MOST = 2_000_000
+// A frame of the caller's longer than this while a slice is on the card (ms, `fieldGap`) was the card's: the
+// next slice is sized to PAST_GAP_AIM of a frame at its pace (paceReady). Three 60 Hz frames, so a display of
+// 30 Hz, or a page whose own frame is slow, is not taken for a card held
+const PAST_GAP_MOST = 50
+const PAST_GAP_AIM = 25
 // The newborn placed on the main thread before their past (send) are placed a slice a paced frame, counted in
 // the law's evaluations (orbitSpent in orbit_age.ts: one takes some 50 to 130 ns on the RTX machine's CPU) and
 // in what a newborn costs besides, as many: one sent as it was made (SEND_WORK, its fall's speed, bornSpeed),
@@ -436,7 +454,7 @@ export function createFieldFeedback<Target> (
   // The program the step is in now, which a census or the gas's map hands the card back to
   let active = frameStep
   // The step of the newborn's past, many steps a draw (docs/past_cost.md, "The past in draws of many steps"):
-  // started by a past long enough to want it (PAST_PROGRAM_FROM) or by the page's prepare, and waited for by
+  // started by a past long enough to pay for its compile (PAST_PROGRAM_FROM) or the laws (preparePast), and waited for by
   // nothing, so until the driver has it the past takes a draw a step of the frame's own, which writes the same
   // bytes. Started with the programs a first frame waits for, its half minute of cold compile held that frame
   // back 2 to 3 s. Where the driver cannot be asked how a compile goes (no KHR_parallel_shader_compile) it is
@@ -515,6 +533,9 @@ export function createFieldFeedback<Target> (
   const pastFences: [WebGLSync | null, WebGLSync | null] = [null, null]
   let pastWaits = 0
   let pastBudget = PAST_BUDGET_FIRST
+  // and the most a slice of the past under way may hold: PAST_BUDGET_MOST until a frame the card held past
+  // PAST_GAP_MOST lowers it (paceReady)
+  let pastBudgetMost = PAST_BUDGET_MOST
 
   const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
   const pose = new Float64Array(POSE_SLOTS)
@@ -985,6 +1006,7 @@ export function createFieldFeedback<Target> (
     pastTo = count
     pastSteps = steps
     pastLeft = steps
+    pastBudgetMost = PAST_BUDGET_MOST
     pastTick = input.fieldTick - steps
     pastInput = input
     return true
@@ -1023,7 +1045,18 @@ export function createFieldFeedback<Target> (
 
   // Whether a paced past may hand the card its next slice: it holds fewer than two, or is done with the older.
   // How soon it was done sizes the next: by the first ask, twice as much; still on it at the third, half
-  function paceReady () {
+  //
+  // A frame the card was held past PAST_GAP_MOST by the caller's clock (`gap`) sizes the next slice to
+  // PAST_GAP_AIM of it at that pace, and no slice of this past grows past that again: where the page waits for
+  // the card to show a frame (a visible tab), the older slice is always done by the next ask, so the doubling
+  // alone took the slices to PAST_BUDGET_MOST and held every tab of the browser a second a frame (200 000
+  // particles from the defaults on the RTX 3070, 15.12.2026)
+  function paceReady (gap: number) {
+    const held = gap > PAST_GAP_MOST && pastFences[0] !== null
+    if (held) {
+      pastBudgetMost = Math.max(Math.min(pastBudgetMost, pastBudget * PAST_GAP_AIM / gap), PAST_BUDGET_LEAST)
+      pastBudget = Math.min(pastBudget, pastBudgetMost)
+    }
     const older = pastFences[0]
     if (!older || !pastFences[1]) return true
     if (gl.getSyncParameter(older, gl.SYNC_STATUS) !== gl.SIGNALED) {
@@ -1033,7 +1066,7 @@ export function createFieldFeedback<Target> (
     gl.deleteSync(older)
     pastFences[0] = pastFences[1]
     pastFences[1] = null
-    if (pastWaits === 0) pastBudget = Math.min(pastBudget * 2, PAST_BUDGET_MOST)
+    if (pastWaits === 0 && !held) pastBudget = Math.min(pastBudget * 2, pastBudgetMost)
     else if (pastWaits >= 2) pastBudget = Math.max(pastBudget / 2, PAST_BUDGET_LEAST)
     pastWaits = 0
     return true
@@ -1061,7 +1094,7 @@ export function createFieldFeedback<Target> (
         held = Math.min(pastFrom, count)
       }
     }
-    if (paced && !paceReady()) return
+    if (paced && !paceReady(input.fieldGap)) return
     let budget = paced ? pastBudget : Infinity
     let carried = false
     for (;;) {

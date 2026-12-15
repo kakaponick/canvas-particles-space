@@ -132,7 +132,7 @@ a build of it, timed by `bench.mjs passes` (F3's record read 1.01 to 1.08 so, an
 
 ## The step's cold compile
 
-The step is among the programs the first frame waits for; the past's program (`docs/past_cost.md`) is waited for by nothing.
+The step is among the programs the first frame waits for; the past's program (`docs/past_cost.md`) is waited for by nothing, and started only by a past longer than its compile. A program still compiling when its page is closed, reloaded or left holds every tab of the browser till its compile ends (docs/render.md, "The page never waits for a shader"): a page left 3 s into a cold load held the GPU process's main thread 160.9 s, a tab of another window drawing no frame for 170 s on the change of 15.12.2026 and 247 s on `188a1954` (RTX 3070, headless Chrome on ANGLE D3D11). So the step's compile is the browser's wait whenever the page goes before it ends, not the page's alone.
 
 **Now.** Seconds of a cold compile, the text before in brackets.
 
