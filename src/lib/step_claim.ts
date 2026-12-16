@@ -206,6 +206,7 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
   // the field
   bool shapeTakes (bool onSheet, out float mine) {
     mine = 0.0;
+#if STEP_SHAPE
     bool shaped = !onSheet && shape_held > 0.0 && ownShape() < shape_held;
     if (shaped) {
       mine = shapeMine(shape_morph);
@@ -230,6 +231,10 @@ export const CLAIM_GLSL = `  uniform highp sampler2D u_shapeTally;   // the cens
     }
     if (!shaped) unclaim(look);
     return shaped;
+#else
+    unclaim(look);
+    return false;
+#endif
   }
 `
 

@@ -198,6 +198,7 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
     float scatter = 1.0;
     vec3 centre = vec3(0.0);
     vec3 carried = vec3(0.0);
+#if STEP_SHEET
     if (onSheet) {
       vec2 outward;
       vec2 along;
@@ -209,6 +210,9 @@ ${PALETTE.glsl}  // The orbiting stars' table of mass (starTable in tidal_debris
       pull = length(holePull(from.xy, vec2(0.0), mass, light));
       spin = vec3(0.0, 0.0, sheetSpin(vec3(s_spinRight, -s_spinUp, -s_spinToward)));
     } else {
+#else
+    {
+#endif
       // Round the body Second Hole Share gives it (the bodies' table, step_numbers.ts)
       int k = b_size(1) > 0.0 && ownSecond() < s_fieldOrbitSecond ? 1 : 0;
       float shadow = b_size(k);
