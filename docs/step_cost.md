@@ -129,6 +129,15 @@ more than the ratios' spread.
 **What sets it.** The card's compiler (ANGLE's HLSL, then FXC) writes a function out again at each of its calls,
 and a loop of a count it knows out again for each pass. Slots are counted offline, the same at every run, by
 `node scripts/lab.mjs hlsl` (ANGLE's HLSL of the text, compiled by fxc with Chrome's own `d3dcompiler_47.dll`).
+- **The compile goes as the cube of the slots.** fxc's seconds go as the slots to the power 2.85: the step of
+  5 464 slots compiles in 4 s and the step of 21 830 in 214. No construct of the text sets them: a function cut
+  out takes the seconds its slots' share of the cube says, wherever it stands (a nesting of loops one deeper, the
+  `[loop]` ANGLE leaves off 43 of the 50 loops, the context it is called in: within a ninth). The optimizer is the
+  cost: `/Od` compiles the step in a seventh of `/O1` to `/O3`, which take as long as each other.
+- **Dead code is compiled too.** ANGLE writes a branch whose condition is a constant (a gate's number written as
+  0.0 in the text) as a branch, and fxc folds it only after working through it: the step with the gates the
+  defaults leave at 0 written as literals compiles to 7 403 slots in 37 s, where a text of 7 403 slots compiles in
+  some 9. What a scene leaves off is taken out of the text before ANGLE reads it, or it is compiled.
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it
   stays one loop: run to `k < 2`, it is written out twice, up to 2.6 times the compile.
 - **Both images' retarded solve written out once**: one loop of `seenStroke` to a count the compiler is not told

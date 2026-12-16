@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
+### What of the step fxc's minutes go to, read by cutting its HLSL by hand (2026-12-16)
+- Missing: `lab.mjs hlsl --cut <functions>`, a program's HLSL with each named function's body emptied (its calls
+  kept) compiled beside the whole in one batch, each's seconds as a share of the whole's, and `--inlined`, each
+  function's copies once fxc writes every call out and the statements they add; the seconds of a batch move with how
+  many compile at once, so a share is read only against the whole compiled in the same batch.
+- Where: `scripts/lab.mjs` (hlsl), `scripts/lab/hlsl_compile.mjs`; docs/step_cost.md ("The step's cold compile",
+  the habit: the compile goes as the cube of the slots, so a cut is weighed by its slots first).
+
 ### A browser frozen by a page torn down, and a past's slices, read by scratch probes (2026-12-15)
 - Missing: `bench.mjs teardown [<dist> ...] --at <s> --mode reload|close|navigate`, the programs in flight and the
   longest frame of a watching tab (the GPU process waits for every compile in flight before it lets a context
