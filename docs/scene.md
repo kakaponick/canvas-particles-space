@@ -6,11 +6,11 @@ A heading is one law, said once as what the code keeps and why, not how it got t
 
 - The law in a sentence, then what it holds, an item to a subject.
 - `Reads:` what the law is handed, and by whom.
-- `Changes with it:` what a change to it changes elsewhere, and where a new thing of its kind goes. A law written twice names the mirror row that holds the two, or the package of `docs/physics_plan.md` that brings one.
+- `Changes with it:` what a change to it changes elsewhere, and where a new thing of its kind goes. A law written twice names the mirror row that holds the two.
 - `Checked:` the law of `scripts/laws/` or the command that holds it, and against what (a paper, a direct integration); numbers only where no script holds them.
 - `Gated:` what it costs while off.
 
-A list only where there is something to hold; paragraphs of 600 characters at most (`node scripts/sentences.mjs --longest docs/scene/<file>.md 600`).
+A list only where there is something to hold; no line over 1 000 characters and no file over 40 KB, which `pnpm lint` holds (`scripts/doc_sizes.mjs`).
 
 | The part | Its file | Its laws |
 |---|---|---|
@@ -29,9 +29,9 @@ A list only where there is something to hold; paragraphs of 600 characters at mo
 | the echo round a pair that moves or spins: light's pull, the camera's rays on a grid, the camera's clock | [scene/echo_moving.md](scene/echo_moving.md) | Round a pair that moves or spins light keeps the pair's whole metric |
 | the pair's clock the echo lays its holes by (orbit, merger, precession) | [scene/echo_clock.md](scene/echo_clock.md) | The holes stand where the pair's clock puts them at the light's own time |
 | the moving pair's sheet table: its frame, front, search and shots | [scene/echo_sheet.md](scene/echo_sheet.md) | The blast's light round such a pair is a table over the dust's sheet |
-| the echo far from a turning pair (F25, the retarded moment) | [scene/echo_retarded.md](scene/echo_retarded.md) | Far from a turning pair the light hears each hole from its retarded moment |
+| the echo far from a turning pair (the retarded moment) | [scene/echo_retarded.md](scene/echo_retarded.md) | Far from a turning pair the light hears each hole from its retarded moment |
 | the echo where a hole outruns the blast's light (F26) | [scene/echo_outrun.md](scene/echo_outrun.md) | Where a hole outruns the blast's light |
-| the camera that moves with the growth (F41) | [scene/comoving_camera.md](scene/comoving_camera.md) | Its rays, sky and shadow; It sees a place carried with the growth where the place stood when its light left |
+| the camera that moves with the growth | [scene/comoving_camera.md](scene/comoving_camera.md) | Its rays, sky and shadow; It sees a place carried with the growth where the place stood when its light left |
 | a planet in the hole's stead | [scene/planet.md](scene/planet.md) | A planet in the hole's stead; Its own mass, the hole's unit; It stands in the scene; Its map is handed over |
 | a neutron star in the hole's stead | [scene/neutron_star.md](scene/neutron_star.md) | A neutron star in the hole's stead; Its surface lies inside the rim seen, and takes what reaches it; Its face is bent by its own gravity; Its surface is as hot as its field lets heat out; Its light is a black body's, reddened by the climb and shifted by its turn; It turns about its spin's axis; Its dipole's loops; Its face is all of it that is drawn |
 | the space grid (Lensed Grid, Sheet, Lattice, Light Front) | [scene/space_grid.md](scene/space_grid.md) | The Lensed Grid; The Sheet; Light Front; The flash's photons; Light stands on the sheet where matter does; The well of space is Flamm's surface, as deep as nature has it; The sheet round a spinning hole is Kerr's equator; The Lattice |

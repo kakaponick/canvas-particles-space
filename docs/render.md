@@ -14,40 +14,12 @@ texture, program or per-particle value joins it.
    carries through their past (`settle`; docs/scene.md, "The field is born as the stream").
 3. `render` draws the strokes from that buffer as instanced quads (`QUAD_VERTICES`) into a layer cleared each
    frame, which the fade's one draw adds into the persistent scene FBO of trails (half floats, linear light);
-   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew (a flow or the stars'
-   traces whose image the rays sweep first cut by a pass of points its transform feedback keeps, `trailCuts` of a
-   flow's particles, `orbitCutVertexShaderSource` of the traces FLOW_SEGMENTS stretches a trail, their trails'
-   asks summed by passes of points the same way and a table drawn from the sums, which one draw of their spares
-   an image searches, `cutTrails`: a buffer a feedback writes is named by no vertex attribute of the array bound
-   meanwhile, enabled or not, or ANGLE refuses the draw and writes nothing, so the sums' and the table's programs
-   keep arrays of their own; a program that takes an integer attribute keeps its array on in every draw, one
-   that reads nothing of it included (the stars' spares): an attribute whose array is off reads its generic
-   value, a float, and WebGL2 refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as
-   what is missing (F39's spares, 13.12.2026); a star's spare reads its stretch from the ring of traces the table's texture holds
-   below its bands and the flows' paths, laid a row at a time as `keepRow` lays it in the ring's buffer, `putRecords`; a
-   flow under Gravity Pace reads its path from two rows of its own between the bands and the ring, `RECORDS_FROM` in
-   `flows.ts`, laid by `putPath` when `layPath` lays it anew, never each frame), and while something can
+   the orbits' traces, the lattice and the flows go into a layer of lines drawn anew, and while something can
    stand in front of the holes a front FBO and front lines sit beside them. One full-screen composite pass
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
-   the space sheet is drawn over it while it is on. While a blast's echo is drawn round a pair, a pass of
-   128 by 128 texels first traces the table of the blast's light (`prepareEcho`, `echoTable` in
-   `blast_echo.ts`) when the pair's shape it holds is not the frame's, which a still pair never asks again.
-   Round a pair that moves or spins the table lies over the dust's sheet, 256 by 128 texels (`prepareMovingEcho`,
-   `blast_echo_moving.ts`), traced when the pair as it stood at the blast, or the sheet, has moved a
-   ten-thousandth in the sheet's own frame, which a camera turning about itself leaves alone, and its composite
-   is the variant with `ECHO_MOVING` too (bit 8, beside `BLAST_ECHO` only). That variant draws first, with
-   `u_echoGrid_pass` 1, the coarse grid of the camera's rays (`drawEchoGrid`, F30) into a texture of half the view each
-   way, which it reads after, on a unit of its own (`echoGrid`), which the program's sampler of it leaves for
-   another while the grid is drawn into; the Sheet Marks' table became rows of the pair's clock's texture to free
-   it (`CLOCK_MARKS_ROW`). The lines' table (F39) holds a unit of its own (`lineTable`), read by the line programs
-   as words, an integer sampler that takes no texture of another kind; the jets' two tables became one texture of
-   two bands to free it. The bloom's levels are the mip levels of one texture (`sizeFinish`): a pass draws into
-   level k and reads k - 1, the texture's base and top level set to it, and each level keeps its own size, half
-   the one above rounded up, in the corner of its mip level, read through its share of it (`levelAt` in
-   `finish_shaders.ts`). The photons', the beams' and the field ring's tables are blocks of one texture
-   (`PhotonTables`).
-   `node scripts/lab.mjs units` reads the title's unit, the table's, the light time's and the unit textures are
-   made on at every draw.
+   the space sheet is drawn over it while it is on. The blast's echo tables (`prepareEcho`,
+   `prepareMovingEcho`) and the coarse grid of the camera's rays (`drawEchoGrid`) are drawn before it, a table
+   only when what it holds has moved.
 
 ## Invariants
 
@@ -123,8 +95,8 @@ texture, program or per-particle value joins it.
   it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step:
   - a per-particle value: a float of the record (`FIELD_FLOATS`, `FIELD_VARYINGS` and the offsets in
     `step_record.ts`; `send` in `field_feedback.ts`); one the next step reads back is an attribute of the step's
-    vertex array too (`a_lightLeft`, F43), whose location is one no program that reads the same array takes (all
-    16 locations a context is sure of hold one since F43, so it shares the ring deposit's), and `lab/step.js`
+    vertex array too (`a_lightLeft`), whose location is one no program that reads the same array takes (all
+    16 locations a context is sure of hold one, so it shares the ring deposit's), and `lab/step.js`
     binds it as the page does;
   - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
     `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
@@ -197,14 +169,21 @@ texture, program or per-particle value joins it.
   taken where the GLSL reads it, under the effect's gate as every read of it is: the loop sends it whether the
   effect is on or not, and the dirty check sends nothing while it holds. A new texture takes its unit as a row of
   `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written, a unit no other texture takes,
-  bound once when it is made (G18), so no frame binds one: a texture made anew is bound as it is made (the
+  bound once when it is made, so no frame binds one: a texture made anew is bound as it is made (the
   bloom's, when the view's size changes), and a pass that reads one level of a texture and draws another sets
   its base and top level. All 32 a context is sure of are taken, so a new texture a program reads gets its unit
   where two tables of one format no pass draws into become one texture (the jets' motion and energy, two bands
   of one; a neutron star's lean, the last row of the merger's table; the Sheet Marks' table, rows below the
   pair's clock's); a texture no shader reads (`copyTarget`'s) is made on `make`, which no sampler points at, and
-  left unbound. A texture the field's step or a line program reads is
-  sent before the step, not in the composite pass alone, which a frame that is not shown skips.
+  left unbound. A texture the field's step or a line program reads is sent before the step, not in the
+  composite pass alone, which a frame that is not shown skips. `node scripts/lab.mjs units` reads the unit
+  every texture is on at every draw.
+- **A buffer transform feedback writes is named by no vertex attribute of the array bound meanwhile**,
+  enabled or not, or ANGLE refuses the draw and writes nothing: a program that sums or lays a table by passes
+  of points (`trailCuts`, `cutTrails`) keeps a vertex array of its own.
+- **A program that takes an integer attribute keeps its array on in every draw**, one that reads nothing of it
+  included (the stars' spares): an attribute whose array is off reads its generic value, a float, and WebGL2
+  refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as what is missing.
 - **Every GL resource is created inside `createParticleRenderer`** (its programs by `startRendererPrograms`
   when it is given none), so `webglcontextrestored` rebuilds it all; a new texture, buffer or program belongs
   there. The field's two buffers grow ×1.5 and keep what they hold (`reserve` in `field_feedback.ts`); the
@@ -214,53 +193,45 @@ texture, program or per-particle value joins it.
   are made by it and go with its context; what the renderer carries from frame to frame joins them
   (`docs/film_rules/player.md`, "Every film seeks").
 - **The page never waits for a shader.** A cold compile of the composite takes seconds on ANGLE over D3D11,
-  so programs are handed to the driver together and asked about only after (`startProgram`, then
-  `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
-  `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
-  (`restoreContext`, then the page's `awaitPrograms` again). A film's render waits for them without a GL call
-  that waits (`sceneBuilt` in `film_render.ts`): it asks `ready()` until the renderer is made, then
-  `scene.waiting()`, which starts every program a frame drawn whole may take and counts those the driver still
-  compiles, until 0, and only then `ready(true)`. Asked at once, `ready(true)` made the renderer on programs the
-  driver was still compiling: since F43 the step's compile of minutes held the GPU process past Chrome's watchdog,
-  the context was lost, and from 13.12.2026 every preview ended "its shaders did not build". A new program joins
-  `startRendererPrograms`, or, when an effect builds it on first use, starts with the first frame that wants it;
-  a small one (some 30 KB of text at most, done a second after it starts) also in the renderer's `prepare`,
-  which the page calls a few seconds after the scene is up: the still pair's echo table, the photons', the
-  marks', the trails' brightest. **No large program is started on speculation**, nor one that waits for nothing:
-  a page closed, reloaded or left while the driver still compiles a program holds every tab of the browser until
-  that compile ends, the GPU process waiting for it to let the context go (15.12.2026, a probe that reloads,
-  closes or leaves the page in headless Chrome: a second tab drew no frame for 17.4 s at a reload 20 s past the first frame, three
-  composite variants of 316 KB of text still compiling; for over 40 s with the past's step compiling, and at a
-  tab closed 40 s in, fifteen programs compiling; none over 11 ms on `a0d93144`, whose programs were done by then;
-  with none in flight, 567 ms at a reload, 117 ms at a closed tab, 6 ms at a page left). Chrome's trace names the wait: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`,
-  inside it `Program::MainLinkLoadEvent::wait`. **Still open**: the scene's own programs compile for minutes on a
-  cold load (the step's, docs/step_cost.md), and a page reloaded, closed or left meanwhile holds every tab till
-  they are done: a page left 3 s into a cold load held that thread 160.9 s (145.5 s of it in that wait), and a
-  tab of another window drew no frame for 170 to 247 s; only a step that compiles in seconds ends it. A render
-  starts them all before its first frame
-  (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`).
-  A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the page
-  a frame that wants it while the driver compiles it, or before it is started (which that frame does), draws
-  without the part, through the parts a variant keeps (`VARIANT_FALLBACK`), the echo's light straight while its
-  table's program compiles, no photons or marks till theirs is done. A scene asked `ready(true)` (a film's
-  render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), waiting for such a
-  program, so a film's frame always shows every part it sets; a render has started and waited for every one
-  first, so none of its frames waits. **A new variant** is a part's bit in `compositeVariantSource` and in
-  `composite`'s wanted parts, its sums in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the
-  defaults draw first; **a new program an effect builds on first use** starts with the frame that wants it and in
-  `startLarge` (or `startSmall`, which `prepare` runs, where it is small), is counted by `waiting`, is taken
-  through `programDone` unless the frame is whole, and is dropped in `dispose`. On a cold page (RTX,
-  11.12.2026) the traced disc set 10 s after the first frame was drawn 8.9 and 11.4 s later with no task of
-  50 ms meanwhile at 180 frames a second, where the page had stood frozen 12.1 and 18.1 s for it; the
-  opening's echo, frozen 9.3 and 10.5 s at the first frame, now comes some ten seconds in. A long task on a
-  cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells `LINK_STATUS` and
-  the program) before the driver is blamed; `readout().compiling` says whether the last frame left a part out,
-  and before the first frame how many of the scene's programs the driver still compiles (it read 0 there before
-  15.12.2026, and `bench.mjs page` timed pages that drew nothing). A program that only does faster what another
-  does is waited for by nothing, a render included, and starts only where it would pay: the step of the
-  newborn's past (some twenty minutes of cold compile since F43) starts with a past the frame's step takes
-  longer over than that (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
-  (`startPast` in `field_feedback.ts`).
+  the step's minutes (docs/step_cost.md).
+  - Programs are handed to the driver together and asked about only after (`startProgram`, then
+    `finishProgram`, in `gl_program.ts`). The page makes the renderer once the driver is done (`scene.ready()`,
+    `rendererProgramsDone`), live meanwhile, its line counting them (`programsCount`); so does a context restored
+    (`restoreContext`, then the page's `awaitPrograms` again).
+  - A film's render waits for them without a GL call that waits (`sceneBuilt` in `film_render.ts`): it asks
+    `ready()` until the renderer is made, then `scene.waiting()`, which starts every program a frame drawn whole
+    may take and counts those the driver still compiles, until 0, and only then `ready(true)`. Asked at once,
+    `ready(true)` takes programs the driver is still compiling, and the step's compile holds the GPU process
+    past Chrome's watchdog and loses the context.
+  - **No large program is started on speculation**, nor one that waits for nothing: a page closed, reloaded or
+    left while the driver still compiles a program holds every tab of the browser until that compile ends
+    (Chrome's trace: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`, inside it
+    `Program::MainLinkLoadEvent::wait`). **Still open**: the scene's own programs compile for minutes on a cold
+    load, and a page left meanwhile holds every tab till they are done; only a step that compiles in seconds
+    ends it.
+  - A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the
+    first frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in
+    the renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all
+    before its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them
+    (`VARIANT_ORDER`).
+  - A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the
+    page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
+    draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`
+    (a film's render, the film mode, the labs) has its renderer draw every frame whole (`drawWhole`), so a
+    film's frame always shows every part it sets.
+  - A program that only does faster what another does is waited for by nothing, a render included, and starts
+    only where it would pay: the step of the newborn's past starts with a past the frame's step takes longer
+    over than its compile (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
+    (`startPast` in `field_feedback.ts`).
+  - **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums
+    in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first; **a new program an
+    effect builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`,
+    which `prepare` runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the
+    frame is whole, and is dropped in `dispose`.
+  - A long task on a cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells
+    `LINK_STATUS` and the program) before the driver is blamed; `readout().compiling` says whether the last
+    frame left a part out, and before the first frame how many of the scene's programs the driver still
+    compiles.
 - **The loop runs only while it is visible**: `syncLoop` stops it while the scene is paused, the tab hidden or
   the context lost.
 - **The renderer calls WebGL2 directly**; a browser without it gets the message in `particle_canvas.tsx`. The

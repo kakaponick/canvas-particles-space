@@ -42,37 +42,25 @@ them.
   law, or that part waits. The yes goes, dated, into the comment over the law's code. A simplification found
   in the code with no yes is reported with the same three facts.
 - **The operator's standing word (09.12.2026): a decision is taken as recommended.** Taste, a
-  simplification, the task's scope and a push of master (10.12.2026) are decided by the agent the operator
+  simplification, the task's scope and a push of master are decided by the agent the operator
   talks to, as it recommends, nature's law first and its cost second; it acts and says in its report what it
   took and why, and an agreed simplification's dated yes names this word. An agent working for another agent
   never pushes and brings such a decision, with the options and its recommendation, to the agent that sent
   it. A rented machine still waits for the operator's own word.
 - **A brief for another agent** points here and at `docs/`, and states only the goal and what is particular
   to the task; its checks are those of "Checking a change".
-- **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
-  each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
-  `turn.mjs waits` and `land.mjs log` give the queue as it stands; `docs/checks.md` how the card and the
-  laws' threads are shared.
-- **One package of `docs/physics_plan.md` an agent** (12.12.2026): once it lands, the agent stops and reports;
-  the next package, a follow-up too, goes to a fresh agent with a brief of its own, never chained onto the
-  thread that landed the last.
+- **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once").
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided something.
 
 ## Checking a change
 
-**The tests are back for good (the operator, 15.12.2026)**, lifting the word of 13.12.2026 (no tests): every
-check the table below owes is run, `land.mjs` running by default those a script can judge, and a landing that
-owes the laws and the shaders takes some 45 to 60 minutes. Code written under that word whose laws, rows or
-checks were left "not run" owes them when a change next touches it.
+Every check the table owes is run once on the finished change, and what it prints goes into the commit
+message; `land.mjs` runs those a script can judge (`land.mjs log` gives how long a landing takes), and
+`docs/checks.md` says how each works and how to read it. Code marked `not run` owes its checks when a change
+next touches it.
 
-**The plan is closed to new packages (13.12.2026)**, taken by the agent the operator talks to on the standing word
-of 09.12.2026, because the plan grew as fast as it was done: an agent enters no new package and splits none. A
-finding goes into its commit message, one line, and nowhere else; what a package leaves undone is written into
-its own section, never a new one.
-
-Each check owed is run once on the finished change, and what it prints goes into the commit message.
-`docs/checks.md` says how each works and how to read it.
+**`docs/physics_plan.md` is closed to new packages**: a finding goes into its commit message, one line.
 
 | The change | Owes |
 |---|---|
@@ -82,22 +70,19 @@ Each check owed is run once on the finished change, and what it prints goes into
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
 | What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
-| A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in `docs/frame_cost.md` |
+| A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in its ledger: `docs/frame_cost.md`, the step's `docs/step_cost.md`, the composite's `docs/composite_cost.md` |
 | Only `films/` or docs | build and lint |
 
-- **Build, lint, shaders, the audit, `pnpm test`, `lab.mjs mirrors` and `disc` run once, at the landing**
-  (`land.mjs`), never again by hand after a rebase; while working, run a law by its words or one lab command.
-- **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as `waiting`
-  for the package of `docs/physics_plan.md` that repairs it, never a threshold or a mirror's tolerance moved
-  to pass.
+- **The checks a script judges run at the landing** (`docs/checks.md`, "Once, at the landing").
+- **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as
+  `waiting('<id>', ...)`, with its id's line in `docs/physics_plan.md`'s "Laws waiting" (what is to hold, what
+  waits on it; a new id is a line there, never a package), never a threshold or a mirror's tolerance moved to
+  pass.
 - **A law a change brings** is entered in its subject's file of `scripts/laws/`, and a law written in two
   places gets its row of `scripts/mirrors/rows.mjs`.
-- **A frame's cost is measured**, and checks that drive Chrome take turns across the machine
-  (`scripts/turn.mjs`); `docs/frame_cost.md` holds what each pass costs now.
-- **A cost is chased only above the card's scatter** (12.12.2026): a law's own cost on its path at the
-  defaults, within the run-to-run scatter `docs/step_cost.md` and `docs/frame_cost.md` measure, is taken; a
-  path whose effect is off costs nothing, shown by `lab.mjs hlsl` first and one bench at the end; a chase
-  starts with `lab.mjs hlsl`, one bench round a hypothesis at most (`docs/checks.md`, "A cost and its chase").
+- **A frame's cost is measured**, checks that drive Chrome taking turns (`scripts/turn.mjs`); what each pass
+  costs now is in `docs/frame_cost.md`, `docs/step_cost.md` and `docs/composite_cost.md`, and a cost is chased
+  only above the card's scatter (`docs/checks.md`, "A cost and its chase").
 
 ## Devices
 

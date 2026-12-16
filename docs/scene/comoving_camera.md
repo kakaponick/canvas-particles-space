@@ -1,8 +1,8 @@
 # The camera that moves with the growth
 
 In a growing space round a lone still hole the frame's camera moves with the growth (McVittie's comoving observer,
-dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (F41, closed 14.12.2026: what it leaves and
-its unrun checks stand under "Left as it is, with the reason" in `docs/physics_plan.md`), a neutron star in the hole's stead too; in a shrinking space it moves in with the space (below). A
+dR / dtau = H R), worked out in `src/lib/lens_trace.ts` and held by laws (its unrun checks: F41 under "Not run" in
+`docs/physics_plan.md`), a neutron star in the hole's stead too; in a shrinking space it moves in with the space (below). A
 spin, a pair and a planet keep the static camera (`docs/scene/lens.md`): `comovingAt` in `advance` says which scenes
 take it, read before a task of it.
 
@@ -29,7 +29,7 @@ take it, read before a task of it.
   the grid seen from the comoving camera (`u_horizonGrowth`).
 - **Its climb** (`cameraClimb` in `advance`): its own clock against the step's far clock, `shellPace` of its distance
   in the lighter hole's r_s, so all it sees comes in 1 / pace bluer, whichever way it comes; the Doppler of its carry
-  against the static frame is the light's stretch over its way (E9 of the flight, `stretched`), which no term of the
+  against the static frame is the light's stretch over its way (docs/scene/flight.md, "The light is stretched", `stretched`), which no term of the
   direction joins. A body carried with the growth climbs by its comoving frame's pace too (`step_space_light.ts`), so
   one carried beside the camera is seen unshifted.
 - **The orbiting stars** circle the lighter hole the step pulls with: their mass, well, lift and push are its.
@@ -38,7 +38,7 @@ take it, read before a task of it.
   McVittie's, the carry of the camera's own line back to where it saw the blast's light added, and the delay handed
   as the step's far clock's run along that line. A pair keeps the static camera, so its echoes, still or moving, are
   the static camera's. Its fades (the front's and the echo's strength, the glow's fall with distance) take the grain's
-  distance where the blast's light lit it (`echoLit`, 14.12.2026): dust carried with the growth was lit nearer, where
+  distance where the blast's light lit it (`echoLit`): dust carried with the growth was lit nearer, where
   its comoving line met the blast's radial light, found by three secant steps from the time since the front passed
   (dustLit, read from the far clock's run along the camera's line by one secant through `echoCarried`). A
   simplification with its three facts over `echoLit`: the pixel's ray taken the same when the front passed as now.
@@ -69,7 +69,7 @@ take it, read before a task of it.
     clock, then carried back along McVittie's comoving line by the delay (`comovingPast`), its reach where that line
     leaves the hole's horizon (`growthReach`). A simplification with its three facts over `pastPlace`: the own move
     to third order, carried back whole, where the past is not stepped;
-  - the stepped past (14.12.2026, `step_past.ts`): where `seeLine` opens it (within 6 r_s, past half the line's
+  - the stepped past (`step_past.ts`): where `seeLine` opens it (within 6 r_s, past half the line's
     reach, the line's next term half a pixel) the body's geodesic is stepped back as the step steps it: within the
     turnaround radius the static frame, the pull less H^2 r; past it McVittie's comoving pull, the frame's clock, the
     move as the scene sees it, Hubble's drag and the carry along the comoving line, half before and half after each
@@ -102,7 +102,7 @@ take it, read before a task of it.
 
 ## In a shrinking space
 
-McVittie's comoving observer stands there too, and the frame takes it (14.12.2026). McVittie's metric at a steady H
+McVittie's comoving observer stands there too, and the frame takes it. McVittie's metric at a steady H
 below 0 is Kottler's sliced the other way in time, the observer moving in at dR / dtau = H R; a ray's E, L and path
 keep through the turn, so within the growth's horizon (`growthHorizon` of |g|) the same laws with g below 0: it sees
 the ray of b' where `comovingRay` carries the static camera's direction, a boost toward the hole that shows the shadow
@@ -112,7 +112,7 @@ heavier hole: along k above 1 the camera stands nearer, 1 / (k u0) of its r_s of
 g0^2, and no nearer than `CLOSEST_CAMERA`; the shadow it sees grows to a largest and, where that horizon is the
 growth's, shrinks to nothing on it, the boost toward the hole reaching light's speed. `comovingCamera` finds the largest
 by golden sections and halves k below it for Size's shadow; past Expansion -1.01 round the default hole even the
-largest is smaller than Size's (14.12.2026: 15.5 px against 85.2 at -1.2), and the camera takes the hole that shows it
+largest is smaller than Size's (15.5 px against 85.2 at -1.2), and the camera takes the hole that shows it
 largest, the picture as near Size's as nature lets it be, without a jump. So `lighter` is above 1 and the growth stays
 under sqrt(4 / 27). The field's light time is McVittie's with g below 0, each leg's K of its sign, and past the growth's
 horizon light moves only in, so none leaves a place there moving out (`mcVittieTime`, `comovingLightTime`); the
@@ -123,8 +123,8 @@ Past the horizon the shrinking space is the past region, where everything moves 
 reaches the camera, which sees the sky alone (`skyOnly` in `advance`, `pastHorizon`): no shadow, no lens, the sky in
 its own direction, and the field's images straight, as with no hole in front of the camera. That is a simplification
 with its three facts over `comovingAt` in `scene.ts`: it leaves out the hole's bend of the light that comes in from
-farther out and the loss of all light from places nearer the hole than the camera. E59's hold stays there alone.
-The blast's echo takes the same camera (14.12.2026, `grownEcho` takes the growth of either sign, `docs/scene/echo_hole.md`):
+farther out and the loss of all light from places nearer the hole than the camera. `GROWN_MOST`'s hold stays there alone.
+The blast's echo takes the same camera (`grownEcho` takes the growth of either sign, `docs/scene/echo_hole.md`):
 each pixel's ray leaves the camera at the static direction `comovingRay` carries it to, past a quarter turn from the
 hole for some, a ray that left the camera outward, its light come in from farther (one leg, in); each leg's K of its
 sign; no grain past the growth's horizon lit, since the blast's light, moving out, never gets there; the camera saw the
@@ -145,7 +145,7 @@ gets to the past region.
   (Hamilton's equations of the null geodesic, nothing of `lens_trace.ts`). At Expansion 3 round the default hole
   the camera stands 94.4 r_s off and the growth's horizon 42.0: places 50.4 and 141.7 r_s off at 30, 90 and 150
   degrees, by both images, within 7.3e-8 px (the bar half a pixel).
-- Written on 13 and 14.12.2026 and run on 14.12.2026, every one holding (the mirror rows on the card too): "The light of an image takes by McVittie's clock
+- Every one holding (the mirror rows on the card too): "The light of an image takes by McVittie's clock
   ...", `comovingLightTime` against `comovingBack`'s time stepped along the ray at Expansion 1.2, 3 and 10, within
   0.05 r_s / c; "The step draws a place carried with the growth where comovingImage sees it", the step's chain in
   doubles (that light time, `comovingPast`, the static path's b' seen by `comovingSeen`) against `comovingImage` at
@@ -165,8 +165,7 @@ gets to the past region.
   shadow Size draws from a heavier hole's r_s, at -1.2 the largest any hole the camera can stand beside shows, and each ray's sky against Kottler's null geodesic followed directly, and
   at -3 the camera past the growth's horizon with no shadow). Nothing checks the stepped past under the growth, the
   camera's span, the solve past the cone, the echo's fades, the shrinking space's images or its echo.
-- What F41 left as simplifications, each with its three facts over its code (the plan's "Left as it is, with the
-  reason", 14.12.2026): the own move to third order where the past is not stepped (`pastPlace`), the straight images
+- F41's simplifications, its yes of 14.12.2026, each with its three facts over its code: the own move to third order where the past is not stepped (`pastPlace`), the straight images
   past a shrinking space's horizon (`comovingAt`), a neutron star's surface past the growth's horizon drawn dark, its
   light leaving at sine 0 (`holeWell` 0, over `surfaceGrown` in `scene.ts`), the echo's fades read off the pixel's ray
   as it is now (`echoLit`).

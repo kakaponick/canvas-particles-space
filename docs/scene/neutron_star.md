@@ -68,11 +68,11 @@ Each place sends a black body's light at its heat (`blackBodyLight`, `black_body
 - The black body is Planck's law at one wavelength for each screen primary (638.8, 547.5, 437.2 nm), close to Planck's spectrum through the CIE 1931 observer from 3000 K up; above some 100 000 K all visible light is Rayleigh–Jeans: one blue white, as bright as the heat.
 - Neutron Star is the pole's black body at the face's middle (`u_neutronHeat_scale`, 1 / its luminance), made screen numbers after the light is summed, as the planet's is.
 - The turn is Black Hole Spin's: the equator moves at (a/M) (GM / R c^2) / k over sqrt(1 - r_s / R), k the moment of inertia nuclear matter gives (Lattimer and Schutz), so Star Turn, the turn shown, does not set it. A place at beta, its light leaving at xi from its motion, is seen delta = sqrt(1 - beta^2) / (1 - beta cos xi) as hot (Turn Doppler of that), its limb darkened by cos = delta mu in its own frame. The drag of space round the star is left out.
-- This is F1's law for what has a heat (`docs/physics_plan.md`): a black body at T is seen as one at g T, in place of a power of g, which a hot surface's light in a camera's band does not follow.
+- This is the law for what has a heat: a black body at T is seen as one at g T, in place of a power of g, which a hot surface's light in a camera's band does not follow.
 
 Changes with it:
 
-- `blackBodyLight` is held between GLSL and TypeScript by the mirror `blackBodyLight`, the star's arithmetic by `neutronLight` against `surfaceLight`. The grade's white (`grade.ts`) is Kim's fit of a black body, a second text F1 is to fold in.
+- `blackBodyLight` is held between GLSL and TypeScript by the mirror `blackBodyLight`, the star's arithmetic by `neutronLight` against `surfaceLight`. The grade's white (`grade.ts`) is Kim's fit of a black body, a second text, still to fold in.
 
 Checked:
 
@@ -115,7 +115,7 @@ Gated:
 
 ## Its face is all of it that is drawn
 
-A neutron star's crust lies under an atmosphere centimetres deep, smooth, lighting nothing round it: the face above is all the composite draws, with no veins, lit rim or glow (the show that drew them left on 09.12.2026, Q4 of `docs/physics_plan.md`). A halo round it is the camera's Bloom, as round anything bright.
+A neutron star's crust lies under an atmosphere centimetres deep, smooth, lighting nothing round it: the face above is all the composite draws, with no veins, lit rim or glow. A halo round it is the camera's Bloom, as round anything bright.
 
 Gated:
 

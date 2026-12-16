@@ -7,9 +7,8 @@
 //   node scripts/laws.mjs --jobs <n>       in n processes, whatever the other runs take (land.mjs: the threads free)
 //   node scripts/laws.mjs --fresh [<words>] every law run, none printed from a kept run
 //
-// The words name a law in any subject whose sentence holds them: "piece" names the lines' two laws and
-// twenty-three of the step's model and the pair, eight minutes of the processor. Take words that are the
-// law's alone ("A line's piece is drawn").
+// The words name a law in any subject whose sentence holds them: "piece" names some twenty-five. Take words
+// that are the law's alone ("A line's piece is drawn").
 // Every law the words name is run, a broken one too: each is printed with its own time in the order the
 // subjects enter them, and the run ends with how long it took, the laws that took longest, the longest case
 // (below which no run ends), and every broken law by name, exiting 1 when one broke. The laws are shared out
@@ -41,10 +40,11 @@
 // two words below and the bundle, `m.<module>.<its export>`:
 //
 //   law('what holds, as a sentence', t => { ... })       fails the run when a number is out
-//   waiting('D2', 'what will hold', t => { ... })        a law the engine does not keep yet, and the package
-//                                                        of docs/physics_plan.md that will make it keep it:
-//                                                        printed at every run with its numbers, failing
-//                                                        nothing. The package's change enters it as a law
+//   waiting('E31', 'what will hold', t => { ... })       a law the engine does not keep yet, and the id of its
+//                                                        line in docs/physics_plan.md's "Laws waiting" (CLAUDE.md,
+//                                                        "A threshold is the law's own"): printed at every run
+//                                                        with its numbers, failing nothing. The change that
+//                                                        makes it hold enters it as a law
 //   law('what holds', cases, (t, one) => { ... })        one law over a list of cases (scenes, say), for cases
 //                                                        that take seconds each: each is run on its own, in
 //                                                        any process of the run, and the law reads as its cases
@@ -66,8 +66,7 @@
 //   t.is(what, got, law)               got is the law's value itself (a count, true or false)
 //
 // A law of a module the bundle lacks adds the module's name to MODULES. A threshold is the law's own, or
-// what the module's header or docs/ claim for it: a number that is out is a finding, never a threshold to
-// move. Its repair is the change's own, or the law is entered as waiting for the package that holds it.
+// what the module's header or docs/ claim for it (CLAUDE.md, "A threshold is the law's own").
 //
 // Writing one:
 // - A number read off a module before its law is written (a knob's end, a share to quote) comes from the module
@@ -84,16 +83,13 @@
 // - A step that a path followed directly will not meet, the same at every fineness of the pieces, is read against
 //   the step's own law followed directly before the step is blamed. A pair's geodesic is followed with its
 //   dt / dtau carried (pairMotionTimed of pair_metric.ts): pairMotion takes its root anew from the velocity by
-//   its own clock, which beside a moving hole and in an ergosphere has two, and a body near a moving hole
-//   passes onto the one it does not take (laws/birth.mjs, "Near a hole of a pair that moves": 0.57 of the room
-//   so, 0.012 carried).
+//   its own clock, which beside a moving hole and in an ergosphere has two.
 // - A law of counts on the step's model reads several seeds of its draws (stepModel's `seed`), their counts
 //   added bin by bin, its bar the noise of those sums: at one seed a gap about the bar holds or breaks by the
 //   draw, and any change of the step's arithmetic redraws it. A broken count law is read so on both texts
-//   before the change is blamed, and its widest bins named (laws/birth.mjs, "round a second hole": 2.52 to 3.80
-//   at six seeds alone, 7.82 added, the field still in step with its first births).
+//   before the change is blamed, and its widest bins named.
 // - A law ends at its first number out: a bar read off its cases before it is written is printed over all of them
-//   by a log run once and taken out (F24 read its slices' ten pieces so).
+//   by a log run once and taken out.
 // - The laws call the scene's functions from JavaScript, where tsc does not look: after a change to a
 //   signature a law calls, grep scripts/laws/ for its name and run this before the rebase is done.
 // - A paper a law is held to is read with curl, the web-fetch agent being refused arxiv.org and iopscience:
@@ -102,31 +98,25 @@
 // - A law stands alone, and a case of a law over cases: it runs in any process of the run, after any other
 //   law or none. What a law before it worked out reaches it only through a function that works it out again
 //   when it is missing (a table kept in the subject's closure, made on its first read), and its random draws
-//   come from a stream it begins itself (drawsFrom in laws/merger.mjs): two laws of one stream drew other
-//   numbers by the words they were run by.
+//   come from a stream it begins itself (drawsFrom in laws/merger.mjs).
 // - What takes over a tenth of a second is worked out inside a law, on its first read, never while the subject
-//   enters its laws: every process of a run, and every run of one law by its words, enters them all (the
-//   mirrors' rows laid their slowest inputs there, 6 s of every start; `later` in mirrors/rows.mjs).
+//   enters its laws: every process of a run, and every run of one law by its words, enters them all (`later` in
+//   mirrors/rows.mjs).
 // - A law's cases are read as its subject enters it, before the subject's declarations below the law: a list of
-//   scenes declared after it throws there (DRAGGED_FALL in laws/birth.mjs, which its law over four scenes loops
-//   over inside the law). A case of a law with a join hands back what Node's structured clone carries: numbers,
-//   arrays, typed arrays, plain objects, never a function.
+//   scenes declared after it throws there (DRAGGED_FALL in laws/birth.mjs). A case of a law with a join hands
+//   back what Node's structured clone carries: numbers, arrays, typed arrays, plain objects, never a function.
 // - A law that runs many spans of a past fixes its span on the scene it was written for (fastestOver in
-//   laws/flight.mjs: the past with no swirl), so a change of the past leaves the law's length alone; one
-//   counted in spans of a past that grew ran for hours.
-// - A run that prints nothing is still entering its subjects (the mirrors' rows lay their echo frames there, through
-//   the pair's clock), which no minute's line names: `node scripts/laws.mjs "no such law"` times the entering alone,
-//   10 s on master on 12.12.2026; one far over it hangs in a subject, before any law.
+//   laws/flight.mjs), so a change of the past leaves the law's length alone.
+// - A run that prints nothing is still entering its subjects, which no minute's line names: `node scripts/laws.mjs
+//   "no such law"` times the entering alone; one far over a few seconds hangs in a subject, before any law.
 // - The run's end names the laws that took longest and the longest case. One that joins them is looked at before
 //   it lands: a law over scenes is entered over cases, its seeds or its bodies split over cases with a join where
-//   it adds them (OLDER_PARTS and passedSeed in laws/birth.mjs: the step's model steps a body by its own record,
-//   number, step and seed, `run`'s `from`), and a scene far slower a particle's step than the rest has a cost
-//   of its own (a moving pair laid anew for every asking took 25 times one hole's, half of the whole run; a still
-//   pair laid for every moment its pieces asked, 55% of a past round it). No case over a minute of a quiet
-//   machine: a full run ends after its longest case.
+//   it adds them (OLDER_PARTS and passedSeed in laws/birth.mjs), and a scene far slower a particle's step than the
+//   rest has a cost of its own to find. No case over a minute of a quiet machine: a full run ends after its
+//   longest case.
 // - A change's numbers before and after are its laws run by their words in the main checkout and in the change's
 //   worktree, one run a phrase, their lines compared with the seconds and the slowest list left out: a law's
-//   lines are the same bytes where the change moved none of its numbers (E58: eight laws, 16 minutes a side).
+//   lines are the same bytes where the change moved none of its numbers.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

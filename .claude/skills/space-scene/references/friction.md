@@ -24,13 +24,11 @@ landing's there, and the rebase stops on it), saying only what is still missing:
 
 ```
 ### <what you were trying to do, in a few words> (YYYY-MM-DD)
-- Wanted / got: what you meant, and what the picture, the tool or the instruction gave instead.
-- Cause: why, once known; for an instruction, its file, section and the words that misled.
 - Missing: the knob, code, check or sentence that would have saved the step.
 - Where: the files, knobs or commands, the habit's home among them; the film and second if the operator
   found it.
 ```
 
-The change that builds an entry's missing piece deletes the entry; a missing piece that is a law's becomes a
-package of `docs/physics_plan.md`. A tool outside the repository (a hook of the machine) keeps its habit in
-the entry itself.
+The story (what was wanted and got, its cause) goes in the commit message. The change that builds an entry's
+missing piece deletes the entry; a law that must wait is entered as CLAUDE.md's "A threshold is the law's own"
+says. A tool outside the repository (a hook of the machine) keeps its habit in the entry itself.
