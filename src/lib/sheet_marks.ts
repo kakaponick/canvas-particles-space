@@ -67,10 +67,20 @@ export const MARK_ROW_RINGS = 5
 // line turned round the axis), and the lines round the axis from one foot at most
 export const MAX_FIELD_FEET = 4
 export const MAX_FIELD_LINES = 12
+// The rows a foot's line of the jets' field takes, read on as one row (a point past a row's end is the next
+// row's first), and the points it is drawn through: the field's line is a helix about the jet, which winds a
+// turn every some 35 r_g along it (B_phi / B_p = -Omega_F R / v_p, Omega_F near 0.18 c / r_g at spin 0.94),
+// some 30 turns a side at Line Length's end; 1 024 points a side keep a piece's turn round the axis under a
+// quarter of a radian there and under a tenth at 60 radii (layJetLines), what memory and the vertex work hold
+// them to
+export const FIELD_ROWS = 8
+export const FIELD_POINTS = FIELD_ROWS * MARK_POINTS
 export const MARK_ROW_FIELD = MARK_ROW_RINGS + MAX_DRAG_RINGS
 // A star's loops' field along them, a row a shell beside its loop's row: at each point the log of the field
-// over the pole's, times light's climb from there (traceLoop), which their light is read by
-export const MARK_ROW_FIELD_LIGHT = MARK_ROW_FIELD + MAX_FIELD_FEET
+// over the pole's, times light's climb from there (traceLoop), which their light is read by. A star's loops
+// take a row a shell from MARK_ROW_FIELD, among the rows of the jets' field's first foot, which is never drawn
+// with them
+export const MARK_ROW_FIELD_LIGHT = MARK_ROW_FIELD + MAX_FIELD_FEET * FIELD_ROWS
 export const MARK_ROWS = MARK_ROW_FIELD_LIGHT + MAX_FIELD_FEET
 // The most copies of one line a draw turns round the hole: a ring's arcs, the lines of one foot of the field
 export const MAX_MARK_COPIES = Math.max(MAX_RING_ARCS, MAX_FIELD_LINES)
@@ -260,6 +270,7 @@ export interface MarksWork {
   sideState: Float64Array
   linesAt: Float64Array
   sideLevel: Float64Array
+  sideMeasure: Float64Array
   pair: JetSpinPair
 }
 
@@ -275,6 +286,7 @@ export function createMarksWork (): MarksWork {
     sideState: new Float64Array(SIDES * 9),
     linesAt: new Float64Array(3),
     sideLevel: new Float64Array(SIDES),
+    sideMeasure: new Float64Array(SIDES * HALF),
     // The pair of spins the jets' field's lines are laid between, filled from the view, which hands a field
     // only where its spin is covered
     pair: { low: 0, high: 0, mix: 0, covered: true }
@@ -654,14 +666,23 @@ export function sheetDistance (seen: number, width: number, spin = 0): number {
 // ---------------------------------------------------------------------------------------------------------
 // The jets' field's lines
 
-// Points of a line on each side of the equator, and the most cells of theta a table may have
+// Points a line's level is solved at on each side of the equator, even in ln r, some two a cell of the table's
+// ln r between the hole and its reach; the points it is drawn through on each side; and the most cells of
+// theta a table may have
 const HALF = MARK_POINTS / 2
+const FIELD_HALF = FIELD_POINTS / 2
 const MOST_ANGLES = 512
+// What an e-fold of distance counts for beside a radian of turn round the axis, as the drawn points are shared
+// along a side: as much as a turn, so a stretch that bends toward the axis near the hole keeps as many points
+// as a turn of the helix far out
+const EFOLD_WEIGHT = 2 * Math.PI
 // The lines' sides, a foot's north and its south. What the lines are laid with (MarksWork): a radius's column
 // of psi between the two spins' tables at the snapshot, a number a cell of theta (psiColumn); each side's
 // points' distance from the axis, height off the equator, turn round the axis and length along it (r_g,
 // sideLines), and what is carried along it point to point (sideState): its angle, whether it still reaches its
-// level, the table's edge (distance, height, pitch), the sum of its turn rates near the hole and their count
+// level, the table's edge (distance, height, pitch), its turn round the axis a unit of length at the last point,
+// the sum of its turn rates near the hole and their count;
+// and each solved point's share of the side's drawn points so far (sideMeasure: radians of turn and e-folds)
 const SIDES = 2 * MAX_FIELD_FEET
 
 // psi at the radius `x` (a fractional cell of ln r) of the snapshot `slice`, both spins' tables mixed, for each
@@ -688,26 +709,30 @@ function readPsiColumn (field: JetField, pair: JetSpinPair, slice: number, x: nu
 }
 
 /**
- * The lines of the jets' field, a foot's line to a row of `table` from `row` on, `feet` of them, each into
+ * The lines of the jets' field, a foot's line to FIELD_ROWS rows of `table` from `row` on, `feet` of them, each into
  * `rates` with the rate it turns at (Omega_F in c / r_g, its mean within 10 r_g of the hole). A foot's line
  * is a level line of psi, the flux the snapshot `slice` of `field` holds between the spins `pair` names, on
  * each side of the equator: the line that carries the share jetLevel of that side's flux through the
- * horizon, from `from` to `to` r_g from the hole, at points even in ln r. Each radius's theta is where psi
+ * horizon, from `from` to `to` r_g from the hole, solved at points even in ln r. Each radius's theta is where psi
  * first reaches the level from that side's axis, read on the table's column at that radius; where it never
  * does, the line ends. Past the table's reach the line goes on as the jet's shape gives (z as the distance
  * from the axis to the power `shape`, the operator's yes of 09.12.2026). It winds round the axis by
  * B_phi / B_p a unit of its length over the distance from the axis, times `twist`: the table's pitch inside
  * its reach, and past it the edge's pitch grown with the distance from the axis, as a line turning at
  * Omega_F winds the gas coasting out along it (B_phi / B_p = -Omega_F R / v_p).
- * A row holds both sides, in the sheet's frame: its first half from the end of the side above the sheet in to
- * the body, the second from the body out to the end of the side below. `scale` is the throat radii in one
+ * It is drawn through FIELD_HALF points a side, shared evenly in its turn round the axis and its e-folds of
+ * distance (EFOLD_WEIGHT), each between the two solved points round it, its distance from the axis, height
+ * and turn even in that share: the helix's turns, which outnumber the solved points far out, are drawn
+ * round. A foot's rows hold both sides, in the sheet's frame: their first half from the end of the side
+ * above the sheet in to the body, the second from the body out to the end of the side below, each point's
+ * length along the line the helix's own. `scale` is the throat radii in one
  * r_g, `below` 1 when the field's north points the way the wells go down (-1 otherwise) and `turn` the sign a
  * turn the field's way round its north takes on the plane. `work` is the scene's (createMarksWork); a law's call
  * that gives none makes its own
  */
 export function layJetLines (table: Float32Array, row: number, feet: number, rates: Float64Array, field: JetField, pair: JetSpinPair, slice: number,
   from: number, to: number, shape: number, twist: number, scale: number, below: number, turn: number, work: MarksWork = createMarksWork()) {
-  const { psiColumn, sideLines, sideState, linesAt, sideLevel } = work
+  const { psiColumn, sideLines, sideState, linesAt, sideLevel, sideMeasure } = work
   const { radii, angles, inner, outer } = field
   const reach = Math.exp(outer)
   const spin = field.tables[pair.low].spin + (field.tables[pair.high].spin - field.tables[pair.low].spin) * pair.mix
@@ -730,6 +755,7 @@ export function layJetLines (table: Float32Array, row: number, feet: number, rat
     sideState[s + 1] = 1
     sideState.fill(0, s + 2, s + 9)
   }
+  const efold = Math.log(to / from) / (HALF - 1)
   for (let point = 0; point < HALF; point++) {
     const r = from * Math.pow(to / from, point / (HALF - 1))
     const inTable = r <= reach
@@ -786,11 +812,16 @@ export function layJetLines (table: Float32Array, row: number, feet: number, rat
         reached = false
       }
       sideState[s + 1] = reached ? 1 : 0
+      // Its turn round the axis a unit of its length, B_phi / B_p over the distance from the axis: past the
+      // table's reach the edge's, the pitch grown as the distance
+      const rate = !reached ? 0 : inTable ? sideState[s + 4] / Math.max(out, 1e-6) : sideState[s + 4] / Math.max(sideState[s + 2], 1e-6)
       if (point === 0) {
+        sideState[s + 5] = rate
         sideLines[o] = out
         sideLines[o + 1] = up
         sideLines[o + 2] = 0
         sideLines[o + 3] = 0
+        sideMeasure[side * HALF] = 0
         continue
       }
       const lastOut = sideLines[o - 4]
@@ -800,12 +831,16 @@ export function layJetLines (table: Float32Array, row: number, feet: number, rat
         up = lastUp
       }
       const piece = Math.hypot(out - lastOut, up - lastUp)
-      const middle = Math.max(0.5 * (out + lastOut), 1e-6)
-      const pitch = inTable ? sideState[s + 4] : sideState[s + 4] * middle / Math.max(sideState[s + 2], 1e-6)
       sideLines[o] = out
       sideLines[o + 1] = up
-      sideLines[o + 2] = sideLines[o - 2] + twist * pitch * piece / middle
+      // The turn over the piece, the rate taken at both its ends (the trapezoid's: a pitch read at one end
+      // alone drifts by a sixtieth of the turn, a radian and a half over 500 r_g)
+      const turned = twist * 0.5 * (rate + sideState[s + 5]) * piece
+      sideState[s + 5] = rate
+      sideLines[o + 2] = sideLines[o - 2] + turned
       sideLines[o + 3] = sideLines[o - 1] + piece
+      // A piece where the line no longer reaches its level stands still, and is given no points
+      sideMeasure[side * HALF + point] = sideMeasure[side * HALF + point - 1] + (reached ? Math.abs(turned) + EFOLD_WEIGHT * efold : 0)
     }
   }
   for (let foot = 0; foot < feet; foot++) {
@@ -813,23 +848,59 @@ export function layJetLines (table: Float32Array, row: number, feet: number, rat
     rates[foot] = sideState[north * 9 + 8] > 0 ? sideState[north * 9 + 7] / sideState[north * 9 + 8] : 0
     const above = below > 0 ? north + 1 : north
     const under = below > 0 ? north : north + 1
-    const upperLength = sideLines[(above * HALF + HALF - 1) * 4 + 3]
-    const base = (row + foot) * MARK_POINTS * 4
-    for (let point = 0; point < HALF; point++) {
-      const a = (above * HALF + point) * 4
-      const u = (under * HALF + point) * 4
-      const top = base + 4 * (HALF - 1 - point)
-      const low = base + 4 * (HALF + point)
-      table[top] = sideLines[a] * scale * Math.cos(sideLines[a + 2] * turn)
-      table[top + 1] = sideLines[a] * scale * Math.sin(sideLines[a + 2] * turn)
-      table[top + 2] = -sideLines[a + 1] * scale
-      table[top + 3] = (upperLength - sideLines[a + 3]) * scale
-      table[low] = sideLines[u] * scale * Math.cos(sideLines[u + 2] * turn)
-      table[low + 1] = sideLines[u] * scale * Math.sin(sideLines[u + 2] * turn)
-      table[low + 2] = sideLines[u + 1] * scale
-      table[low + 3] = (upperLength + sideLines[u + 3]) * scale
-    }
+    const base = (row + foot * FIELD_ROWS) * MARK_POINTS * 4
+    // The side above from its end in to the body, its points' lengths first counted from the body and turned
+    // to the end's once its whole length is known; then the side below from the body out
+    const upperLength = drawSide(table, base, above, -1, scale, turn, sideLines, sideMeasure)
+    for (let point = 0; point < FIELD_HALF; point++) table[base + 4 * point + 3] = (upperLength - table[base + 4 * point + 3]) * scale
+    drawSide(table, base, under, 1, scale, turn, sideLines, sideMeasure, upperLength)
   }
+}
+
+// One side's FIELD_HALF drawn points into a foot's rows at `base`: the side above (`way` -1) its first half,
+// from its end in, each point's length along it from the body (in r_g, which the caller turns into the
+// length from the end); the side below (`way` 1) its second half, from the body out, its length `start` on,
+// in throat radii. Gives the side's length along the helix, r_g
+function drawSide (table: Float32Array, base: number, side: number, way: number, scale: number, turn: number, sideLines: Float64Array,
+  sideMeasure: Float64Array, start = 0): number {
+  const total = sideMeasure[side * HALF + HALF - 1]
+  let solved = 0
+  let along = 0
+  let lastX = 0
+  let lastY = 0
+  let lastZ = 0
+  for (let point = 0; point < FIELD_HALF; point++) {
+    const share = total * point / (FIELD_HALF - 1)
+    while (solved < HALF - 2 && sideMeasure[side * HALF + solved + 1] <= share) solved++
+    const m0 = sideMeasure[side * HALF + solved]
+    const m1 = sideMeasure[side * HALF + solved + 1]
+    const across = m1 > m0 ? Math.min(Math.max((share - m0) / (m1 - m0), 0), 1) : 0
+    const a = (side * HALF + solved) * 4
+    // Between the two solved points the line runs even in ln r and in theta, as the level's theta is read off
+    // the table's column at each radius: a chord between them would cut across the level where it bends
+    const r0 = Math.sqrt(sideLines[a] * sideLines[a] + sideLines[a + 1] * sideLines[a + 1])
+    const r1 = Math.sqrt(sideLines[a + 4] * sideLines[a + 4] + sideLines[a + 5] * sideLines[a + 5])
+    const theta0 = Math.atan2(sideLines[a], sideLines[a + 1])
+    const theta = theta0 + (Math.atan2(sideLines[a + 4], sideLines[a + 5]) - theta0) * across
+    const r = r0 > 0 && r1 > 0 ? r0 * Math.pow(r1 / r0, across) : r0 + (r1 - r0) * across
+    const out = r * Math.sin(theta)
+    const up = r * Math.cos(theta)
+    const round = (sideLines[a + 2] + (sideLines[a + 6] - sideLines[a + 2]) * across) * turn
+    const x = out * Math.cos(round)
+    const y = out * Math.sin(round)
+    const z = way * up
+    // the length by its square root: Math.hypot of three takes their list, which the engine makes each call
+    if (point > 0) along += Math.sqrt((x - lastX) * (x - lastX) + (y - lastY) * (y - lastY) + (z - lastZ) * (z - lastZ))
+    lastX = x
+    lastY = y
+    lastZ = z
+    const at = base + 4 * (way < 0 ? FIELD_HALF - 1 - point : FIELD_HALF + point)
+    table[at] = x * scale
+    table[at + 1] = y * scale
+    table[at + 2] = z * scale
+    table[at + 3] = way < 0 ? along : (start + along) * scale
+  }
+  return along
 }
 
 /** The share of each side's horizon flux the line of foot `slot` of `feet` carries: the middles of even tubes */
@@ -961,11 +1032,11 @@ const DASH_SHARE = 0.5
 // One more draw of the frame: `copies` of a line, the first at `turn` about the hole and each next `between`
 // farther round, with the piece that starts at point `skip` left out (-1: none)
 function addDraw (marks: SheetMarks, row: number, from: number, to: number, width: number, arrow: number, dash: number, free: number,
-  turn: number, color: SceneColor, brightness: number, copies = 1, between = 0, skip = -1) {
+  turn: number, color: SceneColor, brightness: number, copies = 1, between = 0, skip = -1, points = MARK_POINTS) {
   if (marks.count >= MAX_MARK_DRAWS) return
   const line = marks.draws[marks.count++]
   line.row = row
-  line.last = MARK_POINTS - 1
+  line.last = points - 1
   line.from = from
   line.to = to
   line.skip = skip
@@ -1140,6 +1211,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
       work.pair.mix = view.jetMix
       layJetLines(table, MARK_ROW_FIELD, feet, marks.fieldRates, view.jet, work.pair, slice, from, to, view.jetShape, state.fieldLineTwist, scale, below, turn, work)
       marks.jetLaid = view.jet
+      // A star's loops share these rows: laid again when they are next drawn
+      for (let slot = 0; slot < MAX_FIELD_FEET; slot++) marks.fieldKeys[slot].fill(NaN)
       marks.version++
     }
     for (let slot = 0; slot < feet; slot++) {
@@ -1147,8 +1220,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
       marks.fieldTurned[slot] = (marks.fieldTurned[slot] + rate * state.fieldLinePace * view.dt) % (2 * Math.PI)
       // The lines of one foot are one draw: the row's two halves, without the piece that would join them
       // through the body, at each line's turn
-      addDraw(marks, MARK_ROW_FIELD + slot, 0, last, state.fieldLineWidth, 0, dash, 1, marks.fieldTurned[slot], marks.fieldColor, state.fieldLines,
-        count, 2 * Math.PI / count, MARK_POINTS / 2 - 1)
+      addDraw(marks, MARK_ROW_FIELD + slot * FIELD_ROWS, 0, FIELD_POINTS - 1, state.fieldLineWidth, 0, dash, 1, marks.fieldTurned[slot], marks.fieldColor,
+        state.fieldLines, count, 2 * Math.PI / count, FIELD_POINTS / 2 - 1, FIELD_POINTS)
     }
   }
 
@@ -1204,6 +1277,8 @@ export function layMarks (marks: SheetMarks, state: SimulationSettings, grid: Gr
       const lightRow = MARK_ROW_FIELD_LIGHT + slot
       if (keyChanged(marks.fieldKeys[slot], 2, reach, view.starDepth, magneto.twist, scale, tabled)) {
         layDipoleLoop(table, row, lightRow, reach, magneto, marks.loop, scale)
+        // The jets' field's first foot shares these rows: laid again when it is next drawn
+        marks.jetLaid = null
         marks.version++
       }
       // Each shell's loops start a little farther round than the one inside it, so they do not line up

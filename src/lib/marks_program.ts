@@ -48,7 +48,7 @@ export const MARKS_LIGHT_ROWS = {
 export const marksVertexShaderSource = MODERN_VERTEX + `
   attribute vec2 a_position;  // quad corner: x picks the end of the piece, y the side
 
-  uniform highp sampler2D u_points; // a line's points a row: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
+  uniform highp sampler2D u_points; // a line's points a row, a line longer than a row read on into the rows after it: place on the plane and depth below the hole's, throat radii, and the length along the line to it; a star's loop's field along it in a row of its own; the rows below the pair's clock's on its texture (CLOCK_MARKS_ROW of pair_clock.ts)
 ${declareRows(MARKS_ROWS)}
   uniform vec4 u_turns[${MAX_MARK_COPIES}];   // a copy each: the turn about the hole, round the line's own third direction, it is drawn at, as one direction (its cosine and sine); zw nothing
   uniform vec3 u_lineX;       // the line's own frame in the sheet's: its first, second and third directions (the sheet's own but for a star's dipole, whose third is its magnetic north pole)
@@ -82,7 +82,7 @@ ${SHEET_GLSL}
     float i = clamp(index, 0.0, u_line_last);
     int a = int(floor(i));
     int b = min(a + 1, int(u_line_last));
-    vec4 p = mix(texelFetch(u_points, ivec2(a, row), 0), texelFetch(u_points, ivec2(b, row), 0), i - float(a));
+    vec4 p = mix(texelFetch(u_points, ivec2(a % ${MARK_POINTS}, row + a / ${MARK_POINTS}), 0), texelFetch(u_points, ivec2(b % ${MARK_POINTS}, row + b / ${MARK_POINTS}), 0), i - float(a));
     alongAt = p.w;
     vec3 q = vec3(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x, p.z);
     litAt = 1.0;

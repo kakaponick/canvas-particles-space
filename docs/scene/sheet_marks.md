@@ -45,12 +45,15 @@ Changes with it:
 Field Lines draws the field Field Kind picks: round a neutron star its dipole (neutron_star.md, "Its dipole's loops"), elsewhere the jets' field the step moves gas by, from the same table, snapshot and spins (`layJetLines`), never a shape of its own.
 
 - A line is a level line of the table's flux ψ on one side of the equator, carrying an even share of that side's horizon flux (`jetLevel`, Line Feet shares), from the horizon to Line Length, even in ln r; it ends where ψ never reaches its level, and past the table goes on along z ∝ R^Jet Shape.
-- It winds by B_φ / B_p over the distance from the axis, times Line Twist: the table's pitch inside its reach, past it the edge's pitch grown with distance, as a line turning at Ω_F winds outflowing gas (B_φ / B_p = −Ω_F R / v_p). A foot's lines turn at the table's Ω_F (its mean within 10 r_g) times Line Pace.
+- It winds by B_φ / B_p over the distance from the axis, times Line Twist, the rate taken at both ends of a solved piece (the trapezoid's): the table's pitch inside its reach, past it the edge's pitch grown with distance, as a line turning at Ω_F winds outflowing gas (B_φ / B_p = −Ω_F R / v_p). A foot's lines turn at the table's Ω_F (its mean within 10 r_g) times Line Pace.
+- It is solved at `MARK_POINTS / 2` points a side and drawn through `FIELD_POINTS / 2`, a foot's line taking `FIELD_ROWS` rows of the table read on as one (the marks' shader reads a point past a row's end in the next row). Between solved points it runs even in ln r, theta and turn; its length along it, which dashes count, is the helix's own.
+- The drawn points are shared evenly in the line's turn round the axis and its e-folds of distance, so the helix, some 15 turns a side over 500 r_g and 30 at Line Length's end, is drawn round: a piece turns under a fortieth of a turn to 500 r_g, under a quarter of a radian at the end.
 - Every line of one foot is one row of the table drawn at another turn (`u_turns`), one draw a foot, skipping the piece through the body (`skip`). A row is laid again when the snapshot has moved a quarter of the way, or the field, its spins or a knob of the lines changes.
 
 Changes with it:
 
-- The lines read the table through `jetLines` (`jet_table.ts`) as the step's texture is read, linear between cells and snapshots, the two spins mixed: a change to how the step reads it goes there too. `scripts/laws/field.mjs` holds the lines to the table (level, pitch, turn rate).
+- The lines read the table through `jetLines` (`jet_table.ts`) as the step's texture is read, linear between cells and snapshots, the two spins mixed: a change to how the step reads it goes there too. `scripts/laws/field.mjs` holds the lines to the table (level, the turn summed along the drawn line, turn rate) and how round they are drawn.
+- A star's loops take rows among the jets' first foot's (`MARK_ROW_FIELD` on); the two are never drawn together, and laying one makes the other lay again when it is next drawn.
 
 Gated:
 

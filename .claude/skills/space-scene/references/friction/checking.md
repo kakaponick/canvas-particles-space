@@ -2,6 +2,14 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A preset's stills read at one window shape and one moment (2026-12-16)
+- Missing: a still command that shoots a preset at the window shapes the operator uses (16:9 and 2.45:1) and
+  at several moments after it is applied, so a cut the frame's edge or a passing moment hides is seen: Jet
+  Length's crescent showed at 80 radii on 16:9 and only past 130 at 2.45:1, a MAD's eruptions come and go.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`; the habit, in knobs/particles.md's Jet Length trap:
+  read a cut's place off the camera's distance for the widest frame; `measure({ light })` tells the layer a
+  dark patch lies in (front or behind the holes) before a cause is guessed.
+
 ### Stills of a change while the film server's previews were down (2026-12-15)
 - Missing: `space.mjs still --dist <dist> --set '<json>' --seed <n>`, a build's page in a profile kept warm, and
   `measure({ list })` handing the records a region's strokes come from (their ends, light and delays).

@@ -123,8 +123,12 @@ rise. A second hole has no field.
   190. The measure: 120 000 particles at MAD 0.94, `fieldOrbitThick` 1, `blackHoleSize` 0.5 and `jetLength`
   600 hold 46 000 to 84 000 at a time, nearly all out in the jets.
 - `fieldLines` draws the field itself (sheet-marks.md).
-- Trap: what the jets throw flies on to `jetLength`, past the camera if that is farther -> long streaks
-  across the frame and chevrons at its edges. The camera stands some 89 / `blackHoleSize` hole radii out
-  (11 at the default size, 178 at 0.5), less `cameraMoveIn`: keep `jetLength` under that.
+- Trap: `jetLength` is a sphere where the jets end, and seen in perspective inside the frame its cut is a
+  dark crescent across a jet: the jet's far side ends nearer the hole on the picture than its near side.
+  The camera stands half the frame's long side out, some 89 / `blackHoleSize` hole radii on 16:9 (11 at
+  the default size, 178 at 0.5) and 122 / `blackHoleSize` on 2.45:1, less `cameraMoveIn`: a jet across the
+  frame needs `jetLength` past 1.4 times that (the far side of a 15-degree cone reaching the frame's edge).
+  A jet toward the camera flies past it if `jetLength` is farther -> long streaks across the frame and
+  chevrons at its edges: keep `jetLength` under the camera's distance then.
 - Trap: round a small hole (`blackHoleSize` 0.5) the innermost orbits outrun the step's eight pieces: the
   measure read 5 to 19% of matter in orbit as rushed there.
