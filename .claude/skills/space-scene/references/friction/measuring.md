@@ -8,7 +8,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   than the whole step's cold compile, and now wait step_pair.mjs's half hour); and `step_pair.mjs variants`, the
   page built with `VITE_STEP_WHOLE=1`, each preset's variant text written by `step_hash.mjs --gates`, and `same
   --within 1e-5 --nudge` run over the presets grouped by variant, in one turn. A preset whose stars orbit, or
-  whose field is off, makes no step `same` reads.
+  whose field is off, makes no step `same` reads. And which program a cold page waits for: a CDP trace of the GPU process's
+  categories (`gpu`, `gpu.angle`) gives each `D3DCompile` on the pool's threads, its start and seconds; the first
+  frame comes when the longest ends.
 - Where: `scripts/bench.mjs`, `scripts/step_pair.mjs` (`same --nudge`, the habit: a variant is read against the
   whole text with the page on the whole text, so every uniform the variant reads is the page's own).
 
