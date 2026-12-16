@@ -2,16 +2,15 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on timing a pass, the step, a compile or the main thread, newest first.
 
-### A cold page's seconds, and which variant of the step draws master's bytes, read by scratch scripts (2026-12-16)
+### A cold page's seconds, and every scene's step variant against the whole text, read by scratch scripts (2026-12-16)
 - Missing: `bench.mjs cold [<dist> ...] [--headed]`, a fresh profile's seconds from navigation to `fps > 0` and
   `compiling === 0` (`bench.mjs`, `measure.mjs` and `light.mjs` waited 180 s for a first frame, shorter
-  than the whole step's cold compile, and now wait step_pair.mjs's half hour); and `step_pair.mjs variants
-  <scenes>`, each scene's variant of the step against the whole text by `same`, in one turn. Whether a variant
-  draws the whole text's bytes is the card's compiler's choice in the live code, not the dead: it holds in one
-  scene and fails in another (the pair's text out: the defaults the same, a spin 1 to 5 ULP apart), so it is read
-  scene by scene.
-- Where: `scripts/bench.mjs`, `scripts/step_pair.mjs` (`same`); `src/lib/step_gates.ts` (`stepGatesOf`, the habit:
-  a gate is taken out of a scene's variant only where `same` read that scene's bytes).
+  than the whole step's cold compile, and now wait step_pair.mjs's half hour); and `step_pair.mjs variants`, the
+  page built with `VITE_STEP_WHOLE=1`, each preset's variant text written by `step_hash.mjs --gates`, and `same
+  --within 1e-5 --nudge` run over the presets grouped by variant, in one turn. A preset whose stars orbit, or
+  whose field is off, makes no step `same` reads.
+- Where: `scripts/bench.mjs`, `scripts/step_pair.mjs` (`same --nudge`, the habit: a variant is read against the
+  whole text with the page on the whole text, so every uniform the variant reads is the page's own).
 
 ### What of the step fxc's minutes go to, read by cutting its HLSL by hand (2026-12-16)
 - Missing: `lab.mjs hlsl --cut <functions>`, a program's HLSL with each named function's body emptied (its calls

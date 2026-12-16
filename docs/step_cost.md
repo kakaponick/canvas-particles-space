@@ -11,8 +11,8 @@ which the change that times that scene next replaces, a new scene a new row; old
 
 | The scene | µs a frame | Measured |
 |---|---|---|
-| The defaults, 24 000 particles | 544.4 (541.2 to 547.4), its variant; the whole text 594.0 | 16.12.2026 |
-| The defaults at 200 000 | 3 632.8 (3 602.0 to 3 690.5), its variant; the whole text 4 018.2 | 16.12.2026 |
+| The defaults, 24 000 particles | 342.7 (341.9 to 351.2), its variant; the whole text 554.9 | 16.12.2026 |
+| The defaults at 200 000 | 2 249.0 (2 233.0 to 2 254.0), its variant; the whole text 3 647.6 | 16.12.2026 |
 | The defaults at 200 000, in flight | 445.7 and 467.8 | 12.12.2026, `4f8b1246` |
 | A disc of 200 000 in orbit (Orbit Heat 1, Base Speed 0) | 418.1 and 418.5 | 11.12.2026 |
 | A disc of 24 000 in orbit (Orbit Birth 1, Base Speed 0), Collisions 0.6 | 146.1 with the census, two draws a frame; the means 3.1 | 13.12.2026 |
@@ -114,8 +114,8 @@ waits for a shader"), so the step's compile is the browser's wait whenever the p
 | The past's program, the same | 1 159.6 | 22 012, 383 | 15.12.2026 |
 | The step among every program at once, `lab.mjs shaders` | 11 to 32, by its load | | the integrated card |
 | The whole step's fxc, `lab.mjs hlsl` | 214 | 21 830 | the RTX 3070's machine |
-| The defaults' variant (the pair's and the shape's text out), the same | 66.5 | 14 534 | the RTX 3070's machine |
-| A cold page to its first frame drawn whole, a fresh profile, headless and headed | 112.2, 96.1 | | the RTX 3070 |
+| The defaults' variant (every gate off), the same | 15.3 | 6 724 | the RTX 3070's machine |
+| A cold page to its first frame drawn whole, a fresh profile, headless and headed | 19.4 to 19.9, 19.4 | | the RTX 3070 |
 
 ```
 node scripts/step_pair.mjs compile <the text before> <this text> --rounds 3 [--together]
@@ -144,12 +144,13 @@ and a loop of a count it knows out again for each pass. Slots are counted offlin
 - **The step is built per variant of its gates.** A gate's lines (`#if STEP_<GATE>` in the step's parts,
   `src/lib/step_gates.ts`) are taken out of the text before ANGLE reads it in the variant a scene's settings
   leave the gate off in, and the frame steps with the variant its settings want, or a compiled one holding it,
-  while that one compiles (`docs/render.md`). Only the pair's and the shape's text are taken out, and only where
-  neither a spin nor a growing space runs (`STEP_BITWISE`, `stepGatesOf`): without the sheet's, the spin's or the
-  growth's text, or without the pair's where a spin or a growth runs, fxc writes the live code otherwise (a `mad`
-  for a multiply and an add), a step's floats differ by 1 to 5 ULP and the field's motion grows them, so such a
-  scene takes the whole text. The defaults' variant compiles in 66.5 s of fxc (14 534 slots), the whole text in
-  214 (21 830); every gate out would take 14.8 s (6 725).
+  while that one compiles (`docs/render.md`). Without a law's text fxc writes the live code otherwise (a `mad` for
+  a multiply and an add), so a variant writes what the whole text writes to the card compiler's rounding:
+  `step_pair.mjs same --within 1e-5 --nudge` holds it in every scene, with as few floats beyond 1e-5 of their scale
+  as the whole text writes with each place and speed it is handed moved one unit in their last place, and fewer
+  records (a quarter to a sixtieth of theirs, the same share over 1 200 steps as over 120). fxc's seconds and slots
+  by variant: every gate off (the defaults) 15.3, 6 724; a shape 19.9, 7 303; a spin 24.3, 8 599; the sheet 27.9,
+  8 306; a growing space 35.9, 9 790; a pair (its spin with it) 81.3, 13 879; every gate on 214.2, 21 830.
 - **Kerr's law written out once.** A loop over the holes runs to `holes`, a count the compiler is not told, so it
   stays one loop: run to `k < 2`, it is written out twice, up to 2.6 times the compile.
 - **Both images' retarded solve written out once**: one loop of `seenStroke` to a count the compiler is not told

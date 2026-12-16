@@ -171,8 +171,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     left while the driver still compiles a program holds every tab of the browser until that compile ends
     (Chrome's trace: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`, inside it
     `Program::MainLinkLoadEvent::wait`). So the field's step is built with the laws its settings run alone
-    (`step_gates.ts`): a law whose gate is off is out of its text where the variant draws the whole text's bytes
-    (`stepGatesOf`, `docs/step_cost.md`), and the cold page compiles the defaults' variant.
+    (`step_gates.ts`): a law whose gate is off is out of its text, which then writes what the whole text writes
+    to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant.
   - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate on;
     the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it stepped with,
     which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame drawn whole steps with

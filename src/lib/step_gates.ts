@@ -104,30 +104,20 @@ export interface GatedSettings {
   readonly shapeShare: number
 }
 
+// A build made with VITE_STEP_WHOLE=1 steps every scene on the whole text, which step_pair.mjs same --nudge reads a
+// variant beside (docs/step_cost.md); a build without it takes each scene's own variant
+const WHOLE = import.meta.env?.VITE_STEP_WHOLE === '1'
+
 /**
- * The gates a scene's settings turn on: each law the step may run with them. The step's numbers keep every law
- * whose gate is off at 0 (scripts/laws/gates.mjs holds it for the defaults and every preset).
+ * The variant of the step a scene takes: the gates its settings turn on, from the settings alone, so a scene, a seed
+ * or a film takes the same variant at every run. The step's numbers keep every law whose gate is off at 0
+ * (scripts/laws/gates.mjs holds it for the defaults and every preset). A variant draws what the whole text draws to
+ * the card compiler's rounding: without a law's text Direct3D's compiler writes the live code otherwise, a product
+ * and a sum made one mad or not (step_pair.mjs same --nudge, docs/step_cost.md).
  */
-export function stepGatesWanted (settings: GatedSettings): number {
+export function stepGatesOf (settings: GatedSettings): number {
+  if (WHOLE) return STEP_ALL
   return (settings.companionSize > 0 ? STEP_PAIR : 0) | (settings.expansion !== 0 ? STEP_GROW : 0) |
     (settings.blackHoleSpin > 0 || settings.companionSize > 0 ? STEP_SPIN : 0) | (settings.gridRide > 0 ? STEP_SHEET : 0) |
     (settings.shape > 0 && settings.shapeShare > 0 ? STEP_SHAPE : 0)
-}
-
-// The gates whose variant writes on the card the bytes the whole text writes where they are off: a second hole's and
-// a shape's, in a scene that runs neither a spin nor a growing space (step_pair.mjs same on the RTX 3070: the
-// defaults, the sheet, Orbital Force with no flight and a shape draw the whole text's bytes). Without the sheet's, a
-// spin's or a growing space's text, and without a second hole's where a spin or a growing space runs, Direct3D's
-// compiler writes the live code otherwise, a product and a sum made one mad or not (a step's floats 1 to 5 units of
-// their last digit apart, the field's own motion carrying that on), so such a scene takes the whole text
-export const STEP_BITWISE = STEP_PAIR | STEP_SHAPE
-
-/**
- * The variant of the step a scene takes: the whole text where a spin or a growing space runs, else the gates its
- * settings turn on (stepGatesWanted) and every gate whose variant does not write the whole text's bytes
- * (STEP_BITWISE).
- */
-export function stepGatesOf (settings: GatedSettings): number {
-  const wanted = stepGatesWanted(settings)
-  return wanted & (STEP_SPIN | STEP_GROW) ? STEP_ALL : wanted | (STEP_ALL & ~STEP_BITWISE)
 }

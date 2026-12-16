@@ -6,6 +6,7 @@
 // Needs Node 22+ and Chrome, Chromium or Edge.
 //
 //   node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
+//                                  [--within <share> [--nudge | --records <share>]]
 //   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3] [--together]
 //
 // A text is the step's vertex shader as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
@@ -24,6 +25,16 @@
 // it tells the float of the record the two stand farthest apart in, a float that is no number (a NaN, an
 // infinity) the farthest of all, and how many such each text wrote: a NaN a change brings is so told from
 // those the step throws already (round a close pair it wrote 2 such records in 1.5 million, 11.12.2026).
+// --within reads, float by float of a record, how far apart the two stand where they differ: the most units in the
+// last place, the most as a share of that float's scale (the root mean square of the page's values in its step),
+// and how many floats and records stand beyond that share. --nudge runs the page's own text a third time with every
+// particle's place and speed moved one unit in their last place as they come in, and passes a scene where the other
+// text has as few floats beyond in every float of the record, and as few records beyond, as that run: it reads
+// whether a text writes what the page's writes to the card compiler's rounding, the law's own answer to a
+// rounding of what it is handed. A step variant (step_gates.ts) is read so against the whole text: the page built
+// with VITE_STEP_WHOLE=1 (`VITE_STEP_WHOLE=1 npx vite build`), the variant's text from `step_hash.mjs --text
+// --gates <sum>` (docs/step_cost.md). A scene that stars orbit in, or whose field is off, makes no step this
+// reads: its first draw of a feedback is another program's.
 // A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
@@ -76,6 +87,11 @@ const flags = name => {
 const scenes = flags('--set')
 for (const scene of scenes) JSON.parse(scene)
 const steps = Number(flags('--steps')[0] ?? 120)
+const within = Number(flags('--within')[0] ?? 0)
+const allowed = Number(flags('--records')[0] ?? 0)
+const nudge = args.includes('--nudge')
+if (nudge) args.splice(args.indexOf('--nudge'), 1)
+if (nudge && !(within > 0)) throw new Error('--nudge reads its records beyond --within: name it')
 const rounds = Number(flags('--rounds')[0] ?? 3)
 const dist = flags('--dist')[0] ?? path.join(root, 'dist')
 const together = args.includes('--together')
@@ -175,6 +191,13 @@ const CARD = '(() => { const gl = document.createElement("canvas").getContext("w
 function pairInPage () {
   const proto = WebGL2RenderingContext.prototype
   const real = { begin: proto.beginTransformFeedback, end: proto.endTransformFeedback, draw: proto.drawArrays }
+  // Each program's vertex shader's text, kept as the page hands it over (the page lets its shaders go once linked), for --nudge
+  const sources = new WeakMap()
+  const vertexOf = new WeakMap()
+  const shaderSource = proto.shaderSource
+  const attachShader = proto.attachShader
+  proto.shaderSource = function (shader, source) { sources.set(shader, source); return shaderSource.call(this, shader, source) }
+  proto.attachShader = function (program, shader) { if (this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER) vertexOf.set(program, sources.get(shader)); return attachShader.call(this, program, shader) }
   const pair = window.stepPair = {
     // The other text of the step's vertex shader, the fragment shader it is linked with, and whether the
     // page's steps are made again
@@ -202,7 +225,20 @@ function pairInPage () {
     otherMs: [],
     compileMs: 0,
     // Uniforms one text keeps and the other does not
-    unmatched: []
+    unmatched: [],
+    // For each float of a record, over every step: the most units in the last place the two stand apart, the most
+    // they stand apart as a share of that float's scale in its step (the root mean square of the page's values over
+    // the particles), and the floats and records beyond --within of that scale
+    within: 0,
+    // --nudge: the page's own text run a third time with every particle's place moved by one unit in its last
+    // place as it comes in, and how far that run stands from the page's, float by float of a record as for the
+    // other text: the law's own answer to a rounding of what it is handed
+    nudge: false,
+    nudged: null,
+    slots: null,
+    offsets: null,
+    beyond: 0,
+    recordsBeyond: 0
   }
   let stepping = null
   let count = 0
@@ -267,7 +303,32 @@ function pairInPage () {
       ownUniforms.push({ type, from: at, to: at })
       if (!gl.getUniformLocation(other, name)) pair.unmatched.push(name + ' (the page alone)')
     }
-    return { gl, own, other, uniforms, ownUniforms, stride, offsets, bytes: 0, buffers: [gl.createBuffer(), gl.createBuffer()], read: [] }
+    let nudged = null
+    let nudgedUniforms = null
+    if (pair.nudge) {
+      const text = vertexOf.get(own) ?? ''
+      const at = 'place = a_place;'
+      const atDrift = 'drift = a_drift;'
+      if (text.split(at).length !== 2 || text.split(atDrift).length !== 2) throw new Error('--nudge finds no one "' + at + '" and "' + atDrift + '" in the page\'s step to move')
+      nudged = gl.createProgram()
+      const shaders = [[gl.VERTEX_SHADER, text.replace(at, 'place = vec4(a_place.xyz * (1.0 + 1.0 / 8388608.0), a_place.w);').replace(atDrift, 'drift = vec4(a_drift.xyz * (1.0 + 1.0 / 8388608.0), a_drift.w);')], [gl.FRAGMENT_SHADER, pair.fragment]].map(([type, source]) => {
+        const shader = gl.createShader(type)
+        gl.shaderSource(shader, source)
+        gl.compileShader(shader)
+        gl.attachShader(nudged, shader)
+        return shader
+      })
+      for (let i = 0; i < gl.getProgramParameter(own, gl.ACTIVE_ATTRIBUTES); i++) {
+        const { name } = gl.getActiveAttrib(own, i)
+        if (!name.startsWith('gl_')) gl.bindAttribLocation(nudged, gl.getAttribLocation(own, name), name)
+      }
+      gl.transformFeedbackVaryings(nudged, varyings, gl.getProgramParameter(own, gl.TRANSFORM_FEEDBACK_BUFFER_MODE))
+      gl.linkProgram(nudged)
+      if (!gl.getProgramParameter(nudged, gl.LINK_STATUS)) throw new Error('the page\'s step nudged did not build: ' + shaders.map(shader => gl.getShaderInfoLog(shader)).join(' ') + ' ' + gl.getProgramInfoLog(nudged))
+      nudgedUniforms = ownNames.map(({ name, type }) => ({ type, from: gl.getUniformLocation(own, name), to: gl.getUniformLocation(nudged, name) })).filter(uniform => uniform.from && uniform.to)
+      pair.nudged = { slots: Array.from({ length: stride / 4 }, () => ({ ulps: 0, share: 0, beyond: 0 })), beyond: 0, recordsBeyond: 0, differing: 0, unsound: 0 }
+    }
+    return { gl, own, other, nudged, nudgedUniforms, uniforms, ownUniforms, stride, offsets, bytes: 0, buffers: [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()], read: [] }
   }
 
   // The uniforms of the program in use as the page's stand, by name
@@ -302,7 +363,7 @@ function pairInPage () {
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null)
       made.bytes = bytes
-      made.read = [new Uint32Array(words), new Uint32Array(words), new Uint32Array(words)]
+      made.read = [new Uint32Array(words), new Uint32Array(words), new Uint32Array(words), new Uint32Array(words)]
     }
     const [page, rerun, other] = made.read
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
@@ -325,11 +386,57 @@ function pairInPage () {
       gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, which === 0 ? rerun : other, 0, words)
       ;(which === 0 ? pair.ownMs : pair.otherMs).push(performance.now() - start)
     }
+    if (made.nudged) {
+      gl.useProgram(made.nudged)
+      hand(gl, made.nudgedUniforms, own)
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, made.buffers[2])
+      real.begin.call(gl, gl.POINTS)
+      real.draw.call(gl, gl.POINTS, 0, count)
+      real.end.call(gl)
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+      gl.bindBuffer(gl.COPY_READ_BUFFER, made.buffers[2])
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, made.read[3], 0, words)
+    }
     gl.bindBuffer(gl.COPY_READ_BUFFER, null)
     gl.useProgram(own)
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out)
 
     const floats = { page: new Float32Array(page.buffer), other: new Float32Array(other.buffer) }
+    const perRecord = made.stride / 4
+    if (!pair.slots) {
+      pair.slots = Array.from({ length: perRecord }, () => ({ ulps: 0, share: 0, beyond: 0 }))
+      pair.offsets = made.offsets
+    }
+    const scale = new Float64Array(perRecord)
+    for (let i = 0; i < words; i++) if (Number.isFinite(floats.page[i])) scale[i % perRecord] += floats.page[i] * floats.page[i]
+    for (let slot = 0; slot < perRecord; slot++) scale[slot] = Math.sqrt(scale[slot] / Math.max(1, words / perRecord))
+    if (made.nudged) {
+      const nudged = made.read[3]
+      const tally = pair.nudged
+      const values = new Float32Array(nudged.buffer)
+      let last = -1
+      let any = false
+      for (let i = 0; i < words; i++) {
+        if (!Number.isFinite(values[i])) tally.unsound++
+        if (page[i] === nudged[i]) continue
+        any = true
+        const slot = tally.slots[i % perRecord]
+        const ulps = (page[i] ^ nudged[i]) & 0x80000000 ? (page[i] & 0x7fffffff) + (nudged[i] & 0x7fffffff) : Math.abs((page[i] & 0x7fffffff) - (nudged[i] & 0x7fffffff))
+        const apart = Math.abs(floats.page[i] - values[i])
+        const share = Number.isNaN(apart) ? Infinity : apart / (scale[i % perRecord] || 1)
+        slot.ulps = Math.max(slot.ulps, ulps)
+        slot.share = Math.max(slot.share, share)
+        if (pair.within > 0 && !(share <= pair.within)) {
+          slot.beyond++
+          tally.beyond++
+          const record = Math.floor(i / perRecord)
+          if (record !== last) tally.recordsBeyond++
+          last = record
+        }
+      }
+      if (any) tally.differing++
+    }
+    let lastBeyond = -1
     let differing = 0
     let unsteady = false
     for (let i = 0; i < words; i++) {
@@ -339,6 +446,19 @@ function pairInPage () {
       if (page[i] === other[i]) continue
       differing++
       const apart = Math.abs(floats.page[i] - floats.other[i])
+      const slot = pair.slots[i % perRecord]
+      // Units in the last place: the distance of the two bit patterns, through 0 where their signs differ
+      const ulps = (page[i] ^ other[i]) & 0x80000000 ? (page[i] & 0x7fffffff) + (other[i] & 0x7fffffff) : Math.abs((page[i] & 0x7fffffff) - (other[i] & 0x7fffffff))
+      const share = Number.isNaN(apart) ? Infinity : apart / (scale[i % perRecord] || 1)
+      slot.ulps = Math.max(slot.ulps, ulps)
+      slot.share = Math.max(slot.share, share)
+      if (pair.within > 0 && !(share <= pair.within)) {
+        slot.beyond++
+        pair.beyond++
+        const record = Math.floor(i / perRecord)
+        if (record !== lastBeyond) pair.recordsBeyond++
+        lastBeyond = record
+      }
       // Two that are no numbers, or one, are as far apart as can be
       const far = Number.isNaN(apart) ? Infinity : apart
       if (far > pair.largest || !pair.farthest) {
@@ -461,7 +581,7 @@ async function same (otherFile) {
         if (waited > 600000) throw new Error('the page still compiled a part of its scene after ten minutes')
         await sleep(500)
       }
-      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.on = true`)
+      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.within = ${within}; window.stepPair.nudge = ${nudge}; window.stepPair.on = true`)
       let read
       let later = then
       for (let waited = 0; ; waited += 500) {
@@ -490,18 +610,33 @@ async function same (otherFile) {
         const { step, particle, float, page, other: theirs } = read.first
         console.log(`  DIFFERS in ${read.differing} of ${read.steps} steps: ${read.floatsDiffering} of ${read.floats} floats, the farthest apart by ${read.largest ?? 'all there is'} (float ${read.farthest.float} of a record: ${read.farthest.page} here, ${read.farthest.other} by the other text); the first in step ${step}, particle ${particle}, float ${float} of its record: ${page} here, ${theirs} by the other text`)
       }
+      if (read.slots && read.differing > 0) {
+        const name = slot => { let found = ''; for (const [varying, at] of Object.entries(read.offsets)) if (at <= slot && at >= (read.offsets[found] ?? -1)) found = varying; return `${found}[${slot - read.offsets[found]}]` }
+        const apart = read.slots.map((slot, at) => ({ ...slot, at })).filter(slot => slot.ulps > 0).sort((a, b) => (b.share ?? Infinity) - (a.share ?? Infinity))
+        console.log(`  apart, by the float of a record (most units in the last place; most apart as a share of its scale${read.within > 0 ? `; floats beyond ${read.within}` : ''}): ${apart.map(slot => `${name(slot.at)} ${slot.ulps}, ${(slot.share ?? Infinity).toExponential(2)}${read.within > 0 ? `, ${slot.beyond}` : ''}`).join('; ')}`)
+        if (read.within > 0) console.log(`  beyond ${read.within} of a float's scale: ${read.beyond} floats in ${read.recordsBeyond} records of ${read.particles * read.steps} records stepped`)
+      }
+      if (read.nudged) {
+        const nudged = read.nudged
+        const wider = read.slots ? read.slots.map((slot, at) => ({ ...slot, at, nudge: nudged.slots[at].share, nudgeBeyond: nudged.slots[at].beyond })).filter(slot => slot.beyond > slot.nudgeBeyond) : []
+        const name = slot => { let found = ''; for (const [varying, at] of Object.entries(read.offsets)) if (at <= slot && at >= (read.offsets[found] ?? -1)) found = varying; return `${found}[${slot - read.offsets[found]}]` }
+        console.log(`  the page's own text with every place moved one unit in its last place: ${nudged.differing} of ${read.steps} steps other, ${nudged.unsound} floats no numbers, ${nudged.recordsBeyond} records beyond ${read.within} of a float's scale; most apart as a share of its scale, and floats beyond: ${nudged.slots.map((slot, at) => ({ ...slot, at })).filter(slot => slot.ulps > 0).sort((a, b) => (b.share ?? Infinity) - (a.share ?? Infinity)).map(slot => `${name(slot.at)} ${(slot.share ?? Infinity).toExponential(2)}, ${slot.beyond}`).join('; ')}`)
+        console.log(wider.length === 0 && read.recordsBeyond <= nudged.recordsBeyond
+          ? `  the other text stands within the nudge: as few floats beyond in every float of a record, and in ${read.recordsBeyond} records beyond against its ${nudged.recordsBeyond}`
+          : `  BEYOND THE NUDGE: ${wider.map(slot => `${name(slot.at)} ${slot.beyond} floats against ${slot.nudgeBeyond}`).join('; ')}${read.recordsBeyond > nudged.recordsBeyond ? `; ${read.recordsBeyond} records beyond against its ${nudged.recordsBeyond}` : ''}`)
+      }
       console.log(`  a step, ms by the page's clock: this build ${own.toFixed(3)} (${least(read.ownMs).toFixed(3)}-${most(read.ownMs).toFixed(3)}), the other text ${others.toFixed(3)} (${least(read.otherMs).toFixed(3)}-${most(read.otherMs).toFixed(3)}); this build takes ${(own / others).toFixed(3)} of the other`)
       console.log(`  the other text compiled in ${(read.compileMs / 1000).toFixed(1)} s, beside the page`)
-      told.push({ label, same: read.differing === 0, steady: read.unsteady === 0, ratio: own / others })
+      told.push({ label, same: read.differing === 0, steady: read.unsteady === 0, ratio: own / others, within: nudge ? !!read.nudged && read.slots.every((slot, at) => slot.beyond <= read.nudged.slots[at].beyond) && read.recordsBeyond <= read.nudged.recordsBeyond : within > 0 && read.beyond <= allowed * read.particles * read.steps })
     }
   } finally {
     await close()
     server.close()
   }
-  const moved = told.filter(scene => !scene.same)
+  const moved = told.filter(scene => !scene.same && !scene.within)
   const ratios = told.map(scene => scene.ratio.toFixed(3)).join(', ')
   if (moved.length > 0) process.exitCode = 1
-  console.log(`VERDICT ${moved.length > 0 ? `the two texts write other bytes in ${moved.length} of ${told.length} scenes: ${moved.map(scene => scene.label).join('; ')}` : `the same bytes in ${told.length} scene${told.length === 1 ? '' : 's'}`}${told.some(scene => !scene.steady) ? '; the card did not repeat itself' : ''}; a step of this build takes ${ratios} of the other text's`)
+  console.log(`VERDICT ${moved.length > 0 ? `the two texts write other bytes${nudge ? ' beyond the page\'s own text nudged' : within > 0 ? ` beyond ${within} of a float's scale` : ''} in ${moved.length} of ${told.length} scenes: ${moved.map(scene => scene.label).join('; ')}` : within > 0 ? `within ${nudge ? 'the page\'s own text nudged' : `${within} of a float's scale`} in ${told.length} scene${told.length === 1 ? '' : 's'}, the same bytes in ${told.filter(scene => scene.same).length}` : `the same bytes in ${told.length} scene${told.length === 1 ? '' : 's'}`}${told.some(scene => !scene.steady) ? '; the card did not repeat itself' : ''}; a step of this build takes ${ratios} of the other text's`)
 }
 
 // The names the step's program is linked with, from this checkout's module
