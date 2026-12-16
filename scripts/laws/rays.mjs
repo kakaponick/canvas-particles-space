@@ -262,6 +262,60 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // The way each image's ray runs through a body, as the step's stroke carries the body's disc along it onto the
+  // plane of its depth (imageDepth over the way imageShift hands back, as a card rounds it): its angle from the
+  // radius in Schwarzschild's r and the angles round the hole, atan(|n_t| / (s |n_r|)) with s = sqrt(1 - r_s / r),
+  // against the ray followed directly from the camera to the body, whose angle there is atan(u / |du / dphi|).
+  // The observer at rest's own angle, which the stroke carried the disc along before, leaves along the radius near
+  // a horizon, where the ray in r does not: the image of a body there held up to a thousand times its light
+  const wayText = cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageDepth', ['imageShift']).text
+  const wayRun = readGlsl(wayText, { ...CARD, uniforms: imageTable })
+  const shaderWays = (D, x, z) => {
+    const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL }
+    const call = (other, leave) => `imageShift(vec2(ax, 0.0), away, hole, eye, vec2(0.0), ${other}, seed, true, stretch, ${leave})`
+    const run = 'float seed = 0.0; float stretch = 0.0; vec3 leaveA = vec3(0.0); vec3 leaveB = vec3(0.0); vec4 hole = vec4(0.0, 0.0, hz, hw); vec3 eye = vec3(0.0, 0.0, ez);' +
+      ` ${call('false', 'leaveA')}; seed = 0.0; ${call('true', 'leaveB')};`
+    // The depth imageDepth takes, and the way's part along the depth's own radius, from which the angle is read
+    const parts = leave => [`imageDepth(vec2(ax, 0.0), away, hole, eye, ${leave})`, `${leave}.x`, `${leave}.z`]
+    return wayRun(inputs, run, [...parts('leaveA'), ...parts('leaveB')])
+  }
+  // The ray followed directly from the camera to the body, swept round the hole by "sweep", the second image's the
+  // other way: its angle from the radius at the body, atan(u / |du / dphi|), and the depth of its way toward the
+  // camera in r and the angles, (u' / u) r_hat back along the sweep, -+ phi_hat, as a unit way
+  const directWay = (D, r, psi, other) => {
+    const sweep = other ? 2 * Math.PI - psi : psi
+    const ray = [1 / D, slopeFrom(1 / D, seenThrough(D, r, sweep))]
+    const steps = Math.ceil(sweep / 1e-4)
+    for (let i = 0; i < steps; i++) stepRay(ray, sweep / steps)
+    const lean = ray[1] / ray[0]
+    const way = [lean * Math.sin(psi) + (other ? Math.cos(psi) : -Math.cos(psi)), -lean * Math.cos(psi) + (other ? Math.sin(psi) : -Math.sin(psi))]
+    return [Math.atan2(ray[0], Math.abs(ray[1])), Math.abs(way[1]) / Math.hypot(...way)]
+  }
+  law('Each image of a body of the field carries the body\'s disc onto the plane of its depth along its own ray, as the ray followed directly runs through the body in Schwarzschild\'s r and the angles round the hole, to 1e-3 radians of its angle from the radius and 1e-3 of its depth, by both images, from where a horizon takes a body to 10 r_s round the hole, from 29 and 12 r_s', t => {
+    for (const D of [29, 12]) {
+      for (const r of [1.002, 1.01, 1.05, 1.2, 1.8, 4, 10]) {
+        for (const degrees of [30, 60, 90, 120, 150]) {
+          const psi = degrees * DEGREE
+          const x = r * Math.sin(psi)
+          const z = D - r * Math.cos(psi)
+          const rise = Math.sqrt(1 - 1 / r)
+          const radial = [x / r, (z - D) / r]
+          const ways = shaderWays(D, x, z)
+          const where = `a body ${r} r_s from the hole, ${degrees} degrees round it, from ${D} r_s`
+          for (const [image, at, other] of [['primary', 0, false], ['second', 3, true]]) {
+            const [depth, wx, wz] = ways.slice(at, at + 3)
+            const along = wx * radial[0] + wz * radial[1]
+            const across = Math.sqrt(Math.max(1 - along * along, 0))
+            const [angle, deep] = directWay(D, r, psi, other)
+            t.near(`${where}: the ${image} image's ray, its angle from the radius in r, radians`, Math.atan2(across, rise * Math.abs(along)), angle, 1e-3)
+            // imageDepth is that way's depth times its length over s, (s n_r, n_t) / s: as a unit way, its depth
+            t.near('its depth, a unit way\'s', Math.abs(depth) * rise / Math.hypot(rise * along, across), deep, 1e-3)
+          }
+        }
+      }
+    }
+  })
+
   // A particle's shift as the field's step takes it, as a card rounds it: the climb out of the well
   // (climbedBy), its motion as the observer at rest beside it counts it (heldStill) and the Doppler factor
   // along the way its light leaves it (motionShift), which for each image is the way imageShift hands back,

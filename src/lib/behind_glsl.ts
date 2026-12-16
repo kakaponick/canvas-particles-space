@@ -390,6 +390,30 @@ ${CAMERA_LEG_GLSL}
     return outward * (reach * (rayTan.x - seenTan(straight, camera)));
   }
 
+  // How much of a body's disc across its own ray an image holds on the plane of its depth, as 1 over this: the depth
+  // of the ray's way through the place, "way" as imageShift hands it back (the observer at rest's), taken in the
+  // measure the place and its stretches are in, Schwarzschild's r and the angles round the hole, over the share of
+  // the body's own length that measure keeps along the radius. The image's place is the same for every point of the
+  // body along its ray, so the image is the body carried along that ray onto the plane, whose stretches imageShift
+  // takes. That observer measures a length along the radius 1 / sqrt(1 - r_s / r) times dr, so in r the ray's way
+  // along the radius and the body's length along it are both sqrt(1 - r_s / r) times theirs: the disc carried onto
+  // the plane is 1 / |n_z + (s - 1) n_r r_z| of its area times s, s = sqrt(1 - r_s / r), n_r and r_z the way's and
+  // the depth's parts along the radius. Near a horizon the way leaves along the radius, n_z near n_r r_z, and its
+  // depth taken alone, the observer's, ran to 0 beside the hole: the image of a body at the horizon held a thousand
+  // times its light and was drawn from the hole's centre out (16.12.2026). Written as the way's part across the
+  // radius over s, which near the horizon is b / r, and the part along it: where a horizon takes a body s is 0.03,
+  // and the part across as large, which a float keeps to millionths of itself
+  float imageDepth (vec2 at, float away, vec4 hole, vec3 eye, vec3 way) {
+    vec4 from = fromHole(at, away, hole, eye);
+    float size = length(from.xyz);
+    float unit = from.w * imageMass / SHADOW_RADII;
+    if (!(size > 0.0) || !(unit > 0.0)) return way.z;
+    vec3 radial = from.xyz / size;
+    float rise = sqrt(max(1.0 - unit / size, 0.000001));
+    float along = dot(way, radial);
+    return (way.z - along * radial.z) / rise + along * radial.z;
+  }
+
   // The way an image's light leaves a body round a spinning hole along Kerr's ray (F40), as the observer who
   // turns with space there sees it: the observer whose count of the body's motion the caller holds (kerrSeen of
   // step_light.ts and shift_light.ts, and the flows' gas, flowKerr of line_shaders.ts), so that 1 / (-p . u) is

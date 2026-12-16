@@ -200,7 +200,7 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // while it turns space, the step's spins and axes in the camera's frame, none for a hole that does not spin)
       float secondShift = 0.0;
       // The depth of the way each image's ray leaves the body, as its solve hands it (the still hole's ray, whose
-      // stretches the image's are): the primary's, the second's (imageShape's)
+      // stretches the image's are), in the measure its place is in (imageDepth): the primary's, the second's (imageShape's)
       vec2 leaves = vec2(1.0);
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
@@ -217,8 +217,9 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         bool solved = !fromStart && by == which;
         vec2 move = imageShift(at, depth, by == 0 ? mainHole : secondHole, eye, by == 0 ? spin.xy : spin.zw, !primary, seed, solved, stretch, leaving);
         if (solved) {
-          if (primary) leaves.x = leaving.z;
-          else leaves.y = leaving.z;
+          float deep = imageDepth(at, depth, by == 0 ? mainHole : secondHole, eye, leaving);
+          if (primary) leaves.x = deep;
+          else leaves.y = deep;
         }
         vec4 kerr = solved ? holeKerr(by == 1) : vec4(0.0);
         if (kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, by == 0 ? mainHole : secondHole, eye, kerr, leaving);
@@ -257,8 +258,8 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // Each image is the body's disc across its own ray mapped by the rays (imageShape): the disc's flat measure
       // at the primary's end (did.end, did.away), which its light was laid by, is the disc seen along the straight
       // line, sec = D / z times its round area, and an image whose ray leaves the body at the depth n_z of its way
-      // holds 1 / (sec n_z) of that, the disc that ray crosses carried onto the picture's plane along it, which the
-      // rays' stretches map. Behind the camera, where the light was laid by the point opposite, the second image's
+      // (in the measure of the place, imageDepth) holds 1 / (sec n_z) of that, the disc that ray crosses carried onto
+      // the picture's plane along it, which the rays' stretches map. Behind the camera, where the light was laid by the point opposite, the second image's
       // ray leaves toward the hole and not through the camera: counted as the straight line it was up to sec times
       // too bright, the beads round the ring at the defaults (16.12.2026). "flatWidth" is the width of the disc's flat
       // area at the primary's end, whose light the stroke's opacity holds over its width squared: the width drawn,
