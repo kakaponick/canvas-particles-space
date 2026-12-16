@@ -12,9 +12,9 @@
 // (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
 // come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
 // what the change owes from its diff against master by the table of "Checking a change", and runs each check
-// once: the processor's (lint and the audit, then the build, then `pnpm test` in the machine's threads but
-// two, LAW_JOBS) beside the card's (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn
-// themselves). Each runs against a limit set by its own runs in the log ("A check's limit"): past it, its
+// once, in three lanes side by side: the processor's (lint and the audit, then the build), the laws' (`pnpm test`
+// in the machine's threads but two, LAW_JOBS, which reads src/ itself and waits for no build) and the card's
+// (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn themselves). Each runs against a limit set by its own runs in the log ("A check's limit"): past it, its
 // process tree is stopped and it fails as hung. The first check that fails ends the landing: its output is
 // printed and the ticket given back.
 // Every check passing, the commit's message is given a paragraph of what each check printed and its seconds
@@ -444,9 +444,12 @@ const CHECKS = {
   'lab.mjs mirrors': { argv: () => node('scripts/lab.mjs', 'mirrors'), says: verdict },
   'lab.mjs disc': { argv: () => node('scripts/lab.mjs', 'disc'), says: verdict }
 }
-// The two lanes, each stages of checks run together: the processor's and the card's, side by side
+// The lanes, each stages of checks run together: the processor's, the laws' and the card's, side by side. The laws
+// bundle src/ themselves and read no build: run after lint and the build, they held each landing some 40 s longer
+// than those took (land.mjs log, 16.12.2026: lint 14 to 37 s, the build 17 to 39 s, the laws 828 to 1296 s)
 const LANES = {
-  processor: [['pnpm lint', 'audit'], ['pnpm build'], ['pnpm test']],
+  processor: [['pnpm lint', 'audit'], ['pnpm build']],
+  laws: [['pnpm test']],
   card: [['lab.mjs shaders'], ['lab.mjs mirrors'], ['lab.mjs disc']]
 }
 
@@ -563,11 +566,11 @@ function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder
 async function runChecks (owes, folder, ticket, halt) {
   const given = testChecks()
   const lanes = given
-    ? { processor: given.processor ?? [], card: given.card ?? [] }
+    ? { processor: given.processor ?? [], laws: given.laws ?? [], card: given.card ?? [] }
     : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
   // Each check's limit, from the log as it stands when the checks start
   const records = readLog(LANDINGS)
-  for (const check of [...lanes.processor.flat(), ...lanes.card.flat()]) {
+  for (const check of Object.values(lanes).flat(2)) {
     const limit = check.limit ? { seconds: check.limit, why: 'given' } : limitOf(check.name, records)
     check.limit = limit.seconds
     console.log(`  ${check.name}: ${limit.seconds} s of its own work at most (${limit.why}), ${check.queueLimit ?? QUEUE_LIMIT} s of one wait for the machine's turn`)
@@ -613,7 +616,7 @@ async function runChecks (owes, folder, ticket, halt) {
     clearInterval(watch)
   }
   // In the lanes' order, whatever order they ended in
-  const order = [...lanes.processor.flat(), ...lanes.card.flat()].map(check => check.name)
+  const order = Object.values(lanes).flat(2).map(check => check.name)
   results.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
   return { results, failed, halted }
 }

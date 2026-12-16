@@ -806,6 +806,97 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
   const moving = [0, 0, 0]
   // Steps the record at `o` by a frame of `scale`: 0, or 1 where it left the field, 2 where a horizon took it
   // (the one takenBy names)
+  // stepFlight's helpers that read or write the body's place and speed are functions of the model's, handed them,
+  // never closures inside stepFlight: a variable a closure holds lives in a context object V8 reads and writes on
+  // every use: 17 scenes of 300 bodies, up to 400 steps each, took 14.3 and 14.4 s so, 13.6 s now, the same bits,
+  // the two run in turn (16.12.2026)
+  //
+  // Space's carry and Hubble's drag over `share` of a frame of `scale`, on the place and the speed kept laid in
+  // `carried` (x, y, z, then the speed), written back there: read where it stands, at the pace of light along each
+  // hole's radius there (shellPace), Far Clock's share of it, the holes at `first` and `other`; the drag by the clock
+  // of the comoving frame it keeps its speed in round a lone still hole, gamma times its own (E61); `flowZ` the
+  // flight's, `lift` the main hole's well's
+  const carried = new Float64Array(6)
+  function carryBy (share, first, other, scale, flowZ, inertial, lift) {
+    let x = carried[0]
+    let y = carried[1]
+    let z = carried[2]
+    const kx = carried[3]
+    const ky = carried[4]
+    const kz = carried[5]
+    let pace = 1
+    for (let k = 0; k < (hasHole ? holes.length : 0); k++) {
+      const at = k === 0 ? first : other
+      pace *= shellPace(Math.hypot(x - at[0], y - at[1], z - at[2]), holes[k].shadow, holes[k].lift)
+    }
+    let drag = 1
+    if (comoved) {
+      const ox = x - first[0]
+      const oy = y - first[1]
+      const oz = z - first[2]
+      const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
+      const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
+      const clock = comovingClock(comovingOf(away, heavy, lift), (kx * ox + ky * oy + ownZ * oz) / away, kx, ky, ownZ)
+      drag = 1 + (Math.sqrt(1 + (kx * kx + ky * ky + ownZ * ownZ) / (light * light)) * clock - 1) * step.gravityFarClock
+    }
+    const grow = Math.exp(expansion * scale * share * (1 - step.gravityFarClock + pace * step.gravityFarClock))
+    x *= grow
+    y *= grow
+    z = step.holeDepth + (z - step.holeDepth) * grow
+    carried[0] = x
+    carried[1] = y
+    carried[2] = z
+    if (inertial) {
+      hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale * share * drag), light, dragged)
+      carried[3] = dragged[0]
+      carried[4] = dragged[1]
+      carried[5] = dragged[2]
+    }
+  }
+  // A kick of `span` frames of the flight's matter (or matter in orbit, `orbiting`) under Inertia and Orbital Force's
+  // medium at `rate` (kickOver of step_laws.ts): the share of the speed kept, the flight's, and the push's, the
+  // medium's rate times its speed with it
+  function kickBy (orbiting, span, rate, out) {
+    if (rate <= 0) {
+      out[0] = orbiting ? 1 : keptOver(span)
+      out[1] = 1 - out[0]
+      out[2] = orbiting ? span : pushOver(span)
+      return out
+    }
+    if (!orbiting && inertia <= 0) return out.fill(1 / (1 + rate)).fill(0, 0, 1).fill(1, 1, 2)
+    const a = orbiting || inertia >= 1 ? 0 : -Math.log(inertia)
+    const b = a > 0 ? a / (1 - inertia) : 1
+    const g = a + b * rate
+    out[0] = Math.exp(-g * span)
+    const gained = g * span < 1e-3 ? span * (1 - 0.5 * g * span) : (1 - out[0]) / g
+    out[1] = 1 - out[0]
+    out[2] = b * gained
+    return out
+  }
+  // The drag and the push's share of a kick under the medium at `rate` (kickOver), for the stream's turn
+  const drawOf = (orbiting, rate) => (orbiting || inertia >= 1 ? 0 : -Math.log(inertia)) + (orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)) * rate
+  const shareOf = orbiting => orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)
+  // The most of its own time a piece may take under Inertia's drag as the pull changes along it, the pull falling by
+  // Pull Falloff's powers and Relativity's two more (dragSpan of step_kerr.ts, E64), none at Inertia 1
+  const dragBound = (orbiting, along, fast, pull, nearest, rate) => orbiting || inertia >= 1 || inertia <= 0 ? 1e18
+    : dragSpan(along, fast, pull, nearest, step.gravityFalloff + (step.gravityRelativity > 0 ? 2 : 0), drawOf(orbiting, rate), shareOf(orbiting), light)
+  // The speed the kick that opens a piece of `span` leaves, into `into`: the kick (kickBy, with the medium's `rate`) at
+  // the speed kept and the pull (g) and the medium's turn (a) where the piece starts, or the stream's turn where it
+  // turns (`turning`, about w)
+  function openPiece (span, into, orbiting, turning, rate, kx, ky, kz, gx, gy, gz, ax, ay, az, flowZ, wx, wy, wz) {
+    if (!turning) {
+      kickBy(orbiting, span, rate, open)
+      into[0] = kx * open[0] + (gx + ax) * open[2]
+      into[1] = ky * open[0] + (gy + ay) * open[2]
+      into[2] = kz * open[0] + flowZ * open[1] + (gz + az) * open[2]
+      return
+    }
+    streamKick(span, drawOf(orbiting, rate), shareOf(orbiting), wx, wy, wz, kx, ky, kz, gx + ax, gy + ay, gz + az, flowZ)
+    into[0] = streamed[0]
+    into[1] = streamed[1]
+    into[2] = streamed[2]
+  }
+
   // A particle's step of `scale` frames (stepFlight), the pair placed back where it stands now after it, where
   // its birth and its leaving read it
   function stepOne (records, o, scale, slot) {
@@ -830,32 +921,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // Swirl Speed of the pull's circular rate there, drawing the flight's matter toward its speed at Orbital
     // Force / 50 of that rate (stepSpace)
     const orbitScale = orbiting ? 0 : step.orbitalStrength * ORBIT_FORCE_UNIT
-    // A kick of `span` frames under Inertia and that medium at `rate` (kickOver of step_laws.ts): the share of the
-    // speed kept, the flight's, and the push's, the medium's rate times its speed with it
-    const kick = (span, rate, out) => {
-      if (rate <= 0) {
-        out[0] = orbiting ? 1 : keptOver(span)
-        out[1] = 1 - out[0]
-        out[2] = orbiting ? span : pushOver(span)
-        return out
-      }
-      if (!orbiting && inertia <= 0) return out.fill(1 / (1 + rate)).fill(0, 0, 1).fill(1, 1, 2)
-      const a = orbiting || inertia >= 1 ? 0 : -Math.log(inertia)
-      const b = a > 0 ? a / (1 - inertia) : 1
-      const g = a + b * rate
-      out[0] = Math.exp(-g * span)
-      const gained = g * span < 1e-3 ? span * (1 - 0.5 * g * span) : (1 - out[0]) / g
-      out[1] = 1 - out[0]
-      out[2] = b * gained
-      return out
-    }
-    // The drag and the push's share of a kick under the medium at `rate` (kickOver), for the stream's turn
-    const drawOf = rate => (orbiting || inertia >= 1 ? 0 : -Math.log(inertia)) + (orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)) * rate
-    const shareOf = () => orbiting || inertia >= 1 ? 1 : -Math.log(inertia) / (1 - inertia)
-    // The most of its own time a piece may take under Inertia's drag as the pull changes along it, the pull falling by
-    // Pull Falloff's powers and Relativity's two more (dragSpan of step_kerr.ts, E64), none at Inertia 1
-    const dragBound = (along, fast, pull, nearest, rate) => orbiting || inertia >= 1 || inertia <= 0 ? 1e18
-      : dragSpan(along, fast, pull, nearest, step.gravityFalloff + (step.gravityRelativity > 0 ? 2 : 0), drawOf(rate), shareOf(), light)
+    // (its kicks, kickBy, drawOf, shareOf and dragBound, are the model's, handed `orbiting`)
     // The turn of the piece open (wx, wy, wz), its closing kick's, and whether one is
     let wx = 0
     let wy = 0
@@ -914,41 +980,25 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
     // drag by that frame's clock, gamma times its own, Far Clock's share of it (expand)
     comoved = hasHole && lift > 0 && !still
     const carries = expansion !== 0 && !still && (!orbiting || lift > 0)
-    // Space's carry and Hubble's drag over `share` of the frame, read where it stands: at the pace of light along each
-    // hole's radius there (shellPace), Far Clock's share of it, the holes at `first` and `other`; the drag by the
-    // clock of the comoving frame it keeps its speed in round a lone still hole, gamma times its own (E61)
-    const carry = (share, first, other) => {
-      let pace = 1
-      for (let k = 0; k < (hasHole ? holes.length : 0); k++) {
-        const at = k === 0 ? first : other
-        pace *= shellPace(Math.hypot(x - at[0], y - at[1], z - at[2]), holes[k].shadow, holes[k].lift)
-      }
-      let drag = 1
-      if (comoved) {
-        const ox = x - first[0]
-        const oy = y - first[1]
-        const oz = z - first[2]
-        const away = Math.max(Math.hypot(ox, oy, oz), 1e-12)
-        const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
-        const clock = comovingClock(comovingOf(away, heavy, lift), (kx * ox + ky * oy + ownZ * oz) / away, kx, ky, ownZ)
-        drag = 1 + (Math.sqrt(1 + (kx * kx + ky * ky + ownZ * ownZ) / (light * light)) * clock - 1) * step.gravityFarClock
-      }
-      const grow = Math.exp(expansion * scale * share * (1 - step.gravityFarClock + pace * step.gravityFarClock))
-      x *= grow
-      y *= grow
-      z = step.holeDepth + (z - step.holeDepth) * grow
-      if (inertial) {
-        hubbleDrag(kx, ky, kz, -flowZ, Math.exp(-expansion * scale * share * drag), light, dragged)
-        kx = dragged[0]
-        ky = dragged[1]
-        kz = dragged[2]
-      }
-    }
+    // Space's carry and Hubble's drag over half the frame (carryBy, on the place and the speed kept laid into `carried`
+    // and read back)
     if (carries) {
       const ownX = kx
       const ownY = ky
       const ownZ = flightKick(kx, ky, kz, -flowZ, 0, light)
-      carry(0.5, hole, second)
+      carried[0] = x
+      carried[1] = y
+      carried[2] = z
+      carried[3] = kx
+      carried[4] = ky
+      carried[5] = kz
+      carryBy(0.5, hole, second, scale, flowZ, inertial, lift)
+      x = carried[0]
+      y = carried[1]
+      z = carried[2]
+      kx = carried[3]
+      ky = carried[4]
+      kz = carried[5]
       const away = ownX * x + ownY * y + ownZ * (z - step.holeDepth)
       const side = z > farZ || x * x + y * y > (EXPANSE_SIDE * spawnRadius) ** 2
       if (expansion > 0) carriedOut = side && !orbiting
@@ -1099,10 +1149,13 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       const ownNow = owned || entering
       // (and outside both floors, read in each hole's own frame, inside which a body moves by that hole's own law beside
       // the other's pull, E31, E67 and E66: stepSpace's pairOwnFloor)
-      const paired = !ownNow && exactPair && !orbiting && holes.every((h, k) => {
+      // (every hole, in a loop of its own: an arrow here would hold the place in a context, as carryBy says)
+      let paired = !ownNow && exactPair && !orbiting
+      for (let k = 0; paired && k < holes.length; k++) {
+        const h = holes[k]
         const distSq = (x - h.at[0]) ** 2 + (y - h.at[1]) ** 2 + (z - h.at[2]) ** 2
-        return distSq < h.reach * h.reach && ownDistSq(x, y, z, k) >= pair.floors[k] * pair.floors[k]
-      })
+        paired = distSq < h.reach * h.reach && ownDistSq(x, y, z, k) >= pair.floors[k] * pair.floors[k]
+      }
       const whirled = paired && (spunPair || pairStirs)
       rode.fill(0)
       for (let k = 0; hasHole && k < holes.length; k++) {
@@ -1195,7 +1248,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         fz = fz * sPace + cz
       }
       if (closeSpan < 0) shut.fill(0).fill(1, 0, 1)
-      else kick(closeSpan, rate, shut)
+      else kickBy(orbiting, closeSpan, rate, shut)
       if (whirled || whirl || entering) {
         // Where a hole of the pair spins, the pair's field where the round stands and the rate of w in it
         // (pairWhirled of step_pair_whirl.ts), at the speed the closing kick leaves; the speed kept is made w as
@@ -1291,7 +1344,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       if (!whirled) turnedBy.fill(0)
       if (left <= 0 && !inertial) break
       if (closeSpan >= 0 && wx * wx + wy * wy + wz * wz > 0) {
-        streamKick(closeSpan, drawOf(rate), shareOf(), wx, wy, wz, kx, ky, kz, fx + ax, fy + ay, fz + az, flowZ)
+        streamKick(closeSpan, drawOf(orbiting, rate), shareOf(orbiting), wx, wy, wz, kx, ky, kz, fx + ax, fy + ay, fz + az, flowZ)
         kx = streamed[0]
         ky = streamed[1]
         kz = streamed[2]
@@ -1384,19 +1437,6 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           rides[c] = -fieldAt[PAIR_FIELD_CARRY + c]
         }
       }
-      const opening = (span, into) => {
-        if (!turning) {
-          kick(span, rate, open)
-          into[0] = kx * open[0] + (gx + ax) * open[2]
-          into[1] = ky * open[0] + (gy + ay) * open[2]
-          into[2] = kz * open[0] + flowZ * open[1] + (gz + az) * open[2]
-          return
-        }
-        streamKick(span, drawOf(rate), shareOf(), wx, wy, wz, kx, ky, kz, gx + ax, gy + ay, gz + az, flowZ)
-        into[0] = streamed[0]
-        into[1] = streamed[1]
-        into[2] = streamed[2]
-      }
       // The piece's far time, and its own time in it at the pace of its clock where the move at the speed the
       // opening kick leaves is halfway, found in rounds as the step finds it: where the piece starts, whose pace
       // bounds the piece, then twice at its middle while Far Clock is on (or round a spin, with relativity's
@@ -1420,7 +1460,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         if (inertial) {
           const bound = Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest,
             Math.hypot(rides[0], rides[1], rides[2]) * time, pace),
-          dragBound(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate) / pace) / fine
+          dragBound(orbiting, kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate) / pace) / fine
           if (i < pieces - 1) span = Math.min(left, bound)
           else if (left > bound) rushed = true
         }
@@ -1432,7 +1472,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
         let ry = y
         let rz = z
         for (let round = 0; round <= middles; round++) {
-          opening(0.5 * lived, beside)
+          openPiece(0.5 * lived, beside, orbiting, turning, rate, kx, ky, kz, gx, gy, gz, ax, ay, az, flowZ, wx, wy, wz)
           ridden = lived * time
           streamMove(0.5 * ridden, tx, ty, tz, rides[0], rides[1], rides[2])
           rx = x + streamed[0]
@@ -1501,7 +1541,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       let slope = 0
       let ownBound = Infinity
       for (let round = 0; round <= rounds; round++) {
-        opening(0.5 * lived, moving)
+        openPiece(0.5 * lived, moving, orbiting, turning, rate, kx, ky, kz, gx, gy, gz, ax, ay, az, flowZ, wx, wy, wz)
         const [mx, my, mz] = moving
         if (pairMoves) placePair(midPair, scale, left - (lived > 0 ? 0.5 * span : 0))
         // Where the round reads its clock, in s from where the piece starts: the middle of its move, and while Far
@@ -1579,7 +1619,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           paceStart = Math.max(paceHere, 1e-20)
           if (inertial && nearest < 1e17) {
             ownBound = Math.min(pieceSpan(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), room, wide, nearest, turnSpeed, 1),
-              dragBound(kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate)) / fine
+              dragBound(orbiting, kx * roomX + ky * roomY + kz * roomZ, Math.hypot(kx, ky, kz), Math.hypot(gx, gy, gz), nearest, rate)) / fine
             const bound = ownBound / paceStart
             if (i < pieces - 1) span = Math.min(left, bound)
             else if (left > bound) rushed = true
@@ -1591,7 +1631,7 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
           lived = ownSpan(span, paceStart, slope)
         } else lived = span * paceHere
       }
-      opening(0.5 * lived, moving)
+      openPiece(0.5 * lived, moving, orbiting, turning, rate, kx, ky, kz, gx, gy, gz, ax, ay, az, flowZ, wx, wy, wz)
       let [mx, my, mz] = moving
       fromX = x
       fromY = y
@@ -1664,7 +1704,21 @@ export function stepModel (m, step, { spawnRadius, speedVariance }, { fine = 1, 
       kz -= fieldAt[PAIR_FIELD_CARRY + 2] * time
     }
     // The other half of the frame's carry and drag, read where the pieces left it, the holes where the frame ends (E63)
-    if (carries) carry(0.5, holes[0].at, holes[holes.length - 1].at)
+    if (carries) {
+      carried[0] = x
+      carried[1] = y
+      carried[2] = z
+      carried[3] = kx
+      carried[4] = ky
+      carried[5] = kz
+      carryBy(0.5, holes[0].at, holes[holes.length - 1].at, scale, flowZ, inertial, lift)
+      x = carried[0]
+      y = carried[1]
+      z = carried[2]
+      kx = carried[3]
+      ky = carried[4]
+      kz = carried[5]
+    }
     let outside = z <= 0 || (z > farZ && kz > 0)
     if (orbiting && !outside) {
       // Orbit Drag takes its speed round the hole by the radians it turned, and past Jet Length it is made anew

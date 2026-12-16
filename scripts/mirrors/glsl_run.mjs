@@ -43,6 +43,12 @@
 // it, run through floatProgram of scripts/lab/glsl.js on a sweep of inputs (every quadrant, sizes from 1e-6
 // to 1e6, the ends), its floats handed back as their bits, and the compiler's expansion fitted to them here
 // until it gives those bits (atan2 below: its multiply-adds in one rounding, its ratio by the inverse).
+// Its speed: the mirrors' rows took 2 380 s of a fresh `pnpm test`'s 19 300 (16.12.2026), echoOutrunSky's 12 to 78 s
+// a row alone, all of it this reader. Each expression made into a function of its own instead of the switch, a
+// loop for Float64Array.map and no copy of a vector made fresh gained nothing, before and after run in turn (one
+// row 11.6 to 12.6 s, 11.9 to 12.0 s after): what a read costs is its names, a Map a block and a call looked up by
+// name at each read. A change to the reader for speed is timed so, every number of every row hashed both ways
+// before and after, the same bits.
 
 export const CARD = { single: true, direct3d: true }
 
