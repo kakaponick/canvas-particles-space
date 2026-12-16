@@ -10,12 +10,12 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   read a cut's place off the camera's distance for the widest frame; `measure({ light })` tells the layer a
   dark patch lies in (front or behind the holes) before a cause is guessed.
 
-### A light-time solve's roots checked on the card by hand (2026-12-16)
-- Missing: a mirror row of `retardedDelay` itself, run on the card over Expansion's range, that holds every drawn
-  image's end within its own light time (`mcVittieTime`'s row checks the time, not the solve that roots it).
-- Where: `src/lib/step_retarded.ts`, `scripts/mirrors/rows.mjs`; the habit: a scratch text that evaluates the light
-  time again at the solve's end, writes end, d(end) and the last round into `v_secondStroke` and a NaN into a slot
-  where they part, run by `step_pair.mjs same <text> --steps 30 --show 3`: its count of no-numbers is the count.
+### A stroke cut where the straight line put it, found in a still (2026-12-16)
+- Missing: a law that runs the step's seenStroke and stroke on a field's records in Node (as the mirror rows run one
+  function), so a stroke cut, culled or shifted out of order fails a law rather than a still read by eye: a shrinking
+  space's field stood in a rectangle 0.46 of the frame at Expansion -1 for a landing and a review.
+- Where: `src/lib/step_seen.ts`, `src/lib/step_stroke.ts`, `scripts/mirrors/glsl_run.mjs`; the habit: a still at the
+  slider's ends, cropped and enlarged, read for a straight edge the scene's matter has no reason for.
 
 ### Stills of a change while the film server's previews were down (2026-12-15)
 - Missing: `space.mjs still --dist <dist> --set '<json>' --seed <n>`, a build's page in a profile kept warm, and

@@ -82,14 +82,19 @@ take it, read before a task of it.
     toward the line's reach, and from a found time beside a lost one by its own time or no nearer the lost one than
     halfway; a solve that ends past the cone, or at its line's reach, keeps its time and no b, so the next frame's
     starts there and goes on;
-  - in a shrinking space the solve brackets its root and closes on it by false position, eight rounds (Illinois), and
-    ends at the place nearest its root; a secant there, its slope near 1, ended strokes up to 900 frames off a root;
+  - the solve brackets its root and closes on it by false position (Illinois, `bracketRound`), eight rounds in a
+    shrinking space and for an unseeded image, four from a seed in a growing one, halving toward a lost place, and
+    ends at the place nearest its root, whose b seeds the next frame; the mirror row `retardedDelay` holds every
+    root within 1% of the law's;
+  - a secant there ended a shrinking space's strokes up to 900 frames off a root, left a growing space's newborn up to
+    20% of its time off, and, one round from a seed that took the frame before's end for a root, 93% of the strokes at
+    Expansion 0.3 a third to all of their time off;
   - an image whose solve met no root is not drawn that frame (`imagePastCone`, `seenStroke`): one that ends past the
     cone, at its line's reach or on a step toward the cone's edge; there the next frame's solve starts afresh.
     Drawn, such images took the 7 000 to 100 000 frames the solve was held at, and a shrinking space blued them past
     what a float holds (Expansion -0.1 to -1);
-  - in a shrinking space too one whose nearest place's light time is not its own within a quarter of the frame's span
-    and half a percent: light that never reaches the camera (`comovingLightTime`'s horizon).
+  - one whose bracket's nearest place's light time is not its own within a quarter of the frame's span and half a
+    percent: light that never reaches the camera (`comovingLightTime`'s horizon).
 
 ## It sees a place carried with the growth where the place stood when its light left
 
@@ -116,7 +121,10 @@ below 0 is Kottler's sliced the other way in time, the observer moving in at dR 
 keep through the turn, so within the growth's horizon (`growthHorizon` of |g|) the same laws with g below 0: it sees
 the ray of b' where `comovingRay` carries the static camera's direction, a boost toward the hole that shows the shadow
 smaller, every ray's E above 0 and its sky at the growth's horizon past the hole (`comovingSweep`, the composite's
-too), its shadow, ring and the field's images (`comovingShadow`, `comovingRing`, `comovingTan`). Size's shadow asks a
+too), its shadow, ring and the field's images (`comovingShadow`, `comovingRing`, `comovingTan`). The boost draws the
+picture in toward the hole, so a place the straight line puts past the frame's edge is seen inside it: a stroke is cut
+to the picture where the rays put it (`seenStroke`, `stroke`). Cut where the straight line put it, the field stood in
+a rectangle 0.46 of the frame at Expansion -1, with straight edges. Size's shadow asks a
 heavier hole: along k above 1 the camera stands nearer, 1 / (k u0) of its r_s off, toward a horizon, u0^2 (1 - k u0) =
 g0^2, and no nearer than `CLOSEST_CAMERA`; the shadow it sees grows to a largest and, where that horizon is the
 growth's, shrinks to nothing on it, the boost toward the hole reaching light's speed. `comovingCamera` finds the largest

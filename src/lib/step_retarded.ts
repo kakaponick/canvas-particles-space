@@ -295,12 +295,13 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
     float d0 = kept.x;
     float s1 = seeded ? clamp(kept.x, -reach, reach) : (grown ? clamp(kept.x, 0.0, reach) : 0.0);
     float d1 = 0.0;
-    // A count the compiler is not told, so it writes lightDelay and pastPlace out once; in a shrinking space eight
-    // rounds of a bracket (shrinkingRound)
-    int rounds = imageGrowth < 0.0 ? 8 : (seeded ? 1 : 3);
+    // A count the compiler is not told, so it writes lightDelay and pastPlace out once; while the camera moves with the
+    // growth, rounds of a bracket (bracketRound): eight in a shrinking space and for an unseeded image, four from a seed
+    bool bracketed = grown;
+    int rounds = bracketed ? (imageGrowth < 0.0 || !seeded ? 8 : 4) : (seeded ? 1 : 3);
     vec3 lo = vec3(0.0);
     vec3 hi = vec3(0.0);
-    vec2 best = vec2(0.0, 1.0e30);
+    vec3 best = vec3(0.0, 1.0e30, 0.0);
     bool lastUp = false;
     vec2 delay = vec2(0.0);
     from = vec3(0.0);
@@ -311,20 +312,23 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
         float least = grown ? 1000.0 : most;
         float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
         float cone = pastCone(s0, d0, s1, d1, lost, reach, seeded || rounds > 1);
-        // in a shrinking space the end is the bracket's nearest place, every drawn stroke's light time its own
-        if (abs(d1 - s1) < best.y) best = vec2(s1, abs(d1 - s1));
-        float end = clamp(cone > -1.0e29 ? cone : (imageGrowth < 0.0 ? best.x : (d1 - slope * s1) / (1.0 - slope)), -reach, reach);
+        // the bracket's end is its nearest place, every drawn stroke's light time its own, and its b the next frame's seed
+        if (bracketed && d1 < lost && abs(d1 - s1) < best.y) best = vec3(s1, abs(d1 - s1), seed);
+        float end = clamp(bracketed ? best.x : (cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope)), -reach, reach);
         float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
-        kept = vec2(end, d1 >= lost ? 0.0 : seed);
+        kept = vec2(end, bracketed ? best.z : (d1 >= lost ? 0.0 : seed));
         // past the cone, held at the line's reach, or a step toward the cone's edge (pastCone) and not the secant's root:
         // the solve met no root (as the stepped past's below). In a shrinking space the next frame's solve starts afresh
         // from the frame's end, where its roots lie near (some 45 to 250 frames at Expansion -0.3): carried on from a step
         // toward the cone it took that step for a root and walked it down by halves from the line's reach, each frame
         // drawn at 100 000, 50 000, 25 000 frames of light
-        imagePastCone = grown && (d1 >= lost || abs(end) >= 0.999 * reach || cone > -1.0e29);
-        // and in a shrinking space a nearest place whose light's time is not its own within a quarter of the frame's span
-        // and half a percent: no root lies there
-        if (imageGrowth < 0.0 && best.y > 0.25 * span + 0.005 * abs(best.x)) imagePastCone = true;
+        imagePastCone = grown && (abs(end) >= 0.999 * reach || (!bracketed && (d1 >= lost || cone > -1.0e29)));
+        // and the bracket's nearest place whose light's time is not its own within a quarter of the frame's span and half a
+        // percent: no root lies there
+        if (bracketed && best.y > 0.25 * span + 0.005 * abs(best.x)) {
+          imagePastCone = true;
+          kept.y = 0.0;
+        }
         if (imagePastCone && imageGrowth < 0.0) kept = vec2(0.0);
 ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || end < -shared - span)) {
           imageLost = true;
@@ -337,10 +341,10 @@ ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || e
       else if (i > 0 && i < rounds) {
         float most = delaySlope(at, speed, pull, rate, s1, hole, eye, light);
         // two rounds within a hundredth of a frame give a slope of floats' noise, which took the step to a slope of 0.999
-        float slope = i > 1 && abs(s1 - s0) > (imageGrowth < 0.0 ? 0.01 * span : 0.000001) ? clamp((d1 - d0) / (s1 - s0), grown ? -1000.0 : -most, imageGrowth < 0.0 ? min(most, 0.9) : most) : 0.0;
+        float slope = i > 1 && abs(s1 - s0) > (bracketed ? 0.01 * span : 0.000001) ? clamp((d1 - d0) / (s1 - s0), grown ? -1000.0 : -most, bracketed ? min(most, 0.9) : most) : 0.0;
         float cone = pastCone(s0, d0, s1, d1, lost, reach, i > 1);
         float s = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
-        if (imageGrowth < 0.0 && cone < -1.0e29) s = shrinkingRound(s1, d1, slope, reach, lo, hi, best, lastUp);
+        if (bracketed) s = bracketRound(s1, d1, seed, slope, reach, cone, d1 >= lost, lo, hi, best, lastUp);
         if (i == 1) seed = 0.0;
         s0 = s1;
         d0 = d1;

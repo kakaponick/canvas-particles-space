@@ -22,6 +22,10 @@ is the law's own"); the change that makes the law hold enters it as a law and de
   the reference front. Waiting: one law of `scripts/laws/echo.mjs`.
 - **F43, every image where its particle stood when its light left**, at Base Speed 0.3 too. Waiting: one law of
   `scripts/laws/rays.mjs`.
+- **G19, a body's image as large as the space that moves with it shows it**: far from a still hole the comoving
+  camera's disc of a body within 2% of FLRW's solid angle, 1 / (a_e chi)^2; the straight line's depth in the hole's
+  measure stretched by comovingSeen's map draws it up to 7% larger at Expansion 10 and 37% at -1, 22 to 24 degrees
+  off the hole. Waiting: one law of `scripts/laws/rays.mjs`.
 - **G17, a seek's frame of the merger over the sheet**: the same bytes from one play to the next. Waiting:
   `lab.mjs seek`'s Merger scene.
 

@@ -149,7 +149,14 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
       vec2 away = vec2(seenFrom.z, seenTo.z) / (pivot / s_focal);
       vec3 disc = behind ? discOf(vec2(length(seenFrom), length(seenTo)) / (pivot / s_focal), vanish) : discOf(away, end);
       if (behind) disc.z *= length(seenFrom) * length(seenTo) * length(vec3((end - vanish) / s_focal, 1.0)) / (seenFrom.z * seenTo.z);
+#if STEP_GROW
+      // A shrinking space's camera moves in and sees the sky drawn in toward the hole (comovingTan): a place the straight
+      // line puts past the picture's edge comes into it, so the stroke cuts it where the rays put it. Cut here, the
+      // field showed in a rectangle 0.46 of the frame at Expansion -1, with straight edges
+      else if (imageGrowth >= 0.0 && offPicture(start, end, disc.x)) return false;
+#else
       else if (offPicture(start, end, disc.x)) return false;
+#endif
       did.drawn = true;
       did.start = start;
       did.end = end;

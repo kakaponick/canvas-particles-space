@@ -110,7 +110,12 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
     float margin = max(MIN_CLIP_MARGIN, lineWidth * 0.5 + 2.0);
     vec2 low = vec2(-margin);
     vec2 high = vec2(s_width, s_height) + margin;
+#if STEP_GROW
+    // (where the rays put it, below, in a shrinking space: seenStroke)
+    if (imageGrowth >= 0.0 && !behindCamera && (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high)))) {
+#else
     if (!behindCamera && (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high)))) {
+#endif
       vec2 delta = end - start;
       vec2 span = vec2(0.0, 1.0);
       if (!clipAgainst(-delta.x, start.x - low.x, span) || !clipAgainst(delta.x, high.x - start.x, span) ||
@@ -329,6 +334,24 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       }
       if (rayShift != 0.0) opacity *= shiftLight(rayShift, s_particleBeam);
     }
+#if STEP_GROW
+    // In a shrinking space the stroke is cut to the picture where the rays put it (seenStroke): its light's share with
+    // it, and where it crosses to the other layer, that place along what is left
+    if (imageGrowth < 0.0 && (any(lessThan(start, low)) || any(greaterThan(start, high)) || any(lessThan(end, low)) || any(greaterThan(end, high)))) {
+      vec2 delta = end - start;
+      vec2 span = vec2(0.0, 1.0);
+      if (!clipAgainst(-delta.x, start.x - low.x, span) || !clipAgainst(delta.x, high.x - start.x, span) ||
+        !clipAgainst(-delta.y, start.y - low.y, span) || !clipAgainst(delta.y, high.y - start.y, span)) return;
+      end = start + delta * span.y;
+      start += delta * span.x;
+      opacity *= span.y - span.x;
+      if (cut > 0.0) {
+        float moved = (cut - span.x) / (span.y - span.x);
+        if (moved <= 0.0) front = !front;
+        cut = moved <= 0.0 || moved >= 1.0 ? 0.0 : clamp(moved, 0.001, 0.999);
+      }
+    }
+#endif
     segment = vec4(start, end);
     // A disc's gas is a black body seen at its heat times the shift, whose colour the stroke takes; the rest
     // is the palette's, its colour turned by Doppler Tint for each doubling

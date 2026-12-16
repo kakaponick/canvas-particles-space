@@ -2394,6 +2394,57 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // Far from the hole McVittie's space is de Sitter's, which flat FLRW slices too: a camera and a place that move with
+  // the space, the camera D = 1 from the hole and H D its speed (the default hole's comoving cameras' g / u), the place
+  // at comoving x, its light leaving when the scale was a_e = 1 / (1 + H chi), chi = |x - x_c| light's comoving way. The
+  // FLRW observer sees it along x - x_c, at a solid angle 1 / (a_e chi)^2 for a body of unit size. The scene draws it on
+  // the straight line in the hole's static measure, to where it stood, a_e x (Kottler's light runs straight in R and
+  // phi with no mass), and turns that line's angle from the hole by comovingSeen; its disc there is the straight line's
+  // at that depth, stretched as comovingSeen's map stretches it (footprint, imageGain)
+  const flrwPlaces = [[0, 0.001, 0.2], [0.2, 0, 0], [0.32, 0.16, -0.2], [0, 0.24, 0.4], [0.12, 0.12, -0.6], [0.4, 0, 0], [0, 0.08, -0.8]]
+  const flrwSeen = (beta, x) => {
+    const rs = 1e-9
+    const xc = [0, 0, -1]
+    const H = beta
+    const d = x.map((v, i) => v - xc[i])
+    const chi = Math.hypot(...d)
+    const ae = 1 / (1 + H * chi)
+    if (!(ae > 0)) return null
+    const angleOf = p => Math.acos(p[2] / Math.hypot(...p))
+    const at = x.map(v => v * ae)
+    const line = at.map((v, i) => v - xc[i])
+    const depth = Math.hypot(...line)
+    const alpha = angleOf(line)
+    const turned = a => { const c = comovingSeen(Math.sin(a), Math.cos(a), rs, H * rs); return c && Math.atan2(c.sine, c.cosine) }
+    const seen = turned(alpha)
+    const step = 1e-5
+    const slope = (turned(alpha + step) - turned(alpha - step)) / (2 * step)
+    const stretch = alpha > 1e-3 ? slope * Math.sin(seen) / Math.sin(alpha) : slope * slope
+    return { nature: angleOf(d), seen, straight: alpha, share: stretch / depth ** 2 * (ae * chi) ** 2 }
+  }
+  // (the default hole seen 28.87 r_s off, its growth 0.0257 a unit of Expansion, as the mirror rows' comoving cameras)
+  const flrwBetas = () => [1.2, 3, 10, -0.3, -1].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion)).filter(({ u, g }) => !pastHorizon(u, g)).map(({ u, g }) => g / u)
+  law('A camera that moves with the space sees a place far from a still hole where the FLRW observer that moves with it does, to 0.01 degree, at the default hole\'s comoving cameras growing (Expansion 1.2, 3, 10) and shrinking (-0.3, -1): its straight line in the hole\'s measure turned by comovingSeen. Shrinking, that turn draws the picture in toward the hole, so a place the straight line puts past the frame\'s edge is seen inside it, and the step cuts a stroke where the rays put it (stroke, seenStroke)', t => {
+    for (const beta of flrwBetas()) {
+      let drawnIn = 0
+      for (const x of flrwPlaces) {
+        const seen = flrwSeen(beta, x)
+        if (!seen) continue
+        t.within(`H D ${beta.toFixed(3)}, the place at ${x.join(', ')}: degrees from the hole`, seen.seen / DEGREE, seen.nature / DEGREE, 0.01)
+        drawnIn = Math.max(drawnIn, beta < 0 ? seen.straight / seen.seen : 0)
+      }
+      if (beta < -0.2) t.above(`H D ${beta.toFixed(3)}: the most the turn draws a place in toward the hole, the straight line's angle over the seen`, drawnIn, 1.2)
+    }
+  })
+  waiting('G19', 'A camera that moves with the space sees a body far from a still hole as large as the FLRW observer does, within 2% of its solid angle, at the default hole\'s comoving cameras growing (Expansion 1.2, 3, 10) and shrinking (-0.3, -1): its disc at the straight line\'s depth in the hole\'s measure stretched by comovingSeen\'s map, against 1 / (a_e chi)^2', t => {
+    for (const beta of flrwBetas()) {
+      for (const x of flrwPlaces) {
+        const seen = flrwSeen(beta, x)
+        if (seen) t.within(`H D ${beta.toFixed(3)}, the place at ${x.join(', ')}: the solid angle drawn over FLRW's`, seen.share, 1, 0.02)
+      }
+    }
+  })
+
   // The step's place stands on its far clock's slice of the frame's end, sliceLead later by McVittie's clock than
   // the camera's moment there (F41's remainder): the place comovingImage names at 1 / "now" on McVittie's slice is
   // carried on along its comoving line to where the step has it, R_p = comovingPast(1 / now, -sliceLead(R_p)), and

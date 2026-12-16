@@ -658,7 +658,67 @@ export function mirrorRows (m) {
       return { far, swept: sweep + legOf(b, camera), b, camera, g }
     })))
   }).filter(({ far, swept, b, g }) => Math.abs(g) * b < 0.95 && (g > 0 ? leavingCosine(1 / far, swept, b) >= 0 || (1 - 1 / far) / (far * far) > g * g : (1 - 1 / far) / (far * far) > g * g))
-  const imagedPoints = () => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
+  // The law's root for the row retardedDelay: a place `px`, `pz` of the camera's measure round a hole `hz` px of shadow
+  // 1 000 deep and as far from the camera's plane (its r_s hz / SHADOW_RADII, light a r_s a frame), carried with the
+  // growth `g`: the first time s, in frames, at which the light of its primary image from where its line put it s + the
+  // step's slice lead back by McVittie's clock (comovingPast, sliceLead) takes s to come, by bisection, within 3 000
+  // frames; -1 for none. Its light's time is NaN where none reaches the camera, which counts as none arriving
+  // The step's numbers of McVittie's comoving frame round a hole of growth `g` whose shadow is `hz` px at the pivot 1 000
+  // deep, the focal length 1 000 px, as advance sets them (particle_simulation.ts, step_numbers.ts): the turnaround
+  // radius is the growth's own, either way
+  const comovingFrame = (g, hz) => {
+    const lift = turnaroundLift(Math.abs(g))
+    const turn = m.units.PHOTON_SPHERE + lift
+    return { holeDepth: 1000, focal: 1000, holeLift: lift, holeTurn: turn, holeWay: Math.sign(g), holeFlow: Math.sign(g) / Math.sqrt(2 * turn),
+      holeRoot: Math.sqrt(lift), holeTop: 2 * Math.sqrt(lift * turn), holeScale: SHADOW_RADII / (hz * turn), holeHalf: 0.5 / lift }
+  }
+  const rootsMade = new Map()
+  const retardedRoot = ({ px, pz, hz, g }) => {
+    const key = [px, pz, hz, g].join()
+    if (rootsMade.has(key)) return rootsMade.get(key)
+    const unit = hz / SHADOW_RADII
+    const camera = 1000 / unit
+    const dx = Math.abs(px) / unit
+    const dz = (pz - 1000) / unit
+    const far = Math.hypot(dx, dz)
+    const psi = Math.atan2(dx, -dz)
+    const lead = sliceLead(far, camera, g)
+    const late = s => {
+      // a place its line put inside the hole's horizon sends no light (growthReach)
+      const now = comovingPast(1 / far, s + lead, g)
+      if (!(now < 1)) return Infinity
+      const place = Math.max(1 / now, 1.01)
+      let low = 1e-9
+      let high = camera / Math.sqrt(1 - 1 / camera) * (1 - 1e-12)
+      for (let i = 0; i < 60; i++) {
+        const b = 0.5 * (low + high)
+        if (rayImpact(1 / place, psi + legOf(b, camera)) > b) low = b
+        else high = b
+      }
+      const b = 0.5 * (low + high)
+      const time = comovingLightTime(1 / place, b, camera, g, leavingCosine(1 / place, psi + legOf(b, camera), b) < 0)
+      return Number.isFinite(time) ? time - s : Infinity
+    }
+    let root = -1
+    let before = late(0)
+    for (let s = 4; s <= 3000 && root < 0; s += 4) {
+      const now = late(s)
+      if (Number.isFinite(before) && Number.isFinite(now) && before > 0 && now <= 0) {
+        let low = s - 4
+        let high = s
+        for (let i = 0; i < 50; i++) {
+          const mid = 0.5 * (low + high)
+          if (late(mid) > 0) low = mid
+          else high = mid
+        }
+        root = 0.5 * (low + high)
+      }
+      before = now
+    }
+    rootsMade.set(key, root)
+    return root
+  }
+  const imagedPoints = () =>[[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
     .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
       const psi = degrees * Math.PI / 180
       const away = camera - r * Math.cos(psi)
@@ -1600,6 +1660,39 @@ export function mirrorRows (m) {
       // As a share of the time: the table's reach (imageTime's 0.001) over e, and the time's share left after the
       // growth's legs take theirs off Schwarzschild's (some 2.5 times at Expansion 10)
       tolerance: 0.003
+    },
+    {
+      name: 'retardedDelay',
+      law: 'how long before the frame\'s end a place carried with the growth stood where the light of its primary image the camera that moves with the growth sees now left it: the root of t = T(x(t)) (F41)',
+      // The card's: the step's solve, its rounds and their bracket in a shrinking space, a place handed the growth's carry
+      // as its speed, so it moves with the growth alone, its image not drawn (-1) where the solve met no root. Its twin:
+      // the place taken back along McVittie's line (comovingPast, past the step's slice, sliceLead), its b solved as
+      // comovingTimedPoints solves it, its time comovingLightTime's, the root by bisection
+      sides: [
+        glsl('step', 'retardedDelay', {
+          run: `imageGrowth = g; imageMass = 1.0; vec4 hole = vec4(0.0, 0.0, hz, 1000.0); vec3 eye = vec3(0.0, 0.0, 1000.0); vec3 at = vec3(px, py, pz); ` +
+            `vec3 from = at - vec3(0.0, 0.0, 1000.0); float unit = hz / ${SHADOW_RADII.toFixed(8)}; ` +
+            'vec3 speed = from * (max(comoving(from).x, 0.000001) * imageGrowth * light / unit); vec2 kept = vec2(0.0); vec3 left; vec3 reached; ' +
+            'vec2 delay = retardedDelay(at, speed, vec3(0.0), vec3(0.0), hole, eye, light, 0.0, 1.0, false, kept, false, -1.0, left, reached); ' +
+            'float end = imagePastCone || imageLost ? -1.0 : delay.x;',
+          gives: ['end'],
+          uniforms: ({ g, hz }) => ({ u_lightTime: timeTable(), u_rayImage: rayTable(), u_step: stepWith(m, comovingFrame(g, hz)) })
+        }),
+        ts('light_time.ts', 'comovingLightTime', input => [retardedRoot(input)])
+      ],
+      // Places on the default hole's cameras that move with the growth, growing and shrinking, from 3 r_s to the camera's
+      // own distance and round the hole from beside the camera to behind the hole, in front of the camera, whose
+      // primary image's light the camera receives at a root within 3 000 frames
+      inputs: later(() => [...comovingCameras(), ...shrinkingCameras()].flatMap(({ u, g }) => [3, 6, 12, 0.5 / u, 0.9 / u].flatMap(far =>
+        [20, 60, 110, 160].map(degrees => {
+          const psi = degrees * Math.PI / 180
+          const unit = 1000 * u
+          return { px: unit * far * Math.sin(psi), py: 0, pz: 1000 - unit * far * Math.cos(psi), hz: unit * SHADOW_RADII, g, light: unit }
+        }))).filter(input => input.pz > 100 && retardedRoot(input) > 0)),
+      // In doubles the twin roots the law and the card's text its solve, the light time off the table, so it says what
+      // the solve's bracket holds a drawn root to: a quarter of the frame's span and half a percent (shrinkingRound)
+      said: 0.01,
+      tolerance: 0.01
     },
     {
       name: 'dent',

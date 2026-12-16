@@ -2,7 +2,7 @@
 // docs/physics_plan.md, docs/scene/comoving_camera.md): where a place carried with the growth stood (comovingPast),
 // how much later the step's far clock's slice stands than McVittie's (sliceLead, sliceFrames), how far back a place's
 // line reaches (growthReach), the camera's own clock over a frame (cameraSpan), a solve's step past the cone (pastCone)
-// and a shrinking space's round of it (shrinkingRound). In a shrinking space (imageGrowth
+// and a round of its bracket (bracketRound). In a shrinking space (imageGrowth
 // below 0; F41's remainder, 14.12.2026) McVittie's metric at a steady H below 0 is Kottler's sliced the other way in
 // time: the same laws with g below 0, the step's far clock turned with it (sliceLead). field_step.ts joins it before step_past.ts, whose stepped past reads it, and step_retarded.ts's text
 // after it; the laws' stand-ins take it with RETARDED_GLSL. It reads the comoving camera's lighter hole and growth
@@ -140,18 +140,27 @@ export const MCVITTIE_PAST_GLSL = `
     return -1.0e30;
   }
 
-  // One round of a shrinking space's light-time solve (retardedDelay): the place "s" frames back, its light time "d"
-  // frames, the secant's slope "slope" and the line's reach; gives the next place. The rounds bracket the root and close
-  // on it by false position (Illinois: the end kept twice running has its excess halved), each place's light time beside
-  // its own frames ("f", the root at 0) kept as "lo" above and "hi" below (z 1 once found), and the place nearest its
-  // root as "best" (x, |f|); until both sides are found a step half again the secant's. The secant alone, its slope near
-  // 1 there, sent the end 2 to 900 frames off a root its own round stood within half a frame of, and with six rounds
-  // held under a slope of 0.5 left 43% of the images at Expansion -1 unconverged; eight rounds of the bracket leave
-  // 2 to 3% there, 0.2% at -0.1 and -0.3 and none at -3, places whose light time stays above their own frames wherever the rounds
-  // went: no light of theirs reaches the camera (comovingLightTime's ln of a negative)
-  float shrinkingRound (float s, float d, float slope, float reach, inout vec3 lo, inout vec3 hi, inout vec2 best, inout bool lastUp) {
+  // One round of the light-time solve's bracket (retardedDelay), while the camera moves with the growth: the place "s" frames back, its light time "d" frames and its b "b", the secant's slope "slope", the
+  // line's reach and pastCone's next time "cone"; "gone" where the place's light is lost (none reaches the camera, its
+  // time taken as without end). Gives the next place. The rounds bracket the root and close on it by false position
+  // (Illinois: the end kept twice running has its excess halved), each place's light time beside its own frames ("f",
+  // the root at 0) kept as "lo" above and "hi" below (z 1 once found, 2 a lost place, which is halved toward), and the
+  // place nearest its root as "best" (x, |f|, its b); until both sides are found pastCone's step, or one half again the
+  // secant's. The secant alone, its slope near 1 in a shrinking space, sent the end 2 to 900 frames off a root its own
+  // round stood within half a frame of, and with six rounds held under a slope of 0.5 left 43% of the images at
+  // Expansion -1 unconverged; eight rounds of the bracket leave 2 to 3% there, 0.2% at -0.1 and -0.3 and none at -3,
+  // places whose light time stays above their own frames wherever the rounds went: no light of theirs reaches the
+  // camera (comovingLightTime's ln of a negative). A growing space's three rounds of the secant left a newborn's image up
+  // to 20% of its time off the law's root on its first frame (the mirror row retardedDelay), and its one round from a
+  // seed every image a third to all of it off, frame after frame
+  float bracketRound (float s, float d, float b, float slope, float reach, float cone, bool gone, inout vec3 lo, inout vec3 hi, inout vec3 best, inout bool lastUp) {
+    if (gone) {
+      lo = vec3(s, 0.0, 2.0);
+      lastUp = true;
+      return hi.z > 0.0 ? 0.5 * (s + hi.x) : cone;
+    }
     float f = d - s;
-    if (abs(f) < best.y) best = vec2(s, abs(f));
+    if (abs(f) < best.y) best = vec3(s, abs(f), b);
     bool up = f >= 0.0;
     if (up) {
       if (lastUp) hi.y *= 0.5;
@@ -162,6 +171,7 @@ export const MCVITTIE_PAST_GLSL = `
       hi = vec3(s, f, 1.0);
     }
     lastUp = up;
-    return clamp(lo.z > 0.0 && hi.z > 0.0 ? (lo.x * hi.y - hi.x * lo.y) / (hi.y - lo.y) : s + 1.5 * f / (1.0 - slope), -reach, reach);
+    if (lo.z > 1.5 && hi.z > 0.0) return 0.5 * (lo.x + hi.x);
+    return clamp(lo.z > 0.0 && hi.z > 0.0 ? (lo.x * hi.y - hi.x * lo.y) / (hi.y - lo.y) : (cone > -1.0e29 ? cone : s + 1.5 * f / (1.0 - slope)), -reach, reach);
   }
 `
