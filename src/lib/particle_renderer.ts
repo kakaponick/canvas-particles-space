@@ -848,7 +848,6 @@ export interface RendererPrograms {
   composite: ProgramBuild | null
   grid: ProgramBuild | null
   lattice: ProgramBuild | null
-  flow: ProgramBuild | null
   flowScan: ProgramBuild | null
   orbitCut: ProgramBuild | null
   flowLookup: ProgramBuild | null
@@ -869,6 +868,15 @@ const fieldStepSource = (steps: boolean, gates: number) => fieldStepVertexShader
 
 // Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
 // threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
+// The flows' program, which the renderer starts the first time a frame draws a flow (flowReady), and the labs with
+// the programs startRendererPrograms starts
+export function startFlowProgram (gl: WebGL2RenderingContext) {
+  return startProgram(gl, flowVertexShaderSource, lineFragmentShaderSource, {
+    a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
+    a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
+  }, FLOW_TURN_VARYINGS)
+}
+
 export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = STEP_ALL): RendererPrograms {
   const position = { a_position: ATTRIBUTE_LOCATIONS.position }
   return {
@@ -898,10 +906,6 @@ export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = S
       a_position: ATTRIBUTE_LOCATIONS.position,
       a_latticeLine: ATTRIBUTE_LOCATIONS.latticeLine
     }),
-    flow: startProgram(gl, flowVertexShaderSource, lineFragmentShaderSource, {
-      a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
-      a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
-    }, FLOW_TURN_VARYINGS),
     // The sums of a flow's trails' asks and the table its spares find their trails in (drawFlows), each attribute
     // on a location of its own program's arrays (flowScanArray, flowLookupArray)
     flowScan: startProgram(gl, flowScanVertexShaderSource, flowScanFragmentShaderSource,
@@ -964,7 +968,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const compositeProgram = finishProgram(gl, built.composite)
   const gridProgram = finishProgram(gl, built.grid)
   const latticeProgram = finishProgram(gl, built.lattice)
-  const flowProgram = finishProgram(gl, built.flow)
   const flowScanProgram = finishProgram(gl, built.flowScan)
   const flowLookupProgram = finishProgram(gl, built.flowLookup)
   const orbitCutProgram = finishProgram(gl, built.orbitCut)
@@ -973,9 +976,9 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   const bloomUpProgram = finishProgram(gl, built.bloomUp)
   const lastProgram = finishProgram(gl, built.finish)
   const grainProgram = finishProgram(gl, built.finishGrain)
-  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowProgram, flowScanProgram, flowLookupProgram, orbitCutProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
+  const programs = [fadeProgram, particleProgram, orbitProgram, compositeProgram, gridProgram, latticeProgram, flowScanProgram, flowLookupProgram, orbitCutProgram, bloomBrightProgram, bloomDownProgram, bloomUpProgram, lastProgram, grainProgram]
 
-  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowProgram || !flowScanProgram || !flowLookupProgram || !orbitCutProgram ||
+  if (!fadeProgram || !particleProgram || !orbitProgram || !compositeProgram || !gridProgram || !latticeProgram || !flowScanProgram || !flowLookupProgram || !orbitCutProgram ||
     !bloomBrightProgram || !bloomDownProgram || !bloomUpProgram || !lastProgram || !grainProgram) {
     for (const program of programs) {
       if (program) gl.deleteProgram(program)
@@ -1161,14 +1164,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
 
   const flowLookupUniforms = getUniforms(gl, flowLookupProgram, ['spares'] as const)
-  const flowUniforms = {
-    ...getUniforms(gl, flowProgram, [
+  const flowUniformsOf = (program: WebGLProgram) => ({
+    ...getUniforms(gl, program, [
       'resolution', ...SHEET_UNIFORMS, 'flowFrom', 'second', 'seen', 'cuts', 'particles'
     ] as const),
-    ...rowUniforms(gl, flowProgram, FLOW_ROWS),
-    ...rowUniforms(gl, flowProgram, RIDE_ROWS),
-    ...rowUniforms(gl, flowProgram, SIDE_ROWS)
-  }
+    ...rowUniforms(gl, program, FLOW_ROWS),
+    ...rowUniforms(gl, program, RIDE_ROWS),
+    ...rowUniforms(gl, program, SIDE_ROWS)
+  })
   const bloomBrightUniforms = { ...getUniforms(gl, bloomBrightProgram, ['texel', 'target'] as const), ...rowUniforms(gl, bloomBrightProgram, BLOOM_ROWS) }
   const bloomDownUniforms = getUniforms(gl, bloomDownProgram, ['texel', 'target', 'fill'] as const)
   const bloomUpUniforms = getUniforms(gl, bloomUpProgram, ['texel', 'target', 'weight', 'fill'] as const)
@@ -1464,6 +1467,47 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     return !!orbitFramedProgram
   }
+  // The flows' program, the largest the page has after the step and the composite (14 s of fxc cold on the RTX 3070,
+  // docs/step_cost.md): built the first time a frame draws a flow, which on the page leaves the flows out until the
+  // driver has it; no frame of the defaults draws one, so the page's first frame waits for none of it (docs/render.md,
+  // "No large program is started on speculation"). Undefined until it is taken, null where it does not build
+  let flowBuild: ProgramBuild | null = null
+  let flowProgram: WebGLProgram | null | undefined
+  let flowUniforms: ReturnType<typeof flowUniformsOf> | null = null
+  function startFlow () {
+    if (flowBuild || flowProgram !== undefined) return
+    flowBuild = startFlowProgram(gl)
+  }
+  function flowReady () {
+    if (flowProgram === undefined) {
+      if (!flowBuild) {
+        startFlow()
+        if (flowBuild && !whole) {
+          leftOut++
+          return false
+        }
+      }
+      if (!whole && !programDone(gl, flowBuild, parallelCompile)) {
+        leftOut++
+        return false
+      }
+      flowProgram = flowBuild ? finishProgram(gl, flowBuild) : null
+      flowBuild = null
+      if (flowProgram) {
+        flowUniforms = flowUniformsOf(flowProgram)
+        gl.useProgram(flowProgram)
+        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
+        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
+        // the light time's table, which each end of a flow is drawn where its light left by (F4)
+        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_lightTime'), TEXTURE_UNITS.lightTime)
+        // and the table its spares find their trails in, on its own unit
+        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
+        setUniform2f(gl, flowUniforms.resolution, width, height)
+      }
+    }
+    return !!flowProgram
+  }
   // A program a frame starts is asked about from the next frame on
   function photonProgramReady () {
     if (photonBuilds.length === 0) {
@@ -1516,6 +1560,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function startLarge () {
     for (const variant of VARIANT_ORDER) startVariant(variant)
     startOrbitFramed()
+    startFlow()
     for (let pass = 0; pass < 2; pass++) {
       if (!echoSheetBuilds[pass] && echoSheetPrograms[pass] === undefined) {
         echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
@@ -1542,7 +1587,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of variantBuilds) count(build)
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
-    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
+    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, flowBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
     return left + field.waiting(stepsExpected)
   }
@@ -1581,7 +1626,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   }
   // The line programs read a spinning hole's outline in the band behind it, and what the holes' rays add
   // to matter near them (Ray Image)
-  for (const program of [orbitProgram, orbitCutProgram, latticeProgram, flowProgram]) {
+  for (const program of [orbitProgram, orbitCutProgram, latticeProgram]) {
     gl.useProgram(program)
     gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
     gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
@@ -1595,12 +1640,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   gl.useProgram(gridProgram)
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_flashDelay'), TEXTURE_UNITS.flashDelay)
   gl.uniform1i(gl.getUniformLocation(gridProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
-  gl.useProgram(flowProgram)
-  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
-  // the light time's table, which each end of a flow is drawn where its light left by (F4)
-  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_lightTime'), TEXTURE_UNITS.lightTime)
-  // and the table its spares find their trails in, on its own unit
-  gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
 
   // Shared quad at location 0, bound once for every program
   const quadBuffer = gl.createBuffer()
@@ -1970,8 +2009,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, gridUniforms.pixelRatio, ratio)
     gl.useProgram(latticeProgram)
     setUniform2f(gl, latticeUniforms.resolution, width, height)
-    gl.useProgram(flowProgram)
-    setUniform2f(gl, flowUniforms.resolution, width, height)
+    if (flowProgram && flowUniforms) {
+      gl.useProgram(flowProgram)
+      setUniform2f(gl, flowUniforms.resolution, width, height)
+    }
   }
 
   // The scene texture holds the light above the background, so it starts black
@@ -2515,6 +2556,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // A flow's trails cut where the rays sweep its image (drawFlows, cutTrails), its particles' own numbers its
   // trails'. Leaves the flow program in use, `target` bound and the seeds' buffer bound
   function cutFlow (count: number, slot: number, target: WebGLFramebuffer | null) {
+    if (!flowProgram || !flowUniforms) return
     setUniform1f(gl, flowUniforms.cuts, 2)
     cutTrails(count, flowSeedBuffer, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4, 0, count * FLOW_SPARES, target)
     gl.useProgram(flowProgram)
@@ -2533,6 +2575,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // line_shaders.ts): the light's speed a life in the measure the ends are timed in, and the lives every body's light
   // shares, from the pivot's depth straight ahead (focal / c, the field's step's)
   function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false, crossing = 0) {
+    if (!flowReady() || !flowProgram || !flowUniforms) return
     if (!flowFilled) {
       flowFilled = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
@@ -4342,6 +4385,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of photonBuilds) dropProgram(gl, build)
     if (orbitFramedProgram) gl.deleteProgram(orbitFramedProgram)
     dropProgram(gl, orbitFramedBuild)
+    if (flowProgram) gl.deleteProgram(flowProgram)
+    dropProgram(gl, flowBuild)
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
     for (let pass = 0; pass < 2; pass++) {

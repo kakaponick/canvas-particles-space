@@ -172,7 +172,9 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     (Chrome's trace: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`, inside it
     `Program::MainLinkLoadEvent::wait`). So the field's step is built with the laws its settings run alone
     (`step_gates.ts`): a law whose gate is off is out of its text, which then writes what the whole text writes
-    to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant.
+    to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant. The
+    flows' program, which no frame of the defaults draws, is built the first time a frame draws a flow
+    (`flowReady`, `startFlowProgram`), as the composite's variants are.
   - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate on;
     the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it stepped with,
     which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame drawn whole steps with

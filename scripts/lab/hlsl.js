@@ -9,7 +9,9 @@
 // renderer is told every program linked; it asks an unlinked program's uniforms and gets nulls, which its
 // setters take. What WEBGL_debug_shaders hands back is the HLSL before the link fills its placeholders (the
 // attributes, the outputs), which lab/hlsl_compile.mjs fills.
-import { createParticleRenderer, startRendererPrograms } from 'scene'
+import * as scene from 'scene'
+
+const { createParticleRenderer, startRendererPrograms } = scene
 
 // The function that asked for a program, read off the stack: the one above startProgram
 function asker () {
@@ -65,7 +67,9 @@ export function translate (gates) {
     return found ? `: ${found[0]}` : ''
   }
 
-  const built = startRendererPrograms(gl, gates)
+  // and the flows' program, which the renderer starts on its first flow (startFlowProgram); a tree from before it
+  // starts the flows' among its own
+  const built = { ...startRendererPrograms(gl, gates), ...(scene.startFlowProgram ? { flow: scene.startFlowProgram(gl) } : {}) }
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
       if (build === null) continue
