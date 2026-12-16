@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import ParticleCanvas from './components/particle_canvas'
 import ControlPanel from './components/control_panel'
-import BlackHoleIndicator from './components/controls/blackhole_indicator'
 import InteractionHints from './components/controls/interaction_hints'
 import SceneWaits from './components/controls/scene_waits'
 import { FilmDrop, FilmMode } from './components/mode_shell'
@@ -16,7 +15,6 @@ function SceneOverlays () {
   if (film) return null
   return (
     <>
-      <BlackHoleIndicator />
       <InteractionHints />
       <SceneWaits />
     </>

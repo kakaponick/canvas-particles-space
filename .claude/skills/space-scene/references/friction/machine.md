@@ -2,6 +2,12 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A build's page driven over CDP from `vite preview` (2026-12-16)
+- Missing: `preview.host` in `vite.config.ts`, or a script that serves a worktree's `dist/` for a CDP run:
+  `vite preview` listens on `localhost` alone, which resolves to IPv6 here, so `http://127.0.0.1:<port>/`
+  is refused. Meanwhile the page is opened as `http://localhost:<port>/`.
+- Where: `vite.config.ts`, `scripts/chrome.mjs`.
+
 ### A landing's shader check given up behind another landing's (2026-12-13)
 - Missing: `land.mjs` asking once more a check stopped as `waited past ... for the machine's turn` instead of
   refusing the landing; a limit on a turn held by a live job whose page hangs (`evaluate` in

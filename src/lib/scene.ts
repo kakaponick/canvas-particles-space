@@ -9,7 +9,10 @@ import {
   fieldAsked, syncSpawn, layHolePulls, layHoleSwirl, type HolePulls, type HoleSwirls, layFieldOrbit
 } from './particle_simulation'
 import { layNewbornPast } from './orbit_age'
-import { NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, layZoom, type Zoomed, cutZoomOf } from './camera_pose'
+import {
+  NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
+  holeHeadingFor, type HoleOnScreen
+} from './camera_pose'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
 import { massCamera, massEinstein, layStead } from './hole_stead'
@@ -121,10 +124,14 @@ export interface Scene {
   // Readouts of the last frame: flight speed, ringdown wobble
   readonly speed: number
   readonly ringdown: number
-  // How far from its place in the scene the black hole shows on the screen, CSS pixels: the camera
-  // looking beside it. The page lays a pointer over the hole with it
-  readonly holeShiftX: number
-  readonly holeShiftY: number
+  // Where the last frame drew the main hole on the screen and its shadow's radius there, CSS pixels, into
+  // `out` (holeOnScreen of camera_pose.ts): the place a pointer grabs it, at every pose of the camera. Radius 0
+  // while no hole is seen. Asked by the page's pointer between frames, never by a frame
+  seeHole: (out: HoleOnScreen) => void
+  // The place the hole's spring heads for (pointer) to be drawn at (`x`, `y`) on the screen, CSS pixels, into
+  // `out`, through the camera of the last frame (holeHeadingFor of camera_pose.ts): a hand carrying the hole
+  // keeps it under the pointer, moving it in its own plane, however the camera has turned
+  headHoleFor: (x: number, y: number, out: { x: number, y: number }) => void
   // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
   // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
   // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
@@ -276,15 +283,12 @@ function createSceneParts (seed: number, input: SceneInput) {
   // object, which a copy of the scene takes whole (carried, save): a number one step leaves for a later one is a
   // field here, or a film's seek brings it back as it was last, not as it was at the copy's frame
   const own = {
-    // Seconds the scene has run; the flight's speed and the ringdown's wobble its last frame read; how far from
-    // its place in the scene the black hole shows on the screen, CSS pixels (the Scene's time, speed, ringdown,
-    // holeShiftX and holeShiftY are these). The flight is the one the first field was made at, 0, until the
+    // Seconds the scene has run; the flight's speed and the ringdown's wobble its last frame read (the Scene's
+    // time, speed and ringdown are these). The flight is the one the first field was made at, 0, until the
     // first step works it out
     time: 0,
     speed: 0,
     ringdown: 0,
-    holeShiftX: 0,
-    holeShiftY: 0,
     // The jets' field's time, in the hole's own r_g / c: the simulation's snapshots run on as the hole's own
     // clock does, a light crossing of its gravitational radius a unit, and the two spins' tables it is read
     // between
@@ -1101,6 +1105,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     orbiters, orbitTuning, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
   } = parts
+  // A point the camera sees for the page's pointer, asked between frames (headHoleFor), and where the last frame
+  // drew the hole
+  const pointerSeen = { x: 0, y: 0, depth: 1 }
+  const holeDrawn: HoleOnScreen = { x: 0, y: 0, radius: 0 }
 
   function placeHole (from: SceneInput) {
     locateHole(own, from.settings, scene.width, scene.height)
@@ -1388,8 +1396,11 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     set time (time: number) { own.time = time },
     get speed () { return own.speed },
     get ringdown () { return own.ringdown },
-    get holeShiftX () { return own.holeShiftX },
-    get holeShiftY () { return own.holeShiftY },
+    seeHole: (out) => holeOnScreen(out, frame.composite),
+    headHoleFor: (x, y, out) => {
+      holeOnScreen(holeDrawn, frame.composite)
+      holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
+    },
     ready: (wait = false) => {
       // Asked by a film's render or a lab, not by advance(), which makes the renderer the same way on the page
       if (wait && !whole) {
@@ -1778,7 +1789,7 @@ function layLook (
   p: SceneParts, clocks: Made<Clocks, 'clocks'>, twoHoles: Made<TwoHoles, 'twoHoles'>, flown: Made<Flown, 'flown'>,
   swirls: Made<Swirls, 'swirls'>, sights: Made<Sights, 'sights'>
 ): Made<Zoomed, 'zoomed'> {
-  const { own, blast, titleLife, pair, settings, frame } = p
+  const { blast, titleLife, pair, settings, frame } = p
   const { titleSprite } = p.handed
   const { viewportWidth, viewportHeight, shortSide, state, reducedMotion } = clocks
   const { shadowRadius } = twoHoles
@@ -1796,7 +1807,7 @@ function layLook (
   // The camera's zoom and where it looks, by the camera's own module (camera_pose.ts)
   const record = p.made.zoomed
   layZoom(
-    record, own, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius, centreX, centreY, holeX, holeY,
+    record, state, blast.kick, pair.companion, settings.companionX, settings.companionY, shadowRadius, centreX, centreY, holeX, holeY,
     viewportWidth, viewportHeight
   )
   // The title, laid round the point the zoom leaves where it is, by its own module (title_life.ts)

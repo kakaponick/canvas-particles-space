@@ -22,12 +22,14 @@
       #page-description a { color: #8cc8ff; }
       .js #page-description { display: none; }
       /* What the page shows until the scene's first frame (scene_loading.tsx): a ring of light round a dark
-         centre and a line under it. Written here, not in index.css, so the page shows it before its script runs;
-         the scene's own line takes its place in the same spot, so nothing jumps as the script takes over */
+         centre in the middle of the screen, where the black hole comes, and three lines under it. Written here,
+         not in index.css, so the page shows it before its script runs; the scene's own line takes its place in
+         the same spot, so nothing jumps as the script takes over. The ring's centre is the screen's: the block
+         starts half a ring above the middle, whatever the lines under it hold */
       .scene-loading { display: none; }
       .js .scene-loading {
-        position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
-        justify-content: center; gap: 18px; padding: 0 8vw; pointer-events: none; text-align: center;
+        position: fixed; left: 0; right: 0; top: calc(50% - 20px); z-index: 20; display: flex; flex-direction: column;
+        align-items: center; gap: 18px; padding: 0 8vw; pointer-events: none; text-align: center;
         color: #0ff; font: 11px/1.7 Orbitron, sans-serif; letter-spacing: 1px; text-transform: uppercase;
         font-variant-numeric: tabular-nums; transition: opacity 0.6s ease-out;
       }

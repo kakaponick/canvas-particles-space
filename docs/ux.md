@@ -57,8 +57,31 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules a panel keep
 - **What the pointer does to the camera, the keyboard does too.** The scene is a Tab stop with a visible focus
   edge; while it has the focus, the arrows, plus, minus and Home move the camera through the sliders' own
   ranges, steps and names (`camera_keys.ts`), a status line beside the canvas tells a screen reader where the
-  camera is, and the hints at the bottom show the keys. A new way to move the camera with the pointer gets
-  its key there.
+  camera is, and the hints at the bottom show the keys. So do the hole's gestures: W A S D move the hole (by the
+  keys' places, whatever the layout), Enter or Space switches it as a click does, C centres it as a double
+  click does, Page Down and Page Up change the speed as the wheel down and up do, Escape takes back a drag. A
+  new way to move the camera or the hole with the pointer gets its key there.
+- **A gesture on the scene is the canvas's own** (`particle_canvas.tsx`): Pointer Events on the canvas alone,
+  the pointer captured from its press to its lift, so a press, a lift or a wheel on the UI never acts on the
+  scene, and a drag that leaves the canvas still ends on it. Nothing acts before the scene is drawn and the
+  opening hands it over. A press is a click or a tap until it moves 4 CSS pixels (a finger 10); past that it
+  is a drag, and its lift clicks nothing. Two clicks or taps within 400 ms and 24 px are a double. Escape, a
+  `pointercancel` or a lost capture take a drag back: the hole heads back where it was, the camera turns back.
+- **The hole is grabbed where it is drawn** (`scene.seeHole`), at every pose of the camera, in 2D and 3D: a
+  mouse or pen picks up an anchored hole within 1.5 shadow radii (24 px at least), a finger a hole either way
+  within 2.2 (48 px). A drag carries it in its own plane, the scene's plane at its depth, under the pointer
+  (`scene.headHoleFor`); seen nearly edge on, the plane's horizon is as far as it goes. The mouse drops it
+  anchored; a finger leaves it following or anchored as it was. A following hole follows the mouse over the
+  canvas alone, never over the UI.
+- **Cursors and words say what a gesture will do**: grab over a hole the mouse can pick up, grabbing while it
+  or the camera is carried, move where a drag circles the 3D camera, the arrow elsewhere. Resting on the hole,
+  the hints say what it does (drag, click, double click); carrying it, how to drop it or take it back. The
+  viewer's own switch of the hole (a click, Enter, a double click, C) is confirmed for 2 s in the hints' place
+  in its state's colour; a preset, saved settings, a film or the Settings panel switch it with no word.
+- **The wheel over the scene changes the speed; with Ctrl, or a trackpad's pinch, it zooms the camera**, by
+  e^(-pixels / 300) and so smoothly; two fingers on the scene pinch the zoom; the canvas takes no touch of the
+  browser's (`touch-action: none`), so a page scroll or zoom never fights a gesture. Over the panels the wheel
+  is theirs.
 - **What the scene waits for is one line where the hints stand** (`scene_waits.tsx`), in their look after the page's
   turning ring (`Spinner`): a new wait joins its store (`scene_loads_store.ts`) and gets no corner, box or font of
   its own; the hints leave before it comes and come back after it has faded.

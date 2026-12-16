@@ -428,4 +428,49 @@ export default function measure ({ law }, m) {
     t.is('a hole alone: its shadow', alone.secondShadow, 0)
     t.is('a hole alone: its ring', alone.secondEinstein, 0)
   })
+
+  law('A hand on the hole keeps it under the pointer however the camera stands: dragged a quarter of the frame in moves of a few pixels, as a pointer moves, the hole is drawn where the pointer is, within a thousandth of a CSS pixel, in 2D, turned and raised in 3D, zoomed, and with Field at Hole', t => {
+    const poses = [
+      ['2D', { threeD: false }],
+      ['2D, Zoom 2 and looking aside', { threeD: false, cameraZoom: 2, cameraX: 1, cameraY: -0.5 }],
+      ['2D, Field at Hole 1', { threeD: false, fieldAtHole: 1 }],
+      ['3D straight on', { threeD: true, cameraYaw: 0, cameraPitch: 0 }],
+      ['3D, Yaw 40, Pitch 25', { threeD: true, cameraYaw: 40, cameraPitch: 25 }],
+      ['3D, Yaw -60, Pitch -30', { threeD: true, cameraYaw: -60, cameraPitch: -30 }],
+      ['3D, Yaw 30, Pitch 20, Zoom 1.5', { threeD: true, cameraYaw: 30, cameraPitch: 20, cameraZoom: 1.5 }],
+      ['3D, Yaw 150, Pitch 10', { threeD: true, cameraYaw: 150, cameraPitch: 10 }], ['3D, Yaw 30, Pitch 20, Field at Hole 0.5', { threeD: true, cameraYaw: 30, cameraPitch: 20, fieldAtHole: 0.5 }]
+    ]
+    // The poses see the hole's plane well enough to carry it a quarter of the frame. One seen nearly edge on
+    // (Yaw 75, Pitch 70), or from behind with Field at Hole moving the field's point of view along (Yaw 150 at
+    // 0.5), has its horizon nearer than that: past it no place in the plane is drawn, and the hole stops as near
+    // the pointer as the plane goes (holeHeadingFor)
+    // The pointer's moves: 40 of them, each some ten CSS pixels
+    const MOVES = 40
+    const drawn = { x: 0, y: 0, radius: 0 }
+    const heading = { x: 0, y: 0 }
+    for (const [what, settings] of poses) {
+      const { scene, input } = sceneOf(m, { cameraFloat: 0, cameraSpin: 0, cameraBank: 0, fieldEnabled: false, blackHoleFollowing: false, ...settings })
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
+      scene.seeHole(drawn)
+      t.is(`${what}: the hole is seen`, drawn.radius > 0, true)
+      const fromX = drawn.x
+      const fromY = drawn.y
+      for (const [toX, toY] of [[fromX + WIDTH / 4, fromY - HEIGHT / 5], [fromX - WIDTH / 6, fromY + HEIGHT / 4]]) {
+        const startX = drawn.x
+        const startY = drawn.y
+        for (let move = 1; move <= MOVES; move++) {
+          const x = startX + (toX - startX) * move / MOVES
+          const y = startY + (toY - startY) * move / MOVES
+          scene.headHoleFor(x, y, heading)
+          // The hole's spring set where it heads, at rest, as it is once it has caught up
+          Object.assign(scene.hole, { x: heading.x, y: heading.y, vx: 0, vy: 0 })
+          Object.assign(scene.pointer, { x: heading.x, y: heading.y, holding: true })
+          scene.advance(1 / REFERENCE_FPS, input)
+          scene.seeHole(drawn)
+        }
+        t.near(`${what}: the hole drawn across, CSS pixels`, drawn.x, toX, 1e-3)
+        t.near(`${what}: the hole drawn down, CSS pixels`, drawn.y, toY, 1e-3)
+      }
+    }
+  })
 }

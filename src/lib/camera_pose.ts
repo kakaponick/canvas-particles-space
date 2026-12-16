@@ -505,12 +505,6 @@ export interface Zoomed {
   zoomY: number
 }
 
-// Where the camera's look moves the hole on the screen, kept by the scene from one frame to the next (its `own`)
-export interface ZoomShift {
-  holeShiftX: number
-  holeShiftY: number
-}
-
 /**
  * Lays a frame's zoom and where the camera looks, a stage of advance (scene.ts) calls it, into `record`: `kick` the
  * blast's punch of the zoom, `companion` the second hole's size (0 for none) and `companionX`, `companionY` where
@@ -518,7 +512,7 @@ export interface ZoomShift {
  * the shadow's, all in CSS pixels.
  */
 export function layZoom (
-  record: Zoomed, own: ZoomShift, state: ZoomSettings, kick: number, companion: number, companionX: number, companionY: number,
+  record: Zoomed, state: ZoomSettings, kick: number, companion: number, companionX: number, companionY: number,
   shadowRadius: number, centreX: number, centreY: number, holeX: number, holeY: number, viewportWidth: number, viewportHeight: number
 ) {
   // The blast punches the zoom in for an instant, round the black hole as the Zoom setting's own is
@@ -530,20 +524,14 @@ export function layZoom (
   // hole, and radii to the right and up) stands where the hole would. It is the zoom's fixed point that
   // moves, and it stays inside the frame, so the camera never looks past the picture the scene draws:
   // the farther in the zoom, the farther it can look, and at no zoom there is nowhere to look
-  own.holeShiftX = 0
-  own.holeShiftY = 0
   if (zoomed > 1e-6) {
     // In a pair the zoom holds their common centre still: towards the second hole above 0, the main one below
     const inPair = companion > 0 ? state.cameraPair : 0
     const lookX = (inPair > 0 ? companionX - centreX : centreX - holeX) * inPair + state.cameraX * shadowRadius
     const lookY = (inPair > 0 ? companionY - centreY : centreY - holeY) * inPair - state.cameraY * shadowRadius
     if (lookX !== 0 || lookY !== 0) {
-      const stillX = zoomX
-      const stillY = zoomY
       zoomX = Math.min(Math.max(zoomX + lookX / zoomed, 0), viewportWidth)
       zoomY = Math.min(Math.max(zoomY + lookY / zoomed, 0), viewportHeight)
-      own.holeShiftX = (stillX - zoomX) * (cameraZoom - 1)
-      own.holeShiftY = (stillY - zoomY) * (cameraZoom - 1)
     }
   }
   record.cameraZoom = cameraZoom
@@ -600,3 +588,115 @@ export const cutZoomOf = (cameraCutZoom: number) => 1 + cameraCutZoom
 
 // The point the camera circles, the hole's depth: Black Hole Depth of the field, no nearer than 3D Nearest
 export const pivotOf = (state: SimulationSettings) => Math.max(state.farZ * state.blackHoleDepth / 100, state.farZ * state.threeDNearest)
+
+// Where a frame drew the main hole on the screen and how long its shadow's radius is there, CSS pixels: the
+// composite's zoom and shake laid over the camera's sight of it (layHolesSeen, layZoom). Radius 0 while no
+// hole is seen
+export interface HoleOnScreen {
+  x: number
+  y: number
+  radius: number
+}
+
+// What holeOnScreen reads of the composite a frame laid
+export interface HoleDrawn {
+  holeX: number
+  holeY: number
+  horizon: number
+  cameraZoom: number
+  zoomX: number
+  zoomY: number
+  shakeX: number
+  shakeY: number
+}
+
+export function holeOnScreen (out: HoleOnScreen, drawn: HoleDrawn) {
+  const zoom = drawn.cameraZoom
+  out.x = drawn.zoomX + (drawn.holeX - drawn.shakeX - drawn.zoomX) * zoom
+  out.y = drawn.zoomY + (drawn.holeY - drawn.shakeY - drawn.zoomY) * zoom
+  out.radius = drawn.horizon * zoom
+}
+
+// What holeHeadingFor reads of the camera's sight of the hole the frame laid (HolesPlaced)
+export type HoleSight = Pick<HolesPlaced, 'focal' | 'vanishX' | 'vanishY' | 'holeWorldX' | 'holeWorldY' | 'holeWorldZ' | 'holeDepth'>
+
+// A hole is moved in the plane it stands in, the scene's plane at its depth, which the camera at rest faces:
+// a hand that carries it keeps it under the pointer however the camera has turned. Seen edge on, the plane
+// has no way across the screen to give: the share of a step's length that this damping takes away where the
+// way is lost, and almost none elsewhere
+const EDGE_ON_DAMPING = 1e-6
+// The steps of Newton's method that solve for the place: a step of the hole is seen through a perspective,
+// so one step lands within a share of its length, and each next one within the square of that. A drag asks
+// at every move of the pointer, a few pixels from where the hole stands, so the first steps land it
+const HEADING_STEPS = 6
+// Nearer the pointer than this, CSS pixels, the place is found
+const HEADING_CLOSE = 1e-4
+
+/**
+ * The place, in the CSS pixels of the hole's spring (ScenePointer), that the hole heads for to be drawn at
+ * (`x`, `y`) on the screen, into `out`: `hole` is where its spring stood when the frame was laid, `drawn` where
+ * that frame drew it (holeOnScreen), `sight` and `pose` the camera it was seen through, `fieldAtHole` the
+ * frame's Field at Hole, `seen` scratch.
+ * A CSS pixel of the spring moves the point the field is seen from, the vanishing point, by Field at Hole of a
+ * pixel (layHolePulls of particle_simulation.ts) and the hole in its plane by the rest, `holeDepth / focal` of
+ * the scene a pixel; the camera sees that as the step across the screen that lookAt gives, which the pose
+ * turns and the depth shortens, and it is solved for the step that reaches the pointer. The zoom's fixed point follows the hole
+ * (layZoom), so a step of the hole is that step on the screen at any zoom. Turned edge on, where a step has no
+ * way across the screen, the step goes as far as the plane still shows it
+ */
+export function holeHeadingFor (
+  out: { x: number, y: number }, x: number, y: number, hole: { x: number, y: number }, drawn: { x: number, y: number },
+  sight: HoleSight, pose: ArrayLike<number>, fieldAtHole: number, seen: PointSeen
+) {
+  const { focal, vanishX, vanishY, holeWorldX, holeWorldY, holeWorldZ, holeDepth } = sight
+  const unit = holeDepth / focal * (1 - fieldAtHole)
+  lookAt(pose, vanishX, vanishY, holeWorldX, holeWorldY, holeWorldZ, holeDepth, focal, seen)
+  // Where the frame drew the hole less where the camera alone sees it: the zoom's and the shake's part
+  const shiftX = drawn.x - seen.x
+  const shiftY = drawn.y - seen.y
+  let stepX = 0
+  let stepY = 0
+  // The step that has come nearest the pointer, and how near, CSS pixels: a pointer past the plane's horizon,
+  // which no place of the hole reaches, leaves the hole as near as it came
+  let bestX = 0
+  let bestY = 0
+  let bestOff = Infinity
+  for (let round = 0; round <= HEADING_STEPS; round++) {
+    const atX = holeWorldX + stepX * unit
+    const atY = holeWorldY + stepY * unit
+    const fromX = vanishX + stepX * fieldAtHole
+    const fromY = vanishY + stepY * fieldAtHole
+    lookAt(pose, fromX, fromY, atX, atY, holeWorldZ, holeDepth, focal, seen)
+    if (seen.depth <= NEAR_DEPTH) break
+    const baseX = seen.x
+    const baseY = seen.y
+    const ex = x - shiftX - baseX
+    const ey = y - shiftY - baseY
+    const off = Math.hypot(ex, ey)
+    if (off < bestOff) {
+      bestOff = off
+      bestX = stepX
+      bestY = stepY
+    }
+    if (round === HEADING_STEPS || off < HEADING_CLOSE) break
+    lookAt(pose, fromX + fieldAtHole, fromY, atX + unit, atY, holeWorldZ, holeDepth, focal, seen)
+    const ax = seen.x - baseX
+    const ay = seen.y - baseY
+    lookAt(pose, fromX, fromY + fieldAtHole, atX, atY + unit, holeWorldZ, holeDepth, focal, seen)
+    const bx = seen.x - baseX
+    const by = seen.y - baseY
+    // The step s that moves the drawn hole by e: (JᵀJ + λ I) s = Jᵀ e, J's columns (ax, ay) and (bx, by)
+    const damping = EDGE_ON_DAMPING * (ax * ax + ay * ay + bx * bx + by * by)
+    const m11 = ax * ax + ay * ay + damping
+    const m12 = ax * bx + ay * by
+    const m22 = bx * bx + by * by + damping
+    const r1 = ax * ex + ay * ey
+    const r2 = bx * ex + by * ey
+    const det = m11 * m22 - m12 * m12
+    if (!(det > 0)) break
+    stepX += (m22 * r1 - m12 * r2) / det
+    stepY += (m11 * r2 - m12 * r1) / det
+  }
+  out.x = hole.x + bestX
+  out.y = hole.y + bestY
+}

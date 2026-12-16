@@ -18,9 +18,22 @@ const FINE_PAN_RADII = 0.1
 const ZOOM_SHARE = 1.1
 
 // The keys the scene takes, for aria-keyshortcuts
-export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home'
+export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home W A S D Enter Space C PageUp PageDown Escape'
 // What they do, for a screen reader (the scene's aria-describedby)
-export const CAMERA_KEYS_HELP = 'With 3D View on, the arrow keys circle the camera around the black hole; otherwise they pan a zoomed-in camera. Plus and minus zoom. Shift makes each step finer. Home resets the camera.'
+export const CAMERA_KEYS_HELP = 'With 3D View on, the arrow keys circle the camera around the black hole; otherwise they pan a zoomed-in camera. Plus and minus zoom. Home resets the camera. W, A, S and D move the black hole and anchor it; Enter or Space switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. Shift makes each step finer. Escape puts back a black hole being dragged.'
+
+// What a key does to the black hole and the flight on the focused scene, the pointer's gestures that are no
+// camera's (particle_canvas.tsx): W A S D move the hole, by the key's place on the keyboard whatever its
+// letter; Enter and Space switch it as a click does; C sends it to the middle as a double click does; Page
+// Up and Page Down change the speed as the wheel does
+export type HoleKey = 'up' | 'left' | 'down' | 'right' | 'switch' | 'centre' | 'faster' | 'slower'
+const HOLE_CODES: Record<string, HoleKey> = { KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', KeyC: 'centre' }
+const HOLE_NAMED: Record<string, HoleKey> = { Enter: 'switch', ' ': 'switch', PageUp: 'slower', PageDown: 'faster' }
+export const holeKeyOf = (code: string, key: string): HoleKey | null => HOLE_CODES[code] ?? HOLE_NAMED[key] ?? null
+// The way each moving key steps the hole on the screen, across and down
+export const HOLE_KEY_STEPS: Record<'up' | 'left' | 'down' | 'right', readonly [number, number]> = {
+  up: [0, -1], left: [-1, 0], down: [0, 1], right: [1, 0]
+}
 
 // A value moved onto its slider's step and held inside its range
 function fit (key: CameraKey, value: number): number {

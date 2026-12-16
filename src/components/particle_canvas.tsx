@@ -13,7 +13,10 @@ import type { TitleSprite } from '../lib/title_sprite'
 import { createSpeedDial, turnSpeedDial, wheelPixels, SWIPE_GAIN } from '../lib/base_speed'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
-import { cameraKeyChange, describeCamera, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS } from '../lib/camera_keys'
+import { cameraKeyChange, describeCamera, holeKeyOf, HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS } from '../lib/camera_keys'
+import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
+import type { HoleOnScreen } from '../lib/camera_pose'
+import { useScenePointerStore, type InteractionsUsed } from '../store/scene_pointer_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
@@ -59,14 +62,30 @@ const PLACE_WORK_MOST = 10_000_000
 const PIXEL_BUDGET = 4_500_000
 const MAX_PIXEL_RATIO = 2
 
-// A touch this close to the black hole drags it
+// A touch this close to where the black hole is drawn picks it up, CSS pixels, or within this many of its
+// shadow's radii when that is larger: a fingertip covers more than the hole's edge
 const MIN_TOUCH_GRAB_RADIUS = 48
-// An anchored black hole is grabbed by a mouse press this close to it, or within its shadow when that
-// is larger
+const TOUCH_GRAB_SHADOWS = 2.2
+// An anchored black hole is picked up by a mouse or pen press this close to where it is drawn, or within this
+// many of its shadow's radii when that is larger
 const MIN_MOUSE_GRAB_RADIUS = 24
 const MOUSE_GRAB_SHADOWS = 1.5
-// A press on the black hole becomes a drag once the mouse moves this far; less is still a click
+// A press becomes a drag once the pointer moves this far, CSS pixels; less is still a click or a tap. A
+// finger wanders further than a mouse
 const MOUSE_DRAG_THRESHOLD = 4
+const TOUCH_DRAG_THRESHOLD = 10
+// Two clicks or taps this close in time, ms, and place, CSS pixels, are a double
+const DOUBLE_MS = 400
+const DOUBLE_SLOP = 24
+// The mouse's travel over the scene, CSS pixels, by which the visitor has found that the hole follows it
+const MOVE_FOUND = 120
+// Ctrl with the wheel, or a trackpad's pinch, zooms the camera by e^(-pixels / this) for the wheel's pixels
+const WHEEL_ZOOM_PIXELS = 300
+// W A S D move the hole this share of the frame's short side on the screen, with Shift the fine share
+const HOLE_KEY_SHARE = 0.02
+const FINE_HOLE_KEY_SHARE = 0.004
+// Page Down and Page Up change the speed as this many pixels of the wheel down and up do
+const SPEED_KEY_PIXELS = 100
 // In 3D a drag across the scene circles the camera around the black hole by this many degrees a pixel
 const ORBIT_DEGREES_PER_PIXEL = 0.3
 const MAX_CAMERA_PITCH = 89
@@ -146,36 +165,63 @@ function ParticleCanvas () {
       return
     }
     const scene: Scene = created
+    const canvasGl = gl as WebGL2RenderingContext
     const { hole, pointer } = scene
 
     let disposed = false
     let resizeFrameId = 0
 
-    // Interaction state lives here, not in the store: nothing else renders it
-    let draggingTouch = -1
-    // A mouse press landed on the anchored black hole; it turns into a drag once the mouse moves
-    let mouseGrabbed = false
-    let mouseDragging = false
+    // The viewer's hand on the scene, which nothing else renders: one gesture at a time, from the press of its
+    // first pointer on the scene to its lift (docs/ux.md, "A gesture on the scene"). It is the canvas's alone:
+    // the canvas captures the pointer it was pressed with, so a gesture never starts or ends on the UI over it,
+    // and a press on the UI never reaches the scene
+    //   hole   the press picked up the black hole, which a drag carries
+    //   orbit  in 3D, away from the hole: a drag circles the camera round it
+    //   swipe  a finger away from the hole with 3D off: a swipe up or down changes the speed
+    //   tap    a mouse or pen away from the hole with 3D off: a click switches the hole, a drag does nothing
+    //   pinch  two fingers: their spread zooms the camera
+    //   spent  the gesture is over (Escape, or a pinch's first finger lifted) and waits for its pointers to lift
+    let gesture: 'none' | 'hole' | 'orbit' | 'swipe' | 'tap' | 'pinch' | 'spent' = 'none'
+    // The pointer that pressed, how it pressed (its type), where, and whether it has moved past the slop
+    let gestureId = -1
+    let gestureType = 'mouse'
     let pressX = 0
     let pressY = 0
-    // Where on the black hole it was grabbed, so it does not jump to the cursor
+    let dragged = false
+    // Where on the black hole it was grabbed, on the screen, so it does not jump to the pointer
     let grabOffsetX = 0
     let grabOffsetY = 0
-    // The click that ends a drag is the drop, not a switch between following and anchored
-    let swallowClick = false
-    let canvasCursor = ''
-    let swipingTouch = -1
-    let swipeY = 0
-    // In 3D a press away from an anchored black hole turns the camera once the pointer moves: where it
-    // was pressed and the camera's angles then
-    let orbitPressed = false
-    let orbiting = false
-    let orbitFromX = 0
-    let orbitFromY = 0
+    // Where the hole headed before it was picked up, and whether a hand held it: Escape puts it back there
+    let holeFromX = 0
+    let holeFromY = 0
+    let holeFromHeld = false
+    // The camera's angles at the press, for an orbit and for Escape
     let orbitFromYaw = 0
     let orbitFromPitch = 0
+    let swipeY = 0
+    // The second finger of a pinch, where each finger is now, and the spread and zoom it began at
+    let pinchId = -1
+    let firstX = 0
+    let firstY = 0
+    let secondX = 0
+    let secondY = 0
+    let pinchFrom = 1
+    let zoomFrom = 1
+    // The last click or tap that did not drag, for a double: when, and where
+    let tapTime = -Infinity
+    let tapX = 0
+    let tapY = 0
+    // The mouse's travel over the scene, until the visitor has found that the hole follows it
+    let travelled = 0
+    let travelX = NaN
+    let travelY = NaN
+    // The zoom the wheel turns, kept finer than the slider's step so a slow pinch still moves it
+    let wheelZoom = 1
+    let canvasCursor = ''
+    // Where the last frame drew the hole, and where its spring heads to put it under the pointer: scratch
+    const holeSeen: HoleOnScreen = { x: 0, y: 0, radius: 0 }
+    const heading = { x: 0, y: 0 }
     const speedDial = createSpeedDial()
-    let lastPointerType = 'mouse'
 
     // Loop timing
     let frameId = 0
@@ -494,9 +540,9 @@ function ParticleCanvas () {
       if (opening.ready && !state.openingOver) state.setOpeningOver(true)
     }
 
-    const handlePointerDown = (event: PointerEvent) => {
-      lastPointerType = event.pointerType
-    }
+    // The scene is the viewer's once it is drawn and the opening hands it over: before that a gesture would
+    // change what nothing shows yet
+    const sceneIsLive = () => sceneUp && !canvasGl.isContextLost() && useParticleStore.getState().openingOver
 
     const setCanvasCursor = (cursor: string) => {
       if (cursor === canvasCursor) return
@@ -504,156 +550,66 @@ function ParticleCanvas () {
       canvas.style.cursor = cursor
     }
 
-    // An anchored black hole can be picked up; a following one already moves with the cursor, and one
-    // that has no size yet (or at all) is not there to grab
-    const isOverAnchoredHole = (x: number, y: number) => {
-      if (useParticleStore.getState().blackHoleFollowing || scene.frame.composite.horizon <= 0) return false
-      const grabRadius = Math.max(scene.frame.composite.horizon * MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS)
-      return Math.hypot(x - hole.x - scene.holeShiftX, y - hole.y - scene.holeShiftY) <= grabRadius
+    // What the words over the scene are told, on a change alone
+    const tellPointer = (overHole: boolean, carrying: boolean) => {
+      const told = useScenePointerStore.getState()
+      if (told.overHole !== overHole || told.carrying !== carrying) useScenePointerStore.setState({ overHole, carrying })
+    }
+    const markUsed = (kind: keyof InteractionsUsed) => {
+      if (!useScenePointerStore.getState().used[kind]) useScenePointerStore.setState(state => ({ used: { ...state.used, [kind]: true } }))
+    }
+    // The viewer switched the hole between following and anchored on the scene itself: the indicator says so
+    const tellSwitched = () => useScenePointerStore.setState(state => ({ switched: state.switched + 1 }))
+
+    // Whether a press of this kind at (x, y) picks up the black hole where the last frame drew it, at every
+    // pose of the camera (scene.seeHole). A finger picks it up following or anchored, as it has no hover to
+    // follow; a mouse or pen picks up an anchored hole alone, as a following one is already under it
+    const picksUpHole = (x: number, y: number, pointerType: string) => {
+      const touch = pointerType === 'touch'
+      if (!touch && useParticleStore.getState().blackHoleFollowing) return false
+      scene.seeHole(holeSeen)
+      if (holeSeen.radius <= 0) return false
+      const reach = touch
+        ? Math.max(holeSeen.radius * TOUCH_GRAB_SHADOWS, MIN_TOUCH_GRAB_RADIUS)
+        : Math.max(holeSeen.radius * MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS)
+      return Math.hypot(x - holeSeen.x, y - holeSeen.y) <= reach
     }
 
-    const showHoverCursor = (x: number, y: number) => {
-      setCanvasCursor(mouseDragging || orbiting ? 'grabbing' : isOverAnchoredHole(x, y) || useParticleStore.getState().threeD ? 'grab' : '')
+    // Heads the hole for (x, y) on the screen, through the camera of the last frame (scene.headHoleFor): its
+    // place in the scene stays inside the frame
+    const headHole = (x: number, y: number) => {
+      scene.headHoleFor(x, y, heading)
+      pointer.x = Math.min(Math.max(heading.x, 0), scene.width)
+      pointer.y = Math.min(Math.max(heading.y, 0), scene.height)
     }
 
-    const startOrbit = (x: number, y: number) => {
-      const state = useParticleStore.getState()
-      orbitPressed = true
-      orbitFromX = x
-      orbitFromY = y
-      orbitFromYaw = state.cameraYaw
-      orbitFromPitch = state.cameraPitch
+    // The cursor and the words of a mouse resting on the scene: grab over a hole it can pick up, move in 3D,
+    // where a drag circles the camera, and the arrow elsewhere
+    const showHover = (x: number, y: number) => {
+      const overHole = sceneIsLive() && picksUpHole(x, y, 'mouse')
+      setCanvasCursor(overHole ? 'grab' : sceneIsLive() && useParticleStore.getState().threeD ? 'move' : '')
+      tellPointer(overHole, false)
+    }
+
+    // A mouse moving over the scene: a following hole heads for it
+    const followMouse = (x: number, y: number) => {
+      if (!useParticleStore.getState().blackHoleFollowing) return
+      headHole(x, y)
+      if (travelX === travelX) travelled += Math.hypot(x - travelX, y - travelY)
+      travelX = x
+      travelY = y
+      if (travelled > MOVE_FOUND) markUsed('move')
     }
 
     // Turns the camera by how far the pointer has moved since the press: sideways around the black hole,
     // up and down above and below it. The store is written only when an angle moves by a whole degree
     const turnCamera = (x: number, y: number) => {
       const state = useParticleStore.getState()
-      const yaw = Math.round(orbitFromYaw + (x - orbitFromX) * ORBIT_DEGREES_PER_PIXEL)
+      const yaw = Math.round(orbitFromYaw + (x - pressX) * ORBIT_DEGREES_PER_PIXEL)
       const wrapped = ((yaw + 180) % 360 + 360) % 360 - 180
-      const pitch = Math.round(Math.min(Math.max(orbitFromPitch + (y - orbitFromY) * ORBIT_DEGREES_PER_PIXEL, -MAX_CAMERA_PITCH), MAX_CAMERA_PITCH))
+      const pitch = Math.round(Math.min(Math.max(orbitFromPitch + (y - pressY) * ORBIT_DEGREES_PER_PIXEL, -MAX_CAMERA_PITCH), MAX_CAMERA_PITCH))
       // One write for both angles: each write wakes every subscriber of the store
       if (wrapped !== state.cameraYaw || pitch !== state.cameraPitch) useParticleStore.setState({ cameraYaw: wrapped, cameraPitch: pitch })
-    }
-
-    const endOrbit = () => {
-      orbitPressed = false
-      if (!orbiting) return false
-      orbiting = false
-      delete canvas.dataset.orbiting
-      return true
-    }
-
-    const handleMouseDown = (event: MouseEvent) => {
-      swallowClick = false
-      if (event.button !== 0 || lastPointerType !== 'mouse') return
-      if (!isOverAnchoredHole(event.clientX, event.clientY)) {
-        if (!useParticleStore.getState().threeD) return
-        startOrbit(event.clientX, event.clientY)
-        event.preventDefault()
-        return
-      }
-      mouseGrabbed = true
-      pressX = event.clientX
-      pressY = event.clientY
-      grabOffsetX = hole.x - event.clientX
-      grabOffsetY = hole.y - event.clientY
-      // Keeps the drag from selecting text on the panels it passes over
-      event.preventDefault()
-    }
-
-    // Carries the black hole with the cursor; it stays on screen
-    const carryHole = (event: MouseEvent) => {
-      pointer.x = Math.min(Math.max(event.clientX + grabOffsetX, 0), scene.width)
-      pointer.y = Math.min(Math.max(event.clientY + grabOffsetY, 0), scene.height)
-    }
-
-    const handleMouseMove = (event: MouseEvent) => {
-      if (mouseGrabbed && !mouseDragging && Math.hypot(event.clientX - pressX, event.clientY - pressY) > MOUSE_DRAG_THRESHOLD) {
-        mouseDragging = true
-        pointer.holding = true
-        setCanvasCursor('grabbing')
-      }
-      if (mouseDragging) {
-        carryHole(event)
-        return
-      }
-      if (orbitPressed && !orbiting && Math.hypot(event.clientX - orbitFromX, event.clientY - orbitFromY) > MOUSE_DRAG_THRESHOLD) {
-        orbiting = true
-        canvas.dataset.orbiting = 'true'
-        setCanvasCursor('grabbing')
-      }
-      // While the camera turns, a following black hole stays where it was
-      if (orbiting) {
-        turnCamera(event.clientX, event.clientY)
-        return
-      }
-      if (lastPointerType !== 'mouse') return
-      if (useParticleStore.getState().blackHoleFollowing) {
-        pointer.x = event.clientX - scene.holeShiftX
-        pointer.y = event.clientY - scene.holeShiftY
-      }
-      if (event.target === canvas) showHoverCursor(event.clientX, event.clientY)
-      else setCanvasCursor('')
-    }
-
-    // The black hole stays where it was dropped, anchored, and the place is saved with the settings
-    const dropHole = () => {
-      mouseGrabbed = false
-      if (!mouseDragging) return
-      mouseDragging = false
-      pointer.holding = false
-      swallowClick = true
-      if (scene.width > 0 && scene.height > 0) {
-        useParticleStore.getState().anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
-      }
-    }
-
-    const handleMouseUp = (event: MouseEvent) => {
-      if (event.button !== 0) return
-      // The click that ends a turn of the camera does not switch the black hole between following and anchored
-      if (endOrbit()) swallowClick = true
-      const dropped = mouseDragging
-      dropHole()
-      // A dropped black hole is still catching up with the cursor that holds it
-      if (dropped) setCanvasCursor(event.target === canvas ? 'grab' : '')
-      else showHoverCursor(event.clientX, event.clientY)
-    }
-
-    // Leaving the window mid-drag drops the black hole where it is
-    const handleWindowBlur = () => {
-      dropHole()
-      endOrbit()
-      setCanvasCursor('')
-    }
-
-    // Double-click returns the black hole to the middle of the screen and anchors it there
-    const handleDoubleClick = () => {
-      useParticleStore.getState().anchorBlackHoleAt(0.5, 0.5)
-      setCanvasCursor('')
-    }
-
-    // Click anchors the black hole where it is, or sets it following again from the click point
-    const handleClick = (event: MouseEvent) => {
-      if (swallowClick) {
-        swallowClick = false
-        return
-      }
-      // The second click of a double-click is the reset, not another switch
-      if (lastPointerType !== 'mouse' || event.detail > 1) return
-      const state = useParticleStore.getState()
-      const wasFollowing = state.blackHoleFollowing
-      state.toggleBlackHoleFollowing()
-      if (wasFollowing) {
-        pointer.x = hole.x
-        pointer.y = hole.y
-        // The place it was anchored at is saved with the settings
-        if (scene.width > 0 && scene.height > 0) state.setBlackHolePosition(hole.x / scene.width, hole.y / scene.height)
-      } else {
-        pointer.x = event.clientX - scene.holeShiftX
-        pointer.y = event.clientY - scene.holeShiftY
-      }
-      showHoverCursor(event.clientX, event.clientY)
     }
 
     // The store is written only when the setting moves by a whole step
@@ -663,79 +619,335 @@ function ParticleCanvas () {
       if (baseSpeed !== state.baseSpeed) state.setBaseSpeed(baseSpeed)
     }
 
-    // The camera from the keyboard, while the scene has the focus: the arrows circle the 3D camera or pan
-    // the camera at rest, plus and minus zoom, Home resets (camera_keys.ts). A screen reader is told where the camera now is
+    // The camera's zoom set to `zoom`, held in its slider's range and written on its step
+    const zoomCamera = (zoom: number) => {
+      const { min, max, step } = SIMULATION_SETTING_SPECS.cameraZoom
+      wheelZoom = Math.min(Math.max(zoom, min), max)
+      const stepped = Number((min + Math.round((wheelZoom - min) / step) * step).toFixed(6))
+      if (stepped !== useParticleStore.getState().cameraZoom) useParticleStore.setState({ cameraZoom: stepped })
+      markUsed('zoom')
+    }
+
+    // The hole goes back to the middle of the screen and is anchored there: a double click or tap, or C
+    const centreHole = () => {
+      const state = useParticleStore.getState()
+      const wasFollowing = state.blackHoleFollowing
+      state.anchorBlackHoleAt(0.5, 0.5)
+      markUsed('centre')
+      if (wasFollowing) tellSwitched()
+    }
+
+    // A click, or Enter on the focused scene: an anchored hole follows again from where the pointer is (`x`,
+    // `y`; the keyboard has none, and the hole follows from where it stands), a following one is anchored
+    // where it stands, its place saved with the settings
+    const switchHole = (x?: number, y?: number) => {
+      const state = useParticleStore.getState()
+      const wasFollowing = state.blackHoleFollowing
+      state.toggleBlackHoleFollowing()
+      if (wasFollowing) {
+        pointer.x = hole.x
+        pointer.y = hole.y
+        if (scene.width > 0 && scene.height > 0) state.setBlackHolePosition(hole.x / scene.width, hole.y / scene.height)
+      } else if (x !== undefined && y !== undefined) {
+        headHole(x, y)
+      } else {
+        pointer.x = hole.x
+        pointer.y = hole.y
+      }
+      markUsed('click')
+      tellSwitched()
+    }
+
+    // The hole, carried, is let go where it is: anchored there by a mouse or pen, its place saved with the
+    // settings; a finger leaves it following or anchored as it was
+    const dropHole = () => {
+      pointer.holding = false
+      if (scene.width <= 0 || scene.height <= 0) return
+      const state = useParticleStore.getState()
+      if (gestureType === 'touch') state.setBlackHolePosition(pointer.x / scene.width, pointer.y / scene.height)
+      else state.anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
+    }
+
+    // The gesture ends as it stands (`keep`), or is taken back (Escape, a pointer the browser took away): a
+    // carried hole heads back for where it was, a turned camera turns back, a pinch's zoom goes back
+    const endGesture = (keep: boolean) => {
+      if (gesture === 'hole' && dragged) {
+        if (keep) dropHole()
+        else {
+          pointer.x = holeFromX
+          pointer.y = holeFromY
+          pointer.holding = holeFromHeld
+        }
+      } else if (gesture === 'orbit' && dragged && !keep) {
+        useParticleStore.setState({ cameraYaw: orbitFromYaw, cameraPitch: orbitFromPitch })
+      } else if (gesture === 'pinch' && !keep) {
+        zoomCamera(zoomFrom)
+      }
+      delete canvas.dataset.gesture
+      tellPointer(false, false)
+    }
+
+    const releaseCapture = (pointerId: number) => {
+      if (pointerId >= 0 && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
+    }
+
+    // Two fingers on the scene: the first one's gesture ends as it stands, and their spread zooms the camera
+    const startPinch = (event: PointerEvent) => {
+      endGesture(true)
+      gesture = 'pinch'
+      pinchId = event.pointerId
+      secondX = event.clientX
+      secondY = event.clientY
+      canvas.setPointerCapture(event.pointerId)
+      pinchFrom = Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1)
+      zoomFrom = useParticleStore.getState().cameraZoom
+      wheelZoom = zoomFrom
+      canvas.dataset.gesture = 'pinch'
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!sceneIsLive()) return
+      const touch = event.pointerType === 'touch'
+      if (gesture !== 'none') {
+        // A second finger while the first one's gesture runs pinches; any other pointer waits for the lift
+        if (touch && gestureType === 'touch' && pinchId < 0 && (gesture !== 'spent')) startPinch(event)
+        return
+      }
+      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return
+      canvas.setPointerCapture(event.pointerId)
+      const x = event.clientX
+      const y = event.clientY
+      gestureId = event.pointerId
+      gestureType = event.pointerType
+      pressX = x
+      pressY = y
+      firstX = x
+      firstY = y
+      dragged = false
+      pinchId = -1
+      const state = useParticleStore.getState()
+      orbitFromYaw = state.cameraYaw
+      orbitFromPitch = state.cameraPitch
+      if (picksUpHole(x, y, event.pointerType)) {
+        gesture = 'hole'
+        grabOffsetX = holeSeen.x - x
+        grabOffsetY = holeSeen.y - y
+        holeFromX = pointer.x
+        holeFromY = pointer.y
+        holeFromHeld = pointer.holding
+      } else if (state.threeD) gesture = 'orbit'
+      else gesture = touch ? 'swipe' : 'tap'
+      swipeY = y
+    }
+
+    // The gesture's pointer moved past its slop: the drag begins
+    const startDrag = () => {
+      dragged = true
+      canvas.dataset.gesture = gesture
+      if (gesture === 'hole') {
+        pointer.holding = true
+        tellPointer(false, true)
+        setCanvasCursor('grabbing')
+      } else if (gesture === 'orbit') {
+        setCanvasCursor('grabbing')
+      }
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const x = event.clientX
+      const y = event.clientY
+      if (gesture === 'pinch') {
+        if (event.pointerId === gestureId) {
+          firstX = x
+          firstY = y
+        } else if (event.pointerId === pinchId) {
+          secondX = x
+          secondY = y
+        } else return
+        zoomCamera(zoomFrom * Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1) / pinchFrom)
+        return
+      }
+      if (gesture === 'none') {
+        if (event.pointerType !== 'mouse' || !sceneIsLive()) return
+        followMouse(x, y)
+        showHover(x, y)
+        return
+      }
+      if (event.pointerId !== gestureId || gesture === 'spent') return
+      firstX = x
+      firstY = y
+      if (!dragged && Math.hypot(x - pressX, y - pressY) > (gestureType === 'touch' ? TOUCH_DRAG_THRESHOLD : MOUSE_DRAG_THRESHOLD)) startDrag()
+      if (gesture === 'tap') {
+        followMouse(x, y)
+        return
+      }
+      if (!dragged) return
+      if (gesture === 'hole') {
+        headHole(x + grabOffsetX, y + grabOffsetY)
+        markUsed('drag')
+      } else if (gesture === 'orbit') {
+        turnCamera(x, y)
+        markUsed('orbit')
+      } else if (gesture === 'swipe') {
+        changeBaseSpeed((swipeY - y) * SWIPE_GAIN)
+        swipeY = y
+        markUsed('scroll')
+      }
+    }
+
+    // A click or a tap that did not drag: a double one sends the hole to the middle, a single click switches it
+    // between following and anchored; a single tap does nothing, as a finger has no hover for the hole to follow
+    const tapped = (x: number, y: number, now: number) => {
+      const double = now - tapTime < DOUBLE_MS && Math.hypot(x - tapX, y - tapY) < DOUBLE_SLOP
+      tapTime = double ? -Infinity : now
+      tapX = x
+      tapY = y
+      if (double) centreHole()
+      else if (gestureType !== 'touch') switchHole(x, y)
+    }
+
+    const handlePointerUp = (event: PointerEvent) => {
+      if (gesture === 'pinch') {
+        // The pinch is over with its first finger lifted; the other ends nothing when it lifts
+        if (event.pointerId !== gestureId && event.pointerId !== pinchId) return
+        endGesture(true)
+        gesture = 'spent'
+        if (event.pointerId === gestureId) gestureId = pinchId
+        pinchId = -1
+        return
+      }
+      if (event.pointerId !== gestureId) return
+      const was = gesture
+      const wasDragged = dragged
+      if (was !== 'spent') endGesture(true)
+      gesture = 'none'
+      gestureId = -1
+      if (was !== 'spent' && !wasDragged) tapped(event.clientX, event.clientY, event.timeStamp)
+      if (event.pointerType === 'mouse') showHover(event.clientX, event.clientY)
+      else setCanvasCursor('')
+    }
+
+    // The browser took the pointer away (a scroll or a zoom of its own, a lost capture): the gesture is taken
+    // back, as Escape takes it
+    const handlePointerCancel = (event: PointerEvent) => {
+      if (event.pointerId !== gestureId && event.pointerId !== pinchId) return
+      if (gesture !== 'spent') endGesture(false)
+      releaseCapture(gestureId)
+      releaseCapture(pinchId)
+      gesture = 'none'
+      gestureId = -1
+      pinchId = -1
+      setCanvasCursor('')
+    }
+
+    // A capture lost without a lift or a cancel (the canvas hidden, a dialog over it) ends the gesture the same way
+    const handleLostCapture = (event: PointerEvent) => {
+      if (gesture === 'none' || gesture === 'spent' || event.pointerId !== gestureId) return
+      handlePointerCancel(event)
+    }
+
+    // The mouse left the scene with no gesture running: nothing is under it to grab
+    const handlePointerLeave = (event: PointerEvent) => {
+      if (gesture !== 'none' || event.pointerType !== 'mouse') return
+      setCanvasCursor('')
+      tellPointer(false, false)
+    }
+
+    // Escape takes back the gesture under way: the hole goes back to where it was, the camera turns back. The
+    // pointers still down end nothing when they lift
+    const cancelByKey = () => {
+      if (gesture === 'none' || gesture === 'spent') return false
+      endGesture(false)
+      gesture = 'spent'
+      setCanvasCursor('')
+      return true
+    }
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && cancelByKey()) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+
+    // A drag on the scene selects none of the text of the panels it passes over
+    const handleSelectStart = (event: Event) => {
+      if (gesture !== 'none') event.preventDefault()
+    }
+
+    // Leaving the window mid-gesture ends it as it stands: a carried hole is dropped where it is
+    const handleWindowBlur = () => {
+      if (gesture === 'none') return
+      if (gesture !== 'spent') endGesture(true)
+      releaseCapture(gestureId)
+      releaseCapture(pinchId)
+      gesture = 'none'
+      gestureId = -1
+      pinchId = -1
+      setCanvasCursor('')
+    }
+
+    // The camera and the hole from the keyboard, while the scene has the focus (camera_keys.ts): the arrows
+    // circle the 3D camera or pan the camera at rest, plus and minus zoom, Home resets; W A S D move the hole
+    // on the screen, Enter or Space switches it between following and anchored, C sends it to the middle, Page
+    // Up and Page Down change the speed. A screen reader is told where the camera or the hole now is
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey) return
+      if (event.ctrlKey || event.altKey || event.metaKey || !sceneIsLive()) return
+      const holeKey = holeKeyOf(event.code, event.key)
+      if (holeKey) {
+        event.preventDefault()
+        if (event.repeat && (holeKey === 'switch' || holeKey === 'centre')) return
+        let said = ''
+        if (holeKey === 'switch') {
+          switchHole()
+          said = useParticleStore.getState().blackHoleFollowing ? 'The black hole follows the cursor' : 'The black hole is anchored'
+        } else if (holeKey === 'centre') {
+          centreHole()
+          said = 'The black hole is anchored in the middle'
+        } else if (holeKey === 'faster' || holeKey === 'slower') {
+          changeBaseSpeed((holeKey === 'faster' ? 1 : -1) * SPEED_KEY_PIXELS)
+          said = `${SIMULATION_SETTING_SPECS.baseSpeed.label} ${SIMULATION_SETTING_SPECS.baseSpeed.format(useParticleStore.getState().baseSpeed)}`
+        } else {
+          const step = Math.min(scene.width, scene.height) * (event.shiftKey ? FINE_HOLE_KEY_SHARE : HOLE_KEY_SHARE)
+          scene.seeHole(holeSeen)
+          if (holeSeen.radius <= 0) return
+          const [stepX, stepY] = HOLE_KEY_STEPS[holeKey]
+          headHole(holeSeen.x + stepX * step, holeSeen.y + stepY * step)
+          // A hole moved by a key rests where the key left it
+          const state = useParticleStore.getState()
+          const wasFollowing = state.blackHoleFollowing
+          if (scene.width > 0 && scene.height > 0) state.anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
+          if (wasFollowing) tellSwitched()
+          markUsed('drag')
+          said = `Black hole moved to ${Math.round(100 * pointer.x / Math.max(scene.width, 1))}% across, ${Math.round(100 * pointer.y / Math.max(scene.height, 1))}% down`
+        }
+        if (statusRef.current) statusRef.current.textContent = said
+        return
+      }
       const change = cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), DEFAULT_PRESET.settings)
       if (!change) return
       event.preventDefault()
       if (Object.keys(change).length > 0) useParticleStore.setState(change)
+      if (event.key.startsWith('Arrow') && useParticleStore.getState().threeD) markUsed('orbit')
+      if (event.key !== 'Home' && !event.key.startsWith('Arrow')) markUsed('zoom')
       if (statusRef.current) statusRef.current.textContent = describeCamera(event.key, useParticleStore.getState())
     }
 
+    // The wheel over the scene changes the speed; with Ctrl, or as a trackpad's pinch (which the browser sends
+    // as the wheel with Ctrl), it zooms the camera smoothly instead of the page. Over the panels the wheel is
+    // theirs: it never reaches the canvas
     const handleWheel = (event: WheelEvent) => {
-      // Ctrl with the wheel, or a trackpad pinch, zooms the page
-      if (event.ctrlKey) return
-      changeBaseSpeed(wheelPixels(event.deltaY, event.deltaMode, window.innerHeight))
-    }
-
-    // On touch screens the black hole is dragged; a swipe anywhere else changes the speed, or in 3D turns
-    // the camera
-    const handleTouchStart = (event: TouchEvent) => {
-      const touch = event.changedTouches[0]
-      if (!touch || draggingTouch !== -1) return
-      const grabRadius = Math.max(scene.frame.composite.horizon * 2.2, MIN_TOUCH_GRAB_RADIUS)
-      if (Math.hypot(touch.clientX - hole.x - scene.holeShiftX, touch.clientY - hole.y - scene.holeShiftY) > grabRadius) {
-        if (swipingTouch === -1) {
-          swipingTouch = touch.identifier
-          swipeY = touch.clientY
-          startOrbit(touch.clientX, touch.clientY)
-        }
+      if (!sceneIsLive()) return
+      const pixels = wheelPixels(event.deltaY, event.deltaMode, window.innerHeight)
+      if (event.ctrlKey) {
+        event.preventDefault()
+        const zoom = useParticleStore.getState().cameraZoom
+        // The finer zoom the wheel keeps holds while the slider has not moved it elsewhere
+        const from = Math.abs(wheelZoom - zoom) < SIMULATION_SETTING_SPECS.cameraZoom.step ? wheelZoom : zoom
+        zoomCamera(from * Math.exp(-pixels / WHEEL_ZOOM_PIXELS))
         return
       }
-      draggingTouch = touch.identifier
-      pointer.holding = true
-      pointer.x = touch.clientX - scene.holeShiftX
-      pointer.y = touch.clientY - scene.holeShiftY
-      event.preventDefault()
-    }
-
-    const handleTouchMove = (event: TouchEvent) => {
-      for (const touch of Array.from(event.changedTouches)) {
-        if (touch.identifier === swipingTouch) {
-          if (useParticleStore.getState().threeD) {
-            orbiting = true
-            canvas.dataset.orbiting = 'true'
-            turnCamera(touch.clientX, touch.clientY)
-            event.preventDefault()
-          } else {
-            changeBaseSpeed((swipeY - touch.clientY) * SWIPE_GAIN)
-          }
-          swipeY = touch.clientY
-        }
-        if (touch.identifier !== draggingTouch) continue
-        pointer.x = touch.clientX - scene.holeShiftX
-        pointer.y = touch.clientY - scene.holeShiftY
-        event.preventDefault()
-      }
-    }
-
-    const handleTouchEnd = (event: TouchEvent) => {
-      for (const touch of Array.from(event.changedTouches)) {
-        if (touch.identifier === draggingTouch) {
-          draggingTouch = -1
-          pointer.holding = mouseDragging
-          // Where the finger left the black hole is saved with the settings
-          if (scene.width > 0 && scene.height > 0) {
-            useParticleStore.getState().setBlackHolePosition(pointer.x / scene.width, pointer.y / scene.height)
-          }
-        }
-        if (touch.identifier === swipingTouch) {
-          swipingTouch = -1
-          endOrbit()
-        }
-      }
+      changeBaseSpeed(pixels)
+      markUsed('scroll')
     }
 
     const handleMotionChange = () => {
@@ -751,6 +963,8 @@ function ParticleCanvas () {
 
     const handleContextLost = (event: Event) => {
       event.preventDefault()
+      sceneUp = false
+      handleWindowBlur()
       scene.loseContext()
       syncLoop()
     }
@@ -805,20 +1019,20 @@ function ParticleCanvas () {
     })
     const unsubscribeStore = useParticleStore.subscribe(syncLoop)
 
-    window.addEventListener('pointerdown', handlePointerDown)
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
     window.addEventListener('blur', handleWindowBlur)
+    window.addEventListener('keydown', handleWindowKeyDown, true)
+    document.addEventListener('selectstart', handleSelectStart)
     window.addEventListener('resize', scheduleViewportSize)
-    canvas.addEventListener('mousedown', handleMouseDown)
-    canvas.addEventListener('click', handleClick)
-    canvas.addEventListener('dblclick', handleDoubleClick)
-    canvas.addEventListener('wheel', handleWheel, { passive: true })
+    // Every gesture on the scene is the canvas's own (handlePointerDown): a press on the UI over it never
+    // reaches it, and one on it is captured till it lifts
+    canvas.addEventListener('pointerdown', handlePointerDown)
+    canvas.addEventListener('pointermove', handlePointerMove)
+    canvas.addEventListener('pointerup', handlePointerUp)
+    canvas.addEventListener('pointercancel', handlePointerCancel)
+    canvas.addEventListener('lostpointercapture', handleLostCapture)
+    canvas.addEventListener('pointerleave', handlePointerLeave)
+    canvas.addEventListener('wheel', handleWheel, { passive: false })
     canvas.addEventListener('keydown', handleKeyDown)
-    canvas.addEventListener('touchstart', handleTouchStart, { passive: false })
-    canvas.addEventListener('touchmove', handleTouchMove, { passive: false })
-    canvas.addEventListener('touchend', handleTouchEnd)
-    canvas.addEventListener('touchcancel', handleTouchEnd)
     canvas.addEventListener('webglcontextlost', handleContextLost)
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
     document.addEventListener('visibilitychange', syncLoop)
@@ -830,6 +1044,8 @@ function ParticleCanvas () {
     // Meanwhile the page's line counts the programs the driver has finished (scene_loading.tsx), told only
     // when the count moves
     let buildFrameId = 0
+    // The scene's programs are built and the loop may draw (sceneIsLive)
+    let sceneUp = false
     let toldDone = -1
     let toldTotal = -1
     function awaitPrograms () {
@@ -847,6 +1063,7 @@ function ParticleCanvas () {
         return
       }
       setBuilding(null)
+      sceneUp = true
       settleField()
       if (!frameId) scene.drawIdle()
       syncLoop()
@@ -874,19 +1091,17 @@ function ParticleCanvas () {
         openingControl.skip = null
         openingControl.time = null
       }
-      window.removeEventListener('pointerdown', handlePointerDown)
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', handleMouseUp)
       window.removeEventListener('blur', handleWindowBlur)
+      window.removeEventListener('keydown', handleWindowKeyDown, true)
+      document.removeEventListener('selectstart', handleSelectStart)
       window.removeEventListener('resize', scheduleViewportSize)
-      canvas.removeEventListener('mousedown', handleMouseDown)
-      canvas.removeEventListener('click', handleClick)
-      canvas.removeEventListener('dblclick', handleDoubleClick)
+      canvas.removeEventListener('pointerdown', handlePointerDown)
+      canvas.removeEventListener('pointermove', handlePointerMove)
+      canvas.removeEventListener('pointerup', handlePointerUp)
+      canvas.removeEventListener('pointercancel', handlePointerCancel)
+      canvas.removeEventListener('lostpointercapture', handleLostCapture)
+      canvas.removeEventListener('pointerleave', handlePointerLeave)
       canvas.removeEventListener('wheel', handleWheel)
-      canvas.removeEventListener('touchstart', handleTouchStart)
-      canvas.removeEventListener('touchmove', handleTouchMove)
-      canvas.removeEventListener('touchend', handleTouchEnd)
-      canvas.removeEventListener('touchcancel', handleTouchEnd)
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       document.removeEventListener('visibilitychange', syncLoop)
@@ -905,7 +1120,7 @@ function ParticleCanvas () {
     <>
       <canvas
         ref={canvasRef}
-        className="fixed top-0 left-0 w-full h-full touch-pinch-zoom
+        className="fixed top-0 left-0 w-full h-full touch-none select-none
           focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-3px] focus-visible:outline-neon-cyan"
         // It takes keys of its own, so it is an application to a screen reader, which then passes them on
         role="application"
