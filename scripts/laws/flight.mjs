@@ -467,6 +467,32 @@ export default function flight ({ law }, m) {
     }
   })
 
+  // E9 near a shrinking space's cone: light that took ever longer to come is blued without bound, and the step holds
+  // it where a float does (STRETCH_MOST of step_light.ts), so no stroke's light or colour is infinite: across
+  // Expansion's range, Far Redshift's and Beaming's, for light that took from a frame to the 50 000 frames a solve
+  // held at its line's reach left (Expansion -0.3, 16.12.2026) and on to 1e9, the doublings and the light stretched
+  // gives are numbers, at most 64 doublings and 2^64 of light, and nature's below that (the law above)
+  law('A shrinking space\'s blue keeps every stroke\'s light a number: stretched, at Expansion -215, -1 and -0.1 and 128, Far Redshift 1 and 10, Beaming 0, 4 and 48, for light that took 1 to 1e9 frames, gives a finite shift of at most 64 doublings and finite light of at most 2^64, and the shift of the law where it is under that, as a card rounds it, on the numbers advance hands the step with no hole', t => {
+    for (const expansion of [-215, -1, -0.1, 128]) {
+      for (const redshift of [1, 10]) {
+        for (const beam of [0, 4, 48]) {
+          const { step } = frameOf(m, { blackHoleSize: 0, baseSpeed: 0, expansion, expansionRedshift: redshift, particleBeam: beam })
+          const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+          for (const key of ['expansion', 'expansionRedshift', 'particleBeam']) numbers[STEP_SLOTS[key]] = step[key]
+          for (const time of [1, 50, 5e4, 1e9]) {
+            const [shift, kept] = stretchRun({ time }, 'float shifted = 0.0; float kept = stretched(time, shifted);', ['shifted', 'kept'], { u_step: numbers })
+            const what = `Expansion ${expansion}, Far Redshift ${redshift}, Beaming ${beam}, light ${time} frames on the way`
+            t.is(`${what}: the shift and the light are numbers`, Number.isFinite(shift) && Number.isFinite(kept), true)
+            t.below(`${what}: the shift, doublings, under 64 and a hair`, shift, 64.001)
+            t.below(`${what}: the light, under 2^64 and a hair`, kept, 2 ** 64.001)
+            const law = -step.expansionRedshift * step.expansion * time / Math.LN2
+            if (law < 63) t.within(`${what}: the shift under 64 doublings is the law's`, shift, law, 1e-5)
+          }
+        }
+      }
+    }
+  })
+
   // E9's rest: matter in orbit takes the flight's stretch (the step's call stretches the field's matter whatever it
   // is, flying or held in orbit), and the orbiting stars, the flows drawn as strokes and the traced disc take it over
   // the straight line from where each is drawn to the camera: grownPerPixel's doublings a CSS pixel of the way

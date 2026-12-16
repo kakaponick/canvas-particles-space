@@ -234,7 +234,9 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // straight, as no hole in front of it (skyOnly, left as it is in docs/physics_plan.md)
     if (s_expansion != 0.0 && s_expansionRedshift > 0.0) {
       float came = length(seenTo) / light;
-      if (did.retarded) came = max(lightLeft.x + s_focal / s_light, came);
+      // With a world line the time its light took, solved; by McVittie's clock round a still hole (imageGrowth), the
+      // solved time alone: in a shrinking space the place stood farther when its light left than that light went
+      if (did.retarded) came = imageGrowth != 0.0 ? lightLeft.x + s_focal / s_light : max(lightLeft.x + s_focal / s_light, came);
       shown *= stretched(came, did.shift);
     }
     // (none of the way for a place behind the camera, whose second image alone is drawn: seenStroke)

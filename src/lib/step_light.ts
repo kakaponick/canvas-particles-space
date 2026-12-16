@@ -75,6 +75,11 @@ export const MOTION_LIGHT_GLSL = `
   }
 `
 
+// The most doublings a stretch of the field's light blues it by, and the most doublings of light it multiplies it by
+// (stretched below): what a float holds, 2^64 past which a stroke's light, a product of a few such, nears a float's
+// 2^128 and goes infinite
+const STRETCH_MOST = 64
+
 export const LIGHT_GLSL = `${SHIFT_GLSL}
 ${MOTION_LIGHT_GLSL}
   // The climb of a particle of the step (climbedAt), at Redshift and Beaming
@@ -288,10 +293,14 @@ ${DISC_HEAT_GLSL}
   // 1 + H d / c, d the place's distance now. Bluer by as much while space shrinks, H below 0. Far Redshift is a
   // multiple of the doublings, of ln(1 + z), which is z for a small z: 1 the real thing, and a shrinking space's blue
   // never passes 1 + z = 0. Its light goes as shiftLight, as any shift's does. Gives the share of the light kept and
-  // adds the doublings to the stroke's shift, "shifted"
+  // adds the doublings to the stroke's shift, "shifted". Near a shrinking space's cone, whose light took ever longer
+  // to come, the blue grows without bound; what a float holds stops it: the doublings at ${STRETCH_MOST}, past which a
+  // body's colour seen is the black body's at its hottest (Rayleigh and Jeans's), and the light they multiply by at
+  // 2^${STRETCH_MOST}, past the 2^17 a trail's half float holds (TRAIL_MOST of particle_renderer.ts) by more than any share
+  // its stroke is laid at takes back, so no stroke's light, colour or second image is infinite
   float stretched (float time, inout float shifted) {
-    float shift = -s_expansionRedshift * s_expansion * time * 1.44269504;
+    float shift = min(-s_expansionRedshift * s_expansion * time * 1.44269504, ${STRETCH_MOST.toFixed(1)});
     shifted += shift;
-    return shiftLight(shift, s_particleBeam);
+    return shiftLight(min(shift, ${STRETCH_MOST.toFixed(1)} / max(s_particleBeam, 1.0)), s_particleBeam);
   }
 `

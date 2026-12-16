@@ -7,7 +7,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   stretches, the shift), so a bead is named by its factor and not guessed from a still.
 - Where: `stroke` in `src/lib/step_stroke.ts`, `measureField` in `src/lib/scene_measure.ts`; the habit meanwhile, in
   friction/checking.md's entry of 2026-12-15: a scratch build writes the factors into record slots no frame reads
-  back (deposit, heat, rushed), never lightLeft, the next frame's seed.
+  back (deposit, heat, rushed), never lightLeft, the next frame's seed; a scratch step text so written, handed to
+  `step_pair.mjs same <text> --show <n>`, prints them for the records whose light went infinite.
 
 ### A stepped past's delay that ran to its floor and kept the past open (2026-12-15)
 - Missing: a law that runs the stepped past's solve over a field round a fast spin from a near camera and holds each

@@ -80,7 +80,11 @@ take it, read before a task of it.
     the camera's comoving line, its own clock pace of the far one and s of McVittie's, which the stroke's start takes;
   - a place past the cone, its light time `MCVITTIE_LOST`, enters no secant (`pastCone`): the solve goes halfway on
     toward the line's reach, and from a found time beside a lost one by its own time or no nearer the lost one than
-    halfway; a solve that ends past the cone keeps its time and no b, so the next frame's starts there and goes on.
+    halfway; a solve that ends past the cone, or at its line's reach, keeps its time and no b, so the next frame's
+    starts there and goes on;
+  - such an image is not drawn that frame (`imagePastCone`, `seenStroke`): no light of the place it ended at is found
+    to reach the camera. Drawn there, its light took the 7 000 to 50 000 frames it was held at, and a shrinking space
+    blued it past what a float holds (Expansion -0.1 to -1).
 
 ## It sees a place carried with the growth where the place stood when its light left
 

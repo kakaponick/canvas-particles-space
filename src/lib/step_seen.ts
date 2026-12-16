@@ -72,6 +72,18 @@ export const SEEN_GLSL = `  // Strokes are cut where they pass this close in fro
           to = vec3(0.0);
           back = vec3(0.0);
         }
+        // An image whose solve ended past the growth's cone or at its line's reach (imagePastCone): no light of the place
+        // it ended at is found to reach the camera, so nothing of it is drawn this frame, and the primary's time is kept,
+        // from which the next frame's solve goes on (pastCone). Drawn there, its light took the time it was held at, some
+        // 7 000 to 50 000 frames, and a shrinking space blued it past what a float holds (Expansion -0.1 to -1)
+        if (imagePastCone) {
+          if (image == 0) {
+            lightLeft.xy = solve;
+            return false;
+          }
+          to = vec3(0.0);
+          back = vec3(0.0);
+        }
       }
       if (image > 0) {
         did.secondSolved = true;

@@ -42,6 +42,10 @@ const IMAGE_KERR_GLSL = `  // The spin of the hole the field's images are solved
   vec4 imageKerr = vec4(0.0);
   // Whether the last image's solve along the stepped past met no root (retardedDelay), which draws nothing of it
   bool imageLost = false;
+  // Whether it ended past the cone while the camera moves with the growth (pastCone), or at its line's reach: no light
+  // of the place it ended at is found to reach the camera, so nothing of that image is drawn, and its time is kept for
+  // the next frame's solve to go on from
+  bool imagePastCone = false;
 
 `
 
@@ -297,6 +301,7 @@ ${stepped ? `    if (pastOn) {
     span = cameraSpan(span, hole, eye);
     float lost = grown ? 0.5 * ${MCVITTIE_LOST.toFixed(1)} * hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)} * light) - shared : 1.0e30;
 ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, light);\n' : ''}    imageLost = false;
+    imagePastCone = false;
     bool seeded = kept.y > 0.0;
     float seed = kept.y;
     float s0 = kept.x + span;
@@ -317,6 +322,8 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
         float end = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
         float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
         kept = vec2(end, d1 >= lost ? 0.0 : seed);
+        // past the cone, or held at the line's reach, where the solve met no root (as the stepped past's below)
+        imagePastCone = grown && (d1 >= lost || abs(end) >= 0.999 * reach);
 ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || end < -shared - span)) {
           imageLost = true;
           kept = vec2(0.0);

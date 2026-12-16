@@ -6,7 +6,7 @@
 // Needs Node 22+ and Chrome, Chromium or Edge.
 //
 //   node scripts/step_pair.mjs same <other.glsl> [--dist <dist>] [--set '<json>' ...] [--steps 120]
-//                                  [--within <share> [--nudge | --records <share>]]
+//                                  [--within <share> [--nudge | --records <share>]] [--show <n>]
 //   node scripts/step_pair.mjs compile <a.glsl> <b.glsl> [<c.glsl> ...] [--rounds 3] [--together]
 //
 // A text is the step's vertex shader as field_feedback.ts builds it, in a file: `node scripts/step_hash.mjs
@@ -35,6 +35,9 @@
 // with VITE_STEP_WHOLE=1 (`VITE_STEP_WHOLE=1 npx vite build`), the variant's text from `step_hash.mjs --text
 // --gates <sum>` (docs/step_cost.md). A scene that stars orbit in, or whose field is off, makes no step this
 // reads: its first draw of a feedback is another program's.
+// --show prints the first n records this build writes a float that is no number in, beside the other text's of the same
+// step, and the no-numbers are counted by the float of a record: a scratch text writing a stroke's factors into a record's
+// floats no frame reads back names the factor that went infinite.
 // A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
@@ -89,6 +92,7 @@ for (const scene of scenes) JSON.parse(scene)
 const steps = Number(flags('--steps')[0] ?? 120)
 const within = Number(flags('--within')[0] ?? 0)
 const allowed = Number(flags('--records')[0] ?? 0)
+const show = Number(flags('--show')[0] ?? 0)
 const nudge = args.includes('--nudge')
 if (nudge) args.splice(args.indexOf('--nudge'), 1)
 if (nudge && !(within > 0)) throw new Error('--nudge reads its records beyond --within: name it')
@@ -219,6 +223,11 @@ function pairInPage () {
     // Where the two stand farthest apart, and the floats that are no numbers, this build's and the other text's
     farthest: null,
     unsound: [0, 0],
+    // this build's floats that are no numbers by the float of a record, and its NaNs and infinities apart
+    unsoundAt: {},
+    // --show: how many records holding a float that is no number to print, this build's and the other text's, and those taken
+    show: 0,
+    shown: [],
     // The kinds of particle and the strokes of the last step made again
     held: null,
     ownMs: [],
@@ -441,7 +450,15 @@ function pairInPage () {
     let unsteady = false
     for (let i = 0; i < words; i++) {
       if (page[i] !== rerun[i]) unsteady = true
-      if (!Number.isFinite(floats.page[i])) pair.unsound[0]++
+      if (!Number.isFinite(floats.page[i])) {
+        if (pair.shown.length < pair.show) {
+          const at = i - (i % perRecord)
+          if (!pair.shown.some(record => record.at === at && record.step === pair.steps)) pair.shown.push({ step: pair.steps, at, page: Array.from(floats.page.subarray(at, at + perRecord), String), other: Array.from(floats.other.subarray(at, at + perRecord), String) })
+        }
+        pair.unsound[0]++
+        const key = (i % perRecord) + (Number.isNaN(floats.page[i]) ? ' NaN' : ' infinite')
+        pair.unsoundAt[key] = (pair.unsoundAt[key] ?? 0) + 1
+      }
       if (!Number.isFinite(floats.other[i])) pair.unsound[1]++
       if (page[i] === other[i]) continue
       differing++
@@ -581,7 +598,7 @@ async function same (otherFile) {
         if (waited > 600000) throw new Error('the page still compiled a part of its scene after ten minutes')
         await sleep(500)
       }
-      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.within = ${within}; window.stepPair.nudge = ${nudge}; window.stepPair.on = true`)
+      await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.within = ${within}; window.stepPair.show = ${show}; window.stepPair.nudge = ${nudge}; window.stepPair.on = true`)
       let read
       let later = then
       for (let waited = 0; ; waited += 500) {
@@ -604,7 +621,8 @@ async function same (otherFile) {
       console.log(`  the last step held: the flight ${flight}, in orbit ${orbit}, debris ${debris}, on the sheet ${sheet}, on a line of the magnetic field ${line}, in a shape ${shape}; strokes ${strokes}, in front of the holes ${front}, crossing ${crossing}, their light shifted ${shifted}; light left in a ring ${deposits}`)
       if (read.unmatched.length > 0) console.log(`  uniforms one text keeps and the other does not, left at 0: ${read.unmatched.join(', ')}`)
       if (read.unsteady > 0) console.log(`  the page's own program, run again, wrote other bytes in ${read.unsteady} steps: this card does not repeat itself`)
-      if (read.unsound[0] + read.unsound[1] > 0) console.log(`  floats that are no numbers: ${read.unsound[0]} of this build's, ${read.unsound[1]} of the other text's`)
+      for (const record of read.shown ?? []) console.log(`  a record holding no number, step ${record.step}, its record from float ${record.at}:\n    this build  ${record.page.join(' ')}\n    the other   ${record.other.join(' ')}`)
+      if (read.unsound[0] + read.unsound[1] > 0) console.log(`  floats that are no numbers: ${read.unsound[0]} of this build's, ${read.unsound[1]} of the other text's; this build's by the float of a record: ${Object.entries(read.unsoundAt).map(([key, n]) => { const [slot, kind] = key.split(' '); let found = ''; for (const [varying, at] of Object.entries(read.offsets ?? {})) if (at <= +slot && at >= ((read.offsets ?? {})[found] ?? -1)) found = varying; return `${found}[${+slot - (read.offsets?.[found] ?? 0)}] ${kind} ${n}` }).join(', ')}`)
       if (read.differing === 0) console.log(`  the same bytes: ${read.floats} floats in ${read.steps} steps`)
       else {
         const { step, particle, float, page, other: theirs } = read.first
