@@ -97,6 +97,10 @@ const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
 const PREPARE_DELAY_MS = 8000
 // How often the page asks prepare again until it says every program it starts is started
 const PREPARE_AGAIN_MS = 1000
+// How long the page waits, after its context went, for the browser to give it back before it asks whether the
+// browser still gives the site WebGL at all: Chrome tries a restore about a second after the loss, and for a
+// site it has blocked gives none back and tells the lost context nothing
+const RESTORE_WAIT_MS = 3000
 // How often the page asks whether a part its settings turn on still waits for the driver (scene.compiling),
 // for the line that says so (scene_waits.tsx): a timer's, not a frame's
 const COMPILING_ASKED_MS = 500
@@ -963,17 +967,31 @@ function ParticleCanvas () {
       prepareId = scene.prepare() ? 0 : window.setTimeout(prepare, PREPARE_AGAIN_MS)
     }
 
+    // A context lost and not given back in RESTORE_WAIT_MS is asked after through a context of a canvas of its
+    // own: refused, the page says the browser's words, since a blocked site's restore never comes; given, it goes
+    // at once, and the restore is waited for
+    let restoreWaitId = 0
     const handleContextLost = (event: Event) => {
       event.preventDefault()
+      // When it went, for the words: the opening's minutes of a cold compile are where a card's watchdog strikes
+      const when = sceneUp ? 'while it drew' : 'while its shaders compiled'
       sceneUp = false
       handleWindowBlur()
       scene.loseContext()
       syncLoop()
+      window.clearTimeout(restoreWaitId)
+      restoreWaitId = window.setTimeout(() => {
+        if (!canvasGl.isContextLost()) return
+        const asked = getRenderingContext(document.createElement('canvas'))
+        if (typeof asked === 'string') setUnsupported(`The browser took back the scene's WebGL context ${when}. ${asked}`)
+        else asked.getExtension('WEBGL_lose_context')?.loseContext()
+      }, RESTORE_WAIT_MS)
     }
 
     // The restored context compiles the scene's programs again, which the page waits for as on its first load
     // (awaitPrograms), its line counting them, and prepares the rest after
     const handleContextRestored = () => {
+      window.clearTimeout(restoreWaitId)
       scene.restoreContext(readInput())
       syncLoop()
       window.clearTimeout(prepareId)
@@ -1112,6 +1130,7 @@ function ParticleCanvas () {
       if (resizeFrameId) cancelAnimationFrame(resizeFrameId)
       if (buildFrameId) cancelAnimationFrame(buildFrameId)
       window.clearTimeout(prepareId)
+      window.clearTimeout(restoreWaitId)
       window.clearInterval(compilingId)
       holdSceneLoad(LOAD_NAMES.programs, false)
       scene.dispose()
@@ -1120,10 +1139,13 @@ function ParticleCanvas () {
 
   return (
     <>
+      {/* Gone while the scene cannot be shown: in an installed app of the page on Android (16.12.2026) Chrome
+          showed the canvas whose context it refused white, a sad face in its corner, and the alert's light words
+          vanished on it */}
       <canvas
         ref={canvasRef}
-        className="fixed top-0 left-0 w-full h-full touch-none select-none
-          focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-3px] focus-visible:outline-neon-cyan"
+        className={`fixed top-0 left-0 w-full h-full touch-none select-none
+          focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-3px] focus-visible:outline-neon-cyan${unsupported !== null ? ' hidden' : ''}`}
         // It takes keys of its own, so it is an application to a screen reader, which then passes them on
         role="application"
         aria-label={SCENE_LABEL}
