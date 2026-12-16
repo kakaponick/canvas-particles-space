@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, programDone, dropProgram, type ProgramBuild
+  ATTRIBUTE_LOCATIONS, createProgram, finishProgram, startProgram, programDone, dropProgram, webgl2Context, type ProgramBuild
 } from './gl_program'
 import {
   RIDE_ROWS
@@ -791,8 +791,9 @@ function drawnAtHole (composite: CompositeSettings) {
   return composite.horizon * (composite.planet > 0 ? Math.max(composite.planetSurface, 1) : 1)
 }
 
-export function getRenderingContext (canvas: HTMLCanvasElement): WebGL2RenderingContext | null {
-  return canvas.getContext('webgl2', CONTEXT_ATTRIBUTES)
+// The scene's context of the canvas, or why the browser gave none (webgl2Context)
+export function getRenderingContext (canvas: HTMLCanvasElement): WebGL2RenderingContext | string {
+  return webgl2Context(canvas, CONTEXT_ATTRIBUTES)
 }
 
 // e^(x * factor) for the composite shader, which takes it as 2^(x * rate). The shader's compiler turns

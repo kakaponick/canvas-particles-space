@@ -122,22 +122,34 @@ const TAIL_MARGIN = 2
 // film's frame
 const LOOP_NEXT_MS = 500
 
-// A scene of the film's seed on a canvas of its own: the film's, or a looping film's second
+// A scene of the film's seed on a canvas of its own: the film's, or a looping film's second. Where the browser
+// gives no WebGL 2 context, why, in words for the viewer (webgl2Context)
 function makeFilmScene (plan: FilmPlan, input: SceneInput) {
   const glCanvas = document.createElement('canvas')
   const gl = getRenderingContext(glCanvas)
-  if (!gl) return null
+  if (typeof gl === 'string') return gl
   const scene = createScene(gl, plan.seed, input)
   return {
     glCanvas,
     scene,
+    // The browser took the context back (the card was reset, or its watchdog stopped a task that held it):
+    // nothing drawn on it shows, and a film scene is never restored, so the film stops with words that say so
+    lost: () => gl.isContextLost(),
     dispose: () => {
       scene.dispose()
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }
 }
-type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
+type FilmScene = Exclude<ReturnType<typeof makeFilmScene>, string>
+// A looping film's second scene, none where the browser gives no context (the film then plays without the
+// dissolve, as where its programs do not build)
+const makeSecondScene = (plan: FilmPlan, input: SceneInput) => {
+  const made = makeFilmScene(plan, input)
+  return typeof made === 'string' ? null : made
+}
+// What a film's lost context is told by (FilmScene's lost)
+const CONTEXT_LOST = 'The browser took back the film\'s WebGL context: the graphics card was reset, or its watchdog stopped a task that held it.'
 
 // Waits, the page live meanwhile, until the driver has compiled every program `target`'s frames may take (its
 // renderer's, then those an effect builds on first use, and each variant of the field's step `steps` names, which
@@ -145,19 +157,26 @@ type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
 // (scene.ready(true)), which then waits for none. Asked at once, that wait held the GPU process through the
 // step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
 // context: from 13.12.2026 every preview ended "its shaders did not build", and the next "WebGL 2 is not
-// available". False when the programs did not build or the context went
-async function sceneBuilt (target: Scene, steps: readonly number[]) {
+// available". False when the programs did not build; a context lost meanwhile fails, since a lost context
+// reads every program unfinished and none waiting, and the wait went on for ever
+async function sceneBuilt (made: FilmScene, steps: readonly number[]) {
+  const { scene: target } = made
   const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+  const holds = () => {
+    if (made.lost()) fail(`${CONTEXT_LOST} It went while the film's shaders compiled.`)
+    checkCancelled()
+  }
   target.expectSteps(steps)
   while (!target.ready()) {
+    holds()
     if (target.failed() || !target.starting()) return false
-    checkCancelled()
     await wait()
   }
   while (target.waiting() > 0) {
-    checkCancelled()
+    holds()
     await wait()
   }
+  holds()
   return target.ready(true)
 }
 
@@ -173,8 +192,8 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     tilt: { x: 0, y: 0 }
   }
   const made = makeFilmScene(plan, input)
-  if (!made) fail('WebGL 2 is not available, so a film cannot be drawn')
-  let { glCanvas, scene } = made
+  if (typeof made === 'string') fail(`WebGL 2 is not available, so a film cannot be drawn. ${made}`)
+  let { glCanvas, scene, lost } = made
   let disposeScene = made.dispose
 
   // A looping film (plan.loop): its first frame is the step after a lead-in of `lead` frames stepped as the
@@ -193,7 +212,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const warmFrom = Math.max(0, blendFrom - Math.ceil(warmSteps / LOOP_WARM_PER_FRAME))
   // The film's second the warm-up starts at, a little more than a lead-in before second 0
   const warmStart = -(lead + 1) / plan.fps - warmSteps / REFERENCE_FPS
-  let second: FilmScene | null = loops && through >= warmFrom ? makeFilmScene(plan, input) : null
+  let second: FilmScene | null = loops && through >= warmFrom ? makeSecondScene(plan, input) : null
   // Where the second scene is: started, warm-up steps taken, lead-in frames stepped
   let secondStarted = false
   let secondWarmed = 0
@@ -216,7 +235,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     stepVariants.add(stepGatesOf(plan.settings))
   }
   applyTracks(plan, 0)
-  const built = await sceneBuilt(scene, [...stepVariants]).catch((error: unknown) => {
+  const built = await sceneBuilt(made, [...stepVariants]).catch((error: unknown) => {
     dispose()
     throw error
   })
@@ -224,7 +243,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dispose()
     fail('The scene could not start: its shaders did not build')
   }
-  const secondBuilt = second ? await sceneBuilt(second.scene, [...stepVariants]).catch((error: unknown) => {
+  const secondBuilt = second ? await sceneBuilt(second, [...stepVariants]).catch((error: unknown) => {
     dispose()
     throw error
   }) : false
@@ -476,6 +495,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     setTimeout(disposeScene, LOOP_POLL_MS)
     glCanvas = second.glCanvas
     scene = second.scene
+    lost = second.lost
     disposeScene = second.dispose
     second = null
     secondStarted = false
@@ -496,9 +516,9 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // A new second scene, its programs waited for while the film plays on (sceneBuilt) and handed what the first
   // was; none while a second is there by then, or the player is gone
   const makeSecond = async () => {
-    const next = makeFilmScene(plan, input)
+    const next = makeSecondScene(plan, input)
     if (!next) return
-    const built = await sceneBuilt(next.scene, [...stepVariants]).catch(() => false)
+    const built = await sceneBuilt(next, [...stepVariants]).catch(() => false)
     if (disposed || !built || second) {
       next.dispose()
       return
@@ -514,6 +534,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // scene on, for a contact sheet that skips to its next frame
   const drawFrame = (index: number, show = true) => {
     if (index !== drawn + 1 && !(index === 0 && drawn === plan.frames - 1 && wrap())) fail(`Frames are drawn in order: ${drawn + 1} is next, not ${index}`)
+    if (lost()) fail(`${CONTEXT_LOST} It went before the film's second ${(index / plan.fps).toFixed(1)}.`)
     drawn = index
     const time = index / plan.fps
     const blended = secondWork(index, show)

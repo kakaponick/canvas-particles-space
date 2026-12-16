@@ -18,6 +18,11 @@ hold). The code's comments say how each works; these are what a change keeps.
   frame the player lays each frame's tracks, gathers the gates their settings turn on (`stepGatesOf`) and has the
   scene wait for every variant they take (`expectSteps`, `waiting`), so no frame of a render steps on another's
   text or waits for the driver.
+- **A film's context is never restored**: one the browser takes back stops the film with words that say so,
+  while its shaders compile (`sceneBuilt`) or at the next frame (`drawFrame`), since a lost context reads
+  every program unfinished and draws nothing. A context the browser refuses names its reason
+  (`webgl2Context` in `gl_program.ts`, the words of its `webglcontextcreationerror`): Chrome refuses a site
+  whose context it lost until it is started again, which no card or setting of the page lifts.
 
 ## A looping film
 

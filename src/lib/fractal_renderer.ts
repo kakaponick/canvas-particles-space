@@ -3,6 +3,7 @@
 // graphics card that seems stuck, so `draw` sends it in bands of rows, each waited for before the next, with
 // the band sized to stay near BAND_MS whatever the frame costs.
 import { fail } from './agent_values'
+import { webgl2Context } from './gl_program'
 import { FRACTAL_FRAGMENT, FRACTAL_MAX_STOPS, FRACTAL_VERTEX, ORBIT_ROW_BITS } from './fractal_shaders'
 import type { ReferenceOrbit } from './fractal_orbit'
 
@@ -43,10 +44,10 @@ export function createFractalRenderer (width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const gl = canvas.getContext('webgl2', {
+  const gl = webgl2Context(canvas, {
     alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'
   })
-  if (!gl) fail('WebGL 2 is not available, so a fractal cannot be drawn')
+  if (typeof gl === 'string') fail(`WebGL 2 is not available, so a fractal cannot be drawn. ${gl}`)
 
   const program = gl.createProgram()
   if (!program) fail('A shader program could not be made')

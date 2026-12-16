@@ -6,6 +6,7 @@
 // Nothing here reads a clock or a store: a frame is its numbers, so one film draws the same globe every time
 // on one machine. The canvas and its program are made with the first globe and kept for the page's life.
 import { fail } from './agent_values'
+import { webgl2Context } from './gl_program'
 
 // How the globe stands on this frame: in device pixels on the 2D canvas, and in degrees
 export interface GlobePose {
@@ -108,8 +109,8 @@ function compile (gl: WebGL2RenderingContext, type: number, source: string) {
 
 function makeGl (): GlobeGl {
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })
-  if (!gl) fail('graphics: a globe needs WebGL 2')
+  const gl = webgl2Context(canvas, { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true })
+  if (typeof gl === 'string') fail(`graphics: a globe needs WebGL 2. ${gl}`)
   const program = gl.createProgram()
   gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX))
   gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT))

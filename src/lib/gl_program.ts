@@ -1,6 +1,27 @@
-// The making of a WebGL program: the attribute locations every program shares, and a program handed to the
-// driver, asked about and thrown away. No shader's text stands here, so a law's module may build its
-// program from it (photon_program.ts, marks_program.ts).
+// The making of a WebGL program: the context it is made in, the attribute locations every program shares, and
+// a program handed to the driver, asked about and thrown away. No shader's text stands here, so a law's module
+// may build its program from it (photon_program.ts, marks_program.ts).
+
+// The browser's words, in the webglcontextcreationerror it fires inside getContext, when it gives a site no
+// WebGL because a context of the site was lost (Chrome: "Web page caused context loss and was blocked", after
+// the graphics card was reset or its watchdog stopped a task that held it). It keeps to that until it is
+// started again, whatever the card can do
+const SITE_BLOCKED = /context loss and was blocked/i
+// What helps where the browser gives no WebGL 2 for want of it
+export const NEEDS_WEBGL2 = 'Turn on hardware acceleration in the browser\'s settings, or open the page in an up-to-date browser.'
+
+// A WebGL 2 context of the canvas, or, where the browser gives none, why, in words for the viewer: what the
+// browser said and what then helps
+export function webgl2Context (canvas: HTMLCanvasElement, attributes: WebGLContextAttributes): WebGL2RenderingContext | string {
+  let said = ''
+  const hear = (event: Event) => { said = (event as WebGLContextEvent).statusMessage }
+  canvas.addEventListener('webglcontextcreationerror', hear)
+  const gl = canvas.getContext('webgl2', attributes)
+  canvas.removeEventListener('webglcontextcreationerror', hear)
+  if (gl) return gl
+  if (SITE_BLOCKED.test(said)) return `The browser has stopped giving this site WebGL since a WebGL context of the site was lost ("${said}"). Close the browser completely and open the page again.`
+  return `${said ? `The browser gave no WebGL 2 context: "${said}".` : 'The browser gave no WebGL 2 context and said no reason.'} ${NEEDS_WEBGL2}`
+}
 
 // Attribute locations shared by every program; location 0 is always the full-screen quad. All 16 a context is
 // sure of hold one, so the step's when each image's light left a particle (fieldLightLeft) shares the ring

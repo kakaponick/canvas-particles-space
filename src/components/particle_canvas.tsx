@@ -3,6 +3,7 @@ import { useParticleStore } from '../store/particle_store'
 import { frameSeconds } from '../lib/particle_simulation'
 import { REFERENCE_FPS } from '../lib/units'
 import { getRenderingContext } from '../lib/particle_renderer'
+import { NEEDS_WEBGL2 } from '../lib/gl_program'
 import { createScene, type Scene, type SceneInput } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
@@ -124,7 +125,9 @@ function ParticleCanvas () {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
   const keysHelpId = useId()
-  const [unsupported, setUnsupported] = useState(false)
+  // Why the scene cannot be shown, in words for the viewer: the browser's where it gave no context
+  // (webgl2Context), what helps where the scene's programs did not build
+  const [unsupported, setUnsupported] = useState<string | null>(null)
   // How far the driver is with the scene's programs until the renderer is made, null from then on
   const [building, setBuilding] = useState<ProgramsCount | null>(NOTHING_BUILT)
   // The film mode stands in front of the scene: it is then no stop for the Tab key
@@ -158,14 +161,13 @@ function ParticleCanvas () {
       input.tilt.y = tilt.y
     })
 
-    const gl = getRenderingContext(canvas)
-    const created = gl ? createScene(gl, randomSeed(), input) : null
-    if (!created) {
-      setUnsupported(true)
+    const canvasGl = getRenderingContext(canvas)
+    if (typeof canvasGl === 'string') {
+      stopTilt()
+      setUnsupported(canvasGl)
       return
     }
-    const scene: Scene = created
-    const canvasGl = gl as WebGL2RenderingContext
+    const scene: Scene = createScene(canvasGl, randomSeed(), input)
     const { hole, pointer } = scene
 
     let disposed = false
@@ -1059,7 +1061,7 @@ function ParticleCanvas () {
             setBuilding(count)
           }
           buildFrameId = requestAnimationFrame(awaitPrograms)
-        } else if (scene.failed()) setUnsupported(true)
+        } else if (scene.failed()) setUnsupported(NEEDS_WEBGL2)
         return
       }
       setBuilding(null)
@@ -1131,10 +1133,10 @@ function ParticleCanvas () {
       />
       <p id={keysHelpId} className="sr-only">{CAMERA_KEYS_HELP}</p>
       <p ref={statusRef} role="status" className="sr-only" />
-      <SceneLoading count={unsupported ? null : building} />
-      {unsupported && (
+      <SceneLoading count={unsupported !== null ? null : building} />
+      {unsupported !== null && (
         <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center font-mono text-sm text-text-light">
-          This experience needs WebGL 2. Turn on hardware acceleration in your browser settings, or open the page in an up-to-date browser.
+          This experience needs WebGL 2. {unsupported}
         </div>
       )}
     </>
