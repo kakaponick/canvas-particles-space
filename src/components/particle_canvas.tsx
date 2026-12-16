@@ -43,7 +43,7 @@ const NO_URLS: Record<string, string> = {}
 // rAF timestamps jitter; a frame this close to its slot still counts as on time
 const FRAME_SLOT_TOLERANCE_MS = 1
 const FPS_SAMPLE_MS = 500
-// A past the page carries is told over the scene once it has lasted this long, ms (field_past.tsx): the
+// A past the page carries is told over the scene once it has lasted this long, ms (scene_waits.tsx): the
 // defaults' first field, or a field a slider grows, is through in a moment not worth a word
 const PAST_TOLD_AFTER_MS = 500
 // How often the line is told how far the past has come once it shows, ms: React draws it again each time
@@ -78,7 +78,7 @@ const PREPARE_DELAY_MS = 8000
 // How often the page asks prepare again until it says every program it starts is started
 const PREPARE_AGAIN_MS = 1000
 // How often the page asks whether a part its settings turn on still waits for the driver (scene.compiling),
-// for the line that says so (scene_loads.tsx): a timer's, not a frame's
+// for the line that says so (scene_waits.tsx): a timer's, not a frame's
 const COMPILING_ASKED_MS = 500
 // What that line names each wait by
 const LOAD_NAMES = {

@@ -91,25 +91,6 @@ export function cameraPose (
 }
 
 /**
- * A hole's spin as Kerr's rays of its images take it (F40's way the light leaves, F45's light time), the step's
- * holeKerr (step_retarded.ts) on the main thread, for the line programs (sideMainSpin and sideSecondSpin of
- * line_shaders.ts): its spin's vector as the settings hold it (`right`, `up`, `toward`: the scene's y up and z toward
- * the camera) turned by the pose's turn (cameraPose) into the camera's frame as a unit axis, and its chi, into `out`
- * from `at`; none at Gravity 0 (`gravity`) or for a hole that does not spin. A mirror row holds the two
- * (`holeKerr` of scripts/mirrors/rows.mjs).
- */
-export function seenSpin (right: number, up: number, toward: number, gravity: number, pose: ArrayLike<number>, out: Float64Array, at: number) {
-  const x = right
-  const y = -up
-  const z = -toward
-  const chi = gravity > 0 ? Math.sqrt(x * x + y * y + z * z) : 0
-  for (let row = 0; row < 3; row++) {
-    out[at + row] = chi > 0 ? (pose[3 * row] * x + pose[3 * row + 1] * y + pose[3 * row + 2] * z) / chi : 0
-  }
-  out[at + 3] = chi
-}
-
-/**
  * Turns the direction `x`, `y`, `z` by the shortest turn that takes the unit direction `from` onto the
  * unit direction `to`, into `out` at `offset`. Two opposite directions are turned half round a
  * direction across them.

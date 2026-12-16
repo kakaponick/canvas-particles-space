@@ -8,7 +8,7 @@ export interface ProgramsCount {
 
 // The elapsed time is shown once the wait has lasted this long, s: a warm load is through before it
 const ELAPSED_AFTER_S = 3
-// and the note on when the wait comes back, once it has lasted this long, s
+// and the note that a later visit is faster, once it has lasted this long, s
 const NOTE_AFTER_S = 12
 // The fade-out's length, ms: as index.html's .scene-loading transition
 const FADE_MS = 600
@@ -18,10 +18,9 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 // The line the page shows until the scene's first frame, in the place and look of index.html's (.scene-loading),
 // which the page shows before its script runs and which this one takes over: while the driver compiles the
 // scene's programs, how many are done and how long the page has waited since it opened. A cold compile of the
-// field's step takes minutes on some cards (docs/step_cost.md). The programs' texts are built from constants, so
-// the browser's own cache of compiled programs serves a later visit, until an update changes a shader's text:
-// the note says that much and no more. It fades out once the renderer is made (`count` null) and is then gone. A
-// screen reader hears that the scene loads and that it is ready, not each count
+// field's step takes minutes on some cards (docs/step_cost.md); a browser keeps the programs it compiled, so a
+// later visit waits far less. It fades out once the renderer is made (`count` null) and is then gone. A screen
+// reader hears that the scene loads and that it is ready, not each count
 function SceneLoading ({ count }: { count: ProgramsCount | null }) {
   const shown = count !== null
   const [gone, setGone] = useState(false)
@@ -48,7 +47,7 @@ function SceneLoading ({ count }: { count: ProgramsCount | null }) {
         <p className="scene-loading-head">Compiling shaders</p>
         {/* Three lines from the first, as index.html's, so the ring never moves as one fills */}
         <p className="scene-loading-more">{parts.join(' · ') || ' '}</p>
-        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'Compiled after each update, then reused' : ' '}</p>
+        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'A later visit loads faster' : ' '}</p>
       </div>
       <p role="status" className="sr-only">{shown ? 'Loading the scene' : 'The scene is ready'}</p>
     </div>

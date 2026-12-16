@@ -1019,7 +1019,7 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
 
 // The newborn's past a film's field is carried through before its first frame (filmPast in film_render.ts),
 // minutes in a corner of the knobs: read PAST_READ_MS apart while the stage waits, in the words of the line the
-// page shows over its own scene (field_past.tsx), and spoken at each quarter of it, not at every change
+// page shows over its own scene (scene_waits.tsx), and spoken at each quarter of it, not at every change
 function useFilmPast (waiting: boolean) {
   const [told, setTold] = useState({ words: '', quarter: 0, spoken: '' })
   useEffect(() => {

@@ -59,6 +59,9 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules a panel keep
   ranges, steps and names (`camera_keys.ts`), a status line beside the canvas tells a screen reader where the
   camera is, and the hints at the bottom show the keys. A new way to move the camera with the pointer gets
   its key there.
+- **What the scene waits for is one line where the hints stand** (`scene_waits.tsx`), in their look after the page's
+  turning ring (`Spinner`): a new wait joins its store (`scene_loads_store.ts`) and gets no corner, box or font of
+  its own; the hints leave before it comes and come back after it has faded.
 - **Scrolling never changes a value**: the wheel moves a slider only while it has the focus or with Shift or
   Alt; a finger moves it only after a sideways slop or with a short tap, and a touch that lands while the
   panel scrolls moves nothing.

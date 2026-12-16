@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 // What the scene has asked for the first time a setting showed it and is still waiting for (particle_canvas.tsx):
 // a planet's map, a magnetosphere's table, the merger's tables, the jets' tables, a shape's places, and the
-// programs of a part the driver still compiles. Each by the words the page shows it under (scene_loads.tsx),
+// programs of a part the driver still compiles. Each by the words the page shows it under (scene_waits.tsx),
 // counted, so two asks of one kind end with the second. Written when an ask starts or ends, never per frame
 interface SceneLoadsState {
   loads: Record<string, number>
