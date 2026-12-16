@@ -459,7 +459,13 @@ function pairInPage () {
         const key = (i % perRecord) + (Number.isNaN(floats.page[i]) ? ' NaN' : ' infinite')
         pair.unsoundAt[key] = (pair.unsoundAt[key] ?? 0) + 1
       }
-      if (!Number.isFinite(floats.other[i])) pair.unsound[1]++
+      if (!Number.isFinite(floats.other[i])) {
+        pair.unsound[1]++
+        if (pair.shown.length < pair.show) {
+          const at = i - (i % perRecord)
+          if (!pair.shown.some(record => record.at === at && record.step === pair.steps)) pair.shown.push({ step: pair.steps, at, page: Array.from(floats.page.subarray(at, at + perRecord), String), other: Array.from(floats.other.subarray(at, at + perRecord), String) })
+        }
+      }
       if (page[i] === other[i]) continue
       differing++
       const apart = Math.abs(floats.page[i] - floats.other[i])

@@ -2378,6 +2378,22 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // F41's remainder in a shrinking space: far from the hole McVittie's light time is the flat FLRW one of the frame
+  // that moves with the space. A place R_p r_s from the hole at its light's leaving, the camera R_c from it now, the
+  // space's scale e^(g t): its comoving distance from the camera along the radius, R_c - R_p e^(g T), is light's
+  // (e^(g T) - 1) / g, so e^(g T) = (R_c + 1 / g) / (R_p + 1 / g). The step's solve found 5 000 to 13 000 frames where this gives 45 to 250
+  // (Expansion -0.3, 16.12.2026): this is the time it is to find
+  law('In a shrinking space the light of a place far from a still hole takes the time of the space that moves with it: comovingLightTime along the radius out to the camera, at g = -1e-4 and -5e-4 r_s / c with the camera 1 000 r_s off and the place 300 and 700 r_s from the hole, is FLRW\'s ln((R_c + 1 / g) / (R_p + 1 / g)) / g, within 1% and the few r_s / c of Schwarzschild\'s delay', t => {
+    const camera = 1000
+    for (const g of [-1e-4, -5e-4]) {
+      for (const place of [300, 700]) {
+        const out = comovingLightTime(1 / place, 1e-3, camera, g, false)
+        const schwarzschildOut = comovingLightTime(1 / place, 1e-3, camera, 0, false) - (camera - place)
+        t.within(`g ${g}, the place ${place} r_s out from the hole toward the camera: r_s / c`, out - schwarzschildOut, Math.log((camera + 1 / g) / (place + 1 / g)) / g, 0.01)
+      }
+    }
+  })
+
   // The step's place stands on its far clock's slice of the frame's end, sliceLead later by McVittie's clock than
   // the camera's moment there (F41's remainder): the place comovingImage names at 1 / "now" on McVittie's slice is
   // carried on along its comoving line to where the step has it, R_p = comovingPast(1 / now, -sliceLead(R_p)), and

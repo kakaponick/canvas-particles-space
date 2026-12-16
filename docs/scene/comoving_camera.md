@@ -82,9 +82,11 @@ take it, read before a task of it.
     toward the line's reach, and from a found time beside a lost one by its own time or no nearer the lost one than
     halfway; a solve that ends past the cone, or at its line's reach, keeps its time and no b, so the next frame's
     starts there and goes on;
-  - such an image is not drawn that frame (`imagePastCone`, `seenStroke`): no light of the place it ended at is found
-    to reach the camera. Drawn there, its light took the 7 000 to 50 000 frames it was held at, and a shrinking space
-    blued it past what a float holds (Expansion -0.1 to -1).
+  - an image whose solve met no root is not drawn that frame (`imagePastCone`, `seenStroke`): one that ends past the
+    cone, at its line's reach or on a step toward the cone's edge, and in a shrinking space one whose last place's light
+    time is not its own within the frame's spans; there the next frame's solve starts afresh, its roots lying near.
+    Drawn, such images took the 7 000 to 100 000 frames the solve was held at, and a shrinking space blued them past
+    what a float holds (Expansion -0.1 to -1).
 
 ## It sees a place carried with the growth where the place stood when its light left
 

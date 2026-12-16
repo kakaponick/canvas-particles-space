@@ -322,8 +322,16 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
         float end = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
         float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
         kept = vec2(end, d1 >= lost ? 0.0 : seed);
-        // past the cone, or held at the line's reach, where the solve met no root (as the stepped past's below)
-        imagePastCone = grown && (d1 >= lost || abs(end) >= 0.999 * reach);
+        // past the cone, held at the line's reach, or a step toward the cone's edge (pastCone) and not the secant's root:
+        // the solve met no root (as the stepped past's below). In a shrinking space the next frame's solve starts afresh
+        // from the frame's end, where its roots lie near (some 45 to 250 frames at Expansion -0.3): carried on from a step
+        // toward the cone it took that step for a root and walked it down by halves from the line's reach, each frame
+        // drawn at 100 000, 50 000, 25 000 frames of light
+        imagePastCone = grown && (d1 >= lost || abs(end) >= 0.999 * reach || cone > -1.0e29);
+        // and in a shrinking space a last place whose light's time is not its own within the frame's spans: no root
+        // lies there, and the secant's step from it (its slope held under light's) reached 50 000 to 95 000 frames
+        if (imageGrowth < 0.0 && abs(d1 - s1) > 2.0 * span + 0.01 * abs(s1)) imagePastCone = true;
+        if (imagePastCone && imageGrowth < 0.0) kept = vec2(0.0);
 ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || end < -shared - span)) {
           imageLost = true;
           kept = vec2(0.0);
