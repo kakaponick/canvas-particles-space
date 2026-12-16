@@ -267,16 +267,14 @@ ${stepped ? `    if (pastOn) {
   // from the camera 550 px off on its first frame (scripts/laws/rays.mjs).
   // Each slope is held within what the body's speed allows (delaySlope), every time within the line's reach
   // (lineReach: past it a delay drew strokes thousands of frames long), and the stroke within light's bound
-  // While the camera moves with the growth (F41) each place is taken back along McVittie's flow (pastPlace) and
-  // its light's time by McVittie's clock (mcVittieTime): the reach is where the place's comoving line leaves the
-  // hole's horizon (growthReach), and a slope may lie far below -1, the light time growing as the place recedes.
+  // While the camera moves with the growth (F41) each place is taken back along McVittie's flow (pastPlace), its
+  // light's time by McVittie's clock (mcVittieTime), within where its comoving line leaves the hole's horizon
+  // (growthReach), and the solve is a bracket's rounds in place of the secant's (bracketRound).
   // Where the geodesic is stepped back (pastOn) no line's reach holds it but the longest a light's time of the field
   // can be (pastMost), and each time is the one the cursor reached, which falls short of the one asked where a call's
   // pieces ran out; a solve that ends at that bound or before -shared met no root: it hands back no kept solve and
   // sets imageLost, and the image is not drawn this frame.
-  // The frame before stood the camera's own clock's span earlier by McVittie's clock (cameraSpan); a place past the
-  // cone enters no secant (pastCone), and a solve that ends past it keeps its time and no b, so the next frame's
-  // solve, unseeded, starts there and goes on over the frames that follow
+  // The frame before stood the camera's own clock's span earlier by McVittie's clock (cameraSpan)
   // With "ends" the same loop goes on two rounds more and gives where the body stood at the two ends (pastPlace),
   // the start ("from", at the delay's y, no earlier than a young body's birth, "age" 0 and up) first, then the end
   // ("to"): a card's compiler writes a function out again wherever it is called, and pastPlace holds the stepped
@@ -301,6 +299,7 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
     int rounds = bracketed ? (imageGrowth < 0.0 || !seeded ? 8 : 4) : (seeded ? 1 : 3);
     vec3 lo = vec3(0.0);
     vec3 hi = vec3(0.0);
+    vec2 weight = vec2(1.0);
     vec3 best = vec3(0.0, 1.0e30, 0.0);
     bool lastUp = false;
     vec2 delay = vec2(0.0);
@@ -312,19 +311,20 @@ ${stepped ? '    if (pastOn) reach = pastGrown ? PAST_REACH : pastMost(shared, l
         float least = grown ? 1000.0 : most;
         float slope = abs(s1 - s0) > 0.000001 ? clamp((d1 - d0) / (s1 - s0), -least, most) : 0.0;
         float cone = pastCone(s0, d0, s1, d1, lost, reach, seeded || rounds > 1);
-        // the bracket's end is its nearest place, every drawn stroke's light time its own, and its b the next frame's seed
-        if (bracketed && d1 < lost && abs(d1 - s1) < best.y) best = vec3(s1, abs(d1 - s1), seed);
-        float end = clamp(bracketed ? best.x : (cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope)), -reach, reach);
+        // the bracket's end is the root between its two sides, the last place in it, else its nearest place, whose b seeds
+        // the next frame: the nearest place alone left the end up to half a frame off the root, frame by frame
+        if (bracketed && d1 < lost) {
+          if (abs(d1 - s1) < best.y) best = vec3(s1, abs(d1 - s1), seed);
+          if (d1 >= s1) lo = vec3(s1, d1 - s1, 1.0);
+          else hi = vec3(s1, d1 - s1, 1.0);
+        }
+        float root = lo.z == 1.0 && hi.z == 1.0 ? (lo.x * hi.y - hi.x * lo.y) / (hi.y - lo.y) : best.x;
+        float end = clamp(bracketed ? root : (cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope)), -reach, reach);
         float start = end + clamp((seeded ? kept.x + span : end + span / (1.0 - slope)) - end, span / (1.0 + least), span / (1.0 - most));
         kept = vec2(end, bracketed ? best.z : (d1 >= lost ? 0.0 : seed));
-        // past the cone, held at the line's reach, or a step toward the cone's edge (pastCone) and not the secant's root:
-        // the solve met no root (as the stepped past's below). In a shrinking space the next frame's solve starts afresh
-        // from the frame's end, where its roots lie near (some 45 to 250 frames at Expansion -0.3): carried on from a step
-        // toward the cone it took that step for a root and walked it down by halves from the line's reach, each frame
-        // drawn at 100 000, 50 000, 25 000 frames of light
+        // held at the line's reach, or past the cone or on a step toward it (pastCone) with no bracket: no root; shrinking, afresh
         imagePastCone = grown && (abs(end) >= 0.999 * reach || (!bracketed && (d1 >= lost || cone > -1.0e29)));
-        // and the bracket's nearest place whose light's time is not its own within a quarter of the frame's span and half a
-        // percent: no root lies there
+        // and a bracket whose nearest place's light time is not its own within a quarter span and half a percent
         if (bracketed && best.y > 0.25 * span + 0.005 * abs(best.x)) {
           imagePastCone = true;
           kept.y = 0.0;
@@ -344,7 +344,7 @@ ${stepped ? `        if (pastOn && !pastGrown && (abs(end) >= 0.999 * reach || e
         float slope = i > 1 && abs(s1 - s0) > (bracketed ? 0.01 * span : 0.000001) ? clamp((d1 - d0) / (s1 - s0), grown ? -1000.0 : -most, bracketed ? min(most, 0.9) : most) : 0.0;
         float cone = pastCone(s0, d0, s1, d1, lost, reach, i > 1);
         float s = clamp(cone > -1.0e29 ? cone : (d1 - slope * s1) / (1.0 - slope), -reach, reach);
-        if (bracketed) s = bracketRound(s1, d1, seed, slope, reach, cone, d1 >= lost, lo, hi, best, lastUp);
+        if (bracketed) s = bracketRound(s1, d1, seed, slope, reach, cone, d1 >= lost, lo, hi, weight, best, lastUp);
         if (i == 1) seed = 0.0;
         s0 = s1;
         d0 = d1;

@@ -143,17 +143,17 @@ export const MCVITTIE_PAST_GLSL = `
   // One round of the light-time solve's bracket (retardedDelay), while the camera moves with the growth: the place "s" frames back, its light time "d" frames and its b "b", the secant's slope "slope", the
   // line's reach and pastCone's next time "cone"; "gone" where the place's light is lost (none reaches the camera, its
   // time taken as without end). Gives the next place. The rounds bracket the root and close on it by false position
-  // (Illinois: the end kept twice running has its excess halved), each place's light time beside its own frames ("f",
-  // the root at 0) kept as "lo" above and "hi" below (z 1 once found, 2 a lost place, which is halved toward), and the
-  // place nearest its root as "best" (x, |f|, its b); until both sides are found pastCone's step, or one half again the
-  // secant's. The secant alone, its slope near 1 in a shrinking space, sent the end 2 to 900 frames off a root its own
+  // (Illinois: the end kept twice running has its weight halved, "weight" of lo and hi), each place's light time beside
+  // its own frames ("f", the root at 0) kept as "lo" above and "hi" below (z 1 once found, 2 a lost place, which is
+  // halved toward), and the place nearest its root as "best" (x, |f|, its b); until both sides are found pastCone's
+  // step, or one half again the secant's. The secant alone, its slope near 1 in a shrinking space, sent the end 2 to 900 frames off a root its own
   // round stood within half a frame of, and with six rounds held under a slope of 0.5 left 43% of the images at
   // Expansion -1 unconverged; eight rounds of the bracket leave 2 to 3% there, 0.2% at -0.1 and -0.3 and none at -3,
   // places whose light time stays above their own frames wherever the rounds went: no light of theirs reaches the
   // camera (comovingLightTime's ln of a negative). A growing space's three rounds of the secant left a newborn's image up
   // to 20% of its time off the law's root on its first frame (the mirror row retardedDelay), and its one round from a
   // seed every image a third to all of it off, frame after frame
-  float bracketRound (float s, float d, float b, float slope, float reach, float cone, bool gone, inout vec3 lo, inout vec3 hi, inout vec3 best, inout bool lastUp) {
+  float bracketRound (float s, float d, float b, float slope, float reach, float cone, bool gone, inout vec3 lo, inout vec3 hi, inout vec2 weight, inout vec3 best, inout bool lastUp) {
     if (gone) {
       lo = vec3(s, 0.0, 2.0);
       lastUp = true;
@@ -163,15 +163,17 @@ export const MCVITTIE_PAST_GLSL = `
     if (abs(f) < best.y) best = vec3(s, abs(f), b);
     bool up = f >= 0.0;
     if (up) {
-      if (lastUp) hi.y *= 0.5;
+      if (lastUp) weight.y *= 0.5;
       lo = vec3(s, f, 1.0);
+      weight.x = 1.0;
     }
     else {
-      if (!lastUp) lo.y *= 0.5;
+      if (!lastUp) weight.x *= 0.5;
       hi = vec3(s, f, 1.0);
+      weight.y = 1.0;
     }
     lastUp = up;
     if (lo.z > 1.5 && hi.z > 0.0) return 0.5 * (lo.x + hi.x);
-    return clamp(lo.z > 0.0 && hi.z > 0.0 ? (lo.x * hi.y - hi.x * lo.y) / (hi.y - lo.y) : (cone > -1.0e29 ? cone : s + 1.5 * f / (1.0 - slope)), -reach, reach);
+    return clamp(lo.z > 0.0 && hi.z > 0.0 ? (lo.x * hi.y * weight.y - hi.x * lo.y * weight.x) / (hi.y * weight.y - lo.y * weight.x) : (cone > -1.0e29 ? cone : s + 1.5 * f / (1.0 - slope)), -reach, reach);
   }
 `
