@@ -478,7 +478,6 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     group: 'Space',
     description: 'Graph paper on the sky, drawn in toward the hole and bent by its lens',
     sets: {
-      threeD: false,
       fieldEnabled: false,
       blackHoleSize: 12,
       lensingAbsorption: 0,
