@@ -403,6 +403,17 @@ ${CAMERA_LEG_GLSL}
   // times its light and was drawn from the hole's centre out (16.12.2026). Written as the way's part across the
   // radius over s, which near the horizon is b / r, and the part along it: where a horizon takes a body s is 0.03,
   // and the part across as large, which a float keeps to millionths of itself
+  // The share of an image's area the camera that moves with the growth sees of what the static ray's map gives it
+  // (imageShift, imageDepth), the ray of b (r_s of imageMass): e = sqrt(1 - (g b)^2), McVittie's E over L's share. The
+  // map takes the body's length across its ray in the static observer's measure of Schwarzschild's well, sqrt(1 -
+  // r_s / r) along the radius; Kottler's is sqrt(1 - r_s / r - (g r)^2), so across a ray of the static sine S = b
+  // sqrt(1 - r_s / r) / r the body spans sqrt(C^2 + S^2 f_K / f_S) of what the map took: sqrt(1 - (g b)^2). The image of
+  // a far body round the default hole was drawn up to 37% larger than the space that moves with it shows it at
+  // Expansion -1, 7% at 10 (the laws of the body's size seen, rays.mjs); 1 with no growth
+  float imageSpread (float b) {
+    return sqrt(max(1.0 - imageGrowth * imageGrowth * b * b, 0.0));
+  }
+
   float imageDepth (vec2 at, float away, vec4 hole, vec3 eye, vec3 way) {
     vec4 from = fromHole(at, away, hole, eye);
     float size = length(from.xyz);

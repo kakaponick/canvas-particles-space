@@ -10,7 +10,7 @@ const DEGREE = Math.PI / 180
 
 export default function rays ({ law, waiting }, m) {
   const { CRITICAL_IMPACT } = m.units
-  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, pastHorizon, sliceLead } = m.lens_trace
+  const { traceSweep, ringRatio, shadowSeen, cameraAt, comovingSweep, comovingShadow, comovingSeen, comovingRay, comovingCamera, comovingImage, comovingBack, comovingPast, growthHorizon, pastHorizon, sliceLead } = m.lens_trace
   const { comovingLightTime } = m.light_time
   const { rayImpact, weakDelta, secondRatio, rayImageTable, surfaceDepth, surfaceEdge, RAY_IMAGE_SIDE, RAY_IMAGE_ROWS, RAY_IMAGE_CHANNELS } = m.ray_image
   const { discRay, discRadius } = m.disc_trace
@@ -2420,8 +2420,12 @@ export default function rays ({ law, waiting }, m) {
     const step = 1e-5
     const slope = (turned(alpha + step) - turned(alpha - step)) / (2 * step)
     const stretch = alpha > 1e-3 ? slope * Math.sin(seen) / Math.sin(alpha) : slope * slope
-    return { nature: angleOf(d), seen, straight: alpha, share: stretch / depth ** 2 * (ae * chi) ** 2 }
+    // and the impact parameter of its straight line, b' (Kottler's path is Schwarzschild's of it, comovingRay)
+    return { nature: angleOf(d), seen, straight: alpha, share: stretch / depth ** 2 * (ae * chi) ** 2, b: Math.hypot(xc[1] * at[2] - xc[2] * at[1], xc[2] * at[0] - xc[0] * at[2], xc[0] * at[1] - xc[1] * at[0]) / depth }
   }
+  // The step's share of an image's area the camera that moves with the growth sees (imageSpread), as a card works it
+  const spreadRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageSpread', []).text, CARD)
+  const spreadOf = (g, b) => spreadRun({ g, b }, 'imageGrowth = g; float spread = imageSpread(b);', ['spread'])[0]
   // (the default hole seen 28.87 r_s off, its growth 0.0257 a unit of Expansion, as the mirror rows' comoving cameras)
   const flrwBetas = () => [1.2, 3, 10, -0.3, -1].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion)).filter(({ u, g }) => !pastHorizon(u, g)).map(({ u, g }) => g / u)
   law('A camera that moves with the space sees a place far from a still hole where the FLRW observer that moves with it does, to 0.01 degree, at the default hole\'s comoving cameras growing (Expansion 1.2, 3, 10) and shrinking (-0.3, -1): its straight line in the hole\'s measure turned by comovingSeen. Shrinking, that turn draws the picture in toward the hole, so a place the straight line puts past the frame\'s edge is seen inside it, and the step cuts a stroke where the rays put it (stroke, seenStroke)', t => {
@@ -2436,13 +2440,70 @@ export default function rays ({ law, waiting }, m) {
       if (beta < -0.2) t.above(`H D ${beta.toFixed(3)}: the most the turn draws a place in toward the hole, the straight line's angle over the seen`, drawnIn, 1.2)
     }
   })
-  waiting('G19', 'A camera that moves with the space sees a body far from a still hole as large as the FLRW observer does, within 2% of its solid angle, at the default hole\'s comoving cameras growing (Expansion 1.2, 3, 10) and shrinking (-0.3, -1): its disc at the straight line\'s depth in the hole\'s measure stretched by comovingSeen\'s map, against 1 / (a_e chi)^2', t => {
+  law('A camera that moves with the space sees a body far from a still hole as large as the FLRW observer does, within 0.5% of its solid angle, at the default hole\'s comoving cameras growing (Expansion 1.2, 3, 10) and shrinking (-0.3, -1): its disc at the straight line\'s depth in the hole\'s measure stretched by comovingSeen\'s map and by the share of it Kottler\'s measure leaves (imageSpread, as a card works it), against 1 / (a_e chi)^2. Without that share the image was drawn up to 37% too large at -1, 7% at 10', t => {
+    // r_s a thousandth of the camera's distance: g and b in r_s as the step holds them
+    const rs = 1e-3
     for (const beta of flrwBetas()) {
       for (const x of flrwPlaces) {
         const seen = flrwSeen(beta, x)
-        if (seen) t.within(`H D ${beta.toFixed(3)}, the place at ${x.join(', ')}: the solid angle drawn over FLRW's`, seen.share, 1, 0.02)
+        if (seen) t.within(`H D ${beta.toFixed(3)}, the place at ${x.join(', ')}: the solid angle drawn over FLRW's`, seen.share * spreadOf(beta * rs, seen.b / rs), 1, 0.005)
       }
     }
+  })
+
+  // Near the hole the same share by the ray followed directly: the comoving camera's ray of the angle theta is the
+  // static ray of b' (comovingRay; Kottler's path is Schwarzschild's of b', Islam 1983), followed back psi round the
+  // hole to where it meets the body, found by halving theta. There the observer at rest in Kottler's well, f = 1 - r_s /
+  // R - (g R)^2, sees the ray at sin = L sqrt(f) / (R E), E and L the ray's own (E = sqrt(1 - r_s / D) + g D cos(theta),
+  // L = D sin(theta)), and the step's map took the body square to it as Schwarzschild's observer sees the same path, at
+  // b' sqrt(1 - r_s / R) / R: a neighbouring ray stands that observer's d R / sqrt(f) times the sine off it, so the image
+  // holds the ratio of the two of the area the map gave it. Against imageSpread of the b' the step's own solve finds
+  // (imageShift, as a card works it), to 1%: the share takes b' (g b')^2 / (1 - (g b')^2) times over, 2.2 at g b' 0.83,
+  // and the solve leaves b' 0.16% off the ray's own there (Expansion -1, a body 6 r_s off 40 degrees round)
+  const nearText = cutFunction(m.webgl_shaders.BEHIND_GLSL, 'imageSpread', ['imageShift']).text
+  const nearRun = readGlsl(nearText, { ...CARD, uniforms: imageTable })
+  const nearSpread = (D, g, r, psi) => {
+    const u = 1 / D
+    const meets = theta => {
+      const ray = comovingRay(Math.sin(theta), Math.cos(theta), u, g)
+      return rayAt(u, slopeFrom(u, Math.atan2(ray.sine, ray.cosine)), psi)
+    }
+    let inside = 1e-6
+    let outside = 0.5 * Math.PI
+    for (let i = 0; i < 60; i++) {
+      const theta = 0.5 * (inside + outside)
+      if (meets(theta) > 1 / r) inside = theta
+      else outside = theta
+    }
+    const theta = 0.5 * (inside + outside)
+    if (!(Math.abs(meets(theta) * r - 1) < 1e-6)) return null
+    const E = Math.sqrt(1 - u) + g * D * Math.cos(theta)
+    const L = D * Math.sin(theta)
+    const bent = L / Math.hypot(E, g * L)
+    const fK = 1 - 1 / r - (g * r) ** 2
+    const fS = 1 - 1 / r
+    // each observer's distance of a neighbouring ray square to this one, per d R: (1 / sqrt(f)) times its sine
+    const direct = (L / (r * E)) / (bent / r)
+    const x = r * Math.sin(psi)
+    const z = D - r * Math.cos(psi)
+    const inputs = { ax: FOCAL * x / z, away: z, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, g }
+    const run = 'imageGrowth = g; float seed = 0.0; float stretch = 0.0; vec3 leaving = vec3(0.0); ' +
+      'vec2 moved = imageShift(vec2(ax, 0.0), away, vec4(0.0, 0.0, hz, hw), vec3(0.0, 0.0, ez), vec2(0.0), false, seed, true, stretch, leaving); float spread = imageSpread(seed);'
+    return fK > 0 && fS > 0 ? [nearRun(inputs, run, ['spread'])[0], 1 / direct] : null
+  }
+  law('A camera that moves with the space sees a body near a still hole as large as the ray followed directly from it to the body shows it, by the share of the static map\'s area Kottler\'s observer at rest there keeps (imageSpread), within 1%: the primary image of a body 3 to 12 r_s from the default hole, 40 to 150 degrees round it, at Expansion 1.2, 3, -0.3 and -1', t => {
+    let bodies = 0
+    for (const { u, g } of [1.2, 3, -0.3, -1].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion)).filter(({ u, g }) => !pastHorizon(u, g))) {
+      for (const r of [3, 6, 12]) {
+        for (const degrees of [40, 90, 150]) {
+          const pair = nearSpread(1 / u, g, r, degrees * DEGREE)
+          if (!pair) continue
+          bodies++
+          t.near(`g ${g.toFixed(4)}, a body ${r} r_s from the hole, ${degrees} degrees round it: the share of its image's area`, pair[0], pair[1], 0.01)
+        }
+      }
+    }
+    t.above('bodies a ray of the camera meets', bodies, 20)
   })
 
   // The step's place stands on its far clock's slice of the frame's end, sliceLead later by McVittie's clock than

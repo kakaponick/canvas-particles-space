@@ -301,7 +301,8 @@ ${BEHIND_GLSL}
       else moved.xy += move;
       if (mapped) {
         ownMove = move;
-        ownStretch = stretch;
+        // (the camera that moves with the growth sees the line as wide as Kottler's measure leaves it: imageSpread)
+        ownStretch = stretch * imageSpread(seed);
         ray.xyz = leaving;
       }
     }

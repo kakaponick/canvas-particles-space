@@ -209,6 +209,11 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       // The depth of the way each image's ray leaves the body, as its solve hands it (the still hole's ray, whose
       // stretches the image's are), in the measure its place is in (imageDepth): the primary's, the second's (imageShape's)
       vec2 leaves = vec2(1.0);
+#if STEP_GROW
+      // The share of the area of each image the static ray's map leaves to the camera that moves with the growth
+      // (imageSpread): the primary's, the second's
+      vec2 spread = vec2(1.0);
+#endif
       for (int k = 0; k < jobs; k++) {
         bool primary = k < pairs;
         int by = primary ? k / 2 : which;
@@ -227,6 +232,10 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
           float deep = imageDepth(at, depth, by == 0 ? mainHole : secondHole, eye, leaving);
           if (primary) leaves.x = deep;
           else leaves.y = deep;
+#if STEP_GROW
+          if (primary) spread.x = imageSpread(seed);
+          else spread.y = imageSpread(seed);
+#endif
         }
         vec4 kerr = solved ? holeKerr(by == 1) : vec4(0.0);
 #if STEP_SPIN
@@ -285,6 +294,9 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
           // is drawn at: the disc at its own place, whose depth "nearer" times the primary's end's, across its ray
           float nearer = abs(did.away.y) / max(abs(secondAway.y), 0.000001);
           float secondGain = imageGain(across, secondTo, secondStretch, least) * nearer * nearer / (sec * max(abs(leaves.y), 0.001));
+#if STEP_GROW
+          secondGain *= spread.y;
+#endif
           float secondAcross = length(seenTo) / max(length(across), least) * flatWidth * nearer;
           vec2 drawn;
           secondStroke = imageShape(secondStart + secondFrom, secondEnd + secondTo, hole.xy, vec2(secondAcross, secondGain * flatWidth * flatWidth / max(secondAcross, 0.000001)),
@@ -305,7 +317,11 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       if (near.y > 0.0) {
         // (across its ray where that ray left the end it was solved at, the end as the picture's margin leaves it, whose
         // straight line holds 1 / sec of its depth)
+#if STEP_GROW
+        gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least) * spread.x / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001)), near.y);
+#else
         gain = mix(1.0, imageGain(end - hole.xy, primaryTo, primaryStretch, least) / (length(vec3((end - eye.xy) / s_focal, 1.0)) * max(abs(leaves.x), 0.001)), near.y);
+#endif
         tangential = mix(1.0, length(end - hole.xy + primaryTo) / max(length(end - hole.xy), least), near.y);
       }
       // What passes straight behind a hole sweeps round its ring: a stroke the rays tear is not drawn

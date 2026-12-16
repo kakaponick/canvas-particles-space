@@ -24,6 +24,10 @@ take it, read before a task of it.
   the camera stands past the growth's horizon), carries none of its light. The lines' images (the orbiting stars'
   traces, the flows) take the same camera, the step's lensMass and lensGrowth sent as `u_sideLens` (`sideCamera` of
   `line_shaders.ts`).
+- **Each image's area** is the static map's times `imageSpread`, sqrt(1 - (g b)^2): the map takes the body across its
+  ray in Schwarzschild's observer's lengths, and Kottler's observer at rest there sees the ray at sin = b sqrt(f) / R
+  with Kottler's own b, so the body spans that share of it; the lines' widths take it too. Without it a far body was
+  drawn up to 37% larger than FLRW's at Expansion -1, 7% at 10 (laws of `scripts/laws/rays.mjs`).
 - **The traced disc, the Horizon Grid and a ringing hole's bend** follow each pixel's path as the static camera's of
   the direction the path leaves the camera at, `comovingStill` (`composite_lens.ts`): s sin(theta), g D + s cos(theta);
   the grid seen from the comoving camera (`u_horizonGrowth`).
