@@ -1,7 +1,8 @@
 // McVittie's clock and comoving line for the images of the field while the camera moves with the growth (F41 of
 // docs/physics_plan.md, docs/scene/comoving_camera.md): where a place carried with the growth stood (comovingPast),
 // how much later the step's far clock's slice stands than McVittie's (sliceLead, sliceFrames), how far back a place's
-// line reaches (growthReach) and the camera's own clock over a frame (cameraSpan). In a shrinking space (imageGrowth
+// line reaches (growthReach), the camera's own clock over a frame (cameraSpan), a solve's step past the cone (pastCone)
+// and a shrinking space's round of it (shrinkingRound). In a shrinking space (imageGrowth
 // below 0; F41's remainder, 14.12.2026) McVittie's metric at a steady H below 0 is Kottler's sliced the other way in
 // time: the same laws with g below 0, the step's far clock turned with it (sliceLead). field_step.ts joins it before step_past.ts, whose stepped past reads it, and step_retarded.ts's text
 // after it; the laws' stand-ins take it with RETARDED_GLSL. It reads the comoving camera's lighter hole and growth
@@ -124,5 +125,43 @@ export const MCVITTIE_PAST_GLSL = `
 #else
     return span;
 #endif
+  }
+
+  // While the camera moves with the growth (F41's remainder), the next time of a solve where a place stands past the
+  // cone, its light time MCVITTIE_LOST "lost" or more (none of its light reaches the camera, mcVittieTime), or none
+  // (below -1e29): past the cone at "s1" ("d1" lost), halfway on toward the line's reach "reach", where its comoving
+  // line leaves the hole's horizon (growthReach); a found time "d1" beside a lost one at "s0" ("before": a time the
+  // solve found this frame), its own time where it lies on from "s1", else no nearer the lost one than halfway. The
+  // places nearer the camera along the line than the cone's edge send no light, those past it do, so the edge is
+  // bracketed and the solve held within the line's reach
+  float pastCone (float s0, float d0, float s1, float d1, float lost, float reach, bool before) {
+    if (d1 >= lost) return 0.5 * (s1 + reach);
+    if (before && d0 >= lost) return d1 >= s1 ? d1 : max(d1, 0.5 * (s0 + s1));
+    return -1.0e30;
+  }
+
+  // One round of a shrinking space's light-time solve (retardedDelay): the place "s" frames back, its light time "d"
+  // frames, the secant's slope "slope" and the line's reach; gives the next place. The rounds bracket the root and close
+  // on it by false position (Illinois: the end kept twice running has its excess halved), each place's light time beside
+  // its own frames ("f", the root at 0) kept as "lo" above and "hi" below (z 1 once found), and the place nearest its
+  // root as "best" (x, |f|); until both sides are found a step half again the secant's. The secant alone, its slope near
+  // 1 there, sent the end 2 to 900 frames off a root its own round stood within half a frame of, and with six rounds
+  // held under a slope of 0.5 left 43% of the images at Expansion -1 unconverged; eight rounds of the bracket leave
+  // 2 to 3% there, 0.2% at -0.1 and -0.3 and none at -3, places whose light time stays above their own frames wherever the rounds
+  // went: no light of theirs reaches the camera (comovingLightTime's ln of a negative)
+  float shrinkingRound (float s, float d, float slope, float reach, inout vec3 lo, inout vec3 hi, inout vec2 best, inout bool lastUp) {
+    float f = d - s;
+    if (abs(f) < best.y) best = vec2(s, abs(f));
+    bool up = f >= 0.0;
+    if (up) {
+      if (lastUp) hi.y *= 0.5;
+      lo = vec3(s, f, 1.0);
+    }
+    else {
+      if (!lastUp) lo.y *= 0.5;
+      hi = vec3(s, f, 1.0);
+    }
+    lastUp = up;
+    return clamp(lo.z > 0.0 && hi.z > 0.0 ? (lo.x * hi.y - hi.x * lo.y) / (hi.y - lo.y) : s + 1.5 * f / (1.0 - slope), -reach, reach);
   }
 `

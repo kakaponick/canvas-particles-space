@@ -155,10 +155,13 @@ export function mirrorRows (m) {
   const { lastOrbit } = m.kerr_orbit
   const { SHADOW_RADII } = m.units
   const { kerrRayFrom, shadowCurve } = m.kerr_trace
-  const { comovingCamera, comovingPast, comovingSeen, comovingShadow, comovingSweep, growthHorizon, sliceLead, shadowAngle, traceSweep } = m.lens_trace
+  const { comovingCamera, pastHorizon, comovingPast, comovingSeen, comovingShadow, comovingSweep, growthHorizon, sliceLead, shadowAngle, traceSweep } = m.lens_trace
   // The camera that moves with the growth round the default hole (F41): r_s worked out from Size's shadow seen 28.87
   // r_s off, at Expansion 1.2 (within the growth's horizon), 3 and 10 (past it), the growth 0.0257 a unit of Expansion
   const comovingCameras = () => [1.2, 3, 10].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion))
+  // and the default hole's cameras that move in with a shrinking space, Expansion -0.3, -1 and -3 (F41's remainder),
+  // but one past the shrinking space's horizon, where no light reaches it on the law's own terms (-3)
+  const shrinkingCameras = () => [-0.3, -1, -3].map(expansion => comovingCamera(1 / 28.87, 0.02567 * expansion)).filter(({ u, g }) => !pastHorizon(u, g))
   const { echoKerrTraced, echoStraight, echoTraced } = m.blast_echo
   // What the row of the echo round a hole that does not spin reads of a grain: its direction round the blast,
   // its distance and its distance and seen time together
@@ -636,7 +639,7 @@ export function mirrorRows (m) {
   // comoving cameras (comovingCameras), places on a frame, each image's b the ray's own through the place (solved as
   // timedPoints solves it), those whose light the comoving camera receives: g b under 0.95, and light leaving a place
   // past the growth's horizon only outward
-  const comovingTimedPoints = () => comovingCameras().flatMap(({ u, g }) => {
+  const comovingTimedPoints = (cameras = comovingCameras()) => cameras.flatMap(({ u, g }) => {
     const camera = 1 / u
     return [3, 6, 20, 0.6 * camera].flatMap(far => [10, 45, 90, 135, 170].filter(degrees => {
       const psi = degrees * Math.PI / 180
@@ -654,7 +657,7 @@ export function mirrorRows (m) {
       const b = 0.5 * (low + high)
       return { far, swept: sweep + legOf(b, camera), b, camera, g }
     })))
-  }).filter(({ far, swept, b, g }) => g * b < 0.95 && (leavingCosine(1 / far, swept, b) >= 0 || (1 - 1 / far) / (far * far) > g * g))
+  }).filter(({ far, swept, b, g }) => Math.abs(g) * b < 0.95 && (g > 0 ? leavingCosine(1 / far, swept, b) >= 0 || (1 - 1 / far) / (far * far) > g * g : (1 - 1 / far) / (far * far) > g * g))
   const imagedPoints = () => [[3, [1.2, 1.8, 2.7]], [5, [1.8, 3, 4.5, 20]], [12, [1.8, 4, 6, 11, 100]], [29, [1.8, 4, 10.4, 52, 1000, 10000]], [770, [1.8, 6, 100, 700, 3000]]]
     .flatMap(([camera, radii]) => radii.flatMap(r => [10, 45, 90, 135, 170].map(degrees => {
       const psi = degrees * Math.PI / 180
@@ -1587,8 +1590,9 @@ export function mirrorRows (m) {
         ts('light_time.ts', 'comovingLightTime', ({ far, swept, b, camera, g }) => [comovingLightTime(1 / far, b, camera, g, leavingCosine(1 / far, swept, b) < 0)])
       ],
       // Both images of places within the frame from 3 r_s to six tenths of the way to the camera, round the default
-      // hole's comoving camera at Expansion 1.2, 3 and 10, whose light that camera receives
-      inputs: later(comovingTimedPoints),
+      // hole's comoving camera at Expansion 1.2, 3 and 10 and the shrinking one's at -0.3, -1 and -3, whose light that
+      // camera receives (in a shrinking space a place within its horizon)
+      inputs: later(() => [...comovingTimedPoints(), ...comovingTimedPoints(shrinkingCameras())]),
       // In doubles the card's text reads Schwarzschild's time off the table and sums each leg at eight points, so it
       // says what those say (14.12.2026: the table 2.3e-4 of the time at worst, a place 33 r_s out seen across the
       // hole, and the legs 2.5e-4, a ray that turns 1.03 of the photon sphere's b out after nearly a whole turn)
