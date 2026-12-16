@@ -3,6 +3,7 @@
 // which field_step.ts joins; and the passes that make the map before a step (takeGas in
 // field_feedback.ts): the census of the records and its means. The gas's own numbers go up in u_gas, named
 // here once (GAS)
+import { STEP_ALL, gatedText } from './step_gates'
 import { STEP_NUMBERS_GLSL, packed } from './step_numbers'
 import { KINDS_GLSL } from './step_record'
 import { HOLE_GLSL } from './step_laws'
@@ -225,7 +226,7 @@ ${GAS_GLSL}
 // cell's second and third sums over its fourth are the gas's mean speed along the radius and the turn its
 // matter would make as one body with the angular momentum it holds. The map has a spare column at each end
 // of the angle, where the points at the seam land; the means fold them back
-export const gasCensusVertexShaderSource = `#version 300 es
+export const gasCensusVertexShaderSource = gatedText(`#version 300 es
   precision highp float;
   precision highp int;
 
@@ -264,7 +265,7 @@ ${GAS_GLSL}
     v_at = cell + vec2(1.0, 0.0);
     gl_Position = vec4(v_at / vec2(float(GAS_SIDE + 2), float(GAS_SIDE)) * 2.0 - 1.0, 0.0, 1.0);
   }
-`
+`, STEP_ALL)
 
 export const gasCensusFragmentShaderSource = `#version 300 es
   precision highp float;

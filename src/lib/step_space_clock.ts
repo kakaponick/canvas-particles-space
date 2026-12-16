@@ -56,6 +56,7 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
           if (!by[h]) continue;
           vec3 from = there - centres[h];
           float away = max(length(from), 1.0);
+#if STEP_SPIN
           if (spins[h] > 0.0 && !paired) {
             grownFor(h);
             if (s_gravityFarClock > 0.0) clock.x *= mix(1.0, kerrClock(from / (shadows[h] / SHADOW_RADII), axes[h], spins[h], held[h]).x, s_gravityFarClock);
@@ -65,6 +66,9 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
               middle[h] = kerrRate(from, away, axes[h], spins[h], held[h], shadows[h], light);
             }
           } else if (s_gravityFarClock > 0.0 && !comoved) {
+#else
+          if (s_gravityFarClock > 0.0 && !comoved) {
+#endif
             clock.x *= mix(1.0, ownClock(from, max(away, captures[h]), shadows[h], moving, light, lifts[h]), s_gravityFarClock);
           }
         }
@@ -100,10 +104,13 @@ ${own ? '' : `        for (int h = 0; h < holes; h++) {
         else if (s_gravityFarClock > 0.0 && !byMain && !bySecond && light > 0.0) clock.x = mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_gravityFarClock);
         // Where both pull, the exact pair's clock is its metric's; elsewhere each hole's clock counts the slowing
         // its speed alone gives (ownClock, kerrClock), which is one, and it is taken once (E13b)
-        else if (s_gravityFarClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
+${own ? '' : '#if STEP_PAIR\n'}        else if (s_gravityFarClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = ${own ? '' : `paired ? mix(1.0, pairClock(there, moving,
           pairAt(turn, left - (guess > 0.0 ? 0.5 * piece : 0.0)), pairSizes, light, holes), s_gravityFarClock) :
           `}clock.x / mix(1.0, inversesqrt(1.0 + dot(${own ? 'motion, motion' : 'moving, moving'}) / (light * light)), s_gravityFarClock);
-        float pace = clock.x / clock.y;
+${own ? '' : `#else
+        else if (s_gravityFarClock > 0.0 && byMain && bySecond && light > 0.0) clock.x = clock.x / mix(1.0, inversesqrt(1.0 + dot(moving, moving) / (light * light)), s_gravityFarClock);
+#endif
+`}        float pace = clock.x / clock.y;
         if (k == 0) {
           start = max(pace, 1.0e-20);
           if (inertial && nearest < 1.0e17) {

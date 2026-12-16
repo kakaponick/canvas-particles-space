@@ -56,6 +56,7 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
     vec3 disc = did.disc;
 
     // Particles on Sheet: what lives on the sheet is drawn on its surface, whole
+#if STEP_SHEET
     if (did.sheetLaid) {
       float shareFrom = 1.0;
       float shareTo = 1.0;
@@ -100,6 +101,7 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         disc = discOf(away, end);
       }
     }
+#endif
     float lineWidth = disc.x;
     // The light it lays on each pixel of its disc, a share of Light Energy: its own, as bright as its depth
     // leaves it (Depth Fade's) within Min and Max Opacity, spread as its disc is drawn wider than it is
@@ -222,7 +224,9 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
           else leaves.y = deep;
         }
         vec4 kerr = solved ? holeKerr(by == 1) : vec4(0.0);
+#if STEP_SPIN
         if (kerr.w > 0.0) leaving = kerrLeaving(at, depth, at + move, by == 0 ? mainHole : secondHole, eye, kerr, leaving);
+#endif
         if (primary) {
           if (fromStart) shifted.xy += move;
           else shifted.zw += move;

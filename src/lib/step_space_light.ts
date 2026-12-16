@@ -49,9 +49,11 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
     // A body of a pair that moves or spins read in the holes' own frames (lit: SPACE_OWN_END_GLSL of
     // step_space_pair.ts, F47): its place from each hole in that hole's frame
     vec3 litFrom[2] = vec3[2](vec3(0.0), vec3(0.0));
+#if STEP_PAIR
     if (lit) {
       for (int k = 0; k < holes; k++) litFrom[k] = ownPlace(at - centres[k], ownBoostOf(pair, k, light));
     }
+#endif
     // Light from near a hole is seen dimmed by its climb out of the well, by the true distance (round a pair that
     // moves or spins its distance in that hole's own frame: E67, E66, F47), and round a spinning hole by its angle
     // from the axis too, as a clock that does not turn against space keeps time there; round a pair out of the pair's
@@ -80,10 +82,14 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         for (int k = 0; k < holes; k++) {
           vec3 from = froms[k];
           float dist = length(from);
+#if STEP_SPIN
           if (spins[k] > 0.0) {
             float schwarzschild = shadows[k] / SHADOW_RADII;
             climb *= kerrLapse(dist / schwarzschild, dot(from, axes[k]) / max(dist, 0.000001), spins[k]);
           } else if (k == 0 && (pastClimbs ? pastGrown && !pastWithin(from) : pushed < 0.0)) {
+#else
+          if (k == 0 && (pastClimbs ? pastGrown && !pastWithin(from) : pushed < 0.0)) {
+#endif
             // carried with the growth (F41): its clock is McVittie's comoving frame's, pace of the far one (comoving),
             // not a clock at rest's, as the camera that moves with the growth counts its own (cameraClimb in scene.ts);
             // where the light left, the frame the stepped past was in there (pastWithin, as pastSeen reads it)
@@ -103,6 +109,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         // as the square of the nearness to both. What nature's law would cost: the pair's whirled field (pairWhirled's b,
         // B and N^2) laid once more where the frame ends for every lit particle round a spinning pair, its text in the
         // step's cold compile
+#if STEP_PAIR
         if (holes == 2) {
           vec3 line = centres[1] - centres[0];
           float gap = length(line);
@@ -112,6 +119,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
             shadows[1] * dot(from2, pair.secondFall) / max(length(from2), 0.000001)) / (SHADOW_RADII * max(light * light, 0.000001));
           climb = pairLapse(climb, carried, from1, from2, line / max(gap, 0.000001), gap, vec2(shadows[0], shadows[1]) / SHADOW_RADII);
         }
+#endif
         // the doublings it climbs by, the primary's taken into its light and shift
         float climbed = 0.0;
         float climbLight = climbedBy(climb, climbed);
@@ -133,6 +141,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 beside = kept - bodyVel(cooler ? 1 : 0);
       // (round a pair that moves or spins its place and speed in that hole's own frame, round a spinning hole Kerr's
       // w there, which boundTo reads, from u' and dt' / dtau: kerrBeside; F47)
+#if STEP_PAIR
       if (lit) {
         int nearer = cooler ? 1 : 0;
         vec4 boost = ownBoostOf(pair, nearer, light);
@@ -141,6 +150,7 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
         if (spins[nearer] > 0.0) beside = kerrBeside(off, beside, ownTimeOf(litSpeed, litTime, boost, light), axes[nearer], spins[nearer],
           shadows[nearer] / SHADOW_RADII, light);
       }
+#endif
       float holder = cooler ? secondRadius : heavy;
       if (boundTo(off, beside, holder, light, cooler ? spinSecond : spinFirst, cooler ? 0.0 : s_holeLift)) {
         shown *= heated(discHeat(length(off), holder, b_lastOrbit(cooler ? 1 : 0), b_heatPeak(cooler ? 1 : 0)), did.heat);
@@ -174,17 +184,25 @@ export const SPACE_LIGHT_GLSL = `    // Straight on, the ends of the column are 
       vec3 frame = vec3(0.0);
       // Round a pair that moves or spins, its 4-velocity in the holes' own frames, as the observers beside them count
       // it (pairSeen of step_light.ts, F47), the coordinates' u where no well counts
+#if STEP_PAIR
       if (lit) {
         motion = pairSeen(litSpeed, litTime, litFrom[0], litFrom[1], ownBoostOf(pair, 0, light), ownBoostOf(pair, 1, light),
           vec2(shadows[0], shadows[1]), vec2(lifts[0], lifts[1]), vec2(spins[0], spins[1]), axes[0], axes[1], light, litSpeed / light, frame);
       } else {
+#endif
         for (int k = 0; k < holes; k++) {
           vec3 from = at - centres[k];
           vec3 holeMoves = bodyVel(k) / light;
+#if STEP_SPIN
           if (spins[k] > 0.0) motion = kerrSeen(motion, from, shadows[k] / SHADOW_RADII, axes[k], spins[k], holeMoves, frame);
           else motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+#else
+          motion = k == 0 && pushed < 0.0 ? comovingSeen(motion, from, comoving(from)) : heldStill(motion, from, wellOf(length(from), shadows[k], lifts[k]), holeMoves);
+#endif
         }
+#if STEP_PAIR
       }
+#endif
       did.motion = vec3(dot(u_pose[0].xyz, motion), dot(u_pose[1].xyz, motion), dot(u_pose[2].xyz, motion));
       did.frame = vec3(dot(u_pose[0].xyz, frame), dot(u_pose[1].xyz, frame), dot(u_pose[2].xyz, frame));
       // Where its past is stepped (step_past.ts, F43) the motion its light left with: the cursor stands where the

@@ -14,6 +14,10 @@ hold). The code's comments say how each works; these are what a change keeps.
   its own second, so a fast one streaks as it does live.
 - **Its particles are stepped by the graphics card as the page's are**, so a film needs no workers and no
   header of the server, and its bytes are *deterministic*: two builds are compared on one machine.
+- **Its frames step with their own variant of the field's step** (`src/lib/step_gates.ts`): before the first
+  frame the player lays each frame's tracks, gathers the gates their settings turn on (`stepGatesOf`) and has the
+  scene wait for every variant they take (`expectSteps`, `waiting`), so no frame of a render steps on another's
+  text or waits for the driver.
 
 ## A looping film
 

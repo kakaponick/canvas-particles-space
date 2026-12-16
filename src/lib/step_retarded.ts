@@ -33,6 +33,7 @@ import { CLOSEST_CAMERA } from './lens_trace'
 import { MCVITTIE_LOST } from './light_time'
 import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHADOW_RADII } from './units'
+import { STEP_ALL, gatedText } from './step_gates'
 
 // The spin of the hole the light's time of an image is taken round (F45), which retardedEnds sets in the step from
 // the hole whose image it is, and the flows' program from the spin its gas turns round (flowKerrWay of line_shaders.ts)
@@ -92,6 +93,7 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
     // along cross(centre, from), and the long way for the second; the table's ray from the camera out to a place
     // behind it (traded) runs the other way, and a ray reversed turns against the hole where it turned with it. The
     // spin's part in that plane adds its first order (kerrTilt), the same along the ray either way
+#if STEP_SPIN
     if (imageKerr.w > 0.0) {
       vec3 turn = cross(centre, from);
       float turning = length(turn);
@@ -100,6 +102,7 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
       if (spin != 0.0) time = kerrImageTime(point, sweep, swept, seen, spin);
       time += kerrTilt(-centre, from, imageKerr, spin, other, point, sweep, b, seen);
     }
+#endif
     // By McVittie's clock to the camera that moves with the growth (F41), the clock the place's line is taken back by
     if (imageGrowth != 0.0) time = mcVittieTime(time, far, swept, b, camera, traded);
     return time * unit / light;
@@ -107,7 +110,7 @@ const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place 
 
 `
 
-export const LIGHT_DELAY_GLSL = IMAGE_KERR_GLSL + LIGHT_DELAY_TEXT
+export const LIGHT_DELAY_GLSL = gatedText(IMAGE_KERR_GLSL + LIGHT_DELAY_TEXT, STEP_ALL)
 
 const retardedGlsl = (stepped: boolean) => `${IMAGE_KERR_GLSL}  // The pull of a hole of Schwarzschild radius "size" on a body "from" its centre moving at "speed", in the far
   // camera's time, light's speed "light": the geodesic d^2x / dt^2 = c^2 / r_s (n (-f / (2 r^2) + 3 (v_r / c)^2 /
@@ -377,5 +380,5 @@ ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
 `
 
 // The laws' stand-ins' text, the third order alone (scripts/laws/rays.mjs), and the step's, stepped where seeLine opens
-export const RETARDED_GLSL = MCVITTIE_PAST_GLSL + retardedGlsl(false)
+export const RETARDED_GLSL = gatedText(MCVITTIE_PAST_GLSL + retardedGlsl(false), STEP_ALL)
 export const RETARDED_STEPPED_GLSL = retardedGlsl(true)

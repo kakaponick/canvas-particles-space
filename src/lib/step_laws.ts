@@ -224,8 +224,10 @@ ${GROWN_GLSL}  // A body's constants, "at" from the hole moving at "w" (the hole
   bool boundTo (vec3 from, vec3 velocity, float shadow, float light, vec3 spin, float lift) {
     if (s_gravityStrength <= 0.0 || light <= 0.0) return true;
     float size = length(spin);
+#if STEP_SPIN
     if (size > 0.0) return kerrHeld(from * (SHADOW_RADII / shadow), velocity / light, spin / size, size).x < (grownFrame > 0.0 ? sqrt(grownTop) : 1.0) &&
       (s_spinGrowth <= 0.0 || SHADOW_RADII * length(from) < s_spinReach * shadow);
+#endif
     return energySq(from, length(from), shadow, velocity, light, lift) < 1.0;
   }
 `

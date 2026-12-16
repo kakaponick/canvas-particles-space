@@ -49,6 +49,7 @@
 // Lengths here are in Schwarzschild radii, times in r_s / c.
 import { raySweep, rayImpact } from './ray_image'
 import { CRITICAL_IMPACT, THORNE_SPIN } from './units'
+import { STEP_ALL, gatedText } from './step_gates'
 import { GAUSS_8_AT as GAUSS_AT, GAUSS_8_WEIGHT as GAUSS_WEIGHT } from './quadrature'
 
 // The table's rows, of sqrt(r_s / r) from 0 to 1: the bend's time changes slowly down them, and 32 read as
@@ -719,7 +720,9 @@ export const MCVITTIE_LEG_GLSL = `  // The growth's share of a light's time by M
 // (BEHIND_GLSL, which the text joins after), since a card's asin is 0.00007 off near 0, a share of the sum
 // as small as b. Then the image's time is the table's numbers between its points with the closed form, less
 // the leg
-export const LIGHT_TIME_GLSL = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians, round a still hole with the integrals of a spin's part in the ray's plane, and below them a block for each spin of Kerr's ray (F45), with its lambda
+// The text with the lines of the step's gates (step_gates.ts), which the step resolves for its variant; every other
+// program reads LIGHT_TIME_GLSL, the whole of it
+export const LIGHT_TIME_GATED = `  uniform sampler2D u_lightTime;   // how long a far camera's ray takes from a point to infinity over its closed form, and the cosine its light leaves the point at (light_time.ts): rows of sqrt(r_s / r) from 0 to 1, each of the ray's sweep round the hole from 0 to LIGHT_SWEEP radians, round a still hole with the integrals of a spin's part in the ray's plane, and below them a block for each spin of Kerr's ray (F45), with its lambda
 
   // The still hole's radial and drag integrals of a spin's part in the ray's plane at the image imageTime last read,
   // from its own read of the table (tiltSums of light_time.ts), which tiltTime takes
@@ -919,6 +922,7 @@ ${MCVITTIE_LEG_GLSL}
   // In a shrinking space (imageGrowth below 0; F41's remainder) the same law with time turned, each K of its sign, and
   // past the growth's horizon light moves only in: none leaves a place there moving out
   float mcVittieTime (float time, float far, float swept, float b, float camera, bool traded) {
+#if STEP_GROW
     float g = imageGrowth;
     float gb = abs(g) * b;
     if (gb >= 1.0) return MCVITTIE_LOST;
@@ -939,6 +943,9 @@ ${MCVITTIE_LEG_GLSL}
     float angle = 2.0 * angleOf(edge, sqrt(1.0 - edge * edge));
     float near = 4.0 / 3.0 * sin(1.0471976 + angle / 6.0) * sin(angle / 6.0);
     return (time + mcVittieLeg(place, near, b, e, -1.0, true, g) - mcVittieLeg(at, near, b, e, 1.0, true, g)) / e;
+#else
+    return time;
+#endif
   }
 `.replace(/LIGHT_SWEEP/g, LIGHT_TIME_SWEEP.toFixed(8))
   .replace(/LIGHT_LAST_COLUMN/g, `${LIGHT_TIME_COLUMNS - 1}.0`)
@@ -951,3 +958,5 @@ ${MCVITTIE_LEG_GLSL}
   .replace(/SHADOW_EDGE/g, CRITICAL_IMPACT.toFixed(8))
   .replace(/TILT_LET_GO/g, TILT_LET_GO.toFixed(8))
   .replace(/MCVITTIE_LOST/g, MCVITTIE_LOST.toFixed(1))
+
+export const LIGHT_TIME_GLSL = gatedText(LIGHT_TIME_GATED, STEP_ALL)

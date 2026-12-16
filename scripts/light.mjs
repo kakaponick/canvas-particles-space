@@ -55,7 +55,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const READS = 8
 // Steps handed to the page in one call, so no call holds the page for long
 const CHUNK = 120
-const FIRST_FRAME_MS = 180000
+// A fresh profile compiles the whole step cold in minutes (docs/step_cost.md): the first frame is waited for this
+// long at most, step_pair.mjs's half hour
+const FIRST_FRAME_MS = 1800000
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.md': 'text/markdown', '.png': 'image/png' }
 

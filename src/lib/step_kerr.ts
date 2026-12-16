@@ -80,6 +80,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // the hole holds nothing, so it is 1 there on the axis and goes on from what it is at it off the axis; 0 at the
   // horizon, where Delta_r is 0, and inside it; held under 1. Kerr's kerrLapse at no growth, which never reads this
   float grownLapse (float r, float cosTheta, float spin) {
+#if STEP_GROW
     float a2 = 0.25 * spin * spin;
     float x = min(r, s_spinReach);
     float x2 = x * x;
@@ -89,6 +90,9 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
     float deltaT = 1.0 + s_spinGrowth * a2 * cosSq;
     float big = deltaT * sum * sum - deltaR * a2 * (1.0 - cosSq);
     return clamp((x2 + a2 * cosSq) * deltaT * deltaR / (big * s_spinTop), 0.0, 1.0);
+#else
+    return 1.0;
+#endif
   }
 
   // The pace of the clocks a body "at" from the hole with the constants "held" is moved by: x its own
@@ -297,6 +301,7 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
   // before the loop wrote Kerr's law out a second time (docs/step_cost.md, "Kerr's law written out once")
   float orbitSpeed (vec3 from, float away, vec3 round, float pull, float light, vec3 axis, float spin, float schwarzschild, float push) {
     float speed = circularSpeed(away, pull, light, s_gravityRelativity);
+#if STEP_SPIN
     if (spin == 0.0 || light <= 0.0) return speed;
     float r = away / schwarzschild;
     float newton = pull / away;
@@ -318,5 +323,8 @@ export const KERR_GLSL = `  // Kerr's law goes on (HOLE_GLSL holds its horizon, 
       now = next;
     }
     return now;
+#else
+    return speed;
+#endif
   }
 `

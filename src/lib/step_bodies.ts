@@ -32,6 +32,7 @@ export const BODY_LAWS_GLSL = `
   vec3 bodyPull (int k, vec3 from, float away, vec3 kept, float spin, vec3 axis, vec4 held, bool closes, bool pushes, float pushed,
     float unit, float light, inout float pace, inout vec3 closing) {
     float shadow = bodyShadow(k, unit);
+#if STEP_SPIN
     if (spin > 0.0) {
       grownFor(k);
       float lean = 0.5 * spin * (shadow / SHADOW_RADII) * dot(from, axis) / (away * away);
@@ -39,6 +40,7 @@ export const BODY_LAWS_GLSL = `
       if (closes) closing += kerrClose(from, away, axis, spin, held, shadow, unit, pushes);
       return vec3(0.0);
     }
+#endif
     vec3 momentum = cross(from, kept);
     float pull = pullAt(away, shadow, unit) * wellPull(dot(momentum, momentum), away, light) / away;
     return k == 0 && pushed < 0.0 ? comovingPull(from, away, kept, pullAt(away, shadow, unit) / away, pull, comoving(from), light) : from * (pull - pushed);
@@ -49,10 +51,14 @@ export const BODY_LAWS_GLSL = `
   // push of its turning space while "pushes" (kerrOpen), added to "opening"; and the speed its turn carries the body
   // round at there (kerrRate, times the distance from the axis), which bounds the piece
   float bodyTurn (int k, vec3 from, float away, vec3 kept, float spin, vec3 axis, bool pushes, float unit, float light, out vec4 held, inout vec3 opening) {
+#if STEP_SPIN
     float shadow = bodyShadow(k, unit);
     grownFor(k);
     opening += kerrOpen(from, away, kept, axis, spin, shadow, unit, light, pushes, held);
     return abs(kerrRate(from, away, axis, spin, held, shadow, light)) * length(cross(axis, from));
+#else
+    return 0.0;
+#endif
   }
 
   // What it takes: how far along the straight move from "from" to "to" the move first comes within the radius it

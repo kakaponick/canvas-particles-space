@@ -51,6 +51,7 @@ export const MCVITTIE_PAST_GLSL = `
   // observer comes in to the turnaround radius and rests there), so the slice leads by as much the other way: the
   // lead of |g|, less (sliceLead of lens_trace.ts)
   float sliceLead (float far, float camera, float lift, float turn) {
+#if STEP_GROW
     if (imageGrowth == 0.0 || lift <= 0.0) return 0.0;
     float g = abs(imageGrowth);
     float g2 = g * g;
@@ -77,6 +78,9 @@ export const MCVITTIE_PAST_GLSL = `
       lead += 0.5 * span * (dot(w, a * sliceTerm(a, lift, turn, false, g)) + dot(w, b * sliceTerm(b, lift, turn, false, g)));
     }
     return (far < camera ? lead : -lead) * sign(imageGrowth);
+#else
+    return 0.0;
+#endif
   }
 
   // sliceLead in frames for a place "at" (the camera's measure, the camera where it is measured from) round the hole
@@ -92,12 +96,16 @@ export const MCVITTIE_PAST_GLSL = `
   // step's slice leads McVittie's by there (sliceFrames), none past 0. No delay solved reaches past it. In a shrinking
   // space the line taken back moves out and leaves no horizon: TURNED_REACH of the growth's time
   float growthReach (vec3 at, vec4 hole, vec3 eye, float light) {
+#if STEP_GROW
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     if (imageGrowth < 0.0) return max(${TURNED_REACH.toFixed(1)} / -imageGrowth * unit / light - sliceFrames(at, hole, eye, light), 0.0);
     float now = min(unit / max(length(at - centre), 0.000001), 1.0);
     float s = sqrt(1.0 - now);
     return max(log((1.0 + s) * (1.0 + s) / max(now, 1.0e-30)) / imageGrowth * unit / light - sliceFrames(at, hole, eye, light), 0.0);
+#else
+    return 0.0;
+#endif
   }
 
 
@@ -107,10 +115,14 @@ export const MCVITTIE_PAST_GLSL = `
   // McVittie's (dtau = s dt along a comoving line), D its distance in the lighter hole's r_s (imageMass). With no
   // growth or no hole in front of the camera the far clock's own; in a shrinking space the same, its pace comoving's
   float cameraSpan (float span, vec4 hole, vec3 eye) {
+#if STEP_GROW
     if (imageGrowth == 0.0 || hole.z <= 0.0) return span;
     vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
     float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
     float pace = max(comoving(-centre * (s_holeDepth / s_focal)).x, 0.000001);
     return span * pace * inversesqrt(max(1.0 - unit / max(length(centre), unit), 0.000001));
+#else
+    return span;
+#endif
   }
 `

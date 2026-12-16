@@ -35,6 +35,7 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
       // w the speed it reads: the whirl is the ride's); then the middle of its move is found, once, and twice
       // while Far Clock makes its own time the clock's: the field there gives its clock, which the ride's far
       // time is counted by, and its own velocity. The last round moves it by the field the round before read
+#if STEP_PAIR
       if (whirled) {
         float time = pairOwnTime(kept, hx, hy, hz, lapse, light);
         vec3 opens = force + time * cross(turnedBy - turnHere, kept) + swirlAim;
@@ -97,5 +98,6 @@ export const SPACE_WHIRL_GLSL = `      // A whirled piece: where both holes of a
         left -= piece;
         continue;
       }
+#endif
 
 `

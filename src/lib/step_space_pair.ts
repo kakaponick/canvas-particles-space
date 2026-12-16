@@ -62,6 +62,7 @@ export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel
     float captures[2] = float[2](capture, secondCapture);
     // (in a hole's own frame where it kept its speed there: E67, E66)
     int ownHole = hasSecond && inertial && drift.w < 0.0 ? (dot(at - centres[1], at - centres[1]) < dot(at - centres[0], at - centres[0]) ? 1 : 0) : -1;
+#if STEP_PAIR
     if (ownHole >= 0) at = ownPlace(at - centres[ownHole], ownBoostOf(pair, ownHole, light));
     if (ownHole >= 0) {
       vec3 labAt = pairLab(at, pair, ownHole, light);
@@ -89,6 +90,7 @@ export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel
         ownHole = -1;
       }
     }
+#endif
 `
 
 // Whether the round's place is inside the floor of a hole of a pair that moves or spins (ownHole, -1 for none), and
@@ -99,7 +101,9 @@ export const SPACE_PAIR_GLSL = `    float capture = bodyCapture(0, worldPerPixel
 // the floor's loop to make Kerr's w of round a spinning hole (E66), so the round carries nothing of the frame through
 // the pair's field. (A call that the defaults do not ask stands in an if, never as an arm of a ?:, which Direct3D works out both arms of)
 export const SPACE_OWN_FLOOR_GLSL = `      bool paired = false;
+#if STEP_PAIR
       if (exactPair) ownHole = pairOwnFloor(at, pair, pairSizes, vec2(reach * reach, secondReach * secondReach), light, inertial, paired);
+#endif
       bool entering = ownHole >= 0;
 `
 
@@ -107,11 +111,13 @@ export const SPACE_OWN_FLOOR_GLSL = `      bool paired = false;
 // its place the coordinates', and the floor's loop goes on from this round. The round and the push ride in what the
 // loop's text reads after it already, so they hold no more of the card through the loop: the round in "taken",
 // below 0 (-1 - the round), and the push in "carry", the pair's b, which a body that keeps its speed in a hole's frame no longer asks
-export const SPACE_OWN_HAND_GLSL = `      if (entering) {
+export const SPACE_OWN_HAND_GLSL = `#if STEP_PAIR
+      if (entering) {
         taken = -1 - i;
         carry = force;
         break;
       }
+#endif
 `
 
 // The floor's loop: the rounds of a body inside the floor of a hole of a pair that moves or spins, in that hole's own
@@ -141,7 +147,8 @@ export const SPACE_OWN_HAND_GLSL = `      if (entering) {
 // of this loop and the body handed back to the pair's metric, a third loop after this one, holding the pair's whirl
 // written again, or this loop's text spread back through the loop of every other body, which E68 took out of it for
 // the defaults' 1.124 of the step
-export const SPACE_OWN_LOOP_GLSL = `    if (ownHole >= 0) {
+export const SPACE_OWN_LOOP_GLSL = `#if STEP_PAIR
+    if (ownHole >= 0) {
       bool handed = taken < 0;
       int from = handed ? -1 - taken : 0;
       taken = 0;
@@ -246,6 +253,7 @@ ${SPACE_OWN_CLOCK_GLSL.replace(/^ {6}/gm, '        ')}        vec3 moving = stre
         left -= piece;
       }
     }
+#endif
 `
 
 // Where the frame ends: the place in a hole's frame is the coordinates' again, and what it kept beside space's own
@@ -257,6 +265,7 @@ export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66)
     bool lit = false;
     float litTime = 0.0;
     vec3 litSpeed = kept;
+#if STEP_PAIR
     if (ownHole >= 0) {
       Pair ended = pairAt(turn, left);
       vec3 own = kept;
@@ -274,8 +283,10 @@ export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66)
       lit = true;
       at = pairLab(at, ended, ownHole, light);
     }
+#endif
     // What it kept beside space's own is its own speed again where the frame ends, the root its clock is on kept (E49)
     bool rootOther = false;
+#if STEP_PAIR
     if (beside) {
       litTime = pairOwnTime(kept, hx, hy, hz, lapse, light);
       rootOther = pairRootOther(kept, carry, hx, hy, hz, lapse, litTime, light);
@@ -283,6 +294,7 @@ export const SPACE_OWN_END_GLSL = `    // Its place in a hole's frame (E67, E66)
       litSpeed = kept;
       lit = true;
     }
+#endif
 `
 
 export const PAIR_HOLDS_GLSL = `  // A hole's boost at the velocity "v": beta = v / c in .xyz and gamma in .w, beta^2 held at 0.999999, a gamma of

@@ -66,6 +66,7 @@ import { layFilm } from './film_look'
 import { layPlanet } from './planet_turn'
 import type { ShapeTable } from './shape_spec'
 import { createShapeStep, layShape } from './step_shape'
+import { stepGatesOf } from './step_gates'
 import { createShapeLibrary, hasShape, keepShape, shapeFor } from './shape_library'
 import { measureScene, type SceneMeasure } from './scene_measure'
 import { JET_KINDS, createJetSpinPair, type JetField } from './jet_table'
@@ -209,6 +210,9 @@ export interface Scene {
   // A film's render asks until it is 0 before it asks ready(true), so no frame waits for the driver; 0 with no
   // context
   waiting: () => number
+  // The variants of the field's step a film's frames take (stepGatesOf of each frame's settings), which waiting then
+  // starts and counts, so a film's render waits for every one before its first frame
+  expectSteps: (gates: readonly number[]) => void
   // The steps of the past under way in all, for how much of it is left; 0 while none is
   pastSpan: () => number
   // A frame with no time in it that only carries the newborn on through their past, as much of it as the
@@ -1090,12 +1094,16 @@ function readBackground (p: SceneParts, state: SimulationSettings) {
 
 export function createScene (gl: WebGL2RenderingContext, seed: number, input: SceneInput): Scene {
   // The programs compile while the page goes on; the renderer is made from them once they are done (ready)
-  let programs: RendererPrograms | null = startRendererPrograms(gl)
+  // The field's step is started with the laws the scene's first settings run (step_gates.ts): another variant is
+  // built when a frame's settings turn more on
+  let programs: RendererPrograms | null = startRendererPrograms(gl, stepGatesOf(input.settings))
   let renderer: ParticleRenderer | null = null
   let failed = false
   // Whether ready(true) was asked (advance's own wait for the renderer is not that ask): every renderer the
   // scene makes then draws its frames whole (drawWhole)
   let whole = false
+  // The variants of the field's step a film's frames take (expectSteps)
+  let stepsExpected: readonly number[] = []
 
   // The scene's own objects (createSceneParts), each by its name
   const parts = createSceneParts(seed, input)
@@ -1240,6 +1248,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       return false
     }
     if (whole) renderer.drawWhole()
+    renderer.expectSteps(stepsExpected)
     if (handed.titleSprite) renderer.setTitle(handed.titleSprite)
     if (handed.planetMap) renderer.setPlanetMap(handed.planetMap)
     if (scene.width > 0 && scene.height > 0) renderer.resize(scene.width, scene.height, scene.pixelRatio)
@@ -1432,6 +1441,10 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     past,
     compiling: () => renderer ? renderer.compiling() : unbuilt(),
     waiting: () => renderer ? renderer.waiting() : unbuilt(),
+    expectSteps: (gates) => {
+      stepsExpected = gates
+      renderer?.expectSteps(gates)
+    },
     pastSpan: () => renderer ? renderer.fieldPastSpan() : 0,
     settle,
     placeSpent: () => held.kindSpent + (renderer ? renderer.fieldPlaceSpent() : 0),
@@ -1462,7 +1475,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       // process's, every tab of the browser held meanwhile. It is then handed what the scene was handed (build)
       renderer = null
       failed = false
-      programs = startRendererPrograms(gl)
+      programs = startRendererPrograms(gl, stepGatesOf(from.settings))
       // The field's particles were on the card that was lost: they go up again as they were born, at the
       // flight the scene flies now, which the step carries them through their past at
       for (let i = 0; i < field.count; i++) field.vz[i] = -own.speed * field.speedMultiplier[i]
@@ -1594,6 +1607,8 @@ function layPulls (
   // The settings the step takes unchanged, by their own keys (STEP_COPIES in particle_simulation.ts); the rest of
   // its numbers are worked out below
   copyStepSettings(settings, state)
+  // and the laws the step runs with them, the variant of its text it takes
+  settings.gates = stepGatesOf(state)
   // and those the frame, its title and its composite take unchanged (FRAME_COPIES, TITLE_COPIES and
   // COMPOSITE_COPIES in particle_renderer.ts), whose numbers worked out from several follow below
   copyFrameSettings(frame, state)

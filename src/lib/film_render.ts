@@ -14,6 +14,7 @@ import { TITLE_DRAWN_KEYS, titleStyleOf } from './title_life'
 import { tracksPart, type FilmTrack } from './film_track'
 import type { StreamTargetChunk } from 'mediabunny'
 import { applyTracks, filmFade, filmSpeed, loopTime, planFilm, type FilmPlan } from './film'
+import { stepGatesOf } from './step_gates'
 import { createCrowd, crowdNotes, drawCaptions, loadCaptionFonts } from './film_captions'
 import { drawGraphics, loadGraphicImages, type FilmImages } from './film_graphics'
 import { readPlanetMap } from './planet_map'
@@ -139,13 +140,15 @@ function makeFilmScene (plan: FilmPlan, input: SceneInput) {
 type FilmScene = NonNullable<ReturnType<typeof makeFilmScene>>
 
 // Waits, the page live meanwhile, until the driver has compiled every program `target`'s frames may take (its
-// renderer's, then those an effect builds on first use: scene.waiting), and then has its every frame drawn whole
+// renderer's, then those an effect builds on first use, and each variant of the field's step `steps` names, which
+// the film's frames take: scene.waiting), and then has its every frame drawn whole
 // (scene.ready(true)), which then waits for none. Asked at once, that wait held the GPU process through the
 // step's compile of minutes (575 s cold on the RTX 3070 since F43), past Chrome's watchdog, which lost the
 // context: from 13.12.2026 every preview ended "its shaders did not build", and the next "WebGL 2 is not
 // available". False when the programs did not build or the context went
-async function sceneBuilt (target: Scene) {
+async function sceneBuilt (target: Scene, steps: readonly number[]) {
   const wait = () => new Promise(resolve => setTimeout(resolve, PROGRAMS_POLL_MS))
+  target.expectSteps(steps)
   while (!target.ready()) {
     if (target.failed() || !target.starting()) return false
     checkCancelled()
@@ -206,7 +209,14 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dropSecond()
   }
   // A render waits for the programs here, so the first frame is drawn like every other
-  const built = await sceneBuilt(scene).catch((error: unknown) => {
+  // Each variant of the field's step its frames take (step_gates.ts), from each frame's settings as its tracks lay them
+  const stepVariants = new Set<number>()
+  for (let index = 0; index < plan.frames; index++) {
+    applyTracks(plan, index / plan.fps)
+    stepVariants.add(stepGatesOf(plan.settings))
+  }
+  applyTracks(plan, 0)
+  const built = await sceneBuilt(scene, [...stepVariants]).catch((error: unknown) => {
     dispose()
     throw error
   })
@@ -214,7 +224,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     dispose()
     fail('The scene could not start: its shaders did not build')
   }
-  const secondBuilt = second ? await sceneBuilt(second.scene).catch((error: unknown) => {
+  const secondBuilt = second ? await sceneBuilt(second.scene, [...stepVariants]).catch((error: unknown) => {
     dispose()
     throw error
   }) : false
@@ -488,7 +498,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   const makeSecond = async () => {
     const next = makeFilmScene(plan, input)
     if (!next) return
-    const built = await sceneBuilt(next.scene).catch(() => false)
+    const built = await sceneBuilt(next.scene, [...stepVariants]).catch(() => false)
     if (disposed || !built || second) {
       next.dispose()
       return

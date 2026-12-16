@@ -19,10 +19,11 @@ function asker () {
 }
 
 /**
- * Every program's name, and for each of its shaders its stage, whether it compiled, the driver's log and
+ * Every program's name (the field's step of the variant `gates` names, step_gates.ts, its whole text when none),
+ * and for each of its shaders its stage, whether it compiled, the driver's log and
  * ANGLE's HLSL; `note` says what could not be reached.
  */
-export function translate () {
+export function translate (gates) {
   const gl = document.createElement('canvas').getContext('webgl2')
   if (!gl) throw new Error('this browser gives no WebGL2 context')
   const debug = gl.getExtension('WEBGL_debug_shaders')
@@ -64,7 +65,7 @@ export function translate () {
     return found ? `: ${found[0]}` : ''
   }
 
-  const built = startRendererPrograms(gl)
+  const built = startRendererPrograms(gl, gates)
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
       if (build === null) continue

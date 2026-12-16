@@ -56,6 +56,7 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
     // Within it a spinning hole's pieces are Kerr and de Sitter's of its own mass (grownHoles, grownFor), as a lone one's
     pairGrown = vec3(0.0);
     float stillHeld = 0.0;
+#if STEP_PAIR
     if (s_pairTurn > 0.0 && hasSecond && inertial && s_gravityStrength > 0.0) {
       vec4 sphere = pairHeld(at, hole, second, heavy, secondRadius);
       bool held = sphere.x < 0.0;
@@ -73,6 +74,7 @@ export const SPACE_CARRY_GLSL = `    // Space grows between the flight's matter 
         grownHoles = vec3[2](vec3(s_pairMainPush, s_pairMainCapture, s_pairMainTop), vec3(s_pairSecondPush, s_pairSecondCapture, s_pairSecondTop));
       }
     }
+#endif
     if (s_expansion != 0.0 && !still && (!orbiting || s_holeLift > 0.0 || s_spinGrowth > 0.0)) {
       bool left = expand(at, drift.xyz, s_speed * flightShare(place),
         carryPace(at - hole, at - second, hasHole, hasSecond, heavy, secondRadius), hole, hasHole ? s_holeLift : 0.0);

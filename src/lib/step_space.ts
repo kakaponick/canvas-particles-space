@@ -263,6 +263,7 @@ ${SPACE_OWN_FLOOR_GLSL}
       // Where a hole of the pair spins or moves, the pair's field where the round stands and the rate of w in it: the speed
       // kept is made w as it comes into both holes' reach (at its first round by its momentum where the pair stood, made or last stepped there), and u again as it leaves
       bool whirled = paired && pairWhirls(pair);
+#if STEP_PAIR
       if (whirled || beside || entering) {
         vec3 pull = pairWhirl(at, kept, (whirled || entering) && inertial && !beside, i == 0 && (s_pairStood > 0.5 || float(gl_VertexID) >= s_newbornFrom),
           i == 0 && rootWord(drift.w), shut, flow,
@@ -279,6 +280,7 @@ ${SPACE_OWN_FLOOR_GLSL}
         beside = whirled && inertial;
         force += pull;
       } else if (paired) force += pairClosed(at, kept, shut, flow, force + swirlAim, pair, pairSizes, light, holes);
+#endif
 ${SPACE_OWN_HAND_GLSL}      if (!whirled) turnedBy = vec3(0.0);
       bool byMain = by[0];
       bool bySecond = by[1];

@@ -93,7 +93,12 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   (`read` in `field_feedback.ts`). The main thread makes a particle only when the field grows
   (`spawnParticle`, sent once, `fieldBorn`, carried through its past by `settle`); after that the step moves
   it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step is in `docs/render_adding.md`.
-- **The step is its parts.** `field_step.ts`'s header says what a part holds and maps each function to its
+- **The step is its parts, and its gates.** A law a scene may leave off is marked in its part's text by lines of its
+  gate (`#if STEP_<GATE>`, `#else`, `#endif`, `step_gates.ts`), which the text's variant resolves before ANGLE reads
+  it: around the law's calls, or a function's body that only runs under the gate, which then returns what it gives
+  at 0; a number the gate keeps at 0 is written 0.0 (`GATE_ZEROS`). With every gate on the text is the one the parts
+  write, line for line (`step_hash.mjs`), and `scripts/laws/gates.mjs` holds that a gate off keeps its numbers at 0.
+  `field_step.ts`'s header says what a part holds and maps each function to its
   part; `main` there picks the loop a particle takes, and the parts' texts are joined in the order of what
   each reads of those before it. A text two shaders read (the step and a census) is one exported text of its
   part. A part past 400 lines (`scripts/step_parts.mjs`) is cut by what its functions do, its text joined
@@ -165,9 +170,13 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   - **No large program is started on speculation**, nor one that waits for nothing: a page closed, reloaded or
     left while the driver still compiles a program holds every tab of the browser until that compile ends
     (Chrome's trace: the GPU process's main thread in `GpuChannel::OnDestroyCommandBuffer`, inside it
-    `Program::MainLinkLoadEvent::wait`). **Still open**: the scene's own programs compile for minutes on a cold
-    load, and a page left meanwhile holds every tab till they are done; only a step that compiles in seconds
-    ends it.
+    `Program::MainLinkLoadEvent::wait`). So the field's step is built with the laws its settings run alone
+    (`step_gates.ts`): a law whose gate is off is out of its text where the variant draws the whole text's bytes
+    (`stepGatesOf`, `docs/step_cost.md`), and the cold page compiles the defaults' variant.
+  - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate on;
+    the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it stepped with,
+    which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame drawn whole steps with
+    its own variant alone; a film's render waits for all its frames take before the first (`expectSteps`).
   - A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the
     page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
     draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`

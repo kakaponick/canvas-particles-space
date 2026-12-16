@@ -104,9 +104,9 @@ const dist = path.resolve(args[0] ?? path.join(root, 'dist'))
 const span = JSON.stringify({ ...(from === undefined ? {} : { from: Number(from) }), ...(to === undefined ? {} : { to: Number(to) }) })
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-// A fresh profile compiles every program cold, seconds on a fast card and half a minute on a slow one: the
-// page's first frames are waited for this long at most
-const FIRST_FRAME_MS = 180000
+// A fresh profile compiles every program cold, the whole step's in minutes (docs/step_cost.md): the page's first
+// frames are waited for this long at most, step_pair.mjs's half hour
+const FIRST_FRAME_MS = 1800000
 
 function findBrowser () {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH

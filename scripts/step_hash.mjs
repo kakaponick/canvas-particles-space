@@ -4,6 +4,8 @@
 //
 //   node scripts/step_hash.mjs            a line to each source: its hash, its name, its length
 //   node scripts/step_hash.mjs --text     also writes each source into step_hash/ of the temp folder, to diff
+//   node scripts/step_hash.mjs --gates 0,4   also the frame's step of each variant named by its gates' sum
+//                                          (src/lib/step_gates.ts), the text a scene with those gates steps with
 //
 // Every checkout writes --text into the same folder: copy it aside after each run, before the next writes.
 // A commit's text needs a checkout of it (git worktree add --detach, pnpm install --offline); one spare
@@ -27,9 +29,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // It hashes the checkout it stands in and takes no other: a word it does not know would leave a comparison
 // with another tree reading this one twice
-const unknown = process.argv.slice(2).filter(word => word !== '--text')
-if (unknown.length > 0) {
-  console.error(`step_hash takes --text alone, not ${unknown.join(' ')}: run it in each checkout and compare the lines`)
+const words = process.argv.slice(2)
+const gatesAt = words.indexOf('--gates')
+const variants = gatesAt >= 0 ? (words[gatesAt + 1] ?? '').split(',').filter(Boolean).map(Number) : []
+const unknown = words.filter((word, at) => word !== '--text' && at !== gatesAt && at !== gatesAt + 1)
+if (unknown.length > 0 || variants.some(each => !Number.isInteger(each) || each < 0)) {
+  console.error(`step_hash takes --text and --gates <sums> alone, not ${unknown.join(' ')}: run it in each checkout and compare the lines`)
   process.exit(1)
 }
 
@@ -66,6 +71,7 @@ for (const name of Object.keys(step).sort()) {
     sources.push([`${name}(<ride>, <behind>)`, source('<ride>', '<behind>')])
     // The step of the newborn's past, the same text round a loop (`steps`)
     if (name === 'fieldStepVertexShaderSource') sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL, steps)`, source(RIDE_GLSL, BEHIND_GLSL, true)])
+    if (name === 'fieldStepVertexShaderSource') for (const gates of variants) sources.push([`${name}(RIDE_GLSL, BEHIND_GLSL, gates ${gates})`, source(RIDE_GLSL, BEHIND_GLSL, false, gates)])
   } else {
     sources.push([name, source])
   }
@@ -75,7 +81,7 @@ const textDir = process.argv.includes('--text') ? path.join(os.tmpdir(), 'step_h
 if (textDir) fs.mkdirSync(textDir, { recursive: true })
 for (const [name, source] of sources) {
   console.log(`${sha(source)}  ${name}  ${source.length} chars, ${source.split('\n').length} lines`)
-  if (textDir) fs.writeFileSync(path.join(textDir, name.replace(/[^A-Za-z]+/g, '_') + '.glsl'), source)
+  if (textDir) fs.writeFileSync(path.join(textDir, name.replace(/[^A-Za-z0-9]+/g, '_') + '.glsl'), source)
 }
 
 const rest = Object.keys(step).sort().filter(name => !name.endsWith('ShaderSource'))

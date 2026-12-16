@@ -28,6 +28,7 @@ import type { SceneColor } from './scene_color'
 import type { GradeSettings } from './grade'
 import type { StepSettings } from './particle_simulation'
 import { fieldStepVertexShaderSource } from './field_step'
+import { STEP_ALL } from './step_gates'
 import { BEHIND_GLSL } from './behind_glsl'
 import { RIDE_GLSL } from './sheet_glsl'
 import type { ShapeStep } from './step_shape'
@@ -707,6 +708,8 @@ export interface ParticleRenderer {
   // How many programs a frame drawn whole may take that the driver still compiles, every one of them started by
   // the call: a film's render asks until it is 0 before its first frame, so no frame of it waits for the driver
   waiting: () => number
+  // The variants of the field's step (step_gates.ts) a film's frames take, which waiting then starts and counts
+  expectSteps: (gates: readonly number[]) => void
   // From now on every frame is drawn whole, waiting for the program of a part it shows that the driver still
   // compiles (a film's render, the labs); the page's frame leaves such a part out until the driver has it
   drawWhole: () => void
@@ -855,15 +858,17 @@ export interface RendererPrograms {
   finishGrain: ProgramBuild | null
   field: FieldPrograms
   shape: ShapePrograms
+  // The laws the field's step was started with (step_gates.ts), the scene's first settings'
+  stepGates: number
 }
 
 // The step's text, its parts joined (field_step.ts) round the sheet and the holes' sides, of a frame's own step
 // or of the newborn's past, which the step's runner is handed (field_feedback.ts)
-const fieldStepSource = (steps: boolean) => fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, steps)
+const fieldStepSource = (steps: boolean, gates: number) => fieldStepVertexShaderSource(RIDE_GLSL, BEHIND_GLSL, steps, gates)
 
 // Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
 // threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
-export function startRendererPrograms (gl: WebGL2RenderingContext): RendererPrograms {
+export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = STEP_ALL): RendererPrograms {
   const position = { a_position: ATTRIBUTE_LOCATIONS.position }
   return {
     fade: startProgram(gl, fadeVertexShaderSource, fadeFragmentShaderSource, position),
@@ -908,7 +913,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
     bloomUp: startProgram(gl, compositeVertexShaderSource, bloomUpFragmentShaderSource, position),
     finish: startProgram(gl, compositeVertexShaderSource, finishFragmentShaderSource, position),
     finishGrain: startProgram(gl, compositeVertexShaderSource, finishGrainFragmentShaderSource, position),
-    field: startFieldPrograms(gl, fieldStepSource),
+    field: startFieldPrograms(gl, fieldStepSource, stepGates),
+    stepGates,
     shape: startShapePrograms(gl)
   }
 }
@@ -917,7 +923,8 @@ export function startRendererPrograms (gl: WebGL2RenderingContext): RendererProg
 // others are done before it. Every one of them, so createParticleRenderer waits for none (the flows' scan,
 // lookup and cut were left out of the ask before 15.12.2026)
 function rendererBuilds (programs: RendererPrograms) {
-  const { composite, field, shape, ...own } = programs
+  const { composite, field, shape, stepGates, ...own } = programs
+  void stepGates
   return [composite, ...Object.values(field), ...Object.values(shape), ...Object.values(own)] as (ProgramBuild | null)[]
 }
 
@@ -943,7 +950,8 @@ export function rendererProgramsCount (gl: WebGL2RenderingContext, programs: Ren
 
 // Throws started programs away without waiting for them: a scene closed before its renderer was made
 export function dropRendererPrograms (gl: WebGL2RenderingContext, programs: RendererPrograms) {
-  const { field, shape, ...own } = programs
+  const { field, shape, stepGates, ...own } = programs
+  void stepGates
   for (const build of [...Object.values(own), ...Object.values(field), ...Object.values(shape)]) dropProgram(gl, build)
 }
 
@@ -979,7 +987,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // The particle field: its buffers and the passes that step it, with the census of a shape that gathers, what
   // the step may claim of it for the show (FieldClaims), handed in
   const madeCensus = createShapeCensus(gl, built.shape)
-  const madeField = madeCensus ? createFieldFeedback(gl, built.field, fieldStepSource, madeCensus) : null
+  const madeField = madeCensus ? createFieldFeedback(gl, built.field, built.stepGates, fieldStepSource, madeCensus) : null
   if (!madeCensus || !madeField) {
     for (const program of programs) gl.deleteProgram(program)
     if (!madeCensus) for (const build of Object.values(built.field)) dropProgram(gl, build)
@@ -1534,11 +1542,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
     for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
-    return left
+    // and the variants of the field's step its frames take (expectSteps)
+    return left + field.waiting(stepsExpected)
+  }
+  // The variants of the field's step a film's frames take (step_gates.ts), which waiting starts and counts
+  let stepsExpected: readonly number[] = []
+  function expectSteps (gates: readonly number[]) {
+    stepsExpected = gates
   }
   // Every frame from now on drawn whole: a part whose program the driver still compiles is waited for
   function drawWhole () {
     whole = 1
+    field.drawWhole()
   }
   // The variant's program (null when it does not build). Not built yet, it is built now where a frame is drawn
   // whole; on the page it is started when "start" says so, and null until the driver has it, the frame drawn
@@ -4344,5 +4359,5 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     dropTarget(gl, brightestTarget)
   }
 
-  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut, waiting, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
+  return { resize, setTitle, setPlanetMap, clearScene, render, settle, prepare, compiling: () => leftOut + field.leftOut(), waiting, expectSteps, drawWhole, save, load, drop, readField: field.read, readLight, brightest, fieldPast: field.past, fieldPastSpan: field.pastSpan, fieldPlaceSpent: field.placeSpent, fieldPreparePast: field.preparePast, dispose }
 }

@@ -382,9 +382,9 @@ const SETTLE_MS = 6000
 const PAST_MS = 600000
 
 // The page draws nothing until the driver has compiled its programs, and each run starts in a fresh profile,
-// where that is a cold compile: seconds on a fast card, half a minute on a slow one. The count waits for the
-// first frame, this long at most
-const FIRST_FRAME_MS = 180000
+// where that is a cold compile: the whole step's takes minutes (docs/step_cost.md). The count waits for the
+// first frame this long at most, step_pair.mjs's half hour
+const FIRST_FRAME_MS = 1800000
 
 // A cold page draws nothing until the driver has compiled the scene's programs, the step's among them, whose
 // cold compile takes some 575 to 990 s on the RTX 3070 since F43 (docs/step_cost.md), and then a part it is set

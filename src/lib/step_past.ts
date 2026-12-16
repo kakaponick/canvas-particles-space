@@ -127,6 +127,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // Hubble's drag by the comoving frame's clock over "far" frames of the far clock (expandHalf's) on "kept" at "at",
   // beside the body's flight, which is along the scene's depth: the speed turned into the scene's frame and back
   vec3 pastDragged (vec3 kept, vec3 at, float far) {
+#if STEP_GROW
     if (s_inertial <= 0.5) return kept;
     float light = s_light;
     float flight = s_speed * flightShare(place) / pastScale();
@@ -138,6 +139,9 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
     float dragged = mix(1.0, sqrt(1.0 + dot(o, o)) * comovingClock(comoving(from * pastScale()), outward, own, light), s_gravityFarClock);
     scene = hubbleDrag(scene, flight, exp(-dragged * far * s_expansion), light);
     return vec3(dot(u_pose[0].xyz, scene), dot(u_pose[1].xyz, scene), dot(u_pose[2].xyz, scene));
+#else
+    return kept;
+#endif
   }
 
   // What the holes do to a body on its past at "at" keeping "w": the push a unit of its time s (each still hole's
@@ -171,6 +175,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
       if (spin <= 0.0) space = away;
       nearest = min(nearest, away);
       if (space < room) { room = space; toward = from / away; }
+#if STEP_SPIN
       if (spin > 0.0) {
         if (opens) held[k] = kerrHeld(from / rs, w / light, pastAxis[k], spin);
         spun += kerrClose(from, away, pastAxis[k], spin, held[k], shadow, 1.0, true);
@@ -181,6 +186,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
         rates[k] = rate;
         turnSpeed += abs(rate) * length(cross(pastAxis[k], from));
       } else {
+#endif
         vec3 momentum = cross(from, w);
         float newton = pullAt(away, shadow, 1.0) / away;
         float pull = newton * wellPull(dot(momentum, momentum), away, light);
@@ -194,7 +200,9 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
         }
         force -= from * (pull - (k == 0 && pastGrown ? s_expansion * s_expansion : 0.0));
         if (s_gravityFarClock > 0.0) pace *= mix(1.0, ownClock(from, max(away, pastCapture[k]), shadow, w, light, k == 0 ? s_holeLift : 0.0), s_gravityFarClock);
+#if STEP_SPIN
       }
+#endif
     }
     // Away from every reach its speed alone slows its clock; where both pull, that slowing is in each hole's clock
     // and is taken once (E13b), as stepSpace's clock has it
@@ -305,8 +313,12 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
       vec3 from = pastAt - pastCentre[k];
       vec3 moves = bodyVel(k);
       vec3 holeMoves = vec3(dot(u_pose[0].xyz, moves), dot(u_pose[1].xyz, moves), dot(u_pose[2].xyz, moves)) / (unit * s_light);
+#if STEP_SPIN
       if (pastSpin[k] > 0.0) motion = kerrSeen(motion, from, pastShadow[k] / SHADOW_RADII, pastAxis[k], pastSpin[k], holeMoves, frame);
       else if (k == 0 && pastGrown && !pastStill) motion = comovingSeen(motion, from, comoving(from * pastScale()));
+#else
+      if (k == 0 && pastGrown && !pastStill) motion = comovingSeen(motion, from, comoving(from * pastScale()));
+#endif
       else motion = heldStill(motion, from, wellOf(length(from), pastShadow[k], k == 0 ? s_holeLift : 0.0), holeMoves);
     }
     return motion;

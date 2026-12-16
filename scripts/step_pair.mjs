@@ -27,7 +27,8 @@
 // A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
-// same starts timing three seconds after --set, while the page still grows the field and carries its
+// same starts timing three seconds after --set, and once the page steps with the variant of the step those settings
+// take (step_gates.ts: readout().compiling 0), while the page still grows the field and carries its
 // newborn through their past: time a scene at the page's own count (numParticles 24 000, which needs no
 // growth), or its frames run long, each a frameScale up to 6, and the field never settles in the run.
 // The other text gets the page's uniforms, varyings and stride. Where the change moves the record or the
@@ -454,6 +455,12 @@ async function same (otherFile) {
       }
       if (Object.keys(first).length > 0) await set(first)
       await sleep(3000)
+      // and the variant of the step its settings take (step_gates.ts), which the page steps without while the driver
+      // compiles it: its parts left out (readout().compiling) are none once it steps with its own
+      for (let waited = 0; (await evaluate('window.space.readout().compiling')) > 0; waited += 500) {
+        if (waited > 600000) throw new Error('the page still compiled a part of its scene after ten minutes')
+        await sleep(500)
+      }
       await evaluate(`window.stepPair.other = ${JSON.stringify(other)}; window.stepPair.fragment = ${JSON.stringify(fieldStepFragmentShaderSource)}; window.stepPair.on = true`)
       let read
       let later = then

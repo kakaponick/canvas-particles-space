@@ -116,7 +116,7 @@ import { GAS_STEP_GLSL } from './step_gas'
 import { JET_GLSL } from './step_jet'
 import { LAWS_GLSL } from './step_laws'
 import { LIGHT_GLSL } from './step_light'
-import { LIGHT_TIME_GLSL } from './light_time'
+import { LIGHT_TIME_GATED } from './light_time'
 import { STEP_NUMBERS_GLSL } from './step_numbers'
 import { RECORD_GLSL } from './step_record'
 import { LINE_SEEN_GLSL, PAST_GLSL } from './step_past'
@@ -127,6 +127,7 @@ import { SHEET_STEP_GLSL } from './step_sheet'
 import { spaceGlsl } from './step_space'
 import { SEEN_GLSL } from './step_seen'
 import { STROKE_GLSL } from './step_stroke'
+import { GATE_ZEROS_GLSL, STEP_ALL, gatedText } from './step_gates'
 
 export { FIELD_PALETTE, PALETTE_SIZE_FLOATS, STREAM_KEPT_FROM, STREAM_WAITS, STREAM_WAITS_BELOW, fillPalette, fillPaletteSize } from './step_birth'
 export {
@@ -173,15 +174,15 @@ const PAST_LOOP_GLSL = `    segment = vec4(0.0);
 // text (light_time.ts) reads its angleOf. The parts follow in the order of
 // what each reads of those before it: the record and the numbers first, the field's loop last. With `steps` it
 // is the step of the newborn's past (PAST_STEPS_GLSL), the frame's own text round a loop
-export const fieldStepVertexShaderSource = (ride: string, behind: string, steps = false) => `#version 300 es
+export const fieldStepVertexShaderSource = (ride: string, behind: string, steps = false, gates = STEP_ALL) => gatedText(`#version 300 es
   precision highp float;
   precision highp int;
 
 ${RECORD_GLSL}
 ${STEP_NUMBERS_GLSL}
-  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
+${GATE_ZEROS_GLSL}  uniform vec4 u_pose[3];       // the camera's pose row by row, a turn and an offset (3D off: no turn)
   uniform vec4 u_poseFrom[3];   // the pose of the frame before, where a stroke starts
-${ride}${behind}${LIGHT_TIME_GLSL}
+${ride}${behind}${LIGHT_TIME_GATED}
   const float TWO_PI = 6.2831853;
 
 ${LAWS_GLSL}
@@ -265,8 +266,12 @@ ${steps ? PAST_LOOP_GLSL : ''}    segment = vec4(0.0);
       if (onSheet != sheetPlace) {
         if (!(onSheet && isFlight(place) && orbitWaits(tick))) did.reborn = 1;
       }
+#if STEP_SHEET
       else if (onSheet) stepSheet(did);
+#endif
+#if STEP_SHAPE
       else if (shaped) stepShape(mine, did);
+#endif
       // In a past, matter of the flight in a slot of orbit stands until its step of birth (orbitWaits)
       else if (isFlight(place) && inOrbit && orbitWaits(tick)) {}
       else if (isFlight(place) ? inOrbit : (isOrbit(place) && !inOrbit)) did.reborn = 1;
@@ -302,4 +307,4 @@ ${steps ? '    }\n' : ''}
     v_lightLeft = lightLeft;
     gl_Position = vec4(0.0, 0.0, 0.0, 1.0);
   }
-`
+`, gates)

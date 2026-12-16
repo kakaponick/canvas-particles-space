@@ -14,6 +14,7 @@ import {
 } from './units'
 import { STAR_TABLE } from './tidal_debris'
 import { STEP_COPIES, type StepCopied, type StepCopy } from './step_numbers'
+import { STEP_ALL } from './step_gates'
 import type { SimulationSettings } from './simulation_presets'
 import { cameraAt, comovingCamera, growthHorizon, pastHorizon } from './lens_trace'
 import { stepMass } from './hole_stead'
@@ -133,6 +134,8 @@ export interface StepSettings extends Record<StepCopy, number> {
   companionFed: number
   // Collects the light of matter falling in or skimming past; null leaves the photon ring unfed
   ringEnergy: RingEnergy | null
+  // The laws the step runs with these settings, the variant of its text it takes (step_gates.ts, stepGatesOf)
+  gates: number
   // How far the pull reaches, CSS pixels: Gravity Reach's black hole radii of this one
   gravityReach: number
   // The depth of the point the camera circles, on the line of flight at the black hole's depth
@@ -1526,6 +1529,7 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     companionSheetHeatPeak: discHeatPeak(3),
     companionFed: 0,
     ringEnergy,
+    gates: STEP_ALL,
     gravityReach: 0,
     holeDepth: 0,
     gravityStrength: 0,

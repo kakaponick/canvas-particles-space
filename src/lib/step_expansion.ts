@@ -98,11 +98,15 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // so of the move along the radius the scene sees s + beta H R / c, read where the move is halfway, Far Clock's
   // share of it. With the carry it is Kottler's geodesic, dR / dtau = gamma H R + s u_r (E61)
   vec3 comovingMove (vec3 move, vec3 from, bool comoved) {
+#if STEP_GROW
     if (!comoved || s_gravityFarClock <= 0.0) return move;
     vec3 middle = from + 0.5 * move;
     vec3 outward = normalize(middle);
     vec4 frame = comoving(middle);
     return move + s_gravityFarClock * (frame.z + frame.y * frame.w - 1.0) * dot(move, outward) * outward;
+#else
+    return move;
+#endif
   }
 
   // Within a lone still hole's turnaround radius the hole's static frame is Kottler's (E40): a body there keeps its
@@ -197,7 +201,11 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // taken back. While space shrinks it grows as much. "flight" is the body's own (Base Speed times its share);
   // base_speed.ts's hubbleDrag is its twin
   vec3 hubbleDrag (vec3 u, float flight, float fade, float light) {
+#if STEP_GROW
     return flightKick(flightKick(u, flight, 0.0, light) * fade, 0.0, flight, light);
+#else
+    return u;
+#endif
   }
 
   // Whether the flight's matter at "at", keeping "kept", has left the field out of its side: farther from the main
@@ -245,6 +253,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // moving out slower than it, comes nearer and is the field's. Below Far Clock 1 a body has no top speed: it outruns
   // the carry and leaves out of the side (expand)
   bool leftSpace (vec3 at, vec3 hole, vec3 kept, bool hasHole) {
+#if STEP_GROW
     if (s_expansion == 0.0) return hasHole && leftAside(at, hole, kept);
     if (s_expansion > 0.0 || s_gravityFarClock < 1.0) return false;
     bool well = hasHole && s_holeLift > 0.0;
@@ -259,6 +268,9 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     float beta = well ? comoving(from).y : 0.0;
     vec3 u = kept / light;
     return (sqrt(1.0 + dot(u, u)) + dot(u, from) * inversesqrt(far)) * sqrt((1.0 - beta) / (1.0 + beta)) >= 1.0 / LEAST_CLIMB;
+#else
+    return hasHole && leftAside(at, hole, kept);
+#endif
   }
 
   // The pace space carries a place at "fromMain" the main hole and "fromSecond" the second (shellPace, Far Clock's share
@@ -308,6 +320,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // Expansion -3 and -1, at 60 Hz, where the halves leave 0.08% and 0.009% (scripts/laws/birth.mjs). Its speed beside
   // the flight before the drag, in the frame the flight is at rest in, is handed back
   vec3 expandHalf (inout vec3 p, inout vec3 u, float flight, float pace, vec3 hole, bool comoved) {
+#if STEP_GROW
     vec3 fromHole = p - hole;
     p = expanded(p, 0.5 * pace);
     float light = lightIn(s_holeDepth / s_focal);
@@ -319,6 +332,9 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     }
     if (s_inertial > 0.5) u = hubbleDrag(u, flight, exp(-(dragged * 0.5 * s_frameScale * s_expansion)), light);
     return own;
+#else
+    return vec3(0.0);
+#endif
   }
 
   // Expansion before the step's loop: its first half (expandHalf), and whether that leaves it out of the field: past
@@ -327,6 +343,7 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
   // grows as fast as space shrinks under it. It is then made anew anywhere in the field (rebirth): matter made evenly
   // everywhere in a space that grows evenly keeps the field as full at every place
   bool expand (inout vec3 p, inout vec3 u, float flight, float pace, vec3 hole, float lift) {
+#if STEP_GROW
     vec3 start = horizonFrom(p, hole, lift);
     expandedFrom = dot(start, start);
     vec3 own = expandHalf(p, u, flight, pace, hole, lift > 0.0);
@@ -334,5 +351,8 @@ export const EXPANSION_GLSL = `  // Expansion: space itself grows, by the same s
     vec3 from = p - vec3(0.0, 0.0, s_holeDepth);
     if (s_expansion > 0.0) return side;
     return dot(from, from) < EXPANSE_MIDDLE * EXPANSE_MIDDLE * s_farZ * s_farZ || (side && s_inertial > 0.5 && dot(from, own) > 0.0);
+#else
+    return false;
+#endif
   }
 `

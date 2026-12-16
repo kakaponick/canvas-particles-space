@@ -155,7 +155,9 @@
 // program end the run unread, --keep a folder each shader's HLSL and assembly are written into, for reading where an
 // opcode went, --loops each loop of over 100 slots the assembly keeps, with the temporaries' components live into it
 // and the most live inside it (lab/hlsl_live.mjs), before -> after where two trees keep as many: a value carried
-// through a long loop holds a register its whole run, which temps alone does not place. It takes no turn: the browser compiles and never links, so
+// through a long loop holds a register its whole run, which temps alone does not place; --gates the field's step of the
+// variant whose gates' sum it names (src/lib/step_gates.ts: 0 the defaults', the whole text without it; a tree before the
+// gates reads its whole text). It takes no turn: the browser compiles and never links, so
 // Direct3D's compiler never runs in it, and the page draws nothing: its browser starts as a job getting ready
 // (getReady), which waits out a measurement and which a measurement waits for, some two seconds. fxc then runs
 // beside whatever the card does, below normal priority, which moves no bench: the step at 200 000 read 1.009 of
@@ -226,7 +228,7 @@ const USAGE = 'node scripts/lab.mjs shaders\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
   'node scripts/lab.mjs units [--frames 30] [--set \'<json>\']\n' +
   'node scripts/lab.mjs seek [--frames 240] [--at 120] [--preset <id>] [--set \'<json>\'] [--change <frame> --then \'<json>\'] [--seed 7]\n' +
-  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops]   (each a checkout\'s folder or a commit)\n' +
+  'node scripts/lab.mjs hlsl [<before> [<after>]] [--only <words>] [--keep <folder>] [--loops] [--gates <sum>]   (each a checkout\'s folder or a commit)\n' +
   'node scripts/lab.mjs sheet [--tables <names>] [--every 1] [--deep 4] [--far 5] [--beyond 0] [--keep <file>]'
 
 // step's options: those that take a number, those that are said or not, those that take JSON
@@ -489,10 +491,11 @@ function tellSeek (results) {
 }
 
 function hlslOptions (args) {
-  const opts = { trees: [], only: [], keep: null, loops: false }
+  const opts = { trees: [], only: [], keep: null, loops: false, gates: null }
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--only') opts.only = (args[++i] ?? '').split(',').map(word => word.trim()).filter(Boolean)
     else if (args[i] === '--loops') opts.loops = true
+    else if (args[i] === '--gates') opts.gates = Number(args[++i])
     else if (args[i] === '--keep') opts.keep = path.resolve(args[++i] ?? '')
     else if (args[i].startsWith('--')) throw new Error(`hlsl has no option ${args[i]}`)
     else opts.trees.push(args[i])
@@ -583,7 +586,7 @@ async function hlsl (opts) {
       const texts = []
       for (const script of bundles) {
         await browser.evaluate(script)
-        texts.push(JSON.parse(await browser.evaluate('JSON.stringify(hlsl.translate())')))
+        texts.push(JSON.parse(await browser.evaluate(`JSON.stringify(hlsl.translate(${opts.gates ?? 'undefined'}))`)))
       }
       return { card, chrome, texts }
     } finally {
