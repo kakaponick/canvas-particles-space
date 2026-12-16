@@ -878,7 +878,7 @@ export default function rays ({ law, waiting }, m) {
   })
 
   // F45: round a spinning hole each image's light takes Kerr's time (kerrImageTime of LIGHT_TIME_GLSL, which
-  // lightDelay reads round the main hole while it spins, imageKerr set). From the default camera, in the spin's
+  // lightDelay reads round a hole while it spins, imageKerr set). From the default camera, in the spin's
   // equator and 30 degrees off it, Kerr's null geodesics of pixels round the shadow are followed back to where they
   // cross a radius (kerrTimeReach, M = 1), on their way in and out again past their nearest point, with the far
   // clock's time; the place each reaches is handed to the card's lightDelay with the hole's spin, as a card rounds
@@ -936,6 +936,50 @@ export default function rays ({ law, waiting }, m) {
       }
     }
     t.above(`spin ${spin}, the camera ${90 - degrees} degrees off the equator: rays reached their radius`, reached, 0)
+  })
+
+  // F45 and F40 round either hole: the step solves an image's light time (retardedEnds' imageKerr) and the way its
+  // light leaves (the stroke's kerrLeaving) round the spin of the hole whose image it is, which holeKerr hands from
+  // the bodies' table, the second hole's as the main one's. Handed the numbers a pair's frame hands the step, both
+  // holes spinning about axes of their own, and a camera's pose turned off the scene's axes, each hole's spin it
+  // gives is that hole's own as the frame's settings hold it (the scene's y down and z away), turned into the
+  // camera's frame, and its chi; none while the second does not spin, and none at Gravity 0, where nothing spins
+  const kerrOfHole = readGlsl(cutFunction(stepText, 'holeKerr').text, CARD)
+  law('Each hole\'s images are solved round its own spin: holeKerr of the step\'s text, handed the numbers of a pair\'s frame, the main hole at Spin 0.9 and the second at Own Spin 0.5 or 0.998 about axes of their own, and a camera turned off the scene\'s axes, gives each hole\'s own axis in the camera\'s frame within 1e-6 and its chi, as a card rounds it; none for a second hole that does not spin, and none at Gravity 0', t => {
+    const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
+    // The camera's pose: turned 35 degrees about the scene's y and 20 about its x, its offset any
+    const yaw = 35 * DEGREE
+    const pitch = 20 * DEGREE
+    const rows = [
+      [Math.cos(yaw), 0, -Math.sin(yaw)],
+      [Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), Math.sin(pitch) * Math.cos(yaw)],
+      [Math.cos(pitch) * Math.sin(yaw), -Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)]]
+    const pose = rows.flatMap((row, k) => [...row, 10 * k - 7])
+    const KEEP = 'vec4 main = holeKerr(false); vec4 second = holeKerr(true);'
+    const GIVES = ['main.x', 'main.y', 'main.z', 'main.w', 'second.x', 'second.y', 'second.z', 'second.w']
+    for (const own of [0, 0.5, 0.998]) {
+      const step = frameOf(m, { blackHoleSpin: 0.9, spinTilt: 60, spinAxis: -25, companionSize: 0.5, companionOwnSpin: own, companionSpinTilt: 30, companionSpinAxis: 70 }).step
+      const numbers = new Float32Array(STEP_VECTOR_COUNT * 4)
+      fillStepNumbers(numbers, step, 0, 0)
+      // Each hole's spin as the frame's settings hold it, the scene's y down and z away, turned into the camera's frame
+      const seen = spin => {
+        const chi = Math.hypot(...spin)
+        return chi > 0 ? [...rows.map(row => (row[0] * spin[0] + row[1] * spin[1] + row[2] * spin[2]) / chi), chi] : [0, 0, 0, 0]
+      }
+      const wanted = [
+        seen([step.spinRight, -step.spinUp, -step.spinToward]),
+        seen([step.companionSpinRight, -step.companionSpinUp, -step.companionSpinToward])]
+      t.near(`Own Spin ${own}: the main hole's chi the frame holds`, wanted[0][3], 0.9, 1e-9)
+      t.near(`Own Spin ${own}: the second hole's chi the frame holds`, wanted[1][3], own, 1e-9)
+      const given = kerrOfHole({}, KEEP, GIVES, { u_step: numbers, u_pose: pose })
+      for (const [k, hole] of [[0, 'the main hole'], [1, 'the second hole']]) {
+        for (let i = 0; i < 3; i++) t.near(`Own Spin ${own}: ${hole}'s axis in the camera's frame, part ${'xyz'[i]}`, given[4 * k + i], wanted[k][i], 1e-6)
+        t.near(`Own Spin ${own}: ${hole}'s chi`, given[4 * k + 3], wanted[k][3], 1e-6)
+      }
+      numbers[STEP_SLOTS.gravityStrength] = 0
+      const still = kerrOfHole({}, KEEP, GIVES, { u_step: numbers, u_pose: pose })
+      t.is(`Own Spin ${own}, Gravity 0: chi of both holes`, still[3] === 0 && still[7] === 0, true)
+    }
   })
 
   // F4: the traced disc's map of each crossing draws the flows where they stood when that crossing's light left them
@@ -2714,32 +2758,42 @@ export default function rays ({ law, waiting }, m) {
   })
 
   // An image of a body as the step lays it (imageShape of step_disc.ts): the body's disc across its ray mapped by the
-  // rays to an ellipse, drawn as one capsule as large as it, every pixel the stamp covers taking the body's light. Run
-  // as a card rounds it, round a hole's centre 110 px off: a body's own image, an arc along the ring, a thin dash along
-  // the line from the centre, a second image of a place behind the camera far under a pixel, and arcs past a
-  // forty-eighth of a turn each way, whose capsule is held to that and widened to the ellipse's area
-  law('An image of a body is drawn as large as the ellipse the rays map its disc to, its light the image\'s and each pixel of it as bright as the body: the stroke\'s capsule covers the ellipse\'s area within 1e-5, it holds the light it is handed, and round the centre it reaches no farther than a forty-eighth of a turn each way', t => {
+  // rays to an ellipse, drawn as one capsule as large as the area it sweeps over the frame along the stroke's move,
+  // every pixel the stamp covers taking the body's light on the mean. Run as a card rounds it, round a hole's centre
+  // 110 px off: a body's own image, an arc along the ring, a thin dash along the line from the centre, a second image
+  // of a place behind the camera far under a pixel, and arcs past a forty-eighth of a turn each way, whose capsule is
+  // held to that and widened, each moved 2 px round the centre and 10 px along the line from it (matter falling in
+  // past the ring, whose image long round the centre was a narrow dash too bright by its long axis over its narrow one)
+  law('An image of a body is drawn as large as the ellipse the rays map its disc to swept along its move, its light the image\'s and each pixel of it as bright as the body: the stroke\'s capsule covers the ellipse\'s area and its width across the move times the move within 1e-5, moved round the centre or along the line from it, it holds the light it is handed, and round the centre it reaches no farther than a forty-eighth of a turn each way', t => {
     const text = m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL)
     const shape = readGlsl(cutFunction(text, 'imageShape').text, CARD)
     const apart = 110
     const ARC = Math.sin(Math.PI / 24)
     const cases = [[1, 1], [20, 0.5], [0.5, 3], [0.031, 0.0009], [300, 0.2], [60, 60], [2, 0.01]]
-    for (const [across, along] of cases) {
-      const width = 2
-      const light = across * along
-      const [ax, ay, bx, by, wide, handed] = shape({ w: width, l: light, t: across * width, r: along * width, apart },
-        'vec2 drawn; vec4 ends = imageShape(vec2(apart, -1.0), vec2(apart, 1.0), vec2(0.0), vec2(t, r), l, w, drawn);',
-        ['ends.x', 'ends.y', 'ends.z', 'ends.w', 'drawn.x', 'drawn.y'])
-      // each end pushed apart from where it was handed, along one axis: the capsule a still image lays
-      const reach = Math.hypot(bx - apart, by - 1)
-      const capsule = wide * 2 * reach + Math.PI * wide * wide / 4
-      const ellipse = Math.PI / 4 * across * along * width * width
-      const said = `an image ${across} times the disc round the centre and ${along} along the line from it`
-      // the capsule as large as the ellipse, past the floor of a thousandth of a pixel that the width keeps
-      if (wide > 0.0011) t.within(`${said}: the capsule's area over the ellipse's`, capsule, ellipse, 1e-5)
-      t.within(`and the light it lays, as a multiple of the body's disc's`, handed * wide * wide, light * width * width, 1e-5)
-      // the move of 2 px it was handed along the ring, and as far again each way as it is pushed
-      t.below('and how far each end is pushed, as a share of the centre\'s distance', reach / Math.hypot(apart, 1), across >= along ? ARC + 1e-6 : 1)
+    // The stroke's ends as handed, the move between them round the centre or along the line from it
+    const moves = [['moved 2 px round the centre', [apart, -1], [apart, 1]], ['moved 10 px along the line from the centre', [apart - 5, 0], [apart + 5, 0]]]
+    for (const [how, [fx, fy], [tx, ty]] of moves) {
+      for (const [across, along] of cases) {
+        const width = 2
+        const light = across * along
+        const [ax, ay, bx, by, wide, handed] = shape({ w: width, l: light, t: across * width, r: along * width, fx, fy, tx, ty },
+          'vec2 drawn; vec4 ends = imageShape(vec2(fx, fy), vec2(tx, ty), vec2(0.0), vec2(t, r), l, w, drawn);',
+          ['ends.x', 'ends.y', 'ends.z', 'ends.w', 'drawn.x', 'drawn.y'])
+        // The ellipse's axes, round the centre and along the line from it at the end, and the move on each
+        const out = [tx / Math.hypot(tx, ty), ty / Math.hypot(tx, ty)]
+        const [mx, my] = [tx - fx, ty - fy]
+        const outward = mx * out[0] + my * out[1]
+        const round = -mx * out[1] + my * out[0]
+        const swept = Math.PI / 4 * across * along * width * width + Math.hypot(across * width * outward, along * width * round)
+        const capsule = wide * Math.hypot(bx - ax, by - ay) + Math.PI * wide * wide / 4
+        const said = `an image ${across} times the disc round the centre and ${along} along the line from it, ${how}`
+        // the capsule as large as the area swept, past the floor of a thousandth of a pixel that the width keeps
+        if (wide > 0.0011) t.within(`${said}: the capsule's area over the swept ellipse's`, capsule, swept, 1e-5)
+        t.within('and the light it lays, as a multiple of the body\'s disc\'s', handed * wide * wide, light * width * width, 1e-5)
+        // each end pushed apart from where it was handed, along one axis
+        const reach = Math.hypot(bx - tx, by - ty)
+        t.below('and how far each end is pushed, as a share of the centre\'s distance', reach / Math.hypot(tx, ty), across >= along ? ARC + 1e-6 : 1)
+      }
     }
   })
 }

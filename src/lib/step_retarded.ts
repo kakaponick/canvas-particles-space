@@ -2,7 +2,7 @@
 // left it (field_step.ts joins it before step_stroke.ts). The light that reaches the camera now left a body at the
 // crossing of its world line with the camera's past light cone, t_e = t - T(x(t_e)), T the light's time along
 // that image's own ray (imageTime of LIGHT_TIME_GLSL, Schwarzschild's coordinate time along the null geodesic,
-// light_time.ts; round the main hole while it spins Kerr's, kerrImageTime, F45), x(t_e) where the body's own path
+// light_time.ts; round a hole that spins, the main one or the second, Kerr's, kerrImageTime, F45), x(t_e) where the body's own path
 // put it then. A delay every body shares only moves the scene's
 // clock, so it is counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's
 // measure: what stands nearer the camera is drawn where it will stand, what stands farther where it stood.
@@ -34,10 +34,10 @@ import { MCVITTIE_LOST } from './light_time'
 import { MCVITTIE_PAST_GLSL } from './step_mcvittie'
 import { SHADOW_RADII } from './units'
 
-// The main hole's spin the light's time of an image is taken round (F45), which retardedEnds sets in the step and
-// the flows' program sets from the spin its gas turns round (flowKerrWay of line_shaders.ts)
-const IMAGE_KERR_GLSL = `  // The main hole's spin while the field's images are solved round it (F45): its unit axis in the camera's frame and
-  // chi, which retardedEnds sets; 0 round the second hole, which does not spin in Ray Image, and at Spin 0
+// The spin of the hole the light's time of an image is taken round (F45), which retardedEnds sets in the step from
+// the hole whose image it is, and the flows' program from the spin its gas turns round (flowKerrWay of line_shaders.ts)
+const IMAGE_KERR_GLSL = `  // The spin of the hole the field's images are solved round (F45), the main one's or the second's: its unit axis in
+  // the camera's frame and chi, which retardedEnds sets (holeKerr); 0 round a hole that does not spin
   vec4 imageKerr = vec4(0.0);
   // Whether the last image's solve along the stepped past met no root (retardedDelay), which draws nothing of it
   bool imageLost = false;
@@ -343,17 +343,24 @@ ${stepped ? '        if (pastOn) s1 = pastS;\n' : ''}      }
     return delay;
   }
 
+  // The spin of a hole as Kerr's rays of its images take it, the main hole's or the "second" (F45's light time, F40's
+  // way the light leaves): its unit axis in the camera's frame and chi, while Gravity holds, as the step's own spins and
+  // axes; none for a hole that does not spin
+  vec4 holeKerr (bool second) {
+    vec3 spinning = second ? bodySpin(1) : bodySpin(0);
+    float chi = s_gravityStrength > 0.0 ? length(spinning) : 0.0;
+    return chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
+  }
+
   // The two ends of an image ("other": the second) of the world line "did" holds, of the camera's measure: "to"
   // where the light of that image the camera sees now left the body, "from" where the light it saw a frame before
   // left it, through that frame's pose (the place taken back to the scene's frame by this pose, then on by that).
   // "kept" is that image's delay and b as the frame before left them (lightLeft), and comes back this frame's
   void retardedEnds (Stepped did, vec4 hole, bool other, inout vec2 kept, out vec3 to, out vec3 from) {
     vec3 eye = vec3(s_vanishX, s_vanishY, s_focal);
-    // Round the main hole while it spins and Gravity holds (F45), its spin in the camera's frame as the stroke turns it
-    // for kerrLeaving; the camera that moves with a growth stands round a still hole alone
-    vec3 spinning = vec3(s_spinRight, -s_spinUp, -s_spinToward);
-    float chi = s_gravityStrength > 0.0 && imageGrowth == 0.0 && hole == vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront) ? length(spinning) : 0.0;
-    imageKerr = chi > 0.0 ? vec4(vec3(dot(u_pose[0].xyz, spinning), dot(u_pose[1].xyz, spinning), dot(u_pose[2].xyz, spinning)) / chi, chi) : vec4(0.0);
+    // Round the hole whose image it is while it spins (F45), the second as the main one: its spin as the stroke takes
+    // it for kerrLeaving (holeKerr); the camera that moves with a growth stands round a still hole alone
+    imageKerr = imageGrowth == 0.0 ? holeKerr(hole.z > 0.0 && hole == b_row(1, 0)) : vec4(0.0);
     // counted from the light that leaves the pivot's depth straight ahead, focal / c in the camera's measure.
     // A body born in place (lineAge, 0 and up while it is young) is drawn from where it was born: no light left it
     // before, so the stroke starts no earlier than its birth. The start first, so the stepped past (PAST_GLSL) is

@@ -224,7 +224,7 @@ async function run () {
       await sleep(250)
       drawing = await evaluate('typeof window.space === "object" && window.space.readout().fps > 0').catch(() => false)
     }
-    if (!drawing) throw new Error(`the page drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile, or it did not start`)
+    if (!drawing) throw new Error(`the page drew no frame in ${FIRST_FRAME_MS / 1000} s: its programs did not compile (readout() says compiling 0 then: a still of the build, space.mjs still, names a step that did not build), or it did not start`)
     // The frames are counted every half second, so this is the first frames' time to that
     console.log(`page: drawing ${((performance.now() - asked) / 1000).toFixed(1)} s after it was asked for, every program compiled cold`)
     await evaluate('window.space.opening.skip()')

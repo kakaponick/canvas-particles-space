@@ -58,14 +58,18 @@ export const DISC_GLSL = `  // The sine of the most an image's stroke reaches ro
   // every pixel of it as bright as the body. Its light is "light" times the body's, the light the stroke's opacity
   // lays over a disc "width" wide. The stroke is drawn so: as wide as the ellipse's narrower axis, its ends pushed
   // apart along the longer, round the centre or along the line from it, each way of the stroke's own move along that
-  // axis, so far that the capsule the stamp lays is as large as the ellipse (a capsule c wide whose ends stand L apart
-  // covers c L + pi c^2 / 4). Comes back the stroke's ends, and in "drawn" the width it is drawn at and the multiple
+  // axis, and as wide as makes the capsule the stamp lays as large as the area the ellipse sweeps over the frame along
+  // the stroke's move (a capsule c wide whose ends stand L apart covers c L + pi c^2 / 4; the ellipse sweeps its own
+  // area and its width across the move times the move), the exposure a moving body leaves on each pixel it passes.
+  // Comes back the stroke's ends, and in "drawn" the width it is drawn at and the multiple
   // of the opacity the stamp is handed, the image's light over the drawn width's share of "width" squared, so each
   // pixel the stamp covers takes the body's.
   // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision is
   // taken as recommended), 15.12.2026 and 16.12.2026. What it leaves out: the arc's curve, a straight capsule standing
   // for an ellipse bent round the ring, and a map of the rays that turns the ellipse off the line from the centre
-  // (shear). Where it stops holding: an image stretched round the centre past ARC_SINE of its distance from it each
+  // (shear); and the shape of the swept ellipse, one capsule along the move and the push whose area is the swept
+  // area's, where an image long round the centre that moves along the line from it sweeps a band as wide as its long
+  // axis (its light on each pixel the same on the mean, laid on a shorter, wider dash). Where it stops holding: an image stretched round the centre past ARC_SINE of its distance from it each
   // way, near the Einstein ring and the shadow's edge, whose capsule is held to that length and widened to the
   // ellipse's area, a shorter, wider dash of the body's surface brightness, its chord off the ring by up to 0.86% of
   // that distance; an image under a pixel wide looks the same either way. What nature's law would cost: a particle's
@@ -82,13 +86,23 @@ export const DISC_GLSL = `  // The sine of the most an image's stroke reaches ro
     // How far each end is pushed: half of pi / 4 of the length the longer axis adds, round the centre no farther than
     // ARC_SINE of the image's distance from it, along the line from it no farther than the centre
     float reach = min(0.39269908 * abs(axes.x - axes.y), apart * (aroundCentre ? ARC_SINE : 1.0));
-    // The width whose capsule, its ends 2 reach apart, is as large as the ellipse, pi / 4 axes.x axes.y: the narrower
-    // axis where the reach is whole, wider where it is held (the root taken so that no difference of near numbers is)
-    float area = 0.78539816 * axes.x * axes.y;
-    float wide = max(2.0 * area / (sqrt(4.0 * reach * reach + 3.14159265 * area) + 2.0 * reach), 0.001);
+    vec2 move = to - from;
+    float way = dot(move, axis) < 0.0 ? -reach : reach;
+    vec2 ends = 2.0 * axis * way + move;
+    // The area the ellipse sweeps over the frame, its own and its width across its move times the move (a convex
+    // shape carried along a line): sqrt((axes.x (m . outward))^2 + (axes.y (m . round))^2), the width across m times
+    // |m|. The stamp spreads the light over its capsule, so a capsule smaller than the area swept lays each pixel
+    // brighter than the body: an image long round the centre that moves along the line from it, matter falling in
+    // past the ring, was drawn as a narrow dash the long axis over the narrow one too bright (16.12.2026)
+    float across = length(vec2(axes.x * dot(move, outward), axes.y * dot(move, vec2(-outward.y, outward.x))));
+    float area = 0.78539816 * axes.x * axes.y + across;
+    // The width whose capsule, its ends that far apart, is as large as that area: the narrower axis where the image
+    // moves along its longer one and the reach is whole, wider where it is held or the move crosses the longer axis
+    // (the root taken so that no difference of near numbers is)
+    float span = length(ends);
+    float wide = max(2.0 * area / (sqrt(span * span + 3.14159265 * area) + span), 0.001);
     drawn = vec2(wide, light * (width / wide) * (width / wide));
     if (!(reach > 0.0)) return vec4(from, to);
-    float way = dot(to - from, axis) < 0.0 ? -reach : reach;
     return vec4(from - axis * way, to + axis * way);
   }
 

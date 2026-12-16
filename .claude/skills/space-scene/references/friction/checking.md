@@ -60,10 +60,11 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### A lab scene that did not come up, the shader's error found by another command (2026-12-13)
 - Wanted / got: `lab.mjs units` on F39's orbits, after a turn in the queue, said only "the scene did not come up: a
   program did not build" three times; `lab.mjs hlsl --only orbit`, which takes no turn, named the line: unpackUnorm4x8,
-  a function of GLSL ES 3.1, not of WebGL2's 3.0.
-- Missing: `scene.ready` handing back the program that failed and its driver's log, which the labs would print.
+  a function of GLSL ES 3.1, not of WebGL2's 3.0. A scratch build whose step did not build read `fps` 0 and `compiling` 0
+  on the live page for 15 minutes (16.12.2026); a film still of it named the step.
+- Missing: `scene.ready` and `readout()` handing back the program that failed and its driver's log.
 - Where: scripts/lab/units.js (the habit in its error: `lab.mjs hlsl --only <program>` before a lab's turn),
-  scripts/lab/disc.js, scripts/lab/seek.js, `ready` in scene.ts.
+  scripts/lab/disc.js, scripts/lab/seek.js, `ready` in scene.ts, `readout` in scene_api.ts (the habit in scripts/measure.mjs).
 
 ### A reference ray that never met a spinning horizon, and a front an hour deep (2026-12-13)
 - Wanted / got: F42's light front over the sheet, rays launched over the whole sky through the pair's metric. A ray
