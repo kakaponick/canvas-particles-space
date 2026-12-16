@@ -37,7 +37,9 @@
 // reads: its first draw of a feedback is another program's.
 // --show prints the first n records this build writes a float that is no number in, beside the other text's of the same
 // step, and the no-numbers are counted by the float of a record: a scratch text writing a stroke's factors into a record's
-// floats no frame reads back names the factor that went infinite.
+// floats no frame reads back names the factor that went infinite. The records come step by step from step 0, each headed
+// by its step and its float: a scratch text that marks k records follows them through s steps with --show k * s, and a
+// smaller n stops at the first steps, not the last.
 // A uniform one text
 // declares wider than the other (a vec2 that became a vec4) is handed its first numbers. The page's own run
 // against the page's step tells a card that does not repeat itself, on which nothing can be said.
