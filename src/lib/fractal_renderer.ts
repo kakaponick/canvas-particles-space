@@ -1,8 +1,7 @@
 // Draws one frame of a Mandelbrot zoom with the graphics card: a full-screen pass of fractal_shaders.ts over
 // the target's orbit, held in a float texture. A film's frame can take long enough for the system to reset a
 // graphics card that seems stuck, so `draw` sends it in bands of rows, each waited for before the next, with
-// the band sized to stay near BAND_MS whatever the frame costs. The page's live view (fractal_live.ts) keeps
-// its frames short by their size instead and sends each in one pass with `drawNow`.
+// the band sized to stay near BAND_MS whatever the frame costs.
 import { fail } from './agent_values'
 import { FRACTAL_FRAGMENT, FRACTAL_MAX_STOPS, FRACTAL_VERTEX, ORBIT_ROW_BITS } from './fractal_shaders'
 import type { ReferenceOrbit } from './fractal_orbit'
@@ -10,7 +9,7 @@ import type { ReferenceOrbit } from './fractal_orbit'
 const BAND_MS = 60
 const FIRST_BAND_ROWS = 32
 
-export interface FractalView {
+interface FractalView {
   // Plane units a pixel spans, as mantissa · 2^exponent
   pixelMant: number
   pixelExp: number
@@ -40,13 +39,8 @@ function compile (gl: WebGL2RenderingContext, type: number, source: string) {
 
 const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
-export interface RendererOptions {
-  // Draw into this canvas instead of a new one: the live view's, whose context comes back after a loss
-  canvas?: HTMLCanvasElement
-}
-
-export function createFractalRenderer (width: number, height: number, options: RendererOptions = {}) {
-  const canvas = options.canvas ?? document.createElement('canvas')
+export function createFractalRenderer (width: number, height: number) {
+  const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const gl = canvas.getContext('webgl2', {
@@ -84,16 +78,11 @@ export function createFractalRenderer (width: number, height: number, options: R
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.uniform1i(uniforms.orbit, 0)
 
-  let frameWidth = width
-  let frameHeight = height
-  const fit = () => {
-    gl.viewport(0, 0, frameWidth, frameHeight)
-    gl.uniform2f(uniforms.size, frameWidth, frameHeight)
-  }
-  fit()
+  gl.viewport(0, 0, width, height)
+  gl.uniform2f(uniforms.size, width, height)
 
   let bandRows = FIRST_BAND_ROWS
-  // Made once: a live view sets them every frame
+  // Made once: a film sets them every frame
   const stops = new Float32Array(FRACTAL_MAX_STOPS * 3)
 
   const apply = (view: FractalView) => {
@@ -130,25 +119,15 @@ export function createFractalRenderer (width: number, height: number, options: R
       gl.uniform1i(uniforms.loopFrom, orbit.loopFrom)
     },
 
-    // A new size for the frame: the live view follows the window and its own frame time
-    resize (nextWidth: number, nextHeight: number) {
-      if (nextWidth === frameWidth && nextHeight === frameHeight) return
-      frameWidth = nextWidth
-      frameHeight = nextHeight
-      canvas.width = nextWidth
-      canvas.height = nextHeight
-      fit()
-    },
-
     // Draws the view into the canvas, a band of rows at a time; resolves once the last band is done, or
     // once `cancelled` says so between two bands
     async draw (view: FractalView, cancelled?: () => boolean) {
       apply(view)
       gl.enable(gl.SCISSOR_TEST)
-      for (let y = 0; y < frameHeight && !cancelled?.();) {
-        const rows = Math.min(bandRows, frameHeight - y)
+      for (let y = 0; y < height && !cancelled?.();) {
+        const rows = Math.min(bandRows, height - y)
         const started = performance.now()
-        gl.scissor(0, y, frameWidth, rows)
+        gl.scissor(0, y, width, rows)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
         const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
         if (!fence) fail('The graphics card could not be waited for')
@@ -159,16 +138,9 @@ export function createFractalRenderer (width: number, height: number, options: R
         const took = Math.max(1, performance.now() - started)
         y += rows
         // The next band as tall as fits in the time, never more than twice this one
-        bandRows = Math.max(1, Math.min(frameHeight, Math.round(rows * Math.min(2, BAND_MS / took))))
+        bandRows = Math.max(1, Math.min(height, Math.round(rows * Math.min(2, BAND_MS / took))))
       }
       gl.disable(gl.SCISSOR_TEST)
-    },
-
-    // Draws the view in one pass and returns at once: the browser shows it with the next frame
-    drawNow (view: FractalView) {
-      if (gl.isContextLost()) return
-      apply(view)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
 
     dispose () {
@@ -177,9 +149,7 @@ export function createFractalRenderer (width: number, height: number, options: R
         gl.deleteBuffer(buffer)
         gl.deleteProgram(program)
       }
-      if (!options.canvas) gl.getExtension('WEBGL_lose_context')?.loseContext()
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }
 }
-
-export type FractalRenderer = ReturnType<typeof createFractalRenderer>

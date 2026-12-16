@@ -74,8 +74,8 @@ On the scene:
   a zoomed-in flat one; plus and minus zoom; Shift makes each step finer; Home resets the camera. A screen
   reader hears where the camera now stands
 
-The toolbar at the top right holds the measured frame rate (while FPS Counter is on), the films, the Mandelbrot
-zoom, the intro debugger, Settings and fullscreen. Each panel opens and closes from its button there; Escape closes the panel the focus is
+The toolbar at the top right holds the measured frame rate (while FPS Counter is on), the films, the intro
+debugger, Settings and fullscreen. Each panel opens and closes from its button there; Escape closes the panel the focus is
 in, and with the focus outside both panels, Escape opens Settings. The panels show no help text: right-click a
 control (or press Shift+F10 or the Menu key on it, or long-press it on a touch screen) for its one-line hint and
 a reset to its default. A double-click on a slider, or Delete while it has the focus, also resets it.
@@ -273,11 +273,7 @@ on repeat. A fractal film is a timeline too: the pace, the turn and the colours 
 a fade, captions with a live ×10ⁿ, and shots. It can be written as a script in the films' own language
 (`space.fractal.script`). `films/mandelbrot/mandelbrot.json` falls for 60 s to ×10⁶⁰, `films/mandelbrot_loop/mandelbrot_loop.json` is a 12 s
 loop, and `films/mandelbrot_story/mandelbrot_story.js` tells a fall in words, speeding up past the depth where ordinary numbers give
-out and stopping there.
-
-On the page the ∞ button in the scene toolbar opens the same zoom live, in place of the particle scene. Its panel
-picks the target, the colours and the speed, pauses (the still picture is redrawn sharp) and starts again, and
-Save MP4 renders the fall from where the camera is as a 15, 30 or 60 s video on the visitor's own machine.
+out and stopping there. The film mode on the page plays a fractal film like any other.
 
 ## Project Structure
 

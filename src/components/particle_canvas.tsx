@@ -14,7 +14,6 @@ import { createSpeedDial, turnSpeedDial, wheelPixels, SWIPE_GAIN } from '../lib/
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
 import { cameraKeyChange, describeCamera, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS } from '../lib/camera_keys'
-import { useFractalStore } from '../store/fractal_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
@@ -109,10 +108,8 @@ function ParticleCanvas () {
   const [unsupported, setUnsupported] = useState(false)
   // How far the driver is with the scene's programs until the renderer is made, null from then on
   const [building, setBuilding] = useState<ProgramsCount | null>(NOTHING_BUILT)
-  // The Mandelbrot and film modes stand in front of the scene: it is then no stop for the Tab key
-  const fractalOpen = useFractalStore(state => state.open)
-  const filmOpen = useFilmStore(state => state.open)
-  const covered = fractalOpen || filmOpen
+  // The film mode stands in front of the scene: it is then no stop for the Tab key
+  const covered = useFilmStore(state => state.open)
 
   useEffect(() => {
     const canvas = canvasRef.current

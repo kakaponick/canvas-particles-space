@@ -2,7 +2,7 @@
 // takes the same turn as a particle film, reports through the same progress and is encoded, captioned and
 // laid on a contact sheet by the same code; only the frames are its own. A frame depends on its second
 // alone, so a preview draws just the frames it shows, and they are the frames the render makes.
-import { clamp, type Patch } from './agent_values'
+import { clamp } from './agent_values'
 import {
   DEFAULT_SHEET_FRAMES, MAX_SHEET_FRAMES, checkCancelled, createSheet, encodeVideo, exclusively, framesAt, progress,
   readQuality, sheetLayout, type PreviewOptions, type RenderOptions
@@ -235,16 +235,4 @@ export async function previewFractal (source: unknown, options: PreviewOptions &
       player.dispose()
     }
   })
-}
-
-// The film a live view stands for, from its second 0: what the page's Save MP4 turns into an mp4
-export function liveFilm (state: { target: string, palette: string, rate: number, depth: number, seconds: number }): Patch {
-  return {
-    duration: state.seconds,
-    target: state.target,
-    palette: state.palette,
-    from: Math.max(0, +state.depth.toFixed(3)),
-    rate: state.rate,
-    hud: true
-  }
 }

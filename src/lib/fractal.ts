@@ -26,7 +26,7 @@ export { FRACTAL_PALETTES, FRACTAL_TARGETS, MAX_DEPTH } from './fractal_catalog'
 
 const MIN_FPS = 12
 const MAX_FPS = 120
-export const LOG2_10 = Math.log2(10)
+const LOG2_10 = Math.log2(10)
 const DEFAULT_START = 3
 const DEFAULT_EASE_IN = 2
 const DEFAULT_LOOP_DEPTH = 24
@@ -485,12 +485,6 @@ export function fractalView (plan: FractalPlan, time: number, pixels = plan.heig
     glow: value('glow', plan.glow),
     cycle
   }
-}
-
-// The steps a pixel takes at a view this many powers of two deep, on this orbit, and never fewer than
-// `least`: for the live view, whose shallow frames show the slow channels of the valleys whole
-export function stepsFor (orbit: ReferenceOrbit, pixelLog2: number, least = MIN_STEPS) {
-  return clamp(Math.ceil(stepsToReach(orbit, pixelLog2, ESCAPE_REACH) * STEP_HEADROOM) + EXTRA_STEPS, least, MAX_STEPS)
 }
 
 const seconds = (value: number) => +value.toFixed(2)

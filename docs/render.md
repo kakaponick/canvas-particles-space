@@ -106,8 +106,8 @@ texture, program or per-particle value joins it.
   A live value is shown by a leaf subscribed through a narrow selector (`MeasuredFps`; the timeline's
   `Playhead` and `LaneValue` for the film's time, reported a few times a second); large components
   (`ControlPanel`) never subscribe to one.
-- **The first script carries the scene and Settings only.** The film and Mandelbrot modes are chunks
-  (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx`, which holds what the page needs of them from
+- **The first script carries the scene and Settings only.** The film mode is a chunk
+  (`mode_chunks.ts`), mounted on first open by `mode_shell.tsx`, which holds what the page needs of it from
   the start (the Films button, the drop); the film's timeline is a chunk again (`loadFilmTimeline`). A new mode
   or dock joins them; a module only a mode imports stays out of the page's own imports. A table only an effect
   reads is a chunk too (the magnetosphere's, the jets', the remnant's, the merger's phases: `*_load.ts`; a

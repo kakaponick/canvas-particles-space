@@ -1,7 +1,6 @@
 # Fractal films
 
-The rules for the code of the Mandelbrot zoom: fractal films and the page's Mandelbrot mode (any `fractal*`
-file). The film machinery they share is `docs/films.md`'s, *gated* and *deterministic* are `CLAUDE.md`'s.
+The rules for the code of the Mandelbrot zoom: fractal films (any `fractal*` file). The film machinery they share is `docs/films.md`'s, *gated* and *deterministic* are `CLAUDE.md`'s.
 
 A fractal film is the film renderer forked for another picture: a zoom into the Mandelbrot set, to any depth,
 described by one JSON object whose format is `FRACTAL_GUIDE` in `src/lib/fractal.ts`
@@ -36,21 +35,9 @@ per-frame path.
   the palette by their steps and keeps one step budget, so its last frame leads into its first.
 - **A frame is drawn in bands of rows**, each waited for with a fence and sized to about `BAND_MS`, so a heavy
   frame never holds the GPU long enough for the system to reset it.
-
-## The Mandelbrot mode
-
-- **The page's Mandelbrot mode costs the scene nothing.** It has no button in the toolbar (the operator took it
-  out); its panel follows the UX rules of the others (`fractal_mode.tsx`), its state is `fractal_store.ts`, and
-  `fractal_catalog.ts` (its targets' and palettes' names) is the one fractal module the page loads with itself.
-  The live view (`fractal_live.ts`) and the renderer load when the mode first opens.
-- **While it is open the particle scene is paused** through `isPaused`, so `syncLoop` stops its loop; Settings,
-  which belongs to the scene, closes it and is closed by it.
-- **It runs a loop of its own**, sends each frame in one pass (`drawNow`) and holds its frame time by the
-  frame's size, a share of the screen's pixels that shrinks when frames come late; a paused view is drawn again
-  at full size with 2×2 samples, in bands, and the loop then draws nothing.
-- **Its target never needs more than a double's bits**: a Misiurewicz orbit is found once at `LIVE_BITS` and
-  the depth is a number. Save MP4 renders the fall from where the camera is with the film renderer (`liveFilm`,
-  `renderFractal`) and hands the file to the browser's download.
+- **The page has no live Mandelbrot mode** (the operator, 16.12.2026: its button went on 27.11.2026, its code
+  on 16.12.2026). A fractal film is made through `window.space.fractal` and the `space_fractal_*` tools and
+  played in the film mode; no fractal module is in the page's first script.
 
 ## Verify
 

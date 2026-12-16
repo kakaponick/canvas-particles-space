@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { cn, isTextEntry } from '@/lib/utils'
 import { FILM_QUALITIES, useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
-import { useFractalStore } from '../store/fractal_store'
 import { LIBRARY, libraryDetails, libraryDetailsCame, libraryFilmOf, loadLibraryDetails, type LibraryFilm } from '../lib/film_library'
 import {
   SCENE_FILM, cancelVideo, copyFilmLink, copyFilmText, mirrorFilmSettings, openFiles, openFilm, openFromScene, openLibraryFilm,
@@ -866,12 +865,11 @@ function FilmMode () {
     else if (!open) returning.current = false
   }, [open, tweaking])
 
-  // The particle scene rests while the mode is open, and comes back as it was; the Mandelbrot mode gives way to it
+  // The particle scene rests while the mode is open, and comes back as it was
   useEffect(() => {
     if (!open) return
     const wasPaused = useParticleStore.getState().isPaused
     useParticleStore.setState({ isPaused: true })
-    useFractalStore.getState().setOpen(false)
     startFilmSettings()
     // The stage leaves with the mode and takes the film with it (attachStage)
     return () => {
@@ -881,11 +879,6 @@ function FilmMode () {
       if (useFilmStore.getState().saving) void cancelVideo()
     }
   }, [open])
-
-  // The Mandelbrot mode stands in for the film: opening it leaves the mode
-  useEffect(() => useFractalStore.subscribe((state, before) => {
-    if (state.open && !before.open) useFilmStore.getState().setOpen(false)
-  }), [])
 
   // The Settings panel follows the film's values while it stands for the film
   useEffect(() => {

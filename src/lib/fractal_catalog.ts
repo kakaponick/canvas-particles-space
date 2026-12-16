@@ -1,14 +1,11 @@
-// What a Mandelbrot zoom can fall into and be painted with, as plain data: the page's Mandelbrot panel
-// reads it with the page, while the code that plans and draws a zoom (fractal.ts, fractal_live.ts) is
-// loaded only when a zoom is asked for.
+// What a Mandelbrot zoom can fall into and be painted with, as plain data, apart from the code that plans
+// and draws a zoom (fractal.ts, fractal_render.ts).
 
 export interface FractalTarget {
   // A double near the point; Newton's method finds the point itself to any depth
   near: [number, number]
   preperiod: number
   period: number
-  // A few words for the page's panel
-  label: string
   about: string
   // Steps of the escape count one loop of the palette spans, unless a film names its own
   cycle: number
@@ -18,27 +15,22 @@ export interface FractalTarget {
 export const FRACTAL_TARGETS: Record<string, FractalTarget> = {
   spiral: {
     near: [-0.7432918908524302, 0.1312405523087976], preperiod: 24, period: 2, cycle: 8,
-    label: 'Spiral',
     about: 'deep in seahorse valley: a double spiral of seahorse tails with many turns (the default)'
   },
   seahorse: {
     near: [-0.7467919802471212, 0.1328189889547674], preperiod: 19, period: 5, cycle: 6,
-    label: 'Seahorse',
     about: 'the edge of seahorse valley: lace of five-armed spirals beside open space'
   },
   elephant: {
     near: [0.2923332184434171, 0.0167024057264140], preperiod: 31, period: 3, cycle: 6,
-    label: 'Elephant',
     about: 'Elephant valley: trunks curling into three-armed spirals'
   },
   triple: {
     near: [-0.1011037579721042, 0.9562940079523541], preperiod: 37, period: 4, cycle: 6,
-    label: 'Stars',
     about: 'the top of the set: branching filaments that fork in four at every scale'
   },
   dendrite: {
     near: [0, 1], preperiod: 2, period: 2, cycle: 6,
-    label: 'Tree',
     about: 'c = i, the tip of the top antenna: a bare tree of filaments, the same at every depth'
   }
 }
@@ -57,11 +49,6 @@ export const FRACTAL_PALETTES: Record<string, string[]> = {
 }
 
 export const DEFAULT_PALETTE = 'classic'
-
-// The palettes' names as the page's panel says them
-export const PALETTE_LABELS: Record<string, string> = {
-  classic: 'Classic', fire: 'Fire', ice: 'Ice', neon: 'Neon', gold: 'Gold', mono: 'Black and white', aurora: 'Aurora'
-}
 
 // Powers of ten a second the camera falls by unless told otherwise, and the most a zoom may reach: about
 // 6 700 bits of precision for the target

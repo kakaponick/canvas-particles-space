@@ -2,40 +2,31 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useFilmStore } from '../store/film_store'
-import { useFractalStore } from '../store/fractal_store'
 import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
-import { loadFilmMode, loadFilmSession, loadFractalMode } from '../lib/mode_chunks'
+import { loadFilmMode, loadFilmSession } from '../lib/mode_chunks'
 import { ModeLoading, Spinner } from './controls/pending'
 
-// What of the film and Mandelbrot modes the page holds from the start: the toolbar's Films button, the drop
-// that opens a film, and the places they stand in. The modes themselves (film_mode.tsx with its player,
-// library and session, fractal_mode.tsx) are chunks of their own (mode_chunks.ts), fetched in idle time once
-// the page is up and mounted the first time they open, so the page's first script carries none of them
+// What of the film mode the page holds from the start: the toolbar's Films button, the drop that opens a
+// film, and the place the mode stands in. The mode itself (film_mode.tsx with its player, library and
+// session) is a chunk of its own (mode_chunks.ts), fetched in idle time once the page is up and mounted the
+// first time it opens, so the page's first script carries none of it
 
 const FilmModeChunk = lazy(loadFilmMode)
 const FilmNoteChunk = lazy(() => loadFilmMode().then(module => ({ default: module.FilmSettingsNote })))
-const FractalModeChunk = lazy(loadFractalMode)
 
-// True from the first time `open` is, and from then on, so a mode keeps its state and its closing
+// True from the first time `open` is, and from then on, so the mode keeps its state and its closing
 function useOpenedOnce (open: boolean) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return opened || open
 }
 
-// A mode opened before its chunk has come says so in its place (ModeLoading): the button is lit at once
+// The mode opened before its chunk has come says so in its place (ModeLoading): the button is lit at once
 export function FilmMode () {
   const open = useFilmStore(state => state.open)
   const opened = useOpenedOnce(open)
   if (!opened) return null
   return <Suspense fallback={<ModeLoading shown={open} label="Loading films" />}><FilmModeChunk /></Suspense>
-}
-
-export function FractalMode () {
-  const open = useFractalStore(state => state.open)
-  const opened = useOpenedOnce(open)
-  if (!opened) return null
-  return <Suspense fallback={<ModeLoading shown={open} label="Loading the Mandelbrot set" />}><FractalModeChunk /></Suspense>
 }
 
 // Over the Settings panel while it stands for the film (film_mode.tsx); the film mode is open then, so its
