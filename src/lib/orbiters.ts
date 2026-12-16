@@ -2856,6 +2856,7 @@ export interface StarsLaid {
   orbitRowNew: boolean
   orbitDimmed: number
   orbitFramed: boolean
+  // Each hole's spin as the stars move round it, the main one's and from 4 the second's (starKerr of line_shaders.ts)
   orbitSpin: Float32Array
   orbitX: number
   orbitY: number
@@ -2981,6 +2982,16 @@ export function stepTheStars (
   frame.orbitSpin[1] = -settings.spinUp * starAxis
   frame.orbitSpin[2] = -settings.spinToward * starAxis
   frame.orbitSpin[3] = starSpin
+  // The second hole's the same way, as the stars move round it (layBody's: a mass to pull them, gravity on, and none
+  // while the two stand in one place)
+  const secondChi = second.mass > 0 && orbitTuning.gravity > 0 && (second.x !== 0 || second.y !== 0 || second.z !== 0)
+    ? Math.sqrt(second.spinX * second.spinX + second.spinY * second.spinY + second.spinZ * second.spinZ)
+    : 0
+  const secondAxis = secondChi > 0 ? (state.orbitSpeed * dt < 0 ? -1 : 1) / secondChi : 0
+  frame.orbitSpin[4] = second.spinX * secondAxis
+  frame.orbitSpin[5] = second.spinY * secondAxis
+  frame.orbitSpin[6] = second.spinZ * secondAxis
+  frame.orbitSpin[7] = secondChi
   frame.orbitX = holeX
   frame.orbitY = holeY
   frame.orbitUnit = shadowRadius / SHADOW_RADII

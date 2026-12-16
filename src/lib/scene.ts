@@ -522,7 +522,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     orbitUnit: 1,
     orbitTurn: new Float32Array(9),
     orbitFocal: 0,
-    orbitSpin: new Float32Array(4),
+    orbitSpin: new Float32Array(8),
     orbitDepth: 1,
     doppler: 0,
     tintAhead: createSceneColor(),

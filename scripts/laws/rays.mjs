@@ -560,7 +560,7 @@ export default function rays ({ law, waiting }, m) {
                 const [kept, shifted] = flowRun({ x: r / 2 * unit, nx: nr, ny: -turn, nz },
                   'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, 0.0), vec3(0.0, -1.0, 0.0), vec4(nx, ny, nz, 1.0), shifted);', ['kept', 'shifted'], {
                     u_turnX: [1, 0, 0, 1000], u_turnY: [0, 1, 0, 1000], u_turnZ: [0, 0, 1, 1], u_flowFrom: [0, 0], u_path: [1, 1, 0, 1],
-                    u_shift: [unit, 1, 0, 0], u_heat: [0, 0, 0, 4], u_orbit: [along, last, discHeatPeak(last)]
+                    u_shift: [unit, 1, 0, 0], u_heat: [0, 0, 0, 4], u_orbit: [along, last, discHeatPeak(last), 0]
                   })
                 const where = `spin ${spin}, going ${going} it: ${what}, by the ray of the pixel ${shadows} shadows out on the ${chi ? 'left' : 'right'}${crossing ? ' past its nearest point' : ''}`
                 t.within(`${where}: g`, 2 ** shifted, direct, 0.01)
@@ -585,8 +585,8 @@ export default function rays ({ law, waiting }, m) {
       for (const [lift, swing] of [[0, 0], [0.3, 0.06], [-0.2, -0.04]]) {
         const inputs = { x: rs * unit * Math.cos(lift * 0.1), z: rs * unit * Math.sin(lift * 0.1), swing }
         const run = 'float shifted = 0.0; float kept = flowLight(vec3(x, 0.0, z), vec3(0.0, -1.0, swing), vec4(0.0), shifted);'
-        const [, still] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [0, 3, 0] })
-        const [, spun] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [1e-6, 3, discHeatPeak(3)] })
+        const [, still] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [0, 3, 0, 0] })
+        const [, spun] = flowRun(inputs, run, ['kept', 'shifted'], { ...camera0, u_orbit: [1e-6, 3, discHeatPeak(3), 0] })
         t.within(`at ${rs} r_s, ${lift ? `tipped, its swing ${swing}` : 'in its plane'}: g at a spin of a millionth over g at none`, 2 ** spun / 2 ** still, 1, 1e-3)
       }
     }
@@ -695,7 +695,7 @@ export default function rays ({ law, waiting }, m) {
                 const own = [dot(offset, flowTurn.u_turnX), dot(offset, flowTurn.u_turnY), dot(offset, flowTurn.u_turnZ)].map(v => v * unit)
                 const [flowShift] = leaveFlow({ ...inputs, px: own[0], py: own[1], pz: own[2] },
                   `float shifted = 0.0; vec3 n = ${leave} flowKerrWay(u_turnX_to, u_turnY_to), vec3(tx, ty, tz)); float kept = flowLight(vec3(px, py, pz), vec3(py, -px, 0.0), vec4(n, 1.0), shifted);`, ['shifted'],
-                  { ...flowTurn, u_orbit: [along, last, discHeatPeak(last)] })
+                  { ...flowTurn, u_orbit: [along, last, discHeatPeak(last), 0] })
                 t.within(`${where}: flowLight, g`, 2 ** flowShift, direct, 0.01)
               }
             }
@@ -982,6 +982,71 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // F40 round either hole for the lines (the orbiting stars' traces, the flows), as the field's stroke takes it: a
+  // line's image leaves along Kerr's ray round the hole whose image it is, that hole's own spin (pieceImage's one
+  // choice a solve). A pair 400 px apart on the picture, each hole 30 r_s off at r_s 1 in the camera's measure, each
+  // spinning about an axis of its own; a piece of a line 4 shadows off each hole on its far side from the other, 10 r_s
+  // behind it, at its second
+  // image (the one hole that images it, so its move is that hole's alone). Each end's way is held to kerrLeaving
+  // round that hole's spin from the still ray of the same piece, the other hole's spin left unread; the lines hand it
+  // so: the stars each hole's row turned into the camera's frame (starKerr), a flow the spin its gas turns round
+  // about the hole it turns about and the other hole's own (flowHoleKerr, sideKerr)
+  const pieceKerr = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'pieceImage', ['kerrLeaving']).text, { ...CARD, uniforms: imageTable })
+  const flowHoleKerr = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'flowHoleKerr').text, CARD)
+  const starKerr = readGlsl(cutFunction(m.webgl_shaders.orbitFramedVertexShaderSource, 'starKerr').text, CARD)
+  law('A line\'s image round either hole of a pair leaves along Kerr\'s ray round that hole\'s own spin, as the field\'s stroke takes it: pieceImage of the line programs, handed each hole\'s spin, hands a piece\'s end beside the main hole or the second the way kerrLeaving gives round that hole\'s spin from the still ray within 1e-5, the other\'s spin left unread; the stars hand each hole\'s row turned into the camera\'s frame (starKerr), a flow the spin its gas turns round about the hole it turns about and the other hole\'s own (flowHoleKerr), as a card rounds it', t => {
+    const D = 30
+    const radius = FOCAL * CRITICAL_IMPACT / D
+    const holes = [[-200, 0, radius, D], [200, 0, radius, D]]
+    const unit = v => v.map(c => c / Math.hypot(...v))
+    const spins = [[...unit([0.3, -0.8, 0.5]), 0.9], [...unit([-0.6, 0.2, 0.77]), 0.998]]
+    const NONE = [0, 0, 0, 0]
+    const vec = v => `vec4(${v.map(c => c.toFixed(9)).join(', ')})`
+    for (const [k, hole] of [[0, 'the main hole'], [1, 'the second hole']]) {
+      const [cx, cy] = holes[k]
+      const out = k === 0 ? -1 : 1
+      const inputs = { ax: cx + out * 4 * radius, ay: 0.3 * radius, bx: cx + out * (4 * radius + 4), by: 0.3 * radius + 3, az: D + 10, bz: D + 10.5, ez: FOCAL, least: 1 }
+      const call = (main, second) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), 1.0, true, 1.0, least, ${vec(holes[0])}, ${vec(holes[1])}, vec3(0.0, 0.0, ez), vec4(0.0), ${vec(main)}, ${vec(second)}, moved, shape, ray)`
+      const run = `vec4 moved; vec4 shape; vec4 ray; float lit = ${call(NONE, NONE)}; vec3 still = ray.xyz; vec2 to = vec2(bx, by) + moved.zw;
+        ${call(spins[0], spins[1])}; vec3 both = ray.xyz;
+        ${call(k === 0 ? NONE : spins[0], k === 0 ? spins[1] : NONE)}; vec3 otherOnly = ray.xyz;
+        vec3 wanted = kerrLeaving(vec2(bx, by), bz, to, ${vec(holes[k])}, vec3(0.0, 0.0, ez), ${vec(spins[k])}, still);`
+      const [lit, ...given] = pieceKerr(inputs, run, ['lit', 'both.x', 'both.y', 'both.z', 'wanted.x', 'wanted.y', 'wanted.z', 'otherOnly.x', 'otherOnly.y', 'otherOnly.z', 'still.x', 'still.y', 'still.z'])
+      const [both, wanted, otherOnly, still] = [given.slice(0, 3), given.slice(3, 6), given.slice(6, 9), given.slice(9, 12)]
+      t.above(`a piece beside ${hole}: its second image is drawn`, lit, 0)
+      t.above(`a piece beside ${hole}: Kerr's ray parts from the still one by`, Math.hypot(...wanted.map((w, i) => w - still[i])), 1e-3)
+      for (let i = 0; i < 3; i++) {
+        t.near(`a piece beside ${hole}: its way round that hole's spin, part ${'xyz'[i]}`, both[i], wanted[i], 1e-5)
+        t.near(`a piece beside ${hole}: with that hole still and the other spinning, the still way, part ${'xyz'[i]}`, otherOnly[i], still[i], 1e-5)
+      }
+    }
+    // The stars: each hole's row, its axis in the scene's axes, turned into the camera's frame
+    const turn = [[0.8, 0, -0.6], [0.36, 0.8, 0.48], [0.48, -0.6, 0.64]]
+    const rows = { u_turnX: [...turn.map(row => row[0]), FOCAL], u_turnY: [...turn.map(row => row[1]), D], u_turnZ: turn.map(row => row[2]) }
+    const sceneAxes = [unit([0.1, 0.9, -0.2]), unit([-0.7, 0.1, 0.4])]
+    const starGiven = starKerr({}, 'vec4 main = starKerr(false); vec4 second = starKerr(true);', ['main.x', 'main.y', 'main.z', 'main.w', 'second.x', 'second.y', 'second.z', 'second.w'],
+      { ...rows, u_starSpin: [...sceneAxes[0], 0.9], u_starSecond: [...sceneAxes[1], 0.998] })
+    for (const [k, hole] of [[0, 'the main hole'], [1, 'the second hole']]) {
+      const seen = turn.map(row => row[0] * sceneAxes[k][0] + row[1] * sceneAxes[k][1] + row[2] * sceneAxes[k][2])
+      for (let i = 0; i < 3; i++) t.near(`the stars: ${hole}'s axis in the camera's frame, part ${'xyz'[i]}`, starGiven[4 * k + i], seen[i], 1e-6)
+      t.near(`the stars: ${hole}'s chi`, starGiven[4 * k + 3], k === 0 ? 0.9 : 0.998, 1e-6)
+    }
+    const starNone = starKerr({}, 'vec4 second = starKerr(true);', ['second.w'], { ...rows, u_starSpin: [...sceneAxes[0], 0.9], u_starSecond: [0, 0, 0, 0] })
+    t.is('the stars: no second hole\'s spin, none', starNone[0], 0)
+    // A flow: its gas's spin about its own axis (here the camera's z, the flow's own x and y the camera's) round the
+    // hole it turns about, the other hole's own round the other
+    for (const second of [0, 1]) {
+      const flow = { u_orbit: [0.7, 3, 0, second], u_path: [1, 2, 0.1, 1], u_sideMainSpin: spins[0], u_sideSecondSpin: spins[1] }
+      const [a, b, gas] = ['flowHoleKerr(0, x, y)', 'flowHoleKerr(1, x, y)', 'flowKerrWay(x, y)'].map(asked => flowHoleKerr({}, `vec3 x = vec3(1.0, 0.0, 0.0); vec3 y = vec3(0.0, 1.0, 0.0); vec4 k = ${asked};`, ['k.x', 'k.y', 'k.z', 'k.w'], flow))
+      const turnsAbout = second ? [b, a] : [a, b]
+      const said = `a flow turning about ${second ? 'the second hole' : 'the main hole'}`
+      t.is(`${said}: round it, the spin its gas turns round`, turnsAbout[0].join(), gas.join())
+      t.is(`${said}: which is about the flow's own axis at its spin`, Math.abs(gas[2]) === 1 && gas[3] === Math.fround(0.7), true)
+      const own = spins[second ? 0 : 1]
+      for (let i = 0; i < 4; i++) t.near(`${said}: round the other, that hole's own spin, part ${'xyzw'[i]}`, turnsAbout[1][i], own[i], 1e-6)
+    }
+  })
+
   // F4: the traced disc's map of each crossing draws the flows where they stood when that crossing's light left them
   // (mapDelay of line_shaders.ts, seenEnd's time on the map). A clump of a flow in the disc's plane seen edge on from
   // the default camera, beside the hole (90 degrees round from the camera's way): the card's time of its primary
@@ -997,7 +1062,7 @@ export default function rays ({ law, waiting }, m) {
     // texel a Schwarzschild radius, and light a Schwarzschild radius a life, so the lives are r_s / c
     const rows = {
       u_delay: [1, 0, 0, D], u_mapX: [1, 0, 0, 1], u_mapY: [0, 0, 1, 0], u_mapZ: [0, -1, 0],
-      u_orbit: [0, 1.5, 0], u_path: [1, 1, 0, 1]
+      u_orbit: [0, 1.5, 0, 0], u_path: [1, 1, 0, 1]
     }
     for (const r of [1.6, 2, 3, 6]) {
       const lags = []
@@ -1295,7 +1360,7 @@ export default function rays ({ law, waiting }, m) {
   const pieceRun = readGlsl(pieceText, { ...CARD, uniforms: imageTable })
   const shaderPiece = (D, from, to, width, other) => {
     const inputs = { ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hz: FOCAL * CRITICAL_IMPACT / D, hw: D, ez: FOCAL, least: Math.max(0.8660254 * width, 0.25) }
-    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec4(0.0), vec4(0.0), ${moved}, ${shape}, ray)`
+    const call = (own, moved, shape) => `pieceImage(vec2(ax, ay), vec2(bx, by), vec2(az, bz), ${own}, ${other}, 1.0, least, vec4(0.0, 0.0, hz, hw), vec4(0.0), vec3(0.0, 0.0, ez), vec4(0.0), vec4(0.0), vec4(0.0), ${moved}, ${shape}, ray)`
     const run = `vec4 movedA = vec4(0.0); vec4 movedB = vec4(0.0); vec4 shapeA = vec4(0.0); vec4 shapeB = vec4(0.0); vec4 ray = vec4(0.0); float litA = ${call('0.0', 'movedA', 'shapeA')}; float litB = ${call('1.0', 'movedB', 'shapeB')};`
     const [litA, litB, fromX, fromY, toX, toY, apart, ...maps] = pieceRun(inputs, run,
       ['litA', 'litB', 'ax + movedA.x', 'ay + movedA.y', 'bx + movedA.z', 'by + movedA.w', 'length(movedA - movedB)',

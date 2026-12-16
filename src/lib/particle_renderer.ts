@@ -40,6 +40,7 @@ import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
 import { LEAN_CELLS, type StarLean } from './star_surface'
 import { TEXTURE_UNITS } from './texture_units'
+import { cameraPose, POSE_SLOTS, seenSpin } from './camera_pose'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
   type CachedUniform, type RowUniforms
@@ -613,8 +614,9 @@ export interface FrameInput extends FieldInput, Record<FrameCopy, number> {
   // pixels (below 0: behind the camera, not drawn), which the flows are set at too
   orbitTurn: Float32Array
   orbitFocal: number
-  // The main hole's spin as the stars move round it: its unit axis in the scene's axes, turned round where their time
-  // runs backwards, and chi (0: none), which Kerr's ray of each image takes (starKerr of line_shaders.ts, F40)
+  // Each hole's spin as the stars move round it, the main one's and from 4 the second's: its unit axis in the scene's
+  // axes, turned round where their time runs backwards, and chi (0: none), which Kerr's ray of each of its images
+  // takes (starKerr of line_shaders.ts, F40)
   orbitSpin: Float32Array
   orbitDepth: number
   doppler: number
@@ -2152,6 +2154,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
   }
 
+  // sendSides' scratch: the camera's pose, and each hole's spin in its frame (the main one's, from 4 the second's)
+  const sidePose = new Float64Array(POSE_SLOTS)
+  const sideSpins = new Float64Array(8)
+
   // The side a line program's piece takes of the holes (SIDE_GLSL): `front` 1 while the layer in front of
   // them is bound beside the layer of lines, Front Depth, the nearer hole's reach and how it lets go, and the
   // two shadows where the layers of lines hold them, at the camera's zoom, with Front Curve and a spinning
@@ -2160,6 +2166,15 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // hole's distance from the camera into the shader's own
   function sendSides (u: SideUniforms, front: number, step: StepSettings, depth: number, image = 1) {
     const scale = ratio * own.layerZoom
+    // Each hole's spin in the camera's frame as the field's step takes it (holeKerr): Kerr's rays of its images
+    cameraPose(
+      step.cameraYaw, step.cameraPitch, step.cameraRoll, step.cameraLookYaw, step.cameraLookPitch,
+      step.cameraMoveRight, step.cameraMoveUp, step.cameraMoveIn, step.holeDepth, sidePose
+    )
+    seenSpin(step.spinRight, step.spinUp, step.spinToward, step.gravityStrength, sidePose, sideSpins, 0)
+    seenSpin(step.companionSpinRight, step.companionSpinUp, step.companionSpinToward, step.gravityStrength, sidePose, sideSpins, 4)
+    put4(gl, u.sideMainSpin, 'axis.x', sideSpins[0], 'axis.y', sideSpins[1], 'axis.z', sideSpins[2], 'chi', sideSpins[3])
+    put4(gl, u.sideSecondSpin, 'axis.x', sideSpins[4], 'axis.y', sideSpins[5], 'axis.z', sideSpins[6], 'chi', sideSpins[7])
     const x = own.layerZoomX * ratio
     const y = own.layerZoomY * ratio
     put4(gl, u.side, 'on', front, 'depth', step.frontDepth * depth, 'reach', step.frontReach, 'letGo', step.frontLetGo)
@@ -2221,6 +2236,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform3f(gl, u.turnZ, turn[6], turn[7], turn[8])
     const spin = frame.orbitSpin
     put4(gl, u.starSpin, 'axis.x', spin[0], 'axis.y', spin[1], 'axis.z', spin[2], 'chi', spin[3])
+    put4(gl, u.starSecond, 'axis.x', spin[4], 'axis.y', spin[5], 'axis.z', spin[6], 'chi', spin[7])
     // Each point is seen in its own perspective, the hole off the line of sight by its place on the picture
     setUniform2f(gl, u.orbitFrom, (frame.orbitX - frame.vanishX) * ratio, (frame.orbitY - frame.vanishY) * ratio)
   }
@@ -2596,7 +2612,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         setUniform2f(gl, u.flowFrom, (flow.x - frame.vanishX) * ratio, (flow.y - frame.vanishY) * ratio)
         put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
         const orbit = flow.orbit
-        put3(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2])
+        put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
       }
       if (riding) {
         // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;
@@ -2641,7 +2657,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
         put4(gl, u.mapY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'growth', composite.traceGrowth)
         put3(gl, u.mapZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8])
         const orbit = flow.orbit
-        put3(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2])
+        put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
       } else {
         put4(gl, u.delay, 'light', flow.depth > 0 ? light / flow.depth : 0, 'shared', shared, 'order', 0, 'camera', 0)
       }

@@ -3158,8 +3158,52 @@ export function mirrorRows (m) {
       inputs: each({ x: [-300, 0, 250], y: [-300, 0, 250], depth: [0, 40, -120] }),
       // Pixels up to some 1 500: a float's last digits of the division by the distance
       tolerance: 0.000005
+    },
+    {
+      name: 'holeKerr',
+      law: 'a hole\'s spin as Kerr\'s rays of its images take it (F40, F45), the main hole\'s or the second\'s: its vector as the settings hold it turned by the camera\'s pose into the camera\'s frame as a unit axis, and its chi, none at Gravity 0 or with no spin: the field\'s step on the card (holeKerr) and the line programs\' rows on the main thread (seenSpin, which sendSides puts)',
+      sides: [
+        glsl('step', 'holeKerr', {
+          run: 'vec4 k = holeKerr(second > 0.5);',
+          gives: ['k.x', 'k.y', 'k.z', 'k.w'],
+          uniforms: ({ yaw, pitch, roll, right, up, toward, second, gravity }) => {
+            // The hole's spin in its own keys, and another in the other hole's, which holeKerr must not read
+            const [own, other] = second > 0.5 ? ['companionSpin', 'spin'] : ['spin', 'companionSpin']
+            const u_step = stepWith(m, {
+              gravityStrength: gravity,
+              [`${own}Right`]: right, [`${own}Up`]: up, [`${own}Toward`]: toward,
+              [`${other}Right`]: 0.2, [`${other}Up`]: -0.7, [`${other}Toward`]: 0.4
+            })
+            const pose = poseOf(m, yaw, pitch, roll)
+            return { u_step, u_pose: [0, 1, 2].flatMap(row => [pose[3 * row], pose[3 * row + 1], pose[3 * row + 2], pose[9 + row]]) }
+          }
+        }),
+        ts('camera_pose.ts', 'seenSpin', ({ yaw, pitch, roll, right, up, toward, gravity }) => {
+          const out = new Float64Array(4)
+          m.camera_pose.seenSpin(right, up, toward, gravity, poseOf(m, yaw, pitch, roll), out, 0)
+          return [...out]
+        })
+      ],
+      // Either hole, the camera straight on and turned, raised and rolled, its look and place off its circle; a spin
+      // along each of the scene's axes, one off them all at 0.998, a slow one and none; Gravity on and off
+      inputs: each({
+        second: [0, 1],
+        camera: [[0, 0, 0], [0.61, 0.35, -0.4], [-2.4, -1.1, 0.9]],
+        spin: [[0, 0, 0], [0.9, 0, 0], [0, 0.5, 0], [0, 0, -0.998], [0.3, -0.6, 0.7].map(v => v * 0.998 / Math.hypot(0.3, 0.6, 0.7)), [0.01, 0.002, 0]],
+        gravity: [0, 1]
+      }).map(({ second, camera: [yaw, pitch, roll], spin: [right, up, toward], gravity }) => ({ second, yaw, pitch, roll, right, up, toward, gravity })),
+      // A unit axis and a chi under 1: a float's last digits of three products and a root
+      tolerance: 0.000005
     }
   ])
+}
+
+// The camera's pose (cameraPose of camera_pose.ts) at a turn, an elevation and a roll, its look 0.2 right and 0.1 up,
+// moved off its circle, about a pivot 30 away
+function poseOf (m, yaw, pitch, roll) {
+  const pose = new Float64Array(m.camera_pose.POSE_SLOTS)
+  m.camera_pose.cameraPose(yaw, pitch, roll, 0.2, 0.1, 3, -2, 5, 30, pose)
+  return pose
 }
 
 // The step's numbers with those named set and the rest 0, as u_step holds them
