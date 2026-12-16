@@ -121,10 +121,20 @@ function loadPresets (): SimulationPreset[] {
   }
 }
 
+// A preset as it is stored: the settings it sets apart from the defaults alone, so a setting it left at its
+// default follows the default as the scene's laws and looks change, and the saved text reads as the knobs it turns.
+// Reading it back puts the defaults under it (readSimulationSettings)
+function storedPreset (preset: SimulationPreset) {
+  const base = defaultSettings as unknown as Record<string, unknown>
+  const changes = Object.fromEntries(Object.entries(preset.settings)
+    .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(base[key])))
+  return { ...preset, settings: changes }
+}
+
 // Returns false when the browser refuses to store them
 function storePresets (presets: SimulationPreset[]) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(presets))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(presets.map(storedPreset)))
     window.localStorage.removeItem(SAVED_BEFORE_KEY)
     return true
   } catch {
