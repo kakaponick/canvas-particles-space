@@ -10,7 +10,7 @@ A heading is one law, said once as what the code keeps and why, not how it got t
 - `Checked:` the law of `scripts/laws/` or the command that holds it, and against what (a paper, a direct integration); numbers only where no script holds them.
 - `Gated:` what it costs while off.
 
-A list only where there is something to hold; no line over 1 000 characters and no file over 40 KB, which `pnpm lint` holds (`scripts/doc_sizes.mjs`).
+A list only where there is something to hold; no line over 1 000 characters and no file over 40 KB, which `pnpm lint` holds (`scripts/doc_sizes.mjs`), and a paragraph is 600 characters at most: those longer are counted, and a change adds none (`scripts/doc_rot.mjs`).
 
 | The part | Its file | Its laws |
 |---|---|---|

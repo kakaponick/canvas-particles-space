@@ -21,6 +21,17 @@ const LONGEST_LINE = 1000
 const WAITING = {
 }
 
+// What CLAUDE.md sends an agent to read before a change of a kind, in one sitting: the files' sum has a bound too,
+// since a file cut in two is read as before. `largest` stands for the one file of a folder the change touches,
+// taken at its largest. A set past its bound is cut like a file: by what that reader does not reach for
+const SKILL = '.claude/skills/space-scene'
+const SETS = [
+  { change: 'a law of the field\'s step', most: 160 * KB, files: ['CLAUDE.md', `${SKILL}/references/friction.md`, `${SKILL}/references/friction/scene.md`, 'docs/render.md', 'docs/scene.md', 'docs/checks.md', 'docs/step_cost.md'], largest: 'docs/scene' },
+  { change: 'the composite', most: 160 * KB, files: ['CLAUDE.md', `${SKILL}/references/friction.md`, `${SKILL}/references/friction/scene.md`, 'docs/render.md', 'docs/scene.md', 'docs/checks.md', 'docs/composite_cost.md'], largest: 'docs/scene' },
+  { change: 'a setting', most: 64 * KB, files: ['CLAUDE.md', 'docs/settings.md', 'docs/ux.md', `${SKILL}/SKILL.md`, `${SKILL}/references/knobs.md`] },
+  { change: 'film code', most: 64 * KB, files: ['CLAUDE.md', `${SKILL}/references/friction.md`, `${SKILL}/references/friction/films.md`, 'docs/films.md'], largest: 'docs/film_rules' }
+]
+
 const markdown = dir => {
   const at = path.join(root, dir)
   if (!fs.existsSync(at)) return []
@@ -54,9 +65,18 @@ for (const file of files) {
     if (bytes > largest.bytes) largest = { file, bytes }
   }
 }
+const sizeOf = file => (fs.existsSync(path.join(root, file)) ? Buffer.byteLength(fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')) : 0)
+const read = []
+for (const set of SETS) {
+  const parts = set.files.map(file => ({ file, bytes: sizeOf(file) }))
+  if (set.largest) parts.push(markdown(set.largest).map(file => ({ file, bytes: sizeOf(file) })).sort((a, b) => b.bytes - a.bytes)[0] ?? { file: set.largest, bytes: 0 })
+  const sum = parts.reduce((all, part) => all + part.bytes, 0)
+  read.push(`${set.change} ${(sum / KB).toFixed(0)} of ${set.most / KB} KB`)
+  if (sum > set.most) problems.push(`what an agent reads before a change to ${set.change} is ${(sum / KB).toFixed(1)} KB, past ${set.most / KB} KB: ${parts.sort((a, b) => b.bytes - a.bytes).map(part => `${part.file} ${(part.bytes / KB).toFixed(1)}`).join(', ')}; take out of the file your change grew what this reader does not reach for (history and run numbers are the commit's; another reader's part goes to a file of its own, off this list)`)
+}
 for (const line of waiting) console.log(`doc sizes: ${line}`)
 if (problems.length > 0) {
   for (const line of problems) console.error(`doc sizes: ${line}`)
   process.exit(1)
 }
-console.log(`doc sizes: ${files.length} agent docs, ${waiting.length} waiting for their cut, every other within its bounds, the largest ${largest.file} at ${(largest.bytes / KB).toFixed(1)} KB`)
+console.log(`doc sizes: ${files.length} agent docs, ${waiting.length} waiting for their cut, every other within its bounds, the largest ${largest.file} at ${(largest.bytes / KB).toFixed(1)} KB; read before a change: ${read.join(', ')}`)

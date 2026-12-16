@@ -77,7 +77,7 @@
   picture: `POST https://r.xn--c6t.net/service/v1/images` with `{ prompt, model: "chatgpt", aspect: "1:1" }`,
   then `GET /v1/jobs/<id>` until `done`, `GET /v1/jobs/<id>/result` and the image's `url` (run the script
   under `withsecret AI_SERVICE_TOKEN --`, which hands it `SECRET_AI_SERVICE_TOKEN`, sent as `Authorization:
-  Bearer`; the contract is `docs/api/ai-service.md` in the sibling repo ads.ren.net). Asked for "an isolated
+  Bearer`; the contract is `ai-service.md` under docs/api of the sibling repo ads.ren.net). Asked for "an isolated
   object on a fully transparent background, PNG with alpha", `chatgpt` returns an RGBA PNG with a truly
   clear ground (about 30 s, about 25 a day); check the alpha before use. Light it in the prompt as the scene
   lights it (the star's colour, its side), scale it to about 800 px wide, and where the picture's border cuts

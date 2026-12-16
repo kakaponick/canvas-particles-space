@@ -16,11 +16,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   ("A check at below-normal priority"): a survey of many minutes on every core runs through
   `node scripts/low.mjs node scripts/lab.mjs sheet ...`.
 
-### A landing refused on a doc's line after its wait in the queue (2026-12-13)
-- Missing: `land.mjs` running the lint's scripts of seconds (`doc_sizes.mjs`, `films.mjs check`,
-  `scene_kinds.mjs`, `step_parts.mjs`) on the diff before it takes its ticket.
-- Where: `scripts/land.mjs` (the habit, in its header), `scripts/doc_sizes.mjs`.
-
 ### A film's landing refused on one line of a friction log (2026-12-13)
 - Missing: the friction logs merged as a union of entries (`merge=union` in `.gitattributes`, or `land.mjs`
   keeping both sides of a log's conflict), so a log never stops a rebase.

@@ -52,6 +52,14 @@ them.
 - **Agents at once**: how many run is counted by the card's queue (`docs/checks.md`, "Agents at once").
 - **A commit message**: a subject line of what changed, then short paragraphs of why and how it was checked,
   with the numbers that decided something.
+- **A doc says what holds now**: a change replaces the text it makes stale, and how it got there (its date, its
+  package, its runs' numbers) goes into the commit message. Lint holds the docs' dates, package ids and long
+  paragraphs to the count they had (`scripts/doc_rot.mjs`).
+- **A word of the operator has one home, here**, and other text names it by its date; the change that lifts
+  one deletes its line here, enters it in `LIFTED` of `scripts/doc_rot.mjs` and takes out every trace lint
+  then names.
+- **A figure of the machine or a tool is its command** (`land.mjs log`, `turn.mjs waits`), and a bound a doc
+  states names the script that holds it.
 
 ## Checking a change
 

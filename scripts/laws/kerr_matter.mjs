@@ -198,7 +198,6 @@ export default function kerrMatter ({ law }, m) {
   // (r^2 + a^2)^2 / (Delta_r root(R)), Xi E = root(Delta_r (r^2 + a^2)) / (r^2 + a^2) at the start, which the law sums in
   // r = start - u^2 (the root's zero at the start gone). The step's way: a leapfrog in s (ds = r^2 dlambda) by kerrPull's
   // shares with the growth's terms and the push H^2 r, each piece's far time ds (dtau / ds) / (dtau / dT) by grownClock
-  // (written 14.12.2026, not run: the operator's word of 13.12.2026)
   law('In a growing space a spinning hole\'s static frame is Kerr and de Sitter\'s: round Spin 0.9 at Expansion 10 a body let go at rest on the axis inside the turnaround radius falls by the step\'s pieces in the far camera\'s time of Kerr and de Sitter\'s geodesic, to a thousandth, down to the sphere the step takes at; and at rest there its clock is the root of the well', t => {
     const { kerrPull, grownHeld, grownClock, GROWN } = m.kerr_orbit
     const spin = 0.9

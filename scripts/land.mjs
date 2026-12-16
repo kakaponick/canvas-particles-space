@@ -28,7 +28,7 @@
 // What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
 // by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
 // the agent has run those before asking. Lint's scripts of seconds (QUICK below: the films, the scene's kinds,
-// the step's parts, the docs' checks) run before the ticket is taken, so what they refuse is refused at once and
+// the step's parts, the docs' sizes and rot) run before the ticket is taken, so what they refuse is refused at once and
 // not after the wait in the queue. Each check's output is kept in the temporary folder (its path is printed); a
 // landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
 // its command's words, which every agent's landing shares.
@@ -326,8 +326,7 @@ async function owed (from, to) {
   if (changed.length === 0) return { changed, run, named }
   owe('pnpm build', 'every change')
   owe('pnpm lint', 'every change')
-  // The tests are back for good (the operator, 15.12.2026, lifting the word of 13.12.2026 that ran only the build,
-  // lint and the shaders): every check the table of "Checking a change" owes that a script can judge is run
+  // Every check the table of "Checking a change" owes that a script can judge is run
   owe('audit', 'every landing: seconds, and it reads all of src/, films/, the skill and the guides, more than a rule of the diff could name')
   const docsAlone = changed.every(isDoc)
   if (docsAlone) return { changed, run, named }
@@ -631,7 +630,7 @@ function messageWith (message, results, onto) {
 
 // Lint's scripts that take seconds and read the checkout alone, run before the ticket is taken; lint runs them
 // again on the rebased change
-const QUICK = [['scripts/films.mjs', 'check'], ['scripts/scene_kinds.mjs'], ['scripts/step_parts.mjs'], ['scripts/doc_sizes.mjs']]
+const QUICK = [['scripts/films.mjs', 'check'], ['scripts/scene_kinds.mjs'], ['scripts/step_parts.mjs'], ['scripts/doc_sizes.mjs'], ['scripts/doc_rot.mjs']]
 function quickChecks () {
   for (const argv of QUICK) {
     if (!fs.existsSync(path.join(root, argv[0]))) continue

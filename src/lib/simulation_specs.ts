@@ -510,7 +510,7 @@ export const SIMULATION_SETTING_SPECS = {
     // A multiple of the redshift growing space gives the light (stretched of step_light.ts, E9), of its doublings, 1 the
     // real thing. Ends: 0, none; 10, where the picture stops: at the Expansion of a film of growth, 0.15 a second, the
     // far end's 0.45 doublings at the defaults become 4.5, its light 2^-18 of itself at Beaming 4, out of sight
-    // (worked out, not measured: the operator's word of 13.12.2026, no tests)
+    // (worked out, not measured)
     expansionRedshift: spec('Far Redshift', 0, 10, 0.05, times(2), 'Growth\'s redshift; 1 = nature\'s', { default: 1, real: 1, gate: ['expansion', 'fieldEnabled'] }),
     // The jets' field: which simulation's (jet_table.ts)
     magnet: choice('Magnetic Field', JET_KINDS, 'Field that throws jets: SANE or MAD', { default: 0, gate: ['gravityStrength', 'blackHoleSize', 'fieldEnabled'] }),

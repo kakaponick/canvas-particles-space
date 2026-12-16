@@ -73,7 +73,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 ### Reading the page after a live film (2026-11-29)
 - Missing: a film in the scene holding the persistence aside as the film mode does (`holdSettingsPersistence`);
   it writes its settings into the saved store.
-- Where: `src/lib/film_in_scene.ts`, `src/lib/settings_persistence.ts`.
+- Where: `src/lib/film_in_scene.ts`, `src/store/settings_persistence.ts`.
 
 ### WebGL warnings on the dev server's page (2026-11-29)
 - Missing: the dropped scene's programs kept out of the poll (`glGetProgramiv: Program object expected` 36 to 60

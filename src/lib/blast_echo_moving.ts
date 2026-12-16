@@ -184,8 +184,8 @@ const ECHO_MOVING_TURN = 1
 // 6.8 to 13.6 r_s of a hole of the closest pair, where the near zone's error is of order (Omega r)^2 of its motion
 // terms. Nature's law: the slope of the retarded moment in the symbols, each hole's field differentiated again with
 // its place moving at its acceleration times the delay and its velocity at its acceleration, a second pass of the
-// boosted hole's symbols a hole and stage, and the waves' own field from the holes' quadrupole beside it (unmeasured:
-// no bench, the operator's word of 13.12.2026)
+// boosted hole's symbols a hole and stage, and the waves' own field from the holes' quadrupole beside it (not
+// measured)
 const RETARDED_FROM = 0.5
 const RETARDED_TO = 1
 const RETARDED_ROUNDS = 3
@@ -3535,7 +3535,7 @@ export const echoSheetOutrunShaderSource = echoSheetSource(true)
 // the holes' photon spheres, more the closer and faster the pair, and over texels a few hundredths of a radian
 // from the foot. Nature's law, the halvings on the card, wants a pass that lays the triangles' own list as they part,
 // some 5.9 million rays round the survey's pairs (33 minutes on the lab's 14 threads), past what a trace can take;
-// the front's own cost is taken unmeasured (no tests, the operator's word of 13.12.2026)
+// the front's own cost is taken, not measured
 export const ECHO_FRONT = {
   across: 512, down: 256, band: 8, kept: 3,
   rough: 0.5, spread: 0.03, stretch: 1.25, widest: 0.25, late: 64, hover: 16,
