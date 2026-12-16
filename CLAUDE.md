@@ -86,8 +86,8 @@ next touches it.
   `waiting('<id>', ...)`, with its id's line in `docs/physics_plan.md`'s "Laws waiting" (what is to hold, what
   waits on it; a new id is a line there, never a package), never a threshold or a mirror's tolerance moved to
   pass.
-- **A law a change brings** is entered in its subject's file of `scripts/laws/`, and a law written in two
-  places gets its row of `scripts/mirrors/rows.mjs`.
+- **A law a change brings** is entered in its subject's file of `scripts/laws/` (`docs/writing_laws.md` before
+  writing one), and a law written in two places gets its row of `scripts/mirrors/rows.mjs`.
 - **A frame's cost is measured**, checks that drive Chrome taking turns (`scripts/turn.mjs`); what each pass
   costs now is in `docs/frame_cost.md`, `docs/step_cost.md` and `docs/composite_cost.md`, and a cost is chased
   only above the card's scatter (`docs/checks.md`, "A cost and its chase").
@@ -126,9 +126,9 @@ default, 200 000 at most), the composite per pixel.
 - **Deterministic**: one seed and one film draw the same bytes every time on one machine (another card or
   driver may round a sine differently).
 
-Before a change to the per-frame path, the renderer, the step or the composite, read `docs/render.md`: what
-holds each invariant and how a new uniform, texture, program or per-particle value joins it. Every change
-keeps them:
+Before a change to the per-frame path, the renderer, the step or the composite, read `docs/render.md`, what
+holds each invariant; one that adds a uniform, texture, program or per-particle value, `docs/render_adding.md`
+too. Every change keeps them:
 - **The scene reads no store, no window and no clock**: a frame depends only on its `SceneInput`, what
   happens over time is a setting on a clock, random numbers come from the scene's seed.
 - **The modules the scene reaches are laws or show**, each entered in `scripts/scene_kinds.mjs`; a law
@@ -150,8 +150,8 @@ keeps them:
 - **The loop runs only while it is visible.**
 - **The renderer calls WebGL2 directly.**
 
-**The parts of the scene**: before a change to one, read its file of `docs/scene/`, which `docs/scene.md`
-names. A law a change settles is written there, replacing the text it replaces.
+**The parts of the scene**: before a change to one, read the one file of `docs/scene/` that its row of
+`docs/scene.md`'s table names. A law a change settles is written there, replacing the text it replaces.
 
 `pnpm build` (`tsc -b`) leaves stray `vite.config.js`, `vite.config.d.ts` and `*.tsbuildinfo` in the root:
 delete them.

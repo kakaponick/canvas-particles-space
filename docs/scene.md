@@ -14,7 +14,8 @@ A list only where there is something to hold; no line over 1 000 characters and 
 
 | The part | Its file | Its laws |
 |---|---|---|
-| Inertia and 3D's step (`stepSpace`, the camera's poses) | [scene/step.md](scene/step.md) | The step's text lies in parts; A step is a half kick, the move and a half kick; One law of gravity for the field and the stars; One step: 3D off is the camera at rest; The camera in 3D |
+| the step's text and its parts, Gravity and Relativity's law, 3D's step and the camera's poses (`stepSpace`) | [scene/step.md](scene/step.md) | The step's text lies in parts; One law of gravity for the field and the stars; One step: 3D off is the camera at rest; The camera in 3D |
+| how a particle moves within a frame: the kick, the pieces, Inertia's drag, Orbital Force, Kerr's geodesic, a horizon met in a move | [scene/step_motion.md](scene/step_motion.md) | A step is a half kick, the move and a half kick |
 | the flight: a particle's own speed and its changes | [scene/flight.md](scene/flight.md) | The flight is a particle's own speed; A change of the flight pushes everything at once; A blast's front sweeps the field; The flight runs either way; Space grows between the flight's matter |
 | a particle's light; what the composite adds | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds; What the composite draws adds in light |
 | matter in orbit, its gas and its jets | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas, whose collisions are its viscosity; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; The jets' field is a GRMHD simulation's; A disc's gas is what its hole holds |

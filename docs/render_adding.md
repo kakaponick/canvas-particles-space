@@ -1,0 +1,75 @@
+# Render performance: how a new thing joins
+
+How a new per-particle value, step number, uniform, texture or program joins the invariants `docs/render.md`
+holds. Read it when adding one of these.
+
+## The step
+
+What joins the field's step (`docs/render.md`, "The field is the graphics card's"):
+
+- a per-particle value: a float of the record (`FIELD_FLOATS`, `FIELD_VARYINGS` and the offsets in
+  `step_record.ts`; `send` in `field_feedback.ts`); one the next step reads back is an attribute of the step's
+  vertex array too (`a_lightLeft`), whose location is one no program that reads the same array takes (all
+  16 locations a context is sure of hold one, so it shares the ring deposit's), and `lab/step.js`
+  binds it as the page does;
+- a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
+  `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
+  worked out from several: a name in `STEP_WORKED`, its field in `StepSettings`, its resting value in
+  `createStepSettings` and its line in `advance`; a number each hole has: a row of the bodies' table
+  (`BODY_TABLE` of `step_numbers.ts`), naming each body's `StepSettings` key, read as `b_<name>(k)` for body k
+  (the main hole 0) and the main body's as `s_<key>`, its rows in `u_step` after the rest;
+- an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
+  numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
+  (`fillShape`, `fillGas`), which `shape_census.ts` and `field_feedback.ts` send; one another program reads too is a row instead
+  (`u_ride` of `RIDE_ROWS`, filled by `fillRide` through `fill4`). Each component is read by its name;
+- what a particle leaves for the rest of the scene: a value of its record that a pass adds into a texture,
+  as the ring's light does (`lightRing`);
+- work only some particles need stays in the step: a pass of its own over the records costs some 107 µs at
+  200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
+  geometry shader once the shader writes `gl_PointSize`, more (`docs/step_cost.md`, "A pass of its own
+  over the field"). A variant timed is drawn too, a still against the build before: a draw that writes
+  nothing times as a cheap one.
+
+## A uniform of the composite
+
+(`docs/render.md`, "Uniforms go through the dirty-checked setters".)
+
+A new uniform of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's
+(a part of the show's in its `*_UNIFORMS`, what the parts share in `composite_shader.ts`) and named in
+`COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`, a float under the store's key, the
+key's place in its part's list (`OWN_SENT` of `composite_shader.ts` for the laws', `DUST_SENT` and `TITLE_SENT`
+of `composite_show.ts`, `SKY_SENT`, `PLANET_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its declaration
+and its send: `composite` sends the list in one loop through `setUniform1f`, allocating nothing, and the lists
+lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame (`docs/settings.md`, "A
+new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is taken where the GLSL
+reads it, under the effect's gate as every read of it is: the loop sends it whether the effect is on or not, and
+the dirty check sends nothing while it holds.
+
+## A texture
+
+(`docs/render.md`, the same invariant.)
+
+A new texture takes its unit as a row of `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is
+written, a unit no other texture takes, bound once when it is made, so no frame binds one: a texture made anew
+is bound as it is made (the bloom's, when the view's size changes), and a pass that reads one level of a texture
+and draws another sets its base and top level. All 32 a context is sure of are taken, so a new texture a program
+reads gets its unit where two tables of one format no pass draws into become one texture (the jets' motion and
+energy, two bands of one; a neutron star's lean, the last row of the merger's table; the Sheet Marks' table,
+rows below the pair's clock's); a texture no shader reads (`copyTarget`'s) is made on `make`, which no sampler
+points at, and left unbound. A texture the field's step or a line program reads is sent before the step, not in
+the composite pass alone, which a frame that is not shown skips. `node scripts/lab.mjs units` reads the unit
+every texture is on at every draw.
+
+## A program
+
+(`docs/render.md`, "The page never waits for a shader".)
+
+- A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the first
+  frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in the
+  renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all before
+  its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them (`VARIANT_ORDER`).
+- **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums in
+  `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first; **a new program an effect
+  builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`, which `prepare`
+  runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the frame is whole, and
+  is dropped in `dispose`.

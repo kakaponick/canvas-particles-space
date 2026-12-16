@@ -1,7 +1,7 @@
 # Render performance: what holds each invariant
 
-CLAUDE.md's "Render performance" states the invariants. Here, for each, what holds it and how a new uniform,
-texture, program or per-particle value joins it.
+CLAUDE.md's "Render performance" states the invariants. Here, for each, what holds it. How a new uniform,
+texture, program or per-particle value joins one: `docs/render_adding.md`.
 
 ## Frame pipeline
 
@@ -92,29 +92,7 @@ texture, program or per-particle value joins it.
 - **The field is the graphics card's.** Only `scene.measure()`, asked on demand, reads its records back
   (`read` in `field_feedback.ts`). The main thread makes a particle only when the field grows
   (`spawnParticle`, sent once, `fieldBorn`, carried through its past by `settle`); after that the step moves
-  it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step:
-  - a per-particle value: a float of the record (`FIELD_FLOATS`, `FIELD_VARYINGS` and the offsets in
-    `step_record.ts`; `send` in `field_feedback.ts`); one the next step reads back is an attribute of the step's
-    vertex array too (`a_lightLeft`), whose location is one no program that reads the same array takes (all
-    16 locations a context is sure of hold one, so it shares the ring deposit's), and `lab/step.js`
-    binds it as the page does;
-  - a slider the step takes unchanged: its key in `STEP_COPIES` (`step_numbers.ts`), which makes it a number of
-    `StepSettings` and of `u_step` under the store's key, read as `s_<key>`, and copies it in `advance`; a number
-    worked out from several: a name in `STEP_WORKED`, its field in `StepSettings`, its resting value in
-    `createStepSettings` and its line in `advance`; a number each hole has: a row of the bodies' table
-    (`BODY_TABLE` of `step_numbers.ts`), naming each body's `StepSettings` key, read as `b_<name>(k)` for body k
-    (the main hole 0) and the main body's as `s_<key>`, its rows in `u_step` after the rest;
-  - an effect's own numbers, sent only while it is on: a packed uniform of its own (`u_shape`, `u_gas`), its
-    numbers named once in the `packed` list of `step_numbers.ts` and filled by its part's function
-    (`fillShape`, `fillGas`), which `shape_census.ts` and `field_feedback.ts` send; one another program reads too is a row instead
-    (`u_ride` of `RIDE_ROWS`, filled by `fillRide` through `fill4`). Each component is read by its name;
-  - what a particle leaves for the rest of the scene: a value of its record that a pass adds into a texture,
-    as the ring's light does (`lightRing`);
-  - work only some particles need stays in the step: a pass of its own over the records costs some 107 µs at
-    200 000 on RTX whatever it does, and points into a texture, which ANGLE on Direct3D draws through a
-    geometry shader once the shader writes `gl_PointSize`, more (`docs/step_cost.md`, "A pass of its own
-    over the field"). A variant timed is drawn too, a still against the build before: a draw that writes
-    nothing times as a cheap one.
+  it, takes it at a horizon, makes it anew and draws its random numbers. What joins the step is in `docs/render_adding.md`.
 - **The step is its parts.** `field_step.ts`'s header says what a part holds and maps each function to its
   part; `main` there picks the loop a particle takes, and the parts' texts are joined in the order of what
   each reads of those before it. A text two shaders read (the step and a census) is one exported text of its
@@ -122,7 +100,7 @@ texture, program or per-particle value joins it.
   where it stood. The shader's globals are the particle's record (`place`, `drift`, `look`, `segment`,
   `style`, `deposit`, `rushed`) and its random sequence alone: `main` hands a loop a `Stepped`
   (`step_record.ts`) to fill and passes it on to `rebirth` or `stroke`; a frame's gas reaches the loop as
-  `Gas`; a function that adds to the stroke's shift is handed it. `stroke` reads the `Stepped` it is handed and writes a local where it adds: writing `did.shift` there cost the step 11 slots and 8 of math more than a local copy (`lab.mjs hlsl`, F29). A loop returns nothing (a returned struct
+  `Gas`; a function that adds to the stroke's shift is handed it. `stroke` reads the `Stepped` it is handed and writes a local where it adds, which costs fewer slots than writing `did.shift`. A loop returns nothing (a returned struct
   doubled the driver's compile, `docs/step_cost.md`, "The step in parts") and is called in one place,
   `main`: the compiler writes a function out again at each call, and a loop of a count it knows once a pass,
   so a loop over the holes runs to `holes`, a number it is not told (`docs/step_cost.md`, "Kerr's law written
@@ -131,8 +109,7 @@ texture, program or per-particle value joins it.
   ends for the stroke, docs/scene/front.md), a ridden stroke's two ends' points on the sheet in `stroke`
   (`docs/step_cost.md`, "Both images' retarded solve written out once"). The page and the labs import what they read of the step from `field_step.ts`. A branch on a
   uniform costs a frame's step nothing only where the compiler keeps it a branch: Direct3D's flattens a small one,
-  so what it works out runs for every particle, and a value kept for after a loop stays live through it. E22's
-  passes cost the step 4 to 7% so, a division by a uniform after `stepSpace`; what the uniform gates is worked
+  so what it works out runs for every particle, and a value kept for after a loop stays live through it. So what a uniform gates is worked
   out on the main thread (`u_redrawPass`), and what must wait for a loop's end is asked in a branch already taken
   rarely (`rebirth`). `node scripts/lab.mjs hlsl master . --only field.step` shows such a branch
   without the card: ANGLE's HLSL compiled by fxc, the temporaries, divisions and branches kept beside master's.
@@ -157,27 +134,9 @@ texture, program or per-particle value joins it.
   programs send through). A plain uniform, a number or a vector that is one thing (a place, a direction, a
   colour), goes through `setUniform1f` to `setUniform4f`. A vector of separate numbers (a radius, a share, a
   rate) is a row of a table beside its shader (`LENS_ROWS`, `SHEET_ROWS`, `FLOW_ROWS`; `uniform_rows.ts` says
-  how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it. A new uniform
-  of the composite is a row of its part's table (`composite_*.ts`), or is declared among its part's (a part
-  of the show's in its `*_UNIFORMS`, what the parts share in `composite_shader.ts`) and named in
-  `COMPOSITE_UNIFORMS`. One that carries a setting unchanged is `u_<key>`, a float under the store's key, the
-  key's place in its part's list (`OWN_SENT` of `composite_shader.ts` for the laws', `DUST_SENT` and
-  `TITLE_SENT` of `composite_show.ts`, `SKY_SENT`, `PLANET_SENT`, `FILM_SENT`), which `COMPOSITE_SENT` gathers, its
-  declaration and its send: `composite` sends the list in one loop through `setUniform1f`, allocating
-  nothing, and the lists lead `COMPOSITE_COPIES` (`TITLE_COPIES`) that `copyFrameSettings` copies into the frame
-  (`docs/settings.md`, "A new setting"). Its floor, its ceiling or its scale to device pixels (`u_pixelRatio`) is
-  taken where the GLSL reads it, under the effect's gate as every read of it is: the loop sends it whether the
-  effect is on or not, and the dirty check sends nothing while it holds. A new texture takes its unit as a row of
-  `TEXTURE_UNITS` (`texture_units.ts`), the one place a unit's number is written, a unit no other texture takes,
-  bound once when it is made, so no frame binds one: a texture made anew is bound as it is made (the
-  bloom's, when the view's size changes), and a pass that reads one level of a texture and draws another sets
-  its base and top level. All 32 a context is sure of are taken, so a new texture a program reads gets its unit
-  where two tables of one format no pass draws into become one texture (the jets' motion and energy, two bands
-  of one; a neutron star's lean, the last row of the merger's table; the Sheet Marks' table, rows below the
-  pair's clock's); a texture no shader reads (`copyTarget`'s) is made on `make`, which no sampler points at, and
-  left unbound. A texture the field's step or a line program reads is sent before the step, not in the
-  composite pass alone, which a frame that is not shown skips. `node scripts/lab.mjs units` reads the unit
-  every texture is on at every draw.
+  how): the GLSL reads `u_ringLine_floor`, never `u_ringLine.x`, and `put2` to `put4` send it.
+  A texture is on its unit, a row of `TEXTURE_UNITS` (`texture_units.ts`), bound once when it is made, so no
+  frame binds one; `node scripts/lab.mjs units` reads the unit every texture is on at every draw.
 - **A buffer transform feedback writes is named by no vertex attribute of the array bound meanwhile**,
   enabled or not, or ANGLE refuses the draw and writes nothing: a program that sums or lays a table by passes
   of points (`trailCuts`, `cutTrails`) keeps a vertex array of its own.
@@ -209,11 +168,6 @@ texture, program or per-particle value joins it.
     `Program::MainLinkLoadEvent::wait`). **Still open**: the scene's own programs compile for minutes on a cold
     load, and a page left meanwhile holds every tab till they are done; only a step that compiles in seconds
     ends it.
-  - A new program joins `startRendererPrograms`, or, when an effect builds it on first use, starts with the
-    first frame that wants it; a small one (some 30 KB of text at most, done a second after it starts) also in
-    the renderer's `prepare`, which the page calls a few seconds after the scene is up. A render starts them all
-    before its first frame (`waiting`, `startLarge`), in the order the page's defaults first draw them
-    (`VARIANT_ORDER`).
   - A program an effect builds on first use is asked of the driver (`programDone`) before it is taken: on the
     page a frame that wants it while the driver compiles it, or before it is started (which that frame does),
     draws without the part, through the parts a variant keeps (`VARIANT_FALLBACK`). A scene asked `ready(true)`
@@ -223,11 +177,6 @@ texture, program or per-particle value joins it.
     only where it would pay: the step of the newborn's past starts with a past the frame's step takes longer
     over than its compile (`PAST_PROGRAM_FROM`), and the frame's step takes the past until the driver has it
     (`startPast` in `field_feedback.ts`).
-  - **A new variant** is a part's bit in `compositeVariantSource` and in `composite`'s wanted parts, its sums
-    in `VARIANT_FALLBACK` and its place in `VARIANT_ORDER`, by what the defaults draw first; **a new program an
-    effect builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`,
-    which `prepare` runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the
-    frame is whole, and is dropped in `dispose`.
   - A long task on a cold page is named by the GL call it sits in (a wrapper of `getProgramParameter` tells
     `LINK_STATUS` and the program) before the driver is blamed; `readout().compiling` says whether the last
     frame left a part out, and before the first frame how many of the scene's programs the driver still
