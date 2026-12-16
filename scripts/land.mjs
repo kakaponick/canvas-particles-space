@@ -27,9 +27,10 @@
 //
 // What the diff owes but a script cannot judge (a bench for a claim of a cheaper path, the step's text held
 // by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
-// the agent has run those before asking. A change that edits a doc runs `node scripts/doc_sizes.mjs` (seconds)
-// before asking too: lint refuses a line past its bound only after the wait in the queue. Each check's output is kept in the temporary folder (its path is
-// printed); a landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
+// the agent has run those before asking. Lint's scripts of seconds (QUICK below: the films, the scene's kinds,
+// the step's parts, the docs' checks) run before the ticket is taken, so what they refuse is refused at once and
+// not after the wait in the queue. Each check's output is kept in the temporary folder (its path is printed); a
+// landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
 // its command's words, which every agent's landing shares.
 //
 // Each landing writes a line to landings.jsonl of the logs' folder (turn.mjs, LOGS), outside the repository:
@@ -628,6 +629,17 @@ function messageWith (message, results, onto) {
 
 // --- A landing ---
 
+// Lint's scripts that take seconds and read the checkout alone, run before the ticket is taken; lint runs them
+// again on the rebased change
+const QUICK = [['scripts/films.mjs', 'check'], ['scripts/scene_kinds.mjs'], ['scripts/step_parts.mjs'], ['scripts/doc_sizes.mjs']]
+function quickChecks () {
+  for (const argv of QUICK) {
+    if (!fs.existsSync(path.join(root, argv[0]))) continue
+    const run = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8' })
+    if (run.status !== 0) throw new Error(`node ${argv.join(' ')} refuses the change, before it waits in the queue:\n${`${run.stdout}${run.stderr}`.trim()}\nFix what it names, commit and ask again.`)
+  }
+}
+
 function refuse (record, why, detail = '') {
   console.log(`\nREFUSED: ${why}${detail ? `\n${detail}` : ''}`)
   logLine(LANDINGS, { ...record, ended: at(Date.now()), outcome: 'refused', why })
@@ -643,6 +655,7 @@ async function land ({ drop }) {
   if (dirty) throw new Error(`commit the work first; uncommitted:\n${dirty}`)
   if (tryGit(['merge-base', '--is-ancestor', 'HEAD', 'master']).status === 0) throw new Error(`${branch} holds nothing master does not`)
   deleteStrays(root)
+  quickChecks()
 
   const record = { branch, checkout: root, pid: process.pid, asked: at(Date.now()) }
   const ticket = takeTicket(record)
