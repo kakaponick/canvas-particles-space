@@ -122,6 +122,13 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   turn`: read its output's end in its file before asking again; a check that hung once is run alone (`node
   scripts/lab.mjs shaders`) to see whether it hangs again, and one that waited, after `turn.mjs waits` names
   who held the turn.
+- **A silent revert is refused before the queue** (`scripts/land_reverts.mjs`, whose header gives the rule):
+  a branch whose text of a file it changes holds again, hunk by hunk, what a landing of master's recent
+  first-parent history replaced, outside the branch's own commits, as a `git reset --soft master` over an old
+  tree does. The refusal names each file and the landings it undoes, and how to carry the branch's own diff
+  onto master (`git diff <the commit before the oldest> HEAD -- <own files>`, applied with `git apply -3` on
+  a new branch from master). An undo that is meant names the landing's hash in a commit message of the
+  branch. `land.mjs judge` runs what refuses before the queue, landing nothing.
 - **A check at below-normal priority**, when the machine is loaded: `node scripts/low.mjs <command>`, as
   `node scripts/low.mjs pnpm build`, runs it and all it starts below normal and exits with its status; cmd's
   `start /belownormal /wait` hands back its own status, 0 when the check failed. `pnpm test` lowers itself,

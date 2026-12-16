@@ -3,6 +3,7 @@
 //
 //   node scripts/land.mjs [--drop]        from the task's worktree, its work committed
 //   node scripts/land.mjs owes            what the change owes against master, and why: run it any time
+//   node scripts/land.mjs judge           what a landing refuses before the queue, landing nothing
 //   node scripts/land.mjs who             who holds the landing, and who waits
 //   node scripts/land.mjs log [--hours 24]  the landings of the last hours, from the log
 //   node scripts/land.mjs limits          each check's limit as the log sets it now, and why
@@ -29,7 +30,8 @@
 // by step_hash or step_pair, gates.mjs for a gate or mode, stills of what a change draws) is named, not run:
 // the agent has run those before asking. Lint's scripts of seconds (QUICK below: the films, the scene's kinds,
 // the step's parts, the docs' sizes and rot) run before the ticket is taken, so what they refuse is refused at once and
-// not after the wait in the queue. Each check's output is kept in the temporary folder (its path is printed); a
+// not after the wait in the queue; so does the look for a silent revert (land_reverts.mjs): a branch whose text puts
+// back what a landing on master replaced, outside its own commits, is refused, naming the files and the landings. Each check's output is kept in the temporary folder (its path is printed); a
 // landing is stopped by its process tree (`taskkill /T /F /PID <pid>`, which it prints), never by
 // its command's words, which every agent's landing shares.
 //
@@ -46,6 +48,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { LOGS, inQueue, logLine, readLog } from './turn.mjs'
+import { revertsSaid, silentReverts } from './land_reverts.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const QUEUE = path.join(process.env.SPACE_TURN_DIR ?? os.tmpdir(), 'space-landing-queue')
@@ -637,6 +640,10 @@ function quickChecks () {
     const run = spawnSync(process.execPath, argv, { cwd: root, encoding: 'utf8' })
     if (run.status !== 0) throw new Error(`node ${argv.join(' ')} refuses the change, before it waits in the queue:\n${`${run.stdout}${run.stderr}`.trim()}\nFix what it names, commit and ask again.`)
   }
+  const base = git(['merge-base', 'HEAD', 'master'])
+  const head = git(['rev-parse', 'HEAD'])
+  const reverts = silentReverts(base, head, root)
+  if (reverts.length > 0) throw new Error(`Refused before it waits in the queue: ${revertsSaid(reverts, base, head, root)}`)
 }
 
 function refuse (record, why, detail = '') {
@@ -816,11 +823,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     else if (word === 'owes') {
       const from = git(['merge-base', 'master', 'HEAD'])
       printOwed(await owed(from, null), `master's merge base ${short(from)}, the uncommitted files with it`)
+    } else if (word === 'judge') {
+      quickChecks()
+      console.log('nothing refuses the branch before the queue: lint\'s quick scripts pass, and it undoes no landing')
     } else if (word === 'who') who()
     else if (word === 'limits') limits()
     else if (word === 'log' && (rest.length === 0 || (rest[0] === '--hours' && Number(rest[1]) > 0))) log(rest.length ? Number(rest[1]) : 24)
     else {
-      console.error('node scripts/land.mjs [--drop] | owes | who | log [--hours 24] | limits')
+      console.error('node scripts/land.mjs [--drop] | owes | judge | who | log [--hours 24] | limits')
       process.exitCode = 2
     }
   } catch (error) {
