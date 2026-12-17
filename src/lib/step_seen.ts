@@ -268,11 +268,14 @@ export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the
     pastPieces = PAST_PIECES;
     if (!pastGrown) return;
     // The body where the frame ends stands on the step's slice, sliceFrames later by McVittie's clock than the camera's
-    // moment there; its frame the static one within the turnaround radius (step_space_carry.ts)
+    // moment there; its speed in the frame the record keeps it in, the static one below 0 (drift's w), which the step
+    // hands over at a frame's start where the body stands (step_space_carry.ts): a body that crossed the turnaround
+    // radius this frame keeps the comoving frame's, which read as the static's put its past elsewhere for that frame,
+    // its image on another root, 5% of a body's strokes at Expansion -1
     pastMiddle = offset / unit;
     pastHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
     pastLead = sliceFrames(pastAt, pastHole, vec3(s_vanishX, s_vanishY, s_focal), s_light);
     pastS = -pastLead;
-    pastStill = pastWithin(pastAt - pastCentre[0]);
+    pastStill = drift.w < 0.0;
   }
 `
