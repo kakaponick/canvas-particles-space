@@ -4,7 +4,7 @@ import { frameSeconds } from '../lib/particle_simulation'
 import { REFERENCE_FPS } from '../lib/units'
 import { getRenderingContext } from '../lib/particle_renderer'
 import { NEEDS_WEBGL2 } from '../lib/gl_program'
-import { createScene, type Scene, type SceneInput } from '../lib/scene'
+import { createScene, type Scene, type SceneInput, type ZoomSeen } from '../lib/scene'
 import { watchDeviceTilt } from '../lib/device_tilt'
 import { sceneHooks } from '../lib/scene_hooks'
 import { createOpening, openingControl } from '../lib/opening'
@@ -14,10 +14,15 @@ import type { TitleSprite } from '../lib/title_sprite'
 import { createSpeedDial, turnSpeedDial, wheelPixels, SWIPE_GAIN } from '../lib/base_speed'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
-import { cameraKeyChange, describeCamera, holeKeyOf, HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS } from '../lib/camera_keys'
+import {
+  cameraKeyChange, describeCamera, describeSlide, holeKeyOf, homeChange, slideChange, slideOf, HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS
+} from '../lib/camera_keys'
+import {
+  fitMove, fitTurn, fitZoom, lookDragged, lookHolding, lookSeen, pairLook, panFor, pictureAt, zoomToward, type Across, type Pan
+} from '../lib/camera_hand'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import type { HoleOnScreen } from '../lib/camera_pose'
-import { useScenePointerStore, type InteractionsUsed } from '../store/scene_pointer_store'
+import { sceneHand, useScenePointerStore, type InteractionsUsed } from '../store/scene_pointer_store'
 import { useFilmStore } from '../store/film_store'
 import { DEFAULT_PRESET } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
@@ -80,8 +85,20 @@ const DOUBLE_MS = 400
 const DOUBLE_SLOP = 24
 // The mouse's travel over the scene, CSS pixels, by which the visitor has found that the hole follows it
 const MOVE_FOUND = 120
-// Ctrl with the wheel, or a trackpad's pinch, zooms the camera by e^(-pixels / this) for the wheel's pixels
-const WHEEL_ZOOM_PIXELS = 300
+// The wheel zooms the camera by e^(-pixels / this) for the wheel's pixels: a quarter more a notch. A trackpad's
+// pinch, which the browser sends as the wheel with Ctrl, sends fewer pixels to a spread of the fingers
+const WHEEL_ZOOM_PIXELS = 450
+const PINCH_ZOOM_PIXELS = 300
+// The longest tick the wheel's zoom counts, s: after a stall it does not leap
+const ZOOM_TICK_SECONDS_MOST = 0.05
+// Alt with the wheel sizes the hole by e^(-pixels / this), and the square brackets by so many percent of the
+// frame's short side, with Shift the fine step; the hand never sizes it below this, which would lose it
+const WHEEL_SIZE_PIXELS = 600
+const SIZE_KEY = 0.5
+const FINE_SIZE_KEY = 0.1
+const SMALLEST_HAND_SIZE = 0.5
+// A menu the system asks for this soon after the right button lifted is that button's own, ms
+const RIGHT_UP_MS = 500
 // W A S D move the hole this share of the frame's short side on the screen, with Shift the fine share
 const HOLE_KEY_SHARE = 0.02
 const FINE_HOLE_KEY_SHARE = 0.004
@@ -89,7 +106,6 @@ const FINE_HOLE_KEY_SHARE = 0.004
 const SPEED_KEY_PIXELS = 100
 // In 3D a drag across the scene circles the camera around the black hole by this many degrees a pixel
 const ORBIT_DEGREES_PER_PIXEL = 0.3
-const MAX_CAMERA_PITCH = 89
 // The settings the title's words are drawn from: when one changes, they are drawn again
 const TITLE_KEYS = ['titleText', ...TITLE_DRAWN_KEYS] as const
 // How long after the scene is up the small programs an effect builds on first use start compiling
@@ -182,15 +198,21 @@ function ParticleCanvas () {
     // the canvas captures the pointer it was pressed with, so a gesture never starts or ends on the UI over it,
     // and a press on the UI never reaches the scene
     //   hole   the press picked up the black hole, which a drag carries
-    //   orbit  in 3D, away from the hole: a drag circles the camera round it
+    //   orbit  the left button or a finger in 3D, away from the hole: a drag circles the camera round it
+    //   slide  the right or the middle button, or the left with Shift: a drag slides the view, the 3D camera
+    //          across its own axes and the camera at rest over the picture it has zoomed into, which the left
+    //          button does too with 3D off. Not dragged, the right button opens the scene's menu and the
+    //          middle one puts the camera back
     //   swipe  a finger away from the hole with 3D off: a swipe up or down changes the speed
-    //   tap    a mouse or pen away from the hole with 3D off: a click switches the hole, a drag does nothing
-    //   pinch  two fingers: their spread zooms the camera
-    //   spent  the gesture is over (Escape, or a pinch's first finger lifted) and waits for its pointers to lift
-    let gesture: 'none' | 'hole' | 'orbit' | 'swipe' | 'tap' | 'pinch' | 'spent' = 'none'
-    // The pointer that pressed, how it pressed (its type), where, and whether it has moved past the slop
+    //   tap    a mouse or pen away from the hole with 3D off and the whole picture on show: nothing to drag
+    //   pinch  two fingers: their spread zooms the camera about the point between them, which they carry
+    //   spent  the gesture is over (Escape, a menu, or a pinch's first finger lifted) and waits for its pointers to lift
+    let gesture: 'none' | 'hole' | 'orbit' | 'slide' | 'swipe' | 'tap' | 'pinch' | 'spent' = 'none'
+    // The pointer that pressed, how it pressed (its type and, of a mouse or pen, its button: 0 the left, 1 the
+    // middle, 2 the right), where, and whether it has moved past the slop
     let gestureId = -1
     let gestureType = 'mouse'
+    let gestureButton = 0
     let pressX = 0
     let pressY = 0
     let dragged = false
@@ -201,9 +223,18 @@ function ParticleCanvas () {
     let holeFromX = 0
     let holeFromY = 0
     let holeFromHeld = false
-    // The camera's angles at the press, for an orbit and for Escape
+    // The camera at the press, for a drag and for Escape: its angles, its pan, its move across its own axes
     let orbitFromYaw = 0
     let orbitFromPitch = 0
+    let panFromX = 0
+    let panFromY = 0
+    let slideFromRight = 0
+    let slideFromUp = 0
+    // Whether a slide pans the camera at rest or moves the 3D camera, the pixels a radius of that move is
+    // drawn in, and whether the slide has said that the whole picture has nowhere to go
+    let slidePans = false
+    let slideUnit = 1
+    let slideSaid = false
     let swipeY = 0
     // The second finger of a pinch, where each finger is now, and the spread and zoom it began at
     let pinchId = -1
@@ -217,16 +248,38 @@ function ParticleCanvas () {
     let tapTime = -Infinity
     let tapX = 0
     let tapY = 0
+    // When the right button last lifted, for the menu the system asks for after it
+    let rightUpAt = -Infinity
     // The mouse's travel over the scene, until the visitor has found that the hole follows it
     let travelled = 0
     let travelX = NaN
     let travelY = NaN
-    // The zoom the wheel turns, kept finer than the slider's step so a slow pinch still moves it
-    let wheelZoom = 1
+    // The zoom the wheel heads for, the frame its tween runs in, when it last ran and the zoom it last wrote:
+    // a zoom that stands elsewhere was moved by another hand, and the tween ends
+    let zoomGoal = 1
+    let zoomTweenId = 0
+    let zoomTweenAt = 0
+    let zoomWrote = NaN
+    // The hole's size the wheel turns, kept finer than the slider's step so a slow turn still moves it
+    let handSize = NaN
     let canvasCursor = ''
     // Where the last frame drew the hole, and where its spring heads to put it under the pointer: scratch
     const holeSeen: HoleOnScreen = { x: 0, y: 0, radius: 0 }
     const heading = { x: 0, y: 0 }
+    // Where the last frame laid its zoom, and where the frame at a slide's press did: scratch. The point of the
+    // picture a zoom holds and where on the screen it holds it; the look a slide began with, the look being
+    // laid, a pair's part of it, and what the hand writes of it
+    const zoomSeen: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+    const seenFrom: ZoomSeen = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+    const anchor: Across = { x: 0, y: 0 }
+    const anchorAt: Across = { x: NaN, y: NaN }
+    const lookFrom: Across = { x: 0, y: 0 }
+    const look: Across = { x: 0, y: 0 }
+    const pairPart: Across = { x: 0, y: 0 }
+    const pan: Pan = { cameraX: 0, cameraY: 0 }
+    const zoomed = { cameraZoom: 1, cameraX: 0, cameraY: 0 }
+    const moved = { cameraMoveRight: 0, cameraMoveUp: 0 }
+    const turn = { cameraYaw: 0, cameraPitch: 0 }
     const speedDial = createSpeedDial()
 
     // Loop timing
@@ -566,19 +619,23 @@ function ParticleCanvas () {
     }
     // The viewer switched the hole between following and anchored on the scene itself: the indicator says so
     const tellSwitched = () => useScenePointerStore.setState(state => ({ switched: state.switched + 1 }))
+    // A value the hand moved that the picture does not show as a number, said for a moment where the hints stand
+    const say = (said: string, saidValue = '') => useScenePointerStore.setState(state => ({ said, saidValue, told: state.told + 1 }))
+    const sayZoom = (zoom: number) => say(SIMULATION_SETTING_SPECS.cameraZoom.label, SIMULATION_SETTING_SPECS.cameraZoom.format(zoom))
 
-    // Whether a press of this kind at (x, y) picks up the black hole where the last frame drew it, at every
-    // pose of the camera (scene.seeHole). A finger picks it up following or anchored, as it has no hover to
-    // follow; a mouse or pen picks up an anchored hole alone, as a following one is already under it
-    const picksUpHole = (x: number, y: number, pointerType: string) => {
-      const touch = pointerType === 'touch'
-      if (!touch && useParticleStore.getState().blackHoleFollowing) return false
+    // Whether (x, y) is on the black hole where the last frame drew it, at every pose of the camera
+    // (scene.seeHole): within so many of its shadow's radii, or so many CSS pixels where that is more
+    const onHoleAt = (x: number, y: number, shadows: number, least: number) => {
       scene.seeHole(holeSeen)
-      if (holeSeen.radius <= 0) return false
-      const reach = touch
-        ? Math.max(holeSeen.radius * TOUCH_GRAB_SHADOWS, MIN_TOUCH_GRAB_RADIUS)
-        : Math.max(holeSeen.radius * MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS)
-      return Math.hypot(x - holeSeen.x, y - holeSeen.y) <= reach
+      return holeSeen.radius > 0 && Math.hypot(x - holeSeen.x, y - holeSeen.y) <= Math.max(holeSeen.radius * shadows, least)
+    }
+
+    // Whether a press of this kind at (x, y) picks up the black hole. A finger picks it up following or
+    // anchored, as it has no hover to follow; a mouse or pen picks up an anchored hole alone, as a following
+    // one is already under it
+    const picksUpHole = (x: number, y: number, pointerType: string) => {
+      if (pointerType === 'touch') return onHoleAt(x, y, TOUCH_GRAB_SHADOWS, MIN_TOUCH_GRAB_RADIUS)
+      return !useParticleStore.getState().blackHoleFollowing && onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS)
     }
 
     // Heads the hole for (x, y) on the screen, through the camera of the last frame (scene.headHoleFor): its
@@ -589,11 +646,11 @@ function ParticleCanvas () {
       pointer.y = Math.min(Math.max(heading.y, 0), scene.height)
     }
 
-    // The cursor and the words of a mouse resting on the scene: grab over a hole it can pick up, move in 3D,
-    // where a drag circles the camera, and the arrow elsewhere
+    // The cursor and the words of a mouse resting on the scene: grab over a hole it can pick up, the arrow
+    // elsewhere, since a drag does something everywhere
     const showHover = (x: number, y: number) => {
       const overHole = sceneIsLive() && picksUpHole(x, y, 'mouse')
-      setCanvasCursor(overHole ? 'grab' : sceneIsLive() && useParticleStore.getState().threeD ? 'move' : '')
+      setCanvasCursor(overHole ? 'grab' : '')
       tellPointer(overHole, false)
     }
 
@@ -608,14 +665,12 @@ function ParticleCanvas () {
     }
 
     // Turns the camera by how far the pointer has moved since the press: sideways around the black hole,
-    // up and down above and below it. The store is written only when an angle moves by a whole degree
+    // up and down above and below it, on a grain finer than its sliders' step, so it turns evenly
     const turnCamera = (x: number, y: number) => {
       const state = useParticleStore.getState()
-      const yaw = Math.round(orbitFromYaw + (x - pressX) * ORBIT_DEGREES_PER_PIXEL)
-      const wrapped = ((yaw + 180) % 360 + 360) % 360 - 180
-      const pitch = Math.round(Math.min(Math.max(orbitFromPitch + (y - pressY) * ORBIT_DEGREES_PER_PIXEL, -MAX_CAMERA_PITCH), MAX_CAMERA_PITCH))
+      fitTurn(orbitFromYaw + (x - pressX) * ORBIT_DEGREES_PER_PIXEL, orbitFromPitch + (y - pressY) * ORBIT_DEGREES_PER_PIXEL, turn)
       // One write for both angles: each write wakes every subscriber of the store
-      if (wrapped !== state.cameraYaw || pitch !== state.cameraPitch) useParticleStore.setState({ cameraYaw: wrapped, cameraPitch: pitch })
+      if (turn.cameraYaw !== state.cameraYaw || turn.cameraPitch !== state.cameraPitch) useParticleStore.setState(turn)
     }
 
     // The store is written only when the setting moves by a whole step
@@ -623,15 +678,88 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       const baseSpeed = turnSpeedDial(speedDial, state.baseSpeed, pixels, state.scrollSpeedStep)
       if (baseSpeed !== state.baseSpeed) state.setBaseSpeed(baseSpeed)
+      say(SIMULATION_SETTING_SPECS.baseSpeed.label, SIMULATION_SETTING_SPECS.baseSpeed.format(baseSpeed))
     }
 
-    // The camera's zoom set to `zoom`, held in its slider's range and written on its step
+    // The part of the camera's look that Pan in Pair adds, as `seen` drew it: the hand's pan leaves it alone
+    const readPair = (seen: ZoomSeen) => {
+      const state = useParticleStore.getState()
+      if (state.companionSize > 0 && state.cameraPair !== 0) pairLook(seen, state, pairPart)
+      else {
+        pairPart.x = 0
+        pairPart.y = 0
+      }
+    }
+
+    // The point of the picture under (x, y), which a zoom then holds there
+    const holdPoint = (x: number, y: number) => {
+      scene.seeZoom(zoomSeen)
+      pictureAt(zoomSeen, x, y, anchor)
+      anchorAt.x = x
+      anchorAt.y = y
+      readPair(zoomSeen)
+    }
+
+    // The camera's zoom set to `zoom`, with the point held (holdPoint) kept where it is on the screen: the
+    // zoom goes where the pointer is, not to the hole
     const zoomCamera = (zoom: number) => {
-      const { min, max, step } = SIMULATION_SETTING_SPECS.cameraZoom
-      wheelZoom = Math.min(Math.max(zoom, min), max)
-      const stepped = Number((min + Math.round((wheelZoom - min) / step) * step).toFixed(6))
-      if (stepped !== useParticleStore.getState().cameraZoom) useParticleStore.setState({ cameraZoom: stepped })
+      const state = useParticleStore.getState()
+      zoomed.cameraZoom = fitZoom(zoom)
+      zoomed.cameraX = state.cameraX
+      zoomed.cameraY = state.cameraY
+      scene.seeZoom(zoomSeen)
+      lookHolding(zoomSeen, anchor.x, anchor.y, anchorAt.x, anchorAt.y, zoomed.cameraZoom, look)
+      if (panFor(look, zoomSeen, pairPart, pan)) {
+        zoomed.cameraX = pan.cameraX
+        zoomed.cameraY = pan.cameraY
+      }
+      if (zoomed.cameraZoom !== state.cameraZoom || zoomed.cameraX !== state.cameraX || zoomed.cameraY !== state.cameraY) useParticleStore.setState(zoomed)
+      zoomWrote = zoomed.cameraZoom
       markUsed('zoom')
+    }
+
+    // A step of the wheel's zoom toward its goal: frame by frame and never past Cut at Zoom's jump, so the
+    // trails streak through it and are not cut. It ends at its goal, or when another hand has moved the zoom
+    // (its slider, a preset, Home)
+    const tweenZoom = (now: number) => {
+      zoomTweenId = 0
+      const zoom = useParticleStore.getState().cameraZoom
+      if (zoom !== zoomWrote) return
+      let next = zoomToward(zoom, zoomGoal, Math.min(Math.max(now - zoomTweenAt, 0) / 1000, ZOOM_TICK_SECONDS_MOST))
+      // A step shorter than the grain would leave the zoom where it is for ever
+      if (fitZoom(next) === zoom) next = zoomGoal
+      zoomTweenAt = now
+      zoomCamera(next)
+      sayZoom(zoomWrote)
+      if (zoomWrote !== fitZoom(zoomGoal)) zoomTweenId = requestAnimationFrame(tweenZoom)
+    }
+
+    // The wheel zooms the camera toward the point under the pointer, by e^(-pixels / perE)
+    const wheelZoom = (pixels: number, x: number, y: number, perE: number) => {
+      const state = useParticleStore.getState()
+      const tweening = zoomTweenId !== 0
+      // The point held stays the same while the wheel turns in one place
+      if (!tweening || x !== anchorAt.x || y !== anchorAt.y) holdPoint(x, y)
+      const { min, max } = SIMULATION_SETTING_SPECS.cameraZoom
+      zoomGoal = Math.min(Math.max((tweening ? zoomGoal : state.cameraZoom) * Math.exp(-pixels / perE), min), max)
+      if (input.reducedMotion) {
+        zoomCamera(zoomGoal)
+        sayZoom(zoomWrote)
+      } else if (!tweening) {
+        zoomWrote = state.cameraZoom
+        zoomTweenAt = performance.now()
+        zoomTweenId = requestAnimationFrame(tweenZoom)
+      }
+    }
+
+    // The hole's size set by the hand: on its slider's step, and never to nothing, which would take the hole
+    // from under the pointer
+    const sizeHole = (size: number) => {
+      const { max, step, format } = SIMULATION_SETTING_SPECS.blackHoleSize
+      handSize = Math.min(Math.max(size, SMALLEST_HAND_SIZE), max)
+      const stepped = Number((Math.round(handSize / step) * step).toFixed(6))
+      if (stepped !== useParticleStore.getState().blackHoleSize) useParticleStore.setState({ blackHoleSize: stepped })
+      say('Black Hole Size', format(stepped))
     }
 
     // The hole goes back to the middle of the screen and is anchored there: a double click or tap, or C
@@ -664,6 +792,31 @@ function ParticleCanvas () {
       tellSwitched()
     }
 
+    // The hole anchored at a point of the screen: the scene's menu puts it where it was opened
+    const putHole = (x: number, y: number) => {
+      headHole(x, y)
+      const state = useParticleStore.getState()
+      const wasFollowing = state.blackHoleFollowing
+      if (scene.width > 0 && scene.height > 0) state.anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
+      if (wasFollowing) tellSwitched()
+      markUsed('drag')
+    }
+
+    // The camera back where Home puts it: the middle button's click, the scene's menu, the button over the scene
+    const resetView = () => {
+      if (zoomTweenId) cancelAnimationFrame(zoomTweenId)
+      zoomTweenId = 0
+      const change = homeChange(useParticleStore.getState(), DEFAULT_PRESET.settings)
+      if (Object.keys(change).length > 0) useParticleStore.setState(change)
+      say('View reset')
+    }
+
+    // The scene's menu, opened at a point of the screen (scene_menu.tsx)
+    const openMenu = (x: number, y: number, byKey: boolean) => {
+      useScenePointerStore.setState({ menu: { x, y, onHole: onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS), byKey } })
+      markUsed('menu')
+    }
+
     // The hole, carried, is let go where it is: anchored there by a mouse or pen, its place saved with the
     // settings; a finger leaves it following or anchored as it was
     const dropHole = () => {
@@ -674,8 +827,48 @@ function ParticleCanvas () {
       else state.anchorBlackHoleAt(pointer.x / scene.width, pointer.y / scene.height)
     }
 
+    // A slide of the view begins: where the camera stands, for the drag and for Escape. The 3D camera moves
+    // across its own axes, a radius to as many pixels as the hole's shadow is drawn in, so the hole stays
+    // under the pointer; the camera at rest pans over the picture it has zoomed into
+    const startSlide = () => {
+      const state = useParticleStore.getState()
+      slidePans = !state.threeD
+      slideSaid = false
+      panFromX = state.cameraX
+      panFromY = state.cameraY
+      slideFromRight = state.cameraMoveRight
+      slideFromUp = state.cameraMoveUp
+      scene.seeZoom(seenFrom)
+      lookSeen(seenFrom, lookFrom)
+      readPair(seenFrom)
+      scene.seeHole(holeSeen)
+      slideUnit = holeSeen.radius > 0 ? holeSeen.radius : Math.max(seenFrom.radius * seenFrom.zoom, 1)
+    }
+
+    const slideCamera = (x: number, y: number) => {
+      const state = useParticleStore.getState()
+      if (slidePans) {
+        // The whole picture has nowhere to slide to
+        if (seenFrom.zoom <= 1 + 1e-6) {
+          if (!slideSaid) say('Zoom in to slide the view')
+          slideSaid = true
+          return
+        }
+        lookDragged(seenFrom, lookFrom, x - pressX, y - pressY, seenFrom.zoom, look)
+        if (!panFor(look, seenFrom, pairPart, pan)) return
+        if (pan.cameraX !== state.cameraX || pan.cameraY !== state.cameraY) useParticleStore.setState(pan)
+      } else {
+        // The picture goes with the pointer, so the camera goes the other way across, and up as the pointer
+        // goes down
+        moved.cameraMoveRight = fitMove(slideFromRight - (x - pressX) / slideUnit)
+        moved.cameraMoveUp = fitMove(slideFromUp + (y - pressY) / slideUnit)
+        if (moved.cameraMoveRight !== state.cameraMoveRight || moved.cameraMoveUp !== state.cameraMoveUp) useParticleStore.setState(moved)
+      }
+      markUsed('pan')
+    }
+
     // The gesture ends as it stands (`keep`), or is taken back (Escape, a pointer the browser took away): a
-    // carried hole heads back for where it was, a turned camera turns back, a pinch's zoom goes back
+    // carried hole heads back for where it was, a camera turned or slid goes back, a pinch's zoom goes back
     const endGesture = (keep: boolean) => {
       if (gesture === 'hole' && dragged) {
         if (keep) dropHole()
@@ -686,8 +879,10 @@ function ParticleCanvas () {
         }
       } else if (gesture === 'orbit' && dragged && !keep) {
         useParticleStore.setState({ cameraYaw: orbitFromYaw, cameraPitch: orbitFromPitch })
+      } else if (gesture === 'slide' && dragged && !keep) {
+        useParticleStore.setState(slidePans ? { cameraX: panFromX, cameraY: panFromY } : { cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp })
       } else if (gesture === 'pinch' && !keep) {
-        zoomCamera(zoomFrom)
+        useParticleStore.setState({ cameraZoom: zoomFrom, cameraX: panFromX, cameraY: panFromY })
       }
       delete canvas.dataset.gesture
       tellPointer(false, false)
@@ -697,7 +892,8 @@ function ParticleCanvas () {
       if (pointerId >= 0 && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
     }
 
-    // Two fingers on the scene: the first one's gesture ends as it stands, and their spread zooms the camera
+    // Two fingers on the scene: the first one's gesture ends as it stands; their spread zooms the camera about
+    // the point between them, and that point goes where they carry it
     const startPinch = (event: PointerEvent) => {
       endGesture(true)
       gesture = 'pinch'
@@ -706,25 +902,45 @@ function ParticleCanvas () {
       secondY = event.clientY
       canvas.setPointerCapture(event.pointerId)
       pinchFrom = Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1)
-      zoomFrom = useParticleStore.getState().cameraZoom
-      wheelZoom = zoomFrom
+      const state = useParticleStore.getState()
+      zoomFrom = state.cameraZoom
+      panFromX = state.cameraX
+      panFromY = state.cameraY
+      holdPoint((firstX + secondX) / 2, (firstY + secondY) / 2)
       canvas.dataset.gesture = 'pinch'
     }
 
     const handlePointerDown = (event: PointerEvent) => {
       if (!sceneIsLive()) return
       const touch = event.pointerType === 'touch'
+      // A press on the scene with its menu open closes the menu and does nothing else; the right button's goes
+      // on, to open the menu where it now is
+      if (useScenePointerStore.getState().menu) {
+        useScenePointerStore.setState({ menu: null })
+        if (gesture === 'none' && event.isPrimary && (touch || event.button !== 2)) {
+          canvas.setPointerCapture(event.pointerId)
+          gesture = 'spent'
+          gestureId = event.pointerId
+          gestureType = event.pointerType
+          gestureButton = 0
+          return
+        }
+      }
       if (gesture !== 'none') {
         // A second finger while the first one's gesture runs pinches; any other pointer waits for the lift
         if (touch && gestureType === 'touch' && pinchId < 0 && (gesture !== 'spent')) startPinch(event)
         return
       }
-      if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return
+      // The buttons past the right one are the browser's: back and forward
+      if (!event.isPrimary || event.button > 2) return
+      // The middle button's press would start the browser's own scroll
+      if (event.button === 1) event.preventDefault()
       canvas.setPointerCapture(event.pointerId)
       const x = event.clientX
       const y = event.clientY
       gestureId = event.pointerId
       gestureType = event.pointerType
+      gestureButton = touch ? 0 : Math.max(event.button, 0)
       pressX = x
       pressY = y
       firstX = x
@@ -734,7 +950,10 @@ function ParticleCanvas () {
       const state = useParticleStore.getState()
       orbitFromYaw = state.cameraYaw
       orbitFromPitch = state.cameraPitch
-      if (picksUpHole(x, y, event.pointerType)) {
+      if (gestureButton !== 0 || (!touch && event.shiftKey)) {
+        gesture = 'slide'
+        startSlide()
+      } else if (picksUpHole(x, y, event.pointerType)) {
         gesture = 'hole'
         grabOffsetX = holeSeen.x - x
         grabOffsetY = holeSeen.y - y
@@ -742,7 +961,11 @@ function ParticleCanvas () {
         holeFromY = pointer.y
         holeFromHeld = pointer.holding
       } else if (state.threeD) gesture = 'orbit'
-      else gesture = touch ? 'swipe' : 'tap'
+      else if (touch) gesture = 'swipe'
+      else if (state.cameraZoom > 1) {
+        gesture = 'slide'
+        startSlide()
+      } else gesture = 'tap'
       swipeY = y
     }
 
@@ -754,7 +977,7 @@ function ParticleCanvas () {
         pointer.holding = true
         tellPointer(false, true)
         setCanvasCursor('grabbing')
-      } else if (gesture === 'orbit') {
+      } else if (gesture === 'orbit' || gesture === 'slide') {
         setCanvasCursor('grabbing')
       }
     }
@@ -770,7 +993,10 @@ function ParticleCanvas () {
           secondX = x
           secondY = y
         } else return
+        anchorAt.x = (firstX + secondX) / 2
+        anchorAt.y = (firstY + secondY) / 2
         zoomCamera(zoomFrom * Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1) / pinchFrom)
+        markUsed('pan')
         return
       }
       if (gesture === 'none') {
@@ -794,6 +1020,8 @@ function ParticleCanvas () {
       } else if (gesture === 'orbit') {
         turnCamera(x, y)
         markUsed('orbit')
+      } else if (gesture === 'slide') {
+        slideCamera(x, y)
       } else if (gesture === 'swipe') {
         changeBaseSpeed((swipeY - y) * SWIPE_GAIN)
         swipeY = y
@@ -801,15 +1029,17 @@ function ParticleCanvas () {
       }
     }
 
-    // A click or a tap that did not drag: a double one sends the hole to the middle, a single click switches it
-    // between following and anchored; a single tap does nothing, as a finger has no hover for the hole to follow
-    const tapped = (x: number, y: number, now: number) => {
+    // A click or a tap that did not drag: a double one sends the hole to the middle. A single click sets a
+    // following hole down where it is, and picks up an anchored one when it is on it (`onHole`); beside an
+    // anchored hole it moves nothing, so a stray click never sends the hole across the scene. A single tap
+    // does nothing, as a finger has no hover for the hole to follow
+    const tapped = (x: number, y: number, now: number, onHole: boolean) => {
       const double = now - tapTime < DOUBLE_MS && Math.hypot(x - tapX, y - tapY) < DOUBLE_SLOP
       tapTime = double ? -Infinity : now
       tapX = x
       tapY = y
       if (double) centreHole()
-      else if (gestureType !== 'touch') switchHole(x, y)
+      else if (gestureType !== 'touch' && (onHole || useParticleStore.getState().blackHoleFollowing)) switchHole(x, y)
     }
 
     const handlePointerUp = (event: PointerEvent) => {
@@ -828,7 +1058,14 @@ function ParticleCanvas () {
       if (was !== 'spent') endGesture(true)
       gesture = 'none'
       gestureId = -1
-      if (was !== 'spent' && !wasDragged) tapped(event.clientX, event.clientY, event.timeStamp)
+      if (was !== 'spent' && !wasDragged) {
+        // Not dragged, the right button asks for the scene's menu and the middle one puts the camera back
+        if (gestureButton === 2) {
+          rightUpAt = event.timeStamp
+          openMenu(event.clientX, event.clientY, false)
+        } else if (gestureButton === 1) resetView()
+        else tapped(event.clientX, event.clientY, event.timeStamp, was === 'hole')
+      } else if (gestureButton === 2) rightUpAt = event.timeStamp
       if (event.pointerType === 'mouse') showHover(event.clientX, event.clientY)
       else setCanvasCursor('')
     }
@@ -857,6 +1094,31 @@ function ParticleCanvas () {
       if (gesture !== 'none' || event.pointerType !== 'mouse') return
       setCanvasCursor('')
       tellPointer(false, false)
+    }
+
+    // The browser's own menu never opens over the scene. The right button's press and lift open the scene's
+    // (handlePointerUp), since some systems ask for a menu at the press, before a drag can be told from a
+    // click; what comes here with no right button behind it is the keyboard's ask (Shift+F10, the Menu key),
+    // answered at the hole, or a finger's long press, answered where it rests
+    const handleContextMenu = (event: MouseEvent) => {
+      event.preventDefault()
+      if (!sceneIsLive()) return
+      if ((gesture !== 'none' && gestureButton === 2) || event.timeStamp - rightUpAt < RIGHT_UP_MS) return
+      if (gesture !== 'none' && gesture !== 'spent' && gestureType === 'touch') {
+        if (dragged) return
+        endGesture(true)
+        gesture = 'spent'
+        openMenu(event.clientX, event.clientY, false)
+        return
+      }
+      scene.seeHole(holeSeen)
+      if (holeSeen.radius > 0) openMenu(holeSeen.x, holeSeen.y, true)
+      else openMenu(scene.width / 2, scene.height / 2, true)
+    }
+
+    // The middle button's press starts no scroll of the browser's, where it still tells the mouse's own event
+    const handleMouseDown = (event: MouseEvent) => {
+      if (event.button === 1) event.preventDefault()
     }
 
     // Escape takes back the gesture under way: the hole goes back to where it was, the camera turns back. The
@@ -893,11 +1155,21 @@ function ParticleCanvas () {
     }
 
     // The camera and the hole from the keyboard, while the scene has the focus (camera_keys.ts): the arrows
-    // circle the 3D camera or pan the camera at rest, plus and minus zoom, Home resets; W A S D move the hole
-    // on the screen, Enter or Space switches it between following and anchored, C sends it to the middle, Page
-    // Up and Page Down change the speed. A screen reader is told where the camera or the hole now is
+    // circle the 3D camera or pan the camera at rest, plus and minus zoom, I J K L slide the view, Home
+    // resets; W A S D move the hole on the screen, the square brackets size it, Enter or Space switches it
+    // between following and anchored, C sends it to the middle, Page Up and Page Down change the speed. A
+    // screen reader is told where the camera or the hole now is
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey || !sceneIsLive()) return
+      const slide = slideOf(event.code)
+      if (slide) {
+        event.preventDefault()
+        const change = slideChange(slide, event.shiftKey, useParticleStore.getState())
+        if (Object.keys(change).length > 0) useParticleStore.setState(change)
+        markUsed('pan')
+        if (statusRef.current) statusRef.current.textContent = describeSlide(useParticleStore.getState())
+        return
+      }
       const holeKey = holeKeyOf(event.code, event.key)
       if (holeKey) {
         event.preventDefault()
@@ -912,6 +1184,9 @@ function ParticleCanvas () {
         } else if (holeKey === 'faster' || holeKey === 'slower') {
           changeBaseSpeed((holeKey === 'faster' ? 1 : -1) * SPEED_KEY_PIXELS)
           said = `${SIMULATION_SETTING_SPECS.baseSpeed.label} ${SIMULATION_SETTING_SPECS.baseSpeed.format(useParticleStore.getState().baseSpeed)}`
+        } else if (holeKey === 'larger' || holeKey === 'smaller') {
+          sizeHole(useParticleStore.getState().blackHoleSize + (holeKey === 'larger' ? 1 : -1) * (event.shiftKey ? FINE_SIZE_KEY : SIZE_KEY))
+          said = `Black hole size ${SIMULATION_SETTING_SPECS.blackHoleSize.format(useParticleStore.getState().blackHoleSize)}`
         } else {
           const step = Math.min(scene.width, scene.height) * (event.shiftKey ? FINE_HOLE_KEY_SHARE : HOLE_KEY_SHARE)
           scene.seeHole(holeSeen)
@@ -938,23 +1213,33 @@ function ParticleCanvas () {
       if (statusRef.current) statusRef.current.textContent = describeCamera(event.key, useParticleStore.getState())
     }
 
-    // The wheel over the scene changes the speed; with Ctrl, or as a trackpad's pinch (which the browser sends
-    // as the wheel with Ctrl), it zooms the camera smoothly instead of the page. Over the panels the wheel is
-    // theirs: it never reaches the canvas
+    // The wheel over the scene zooms the camera toward the pointer, as a trackpad's pinch does (which the
+    // browser sends as the wheel with Ctrl); with Shift it changes the speed, with Alt the hole's size. The
+    // page behind never scrolls or zooms by it. Over the deck the wheel is the deck's: it never reaches the
+    // canvas
     const handleWheel = (event: WheelEvent) => {
       if (!sceneIsLive()) return
-      const pixels = wheelPixels(event.deltaY, event.deltaMode, window.innerHeight)
-      if (event.ctrlKey) {
-        event.preventDefault()
-        const zoom = useParticleStore.getState().cameraZoom
-        // The finer zoom the wheel keeps holds while the slider has not moved it elsewhere
-        const from = Math.abs(wheelZoom - zoom) < SIMULATION_SETTING_SPECS.cameraZoom.step ? wheelZoom : zoom
-        zoomCamera(from * Math.exp(-pixels / WHEEL_ZOOM_PIXELS))
-        return
-      }
-      changeBaseSpeed(pixels)
-      markUsed('scroll')
+      event.preventDefault()
+      // With Shift some browsers turn the wheel sideways
+      const delta = event.shiftKey && event.deltaY === 0 ? event.deltaX : event.deltaY
+      const pixels = wheelPixels(delta, event.deltaMode, window.innerHeight)
+      if (pixels === 0) return
+      if (event.shiftKey) {
+        changeBaseSpeed(pixels)
+        markUsed('scroll')
+      } else if (event.altKey) {
+        const size = useParticleStore.getState().blackHoleSize
+        // The finer size the wheel keeps holds while the slider has not moved it elsewhere
+        const from = Math.abs(handSize - size) < SIMULATION_SETTING_SPECS.blackHoleSize.step ? handSize : size
+        sizeHole(from * Math.exp(-pixels / WHEEL_SIZE_PIXELS))
+      } else wheelZoom(pixels, event.clientX, event.clientY, event.ctrlKey ? PINCH_ZOOM_PIXELS : WHEEL_ZOOM_PIXELS)
     }
+
+    // What the scene's menu and the button over the scene ask of the hand (scene_pointer_store.ts)
+    sceneHand.switchHole = () => switchHole()
+    sceneHand.centreHole = centreHole
+    sceneHand.putHole = putHole
+    sceneHand.resetView = resetView
 
     const handleMotionChange = () => {
       input.reducedMotion = motionQuery.matches
@@ -1052,6 +1337,8 @@ function ParticleCanvas () {
     canvas.addEventListener('lostpointercapture', handleLostCapture)
     canvas.addEventListener('pointerleave', handlePointerLeave)
     canvas.addEventListener('wheel', handleWheel, { passive: false })
+    canvas.addEventListener('contextmenu', handleContextMenu)
+    canvas.addEventListener('mousedown', handleMouseDown)
     canvas.addEventListener('keydown', handleKeyDown)
     canvas.addEventListener('webglcontextlost', handleContextLost)
     canvas.addEventListener('webglcontextrestored', handleContextRestored)
@@ -1122,6 +1409,16 @@ function ParticleCanvas () {
       canvas.removeEventListener('lostpointercapture', handleLostCapture)
       canvas.removeEventListener('pointerleave', handlePointerLeave)
       canvas.removeEventListener('wheel', handleWheel)
+      canvas.removeEventListener('contextmenu', handleContextMenu)
+      canvas.removeEventListener('mousedown', handleMouseDown)
+      canvas.removeEventListener('keydown', handleKeyDown)
+      if (zoomTweenId) cancelAnimationFrame(zoomTweenId)
+      if (sceneHand.resetView === resetView) {
+        delete sceneHand.switchHole
+        delete sceneHand.centreHole
+        delete sceneHand.putHole
+        delete sceneHand.resetView
+      }
       canvas.removeEventListener('webglcontextlost', handleContextLost)
       canvas.removeEventListener('webglcontextrestored', handleContextRestored)
       document.removeEventListener('visibilitychange', syncLoop)

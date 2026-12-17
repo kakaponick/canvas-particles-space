@@ -93,18 +93,35 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   strong fill, a blend mode or a knob. Every value carries its unit, the spec's `unit` (one of
   `SETTING_UNITS`, written one way on every slider by `UNIT_FORMATS`), and is spoken through `aria-valuetext`.
 - **What the pointer does to the camera, the keyboard does too.** The scene is a Tab stop with a visible focus
-  edge; while it has the focus, the arrows, plus, minus and Home move the camera through the sliders' own
-  ranges, steps and names (`camera_keys.ts`), a status line beside the canvas tells a screen reader where the
-  camera is, and the hints at the bottom show the keys. So do the hole's gestures: W A S D move the hole (by the
-  keys' places, whatever the layout), Enter or Space switches it as a click does, C centres it as a double
-  click does, Page Down and Page Up change the speed as the wheel down and up do, Escape takes back a drag. A
-  new way to move the camera or the hole with the pointer gets its key there.
+  edge; while it has the focus, the keys move the camera through the sliders' own ranges and names
+  (`camera_keys.ts`), a status line beside the canvas tells a screen reader where the camera is, and the hints
+  at the bottom show the keys. A new way to move the camera or the hole with the pointer gets its key there.
+- **Each gesture has its key**: the arrows circle the 3D camera or pan the camera at rest, plus and minus zoom,
+  I J K L slide the view, Home puts the camera back; W A S D move the hole (both by the keys' places, whatever
+  the layout), the square brackets size it, Enter or Space switches it as a click does, C centres it as a
+  double click does, Page Down and Page Up change the speed, the Menu key opens the scene's menu, Escape takes
+  back a drag. Shift makes a step finer.
 - **A gesture on the scene is the canvas's own** (`particle_canvas.tsx`): Pointer Events on the canvas alone,
   the pointer captured from its press to its lift, so a press, a lift or a wheel on the UI never acts on the
   scene, and a drag that leaves the canvas still ends on it. Nothing acts before the scene is drawn and the
   opening hands it over. A press is a click or a tap until it moves 4 CSS pixels (a finger 10); past that it
   is a drag, and its lift clicks nothing. Two clicks or taps within 400 ms and 24 px are a double. Escape, a
-  `pointercancel` or a lost capture take a drag back: the hole heads back where it was, the camera turns back.
+  `pointercancel` or a lost capture take a drag back: the hole heads back where it was, the camera goes back.
+- **Each button of the mouse has its drag and its click.** The left: a drag circles the 3D camera, and with
+  3D off slides a picture that is zoomed in; a click sets a following hole down, or picks up the anchored
+  hole it is on, and beside an anchored hole moves nothing, so a stray click never sends the hole across the
+  scene. The right and the middle, and the left with Shift: a drag slides the view. Not dragged, the right
+  opens the scene's menu and the middle puts the camera back. No button opens the browser's menu or its
+  scroll.
+- **A slide of the view keeps what is under the pointer under it**: the 3D camera moves across its own axes
+  (Move Right, Move Up), a radius to as many pixels as the hole's shadow is drawn in; the camera at rest pans
+  over the picture it has zoomed into (Pan X, Pan Y), as far as the frame lets it, and the whole picture has
+  nowhere to slide, which the hints' place says.
+- **The scene has a menu of its own** (`scene_menu.tsx`), which a right-click, the Menu key or a finger's long
+  press opens, in the look of a row's menu: on the hole, what is done to the hole (follow or anchor, centre,
+  its card); elsewhere, the hole put at that point, the view reset, 3D View and the motion switched, the
+  camera's card. An item names the key that does the same. A press on the scene with the menu open closes it
+  and does nothing else.
 - **The hole is grabbed where it is drawn** (`scene.seeHole`), at every pose of the camera, in 2D and 3D: a
   mouse or pen picks up an anchored hole within 1.5 shadow radii (24 px at least), a finger a hole either way
   within 2.2 (48 px). A drag carries it in its own plane, the scene's plane at its depth, under the pointer
@@ -112,14 +129,24 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   anchored; a finger leaves it following or anchored as it was. A following hole follows the mouse over the
   canvas alone, never over the UI.
 - **Cursors and words say what a gesture will do**: grab over a hole the mouse can pick up, grabbing while it
-  or the camera is carried, move where a drag circles the 3D camera, the arrow elsewhere. Resting on the hole,
-  the hints say what it does (drag, click, double click); carrying it, how to drop it or take it back. The
-  viewer's own switch of the hole (a click, Enter, a double click, C) is confirmed for 2 s in the hints' place
-  by a filled or a hollow dot; a preset, saved settings, a film or a card switch it with no word.
-- **The wheel over the scene changes the speed; with Ctrl, or a trackpad's pinch, it zooms the camera**, by
-  e^(-pixels / 300) and so smoothly; two fingers on the scene pinch the zoom; the canvas takes no touch of the
-  browser's (`touch-action: none`), so a page scroll or zoom never fights a gesture. Over the deck the wheel
-  is theirs.
+  or the camera is carried, the arrow elsewhere, since a drag does something everywhere. Resting on the hole,
+  the hints say what it does; carrying it, how to drop it or take it back; otherwise the gestures not tried
+  yet, five at once. The viewer's own switch of the hole (a click, Enter, a double click, C) is confirmed for
+  2 s in the hints' place by a filled or a hollow dot; a preset, saved settings, a film or a card switch it
+  with no word.
+- **A value the hand moves that the picture shows as no number is said where the hints stand**, its name and
+  the number as its slider writes it, for as long as the hand moves it: the zoom, the speed, the hole's size.
+  A camera away from where Home puts it has its way back on the scene: Reset view at its foot
+  (`interaction_hints.tsx`), with the zoom while it is zoomed in, there only while the camera is away.
+- **The wheel over the scene zooms the camera toward the pointer**, by e^(-pixels / 450), a quarter more a
+  notch, eased frame by frame under Cut at Zoom's jump so the trails streak and are not cut
+  (`camera_hand.ts`). The point of the picture under the pointer stays under it (Pan X and Pan Y follow), as
+  far as the frame lets it. A trackpad's pinch is the same zoom, by e^(-pixels / 300), and two fingers on the
+  scene zoom about the point between them and carry it.
+- **With Shift the wheel changes the speed, with Alt the hole's size**, and the page behind never scrolls or
+  zooms by it; the canvas takes no touch of the browser's either (`touch-action: none`). Over the deck the
+  wheel is theirs. What the hand writes is finer than a slider's step (a tenth of a degree, a thousandth of
+  the zoom and of a radius), so a drag turns and slides evenly; a key moves by the slider's step.
 - **What the scene waits for is one line where the hints stand** (`scene_waits.tsx`), in their look after the page's
   turning ring (`Spinner`): a new wait joins its store (`scene_loads_store.ts`) and gets no corner, box or font of
   its own; the hints leave before it comes and come back after it has faded.

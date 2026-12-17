@@ -16,7 +16,9 @@
 //                                                          began with. A browser tool that writes only
 //                                                          under the session's checkout saves a
 //                                                          worktree's screenshots into that checkout's
-//                                                          scratch/
+//                                                          scratch/. While a script drives its page no
+//                                                          file of src/ is edited: the page loads anew
+//                                                          and reads as its settings were stored
 //   node scripts/screen.mjs stop                            stops this worktree's dev server (before the
 //                                                          worktree is removed)
 //   node scripts/screen.mjs status                          what the screen shows and the servers it knows

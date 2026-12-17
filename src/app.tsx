@@ -4,6 +4,7 @@ import ParticleCanvas from './components/particle_canvas'
 import Workspace from './components/workspace'
 import InteractionHints from './components/controls/interaction_hints'
 import SceneWaits from './components/controls/scene_waits'
+import SceneMenu from './components/scene_menu'
 import { FilmDrop, FilmMode } from './components/mode_shell'
 import { prefetchModes } from './lib/mode_chunks'
 import { useFilmStore } from './store/film_store'
@@ -17,6 +18,7 @@ function SceneOverlays () {
     <>
       <InteractionHints />
       <SceneWaits />
+      <SceneMenu />
     </>
   )
 }

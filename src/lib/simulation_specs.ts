@@ -472,7 +472,7 @@ export const SIMULATION_SETTING_SPECS = {
     // 8.8 c) at a dive of one power of ten a second
     scaleFlight: curved(spec('Scale Flight', 0, 2 * BASE_SPEED_MAX, BASE_SPEED_STEP, times(3), 'Flies as fast as Frame Size moves; 0 = off', { default: 0 }), 3),
     // Ends: 0, off; 8.8, its own range: past it one notch already crosses Base Speed's whole range
-    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'Speed change per wheel notch; 0 = off', { default: 0.015 }), 3),
+    scrollSpeedStep: curved(spec('Scroll Speed Step', 0, BASE_SPEED_MAX, BASE_SPEED_STEP, lightSpeeds(3), 'Speed per Shift + wheel notch; 0 = off', { default: 0.015 }), 3),
     // Ends: 0, one speed; 3, where the picture stops: the spread of speeds is 43 times, near its most (50), and
     // more only raises every speed, which Base Speed does
     speedVariance: curved(spec('Speed Variance', 0, 3, 0.05, plain(2), 'Spread of speeds between particles', { default: 0.15, gate: ['fieldEnabled'] }), 2),

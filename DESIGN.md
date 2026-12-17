@@ -241,6 +241,13 @@ A button is an outline: a strong hairline and `ink-2`, ink under the pointer. Ar
 turns `danger` on a 10% `danger` ground. A menu is `raised` with a strong-hairline edge; a button whose menu
 is open holds a 15% ink ground.
 
+### Over the scene (`controls/interaction_hints.tsx`, `scene_menu.tsx`)
+The hints are Label words with the carbon stroke, no ground. What is said for a moment in their place (the
+hole's switch, a value the hand moves) is one line on an 85% carbon ground with a strong hairline, its number
+in Data. Reset view is the same ground as an outline button at the scene's foot, right of the middle. The
+scene's menu is a row's menu: `raised`, a Micro line that names what it is for, items with an `ink-3` icon
+and, at the right, the key that does the same in Micro Geist Mono.
+
 ### Film mode (`film_mode.tsx`, `film_player.tsx`, `film_timeline.tsx`)
 The same world. The Films panel is a 340 px `surface` column, the film on show inverse. A transport button
 has no edge at rest and holds a 15% ink ground while on. The seek bar is a 4 px line that thickens to 6 px,

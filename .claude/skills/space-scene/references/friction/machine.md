@@ -16,6 +16,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   hidden from it.
 - Where: `scripts/chrome.mjs` (the habit, in its header), `docs/ux.md` (the card's and the Bench's drags).
 
+### The scene's gestures driven through a dev server whose sources were being edited (2026-12-17)
+- Missing: a kept check of the scene's hand (the wheel, each button's drag and click, two fingers, read off
+  `space.get`) on a page that does not load anew under it: a build served, or a driver that refuses while a
+  source changes.
+- Where: `scripts/screen.mjs` (the habit, at `dev`), `scripts/chrome.mjs`, `docs/ux.md` (the mouse's buttons,
+  the wheel).
+
 ### A full redesign of the UI, sent back twice by the operator (2026-12-17)
 - Missing: a measure of how much of a card stands empty, taken in the browser (its rows' height over its
   own), so compactness is a number before the operator sees a panel half empty; a thread with no old panel

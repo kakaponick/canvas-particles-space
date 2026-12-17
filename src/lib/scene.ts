@@ -111,6 +111,22 @@ export interface SceneCopy {
   bytes: number
 }
 
+/** Where a frame laid its zoom, CSS pixels: what layZoom (camera_pose.ts) was handed and what it laid */
+export interface ZoomSeen {
+  // The zoom as drawn: the Zoom setting times a blast's punch
+  zoom: number
+  // The zoom's fixed point
+  x: number
+  y: number
+  // What the zoom holds still while the camera looks nowhere: the hole, or a pair's centre
+  centreX: number
+  centreY: number
+  // The shadow's radius before the zoom, the length Pan X and Pan Y count in
+  radius: number
+  width: number
+  height: number
+}
+
 export interface Scene {
   // The frame as it was drawn last; read by input handling and readouts
   readonly frame: FrameInput
@@ -129,6 +145,9 @@ export interface Scene {
   // `out` (holeOnScreen of camera_pose.ts): the place a pointer grabs it, at every pose of the camera. Radius 0
   // while no hole is seen. Asked by the page's pointer between frames, never by a frame
   seeHole: (out: HoleOnScreen) => void
+  // Where the last frame laid its zoom, CSS pixels, into `out`: what a wheel or a drag of the picture reads to
+  // hold a point of it under the pointer (camera_hand.ts). Asked by the page's pointer between frames
+  seeZoom: (out: ZoomSeen) => void
   // The place the hole's spring heads for (pointer) to be drawn at (`x`, `y`) on the screen, CSS pixels, into
   // `out`, through the camera of the last frame (holeHeadingFor of camera_pose.ts): a hand carrying the hole
   // keeps it under the pointer, moving it in its own plane, however the camera has turned
@@ -1406,6 +1425,18 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     get speed () { return own.speed },
     get ringdown () { return own.ringdown },
     seeHole: (out) => holeOnScreen(out, frame.composite),
+    seeZoom: (out) => {
+      const { clocks, twoHoles, sights, zoomed } = parts.made
+      // Before the first frame nothing is zoomed
+      out.zoom = Math.max(zoomed.cameraZoom, 1)
+      out.x = zoomed.zoomX
+      out.y = zoomed.zoomY
+      out.centreX = sights.centreX
+      out.centreY = sights.centreY
+      out.radius = twoHoles.shadowRadius
+      out.width = clocks.viewportWidth
+      out.height = clocks.viewportHeight
+    },
     headHoleFor: (x, y, out) => {
       holeOnScreen(holeDrawn, frame.composite)
       holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
