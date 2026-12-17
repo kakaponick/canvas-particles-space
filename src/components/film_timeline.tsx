@@ -86,7 +86,7 @@ function Playhead ({ duration }: { duration: number }) {
 // What a lane's value is at the film's second. A leaf on the reported time
 function LaneValue ({ lane }: { lane: TimelineLane }) {
   const time = useFilmStore(state => state.seekTo ?? state.time)
-  return <span className="shrink-0 truncate text-right text-ink/70">{valueWords(lane, trackValue(lane.track, time))}</span>
+  return <span className="shrink-0 truncate text-right font-mono text-data font-medium tabular-nums leading-6 text-ink-2">{valueWords(lane, trackValue(lane.track, time))}</span>
 }
 
 // Dragging along the ruler or an empty stretch of a lane moves the film to that second
@@ -123,7 +123,7 @@ function Ruler ({ timeline }: { timeline: Timeline }) {
       <span className="px-2 leading-6 text-ink/50">{timeline.lanes.length} {timeline.lanes.length === 1 ? 'lane' : 'lanes'} · {clock(duration)}</span>
       <div {...scrub} className={cn(TIME, 'cursor-pointer touch-none select-none')} aria-hidden="true">
         {rulerMarks(duration).map(second => (
-          <span key={second} className="absolute top-0 h-full whitespace-nowrap border-l border-ink/20 pl-1 leading-6 text-ink/50" style={{ left: shareOf(second, duration) }}>{clock(second)}</span>
+          <span key={second} className="absolute top-0 h-full whitespace-nowrap border-l border-ink/20 pl-1 font-mono text-data tabular-nums leading-6 text-ink-3" style={{ left: shareOf(second, duration) }}>{clock(second)}</span>
         ))}
       </div>
     </div>
@@ -442,7 +442,7 @@ function FilmTimeline () {
       className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-ink/20 bg-surface text-label text-ink"
     >
       <header className="flex min-h-9 flex-wrap items-center gap-2 border-b border-ink/20 px-2 py-1">
-        <h2 className="text-[0.9375rem] font-semibold leading-5 text-ink">Timeline</h2>
+        <h2 className="text-title font-semibold text-ink">Timeline</h2>
         {timeline && source && (
           <>
             <Button variant="outline" size="icon" disabled={!canUndo} aria-label="Undo the last change" title="Undo (Ctrl+Z)" onClick={undo} className="h-6 w-6 rounded-sm">

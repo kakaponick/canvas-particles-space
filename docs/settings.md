@@ -59,9 +59,10 @@ the scene as an agent" keeps the rules.
   - `gate`: the settings that must be on for it to act (`'a|b'` either, `'!a'` off); `mode`: `'3d'` or
     `'flat'` where the other mode ignores it. A colour, a shape and words carry a `gate` too, and a switch has
     its own in `PLAIN_SETTING_GATES`. `set()` and a film's plan tell an agent `inert` from them
-    (`setting_gates.ts`), so each is read off the code and enters a spec once `node scripts/gates.mjs --keys
-    <key>` holds it to the picture. What no setting can say (something behind the hole, matter that reaches
-    a horizon) goes into the law's section of `knobs.md`.
+    (`setting_gates.ts`), and a card's row is dim by them (`setting_inert.ts`), so each is read off the
+    code and enters a spec once `node scripts/gates.mjs --keys <key>` holds it to the picture. What no
+    setting can say (something behind the hole, matter that reaches a horizon) goes into the law's section
+    of `knobs.md`.
   - `category`: the pane its row stands in, given by the run it is written in. A colour, a shape and words
     carry it too; a switch and the settings with no spec have theirs in `PLAIN_SETTING_CATEGORIES`.
 - **`space.measure()` is the scene's state in numbers** (`scene_measure.ts`, whose header says what it

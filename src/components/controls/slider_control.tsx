@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Slider } from '@/components/ui/slider'
 import { shiftBetween } from '../../store/setting_changes'
-import { useRowSearch } from './settings_scope'
-import { SearchLabel } from './search_label'
+import { useInert } from '../../store/setting_inert'
 import { RowGrip, RowReset } from './row_parts'
 
 interface SliderControlProps {
@@ -150,7 +149,7 @@ function SliderControl ({
   const descriptionId = description ? `${id}-description` : undefined
   const rowRef = useRef<HTMLDivElement>(null)
   // Found by its full name too (Planet Spin, Flow A Swirl), which its short label leaves to its group
-  const search = useRowSearch(ariaLabel ? `${label} ${ariaLabel}` : label, description)
+  const inert = useInert(settingKey)
   const containerRef = useRef<HTMLDivElement>(null)
   const crossesZero = min < 0 && max > 0
   const markValue = resetValue ?? (crossesZero ? 0 : undefined)
@@ -320,7 +319,7 @@ function SliderControl ({
       data-hint={description}
       data-hint-label={description ? name : undefined}
       data-hint-reset={description && markValue !== undefined ? formatValue(markValue) : undefined}
-      {...search}
+      data-inert={inert}
     >
       {!bare && <RowGrip settingKey={settingKey} name={name} />}
       <div
@@ -379,8 +378,8 @@ function SliderControl ({
         <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
-          <span className="min-w-0 truncate text-label text-ink/90"><SearchLabel text={label} hint={description} /></span>
-          <span className="row-value shrink-0 whitespace-nowrap font-mono text-data font-medium tabular-nums">{formatValue(value)}</span>
+          <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
+          <span data-row-value="" className="row-value shrink-0 whitespace-nowrap font-mono text-data font-medium tabular-nums">{formatValue(value)}</span>
         </div>
       </div>
       {!bare && (

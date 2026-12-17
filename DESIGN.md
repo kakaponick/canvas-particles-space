@@ -145,8 +145,12 @@ title faces, and no panel is set in them.
 - **Title** (600, 0.9375rem/1.25rem): the films panel's name and a dialog's.
 - **Label** (400, 0.8125rem/1rem): a row's name, a family's name, a menu's item, prose; 600 for a card's
   name and a group's heading.
-- **Data** (Geist Mono 500, 0.75rem/1rem, tabular figures): a value with its unit, a colour's hex.
+- **Data** (Geist Mono 500, 0.75rem/1rem, tabular figures): a value with its unit, a colour's hex, a film's
+  time.
 - **Micro** (400, 0.6875rem/1rem): a category's state line, a note, the Reset button; in Geist Mono, a count.
+
+These four are the only sizes of type (`text-title`, `text-label`, `text-data`, `text-micro`,
+`tailwind.config.js`), in the film mode as in the deck.
 
 ### Named Rules
 **The One Width Rule.** A number is Geist Mono in tabular figures and carries its unit; a name never is.
@@ -221,11 +225,14 @@ leading mark and the value take too.
 ### Other rows (`controls/settings_section.tsx`, `controls/row_parts.tsx`)
 A switch (a pill 1.75 by 1rem), a colour (a square swatch, its hex in Data) and a text stand on the row's
 grid over a hairline; a text keeps a Micro line under it for its problem, in `danger`. The grip takes the
-mark's place and colour under the pointer; the reset is an `ink-3` icon in the last cell.
+mark's place and colour under the pointer; the reset is an `ink-3` icon in the last cell. A row whose setting
+changes nothing as the scene stands has its name in `ink-3`, and on its default its value, its needle and
+its notch too.
 
 ### A category's rows (`controls/settings_section.tsx`, `deck/changed_list.tsx`)
 Over the rows one Micro line, `ink-3`, or ink while it says how to bring the category back, with a Reset
-button and the switch at its right. A group is a strong hairline and a 600 Label heading, never a frame; a
+button and the switch at its right, and a strong hairline under it, on which every column's first row
+starts. A group is a strong hairline and a 600 Label heading, never a frame; a
 group of Fine Tuning is 500 in `ink-2`. In the Changed card a category's name is a Micro heading over its
 rows.
 

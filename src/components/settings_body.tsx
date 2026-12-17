@@ -9,7 +9,7 @@ import SettingColor from './controls/setting_color'
 import SettingShape, { SettingText } from './controls/setting_shape'
 import SettingSwitch from './controls/setting_switch'
 import ColorPickerInput from './controls/color_picker_input'
-import SettingsSection, { SettingsFine, SettingsGroup, SettingsRow, SettingsSearchable, SettingsSwitch } from './controls/settings_section'
+import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import PresetControl, { ActivePresetName } from './controls/preset_control'
 
@@ -60,9 +60,7 @@ function SettingsBody () {
     <>
       <>
         <SettingsSection id="presets" action={<ActivePresetName />}>
-          <SettingsSearchable label="Presets" hint="Saved setups: apply, update, delete, save as">
-            <PresetControl />
-          </SettingsSearchable>
+          <PresetControl />
         </SettingsSection>
 
         <SettingsSection id="playback" action={<MeasuredFps />}>
@@ -137,9 +135,9 @@ function SettingsBody () {
             <SettingSlider field="trailIntensity" />
           </SettingsGroup>
           <SettingsGroup label="Colors">
-            <SettingsSearchable label="Particle Colors" hint="Palette of particle colors and how often each" rowKey={PALETTE_ROW}>
+            <SettingsBlock label="Particle Colors" hint="Palette of particle colors and how often each" rowKey={PALETTE_ROW}>
               <ColorPalette />
-            </SettingsSearchable>
+            </SettingsBlock>
           </SettingsGroup>
           {/* The share of the field born in orbit round the hole, which gravity alone moves */}
           <SettingsGroup label="Orbiting Matter">

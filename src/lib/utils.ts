@@ -4,7 +4,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 // The shell's own sizes of type (tailwind.config.js): named here as sizes, or a merge would take
 // `text-label` for a colour and drop it for the colour that follows
 const twMerge = extendTailwindMerge({
-  extend: { classGroups: { 'font-size': [{ text: ['label', 'data', 'micro'] }] } }
+  extend: { classGroups: { 'font-size': [{ text: ['title', 'label', 'data', 'micro'] }] } }
 })
 
 export function cn (...inputs: ClassValue[]) {

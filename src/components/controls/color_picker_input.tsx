@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
-import { useRowSearch } from './settings_scope'
-import { SearchLabel } from './search_label'
+import { useInert } from '../../store/setting_inert'
 import { RowGrip, RowReset } from './row_parts'
 
 interface ColorPickerInputProps {
@@ -23,7 +22,7 @@ interface ColorPickerInputProps {
 function ColorPickerInput ({ value, onChange, label, ariaLabel, description, resetValue, settingKey }: ColorPickerInputProps) {
   const descriptionId = useId()
   const rowRef = useRef<HTMLDivElement>(null)
-  const search = useRowSearch(ariaLabel ? `${label} ${ariaLabel}` : label, description)
+  const inert = useInert(settingKey)
   // The listener is attached once and reads the current props from here
   const live = useRef({ value, onChange, resetValue })
   live.current = { value, onChange, resetValue }
@@ -51,17 +50,17 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       data-hint={description}
       data-hint-label={description ? name : undefined}
       data-hint-reset={description && resetValue !== undefined ? resetValue.toUpperCase() : undefined}
-      {...search}
+      data-inert={inert}
     >
       <RowGrip settingKey={settingKey} name={name} />
       <label
         className="relative flex h-[1.625rem] min-w-0 cursor-pointer items-center gap-2 border-b border-rule px-0.5 transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
           focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
       >
-        <span className="min-w-0 flex-1 truncate text-label text-ink/90"><SearchLabel text={label} hint={description} /></span>
+        <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-ink/90">{label}</span>
         {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
         <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
-        <span aria-hidden="true" className="shrink-0 font-mono text-data font-medium tabular-nums text-ink">{value.toUpperCase()}</span>
+        <span aria-hidden="true" data-row-value="" className="shrink-0 font-mono text-data font-medium tabular-nums text-ink">{value.toUpperCase()}</span>
         <input
           type="color"
           value={value}

@@ -154,15 +154,15 @@ function NowLoaded () {
     <div className="flex flex-col border-b border-rule px-3 pb-3">
       {/* A long title wraps rather than hiding its end behind an ellipsis only a pointer can read */}
       <div className="flex items-baseline gap-3">
-        <h3 className="min-w-0 flex-1 break-words text-sm leading-5 text-ink">{title}</h3>
+        <h3 className="min-w-0 flex-1 break-words text-label leading-5 text-ink">{title}</h3>
         {facts && (
-          <p className="shrink-0 font-mono text-xs tabular-nums leading-5 text-ink/70">
+          <p className="shrink-0 font-mono text-data tabular-nums leading-5 text-ink-2">
             <span aria-hidden="true">{clock(facts.duration)}</span>
             <span className="sr-only">{`Length ${spokenLength(facts.duration)}`}</span>
           </p>
         )}
       </div>
-      <p className={cn('mt-1 min-h-10 text-xs leading-5 text-ink/80', !open && 'line-clamp-2')}>
+      <p className={cn('mt-1 min-h-10 text-label leading-5 text-ink-2', !open && 'line-clamp-2')}>
         {aboutComing
           ? (
             <>
@@ -386,7 +386,7 @@ function FilmRow ({ name, current, onOpen, onForget, aside, about, parts, busy =
             : current && <Play className="h-2.5 w-2.5 fill-current" />}
         </span>
         <span className="min-w-0 flex-1 break-words py-1.5 leading-4">{name}</span>
-        {aside && <span className="shrink-0 text-[11px] text-ink/60"><span className="sr-only">, </span>{aside}</span>}
+        {aside && <span className="shrink-0 text-micro text-ink-2"><span className="sr-only">, </span>{aside}</span>}
       </button>
       {parts && (
         <button
@@ -513,7 +513,7 @@ function LibrarySearch ({ query, onQuery, found }: { query: string, onQuery: (qu
             <X aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         )
-        : <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 border border-ink/25 px-1 text-[10px] leading-4 text-ink/60 [@media(pointer:coarse)]:hidden">/</kbd>}
+        : <kbd aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 border border-ink/25 px-1 text-micro text-ink-2 [@media(pointer:coarse)]:hidden">/</kbd>}
       <span id={hintId} className="sr-only">{SEARCH_HINT}</span>
       <span role="status" className="sr-only">{query !== '' ? `${found} ${found === 1 ? 'film' : 'films'} found` : ''}</span>
     </div>
@@ -708,7 +708,7 @@ function SaveVideo () {
                     <div className="absolute inset-y-0 w-px bg-ink" style={{ left: `${share}%` }} />
                   </>
                 )}
-              <span aria-hidden="true" className="absolute inset-0 flex items-center truncate whitespace-nowrap px-3 font-mono text-xs tabular-nums text-ink/90">
+              <span aria-hidden="true" className="absolute inset-0 flex items-center truncate whitespace-nowrap px-3 font-mono text-data tabular-nums text-ink/90">
                 Saving · {words}
               </span>
             </div>
@@ -946,7 +946,7 @@ function FilmMode () {
             max-md:top-auto max-md:bottom-0 max-md:h-[46dvh] max-md:w-full max-md:border-r-0 max-md:border-t motion-reduce:!animate-none"
         >
           <SheetHeader className="sticky -top-3 z-10 max-md:static -mx-3 -mt-3 min-h-[49px] flex-row items-center gap-2 space-y-0 border-b border-ink/20 bg-surface px-3 pb-2 pt-3 text-left sm:text-left">
-            <SheetTitle className="text-[0.9375rem] font-semibold leading-5 text-ink">
+            <SheetTitle className="text-title font-semibold text-ink">
               Films
             </SheetTitle>
             <SheetDescription className="sr-only">

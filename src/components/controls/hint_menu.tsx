@@ -5,7 +5,8 @@ import { isTextEntry } from '../../lib/utils'
 import { categoryOf, rowKindOf } from '../../store/setting_changes'
 import { useWorkspace } from '../../store/workspace_store'
 import { settingsCategory } from '../../lib/settings_categories'
-import { revealSetting } from '../deck/hosts'
+import { readGate } from '../../lib/simulation_specs'
+import { nameOfSetting, revealSetting } from '../deck/hosts'
 
 // A control that has a hint carries it on its row:
 //   data-hint         the one-line hint
@@ -13,9 +14,11 @@ import { revealSetting } from '../deck/hosts'
 //   data-hint-reset   its default, formatted, when it can go back to one; the menu's Reset sends the row
 //                     a `hint-reset` event
 //   data-setting-key  the setting it sets, when it can be pinned to the Bench
+//   data-inert        the entry of its gate that holds it back while it changes nothing (setting_inert.ts)
 // The panels draw no hint lines: the hint sits here, a right-click, Shift+F10 or a long press away, and
-// screen readers read the same text from the control's aria-describedby. Under the hint stand what the
-// keyboard does to a row in place of a drag: Pin, and on the Bench Move up, Move down and Unpin
+// screen readers read the same text from the control's aria-describedby. A row that changes nothing as the
+// scene stands says under its hint what it waits for, with the way to each such setting. Under them stand
+// what the keyboard does to a row in place of a drag: Pin, and on the Bench Move up, Move down and Unpin
 
 // A finger held this long without moving opens the menu, as a right-click would
 const LONG_PRESS_MS = 500
@@ -29,6 +32,8 @@ interface OpenMenu {
   label: string
   hint: string
   reset: string | undefined
+  // What holds the setting back, as its gate writes it: 'threeD', '!threeD', 'a|b'
+  inert: string | undefined
   // The setting the row sets, where it can be pinned, and whether the row stands on the Bench
   settingKey: string | undefined
   onBench: boolean
@@ -47,14 +52,17 @@ function readRow (row: HTMLElement) {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
     reset: row.dataset.hintReset,
+    inert: row.dataset.inert,
     settingKey: key !== undefined && rowKindOf(key) !== null ? key : undefined,
     onBench: row.closest('[data-bench]') !== null,
     listed: row.closest('[data-settings-category]') === null
   }
 }
 
-// Shows a setting's row in its category: the category chosen, Settings open, a folded group round it opened,
-// the row brought to the middle of the pane with the focus on its control
+// What a setting held back waits for, in the names its rows carry: 'Spin or Second Black Hole', '3D View off'
+const waitsFor = (entry: string) =>
+  readGate(entry).map(({ key, on }) => on ? nameOfSetting(key) : `${nameOfSetting(key)} off`).join(' or ')
+
 const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
   hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline-none`
 
@@ -243,6 +251,12 @@ function HintMenu () {
   if (menu.reset !== undefined) {
     items.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
   }
+  // The way to what a row held back waits for: its row, shown in its card
+  if (menu.inert !== undefined) {
+    for (const { key: needed } of readGate(menu.inert)) {
+      items.push({ label: `Go to ${nameOfSetting(needed)}`, icon: <LocateFixed />, run: done(() => revealSetting(needed), false) })
+    }
+  }
   if (key !== undefined) {
     if (at < 0) items.push({ label: 'Pin to the Bench', icon: <Pin />, run: done(() => pin(key)) })
     if (menu.onBench) {
@@ -287,7 +301,10 @@ function HintMenu () {
     >
       <div className="px-3 pb-2 pt-2">
         <p className="text-label font-semibold text-ink">{menu.label}</p>
-        <p id={hintId} className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
+        <div id={hintId}>
+          <p className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
+          {menu.inert !== undefined && <p className="text-label leading-5 text-ink">Changes nothing now: waits for {waitsFor(menu.inert)}</p>}
+        </div>
       </div>
       {items.length > 0 && (
         <div className="border-t border-rule py-1">

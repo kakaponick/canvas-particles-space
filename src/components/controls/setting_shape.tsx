@@ -4,8 +4,7 @@ import { DEFAULT_PRESET } from '../../store/preset_store'
 import { useShapeProblemStore } from '../../store/shape_problem_store'
 import { SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS, type SimulationShapeKey, type SimulationTextKey } from '../../lib/simulation_specs'
 import { readShapeSpec, shapeOrField } from '../../lib/shape_spec'
-import { useRowSearch } from './settings_scope'
-import { SearchLabel } from './search_label'
+import { useInert } from '../../store/setting_inert'
 import { RowGrip, RowReset } from './row_parts'
 
 const defaults = DEFAULT_PRESET.settings as Partial<Record<SimulationShapeKey | SimulationTextKey, string>>
@@ -50,7 +49,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
   const problemId = useId()
   const rowRef = useRef<HTMLDivElement>(null)
   const { label, hint, problemOf } = kind
-  const search = useRowSearch(label, hint)
+  const inert = useInert(field)
   const reset = defaults[field] ?? ''
   // An outside change (a preset, a film, the agent API) shows at once
   useEffect(() => setDraft(value), [value])
@@ -90,7 +89,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
       data-hint={hint}
       data-hint-label={label}
       data-hint-reset={reset || kind.empty}
-      {...search}
+      data-inert={inert}
     >
       <div className="row">
         <RowGrip settingKey={field} name={label} />
@@ -100,7 +99,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
           className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-rule px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-ink/[0.05] max-md:min-h-11 max-md:py-3.5
             focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
         >
-          <span className="shrink-0 text-label text-ink/90"><SearchLabel text={label} hint={hint} /></span>
+          <span data-row-name="" className="shrink-0 text-label text-ink/90">{label}</span>
           <textarea
             rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
             value={draft}

@@ -116,9 +116,9 @@ export function FilmDrop () {
   return (
     <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center rounded-sm border border-dashed border-ink bg-carbon/95">
       {over
-        ? <p aria-hidden="true" className="text-base font-semibold text-ink">Drop to play the film</p>
+        ? <p aria-hidden="true" className="text-title font-semibold text-ink">Drop to play the film</p>
         : (
-          <p className="flex items-center gap-2 text-base font-semibold text-ink">
+          <p className="flex items-center gap-2 text-title font-semibold text-ink">
             <Spinner className="h-4 w-4" />
             <span role="status">Opening the film</span>
           </p>

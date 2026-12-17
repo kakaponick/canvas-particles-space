@@ -7,6 +7,12 @@
 //
 // A script that draws with it takes the machine's turn first (turn.mjs). bench.mjs and the film server
 // (mcp/space_mcp.mjs) still open their browsers themselves, with the flags their measurements and films need.
+//
+// A drag with the browser's own mouse is Input.dispatchMouseEvent: a press, moves and a lift. A move with
+// the button held says `button: 'left'` beside `buttons: 1`, or the browser starts no drag from a draggable.
+// With Input.setInterceptDrags on it tells what is carried in an Input.dragIntercepted event, which `send`
+// does not hear (a script that needs it opens a socket of its own), and the rest of the drag is
+// Input.dispatchDragEvent with that data: dragEnter, dragOver, drop.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

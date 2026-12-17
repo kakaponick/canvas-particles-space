@@ -23,9 +23,10 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   (`deck/hosts.ts`) that a card takes in and gives back; the lists (Changed, the Bench) build the few rows
   they show.
 - **The palette finds a setting or a category by what is typed** (`/` from anywhere): the names of the
-  categories, and every setting's name, group, category and hint, read off the rows themselves. The arrows and
-  Enter take one: a category opens its card, a setting is shown in its card with its groups unfolded and the
-  focus on its control, so the arrows move it at once.
+  categories, and every setting's name, group, category and hint, read off the rows themselves; a setting
+  that is a block of rows (`SettingsBlock`, the particles' colours) says its own. The arrows and Enter take
+  one: a category opens its card, a setting is shown in its card with its groups unfolded and the focus on
+  its control, so the arrows move it at once.
 - **Nothing in a card moves when a value does.** A card's width is its columns', in rem, never its content's.
   A row is one grid (`.row`, `index.css`): the mark, the control, the reset, each cell there whether or not it
   shows anything. A count has a fixed width, a category's first line always says what it is or how to bring it
@@ -39,6 +40,10 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   (a second press confirms), its family's name and its row of the menu the count. The Changed card lists every
   such row under its category's name and keeps a row it listed, back on its default or not, until the card is
   closed, so a reset takes no row from under the pointer.
+- **A setting that changes nothing as the scene stands is dim** (`setting_inert.ts`, by its spec's `gate` and
+  `mode` as `setting_gates.ts` reads them): its name, and on its default its value and its needle, in the
+  third ink, as a category that draws nothing is in its menu. It still takes a value, and off its default it
+  keeps the colour of the way it moved. Its menu says what it waits for, in its rows' names, and goes to each.
 - **A setting sits with the thing it changes.** A category is one thing of the scene with one state of its
   own: a body, a light or a diagram that is on or off by itself is a category in its family
   (`SETTINGS_CATEGORY_RUNS`), never a group inside another's, so a neutron star or the camera's zoom is no
@@ -49,7 +54,8 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
 - **A category's runs of rows are `SettingsGroup`s**: a hairline over its rows and its name as a heading, no
   frame; the heading folds the group, and the fold is kept. A group whose first row already says the name is
   `quiet`: ruled without the name. In a card of several columns the groups flow down the columns, none cut
-  across two.
+  across two; a group's rule is drawn on the first line of its box and takes no room, so the rows of two
+  columns stand on one grid, and the category's own line covers the rule of a group that opens a column.
 - **A category's rarely moved settings sit in its Fine Tuning group** (`SettingsFine` in
   `settings_section.tsx`), open under its dashed rule after the category's own settings, across every column;
   it folds as a group does. A Fine Tuning group carries the name of the group it continues, an h5 under Fine
@@ -69,7 +75,7 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   `describe` loads, so the page's first script carries none of it. The menu (`hint_menu.tsx`, one for the
   page) opens on a right-click, Shift+F10, the Menu key or a long press, with the control's name, its hint,
   a reset where it has a default, and the Bench's items; a row offers it through `data-hint`,
-  `data-hint-label`, `data-hint-reset` and `data-setting-key`, and keeps the same text as an `sr-only` line
+  `data-hint-label`, `data-hint-reset`, `data-inert` and `data-setting-key`, and keeps the same text as an `sr-only` line
   tied to its control by `aria-describedby`. A card's rows carry their label and value alone: no hint lines,
   help icons or HELP toggle.
 - **A film's timeline is a dock under its player** (`film_timeline.tsx`), opened and closed by the transport's

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -6,17 +6,10 @@ import { categoryPanelId, settingsCategory } from '../../lib/settings_categories
 import type { SettingsCategoryId, SimulationSwitchKey } from '../../lib/simulation_specs'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
 import { changesOf, defaultOf, resetRows, shiftBetween, shiftOf, type Shift } from '../../store/setting_changes'
+import { useInert } from '../../store/setting_inert'
 import { useWorkspace } from '../../store/workspace_store'
-import { SearchLabel } from './search_label'
 import { hostOf, noteSwitch } from '../deck/hosts'
-import { SettingsScopeContext, useRowSearch, type SettingsScope } from './settings_scope'
 import { RowGrip, RowReset } from './row_parts'
-
-// A scope one level further in: a group's name added to its category's, for the search
-function useInnerScope (name: string, owned = false): SettingsScope {
-  const outer = useContext(SettingsScopeContext)
-  return useMemo(() => ({ text: `${outer?.text ?? ''} ${name}`, owned: owned || (outer?.owned ?? false) }), [outer, name, owned])
-}
 
 // A group's heading is one level under the heading it stands beneath: h4 under a category's h3, h5 under
 // Fine Tuning's h4
@@ -83,7 +76,7 @@ interface SettingsRowProps {
 // as one even column of rows
 export function SettingsRow ({ label, help, children, className, settingKey, shift = null, resetTo = '', onReset }: SettingsRowProps) {
   const helpId = useId()
-  const search = useRowSearch(label, help)
+  const inert = useInert(settingKey)
   const rowRef = useRef<HTMLDivElement>(null)
   const reset = useRef(onReset)
   reset.current = onReset
@@ -106,11 +99,11 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
       data-hint={help}
       data-hint-label={help ? label : undefined}
       data-hint-reset={help && onReset ? resetTo : undefined}
-      {...search}
+      data-inert={inert}
     >
       <RowGrip settingKey={settingKey} name={label} />
       <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11">
-        <span className="min-w-0 truncate text-label text-ink/90"><SearchLabel text={label} hint={help} /></span>
+        <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
         <div className="flex shrink-0 items-center gap-2 self-stretch">{children(help ? helpId : undefined)}</div>
       </div>
       <RowReset shown={shift !== null && onReset !== undefined} name={label} to={resetTo} onReset={() => onReset?.()} />
@@ -119,25 +112,22 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
   )
 }
 
-interface SettingsSearchableProps {
-  // What the search finds the block by
+interface SettingsBlockProps {
+  // What the palette finds the block by, as it finds a row by its name and its hint
   label: string
-  hint?: string
-  // The row the block is, for a block that is one setting (the particles' palette): off its default, the
-  // Changed view lists it
-  rowKey?: string
+  hint: string
+  // The one setting the block is (the particles' palette): off its default, its group's head says so
+  rowKey: string
   children: ReactNode
 }
 
-// A block the search shows or passes over as a whole, such as the preset list or the particle colours,
-// whose own rows mean nothing apart from it
-export function SettingsSearchable ({ label, hint, rowKey, children }: SettingsSearchableProps) {
-  const shift = useParticleStore(state => (rowKey ? shiftOf(rowKey, state) : null))
-  const search = useRowSearch(label, hint)
-  const scope = useInnerScope(label, true)
+// A setting that is a block of rows of its own, the particles' colours, whose rows mean nothing apart from
+// it: it stands in its group as one setting, found and shown as a row is (deck/hosts.ts)
+export function SettingsBlock ({ label, hint, rowKey, children }: SettingsBlockProps) {
+  const shift = useParticleStore(state => shiftOf(rowKey, state))
   return (
-    <div data-changed={shift ?? undefined} {...search}>
-      <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+    <div data-setting-key={rowKey} data-block-name={label} data-block-hint={hint} data-changed={shift ?? undefined}>
+      {children}
     </div>
   )
 }
@@ -166,7 +156,6 @@ interface SettingsGroupProps {
 export function SettingsGroup ({ label, quiet = false, children }: SettingsGroupProps) {
   const labelId = useId()
   const rowsId = useId()
-  const scope = useInnerScope(label ?? '')
   const Heading = useContext(GroupHeadingContext)
   const outer = useContext(GroupPathContext)
   const path = `${outer}/${label ?? ''}`
@@ -181,7 +170,10 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
       data-group-quiet={quiet || !label ? '' : undefined}
       data-folded={folds && folded ? '' : undefined}
       data-fold-path={path}
-      className="mt-4 border-t border-rule-strong first:mt-0 [[data-settings-group]_&]:mt-2 [[data-settings-group]_&]:border-t-0"
+      // Its rule is drawn on the first line of its box and takes no room, so the rows of two columns stand on
+      // one grid; at the top of a column it lies under the category's own line, which covers that line
+      className="relative mt-4 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-rule-strong before:content-[''] first:mt-0
+        [[data-settings-group]_&]:mt-2 [[data-settings-group]_&]:before:hidden"
     >
       {label && (
         <Heading data-group-head="" className="flex h-7 items-stretch">
@@ -195,7 +187,7 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
               [[data-settings-group]_[data-settings-group]_&]:text-ink-2"
           >
             <span aria-hidden="true" className="flex justify-center"><span data-group-pip="" className="h-[0.3125rem] w-[0.3125rem]" /></span>
-            <span data-group-name="" className="truncate px-0.5 text-label font-semibold"><SearchLabel text={label} heading /></span>
+            <span data-group-name="" className="truncate px-0.5 text-label font-semibold">{label}</span>
             {folds && (
               <span aria-hidden="true" className="flex justify-center text-ink-3 transition-colors duration-100 group-hover/fold:text-ink">
                 {folded ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -206,7 +198,7 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
       )}
       <div id={rowsId} data-group-rows="" className={label ? undefined : 'pt-1.5'}>
         <GroupPathContext.Provider value={path}>
-          <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+          {children}
         </GroupPathContext.Provider>
       </div>
     </div>
@@ -224,7 +216,6 @@ interface SettingsFineProps {
 export function SettingsFine ({ children }: SettingsFineProps) {
   const headerId = useId()
   const rowsId = useId()
-  const scope = useInnerScope('Fine Tuning')
   const outer = useContext(GroupPathContext)
   const path = `${outer}/fine`
   const { folded, toggle } = useFold(path)
@@ -251,7 +242,7 @@ export function SettingsFine ({ children }: SettingsFineProps) {
       <div id={rowsId} data-group-rows="" className="pane-columns">
         <GroupHeadingContext.Provider value="h5">
           <GroupPathContext.Provider value={path}>
-            <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+            {children}
           </GroupPathContext.Provider>
         </GroupHeadingContext.Provider>
       </div>
@@ -364,13 +355,13 @@ function SettingsSection ({ id, switchField, action, children }: SettingsSection
   // What the line says while the category draws nothing, in the words its state calls for
   const offNote = useParticleStore(state => (on && off && !on(state) ? (typeof off === 'function' ? off(state) : off) : null))
   const changed = useParticleStore(state => changesOf(state).byCategory[id] ?? 0)
-  const scope = useInnerScope(title)
   const stateId = useId()
   noteSwitch(id, switchField)
 
   return createPortal(
     <section id={categoryPanelId(id)} aria-label={title} aria-describedby={stateId} data-settings-category={id} className="[outline:none]">
-      <div className="sticky top-0 z-[5] flex h-7 items-center gap-2 border-b border-rule bg-surface pl-3 pr-1.5">
+      {/* Its rule lies on the first line of the columns under it, over the rule of a group that opens one */}
+      <div className="sticky top-0 z-[5] -mb-px flex h-7 items-center gap-2 border-b border-rule-strong bg-surface pl-3 pr-1.5">
         {/* One line, always: what the category is, or how to bring its effect back */}
         <p id={stateId} data-settings-note="" className={cn('min-w-0 flex-1 truncate text-micro', offNote ? 'text-ink' : 'text-ink-3')}>
           {offNote ?? help}
@@ -380,8 +371,8 @@ function SettingsSection ({ id, switchField, action, children }: SettingsSection
         {switchField && <HeadSwitch field={switchField} title={title} />}
       </div>
       <GroupPathContext.Provider value={id}>
-        <div className="pane-columns pb-2 pt-1">
-          <SettingsScopeContext.Provider value={scope}>{children}</SettingsScopeContext.Provider>
+        <div className="pane-columns pb-2">
+          {children}
         </div>
       </GroupPathContext.Provider>
     </section>,

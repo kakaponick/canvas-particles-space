@@ -66,7 +66,8 @@ export default {
         mono: ['Geist Mono', 'ui-monospace', 'monospace']
       },
       fontSize: {
-        // A row's name, a number, a note
+        // A panel's or a dialog's name, a row's name, a number, a note
+        title: ['0.9375rem', '1.25rem'],
         label: ['0.8125rem', '1rem'],
         data: ['0.75rem', '1rem'],
         micro: ['0.6875rem', '1rem']

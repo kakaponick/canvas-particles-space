@@ -47,16 +47,27 @@ export function settingIndex () {
     host.querySelectorAll<HTMLElement>('[data-setting-key]').forEach((row) => {
       const key = row.dataset.settingKey
       if (!key || row.dataset.headSwitch !== undefined) return
-      const control = row.querySelector('[role="slider"], [role="switch"], input, textarea')
-      const name = row.dataset.hintLabel ?? control?.getAttribute('aria-label') ?? row.querySelector('[data-row-name]')?.textContent ?? ''
+      // A setting that is a block of rows (SettingsBlock) says its name and its hint itself
+      const block = row.dataset.blockName
+      const control = block === undefined ? row.querySelector('[role="slider"], [role="switch"], input, textarea') : null
+      const name = block ?? row.dataset.hintLabel ?? control?.getAttribute('aria-label') ?? row.querySelector('[data-row-name]')?.textContent ?? ''
       if (!name) return
       const group = row.closest('[data-settings-group]')?.querySelector('[data-group-name]')?.textContent ?? ''
-      found.push({ key, name: name.trim(), hint: row.dataset.hint ?? '', group: group.trim(), category })
+      found.push({ key, name: name.trim(), hint: row.dataset.blockHint ?? row.dataset.hint ?? '', group: group.trim(), category })
     })
   }
   // Kept only once the categories are built, so a search asked before them finds them later
   if (found.length > 0) index = found
   return found
+}
+
+// A setting's name as its row says it; a category's own switch is named by its category
+export function nameOfSetting (key: string) {
+  const row = settingIndex().find(found => found.key === key)
+  if (row) return row.name
+  const category = categoryOf(key)
+  const head = category ? hostOf(category).querySelector<HTMLElement>(`[data-head-switch][data-setting-key="${CSS.escape(key)}"]`) : null
+  return head?.dataset.hintLabel ?? key
 }
 
 // Shows a setting's row in its category's card: the card opened if it is not, the groups round the row

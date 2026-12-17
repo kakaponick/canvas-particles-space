@@ -1157,7 +1157,7 @@ function ParticleCanvas () {
       <p ref={statusRef} role="status" className="sr-only" />
       <SceneLoading count={unsupported !== null ? null : building} />
       {unsupported !== null && (
-        <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center text-sm text-ink">
+        <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center text-label text-ink">
           This experience needs WebGL 2. {unsupported}
         </div>
       )}

@@ -159,26 +159,25 @@ and meaning; `window.space.describe()` reads the same text. The groups:
 ## Driving the scene from the console
 
 Open the page with `?agent` in the address (in development `window.space` is always there) and call
-`space.help()` in the console: it lists every command. `space.describe()` and `space.intro.describe()` list
-every setting and intro parameter with its range, default and meaning; `space.set({ gravityStrength: 5 })`,
-`space.reset()` and `space.preset.apply('Schwarzschild')` change the scene, and `space.intro.*` drives the
-opening's timeline. The API is a separate chunk that visitors without `?agent` never download. The
-`space-scene` skill in `.claude/skills/` is the manual for agents.
+`space.help()` in the console: it lists every command. `space.describe()` lists every setting with its range,
+default and meaning; `space.set({ gravityStrength: 5 })`, `space.reset()` and
+`space.preset.apply('Schwarzschild')` change the scene, and `space.opening.replay()` and `space.opening.skip()`
+play the page's opening again and end it. The API is a separate chunk that visitors without `?agent` never
+download. The `space-scene` skill in `.claude/skills/` is the manual for agents.
 
 ## Films
 
 The scene can be rendered to an mp4 (1 s to an hour, H.264, up to 4K and 240 fps) from one JSON description: its length and
-frame, a seed, starting settings, and a timeline: keyframes for any setting, layers of the scene switched on
-and off, the opening as a clip, its events (the flash, the light front, the ringing, the gravitational wave)
-fired again at any second, slow motion and still frames, a camera that zooms and pans, shapes drawn over
-the picture (lines and arrows, circles, charts, pictures), captions and an optional audio track. The same film
-is the same video on any machine.
+frame, a seed, starting settings, and a timeline: keyframes for any setting, among them the clocks of what
+plays out in time (a supernova, a horizon ringing, a title arriving and leaving), slow motion and still
+frames, a camera that zooms and pans, shapes drawn over the picture (lines and arrows, circles, charts,
+pictures), captions and an optional narration. The same film is the same video on any machine. The page's
+own opening is such a film, `films/opening/opening.json`, played over the viewer's settings.
 
 ```json
 {
   "duration": 12,
   "preset": "Schwarzschild",
-  "intro": false,
   "settings": { "gridSheet": 0.6, "orbitCount": 12 },
   "tracks": { "cameraZoom": [[0, 1], [12, 2.5]] },
   "captions": [{ "text": "Event horizon", "from": 2, "to": 8, "at": "hole" }]
@@ -310,10 +309,8 @@ src/
 │   ├── simulation_specs.ts      # Name, range, unit and meaning of every setting
 │   ├── simulation_presets.ts    # Named snapshots of the settings
 │   ├── preset_scenes.ts         # The twenty-five scenes among the built-in presets, as what each sets
-│   ├── intro_params.ts          # Every tunable number of the opening
-│   ├── intro_timeline.ts        # Choreography of the opening
-│   ├── intro_tracks.ts          # The opening as tracks and layers, for the debugger and films
-│   ├── intro_presets.ts         # Built-in looks of the opening
+│   ├── setting_gates.ts         # What a setting needs to act, read off its spec's gate and mode
+│   ├── opening.ts               # The page's opening: the film films/opening over the page's own settings
 │   ├── orbiters.ts              # Stars in real orbits around the black hole
 │   ├── companion.ts             # A second black hole: the pair's orbit, merger and waves
 │   ├── space_grid.ts            # The space sheet: its lines and where its well goes
@@ -340,10 +337,11 @@ src/
 │   ├── particle_store.ts        # Simulation settings and runtime state
 │   ├── settings_persistence.ts  # Keeps the current settings across reloads
 │   ├── preset_store.ts          # The built-in presets (Default, Nature's, the scenes) and the saved ones
-│   ├── intro_debug_store.ts     # The intro debugger's state, the opening's numbers and title
-│   ├── film_store.ts            # The film mode: the film in it, how it plays, the films opened before
-│   └── intro_preset_store.ts    # Presets of the opening
-├── hooks/                       # Colour palette selector, interaction hints
+│   ├── setting_changes.ts       # Which settings stand off their defaults, and which way each moved
+│   ├── setting_inert.ts         # Which settings change nothing as the scene stands, for their rows
+│   ├── workspace_store.ts       # The deck: the cards open, where each stands, the Bench's pins, the folds
+│   └── film_store.ts            # The film mode: the film in it, how it plays, the films opened before
+├── hooks/                       # The palette's store, a narrow screen, what the scene waits for
 ├── app.tsx                      # Main app component
 ├── main.tsx                     # Entry point; loads window.space in development or with ?agent
 └── index.css                    # Global styles and the bundled fonts

@@ -172,22 +172,6 @@ textarea {
   outline-offset: 1px;
 }
 
-/* A list out of every category closes up what a category spaces out */
-:is([data-settings-searching], [data-settings-view='changed']) [data-settings-fine] {
-  margin-top: 0.5rem;
-}
-
-:is([data-settings-searching], [data-settings-view='changed']) [data-settings-category] > .pane-columns {
-  padding-bottom: 0.75rem;
-}
-
-/* In a list the groups stand apart by space alone: the group that opens a category's part may not be the
-   category's first, and a rule over each would lie on the last axis of the group above */
-:is([data-settings-searching], [data-settings-view='changed']) [data-settings-category] [data-settings-group] {
-  margin-top: 0.5rem;
-  border-top-width: 0;
-}
-
 /* The words over the scene (the gestures' hints, what the scene waits for) hold on any picture by a stroke
    of the ground round each letter: no box, no blur */
 .scene-words {
@@ -353,27 +337,23 @@ textarea {
   }
 }
 
-/* While Settings is searched, every category stands in the pane and each row says whether it is found
-   (settings_scope.ts); the Changed view shows the rows off their defaults the same way. A group, a Fine
-   Tuning or a category that keeps no row is passed over whole, and so is what speaks of a category's state */
-[data-setting-row][hidden] {
-  display: none !important;
+/* A setting that changes nothing as the scene stands (setting_inert.ts) is dim, as a category that draws
+   nothing is in its menu: its name, and on its default its value and its needle, step back to the third ink.
+   It still takes a value, for when what it waits for comes on, and off its default it keeps the colour of
+   the way it moved */
+[data-inert][data-setting-key] [data-row-name] {
+  color: theme('colors.ink-3');
 }
 
-/* A row the Changed view listed stays in it, back on its default or not, until the view is left
-   (settings_pane.tsx stamps it), so a reset takes no row from under the pointer */
-[data-settings-view='changed'] [data-setting-row]:not([data-changed]):not([data-listed]) {
-  display: none !important;
+[data-inert][data-setting-key]:not([data-changed]) [data-row-value] {
+  color: theme('colors.ink-3');
 }
 
-[data-settings-searching] :is([data-settings-group], [data-settings-fine], [data-settings-category]):not(:has([data-setting-row]:not([hidden]))),
-[data-settings-view='changed'] :is([data-settings-group], [data-settings-fine]):not(:has([data-setting-row]:is([data-changed], [data-listed]))),
-/* A category whose own switch is all that moved still stands in the Changed view, by its head */
-[data-settings-view='changed'] [data-settings-category]:not(:has([data-setting-row]:is([data-changed], [data-listed]))):not([data-switch-changed]):not([data-listed]) {
-  display: none;
+[data-inert][data-setting-key]:not([data-changed]) :is(.axis-needle, .axis-notch) {
+  background-color: theme('colors.ink-3');
 }
 
-/* The rows of a pane stand in as many columns as its panel has (panel_frame.tsx), and no row or group is cut
+/* The rows of a card stand in as many columns as it has (deck/card.tsx), and no row or group is cut
    between two; one column on a narrow screen's sheet */
 .pane-columns {
   column-count: var(--pane-columns, 1);
@@ -384,14 +364,9 @@ textarea {
   break-inside: avoid;
 }
 
-/* A folded group keeps its head and puts its rows away; a search or the Changed view opens it for what
-   they show */
+/* A folded group keeps its head and puts its rows away */
 [data-folded] > [data-group-rows] {
   display: none;
-}
-
-:is([data-settings-searching], [data-settings-view='changed']) [data-folded] > [data-group-rows] {
-  display: block;
 }
 
 /* A group that holds a row off its default says so in its head, folded or not: a hollow mark, for what is
@@ -400,19 +375,9 @@ textarea {
   box-shadow: inset 0 0 0 1px theme('colors.ink');
 }
 
-/* A quiet group shows its rule alone in its category, and its name among the results */
+/* A quiet group shows its rule alone: its first row says its name */
 [data-group-quiet] > [data-group-head] {
   display: none;
-}
-
-:is([data-settings-searching], [data-settings-view='changed']) [data-group-quiet] > [data-group-head] {
-  display: flex;
-}
-
-/* Nothing found, nothing changed: the pane says so in words */
-[data-settings-searching]:not(:has([data-setting-row]:not([hidden]))) [data-settings-empty='search'],
-[data-settings-view='changed']:not([data-settings-searching]):not(:has([data-setting-row]:is([data-changed], [data-listed]))):not(:has(:is([data-switch-changed], [data-settings-category][data-listed]))) [data-settings-empty='changed'] {
-  display: block;
 }
 
 /* A panel comes in from its side, a sheet from the bottom, once, quickly; with reduced motion it is only

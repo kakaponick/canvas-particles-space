@@ -242,7 +242,7 @@ const MOST_ROWS = 9
     } else if (/^\s*<SettingsFine>/.test(line)) open.push({ name: 'Fine Tuning', rows: 0 })
     else if (group) open.push({ name: group[2] ?? group[3] ?? 'a group', rows: 0 })
     else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup)>/.test(line)) close()
-    else if (/^\s*<(Setting(Slider|Color|Shape|Text|Switch)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
+    else if (/^\s*<(Setting(Slider|Color|Shape|Text|Switch)|SettingsBlock|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
   }
 }
 // The film server and the film mode find the pictures a film's shapes name by their paths, as its graphics'

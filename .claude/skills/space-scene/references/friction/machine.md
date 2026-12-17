@@ -9,6 +9,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/screen.mjs` (the habit, at `dev`: start it afresh after a change to the Tailwind theme,
   and save a tool's screenshots into the main checkout's `scratch/`), `tailwind.config.js`.
 
+### A drag of the deck made with the browser's own mouse (2026-12-17)
+- Missing: `openBrowser` handing over the events its socket hears (what a draggable started comes in
+  `Input.dragIntercepted`), and a kept check of the deck's drags: a card by its header, a row by its grip
+  onto the Bench. A browser tool that drags takes elements of the accessibility tree alone, and a grip is
+  hidden from it.
+- Where: `scripts/chrome.mjs` (the habit, in its header), `docs/ux.md` (the card's and the Bench's drags).
+
 ### A full redesign of the UI, sent back twice by the operator (2026-12-17)
 - Missing: a measure of how much of a card stands empty, taken in the browser (its rows' height over its
   own), so compactness is a number before the operator sees a panel half empty; a thread with no old panel
