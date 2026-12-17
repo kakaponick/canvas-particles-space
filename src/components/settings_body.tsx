@@ -1,20 +1,23 @@
-import { memo, type ReactNode } from 'react'
+import { memo } from 'react'
 import { useParticleStore } from '../store/particle_store'
+import { PALETTE_ROW, defaultOf } from '../store/setting_changes'
 import { hexToRgb, rgbToHex } from '../lib/utils'
 import { FLOW_KEYS } from '../lib/flows'
 import ColorPalette from './controls/color_palette'
 import SettingSlider from './controls/setting_slider'
 import SettingColor from './controls/setting_color'
 import SettingShape, { SettingText } from './controls/setting_shape'
+import SettingSwitch from './controls/setting_switch'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsRow, SettingsSearchable, SettingsSwitch } from './controls/settings_section'
-import SettingsRail, { CategoryPicker } from './controls/settings_rail'
-import { SettingsPane } from './controls/settings_pane'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
 import PresetControl, { ActivePresetName } from './controls/preset_control'
 
-// Every toggle below is its own small component bound to its own setting, so switching one (or a click on
-// the scene, which switches Follow Cursor) re-renders that switch and not the sliders around it
+// Every row below is its own small component bound to its own setting, so moving one (or a click on the
+// scene, which switches Follow Cursor) re-renders that row and not the rows around it
+
+// The sky's colour as the scene starts with it, which the row marks itself off and returns to
+const BACKGROUND_DEFAULT = rgbToHex(defaultOf('backgroundR') as number, defaultOf('backgroundG') as number, defaultOf('backgroundB') as number)
 
 function BackgroundColorControl () {
   const backgroundR = useParticleStore(state => state.backgroundR)
@@ -26,6 +29,7 @@ function BackgroundColorControl () {
     <ColorPickerInput
       label="Background"
       description="Color behind the scene"
+      resetValue={BACKGROUND_DEFAULT}
       value={rgbToHex(backgroundR, backgroundG, backgroundB)}
       onChange={(hex) => {
         const rgb = hexToRgb(hex)
@@ -35,7 +39,8 @@ function BackgroundColorControl () {
   )
 }
 
-// A setting, not a transport, so this one reads ON/OFF like the others
+// A setting, not a transport, so this one is a switch like the others; it is no part of a preset, so it
+// carries no mark
 function MotionRow () {
   const isPaused = useParticleStore(state => state.isPaused)
   const togglePause = useParticleStore(state => state.togglePause)
@@ -47,85 +52,13 @@ function MotionRow () {
   )
 }
 
-function FollowCursorRow () {
-  const following = useParticleStore(state => state.blackHoleFollowing)
-  const toggle = useParticleStore(state => state.toggleBlackHoleFollowing)
-
-  return (
-    <SettingsRow
-      label="Follow Cursor"
-      help="Hole tracks the cursor; a click toggles it"
-    >
-      {(describedBy) => <SettingsSwitch on={following} onToggle={toggle} label="Follow cursor" describedBy={describedBy} />}
-    </SettingsRow>
-  )
-}
-
-function InfallFeedRow () {
-  const on = useParticleStore(state => state.ringFeedEnabled)
-  const toggle = useParticleStore(state => state.toggleRingFeed)
-
-  return (
-    <SettingsRow label="Infall Light" help="Infalling particles light up the ring">
-      {(describedBy) => <SettingsSwitch on={on} onToggle={toggle} label="Infall light" describedBy={describedBy} />}
-    </SettingsRow>
-  )
-}
-
-function PhotonRingSection ({ children }: { children: ReactNode }) {
-  const on = useParticleStore(state => state.ringEnabled)
-  const toggle = useParticleStore(state => state.toggleRing)
-  return (
-    <SettingsSection id="photon-ring" action={<SettingsSwitch on={on} onToggle={toggle} label="Photon ring" />}>
-      {children}
-    </SettingsSection>
-  )
-}
-
-function LensingSection ({ children }: { children: ReactNode }) {
-  const on = useParticleStore(state => state.lensingEnabled)
-  const toggle = useParticleStore(state => state.toggleLensing)
-  return (
-    <SettingsSection id="lensing" action={<SettingsSwitch on={on} onToggle={toggle} label="Gravitational lensing" />}>
-      {children}
-    </SettingsSection>
-  )
-}
-
-function ParticlesSection ({ children }: { children: ReactNode }) {
-  const on = useParticleStore(state => state.fieldEnabled)
-  const toggle = useParticleStore(state => state.toggleField)
-  return (
-    <SettingsSection id="particles" action={<SettingsSwitch on={on} onToggle={toggle} label="Particle field" />}>
-      {children}
-    </SettingsSection>
-  )
-}
-
-// The 3D switch heads its section: the camera's sliders below it only matter while it is on
-function ThreeDSection ({ children }: { children: ReactNode }) {
-  const on = useParticleStore(state => state.threeD)
-  const toggle = useParticleStore(state => state.toggleThreeD)
-  return (
-    <SettingsSection
-      id="three-d"
-      action={<SettingsSwitch on={on} onToggle={toggle} label="3D view" />}
-    >
-      {children}
-    </SettingsSection>
-  )
-}
-
-// Every setting of the panel, a category at a time. It is built once with the page, so opening the panel or
-// choosing a category builds nothing
+// Every setting, a category at a time. It is built once with the page, each category into an element of its
+// own that a card takes in (deck/hosts.ts), so opening a category builds nothing
 function SettingsBody () {
   return (
-    // The rail of categories beside the pane that shows one of them; on a narrow screen the list of them that
-    // a category's name opens
-    <div className="relative flex h-full min-h-0">
-      <SettingsRail />
-      <CategoryPicker />
-      <SettingsPane>
+    // Nothing stands here: each category goes to its own element. Two levels deep, as its rows are written
+    <>
+      <>
         <SettingsSection id="presets" action={<ActivePresetName />}>
           <SettingsSearchable label="Presets" hint="Saved setups: apply, update, delete, save as">
             <PresetControl />
@@ -154,7 +87,8 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        <ThreeDSection>
+        {/* The 3D switch heads its section: the camera's sliders below it only matter while it is on */}
+        <SettingsSection id="three-d" switchField="threeD">
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
@@ -183,9 +117,9 @@ function SettingsBody () {
               <SettingSlider field="cameraBankMax" />
             </SettingsGroup>
           </SettingsFine>
-        </ThreeDSection>
+        </SettingsSection>
 
-        <ParticlesSection>
+        <SettingsSection id="particles" switchField="fieldEnabled">
           {/* The field, then its motion, then the look of a particle and the colors it is drawn in */}
           <SettingSlider field="numParticles" />
           <SettingSlider field="farZ" />
@@ -203,7 +137,7 @@ function SettingsBody () {
             <SettingSlider field="trailIntensity" />
           </SettingsGroup>
           <SettingsGroup label="Colors">
-            <SettingsSearchable label="Particle Colors" hint="Palette of particle colors and how often each">
+            <SettingsSearchable label="Particle Colors" hint="Palette of particle colors and how often each" rowKey={PALETTE_ROW}>
               <ColorPalette />
             </SettingsSearchable>
           </SettingsGroup>
@@ -238,7 +172,7 @@ function SettingsBody () {
               <SettingSlider field="jetShape" />
             </SettingsGroup>
           </SettingsFine>
-        </ParticlesSection>
+        </SettingsSection>
 
         <SettingsSection id="shape">
           {/* What it is, how much of the field it holds and its way to the second shape, then where it stands,
@@ -338,7 +272,7 @@ function SettingsBody () {
             <SettingSlider field="orbitalStrength" />
           </SettingsGroup>
           <SettingsGroup label="Position">
-            <FollowCursorRow />
+            <SettingSwitch field="blackHoleFollowing" />
             <SettingSlider field="blackHoleX" setter="setBlackHoleX" />
             <SettingSlider field="blackHoleY" setter="setBlackHoleY" />
           </SettingsGroup>
@@ -477,7 +411,7 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        <PhotonRingSection>
+        <SettingsSection id="photon-ring" switchField="ringEnabled">
           {/* The ring's light, colour and line, its bright side with the tints of its two sides, then what
             lights it */}
           <SettingSlider field="ringBrightness" />
@@ -492,7 +426,7 @@ function SettingsBody () {
             <SettingColor field="ringColorReceding" />
           </SettingsGroup>
           <SettingsGroup label="Infall" quiet>
-            <InfallFeedRow />
+            <SettingSwitch field="ringFeedEnabled" />
             <SettingSlider field="ringBase" />
             <SettingSlider field="ringFeed" />
             <SettingSlider field="ringAfterglow" />
@@ -524,9 +458,9 @@ function SettingsBody () {
               <SettingSlider field="flowRingFlicker" />
             </SettingsGroup>
           </SettingsFine>
-        </PhotonRingSection>
+        </SettingsSection>
 
-        <LensingSection>
+        <SettingsSection id="lensing" switchField="lensingEnabled">
           {/* The light the lens takes round the shadow, then matter near a hole drawn where the hole's rays
             show it; the lens's camera is the scene's own */}
           <SettingSlider field="lensingAbsorption" />
@@ -534,7 +468,7 @@ function SettingsBody () {
           <SettingsFine>
             <SettingSlider field="lensingFormed" />
           </SettingsFine>
-        </LensingSection>
+        </SettingsSection>
 
         <SettingsSection id="orbiting-stars">
           {/* How many and on what orbits, their pace, where the hole tears them, then their look */}
@@ -1251,10 +1185,10 @@ function SettingsBody () {
             <SettingSlider field="filmKnee" />
           </SettingsFine>
         </SettingsSection>
-      </SettingsPane>
-    </div>
+      </>
+    </>
   )
 }
 
-// The panel re-renders as it opens and closes; the settings it holds, built once, do not
+// The deck re-renders as its cards open and close; the settings, built once, do not
 export default memo(SettingsBody)

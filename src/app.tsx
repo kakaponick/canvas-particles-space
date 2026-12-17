@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import ParticleCanvas from './components/particle_canvas'
-import ControlPanel from './components/control_panel'
+import Workspace from './components/workspace'
 import InteractionHints from './components/controls/interaction_hints'
 import SceneWaits from './components/controls/scene_waits'
 import { FilmDrop, FilmMode } from './components/mode_shell'
@@ -30,7 +30,7 @@ function App () {
       <SceneOverlays />
       <FilmMode />
       <FilmDrop />
-      <ControlPanel />
+      <Workspace />
     </div>
   )
 }

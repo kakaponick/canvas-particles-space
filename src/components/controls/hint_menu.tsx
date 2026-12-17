@@ -1,15 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, LocateFixed, Pin, PinOff, RotateCcw } from 'lucide-react'
 import { isTextEntry } from '../../lib/utils'
+import { categoryOf, rowKindOf } from '../../store/setting_changes'
+import { useWorkspace } from '../../store/workspace_store'
+import { settingsCategory } from '../../lib/settings_categories'
+import { revealSetting } from '../deck/hosts'
 
 // A control that has a hint carries it on its row:
-//   data-hint        the one-line hint
-//   data-hint-label  the control's full name, the menu's title
-//   data-hint-reset  its default, formatted, when it can go back to one; the menu's Reset sends the row
-//                    a `hint-reset` event
+//   data-hint         the one-line hint
+//   data-hint-label   the control's full name, the menu's title
+//   data-hint-reset   its default, formatted, when it can go back to one; the menu's Reset sends the row
+//                     a `hint-reset` event
+//   data-setting-key  the setting it sets, when it can be pinned to the Bench
 // The panels draw no hint lines: the hint sits here, a right-click, Shift+F10 or a long press away, and
-// screen readers read the same text from the control's aria-describedby
+// screen readers read the same text from the control's aria-describedby. Under the hint stand what the
+// keyboard does to a row in place of a drag: Pin, and on the Bench Move up, Move down and Unpin
 
 // A finger held this long without moving opens the menu, as a right-click would
 const LONG_PRESS_MS = 500
@@ -23,6 +29,11 @@ interface OpenMenu {
   label: string
   hint: string
   reset: string | undefined
+  // The setting the row sets, where it can be pinned, and whether the row stands on the Bench
+  settingKey: string | undefined
+  onBench: boolean
+  // Outside its category: on the Bench or in the list of what was changed
+  listed: boolean
   x: number
   y: number
   // The point is a row's bottom-left corner (keyboard), not a pointer; the menu may flip above the row
@@ -31,12 +42,21 @@ interface OpenMenu {
 }
 
 function readRow (row: HTMLElement) {
+  const key = row.dataset.settingKey
   return {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
-    reset: row.dataset.hintReset
+    reset: row.dataset.hintReset,
+    settingKey: key !== undefined && rowKindOf(key) !== null ? key : undefined,
+    onBench: row.closest('[data-bench]') !== null,
+    listed: row.closest('[data-settings-category]') === null
   }
 }
+
+// Shows a setting's row in its category: the category chosen, Settings open, a folded group round it opened,
+// the row brought to the middle of the pane with the focus on its control
+const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
+  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline-none`
 
 // The one context menu of the page, mounted once: it reads the row it opens on, so no row builds a menu
 // of its own and opening it costs one render
@@ -44,7 +64,7 @@ function HintMenu () {
   const [menu, setMenu] = useState<OpenMenu | null>(null)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const resetRef = useRef<HTMLButtonElement>(null)
+  const pinned = useWorkspace(state => state.pinned)
   const hintId = 'hint-menu-text'
 
   useEffect(() => {
@@ -169,9 +189,9 @@ function HintMenu () {
   }, [menu])
 
   // The focus goes in once the menu is drawn at its place: until then it is hidden, and a hidden element
-  // refuses the focus, which would leave Reset out of the keyboard's reach
+  // refuses the focus, which would leave its items out of the keyboard's reach
   useLayoutEffect(() => {
-    if (position) (resetRef.current ?? menuRef.current)?.focus({ preventScroll: true })
+    if (position) (menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]') ?? menuRef.current)?.focus({ preventScroll: true })
   }, [position])
 
   // Any press outside, a scroll, a resize or Escape closes it
@@ -184,10 +204,10 @@ function HintMenu () {
     const handlePointerDown = (event: PointerEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) close(false)
     }
-    // On the window in the capture phase, ahead of the document listener that closes Settings on Escape
+    // On the window in the capture phase, ahead of the panel that would close on the same key
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      // Escape here closes the menu, not Settings behind it
+      // Escape here closes the menu, not the panel behind it
       event.preventDefault()
       event.stopPropagation()
       close(true)
@@ -210,6 +230,45 @@ function HintMenu () {
 
   if (!menu) return null
 
+  // An item done: the menu goes, and the focus returns to where it came from while that is still there
+  const done = (action: () => void, refocus = true) => () => {
+    action()
+    setMenu(null)
+    if (refocus && menu.returnFocus?.isConnected) menu.returnFocus.focus({ preventScroll: true })
+  }
+  const key = menu.settingKey
+  const at = key === undefined ? -1 : pinned.indexOf(key)
+  const { pin, unpin } = useWorkspace.getState()
+  const items: { label: string, icon: ReactNode, run: () => void }[] = []
+  if (menu.reset !== undefined) {
+    items.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
+  }
+  if (key !== undefined) {
+    if (at < 0) items.push({ label: 'Pin to the Bench', icon: <Pin />, run: done(() => pin(key)) })
+    if (menu.onBench) {
+      if (at > 0) items.push({ label: 'Move up', icon: <ArrowUp />, run: done(() => pin(key, at - 1), false) })
+      if (at >= 0 && at < pinned.length - 1) items.push({ label: 'Move down', icon: <ArrowDown />, run: done(() => pin(key, at + 2), false) })
+    }
+    const category = categoryOf(key)
+    // Where the row stands away from its category: on the Bench, or in a list out of every category
+    if (category && menu.listed) {
+      items.push({ label: `Show in ${settingsCategory(category).title}`, icon: <LocateFixed />, run: done(() => revealSetting(key), false) })
+    }
+    if (at >= 0) items.push({ label: 'Unpin from the Bench', icon: <PinOff />, run: done(() => unpin(key), !menu.onBench) })
+  }
+
+  const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }
+    const move = moves[event.key]
+    if (move === undefined) return
+    event.preventDefault()
+    const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    if (entries.length === 0) return
+    const index = entries.indexOf(document.activeElement as HTMLElement)
+    const next = move === Infinity ? entries.length - 1 : move === -Infinity ? 0 : (index + move + entries.length) % entries.length
+    entries[next].focus()
+  }
+
   return createPortal(
     <div
       ref={menuRef}
@@ -217,36 +276,28 @@ function HintMenu () {
       aria-label={menu.label}
       aria-describedby={hintId}
       tabIndex={-1}
+      onKeyDown={handleKeys}
       // Tab away closes it, as it would any menu
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null)
       }}
-      className="fixed z-[70] w-max max-w-[min(300px,calc(100vw-16px))] border border-neon-cyan/50 bg-[rgb(12,12,18)] font-mono
-        shadow-[0_8px_24px_rgba(0,0,0,0.6)] outline-none"
+      className="fixed z-[70] w-max max-w-[min(20rem,calc(100vw-16px))] rounded-sm border border-rule-strong bg-raised outline-none"
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
       <div className="px-3 pb-2 pt-2">
-        <p className="text-xs font-semibold text-neon-cyan">{menu.label}</p>
-        <p id={hintId} className="mt-1 text-xs leading-5 text-text-light">{menu.hint}</p>
+        <p className="text-label font-semibold text-ink">{menu.label}</p>
+        <p id={hintId} className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
       </div>
-      {menu.reset !== undefined && (
-        <button
-          ref={resetRef}
-          type="button"
-          role="menuitem"
-          onClick={() => {
-            menu.source.dispatchEvent(new CustomEvent('hint-reset'))
-            setMenu(null)
-            if (menu.returnFocus?.isConnected) menu.returnFocus.focus({ preventScroll: true })
-          }}
-          className="flex h-8 w-full items-center gap-2 border-t border-neon-cyan/20 px-3 text-left text-xs text-text-light/90
-            transition-colors duration-150 hover:bg-neon-cyan/10 hover:text-neon-cyan
-            focus-visible:bg-neon-cyan/10 focus-visible:text-neon-cyan focus-visible:outline-none"
-        >
-          <RotateCcw aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-          {`Reset to ${menu.reset}`}
-        </button>
+      {items.length > 0 && (
+        <div className="border-t border-rule py-1">
+          {items.map(item => (
+            <button key={item.label} type="button" role="menuitem" tabIndex={-1} onClick={item.run} className={ITEM}>
+              <span aria-hidden="true" className="flex shrink-0 text-ink-3 [&>svg]:h-3.5 [&>svg]:w-3.5">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+        </div>
       )}
     </div>,
     document.body

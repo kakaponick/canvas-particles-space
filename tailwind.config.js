@@ -8,19 +8,24 @@ export default {
   theme: {
     extend: {
       colors: {
-        'bg-dark': '#0a0a0f',
-        'bg-darker': '#050508',
-        // Opaque surface of docked panels: the intro debugger's timeline header, labels and cuts
-        'bg-panel': '#0b0b11',
-        // The bar over a Settings category: the near-black lit with 10% of the cyan
-        'bg-pane-bar': '#092327',
-        'neon-cyan': '#00ffff',
-        'neon-magenta': '#ff00ff',
-        'neon-purple': '#9945ff',
-        'neon-yellow': '#ffff00',
-        'neon-green': '#39ff14',
-        'text-light': '#e0e0e0',
-        'text-dim': '#a0a0a0',
+        // The shell has no hue of its own: the picture beside it is judged by eye, and a tinted surround
+        // would move what its white looks like. Three steps of carbon, two rules, three inks
+        carbon: '#0b0b0b',
+        surface: '#121212',
+        raised: '#1b1b1b',
+        rule: '#2c2c2c',
+        'rule-strong': '#4d4d4d',
+        ink: '#e9e7e2',
+        'ink-2': '#a9a7a2',
+        'ink-3': '#807f7b',
+        // Hue is data alone, one colour to a job. A setting above its default and one below it, in the
+        // scene's own Doppler tints (Flight Tint Ahead and Behind): light from what comes and what goes
+        up: '#8fbcff',
+        down: '#ff9169',
+        // Time: a film's playhead and the played part of its seek bar
+        now: '#f1c15b',
+        // What is wrong, and what cannot be taken back
+        danger: '#ff6f6f',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {
@@ -53,24 +58,18 @@ export default {
         },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        chart: {
-          '1': 'hsl(var(--chart-1))',
-          '2': 'hsl(var(--chart-2))',
-          '3': 'hsl(var(--chart-3))',
-          '4': 'hsl(var(--chart-4))',
-          '5': 'hsl(var(--chart-5))'
-        }
-      },
-      boxShadow: {
-        // The toolbar's buttons, lit round their edge over a dark scene
-        'scene-button': '0 0 16px rgb(0 255 255 / 0.25)',
-        // A name shown beside what it names, over the rows of a panel
-        flyout: '0 4px 12px rgb(0 0 0 / 0.6)'
+        ring: 'hsl(var(--ring))'
       },
       fontFamily: {
-        orbitron: ['Orbitron', 'sans-serif'],
-        mono: ['Geist Mono', 'monospace']
+        // Names in the films' caption face, which holds Latin, Cyrillic and Greek; numbers in a face of one width
+        sans: ['Noto Sans', 'system-ui', 'sans-serif'],
+        mono: ['Geist Mono', 'ui-monospace', 'monospace']
+      },
+      fontSize: {
+        // A row's name, a number, a note
+        label: ['0.8125rem', '1rem'],
+        data: ['0.75rem', '1rem'],
+        micro: ['0.6875rem', '1rem']
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -81,4 +80,3 @@ export default {
   },
   plugins: []
 }
-

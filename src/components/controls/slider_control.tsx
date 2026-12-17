@@ -1,8 +1,9 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Slider } from '@/components/ui/slider'
-import { cn } from '@/lib/utils'
+import { shiftBetween } from '../../store/setting_changes'
 import { useRowSearch } from './settings_scope'
 import { SearchLabel } from './search_label'
+import { RowGrip, RowReset } from './row_parts'
 
 interface SliderControlProps {
   id: string
@@ -19,11 +20,16 @@ interface SliderControlProps {
   onChange: (value: number) => void
   // In the slider's context menu (hint_menu.tsx), and always read by screen readers
   description?: string
-  // Fills the range with this colour instead of the accent
+  // Tints the range and the needle with this colour, for a row that sets a colour's share
   fillColor?: string
-  // The value a double-click returns to, marked on the track. A slider whose range crosses zero
-  // returns to zero without it
+  // The default: the value a double-click returns to, notched on the axis, and what the row marks itself
+  // off. A slider whose range crosses zero returns to zero without it, and is never marked
   resetValue?: number
+  // The setting the row sets, by its key: it can then be carried by its grip and pinned to the Bench
+  settingKey?: string
+  // The axis alone, with no cells for a mark and a reset round it, for a row that builds its own (a colour
+  // of the palette)
+  bare?: boolean
   // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
   // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); absent or 1, evenly
   curve?: number
@@ -52,8 +58,6 @@ let lastScrollAt = -Infinity
 if (typeof document !== 'undefined') {
   document.addEventListener('scroll', (event) => { lastScrollAt = event.timeStamp }, { capture: true, passive: true })
 }
-
-const CURSOR = 'url(\'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%2300ffff" stroke-width="2"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M12 8v8"/><path d="m10 10 2-2 2 2"/><path d="m10 14 2 2 2-2"/></svg>\') 12 12, ew-resize'
 
 // Relative luminance under about 0.25: the color shows too little against the near-black track
 function isDark (hex: string) {
@@ -100,8 +104,31 @@ function movedAlong (value: number, direction: number, share: number, min: numbe
   return next !== value ? next : onStep(value + direction * step, min, max, step)
 }
 
-// One row: the name on the left and the value on the right, over a quiet fill that shows where the value
-// sits in its range. The text never crosses a strong colour, so it reads the same at any value
+// The round values an axis is ticked at, as shares of its length in percent: every step of a range of a
+// dozen steps or fewer, else 1, 2 or 5 times a power of ten that puts some eight ticks along it. A curved
+// range crowds them as its values crowd, so the ticks say how the track is spread
+function tickShares (min: number, max: number, step: number, curve: number) {
+  const span = max - min
+  const steps = Math.round(span / step)
+  const values: number[] = []
+  if (steps <= 12) {
+    for (let index = 0; index <= steps; index++) values.push(min + index * step)
+  } else {
+    const rough = span / 8
+    const power = 10 ** Math.floor(Math.log10(rough))
+    const unit = rough / power
+    const round = (unit < 1.5 ? 1 : unit < 3.5 ? 2 : unit < 7.5 ? 5 : 10) * power
+    for (let value = Math.ceil(min / round - 1e-9) * round; value <= max + round * 1e-9; value += round) values.push(value)
+  }
+  return values.map(value => shareOf(value, min, max, curve) * 100)
+}
+
+// Where a mark so many pixels wide stands at a share of the axis, kept inside both of its ends
+const along = (share: number, width: number) => `calc(${share}% - ${share / 100 * width}px)`
+
+// One row, an axis: the name on the left and the value on the right over the range's quiet tint, and at the
+// row's foot the ticks, the default's notch, the value's needle and the residual between them, in the colour
+// of the way the value moved. No mark crosses the text, so it reads the same at any value
 function SliderControl ({
   id,
   label,
@@ -116,15 +143,23 @@ function SliderControl ({
   description,
   fillColor,
   resetValue,
-  curve = 1
+  curve = 1,
+  settingKey,
+  bare = false
 }: SliderControlProps) {
   const descriptionId = description ? `${id}-description` : undefined
+  const rowRef = useRef<HTMLDivElement>(null)
   // Found by its full name too (Planet Spin, Flow A Swirl), which its short label leaves to its group
   const search = useRowSearch(ariaLabel ? `${label} ${ariaLabel}` : label, description)
   const containerRef = useRef<HTMLDivElement>(null)
   const crossesZero = min < 0 && max > 0
   const markValue = resetValue ?? (crossesZero ? 0 : undefined)
   const markPosition = markValue === undefined ? 0 : shareOf(markValue, min, max, curve) * 100
+  const position = shareOf(value, min, max, curve) * 100
+  // Off its default, and which way; a row with no default of its own is never marked
+  const shift = resetValue === undefined ? null : shiftBetween(value, resetValue)
+  const ticks = useMemo(() => tickShares(min, max, step, curve)
+    .map(share => `linear-gradient(var(--tick), var(--tick)) ${share.toFixed(2)}% 0 / 1px 100% no-repeat`).join(', '), [min, max, step, curve])
   // Measured along the track, so a curved range holds on to zero over the same width of it as an even one
   const snapToZero = (next: number) =>
     crossesZero && Math.abs(shareOf(next, min, max, curve) - shareOf(0, min, max, curve)) <= ZERO_SNAP_SHARE ? 0 : next
@@ -138,7 +173,8 @@ function SliderControl ({
 
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
+    const row = rowRef.current
+    if (!container || !row) return
     let travel = 0
     let blocking = false
 
@@ -189,9 +225,9 @@ function SliderControl ({
     listen(false)
     container.addEventListener('focusin', handleFocusIn)
     container.addEventListener('focusout', handleFocusOut)
-    container.addEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-reset', handleReset)
     return () => {
-      container.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-reset', handleReset)
       container.removeEventListener('wheel', handleWheel)
       container.removeEventListener('focusin', handleFocusIn)
       container.removeEventListener('focusout', handleFocusOut)
@@ -269,17 +305,28 @@ function SliderControl ({
     if (next !== value) onChange(next)
   }
 
-  // A dark color's own edge would vanish on the dark track, so its position edge is drawn in cyan
-  const rangeStyle = fillColor
-    ? { backgroundColor: `color-mix(in srgb, ${fillColor} 14%, transparent)`, borderColor: isDark(fillColor) ? 'var(--neon-cyan)' : fillColor }
-    : undefined
+  // A dark colour's own needle would vanish on the dark row, so it is drawn in the ink
+  const tinted = fillColor
+    ? { range: { backgroundColor: `color-mix(in srgb, ${fillColor} 16%, transparent)` }, needle: isDark(fillColor) ? undefined : fillColor }
+    : null
+  const name = ariaLabel ?? label
 
   return (
-    <div className="min-w-0 flex-1" {...search}>
+    <div
+      ref={rowRef}
+      className={bare ? 'min-w-0 flex-1' : 'row min-w-0'}
+      data-setting-key={settingKey}
+      data-changed={shift ?? undefined}
+      data-hint={description}
+      data-hint-label={description ? name : undefined}
+      data-hint-reset={description && markValue !== undefined ? formatValue(markValue) : undefined}
+      {...search}
+    >
+      {!bare && <RowGrip settingKey={settingKey} name={name} />}
       <div
         ref={containerRef}
-        className="group/slider relative touch-pan-y hover:bg-neon-cyan/[0.04]
-          has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-neon-cyan"
+        className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
+          has-[:focus-visible]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
         onDoubleClick={markValue === undefined ? undefined : () => onChange(markValue)}
         // Delete or Backspace on the focused slider is the keyboard's double-click
         onKeyDown={markValue === undefined
@@ -292,10 +339,6 @@ function SliderControl ({
         title={markValue === undefined
           ? (description ? 'Right-click: what it does' : undefined)
           : `Double-click or Delete: back to ${formatValue(markValue)}${description ? ' · Right-click: what it does' : ''}`}
-        data-hint={description}
-        data-hint-label={description ? (ariaLabel ?? label) : undefined}
-        data-hint-reset={description && markValue !== undefined ? formatValue(markValue) : undefined}
-        style={{ cursor: CURSOR }}
         onKeyDownCapture={curved ? handleCurvedKeys : undefined}
         {...touchHandlers}
       >
@@ -313,31 +356,41 @@ function SliderControl ({
             if (next !== value) onChange(next)
           }}
           // A finger gets taller rows on a narrow screen
-          trackHeight="h-7 rounded-none bg-text-light/[0.06] max-md:h-11"
-          // The fill shows the value; the thumb stays invisible but takes the focus and the arrow keys
-          thumbSize="h-7 w-px opacity-0 max-md:h-11"
-          thumbLabel={ariaLabel ?? label}
+          trackHeight="h-[1.625rem] rounded-none bg-transparent max-md:h-11"
+          // The needle shows the value; the thumb stays invisible but takes the focus and the arrow keys
+          thumbSize="h-[1.625rem] w-px opacity-0 max-md:h-11"
+          thumbLabel={name}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}
           thumbKeyShortcuts={markValue === undefined ? undefined : 'Delete'}
-          rangeClassName={cn('border-b-2', fillColor ? '' : 'border-neon-cyan bg-neon-cyan/[0.08]')}
-          rangeStyle={rangeStyle}
+          rangeClassName={tinted ? '' : 'bg-ink/[0.06]'}
+          rangeStyle={tinted?.range}
           className="w-full touch-pan-y"
         />
-        {markValue !== undefined && (
-          // Short ticks on both edges, so the mark never runs through the text
-          // Pulled back by its own width toward the end, so a mark at the top of the range stays inside the row
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px" style={{ left: `calc(${markPosition}% - ${markPosition / 100}px)` }}>
-            <span className="absolute inset-x-0 top-0 h-1 bg-neon-cyan/70" />
-            <span className="absolute inset-x-0 bottom-0 h-1 bg-neon-cyan/70" />
-          </span>
+        <span aria-hidden="true" className="axis-ticks" style={{ background: ticks }} />
+        {markValue !== undefined && <span aria-hidden="true" className="axis-notch" style={{ left: along(markPosition, 1) }} />}
+        {shift && (
+          <span
+            aria-hidden="true"
+            className="axis-residual"
+            style={{ left: `${Math.min(position, markPosition)}%`, width: `${Math.abs(position - markPosition)}%` }}
+          />
         )}
+        <span aria-hidden="true" className="axis-needle" style={{ left: along(position, 2), background: tinted?.needle }} />
         {/* The slider itself carries the name and the value for screen readers */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-2 px-3 font-mono text-xs">
-          <span className="min-w-0 truncate text-text-light/90"><SearchLabel text={label} hint={description} /></span>
-          <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-neon-cyan">{formatValue(value)}</span>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
+          <span className="min-w-0 truncate text-label text-ink/90"><SearchLabel text={label} hint={description} /></span>
+          <span className="row-value shrink-0 whitespace-nowrap font-mono text-data font-medium tabular-nums">{formatValue(value)}</span>
         </div>
       </div>
+      {!bare && (
+        <RowReset
+          shown={shift !== null}
+          name={name}
+          to={resetValue === undefined ? '' : formatValue(resetValue)}
+          onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
+        />
+      )}
       {description && <p id={descriptionId} className="sr-only">{description}</p>}
     </div>
   )

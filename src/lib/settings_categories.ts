@@ -7,7 +7,7 @@ import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
 import type { SettingsCategoryId } from './simulation_specs'
 
-// One category of the Settings panel: a tab of the rail (settings_rail.tsx) and the SettingsSection of the
+// One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
 // same id that it shows. The ids are SETTINGS_CATEGORY_IDS (simulation_specs.ts), which every spec names its
 // category by: a new category is an id there and its line here
 export interface SettingsCategory {

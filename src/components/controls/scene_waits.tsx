@@ -47,12 +47,11 @@ function SceneWaits () {
     <>
       <div
         aria-hidden="true"
-        className={`fixed bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex w-max max-w-[84vw] items-start justify-center gap-2
-          font-orbitron text-[11px] uppercase leading-relaxed tracking-[1px] tabular-nums text-neon-cyan
+        className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[84vw] items-start justify-center gap-2
+          scene-words text-label leading-6 tabular-nums text-ink
           pointer-events-none transition-opacity duration-500 ease-out ${shown ? 'opacity-100 delay-200' : 'opacity-0'}`}
-        style={{ textShadow: '0 0 10px #00ffff' }}
       >
-        <Spinner className="mt-[3px] h-3 w-3" />
+        <Spinner className="mt-[5px] h-3.5 w-3.5" />
         <div className="text-center">
           {past.current && (
             <p><span className="whitespace-nowrap">{PAST_HEAD}:</span> <span className="whitespace-nowrap">{past.current}</span></p>

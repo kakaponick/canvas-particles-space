@@ -33,8 +33,9 @@
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
-/* Faces of a film's captions for what the display faces lack: Greek, mathematics, the signs of the Sun
-   and the planets. The page itself never uses them, so a visitor never downloads them */
+/* The face of the panels and of a film's captions, with what the display faces lack: Greek, mathematics, the
+   signs of the Sun and the planets. The panels are set in its Latin; a range of it the page shows no letter
+   of is never downloaded */
 @font-face {
   font-family: 'Noto Sans';
   font-style: normal;
@@ -86,43 +87,47 @@
 
 @layer base {
   :root {
-    /* The accent for code that sets a colour inline (slider_control.tsx) */
-    --neon-cyan: theme('colors.neon-cyan');
     /* Native controls (select lists, colour pickers, scrollbars) draw dark to match */
     color-scheme: dark;
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    /* Focus rings use the same cyan as every other focus outline */
-    --ring: 180 100% 50%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --radius: 0rem;
+    /* The generated components of src/components/ui read these: the shell's carbon, ink and rules */
+    --background: 0 0% 4.3%;
+    --foreground: 43 14% 90%;
+    --card: 0 0% 7%;
+    --card-foreground: 43 14% 90%;
+    --popover: 0 0% 10.6%;
+    --popover-foreground: 43 14% 90%;
+    --primary: 43 14% 90%;
+    --primary-foreground: 0 0% 4.3%;
+    --secondary: 0 0% 10.6%;
+    --secondary-foreground: 43 14% 90%;
+    --muted: 0 0% 10.6%;
+    --muted-foreground: 43 4% 65%;
+    --accent: 0 0% 14%;
+    --accent-foreground: 43 14% 90%;
+    --destructive: 0 100% 72%;
+    --destructive-foreground: 0 0% 4.3%;
+    --border: 0 0% 30%;
+    --input: 0 0% 30%;
+    --ring: 43 14% 90%;
+    --radius: 0.25rem;
+    /* How far the docked panels reach in from each side (workspace.tsx): what stands over the scene's
+       middle, the hints and the line of a wait, centres on what they leave free */
+    --dock-left: 0px;
+    --dock-right: 0px;
+    /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height on a narrow screen */
+    --bar: 2.5rem;
   }
-}
 
-@layer base {
+  @media (max-width: 767px) {
+    :root {
+      --bar: 2.75rem;
+    }
+  }
+
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -135,9 +140,9 @@
 }
 
 body {
-  font-family: 'Geist Mono', monospace;
+  font-family: 'Noto Sans', system-ui, sans-serif;
   background-color: #000;
-  color: #e0e0e0;
+  color: theme('colors.ink');
   overflow-x: hidden;
 }
 
@@ -150,6 +155,70 @@ html::-webkit-scrollbar {
   display: none;
 }
 
+/* What the browser draws for us is the shell's too: the selection, the caret, the keyboard's ring */
+::selection {
+  background: theme('colors.ink / 28%');
+  color: theme('colors.ink');
+}
+
+input,
+textarea {
+  caret-color: theme('colors.ink');
+}
+
+/* Weightless, so a control's own classes place and colour its ring, or drop it */
+:where(button, a, input, textarea, select, [tabindex]):where(:focus-visible) {
+  outline: 2px solid theme('colors.ink');
+  outline-offset: 1px;
+}
+
+/* A list out of every category closes up what a category spaces out */
+:is([data-settings-searching], [data-settings-view='changed']) [data-settings-fine] {
+  margin-top: 0.5rem;
+}
+
+:is([data-settings-searching], [data-settings-view='changed']) [data-settings-category] > .pane-columns {
+  padding-bottom: 0.75rem;
+}
+
+/* In a list the groups stand apart by space alone: the group that opens a category's part may not be the
+   category's first, and a rule over each would lie on the last axis of the group above */
+:is([data-settings-searching], [data-settings-view='changed']) [data-settings-category] [data-settings-group] {
+  margin-top: 0.5rem;
+  border-top-width: 0;
+}
+
+/* The words over the scene (the gestures' hints, what the scene waits for) hold on any picture by a stroke
+   of the ground round each letter: no box, no blur */
+.scene-words {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px theme('colors.carbon');
+}
+
+/* The grip a row is carried by (row_parts.tsx) takes its mark's place while a mouse is on the row or the
+   focus in it, in the mark's colour, so the row still says which way it moved */
+.row-grip {
+  opacity: 0;
+  color: var(--shift, theme('colors.ink-2'));
+  transition: opacity 100ms;
+}
+
+@media (hover: hover) {
+  [data-setting-key]:is(:hover, :focus-within) [data-row-grip] .row-grip {
+    opacity: 1;
+  }
+
+  [data-setting-key]:is(:hover, :focus-within) [data-row-grip] .row-pip {
+    opacity: 0;
+  }
+}
+
+/* A group of Fine Tuning is a step under it, and its name says so by weight and ink */
+[data-settings-fine] [data-settings-group] > [data-group-head] [data-group-name] {
+  font-weight: 500;
+  color: theme('colors.ink-2');
+}
+
 /* A control with a hint opens it on a long press (hint_menu.tsx), so the press must not select its text or
    bring up the phone's own callout */
 [data-hint] {
@@ -158,111 +227,224 @@ html::-webkit-scrollbar {
   user-select: none;
 }
 
-/* The first-visit hints step aside for open Settings, which would cut the centred line in two */
-:root[data-settings-open] .interaction-hints {
-  display: none;
-}
+@layer components {
+  /* A scrolling side of a panel keeps its gutter, so rows hold their width when a list grows past its
+     window or a search shortens it */
+  .scroll-quiet {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.rule-strong') transparent;
+    scrollbar-gutter: stable;
+  }
 
-/* The glow of a panel's title, and of the name of the category on show in Settings, a little softer */
-.glow-title {
-  text-shadow: 0 0 10px theme('colors.neon-cyan');
-}
+  /* A row of a panel: its mark and grip, its control, its way back to the default, on the one grid every
+     row shares, so names, axes and values stand in columns down a pane. 26 px, and 44 px under a finger */
+  .row {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) 1.25rem;
+    min-height: 1.625rem;
+  }
 
-.glow-category {
-  text-shadow: 0 0 8px theme('colors.neon-cyan / 55%');
-}
+  @media (max-width: 767px) {
+    .row {
+      min-height: 2.75rem;
+    }
+  }
 
-/* The Settings panel widens and narrows as its rail opens and folds, quickly and settling at the end; with
-   reduced motion it takes its new width at once */
-.settings-panel[data-state] {
-  /* Its width is its content's (max-content); a keyword width animates only with this */
-  interpolate-size: allow-keywords;
-  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+  /* The mark of a setting off its default, in the colour of the way it moved; its place is kept while it
+     is on its default, so nothing in the row moves when it leaves it */
+  /* The mark's form says the way a value moved as its hue does: a point up above the default, a point
+     down below it, a square where a value has no order */
+  .row-pip {
+    width: 0.4375rem;
+    height: 0.375rem;
+    background: var(--shift, transparent);
+    clip-path: inset(0.03125rem 0.0625rem);
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .settings-panel[data-state] {
-    transition: none;
+  [data-changed='up'] .row-pip,
+  .row-pip[data-shift='up'] {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  [data-changed='down'] .row-pip,
+  .row-pip[data-shift='down'] {
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+
+  .row-value {
+    color: var(--shift, theme('colors.ink'));
+  }
+
+  /* A slider's row as an axis: the range from its low end to its value as a quiet tint, its baseline,
+     inward ticks at round values, a notch at the default, a needle at the value and the residual between
+     the two. Every mark keeps to the foot of the row, under the name and the number */
+  .axis {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    cursor: ew-resize;
+  }
+
+  .axis::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 1px;
+    background: theme('colors.rule-strong');
+    pointer-events: none;
+  }
+
+  .axis-ticks {
+    position: absolute;
+    inset: auto 0 1px 0;
+    height: 0.1875rem;
+    pointer-events: none;
+    --tick: theme('colors.ink-3');
+  }
+
+  .axis-notch {
+    position: absolute;
+    bottom: 1px;
+    width: 1px;
+    height: 0.4375rem;
+    background: theme('colors.ink');
+    pointer-events: none;
+  }
+
+  .axis-residual {
+    position: absolute;
+    bottom: 0;
+    height: 2px;
+    background: var(--shift, transparent);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .axis-needle {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    height: 0.5625rem;
+    background: var(--shift, theme('colors.ink'));
+    pointer-events: none;
+    z-index: 1;
   }
 }
 
-/* The rail of Settings categories scrolls on a short or narrow screen, with no bar: its tabs show where it
-   goes on */
-.settings-rail {
-  scrollbar-width: none;
+/* The way a setting moved from its default: above it, below it, or, for what has no order (a colour, a
+   shape, words), only away. Forced colours keep the marks as the system's own text */
+[data-changed='up'] {
+  --shift: theme('colors.up');
 }
 
-.settings-rail::-webkit-scrollbar {
-  display: none;
+[data-changed='down'] {
+  --shift: theme('colors.down');
 }
 
-/* A rail too long for the screen fades at an end that has more beyond it */
-.settings-rail-more-after {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+[data-changed='moved'] {
+  --shift: theme('colors.ink');
 }
 
-.settings-rail-more-before {
-  mask-image: linear-gradient(to top, #000 calc(100% - 2rem), transparent);
-}
-
-.settings-rail-more-both {
-  mask-image: linear-gradient(to bottom, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+@media (forced-colors: active) {
+  [data-changed] {
+    --shift: CanvasText;
+  }
 }
 
 /* While Settings is searched, every category stands in the pane and each row says whether it is found
-   (settings_scope.ts). A group, a Fine Tuning or a category the search leaves without a row is passed over
-   whole, and so are the notes that speak of a category's state */
+   (settings_scope.ts); the Changed view shows the rows off their defaults the same way. A group, a Fine
+   Tuning or a category that keeps no row is passed over whole, and so is what speaks of a category's state */
 [data-setting-row][hidden] {
   display: none !important;
 }
 
-[data-settings-searching] :is([data-settings-group], [data-settings-category]):not(:has([data-setting-row]:not([hidden]))),
-[data-settings-searching] [data-settings-note] {
+/* A row the Changed view listed stays in it, back on its default or not, until the view is left
+   (settings_pane.tsx stamps it), so a reset takes no row from under the pointer */
+[data-settings-view='changed'] [data-setting-row]:not([data-changed]):not([data-listed]) {
+  display: none !important;
+}
+
+[data-settings-searching] :is([data-settings-group], [data-settings-fine], [data-settings-category]):not(:has([data-setting-row]:not([hidden]))),
+[data-settings-view='changed'] :is([data-settings-group], [data-settings-fine]):not(:has([data-setting-row]:is([data-changed], [data-listed]))),
+/* A category whose own switch is all that moved still stands in the Changed view, by its head */
+[data-settings-view='changed'] [data-settings-category]:not(:has([data-setting-row]:is([data-changed], [data-listed]))):not([data-switch-changed]):not([data-listed]) {
   display: none;
 }
 
-/* The groups the search passes over still count as a category's first child, so what it finds is set
-   apart by a smaller gap that reads the same wherever it falls */
-[data-settings-searching] [data-settings-group] {
-  margin-top: 1rem;
+/* The rows of a pane stand in as many columns as its panel has (panel_frame.tsx), and no row or group is cut
+   between two; one column on a narrow screen's sheet */
+.pane-columns {
+  column-count: var(--pane-columns, 1);
+  column-gap: 0;
 }
 
-[data-settings-searching] [data-settings-category] > div:last-child {
-  padding-top: 0.25rem;
+.pane-columns > * {
+  break-inside: avoid;
 }
 
-/* A group inside a framed group is not framed again: it sits on the frame's padding, its name a heading in
-   line rather than set into an edge. The third attribute outweighs the group's own utility classes, which
-   tie with two and come later */
-[data-group-frame] [data-group-frame][data-settings-group] {
-  margin-top: 0.75rem;
-  margin-inline: 0;
-  border-width: 0;
-  padding: 0;
+/* A folded group keeps its head and puts its rows away; a search or the Changed view opens it for what
+   they show */
+[data-folded] > [data-group-rows] {
+  display: none;
 }
 
-[data-group-frame] [data-group-frame] > [data-group-heading] {
-  position: static;
-  padding: 0 0 0 0.75rem;
-  background: none;
+:is([data-settings-searching], [data-settings-view='changed']) [data-folded] > [data-group-rows] {
+  display: block;
+}
+
+/* A group that holds a row off its default says so in its head, folded or not: a hollow mark, for what is
+   inside, where a row's own mark is filled */
+:is([data-settings-group], [data-settings-fine]):has([data-changed]) > [data-group-head] [data-group-pip] {
+  box-shadow: inset 0 0 0 1px theme('colors.ink');
 }
 
 /* A quiet group shows its rule alone in its category, and its name among the results */
-[data-group-quiet] > [data-group-heading] {
+[data-group-quiet] > [data-group-head] {
   display: none;
 }
 
-[data-settings-searching] [data-group-quiet] > [data-group-heading] {
+:is([data-settings-searching], [data-settings-view='changed']) [data-group-quiet] > [data-group-head] {
+  display: flex;
+}
+
+/* Nothing found, nothing changed: the pane says so in words */
+[data-settings-searching]:not(:has([data-setting-row]:not([hidden]))) [data-settings-empty='search'],
+[data-settings-view='changed']:not([data-settings-searching]):not(:has([data-setting-row]:is([data-changed], [data-listed]))):not(:has(:is([data-switch-changed], [data-settings-category][data-listed]))) [data-settings-empty='changed'] {
   display: block;
 }
 
-[data-settings-searching] [data-group-quiet] {
-  padding-top: 0.75rem;
+/* A panel comes in from its side, a sheet from the bottom, once, quickly; with reduced motion it is only
+   there */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: var(--panel-from, -0.5rem) var(--panel-from-below, 0);
+  }
 }
 
-/* Nothing found: the pane says so in words */
-[data-settings-searching]:not(:has([data-setting-row]:not([hidden]))) [data-settings-empty] {
-  display: block;
+/* A card comes in from under the bar, a sheet from the bottom (deck/card.tsx) */
+.card-in {
+  --panel-from: 0;
+  --panel-from-below: -0.375rem;
+  animation: panel-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-in[data-card-mode='sheet'] {
+  --panel-from-below: 0.5rem;
+}
+
+/* The row a search or a menu showed, for a moment */
+[data-shown] {
+  outline: 1px solid theme('colors.ink');
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-in {
+    animation: none;
+  }
 }
 
 /* The film player's seek bar: track, played part, chapter cuts and the playhead's handle share one
@@ -299,13 +481,17 @@ html::-webkit-scrollbar {
   scale: 1.25;
 }
 
+.seek-bar:focus-visible {
+  outline: none;
+}
+
 .seek-bar:focus-visible .seek-track {
-  box-shadow: 0 0 0 1px theme('colors.neon-cyan / 55%');
+  box-shadow: 0 0 0 1px theme('colors.ink / 55%');
 }
 
 .seek-bar:focus-visible .seek-thumb {
   scale: 1.25;
-  box-shadow: 0 0 0 2px theme('colors.bg-panel'), 0 0 0 3px theme('colors.neon-cyan');
+  box-shadow: 0 0 0 2px theme('colors.surface'), 0 0 0 3px theme('colors.ink');
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -352,20 +538,8 @@ html::-webkit-scrollbar {
   }
 }
 
-.overflow-y-auto::-webkit-scrollbar {
-  width: 6px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-}
-
-/* A quiet thumb, so the section titles and values lead; it lights up under the pointer */
-.overflow-y-auto::-webkit-scrollbar-thumb {
-  background: theme('colors.neon-cyan / 40%');
-  border-radius: 3px;
-}
-
-.overflow-y-auto::-webkit-scrollbar-thumb:hover {
-  background: theme('colors.neon-cyan / 80%');
+/* Every list that scrolls draws the shell's quiet bar */
+.overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: theme('colors.rule-strong') transparent;
 }

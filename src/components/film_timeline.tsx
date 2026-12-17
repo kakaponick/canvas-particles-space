@@ -77,7 +77,7 @@ function Playhead ({ duration }: { duration: number }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('pointer-events-none absolute inset-y-0 z-[2] w-px bg-neon-cyan shadow-[0_0_6px_#00ffff]', playing && 'transition-[left] duration-200 ease-linear motion-reduce:transition-none')}
+      className={cn('pointer-events-none absolute inset-y-0 z-[2] w-px bg-now', playing && 'transition-[left] duration-200 ease-linear motion-reduce:transition-none')}
       style={{ left: shareOf(time, duration) }}
     />
   )
@@ -86,7 +86,7 @@ function Playhead ({ duration }: { duration: number }) {
 // What a lane's value is at the film's second. A leaf on the reported time
 function LaneValue ({ lane }: { lane: TimelineLane }) {
   const time = useFilmStore(state => state.seekTo ?? state.time)
-  return <span className="shrink-0 truncate text-right text-text-light/70">{valueWords(lane, trackValue(lane.track, time))}</span>
+  return <span className="shrink-0 truncate text-right text-ink/70">{valueWords(lane, trackValue(lane.track, time))}</span>
 }
 
 // Dragging along the ruler or an empty stretch of a lane moves the film to that second
@@ -119,11 +119,11 @@ function Ruler ({ timeline }: { timeline: Timeline }) {
   const { duration } = timeline.plan
   const scrub = useScrub(duration)
   return (
-    <div className={cn('sticky top-0 z-[3] grid h-6 border-b border-neon-cyan/20 bg-[rgb(10,10,15)]', NAMES)}>
-      <span className="px-2 leading-6 text-text-light/50">{timeline.lanes.length} {timeline.lanes.length === 1 ? 'lane' : 'lanes'} · {clock(duration)}</span>
+    <div className={cn('sticky top-0 z-[3] grid h-6 border-b border-ink/20 bg-surface', NAMES)}>
+      <span className="px-2 leading-6 text-ink/50">{timeline.lanes.length} {timeline.lanes.length === 1 ? 'lane' : 'lanes'} · {clock(duration)}</span>
       <div {...scrub} className={cn(TIME, 'cursor-pointer touch-none select-none')} aria-hidden="true">
         {rulerMarks(duration).map(second => (
-          <span key={second} className="absolute top-0 h-full whitespace-nowrap border-l border-text-light/20 pl-1 leading-6 text-text-light/50" style={{ left: shareOf(second, duration) }}>{clock(second)}</span>
+          <span key={second} className="absolute top-0 h-full whitespace-nowrap border-l border-ink/20 pl-1 leading-6 text-ink/50" style={{ left: shareOf(second, duration) }}>{clock(second)}</span>
         ))}
       </div>
     </div>
@@ -135,14 +135,14 @@ function Spans ({ name, spans, duration }: { name: string, spans: TimelineSpan[]
   const scrub = useScrub(duration)
   if (spans.length === 0) return null
   return (
-    <div className={cn('grid h-6 border-b border-text-light/10', NAMES)}>
-      <span className="truncate px-2 leading-6 text-text-light/60">{name}</span>
+    <div className={cn('grid h-6 border-b border-ink/10', NAMES)}>
+      <span className="truncate px-2 leading-6 text-ink/60">{name}</span>
       <div {...scrub} className={cn(TIME, 'cursor-pointer touch-none select-none overflow-hidden')}>
         {spans.map((span, index) => (
           <span
             key={index}
             title={`${span.label} · ${clock(span.from)} to ${clock(span.to)}`}
-            className="absolute inset-y-1 truncate border-l border-neon-cyan/50 bg-neon-cyan/10 px-1 leading-4 text-text-light/70"
+            className="absolute inset-y-1 truncate border-l border-ink/50 bg-ink/10 px-1 leading-4 text-ink/70"
             style={{ left: shareOf(span.from, duration), width: `${Math.max((span.to - span.from) / duration, 0) * 100}%` }}
           >
             {span.label}
@@ -223,7 +223,7 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
   }
 
   return (
-    <div className={cn('grid h-6 border-b border-text-light/10', NAMES, picked !== null && 'bg-neon-cyan/5')}>
+    <div className={cn('grid h-6 border-b border-ink/10', NAMES, picked !== null && 'bg-ink/5')}>
       <div className="flex min-w-0 items-center gap-2 px-2">
         <span className="min-w-0 flex-1 truncate" title={lane.id}>{lane.name}</span>
         <LaneValue lane={lane} />
@@ -233,17 +233,17 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
           onClick={add}
           aria-label={`Add a key to ${lane.name} at the playhead`}
           title={lane.editable ? 'Add a key at the playhead' : 'The film\'s plan makes this lane itself'}
-          className="flex h-5 w-5 shrink-0 items-center justify-center border border-text-light/20 text-text-light/70 outline-none hover:border-neon-cyan hover:text-neon-cyan focus-visible:border-neon-cyan disabled:opacity-30"
+          className="flex h-5 w-5 shrink-0 items-center justify-center border border-ink/20 text-ink/70 outline-none hover:border-ink hover:text-ink focus-visible:border-ink disabled:opacity-30"
         >
           <Plus aria-hidden="true" className="h-3 w-3" />
         </button>
       </div>
       <div {...scrub} className={cn(TIME, 'cursor-pointer touch-none select-none')}>
         {/* From its first key to its last the lane moves; a repeating one goes on to the film's end */}
-        <span aria-hidden="true" className="absolute top-1/2 h-px bg-text-light/30" style={{ left: shareOf(times[0], duration), right: lane.track.every !== undefined ? 0 : `calc(100% - ${shareOf(times[times.length - 1], duration)})` }} />
+        <span aria-hidden="true" className="absolute top-1/2 h-px bg-ink/30" style={{ left: shareOf(times[0], duration), right: lane.track.every !== undefined ? 0 : `calc(100% - ${shareOf(times[times.length - 1], duration)})` }} />
         {times.length > MOST_KEYS && (
           <span
-            className="absolute inset-y-1 truncate border-x border-neon-cyan/50 bg-neon-cyan/10 px-1 leading-4 text-text-light/70"
+            className="absolute inset-y-1 truncate border-x border-ink/50 bg-ink/10 px-1 leading-4 text-ink/70"
             style={{ left: shareOf(times[0], duration), width: `${Math.max((times[times.length - 1] - times[0]) / duration, 0) * 100}%` }}
             title={`${times.length} keys from ${clock(times[0], true)} to ${clock(times[times.length - 1], true)}: too many to show one by one`}
           >
@@ -266,8 +266,8 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
               aria-pressed={isPicked}
               title={`${valueWords(lane, lane.track.values[index])} · ${clock(shown, true)}${index > 0 ? ` · ${lane.track.eases[index]}` : ''}`}
               className={cn(
-                'absolute top-1/2 z-[1] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border outline-none focus-visible:ring-2 focus-visible:ring-neon-cyan',
-                isPicked ? 'border-neon-cyan bg-neon-cyan' : 'border-neon-cyan/80 bg-[rgb(10,10,15)] hover:bg-neon-cyan/40',
+                'absolute top-1/2 z-[1] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border outline-none focus-visible:ring-2 focus-visible:ring-ink',
+                isPicked ? 'border-ink bg-ink' : 'border-ink/80 bg-surface hover:bg-ink/40',
                 lane.editable ? 'cursor-ew-resize' : 'cursor-pointer'
               )}
               style={{ left: shareOf(shown, duration) }}
@@ -279,7 +279,7 @@ const Lane = memo(function Lane ({ lane, timeline, source, picked }: LaneProps) 
   )
 })
 
-const FIELD = 'h-6 min-w-0 border border-text-light/20 bg-transparent px-1 font-mono text-xs text-text-light outline-none focus-visible:border-neon-cyan'
+const FIELD = 'h-6 min-w-0 border border-ink/20 bg-transparent px-1 text-label text-ink outline-none focus-visible:border-ink'
 
 // The picked key: its second, its value by the lane's kind, how the value arrives, and its removal
 function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, index: number, timeline: Timeline, source: Patch }) {
@@ -292,8 +292,8 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
   const fresh = `${lane.id}:${index}:${lane.track.times[index]}:${value}`
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${lane.name}, key ${index + 1}`}>
-      <span className="truncate text-neon-cyan">{lane.name}</span>
-      <label className="flex items-center gap-1 text-text-light/60">
+      <span className="truncate text-ink">{lane.name}</span>
+      <label className="flex items-center gap-1 text-ink/60">
         at
         <input
           key={`t:${fresh}`}
@@ -330,16 +330,16 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
         />
       )}
       {lane.kind === 'switch' && (
-        <button type="button" role="switch" aria-checked={value === 1} aria-label="Value" onClick={() => change(value !== 1)} className={cn(FIELD, 'w-12', value === 1 && 'border-neon-cyan text-neon-cyan')}>
+        <button type="button" role="switch" aria-checked={value === 1} aria-label="Value" onClick={() => change(value !== 1)} className={cn(FIELD, 'w-12', value === 1 && 'border-ink text-ink')}>
           {value === 1 ? 'ON' : 'OFF'}
         </button>
       )}
       {lane.kind === 'color' && (
-        <input key={`v:${fresh}`} type="color" defaultValue={String(valueInFilm(lane, value))} aria-label="Value" onBlur={event => { if (event.currentTarget.value !== valueInFilm(lane, value)) change(event.currentTarget.value) }} className="h-6 w-10 border border-text-light/20 bg-transparent" />
+        <input key={`v:${fresh}`} type="color" defaultValue={String(valueInFilm(lane, value))} aria-label="Value" onBlur={event => { if (event.currentTarget.value !== valueInFilm(lane, value)) change(event.currentTarget.value) }} className="h-6 w-10 border border-ink/20 bg-transparent" />
       )}
       {lane.kind === 'choice' && (
         <select value={value} aria-label="Value" onChange={event => change(lane.options?.[Number(event.currentTarget.value)])} className={cn(FIELD, 'max-w-[14rem]')}>
-          {lane.options?.map((option, place) => <option key={option} value={place} className="bg-[rgb(10,10,15)]">{option}</option>)}
+          {lane.options?.map((option, place) => <option key={option} value={place} className="bg-surface">{option}</option>)}
         </select>
       )}
       {lane.kind === 'words' && (
@@ -361,10 +361,10 @@ function KeyEditor ({ lane, index, timeline, source }: { lane: TimelineLane, ind
           onChange={event => { void apply(source, changeKey(source, lane.id, index, { ease: event.currentTarget.value as Ease }), pick) }}
           className={FIELD}
         >
-          {EASES.map(ease => <option key={ease} value={ease} className="bg-[rgb(10,10,15)]">{ease}</option>)}
+          {EASES.map(ease => <option key={ease} value={ease} className="bg-surface">{ease}</option>)}
         </select>
       )}
-      <Button variant="outline" size="icon" aria-label="Delete the key" title="Delete the key (Delete)" onClick={() => { void apply(source, removeKey(source, lane.id, index), null) }} className="h-6 w-6">
+      <Button variant="outline" size="icon" aria-label="Delete the key" title="Delete the key (Delete)" onClick={() => { void apply(source, removeKey(source, lane.id, index), null) }} className="h-6 w-6 rounded-sm">
         <Trash2 aria-hidden="true" className="h-3 w-3" />
       </Button>
     </div>
@@ -439,30 +439,30 @@ function FilmTimeline () {
         // The film player's keys (space, the arrows) are the player's: here the arrows move a key
         event.stopPropagation()
       }}
-      className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-neon-cyan/20 bg-[rgb(10,10,15)] font-mono text-xs text-text-light"
+      className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-ink/20 bg-surface text-label text-ink"
     >
-      <header className="flex min-h-9 flex-wrap items-center gap-2 border-b border-neon-cyan/20 px-2 py-1">
-        <h2 className="font-orbitron text-xs uppercase tracking-[1px] text-neon-cyan">Timeline</h2>
+      <header className="flex min-h-9 flex-wrap items-center gap-2 border-b border-ink/20 px-2 py-1">
+        <h2 className="text-[0.9375rem] font-semibold leading-5 text-ink">Timeline</h2>
         {timeline && source && (
           <>
-            <Button variant="outline" size="icon" disabled={!canUndo} aria-label="Undo the last change" title="Undo (Ctrl+Z)" onClick={undo} className="h-6 w-6">
+            <Button variant="outline" size="icon" disabled={!canUndo} aria-label="Undo the last change" title="Undo (Ctrl+Z)" onClick={undo} className="h-6 w-6 rounded-sm">
               <Undo2 aria-hidden="true" className="h-3 w-3" />
             </Button>
             <AddLane timeline={timeline} source={source} />
             {lane && key !== null
               ? <KeyEditor lane={lane} index={key} timeline={timeline} source={source} />
-              : <span className="truncate text-text-light/50">Pick a key to change it; drag it to another second</span>}
+              : <span className="truncate text-ink/50">Pick a key to change it; drag it to another second</span>}
           </>
         )}
         {reading && (
-          <span className="flex items-center gap-1.5 text-text-light/70">
+          <span className="flex items-center gap-1.5 text-ink/70">
             <Spinner className="h-3 w-3" />
             <span role="status">Reading the change…</span>
           </span>
         )}
-        {problem && <p role="alert" className="basis-full truncate text-[#ff6b6b]" title={problem}>{problem}</p>}
+        {problem && <p role="alert" className="basis-full truncate text-danger" title={problem}>{problem}</p>}
       </header>
-      {!(timeline && source) && <p className="px-2 py-3 text-text-light/60">{read.note}</p>}
+      {!(timeline && source) && <p className="px-2 py-3 text-ink/60">{read.note}</p>}
       {timeline && source && (
         <div className="relative min-h-0 flex-1 overflow-y-auto">
           <div className="relative min-h-full">
@@ -473,7 +473,7 @@ function FilmTimeline () {
             {timeline.lanes.map(entry => (
               <Lane key={entry.id} lane={entry} timeline={timeline} source={source} picked={picked?.lane === entry.id ? picked.index : null} />
             ))}
-            {timeline.lanes.length === 0 && <p className="px-2 py-3 text-text-light/50">Nothing moves in this film yet: add a lane for a setting</p>}
+            {timeline.lanes.length === 0 && <p className="px-2 py-3 text-ink/50">Nothing moves in this film yet: add a lane for a setting</p>}
             {/* Over the lanes' time, beside their names */}
             <div aria-hidden="true" className={cn('pointer-events-none absolute inset-0 grid', NAMES)}>
               <span />

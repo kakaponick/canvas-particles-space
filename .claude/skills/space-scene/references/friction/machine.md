@@ -2,6 +2,20 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on git, worktrees, the shell, browsers and downloads, newest first.
 
+### A worktree's page restyled and looked at through a browser tool (2026-12-17)
+- Missing: the dev server taking a changed `tailwind.config.js` without a restart (the page kept the theme the
+  server began with and failed on the new tokens, `'colors.ink' does not exist`); a browser tool whose
+  screenshots may be written into a worktree (chrome-devtools writes under the session's checkout alone).
+- Where: `scripts/screen.mjs` (the habit, at `dev`: start it afresh after a change to the Tailwind theme,
+  and save a tool's screenshots into the main checkout's `scratch/`), `tailwind.config.js`.
+
+### A full redesign of the UI, sent back twice by the operator (2026-12-17)
+- Missing: a measure of how much of a card stands empty, taken in the browser (its rows' height over its
+  own), so compactness is a number before the operator sees a panel half empty; a thread with no old panel
+  in its context for a redesign asked "from nothing", since the one that had read the old panels rebuilt
+  their skeleton.
+- Where: `docs/ux.md` ("A category is a card": as tall as what it holds), CLAUDE.md's "UX".
+
 ### A build's page driven over CDP from `vite preview` (2026-12-16)
 - Missing: `preview.host` in `vite.config.ts`, or a script that serves a worktree's `dist/` for a CDP run:
   `vite preview` listens on `localhost` alone, which resolves to IPv6 here, so `http://127.0.0.1:<port>/`

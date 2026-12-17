@@ -6,6 +6,7 @@ import { SIMULATION_SHAPE_SPECS, SIMULATION_TEXT_SPECS, type SimulationShapeKey,
 import { readShapeSpec, shapeOrField } from '../../lib/shape_spec'
 import { useRowSearch } from './settings_scope'
 import { SearchLabel } from './search_label'
+import { RowGrip, RowReset } from './row_parts'
 
 const defaults = DEFAULT_PRESET.settings as Partial<Record<SimulationShapeKey | SimulationTextKey, string>>
 
@@ -38,8 +39,9 @@ const wordsKind = (field: SimulationTextKey): TextKind => {
 // A row for one shape of the field (shape_spec.ts), bound to its setting as SettingColor is to a colour: the
 // text is edited in place and set on Enter or when the focus leaves, so the page draws the shape once and not
 // at every keystroke; Shift+Enter starts a new line of words and Escape puts the text back. A text that is no
-// shape is not set, and the line under it says why, as it says why a shape that was set cannot be drawn. Its
-// name and hint come from the settings registry, which the agent API reads too
+// shape is not set, and the line under it says why, as it says why a shape that was set cannot be drawn; the
+// line keeps its place while it has nothing to say, so the rows below never move. Its name and hint come from
+// the settings registry, which the agent API reads too
 const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShapeKey | SimulationTextKey, kind: TextKind }) {
   const value = useParticleStore(state => state[field])
   const failed = useShapeProblemStore(state => state.problems[value])
@@ -54,6 +56,7 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
   useEffect(() => setDraft(value), [value])
   const unreadable = problemOf(draft)
   const problem = unreadable ?? (draft === value ? failed ?? null : null)
+  const moved = value !== reset
 
   const commit = (text: string) => {
     if (problemOf(text) !== null) return
@@ -61,66 +64,82 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
     if (next === useParticleStore.getState()[field]) return
     useParticleStore.setState({ [field]: next } as Partial<ParticleState>)
   }
+  // Back to the default, the draft too when the setting already holds it
+  const putBack = () => {
+    setDraft(reset)
+    if (useParticleStore.getState()[field] !== reset) useParticleStore.setState({ [field]: reset } as Partial<ParticleState>)
+  }
+  const back = useRef(putBack)
+  back.current = putBack
 
   useEffect(() => {
     const row = rowRef.current
     if (!row) return
-    // Reset from the context menu: back to the default, the draft too when the setting already holds it
-    const handleReset = () => {
-      setDraft(reset)
-      if (useParticleStore.getState()[field] !== reset) useParticleStore.setState({ [field]: reset } as Partial<ParticleState>)
-    }
+    // Reset from the context menu
+    const handleReset = () => back.current()
     row.addEventListener('hint-reset', handleReset)
     return () => row.removeEventListener('hint-reset', handleReset)
-  }, [field, reset])
+  }, [])
 
   return (
-    <div ref={rowRef} className="min-w-0 flex-1" data-hint={hint} data-hint-label={label} data-hint-reset={reset || kind.empty} {...search}>
-      <label
-        // 44 px on the narrow sheet, as every row there, by its padding, so a field of several lines keeps its
-        // top edge
-        className="flex min-h-7 min-w-0 items-start gap-2 bg-text-light/[0.06] px-3 py-1.5 font-mono text-xs max-md:min-h-11 max-md:py-3.5
-          transition-colors duration-150 hover:bg-neon-cyan/[0.08]
-          focus-within:outline focus-within:outline-1 focus-within:outline-neon-cyan"
-      >
-        <span className="shrink-0 text-text-light/90"><SearchLabel text={label} hint={hint} /></span>
-        <textarea
-          rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
-          value={draft}
-          spellCheck={false}
-          placeholder={kind.empty}
-          aria-describedby={`${descriptionId} ${problemId}`}
-          aria-invalid={unreadable !== null}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => commit(draft)}
-          onKeyDown={(event) => {
-            // A key that composes a letter (an IME) is the composition's
-            if (event.nativeEvent.isComposing) return
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault()
-              commit(draft)
-            } else if (event.key === 'Escape') {
-              // The panel leaves Escape to a text field: the first puts the text back, the next leaves the
-              // field for the panel, where one more closes it
-              if (draft !== value) setDraft(value)
-              else event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus()
-            }
-          }}
-          className={`min-w-0 flex-1 resize-none bg-transparent text-right font-semibold leading-4 [outline:none]
-            placeholder:font-normal placeholder:text-text-light/40 ${unreadable === null ? 'text-neon-cyan' : 'text-neon-yellow'}`}
-        />
-      </label>
+    <div
+      ref={rowRef}
+      className="min-w-0"
+      data-setting-key={field}
+      data-changed={moved ? 'moved' : undefined}
+      data-hint={hint}
+      data-hint-label={label}
+      data-hint-reset={reset || kind.empty}
+      {...search}
+    >
+      <div className="row">
+        <RowGrip settingKey={field} name={label} />
+        <label
+          // 44 px on the narrow sheet, as every row there, by its padding, so a field of several lines keeps its
+          // top edge
+          className="flex min-h-[1.625rem] min-w-0 items-start gap-3 border-b border-rule px-0.5 py-[0.3125rem] transition-colors duration-100 hover:bg-ink/[0.05] max-md:min-h-11 max-md:py-3.5
+            focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
+        >
+          <span className="shrink-0 text-label text-ink/90"><SearchLabel text={label} hint={hint} /></span>
+          <textarea
+            rows={Math.min(Math.max(draft.split('\n').length, 1), 4)}
+            value={draft}
+            spellCheck={false}
+            placeholder={kind.empty}
+            aria-describedby={`${descriptionId} ${problemId}`}
+            aria-invalid={unreadable !== null}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => commit(draft)}
+            onKeyDown={(event) => {
+              // A key that composes a letter (an IME) is the composition's
+              if (event.nativeEvent.isComposing) return
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                commit(draft)
+              } else if (event.key === 'Escape') {
+                // The panel leaves Escape to a text field: the first puts the text back, the next leaves the
+                // field for the panel, where one more closes it
+                if (draft !== value) setDraft(value)
+                else event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus()
+              }
+            }}
+            className={`min-w-0 flex-1 resize-none bg-transparent text-right font-mono text-data font-medium leading-4 [outline:none]
+              placeholder:font-normal placeholder:text-ink-3 ${unreadable === null ? 'text-ink' : 'text-danger'}`}
+          />
+        </label>
+        <RowReset shown={moved} name={label} to={reset || kind.empty} onReset={putBack} />
+      </div>
       <p id={descriptionId} className="sr-only">{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
-      {/* Always in the accessibility tree, out of the layout while empty, so a screen reader announces the
-          problem when it appears */}
-      <p id={problemId} role="status" className="px-3 pt-0.5 font-mono text-[0.6875rem] leading-4 text-neon-yellow/90 empty:sr-only">
+      {/* Always in its place, a line tall, so a problem that comes and goes moves no row; a screen reader
+          hears it when it appears */}
+      <p id={problemId} role="status" className="ml-4 mr-5 min-h-4 truncate px-0.5 text-micro text-danger" title={problem ?? undefined}>
         {problem}
       </p>
     </div>
   )
 })
 
-// A row for one shape of the field
+// A row for one shape of the field. On the Bench its name is its own already, so it takes the same row
 const SettingShape = memo(function SettingShape ({ field }: { field: SimulationShapeKey }) {
   return <TextRow field={field} kind={shapeKind(field)} />
 })

@@ -10,7 +10,13 @@
 //   node scripts/screen.mjs dev                             starts this worktree's dev server afresh, as live
 //                                                          does, and prints its address, the screen left as
 //                                                          it is: for a page of its own that `show` then
-//                                                          puts up, two worktrees side by side
+//                                                          puts up, two worktrees side by side. After a
+//                                                          change to tailwind.config.js it is started
+//                                                          afresh: a running server keeps the theme it
+//                                                          began with. A browser tool that writes only
+//                                                          under the session's checkout saves a
+//                                                          worktree's screenshots into that checkout's
+//                                                          scratch/
 //   node scripts/screen.mjs stop                            stops this worktree's dev server (before the
 //                                                          worktree is removed)
 //   node scripts/screen.mjs status                          what the screen shows and the servers it knows

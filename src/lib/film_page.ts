@@ -6,7 +6,7 @@ export const FILMS_PANEL_ID = 'films-panel'
 // ?film=<name> opens that film of the library as the page starts (film_session.ts)
 export const FILM_PARAM = 'film'
 
-// The stage while the mode is open: the toolbar's full screen button (control_panel.tsx) takes it then, so
+// The stage while the mode is open: the toolbar's full screen button (workspace.tsx) takes it then, so
 // full screen from anywhere shows the film
 let filmStage: HTMLElement | null = null
 export const setFilmStage = (stage: HTMLElement | null) => { filmStage = stage }

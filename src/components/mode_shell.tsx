@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { Clapperboard } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { useFilmStore } from '../store/film_store'
 import { FILMS_PANEL_ID, FILM_PARAM } from '../lib/film_page'
 import { loadFilmMode, loadFilmSession } from '../lib/mode_chunks'
@@ -47,9 +46,8 @@ export function FilmToggle ({ className }: { className: string }) {
   const setTweaking = useFilmStore(state => state.setTweaking)
   const shown = open && !tweaking
   return (
-    <Button
-      variant="outline"
-      size="icon"
+    <button
+      type="button"
       data-films-toggle=""
       aria-label="Films"
       aria-expanded={shown}
@@ -58,8 +56,8 @@ export function FilmToggle ({ className }: { className: string }) {
       onClick={() => { if (open && tweaking) setTweaking(false); else setOpen(!open) }}
       className={className}
     >
-      <Clapperboard aria-hidden="true" className="h-4 w-4" />
-    </Button>
+      <Clapperboard aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+    </button>
   )
 }
 
@@ -116,13 +114,13 @@ export function FilmDrop () {
 
   if (!over && !taking) return null
   return (
-    <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center border-2 border-dashed border-neon-cyan bg-[rgba(10,10,15,0.96)]">
+    <div className="pointer-events-none fixed inset-3 z-[80] flex items-center justify-center rounded-sm border border-dashed border-ink bg-carbon/95">
       {over
-        ? <p aria-hidden="true" className="font-orbitron text-sm tracking-[1px] text-neon-cyan">DROP TO PLAY THE FILM</p>
+        ? <p aria-hidden="true" className="text-base font-semibold text-ink">Drop to play the film</p>
         : (
-          <p className="flex items-center gap-2 font-orbitron text-sm tracking-[1px] text-neon-cyan">
+          <p className="flex items-center gap-2 text-base font-semibold text-ink">
             <Spinner className="h-4 w-4" />
-            <span role="status">OPENING THE FILM</span>
+            <span role="status">Opening the film</span>
           </p>
         )}
     </div>

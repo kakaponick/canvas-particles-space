@@ -109,9 +109,10 @@ prices an earlier look.
 ## UX
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
-by readability, compactness and clarity first. Before a change to a panel, read `docs/ux.md`: the rail of
-categories, where a setting sits, groups and Fine Tuning, hints, toolbar panels, the film's timeline,
-sliders, the camera's keys, scrolling.
+by readability, compactness and clarity first. Before a change to a panel, read `docs/ux.md`: the bar and
+its menus, cards and their stacks, the palette, what never moves, the marks of a changed setting, where a
+setting sits, groups and Fine Tuning, the Bench, hints, the film's timeline, sliders, the camera's keys,
+scrolling.
 
 ## Render performance
 

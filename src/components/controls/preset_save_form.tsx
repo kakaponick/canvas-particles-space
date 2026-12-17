@@ -16,8 +16,8 @@ interface PresetSaveFormProps {
   formClassName?: string
 }
 
-// Saving is rare, so the panel shows one SAVE AS button; it opens the name field, and Escape or leaving
-// the field empty closes it again
+// Saving is rare, so the panel shows one Save as button; it opens the name field in its place and at its
+// height, and Escape or leaving the field empty closes it again
 function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, formClassName }: PresetSaveFormProps) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -27,7 +27,7 @@ function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, form
   const errorId = `preset-name-error-${subject.replace(/\W+/g, '-')}`
   // The button and the form grow to 44 px on the narrow sheet, where a finger works them
   const touch = 'max-md:h-11'
-  // After SAVE, Cancel or Escape the focus goes back to SAVE AS instead of falling to the page
+  // After Save, Cancel or Escape the focus goes back to Save as instead of falling to the page
   const openButton = useRef<HTMLButtonElement>(null)
   const refocus = useRef(false)
 
@@ -60,10 +60,10 @@ function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, form
       <ToggleButton
         ref={openButton}
         onClick={() => setOpen(true)}
-        className={cn('h-7 gap-1 px-2 font-mono text-xs', touch, className)}
+        className={cn('h-7 px-2', touch, className)}
       >
-        <Plus className="h-3.5 w-3.5" />
-        SAVE AS
+        <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+        Save as
       </ToggleButton>
     )
   }
@@ -86,18 +86,18 @@ function PresetSaveForm ({ subject, isReserved, isTaken, onSave, className, form
         aria-label={`Preset name for ${subject}`}
         aria-invalid={reserved}
         aria-describedby={reserved ? errorId : undefined}
-        className={cn('h-7 min-w-0 flex-1 basis-40 border border-neon-cyan/40 bg-black/40 px-2 font-mono text-xs text-text-light caret-neon-cyan',
-          'outline-none transition-colors duration-150 placeholder:text-text-light/60 selection:bg-neon-cyan/30 focus:border-neon-cyan', touch)}
+        className={cn('h-7 min-w-0 flex-1 basis-32 rounded-sm border border-rule-strong bg-carbon px-2 text-label text-ink',
+          'transition-colors duration-100 placeholder:text-ink-3 focus-visible:border-ink focus-visible:outline-offset-0', touch)}
       />
-      <ToggleButton type="submit" aria-pressed={undefined} active={cleanName !== '' && !reserved} disabled={!cleanName || reserved} className={cn('h-7 w-[5.5rem] gap-1 px-0 font-mono text-xs', touch)}>
-        <Save className="h-3.5 w-3.5" />
-        {replaces ? 'REPLACE' : 'SAVE'}
+      <ToggleButton type="submit" aria-pressed={undefined} active={cleanName !== '' && !reserved} disabled={!cleanName || reserved} className={cn('h-7 w-[5.25rem] px-0', touch)}>
+        <Save aria-hidden="true" className="h-3.5 w-3.5" />
+        {replaces ? 'Replace' : 'Save'}
       </ToggleButton>
       <ToggleButton onClick={() => close()} aria-label="Cancel saving" title="Cancel (Esc)" className={cn('h-7 w-7 px-0 max-md:w-11', touch)}>
-        <X className="h-3.5 w-3.5" />
+        <X aria-hidden="true" className="h-3.5 w-3.5" />
       </ToggleButton>
       {reserved && (
-        <p id={errorId} role="alert" className="w-full font-mono text-xs text-neon-yellow/90">
+        <p id={errorId} role="alert" className="w-full text-micro text-danger">
           {cleanName} is built in. Choose another name.
         </p>
       )}

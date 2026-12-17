@@ -39,8 +39,8 @@ export function ActivePresetName () {
   const { active, modified } = useActivePreset()
 
   return (
-    <span className="min-w-0 truncate pr-3 font-mono text-xs text-text-light/70">
-      <span className="text-neon-cyan">{active.name}</span>
+    <span className="min-w-0 max-w-[11rem] shrink truncate text-micro text-ink-3">
+      <span className="font-medium text-ink">{active.name}</span>
       {modified && ' · modified'}
     </span>
   )
@@ -68,13 +68,13 @@ function presetRuns (list: readonly Readonly<SimulationPreset>[]) {
 }
 
 // A run of presets under its heading, a list of its own that the heading names. The heading is set as a
-// group's name is in the other categories (SettingsGroup), on the rows' label edge
+// group's name is in the other categories (SettingsGroup): under a rule, on the rows' name edge
 function PresetGroup ({ title, children }: { title: string, children: ReactNode }) {
   const headingId = useId()
   return (
-    <div role="group" aria-labelledby={headingId} data-preset-group="" className="mt-2 flex flex-col gap-1 first:mt-0">
-      <h4 id={headingId} className="pl-3 font-mono text-[0.6875rem] font-medium uppercase leading-5 tracking-[1px] text-neon-cyan/90">{title}</h4>
-      <ul className="flex flex-col gap-1">{children}</ul>
+    <div role="group" aria-labelledby={headingId} data-preset-group="" className="mt-4 border-t border-rule-strong first:mt-0">
+      <h4 id={headingId} className="flex h-7 items-center pl-[1.125rem] text-label font-semibold text-ink">{title}</h4>
+      <ul>{children}</ul>
     </div>
   )
 }
@@ -89,7 +89,7 @@ function PresetControl () {
   const deletePreset = usePresetStore(state => state.deletePreset)
 
   return (
-    <div role="group" aria-label="Simulation presets" className="flex flex-col gap-1">
+    <div role="group" aria-label="Simulation presets" className="pr-5">
       {/* No scroll box of its own: the section collapses, and a list inside the scrolling panel would trap the wheel */}
       {presetRuns(list).map(run => (
         <PresetGroup key={run.title} title={run.title}>
@@ -117,10 +117,10 @@ function PresetControl () {
         isReserved={isReservedPresetName}
         isTaken={(name) => findPresetByName(presets, name) !== undefined}
         onSave={savePreset}
-        className="w-full justify-center"
+        className="ml-4 mt-3 w-[calc(100%-1rem)] justify-center"
       />
 
-      {storageFailed && <PresetStorageAlert />}
+      {storageFailed && <PresetStorageAlert className="ml-4 mt-2" />}
     </div>
   )
 }

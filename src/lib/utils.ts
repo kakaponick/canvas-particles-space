@@ -1,5 +1,11 @@
 import { type ClassValue, clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { extendTailwindMerge } from 'tailwind-merge'
+
+// The shell's own sizes of type (tailwind.config.js): named here as sizes, or a merge would take
+// `text-label` for a colour and drop it for the colour that follows
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { 'font-size': [{ text: ['label', 'data', 'micro'] }] } }
+})
 
 export function cn (...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -26,4 +32,3 @@ export function hexToRgb (hex: string) {
 export function rgbToHex (r: number, g: number, b: number): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
 }
-

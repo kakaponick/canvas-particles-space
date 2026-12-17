@@ -233,7 +233,7 @@ const MOST_ROWS = 9
     const run = open.pop()
     if (run && run.rows > MOST_ROWS) problem(`the Settings panel's ${[section, ...open.map(entry => entry.name), run.name].filter(Boolean).join(' › ')} holds ${run.rows} rows in one run, more than the ${MOST_ROWS} a group reads at a glance: split it by what its rows do`)
   }
-  for (const line of settingsBody.slice(settingsBody.indexOf('<SettingsPane>')).split(/\r?\n/)) {
+  for (const line of settingsBody.slice(settingsBody.indexOf('function SettingsBody')).split(/\r?\n/)) {
     const opened = line.match(/^\s*<(\w+Section)\b(?:\s+id="([\w-]+)")?/)
     const group = line.match(/^\s*<(SettingsGroup)\b(?:[^>]*?\blabel=(?:"([^"]+)"|\{`([^`]+)`\}))?/)
     if (opened) {
@@ -242,7 +242,7 @@ const MOST_ROWS = 9
     } else if (/^\s*<SettingsFine>/.test(line)) open.push({ name: 'Fine Tuning', rows: 0 })
     else if (group) open.push({ name: group[2] ?? group[3] ?? 'a group', rows: 0 })
     else if (/^\s*<\/(\w+Section|SettingsFine|SettingsGroup)>/.test(line)) close()
-    else if (/^\s*<(Setting(Slider|Color|Shape|Text)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
+    else if (/^\s*<(Setting(Slider|Color|Shape|Text|Switch)|SettingsSearchable|\w+Row|\w+Control)\b/.test(line) && open.length) open[open.length - 1].rows++
   }
 }
 // The film server and the film mode find the pictures a film's shapes name by their paths, as its graphics'
@@ -324,7 +324,7 @@ if (categoryIds.join(' ') !== SETTINGS_CATEGORY_IDS.join(' ')) problem(`SETTINGS
   const wrappers = Object.fromEntries([...settingsBody.matchAll(/^function (\w+Section) [^]*?<SettingsSection\s+id="([\w-]+)"/gm)].map(match => [match[1], match[2]]))
   const rowIn = {}
   const open = []
-  for (const line of settingsBody.slice(settingsBody.indexOf('<SettingsPane>')).split(/\r?\n/)) {
+  for (const line of settingsBody.slice(settingsBody.indexOf('function SettingsBody ')).split(/\r?\n/)) {
     const opened = line.match(/^\s*<(\w+Section)\b(?:\s+id="([\w-]+)")?/)
     if (opened) open.push(opened[2] ?? wrappers[opened[1]])
     else if (/^\s*<\/\w+Section>/.test(line)) open.pop()
@@ -1263,6 +1263,8 @@ let recipesPlanned = 0
     ...presetNames,
     ...[...categoriesText.matchAll(/\btitle: '([^']+)'/g)].map(match => match[1]),
     ...[...settingsBody.matchAll(/\blabel=(?:"([^"]+)"|\{`([^`]+)`\})/g)].map(match => match[1] ?? match[2]),
+    // The switches' rows are named in the one table their row is built from, in the panel and on the Bench
+    ...[...fs.readFileSync(path.join(root, 'src', 'components', 'controls', 'setting_switch.tsx'), 'utf8').matchAll(/\blabel: '([^']+)'/g)].map(match => match[1]),
     ...WORLD
   ].filter(Boolean))
   if (labels.size < 500) problem(`only ${labels.size} labels of the registry were read; update this check`)

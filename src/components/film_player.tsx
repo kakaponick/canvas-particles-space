@@ -60,15 +60,15 @@ const RESUME_NOTICE_MS = 8000
 // A menu of the transport keeps this far from the window's edges, in px, and is never shorter than the least
 const MENU_MARGIN = 8
 const MENU_LEAST_HEIGHT = 160
-// The height the scene's toolbar takes at the top of the window (control_panel.tsx), with a margin, in px
+// The height the scene's toolbar takes at the top of the window (workspace.tsx), with a margin, in px
 const TOOLBAR_CLEAR = 68
 // What stands at the top of the picture out of full screen sits below the toolbar, which covers the stage there
 const TOP_CLEAR = 'top-[64px]'
 
-const ACTION = 'h-7 gap-1.5 border-neon-cyan/50 px-2 font-mono text-xs text-neon-cyan hover:bg-neon-cyan/20 hover:text-neon-cyan [@media(pointer:coarse)]:h-10'
-const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-text-light/90 hover:border-neon-cyan/50 hover:bg-neon-cyan/15 hover:text-neon-cyan ' +
-  'focus-visible:border-neon-cyan [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11'
-const TRANSPORT_ON = 'border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan'
+const ACTION = 'h-7 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11'
+const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-ink/90 hover:border-ink/50 hover:bg-ink/15 hover:text-ink ' +
+  'focus-visible:border-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11'
+const TRANSPORT_ON = 'border-ink/60 bg-ink/15 text-ink'
 
 // A time as a screen reader says it: "1 minute 16 seconds"
 function spokenSeconds (seconds: number) {
@@ -110,7 +110,7 @@ function CenterFlash () {
   const Icon = FLASH_ICONS[shown.kind]
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-black/75 px-4 text-neon-cyan">
+      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-black/75 px-4 text-ink">
         {Icon && <Icon className="h-7 w-7" />}
         {shown.text && <span className="font-mono text-sm tabular-nums">{shown.text}</span>}
       </div>
@@ -440,11 +440,11 @@ function TimeReadout () {
       title={left ? 'Show time played' : 'Show time left'}
       onClick={() => setLeft(!left)}
       className={cn(
-        'shrink-0 px-1 font-mono text-xs tabular-nums hover:text-neon-cyan focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-cyan',
-        seeking ? 'text-neon-cyan' : 'text-text-light/90'
+        'shrink-0 px-1 font-mono text-xs tabular-nums hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink',
+        seeking ? 'text-ink' : 'text-ink/90'
       )}
     >
-      {shown}<span className="text-text-light/60"> / {clock(duration)}</span>
+      {shown}<span className="text-ink/60"> / {clock(duration)}</span>
     </button>
   )
 }
@@ -578,31 +578,31 @@ function Timeline () {
       style={{ '--seek-line': '14px' } as CSSProperties}
       className={cn('seek-bar relative h-7 min-w-0 touch-pan-y select-none outline-none [@media(pointer:coarse)]:h-9', waiting ? 'cursor-default' : 'cursor-pointer')}
     >
-      <span aria-hidden="true" className="seek-track absolute inset-x-0 rounded-full bg-text-light/20" />
+      <span aria-hidden="true" className="seek-track absolute inset-x-0 rounded-full bg-ink/20" />
       {hover !== null && scrub === null && (
         // Where a press would seek to, up to the pointer
-        <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-text-light/25" style={{ clipPath: `inset(0 ${100 - shareOf(hover, duration)}% 0 0)` }} />
+        <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-ink/25" style={{ clipPath: `inset(0 ${100 - shareOf(hover, duration)}% 0 0)` }} />
       )}
-      <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-neon-cyan" style={{ clipPath: `inset(0 ${100 - share}% 0 0)` }} />
+      <span aria-hidden="true" className="seek-fill absolute inset-x-0 rounded-full bg-now" style={{ clipPath: `inset(0 ${100 - share}% 0 0)` }} />
       {chapters.filter(chapter => chapter.start > 0.01 && chapter.start < duration - 0.01).map(chapter => (
-        <span key={chapter.start} aria-hidden="true" className="seek-cut absolute z-[1] w-[3px] -translate-x-1/2 bg-bg-dark" style={{ left: `${shareOf(chapter.start, duration)}%` }} />
+        <span key={chapter.start} aria-hidden="true" className="seek-cut absolute z-[1] w-[3px] -translate-x-1/2 bg-surface" style={{ left: `${shareOf(chapter.start, duration)}%` }} />
       ))}
       {seekTo !== null && (
         // How much of the frames before the sought one are stepped
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-text-light/10">
-          <span className="absolute inset-y-0 left-0 bg-neon-cyan/70" style={{ width: `${Math.round(seekDone * 100)}%` }} />
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-ink/10">
+          <span className="absolute inset-y-0 left-0 bg-ink/70" style={{ width: `${Math.round(seekDone * 100)}%` }} />
         </span>
       )}
       {!waiting && (
-        <span aria-hidden="true" className="seek-thumb absolute z-[2] h-3 w-3 -translate-x-1/2 rounded-full bg-neon-cyan ring-2 ring-bg-dark" style={{ left: `${share}%` }} />
+        <span aria-hidden="true" className="seek-thumb absolute z-[2] h-3 w-3 -translate-x-1/2 rounded-full bg-now ring-2 ring-surface" style={{ left: `${share}%` }} />
       )}
       {label !== null && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-neon-cyan/50 bg-bg-dark px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-text-light"
+          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-ink/50 bg-surface px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink"
           style={{ left: `clamp(3rem, ${shareOf(label, duration)}%, calc(100% - 3rem))` }}
         >
-          {labelChapter && <span className="text-neon-cyan">{labelChapter} · </span>}
+          {labelChapter && <span className="text-ink">{labelChapter} · </span>}
           {clock(label, true)}
         </span>
       )}
@@ -648,7 +648,7 @@ function SkipIcon ({ forward, seconds }: { forward: boolean, seconds: number }) 
   return (
     <span aria-hidden="true" className="relative flex h-5 w-5 items-center justify-center">
       <Icon className="absolute inset-0 h-5 w-5" strokeWidth={1.75} />
-      <span className="relative pt-px font-mono text-[8px] font-bold leading-none">{seconds}</span>
+      <span className="relative pt-px text-[8px] font-bold leading-none">{seconds}</span>
     </span>
   )
 }
@@ -672,7 +672,7 @@ function SoundControl () {
         shown="M"
         pressed={sound !== 'on'}
         onClick={toggleMuted}
-        className={cn(sound === 'blocked' && 'border-neon-cyan bg-neon-cyan text-black hover:bg-neon-cyan/80 hover:text-black')}
+        className={cn(sound === 'blocked' && 'border-ink bg-ink text-black hover:bg-ink/80 hover:text-black')}
       >
         <Icon aria-hidden="true" className="h-5 w-5" />
       </TransportButton>
@@ -796,9 +796,9 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
           role="menu"
           aria-label={heading}
           onKeyDown={onMenuKey}
-          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto border border-neon-cyan/40 bg-bg-dark p-1 shadow-[0_8px_24px_rgba(0,0,0,0.6)]', menuClassName)}
+          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto border border-ink/40 bg-raised p-1', menuClassName)}
         >
-          <p aria-hidden="true" className="px-2 pb-1 pt-0.5 font-orbitron text-[11px] tracking-[0.5px] text-neon-cyan">{heading.toUpperCase()}</p>
+          <p aria-hidden="true" className="px-2 pb-1 pt-0.5 text-micro font-semibold text-ink-2">{heading}</p>
           {choices.map(choice => (
             <button
               key={choice.key}
@@ -811,14 +811,14 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
                 close(true)
               }}
               className={cn(
-                'flex h-8 shrink-0 items-center gap-3 px-2 text-left font-mono text-xs tabular-nums outline-none [@media(pointer:coarse)]:h-10',
-                'hover:bg-neon-cyan/15 hover:text-neon-cyan focus-visible:bg-neon-cyan/15 focus-visible:text-neon-cyan',
-                choice.checked ? 'text-neon-cyan' : 'text-text-light/90'
+                'flex h-8 shrink-0 items-center gap-3 px-2 text-left font-mono text-xs tabular-nums outline-none [@media(pointer:coarse)]:h-11',
+                'hover:bg-ink/15 hover:text-ink focus-visible:bg-ink/15 focus-visible:text-ink',
+                choice.checked ? 'text-ink' : 'text-ink/90'
               )}
             >
-              {choice.aside !== undefined && <span className="w-10 shrink-0 text-text-light/60">{choice.aside}</span>}
+              {choice.aside !== undefined && <span className="w-10 shrink-0 text-ink/60">{choice.aside}</span>}
               <span className="min-w-0 flex-1 truncate">{choice.label}</span>
-              <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-neon-cyan')} />
+              <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-ink')} />
             </button>
           ))}
         </div>
@@ -876,7 +876,7 @@ function ChapterMenu () {
       keys="Shift+ArrowLeft Shift+ArrowRight"
       heading="Chapters"
       choices={choices}
-      face={<span className="truncate"><span className="text-text-light/60">{playing + 1}/{chapters.length}</span><span className="max-sm:hidden"> {now.name}</span></span>}
+      face={<span className="truncate"><span className="text-ink/60">{playing + 1}/{chapters.length}</span><span className="max-sm:hidden"> {now.name}</span></span>}
       lit={false}
       className="min-w-0"
       menuClassName="left-0 w-72"
@@ -919,12 +919,12 @@ function TimelineDock () {
 function TimelineLoading () {
   const late = useLate(true)
   return (
-    <section aria-label="Timeline" className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-neon-cyan/20 bg-[rgb(10,10,15)] font-mono text-xs text-text-light">
-      <header className="flex min-h-9 items-center gap-2 border-b border-neon-cyan/20 px-2 py-1">
-        <h2 className="font-orbitron text-xs uppercase tracking-[1px] text-neon-cyan">Timeline</h2>
+    <section aria-label="Timeline" className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-ink/20 bg-surface text-label text-ink">
+      <header className="flex min-h-9 items-center gap-2 border-b border-ink/20 px-2 py-1">
+        <h2 className="text-[0.9375rem] font-semibold leading-5 text-ink">Timeline</h2>
       </header>
       {late && (
-        <p className="flex items-center gap-2 px-2 py-3 text-text-light/80">
+        <p className="flex items-center gap-2 px-2 py-3 text-ink/80">
           <Spinner />
           <span role="status">Loading the timeline…</span>
         </p>
@@ -978,13 +978,13 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         'z-10 flex shrink-0 flex-col px-3 pb-1.5 transition-opacity duration-300 motion-reduce:transition-none',
         fullscreen
           ? 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-10'
-          : 'border-t border-neon-cyan/20 bg-[rgba(10,10,15,0.95)] pt-1',
+          : 'border-t border-ink/20 bg-surface pt-1',
         hidden && 'pointer-events-none opacity-0'
       )}
     >
       <Timeline />
       <div className="flex h-10 items-center gap-1 [@media(pointer:coarse)]:h-12">
-        <TransportButton label={label} keys="Space" shown="Space" disabled={waiting} onClick={togglePlaying} className="border-neon-cyan/60 text-neon-cyan">
+        <TransportButton label={label} keys="Space" shown="Space" disabled={waiting} onClick={togglePlaying} className="border-ink/60 text-ink">
           {playing
             ? <Pause aria-hidden="true" className="h-5 w-5" />
             : ended ? <RotateCcw aria-hidden="true" className="h-5 w-5" /> : <Play aria-hidden="true" className="h-5 w-5" />}
@@ -1055,8 +1055,8 @@ function StageMessage () {
 
   if (preparing) {
     return (
-      <p className="flex items-center gap-2 font-mono text-xs text-text-light/80">
-        <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-neon-cyan motion-reduce:animate-none" />
+      <p className="flex items-center gap-2 text-label text-ink/80">
+        <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-ink motion-reduce:animate-none" />
         <span aria-hidden="true">{past.words || 'Preparing the film…'}</span>
         <span role="status" className="sr-only">{past.spoken || 'Preparing the film…'}</span>
       </p>
@@ -1065,24 +1065,24 @@ function StageMessage () {
   if (status === 'failed') {
     return (
       <div role="alert" className="pointer-events-auto flex max-w-xl flex-col items-center gap-3 text-center">
-        <p className="font-orbitron text-xs tracking-[1px] text-neon-cyan">{needs.length > 0 ? 'FILES MISSING' : 'THE FILM DID NOT LOAD'}</p>
-        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left font-mono text-xs leading-5 text-text-light/90">{problem}</pre>
+        <p className="text-[0.9375rem] font-semibold leading-5 text-ink">{needs.length > 0 ? 'Files missing' : 'The film did not load'}</p>
+        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-ink/90">{problem}</pre>
         <Button variant="outline" onClick={pickFiles} className={ACTION}>
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
-          {needs.length > 0 ? 'OPEN THE FILES' : 'OPEN ANOTHER FILM'}
+          {needs.length > 0 ? 'Open the files' : 'Open another film'}
         </Button>
       </div>
     )
   }
   if (status === 'empty') {
     return (
-      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-neon-cyan/40 px-10 py-8 text-center">
-        <Clapperboard aria-hidden="true" className="h-6 w-6 text-neon-cyan" />
-        <p className="font-orbitron text-xs tracking-[1px] text-neon-cyan">CHOOSE A FILM</p>
-        <p className="font-mono text-xs text-text-light/80">Pick one from the library, or drop a .json or .js film here</p>
+      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-ink/40 px-10 py-8 text-center">
+        <Clapperboard aria-hidden="true" className="h-6 w-6 text-ink" />
+        <p className="text-[0.9375rem] font-semibold leading-5 text-ink">Choose a film</p>
+        <p className="text-label text-ink/80">Pick one from the library, or drop a .json or .js film here</p>
         <Button variant="outline" onClick={pickFiles} className={ACTION}>
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
-          OPEN FILE
+          Open a file
         </Button>
       </div>
     )
@@ -1101,7 +1101,7 @@ function StartOverlay () {
         type="button"
         aria-label="Play"
         onClick={togglePlaying}
-        className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-neon-cyan bg-black/70 text-neon-cyan transition-colors duration-150 hover:bg-neon-cyan hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-cyan"
+        className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-ink bg-black/70 text-ink transition-colors duration-150 hover:bg-ink hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <Play aria-hidden="true" className="ml-1 h-8 w-8" />
       </button>
@@ -1156,7 +1156,7 @@ function EndOverlay () {
           <Button
             variant="outline"
             onClick={() => { void openNeighbour(1) }}
-            className={cn(ACTION, 'relative h-10 max-w-[24rem] overflow-hidden bg-neon-cyan px-4 text-sm text-black hover:bg-neon-cyan/80 hover:text-black')}
+            className={cn(ACTION, 'relative h-10 max-w-[24rem] overflow-hidden bg-ink px-4 text-sm text-black hover:bg-ink/80 hover:text-black')}
           >
             {counting && (
               <span
@@ -1187,7 +1187,7 @@ function ResumeNotice ({ fullscreen }: { fullscreen: boolean }) {
   if (resumedAt === null) return null
   return (
     <div className={cn('absolute left-3 z-[5] flex items-center gap-3 bg-black/80 py-1.5 pl-3 pr-1.5', fullscreen ? 'top-16' : TOP_CLEAR)}>
-      <p role="status" className="font-mono text-xs text-text-light">Resumed at {clock(resumedAt)}</p>
+      <p role="status" className="text-label text-ink">Resumed at {clock(resumedAt)}</p>
       <Button
         variant="outline"
         onClick={() => {
@@ -1216,8 +1216,8 @@ function FullscreenTitle ({ hidden }: { hidden: boolean }) {
         hidden && 'opacity-0'
       )}
     >
-      <p className="truncate text-sm text-text-light">{titleOf(entry)}</p>
-      {chapter && <p className="truncate font-mono text-xs text-neon-cyan">{chapter}</p>}
+      <p className="truncate text-sm text-ink">{titleOf(entry)}</p>
+      {chapter && <p className="truncate text-label text-ink">{chapter}</p>}
     </div>
   )
 }
@@ -1230,11 +1230,11 @@ function SaveBadge ({ fullscreen }: { fullscreen: boolean }) {
   return (
     <div className={cn('absolute inset-x-0 z-[5] flex justify-center px-3', fullscreen ? 'top-3' : TOP_CLEAR)}>
       <div className="flex items-center gap-3 bg-black/85 py-1.5 pl-3 pr-1.5">
-        <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin text-neon-cyan motion-reduce:animate-none" />
-        <p className="font-mono text-xs tabular-nums text-text-light">
+        <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin text-ink motion-reduce:animate-none" />
+        <p className="font-mono text-xs tabular-nums text-ink">
           Saving the video · {saveWords(saving)}
         </p>
-        <Button variant="outline" onClick={() => { void cancelVideo() }} className={ACTION}>CANCEL</Button>
+        <Button variant="outline" onClick={() => { void cancelVideo() }} className={ACTION}>Cancel</Button>
       </div>
     </div>
   )
@@ -1257,8 +1257,8 @@ function SeekBadge ({ fullscreen }: { fullscreen: boolean }) {
   if (seekTo === null || !late) return null
   return (
     <div aria-hidden="true" className={cn('pointer-events-none absolute inset-x-0 flex justify-center', fullscreen ? 'top-3' : TOP_CLEAR)}>
-      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-xs tabular-nums text-text-light">
-        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-neon-cyan motion-reduce:animate-none" />
+      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-xs tabular-nums text-ink">
+        <LoaderCircle className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
         Going to {clock(seekTo)} · {Math.round(seekDone * 100)}%
       </p>
     </div>
@@ -1283,8 +1283,8 @@ function OpeningBadge ({ fullscreen }: { fullscreen: boolean }) {
   if (!shown || !late) return null
   return (
     <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', fullscreen ? 'top-3' : TOP_CLEAR)}>
-      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-xs text-text-light">
-        <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-neon-cyan motion-reduce:animate-none" />
+      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 text-label text-ink">
+        <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
         <span role="status">Opening {libraryFilmOf(opening)?.title ?? opening}…</span>
       </p>
     </div>
@@ -1296,7 +1296,7 @@ function PlayProblem () {
   const status = useFilmStore(state => state.status)
   const problem = useFilmStore(state => state.problem)
   if (status !== 'ready' || !problem) return null
-  return <p role="alert" className="absolute inset-x-3 bottom-3 bg-[rgba(10,10,15,0.9)] p-2 font-mono text-xs text-text-light/90">{problem}</p>
+  return <p role="alert" className="absolute inset-x-3 bottom-3 bg-carbon/90 p-2 text-label text-ink/90">{problem}</p>
 }
 
 interface ShortcutsDialogProps {
@@ -1317,24 +1317,24 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
             event.preventDefault()
             onClosed()
           }}
-          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-neon-cyan/40 bg-bg-dark p-5 shadow-[0_16px_48px_rgba(0,0,0,0.7)] outline-none"
+          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-ink/40 bg-raised p-5 outline-none"
         >
           <div className="flex flex-col gap-1">
-            <Dialog.Title className="font-orbitron text-sm tracking-[1px] text-neon-cyan">KEYBOARD SHORTCUTS</Dialog.Title>
-            <Dialog.Description className="font-mono text-xs text-text-light/70">They work anywhere on the page while Films is open.</Dialog.Description>
+            <Dialog.Title className="text-[0.9375rem] font-semibold leading-5 text-ink">Keyboard shortcuts</Dialog.Title>
+            <Dialog.Description className="text-label text-ink/70">They work anywhere on the page while Films is open.</Dialog.Description>
           </div>
           {SHORTCUTS.map(group => (
             <section key={group.group} className="flex flex-col gap-1.5">
-              <h3 className="font-mono text-[11px] uppercase tracking-[1px] text-text-light/60">{group.group}</h3>
+              <h3 className="text-micro font-semibold text-ink-3">{group.group}</h3>
               <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-1.5">
                 {group.keys.map(row => (
                   <div key={row.does} className="contents">
                     <dt className="flex items-center gap-1">
                       {row.keys.map((key, index) => key === '…'
-                        ? <span key={index} aria-hidden="true" className="text-text-light/60">…</span>
-                        : <kbd key={index} className="min-w-6 border border-text-light/30 bg-text-light/[0.06] px-1.5 py-0.5 text-center font-mono text-[11px] leading-4 text-text-light">{key}</kbd>)}
+                        ? <span key={index} aria-hidden="true" className="text-ink/60">…</span>
+                        : <kbd key={index} className="min-w-6 border border-ink/30 bg-ink/[0.06] px-1.5 py-0.5 text-center text-micro leading-4 text-ink">{key}</kbd>)}
                     </dt>
-                    <dd className="self-center font-mono text-xs text-text-light/90">{row.does}</dd>
+                    <dd className="self-center text-label text-ink/90">{row.does}</dd>
                   </div>
                 ))}
               </dl>
@@ -1581,7 +1581,9 @@ export function Stage () {
       onPointerMove={fullscreen ? wake : undefined}
       onPointerDown={fullscreen ? wake : undefined}
       className={cn(
-        'fixed inset-y-0 left-[340px] right-0 z-40 flex flex-col bg-black max-sm:inset-x-0 max-sm:bottom-[45vh] max-sm:left-0',
+        // Beside the films panel, or under the bar and between the stacks while the deck stands for the film
+        // (workspace.tsx, --stage-left, --stage-top and --dock-right); over a sheet on a narrow screen
+        'fixed bottom-0 left-[var(--stage-left,340px)] right-[var(--dock-right)] top-[var(--stage-top,0px)] z-40 flex flex-col bg-black max-md:inset-x-0 max-md:bottom-[46dvh] max-md:left-0',
         hideControls && 'cursor-none'
       )}
     >

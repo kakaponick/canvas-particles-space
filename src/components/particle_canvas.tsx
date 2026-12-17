@@ -1145,7 +1145,7 @@ function ParticleCanvas () {
       <canvas
         ref={canvasRef}
         className={`fixed top-0 left-0 w-full h-full touch-none select-none
-          focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-[-3px] focus-visible:outline-neon-cyan${unsupported !== null ? ' hidden' : ''}`}
+          focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ink${unsupported !== null ? ' hidden' : ''}`}
         // It takes keys of its own, so it is an application to a screen reader, which then passes them on
         role="application"
         aria-label={SCENE_LABEL}
@@ -1157,7 +1157,7 @@ function ParticleCanvas () {
       <p ref={statusRef} role="status" className="sr-only" />
       <SceneLoading count={unsupported !== null ? null : building} />
       {unsupported !== null && (
-        <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center font-mono text-sm text-text-light">
+        <div role="alert" className="fixed inset-0 flex items-center justify-center p-8 text-center text-sm text-ink">
           This experience needs WebGL 2. {unsupported}
         </div>
       )}

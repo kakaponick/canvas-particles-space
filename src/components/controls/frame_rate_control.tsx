@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { FRAME_RATE_CAP_MAX, FRAME_RATE_CAP_MIN } from '@/lib/particle_simulation'
 import { useParticleStore } from '../../store/particle_store'
-import { SettingsRow, SettingsSwitch } from './settings_section'
+import SettingSwitch from './setting_switch'
 import SliderControl from './slider_control'
 
 const MIN_FRAME_RATE = FRAME_RATE_CAP_MIN
@@ -16,13 +16,13 @@ const AUTO_POSITION = MAX_FRAME_RATE + 1
 const toPosition = (cap: number) => cap <= 0 ? AUTO_POSITION : Math.min(Math.max(cap, MIN_FRAME_RATE), MAX_FRAME_RATE)
 const formatPosition = (position: number) => position >= AUTO_POSITION ? 'AUTO' : `${position} FPS`
 
-// The frame rate the scene reaches, in the Playback header so it shows while the section is closed too,
-// and in the scene toolbar while FPS Counter is on. Kept in a leaf of its own, so its updates every half
-// second re-render nothing else
-export function MeasuredFps ({ className = 'pr-3' }: { className?: string }) {
+// The frame rate the scene reaches, in the Playback head, and beside the toolbar while FPS Counter is on.
+// Kept in a leaf of its own, so its updates every half second re-render nothing else; of one width at any
+// rate, so what stands beside it holds still
+export function MeasuredFps ({ className = 'text-ink-2' }: { className?: string }) {
   const measuredFps = useParticleStore(state => state.measuredFps)
   return (
-    <span className={cn('font-mono text-xs tabular-nums text-text-light/70', className)} title="Frames per second the scene reaches now">
+    <span className={cn('w-[4.25rem] shrink-0 text-right font-mono text-data tabular-nums', className)} title="Frames per second the scene reaches now">
       {measuredFps > 0 ? `${measuredFps} FPS` : '—'}
     </span>
   )
@@ -49,22 +49,11 @@ function FrameRateSlider () {
   )
 }
 
-function FpsCounterRow () {
-  const on = useParticleStore(state => state.fpsCounter)
-  const toggle = useParticleStore(state => state.toggleFpsCounter)
-
-  return (
-    <SettingsRow label="FPS Counter" help="Shows the frame rate at the top right">
-      {(describedBy) => <SettingsSwitch on={on} onToggle={toggle} label="FPS counter" describedBy={describedBy} />}
-    </SettingsRow>
-  )
-}
-
 function FrameRateControl () {
   return (
     <>
       <FrameRateSlider />
-      <FpsCounterRow />
+      <SettingSwitch field="fpsCounter" />
     </>
   )
 }

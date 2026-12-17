@@ -3,6 +3,8 @@ import { SETTINGS_CATEGORIES } from '../lib/settings_categories'
 
 // Where the Settings panel stands: the category on show and what is searched. A store of its own, apart from
 // the particle store, so a keystroke in the search wakes the rows and not the scene's loop
+export type SettingsView = 'all' | 'changed'
+
 interface SettingsNavState {
   // The category on show, a SettingsSection's id
   category: string
@@ -12,30 +14,21 @@ interface SettingsNavState {
   // What the search finds, counted after the rows have answered it (SettingsPane): how many rows, and
   // the categories they are in, for the rail
   found: number
-  foundIn: readonly string[]
+  foundIn: Readonly<Record<string, number>>
   // How many of the rows found were found only by what they do (their hint), which their names mark
   byHint: number
   // The list of categories is open, on a narrow screen where it stands for the rail
   picking: boolean
-  // The rail names every category beside its icon; folded, it shows the icons alone
-  railOpen: boolean
+  // What the pane lists: every row of the category on show, or the rows off their defaults in every category
+  view: SettingsView
   show: (category: string) => void
   search: (query: string) => void
-  setFound: (found: number, foundIn: readonly string[], byHint: number) => void
+  setFound: (found: number, foundIn: Readonly<Record<string, number>>, byHint: number) => void
   setPicking: (picking: boolean) => void
-  toggleRail: () => void
+  setView: (view: SettingsView) => void
 }
 
 const STORAGE_KEY = 'settings-category-v1'
-const RAIL_KEY = 'settings-rail-open-v1'
-
-function readRailOpen () {
-  try {
-    return window.localStorage.getItem(RAIL_KEY) !== 'false'
-  } catch {
-    return true
-  }
-}
 export const FIRST_CATEGORY = 'black-hole'
 
 function readCategory () {
@@ -52,31 +45,28 @@ export const useSettingsNav = create<SettingsNavState>(set => ({
   category: typeof window === 'undefined' ? FIRST_CATEGORY : readCategory(),
   query: '',
   found: 0,
-  foundIn: [],
+  foundIn: {},
   byHint: 0,
   picking: false,
-  railOpen: typeof window === 'undefined' ? true : readRailOpen(),
-  // Showing a category ends a search: the rail is the way out of the results as well as between categories
+  view: 'all',
+  // Showing a category ends a search and the Changed view: the rail is the way out of the results as well as
+  // between categories
   show: (category) => {
     try {
       window.localStorage.setItem(STORAGE_KEY, category)
     } catch {
       // Storage blocked: the panel opens on the first category after a reload
     }
-    set({ category, query: '', picking: false })
+    set({ category, query: '', picking: false, view: 'all' })
   },
   search: (query) => set({ query }),
   setFound: (found, foundIn, byHint) => set({ found, foundIn, byHint }),
   setPicking: (picking) => set({ picking }),
-  toggleRail: () => set(state => {
-    try {
-      window.localStorage.setItem(RAIL_KEY, String(!state.railOpen))
-    } catch {
-      // Storage blocked: the rail opens named after a reload
-    }
-    return { railOpen: !state.railOpen }
-  })
+  setView: (view) => set({ view, picking: false })
 }))
+
+// Whether the pane lists rows out of every category, a search's or the Changed view's, instead of one category
+export const listsEveryCategory = (state: { query: string, view: SettingsView }) => state.query.trim() !== '' || state.view === 'changed'
 
 // The words of a search, lower case; empty while nothing is searched
 export function searchWords (query: string) {

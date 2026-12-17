@@ -35,7 +35,7 @@ const Slider = React.forwardRef<
         "relative w-full grow overflow-hidden rounded-sm bg-[rgba(255,255,255,0.1)]",
         trackHeight
       )}>
-        <SliderPrimitive.Range className={cn("absolute h-full bg-neon-cyan", rangeClassName)} style={rangeStyle} />
+        <SliderPrimitive.Range className={cn("absolute h-full bg-ink/10", rangeClassName)} style={rangeStyle} />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={thumbLabel}
@@ -43,7 +43,7 @@ const Slider = React.forwardRef<
         aria-valuetext={thumbValueText}
         aria-keyshortcuts={thumbKeyShortcuts}
         className={cn(
-          "block rounded-full bg-neon-cyan transition-all focus-visible:outline-none focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-50 cursor-pointer shadow-[0_0_10px_theme(colors.neon-cyan)] hover:shadow-[0_0_15px_theme(colors.neon-cyan)]",
+          "block rounded-full bg-ink focus-visible:outline-none focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           thumbSize
         )}
       />

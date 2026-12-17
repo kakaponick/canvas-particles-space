@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Check, Save, Trash2 } from 'lucide-react'
+import { Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const itemAction = cn(
-  'flex h-full w-7 shrink-0 items-center justify-center text-text-light/70 transition-colors duration-150 hover:text-neon-cyan',
-  'focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-cyan'
+  'flex h-full w-6 shrink-0 items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink',
+  'focus-visible:-outline-offset-2 max-md:w-11'
 )
 
 interface PresetItemProps {
@@ -27,9 +27,11 @@ interface PresetItemProps {
   nameClassName?: string
 }
 
-// One saved preset: a click applies it; the active one says when the setup has moved away from it and
-// offers to save the change into it; deleting takes a second press, and the focus then moves to the
-// neighbouring preset instead of falling back to the page
+// One preset, a row on the panel's grid: a filled mark and the ink's full weight say which one is on; a
+// click applies it; the active one says when the setup has moved away from it and offers to save the change
+// into it; deleting takes a second press, and the focus then moves to the neighbouring preset instead of
+// falling back to the page. The two actions keep their places at the row's end whether or not they are
+// there, and the second press stands in both, so the name never moves
 function PresetItem ({
   name,
   description,
@@ -44,28 +46,28 @@ function PresetItem ({
   className,
   nameClassName
 }: PresetItemProps) {
-  const action = cn(itemAction, 'max-md:w-11')
   const [confirming, setConfirming] = useState(false)
   const changed = active && modified
   const applyButton = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const cancelConfirm = () => {
     setConfirming(false)
-    // The trash button comes back in place of DELETE; the focus returns to it
+    // The trash button comes back in place of Delete; the focus returns to it
     requestAnimationFrame(() => deleteButton.current?.focus())
   }
 
   return (
     <li
-      // 28px with its border, the height of every row and button beside it; on the narrow sheet 44 px inside
-      // its border, so the buttons in it get the whole 44
-      className={cn('flex h-7 items-center border font-mono text-xs', 'max-md:h-[calc(2.75rem+2px)]', active ? 'border-neon-cyan/60 bg-neon-cyan/10 forced-colors:border-[Highlight]' : 'border-text-light/15', className)}
-      // Leaving with the pointer cancels a pending DELETE, unless the keyboard is on it; the focus goes back to
+      className={cn('grid h-[1.625rem] grid-cols-[1rem_minmax(0,1fr)_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]', className)}
+      // Leaving with the pointer cancels a pending Delete, unless the keyboard is on it; the focus goes back to
       // the trash button instead of falling to the page
       onMouseLeave={(event) => {
         if (confirming && !event.currentTarget.querySelector(':focus-visible')) cancelConfirm()
       }}
     >
+      <span aria-hidden="true" className="flex items-center justify-center">
+        <span className={cn('h-[0.3125rem] w-[0.3125rem] rounded-full', active ? 'bg-ink forced-colors:bg-[Highlight]' : 'bg-transparent')} />
+      </span>
       <button
         ref={applyButton}
         type="button"
@@ -73,36 +75,19 @@ function PresetItem ({
         title={changed ? 'Click to drop the changes and return to this preset' : description}
         onClick={onApply}
         className={cn(
-          // 11px plus the item's 1px border puts the name on the rows' 12px label edge
-          'flex h-full min-w-0 items-center gap-2 pl-[11px] pr-3 text-left transition-colors duration-150 hover:text-neon-cyan',
-          'focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-cyan',
-          active ? 'text-neon-cyan forced-colors:text-[Highlight]' : 'text-text-light/85',
+          'flex h-full min-w-0 items-center gap-2 px-0.5 text-left transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2',
+          active ? 'font-medium text-ink' : 'text-ink/80',
           nameClassName
         )}
       >
         <span className="truncate">{name}</span>
         {badge}
-        {changed && <span className="shrink-0 text-text-light/70">modified</span>}
+        {changed && <span className="shrink-0 font-normal text-ink-3">modified</span>}
       </button>
 
-      {changed && !builtIn && (
-        <button
-          type="button"
-          aria-label={`Update ${name} with ${subject}`}
-          title={`Update with ${subject}`}
-          onClick={() => {
-            // The button goes away once the preset matches; the focus stays on the preset
-            applyButton.current?.focus()
-            onUpdate()
-          }}
-          className={action}
-        >
-          <Save className="h-3.5 w-3.5" />
-        </button>
-      )}
-
-      {!builtIn && (confirming
-        ? (
+      {/* Two places, kept for every preset: a built-in one leaves them empty */}
+      <div className="flex w-12 shrink-0 items-stretch justify-end max-md:w-[5.5rem]">
+        {!builtIn && confirming && (
           <button
             type="button"
             autoFocus
@@ -125,25 +110,39 @@ function PresetItem ({
               event.stopPropagation()
               cancelConfirm()
             }}
-            className="flex h-full shrink-0 items-center gap-1 px-2 text-neon-magenta transition-colors duration-150
-              hover:text-text-light focus-visible:outline focus-visible:outline-1 focus-visible:outline-neon-magenta"
+            className="flex h-full w-full items-center justify-center bg-danger/10 text-micro font-medium text-danger transition-colors duration-100 hover:bg-danger/20 focus-visible:-outline-offset-2 focus-visible:outline-danger"
           >
-            <Check className="h-3.5 w-3.5" />
-            DELETE
+            Delete
           </button>
-        )
-        : (
+        )}
+        {!builtIn && !confirming && changed && (
+          <button
+            type="button"
+            aria-label={`Update ${name} with ${subject}`}
+            title={`Update with ${subject}`}
+            onClick={() => {
+              // The button goes away once the preset matches; the focus stays on the preset
+              applyButton.current?.focus()
+              onUpdate()
+            }}
+            className={itemAction}
+          >
+            <Save aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {!builtIn && !confirming && (
           <button
             ref={deleteButton}
             type="button"
             aria-label={`Delete ${name}`}
             title="Delete"
             onClick={() => setConfirming(true)}
-            className={action}
+            className={itemAction}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
-        ))}
+        )}
+      </div>
     </li>
   )
 }
@@ -151,7 +150,7 @@ function PresetItem ({
 // The last change to the presets could not be written to the browser's storage
 export function PresetStorageAlert ({ className }: { className?: string }) {
   return (
-    <p role="alert" className={cn('font-mono text-xs text-neon-yellow/90', className)}>
+    <p role="alert" className={cn('text-micro text-danger', className)}>
       Not saved in this browser: lost on reload
     </p>
   )

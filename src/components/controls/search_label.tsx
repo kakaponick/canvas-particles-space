@@ -50,14 +50,14 @@ export function SearchLabel ({ text, hint = '', heading = false }: SearchLabelPr
   for (const span of spans ? spans.split(',') : []) {
     const [start, end] = span.split('-').map(Number)
     if (start > at) parts.push(text.slice(at, start))
-    parts.push(<mark key={start} className="bg-neon-cyan/30 text-inherit">{text.slice(start, end)}</mark>)
+    parts.push(<mark key={start} className="bg-transparent text-inherit underline decoration-[1.5px] underline-offset-2">{text.slice(start, end)}</mark>)
     at = end
   }
   if (at < text.length) parts.push(text.slice(at))
   return (
     <>
       {parts}
-      {flag === 'h' && !heading && <TextSearch aria-hidden="true" data-hint-match="" className="ml-1.5 inline h-3 w-3 align-[-1px] text-neon-cyan/80" strokeWidth={2} />}
+      {flag === 'h' && !heading && <TextSearch aria-hidden="true" data-hint-match="" className="ml-1.5 inline h-3 w-3 align-[-1px] text-ink-2" strokeWidth={2} />}
     </>
   )
 }

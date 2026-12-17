@@ -47,35 +47,35 @@ function InteractionHints () {
   const carrying = useScenePointerStore(state => state.carrying)
   const keyboard = useSceneKeyboardFocus()
 
-  const orbit = threeD && !used.orbit && (isTouchScreen ? 'SWIPE TO CIRCLE THE HOLE' : 'DRAG TO CIRCLE THE HOLE')
+  const orbit = threeD && !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
   const hints = isTouchScreen
     // In 3D a swipe turns the camera instead of changing the speed
-    ? [orbit, !used.drag && 'DRAG THE HOLE', !threeD && !used.scroll && 'SWIPE TO CHANGE SPEED', !used.zoom && 'PINCH TO ZOOM',
-      !used.centre && 'DOUBLE-TAP TO CENTER']
+    ? [orbit, !used.drag && 'Drag the hole', !threeD && !used.scroll && 'Swipe to change speed', !used.zoom && 'Pinch to zoom',
+      !used.centre && 'Double-tap to center']
     // A mouse picks up an anchored black hole alone: a following one is already under it
     : [
       orbit,
-      following && !used.move && 'MOVE TO BEND LIGHT',
-      following && !used.click && 'CLICK TO ANCHOR',
-      !following && !used.drag && 'DRAG THE HOLE',
-      !following && !used.centre && 'DOUBLE-CLICK TO CENTER',
-      !used.scroll && 'SCROLL TO CHANGE SPEED',
-      !used.zoom && 'CTRL + SCROLL TO ZOOM'
+      following && !used.move && 'Move to bend light',
+      following && !used.click && 'Click to anchor',
+      !following && !used.drag && 'Drag the hole',
+      !following && !used.centre && 'Double-click to center',
+      !used.scroll && 'Scroll to change speed',
+      !used.zoom && 'Ctrl + scroll to zoom'
     ]
   const keys = [
-    threeD ? 'ARROWS CIRCLE THE HOLE' : 'ARROWS PAN WHEN ZOOMED',
-    '+ − ZOOM',
-    'W A S D MOVE THE HOLE',
-    following ? 'ENTER ANCHORS' : 'ENTER FOLLOWS',
-    'C CENTERS',
-    'PAGE UP / DOWN SPEED',
-    'HOME RESETS'
+    threeD ? 'Arrows circle the hole' : 'Arrows pan when zoomed',
+    '+ − zoom',
+    'W A S D move the hole',
+    following ? 'Enter anchors' : 'Enter follows',
+    'C centers',
+    'Page Up / Down speed',
+    'Home resets'
   ]
   // The hand on the hole speaks before the keys: a mouse resting on it is about to use it
   const phrases = carrying
-    ? (isTouchScreen ? ['LIFT TO DROP'] : ['RELEASE TO DROP', 'ESC PUTS IT BACK'])
+    ? (isTouchScreen ? ['Lift to drop'] : ['Release to drop', 'Esc puts it back'])
     : overHole
-      ? ['DRAG TO MOVE THE HOLE', 'CLICK TO FOLLOW', 'DOUBLE-CLICK TO CENTER']
+      ? ['Drag to move the hole', 'Click to follow', 'Double-click to center']
       : keyboard
         ? keys
         : hints.filter((hint): hint is string => Boolean(hint))
@@ -92,28 +92,27 @@ function InteractionHints () {
   }, [switched])
 
   const shown = openingOver && !filmInScene && !waiting
-  const said = following ? 'BLACK HOLE FOLLOWS THE CURSOR' : 'BLACK HOLE ANCHORED'
+  const said = following ? 'Black hole follows the cursor' : 'Black hole anchored'
   return (
     <>
       <div
-        className={`interaction-hints fixed bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex w-[min(84vw,640px)] flex-wrap justify-center gap-x-5
-          font-orbitron text-[11px] leading-relaxed text-neon-cyan tracking-[1px]
+        className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-[min(84vw,calc(100vw_-_var(--dock-left)_-_var(--dock-right)_-_2rem),40rem)] flex-wrap justify-center gap-x-5
+          scene-words text-label leading-6 text-ink
           pointer-events-none transition-opacity ease-out ${waiting ? 'opacity-0 duration-200' : shown && !confirming && phrases.length > 0 ? 'opacity-100 duration-700 delay-500' : 'opacity-0 duration-700'}`}
-        style={{ textShadow: '0 0 10px #00ffff' }}
       >
         {/* A line breaks between phrases, never inside one, and the gap alone parts them, so no separator is
             left hanging at the end of a line */}
         {phrases.map(phrase => <span key={phrase} className="whitespace-nowrap">{phrase}</span>)}
       </div>
-      {/* The switch confirmed where the hints stand, in the colour of its state, so nothing over the scene
-          overlaps it: the hole's own place moves, and the toolbar and the panel's sheet hold the top and the foot */}
+      {/* The switch confirmed where the hints stand, so nothing over the scene overlaps it: the hole's own
+          place moves, and the toolbar and the panel's sheet hold the top and the foot. Its state is its mark's
+          form: filled while the hole follows, hollow while it is anchored */}
       <p
         aria-hidden="true"
-        className={`interaction-hints fixed bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 max-w-[84vw] whitespace-nowrap border bg-black/70 px-3 py-1
-          font-orbitron text-[11px] leading-relaxed tracking-[1px] pointer-events-none transition-opacity duration-300
-          ${following ? 'border-neon-cyan text-neon-cyan' : 'border-neon-magenta text-neon-magenta'} ${shown && confirming ? 'opacity-100' : 'opacity-0'}`}
-        style={{ textShadow: following ? '0 0 8px #00ffff' : '0 0 8px #ff00ff' }}
+        className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex max-w-[84vw] items-center gap-2 whitespace-nowrap rounded-sm border border-rule-strong bg-carbon/85 px-3 py-1
+          text-label leading-6 text-ink pointer-events-none transition-opacity duration-300 ${shown && confirming ? 'opacity-100' : 'opacity-0'}`}
       >
+        <span className={`h-2 w-2 rounded-full border border-ink ${following ? 'bg-ink' : 'bg-transparent'}`} />
         {said}
       </p>
       <p role="status" className="sr-only">{confirming ? said.toLowerCase() : ''}</p>

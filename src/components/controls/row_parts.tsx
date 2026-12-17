@@ -1,0 +1,73 @@
+import type { DragEvent as ReactDragEvent } from 'react'
+import { GripVertical, RotateCcw } from 'lucide-react'
+import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
+
+// The cells every row of a panel shares (index.css, .row): the mark and grip that lead it, and its way back
+// to the default at its end. Both keep their place whether or not they show, so a row holds still as its
+// setting leaves its default and comes back
+
+interface RowGripProps {
+  // The setting the row sets; a row with none (a colour of the palette, the frame rate) is only marked
+  settingKey?: string
+  // What the drag is called while it is carried
+  name: string
+}
+
+// The leading cell: the mark of a setting off its default, and, while the pointer is on its row or the focus
+// in it, the grip the row is carried by to the Bench and between its rows, in the mark's colour (index.css). The keyboard pins from the row's menu (hint_menu.tsx)
+export function RowGrip ({ settingKey, name }: RowGripProps) {
+  if (!settingKey) {
+    return <span aria-hidden="true" className="flex items-center justify-center"><span className="row-pip" /></span>
+  }
+  const start = (event: ReactDragEvent<HTMLSpanElement>) => {
+    event.dataTransfer.setData(SETTING_DRAG_TYPE, settingKey)
+    event.dataTransfer.setData('text/plain', name)
+    event.dataTransfer.effectAllowed = 'copyMove'
+    const row = event.currentTarget.closest<HTMLElement>('[data-setting-key]')
+    if (row) event.dataTransfer.setDragImage(row, 8, 13)
+    useWorkspace.getState().setCarrying(settingKey)
+  }
+  return (
+    <span
+      aria-hidden="true"
+      draggable
+      data-row-grip=""
+      title="Drag to the Bench"
+      onDragStart={start}
+      onDragEnd={() => useWorkspace.getState().setCarrying(null)}
+      className="relative flex cursor-grab items-center justify-center active:cursor-grabbing max-md:pointer-events-none"
+    >
+      <span className="row-pip" />
+      <GripVertical className="row-grip absolute h-3.5 w-3.5" strokeWidth={1.75} />
+    </span>
+  )
+}
+
+interface RowResetProps {
+  // Off its default: the way back shows
+  shown: boolean
+  // The row's name and its default as it is written, for the button's own name
+  name: string
+  to: string
+  onReset: () => void
+}
+
+// The closing cell: one press back to the default, there only while the setting is off it. The keyboard has
+// Delete on the control and Reset in its menu, so this one is the pointer's and takes no Tab stop
+export function RowReset ({ shown, name, to, onReset }: RowResetProps) {
+  if (!shown) return <span aria-hidden="true" />
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={`Reset ${name} to ${to}`}
+      title={`Reset to ${to}`}
+      onClick={onReset}
+      // A finger's target is the row's height and reaches into the panel's margin
+      className="relative flex items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink
+        [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-y-0 [@media(pointer:coarse)]:before:-left-3 [@media(pointer:coarse)]:before:-right-3 [@media(pointer:coarse)]:before:content-['']"
+    >
+      <RotateCcw aria-hidden="true" className="h-3 w-3" strokeWidth={2} />
+    </button>
+  )
+}

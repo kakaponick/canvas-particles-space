@@ -3,7 +3,7 @@
 A WebGL2 particle flight through space that ends in a black hole. Particles fly past the camera, and the black
 hole pulls them in and bends the light behind it: a shadow, a photon ring and an Einstein ring. Stars can circle
 it on real orbits, a second black hole can circle with it and send out gravitational waves, two grids show curved
-space, and the camera zooms in on the shadow or pulls back. React drives only the panels; the scene runs in one
+space, and the camera zooms in on the shadow or pulls back. React drives only the deck; the scene runs in one
 `requestAnimationFrame` loop.
 
 The same scene can be scripted from the browser's console or by an AI agent through `window.space`, and rendered
@@ -74,25 +74,29 @@ On the scene:
   a zoomed-in flat one; plus and minus zoom; Shift makes each step finer; Home resets the camera. A screen
   reader hears where the camera now stands
 
-The toolbar at the top right holds the measured frame rate (while FPS Counter is on), the films, the intro
-debugger, Settings and fullscreen. Each panel opens and closes from its button there; Escape closes the panel the focus is
-in, and with the focus outside both panels, Escape opens Settings. The panels show no help text: right-click a
-control (or press Shift+F10 or the Menu key on it, or long-press it on a touch screen) for its one-line hint and
-a reset to its default. A double-click on a slider, or Delete while it has the focus, also resets it.
+One bar along the top is where everything is opened from. At its left a field finds any setting or category by
+what you type (`/` from anywhere; the arrows and Enter take one). Then come the families of categories (View,
+Particles, Bodies, Events, Sheet, Sky, Finish), each a menu of its categories with a switch where the category
+has one and a count of what you changed in it. At the right end: the measured frame rate (while FPS Counter is
+on), Changed, the Bench, the films and fullscreen.
 
-- **Settings**: every setting of the scene, in the groups below. The current settings are kept in this browser
+- **A category opens as a card**, as large as what it holds. Opened from the bar it stands under the bar until
+  you open another or press Escape. Keep it (its pin, or drag it by its header) and it stays: floating where
+  you put it, or in the stack along the left or the right edge. Several can stand at once; a kept card rolls up
+  to its header; the layout is kept in this browser
+- **A setting off its default is marked where it stands**: a point up in blue above the default, a point down
+  in orange below it, with a reset at the row's end, and counted on its category and its family. **Changed**
+  lists them all, each with its reset
+- **The Bench**: the settings pinned for the task at hand, in your order. Drag a setting by the mark at its
+  left onto the Bench or its button in the bar, or pin it from its menu
+- The cards show no help text: right-click a control (or press Shift+F10 or the Menu key on it, or long-press
+  it on a touch screen) for its one-line hint, a reset to its default and Pin to the Bench. A double-click on a
+  slider, or Delete while it has the focus, also resets it. The current settings are kept in this browser
   across reloads
-- **Intro debugger** (its toolbar button, Alt+Shift+D, or `?debug` in the address): a timeline of the opening
-  with a track for each of its elements and the moments on it (drag a moment, or focus it and use the arrows, to
-  retime it), playback speed from 0.05× to 2×, frame step, loop, a switch to turn each element off, every
-  tunable number of the opening (98, grouped by track), the title's words, face and case, and presets of the
-  opening: Default and ten built-in looks, plus your own, saved with or without the scene's settings. Its values
-  are kept across reloads in this browser, with reset and "copy changed" to share them as JSON. The Keys
-  button in the debugger lists its keyboard shortcuts
 
 ### Settings
 
-The Settings panel is built from `src/lib/simulation_specs.ts`, which holds every slider's range, step, unit
+The cards are built from `src/lib/simulation_specs.ts`, which holds every slider's range, step, unit
 and meaning; `window.space.describe()` reads the same text. The groups:
 
 - **Presets**: **Default** is tuned for the look; **Schwarzschild** is a real non-rotating black hole as far as
@@ -247,7 +251,7 @@ to({ fade: 1 }, 1.5)
 
 ### Watching films in the browser
 
-The clapperboard button in the scene toolbar opens the film mode: a film plays live on the page, drawn as it plays
+The clapperboard button in the bar opens the film mode: a film plays live on the page, drawn as it plays
 by the same players that render the mp4, so every frame on screen is the frame the video will have. When the
 machine falls behind, a frame is stepped without being shown, and the film slows down rather than skip ahead. It
 plays films of the scene, fractal films and reels, as JSON or as scripts. The panel opens a film from a file, or
@@ -281,11 +285,11 @@ out and stopping there. The film mode on the page plays a fractal film like any 
 src/
 ├── components/
 │   ├── particle_canvas.tsx      # Animation loop, frame-rate cap, pointer and touch input
-│   ├── control_panel.tsx        # Scene toolbar and the Settings panel
+│   ├── workspace.tsx            # The deck over the scene: its bar, its cards and their stacks
 │   ├── film_mode.tsx            # The film mode: a film played live, opened and saved
 │   ├── settings_body.tsx        # Every setting, built once with the page
-│   ├── controls/                # Sliders, switches, presets, colours, the hint menu (hint_menu.tsx),
-│   │                            # the intro debugger (intro_debugger.tsx, intro_track_list.tsx, intro_preset_bar.tsx)
+│   ├── deck/                    # The bar with its menus and palette, a card, Changed, the Bench
+│   ├── controls/                # Sliders, switches, presets, colours, the hint menu (hint_menu.tsx)
 │   └── ui/                      # shadcn/ui components
 ├── lib/
 │   ├── scene.ts                 # The scene apart from the page: one frame from its inputs
