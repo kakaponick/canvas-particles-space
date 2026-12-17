@@ -73,15 +73,18 @@ take it, read before a task of it.
     clock, then carried back along McVittie's comoving line by the delay (`comovingPast`), its reach where that line
     leaves the hole's horizon (`growthReach`). A simplification with its three facts over `pastPlace`: the own move
     to third order, carried back whole, where the past is not stepped;
-  - the stepped past (`step_past.ts`): where `seeLine` opens it (within 6 r_s, past half the line's
+  - the stepped past (`step_past.ts`): where `seeLine` (`step_seen.ts`) opens it (within 6 r_s, past half the line's
     reach, the line's next term half a pixel) the body's geodesic is stepped back as the step steps it: within the
     turnaround radius the static frame, the pull less H^2 r; past it McVittie's comoving pull, the frame's clock, the
     move as the scene sees it, Hubble's drag and the carry along the comoving line, half before and half after each
     piece; handed over where it crosses that radius. The pieces run on the far clock, the delay on McVittie's: a place
     s of McVittie's before the camera's moment is e (s + `sliceFrames`) of the far clock's before the frame's end, e =
-    sqrt(lift / turn); a piece takes no more than a tenth of 1 / H. McVittie's pieces stand in `step_mcvittie.ts`;
-  - the camera's own clock (`cameraSpan`): the frame before stood span pace / s of McVittie's clock earlier along
-    the camera's comoving line, its own clock pace of the far one and s of McVittie's, which the stroke's start takes;
+    sqrt(lift / turn), the lead read where the place stands: the cursor reads it again where it reached its goal,
+    five times at most, and steps on; a piece takes no more than a tenth of 1 / H. McVittie's pieces stand in
+    `step_mcvittie.ts`;
+  - the camera's moment a frame before (`cameraSpan`): span / e of McVittie's clock earlier, the far clock's slice
+    at the camera's distance, which the scene holds; the stroke's start takes it, so a body's start stands where its
+    stroke of the frame before ended;
   - a place past the cone, its light time `MCVITTIE_LOST`, enters no secant (`pastCone`): the solve goes halfway on
     toward the line's reach, and from a found time beside a lost one by its own time or no nearer the lost one than
     halfway; a solve that ends past the cone, or at its line's reach, keeps its time and no b, so the next frame's

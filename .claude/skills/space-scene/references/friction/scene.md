@@ -14,7 +14,7 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a law that runs the stepped past's solve over a field round a fast spin from a near camera and holds each
   delay to the light's time of the place it names (the secant along a cursor of 48 pieces a call ran off to
   `PAST_REACH`, and a kept delay that large kept `seeLine`'s past open the next frame).
-- Where: `retardedDelay` in `src/lib/step_retarded.ts`, `pastMost` and `seeLine` in `src/lib/step_past.ts` (the
+- Where: `retardedDelay` in `src/lib/step_retarded.ts`, `pastMost` in `src/lib/step_past.ts`, `seeLine` in `src/lib/step_seen.ts` (the
   habit, in `pastMost`'s comment: a delay is held within the longest a light's time of the field can be).
 
 ### A closing that named a simplification's yes over code that had none (2026-12-14)

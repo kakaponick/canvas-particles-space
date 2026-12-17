@@ -2451,6 +2451,52 @@ export default function rays ({ law, waiting }, m) {
     }
   })
 
+  // A frame of the step's far clock between two of its slices (sliceLead: t_far = e t + k(R)). The camera stands at
+  // the same distance every frame, so its moment moves cameraSpan of McVittie's clock, as a card works it; a place
+  // carried with the growth moves along McVittie's comoving line, dR / dt = g R s, its far clock s / pace of
+  // McVittie's (shellPace). Taken back one frame on the slice, from the camera's moment less the slice's lead
+  // where it stands, it is where that line put it a frame before when cameraSpan less the lead's change is the
+  // line's own McVittie time over the frame
+  const spanRun = readGlsl(cutFunction(m.webgl_shaders.BEHIND_GLSL + m.step_retarded.RETARDED_GLSL, 'cameraSpan', []).text
+    .replaceAll('s_holeLift', 'holeLift').replaceAll('s_holeTurn', 'holeTurn').replace('float cameraSpan', 'float holeLift = 0.0;\n  float holeTurn = 0.0;\n  float cameraSpan'), CARD)
+  law('A place carried with the growth, taken one frame back on the step\'s slice, stands where McVittie\'s comoving line put it a frame before: the camera\'s moment a frame back (cameraSpan, as a card works it) less the change of the slice\'s lead (sliceLead) between the two places is the McVittie time the line takes over that frame of the far clock, within 0.2% of it, at the default hole\'s comoving cameras from Expansion -3 to 10, places 1.5 to 200 r_s off and frames of 0.25 to 4 60 Hz frames. Before, the comoving line\'s span pace / s at the camera left the stroke\'s start 1 / e behind (1.46 at Expansion -1), a third of a frame\'s move, the dashes of a shrinking space', t => {
+    const { turnaroundLift, shellPace, PHOTON_SPHERE } = m.units
+    let cameras = 0
+    for (const expansion of [-3, -1, -0.3, 0.3, 1.2, 3, 10]) {
+      const { u, g } = comovingCamera(1 / 28.87, 0.02567 * expansion)
+      if (pastHorizon(u, g)) continue
+      cameras++
+      const lift = turnaroundLift(Math.abs(g))
+      const camera = 1 / u
+      for (const frame of [0.25, 1, 4]) {
+        // a frame in r_s / c: the default hole's light crosses its r_s in 30 60 Hz frames
+        const span = frame / 30
+        const [moment] = spanRun({ g, lift, turn: PHOTON_SPHERE + lift, span },
+          'imageGrowth = g; holeLift = lift; holeTurn = turn; float moment = cameraSpan(span, vec4(0.0, 0.0, 1.0, 1.0), vec3(0.0, 0.0, 1.0));', ['moment'])
+        for (const R of [1.5, 3, 6, 12, 40, 200]) {
+          if (!(1 - 1 / R - (g * R) ** 2 > 0)) continue
+          // the line's McVittie time over the frame and where it took the place, its far clock s / pace (Simpson's)
+          let along = 0
+          let r = R
+          const steps = 64
+          const h = span / steps
+          const rate = x => shellPace(x, lift) / Math.sqrt(1 - 1 / x)
+          for (let i = 0; i < steps; i++) {
+            const k1 = rate(r)
+            const mid = r * Math.exp(g * Math.sqrt(1 - 1 / r) * 0.5 * h * k1)
+            const k2 = rate(mid)
+            const dt = h * k2
+            r *= Math.exp(g * Math.sqrt(1 - 1 / mid) * dt)
+            along += dt
+          }
+          const back = moment + sliceLead(r, camera, g) - sliceLead(R, camera, g)
+          t.within(`Expansion ${expansion}, a frame of ${frame}, ${R} r_s off: the McVittie time a frame back on the slice over the line's`, back, along, 0.002)
+        }
+      }
+    }
+    t.above('comoving cameras read', cameras, 5)
+  })
+
   // Near the hole the same share by the ray followed directly: the comoving camera's ray of the angle theta is the
   // static ray of b' (comovingRay; Kottler's path is Schwarzschild's of b', Islam 1983), followed back psi round the
   // hole to where it meets the body, found by halving theta. There the observer at rest in Kottler's well, f = 1 - r_s /

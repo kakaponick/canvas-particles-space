@@ -1,6 +1,6 @@
 // The body's own geodesic stepped back over its light's delay (F43's Target), for the images step_retarded.ts draws
 // where a body stood when their light left it. field_step.ts joins PAST_GLSL before the retarded text, which reads
-// the cursor it keeps (pastPlace of RETARDED_STEPPED_GLSL), and LINE_SEEN_GLSL after it, before the stroke.
+// the cursor it keeps (pastPlace of RETARDED_STEPPED_GLSL), and LINE_SEEN_GLSL of step_seen.ts after it, before the stroke.
 //
 // Where the third order of the world line leaves an image half a pixel off (within PAST_NEAR r_s of a hole; where
 // the delay reaches past half the line's reach, lineReach; where the line's fourth order, by the ratio of its third
@@ -63,7 +63,7 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   const float PAST_REACH = 100000.0;
   const float PAST_GROWTH_SHARE = ${PAST_GROWTH_SHARE.toFixed(2)};
 
-  // The cursor on the body's past (LINE_SEEN_GLSL opens it, pastStep moves it): whether this body's images take it,
+  // The cursor on the body's past (seeLine of step_seen.ts opens it, pastStep moves it): whether this body's images take it,
   // where it stands, the speed it keeps there by its own clock, its speed in the far camera's time, and how many
   // frames before the frame's end it stands; the holes where the frame ends in the camera's measure, their axes and
   // spins, shadows, reaches and capture radii, and the pieces a call may take (a count the compiler is not told, so
@@ -226,13 +226,18 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
   // half kick, the move, a spinning hole's turn and a half kick with the pull where the move ended, its time s
   // below 0 back into the past. It stops at a capture radius, which a body's future may reach and its past does not.
   // While the camera moves with the growth "s" is McVittie's: the pieces run to the far clock's frames it is where the
-  // cursor stands (e (s + sliceFrames), the lead read there), and pastS is McVittie's where they ended, the lead read anew
+  // cursor ends, e (s + sliceFrames there), and pastS is McVittie's where they ended. The lead is read where the cursor
+  // stands and again where it reached its goal, five times at most, and the pieces go on to the goal the lead there
+  // gives, each read a third as far off as the last at Expansion -1: the lead of where the cursor set out left a solve's
+  // start, tens of frames from its end in a shrinking space's blue, a third of a frame's move behind where the frame
+  // before's stroke ended (two reads left a tenth, five a fiftieth)
   // A piece is two rounds of one loop, so the compiler writes pastPush out once: the round that opens it (the push
   // where it starts, the move) and the round that closes it (the push where the move ended, the turn, the kick)
   void pastStep (float s) {
     vec4 held[2] = vec4[2](vec4(0.0), vec4(0.0));
     float energy = sqrt(max(s_holeLift / s_holeTurn, 0.000001));
     float goal = pastGrown ? energy * (s + pastLead) : s;
+    int reads = pastGrown ? 5 : 0;
     float moved = 0.0;
     vec2 rates = vec2(0.0);
     float pace = 1.0;
@@ -243,6 +248,13 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
     for (int i = 0; i < 2 * pastPieces; i++) {
       bool opens = i % 2 == 0;
       float left = goal - pastFar;
+      if (opens && abs(left) <= 0.001 && reads > 0 && moved > 0.0) {
+        reads--;
+        moved = 0.0;
+        pastLead = sliceFrames(pastAt, pastHole, vec3(s_vanishX, s_vanishY, s_focal), s_light);
+        goal = energy * (s + pastLead);
+        left = goal - pastFar;
+      }
       if (opens && abs(left) <= 0.001) break;
       vec3 clock;
       vec2 turns;
@@ -324,87 +336,4 @@ export const PAST_GLSL = `  const float PAST_NEAR = ${PAST_NEAR.toFixed(1)};
     return motion;
   }
 
-`
-
-// What the stroke reads to see a world line, joined after the retarded text (lineReach): the hole that images a
-// place, and the line turned into the camera's measure, which opens the cursor where its past is stepped
-export const LINE_SEEN_GLSL = `  // The hole whose rays show a place "at" of the camera's measure, the one it stands nearer in that hole's
-  // own radii (imagedBy), as the stroke holds it: no hole while none stands in front of the camera
-  vec4 imagingHole (vec3 at, vec3 eye) {
-    if (s_frontAway <= 0.0) return vec4(0.0);
-    vec4 main = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
-    vec4 second = b_row(1, 0);
-    if (second.z <= 0.0) return main;
-    vec3 fromMain = at - vec3((main.xy - eye.xy) * (main.w / eye.z), main.w);
-    vec3 fromSecond = at - vec3((second.xy - eye.xy) * (second.w / eye.z), second.w);
-    float mainUnit = main.z * main.w;
-    float secondUnit = second.z * second.w;
-    return dot(fromSecond, fromSecond) * mainUnit * mainUnit < dot(fromMain, fromMain) * secondUnit * secondUnit ? second : main;
-  }
-
-  // A vector of the scene's frame in the camera's measure, turned through this frame's pose
-  vec3 seenWay (vec3 way, float unit) {
-    return vec3(dot(u_pose[0].xyz, way), dot(u_pose[1].xyz, way), dot(u_pose[2].xyz, way)) / unit;
-  }
-
-  // The world line of the loop's scene's frame turned into the camera's measure through this frame's pose, the
-  // body seen at "seen" (scene units) where the frame ends; and the cursor on its geodesic (PAST_GLSL) opened there
-  // where the third order would leave its image half a pixel off: within PAST_NEAR r_s of a hole, where the delay
-  // the image last took (lightLeft; with none the straight line's) reaches past half the line's reach, or where the
-  // line's next term, its third over its second times its third, is half a pixel at the body's depth; while Gravity
-  // pulls, Expansion is off or the camera moves with the growth, and the body keeps its speed (Inertia 1, or matter in
-  // orbit)
-  void seeLine (vec3 seen, inout Stepped did) {
-    float unit = s_holeDepth / s_focal;
-    did.lineAt = seen / unit;
-    did.lineSpeed = seenWay(did.lineSpeed, unit);
-    did.linePull = seenWay(did.linePull, unit);
-    did.lineRate = seenWay(did.lineRate, unit);
-    pastOn = false;
-    pastShifted = false;
-    // (and a hole in front of it, which McVittie's slice is read round)
-    pastGrown = imageGrowth != 0.0 && s_holeSeen > 0.0;
-    if (s_gravityStrength <= 0.0 || s_hasHole < 0.5 || (s_expansion != 0.0 && !pastGrown) || s_light <= 0.0 ||
-      !(s_inertial > 0.5 || !isFlight(place))) return;
-    vec3 offset = vec3(u_pose[0].w, u_pose[1].w, u_pose[2].w);
-    pastHoles = b_size(1) > 0.0 ? 2 : 1;
-    pastCentre[0] = seenWay(did.lineFirst - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
-    pastCentre[1] = seenWay(did.lineSecond - vec3(0.0, 0.0, s_holeDepth), 1.0) / unit + offset / unit;
-    pastShadow = vec2(s_holeRadius * s_holeMass, b_size(1));
-    float reach = isFlight(place) ? s_gravityReach : 1.0e18;
-    pastReach = vec2(reach, reach * b_size(1) / max(s_holeRadius, 0.000001));
-    pastCapture = vec2(s_captureRadius, b_capture(1));
-    bool near = false;
-    for (int k = 0; k < pastHoles; k++) {
-      vec3 spin = bodySpin(k);
-      pastSpin[k] = length(spin);
-      pastAxis[k] = pastSpin[k] > 0.0 ? seenWay(spin, pastSpin[k]) : vec3(0.0);
-      near = near || length(did.lineAt - pastCentre[k]) < PAST_NEAR * pastShadow[k] / SHADOW_RADII;
-    }
-    if (pastHoles < 2) pastSpin.y = 0.0;
-    float shared = s_focal / s_light;
-    float back = (lightLeft.y > 0.0 ? max(abs(lightLeft.x), lightLeft.w > 0.0 ? abs(lightLeft.z) : 0.0) :
-      abs(length(did.lineAt) / s_light - shared)) + did.lineSpan;
-    float second = 0.5 * length(did.linePull) * back * back;
-    float third = length(did.lineRate) * back * back * back / 6.0;
-    float ratio = third / max(second, 1.0e-12);
-    float seenBy = s_focal / max(did.lineAt.z, s_focal / s_holeDepth);
-    pastOn = near || back > 0.5 * lineReach(did.lineSpeed, did.linePull, did.lineRate, s_light) || ratio >= 1.0 ||
-      third * ratio * seenBy > 0.5;
-    if (!pastOn) return;
-    pastAt = did.lineAt;
-    pastKept = seenWay(did.lineKept, unit);
-    pastMoving = did.lineSpeed;
-    pastS = 0.0;
-    pastFar = 0.0;
-    pastPieces = PAST_PIECES;
-    if (!pastGrown) return;
-    // The body where the frame ends stands on the step's slice, sliceFrames later by McVittie's clock than the camera's
-    // moment there; its frame the static one within the turnaround radius (step_space_carry.ts)
-    pastMiddle = offset / unit;
-    pastHole = vec4(s_holeX, s_holeY, s_holeSeen, s_holeFront);
-    pastLead = sliceFrames(pastAt, pastHole, vec3(s_vanishX, s_vanishY, s_focal), s_light);
-    pastS = -pastLead;
-    pastStill = pastWithin(pastAt - pastCentre[0]);
-  }
 `

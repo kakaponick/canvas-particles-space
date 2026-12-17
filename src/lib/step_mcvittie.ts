@@ -110,18 +110,18 @@ export const MCVITTIE_PAST_GLSL = `
   }
 
 
-  // The camera's own clock over a frame (F41's remainder): the step's frame, "span" frames of its far clock, at the
-  // camera that moves with the growth is span pace / s frames of McVittie's clock along its comoving line, its own
-  // clock running pace of the far one (comoving's x, the carry's pace of the step) and s = sqrt(1 - r_s / D) of
-  // McVittie's (dtau = s dt along a comoving line), D its distance in the lighter hole's r_s (imageMass). With no
-  // growth or no hole in front of the camera the far clock's own; in a shrinking space the same, its pace comoving's
+  // The McVittie time between the camera's moments of two frames (F41's remainder): the step's frame, "span" frames
+  // of its far clock, whose slice t_far = e t + k(R) (sliceLead) the camera's moment is read on where the camera
+  // stands, at the same distance D from the hole every frame (the scene holds the comoving camera's D). At a fixed R
+  // that slice moves span / e of McVittie's clock, e = sqrt(lift / turn), in a shrinking space too (its time turned).
+  // The comoving line's span pace / s, taken here before, left the slice's lead (sliceFrames) of a carried body
+  // changing by span (pace / s - 1 / e) a frame against it: each frame's stroke started that much later on the line
+  // than the frame before's ended, a 1 / e of 1.46 at Expansion -1, the dashes of a shrinking space (scripts/laws/rays.mjs).
+  // With no growth or no hole in front of the camera the far clock's own
   float cameraSpan (float span, vec4 hole, vec3 eye) {
 #if STEP_GROW
-    if (imageGrowth == 0.0 || hole.z <= 0.0) return span;
-    vec3 centre = vec3((hole.xy - eye.xy) * (hole.w / eye.z), hole.w);
-    float unit = hole.z * hole.w * imageMass / (eye.z * ${SHADOW_RADII.toFixed(8)});
-    float pace = max(comoving(-centre * (s_holeDepth / s_focal)).x, 0.000001);
-    return span * pace * inversesqrt(max(1.0 - unit / max(length(centre), unit), 0.000001));
+    if (imageGrowth == 0.0 || hole.z <= 0.0 || s_holeLift <= 0.0) return span;
+    return span * sqrt(s_holeTurn / s_holeLift);
 #else
     return span;
 #endif
