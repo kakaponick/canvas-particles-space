@@ -18,7 +18,7 @@ which the change that times that scene next replaces, a new scene a new row; old
 | A disc of 24 000 in orbit (Orbit Birth 1, Base Speed 0), Collisions 0.6 | 146.1 with the census, two draws a frame; the means 3.1 | 13.12.2026 |
 | The same at 200 000 | 859.8 | 13.12.2026 |
 | The Accretion Ring | 46.6 to 47.3; at 200 000, 150.6 to 150.7 | 10.12.2026 |
-| Expansion 1 and −1, Hubble's drag on | 45.8 to 47.2; Expansion 1 at 200 000, 144.6 to 145.1 | 10.12.2026 |
+| Expansion 1 and −1, the camera moving with the growth, the cursor's lead read again where it ends | 1: 2 608.8 (2 606.2 to 2 659.8); −1: 8 915.4 (8 904.8 to 9 035.7) | 17.12.2026, `494a209a` |
 | Orbital Force 40 with no flight | 98.7 and 107.6; at 200 000 in flight, 398.9 and 404.8 | 11.12.2026, `c9b2bc77` |
 | Spin 0.9 | 106.2 | 12.12.2026, `4f8b1246` |
 | Spin 0.9 at 200 000 | 484.3 | 12.12.2026 |
