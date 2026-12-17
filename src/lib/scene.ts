@@ -11,7 +11,7 @@ import {
 import { layNewbornPast } from './orbit_age'
 import {
   NEAR_DEPTH, POSE_SLOTS, pivotOf, meridianLongitude, layCamera, layHolesSeen, layZoom, type Zoomed, cutZoomOf, holeOnScreen,
-  holeHeadingFor, type HoleOnScreen
+  holeHeadingFor, secondPlaceFor, type HoleOnScreen
 } from './camera_pose'
 import { rayImageTable } from './ray_image'
 import { lightTimeTable } from './light_time'
@@ -152,6 +152,12 @@ export interface Scene {
   // `out`, through the camera of the last frame (holeHeadingFor of camera_pose.ts): a hand carrying the hole
   // keeps it under the pointer, moving it in its own plane, however the camera has turned
   headHoleFor: (x: number, y: number, out: { x: number, y: number }) => void
+  // The Distance, main hole radii, and the Orbit Phase, degrees, that put the second hole at (`x`, `y`) on the
+  // screen, CSS pixels, and the gap that leaves between the two, into `out`, through the camera and the pair of
+  // the last frame (secondPlaceFor of camera_pose.ts): a hand carrying it keeps it under the pointer in the
+  // pair's own plane. False while there is no such place: no second hole apart from the main one, or the plane
+  // edge on to the pointer
+  placeSecondFor: (x: number, y: number, out: { distance: number, phase: number, gap: number }) => boolean
   // Whether the renderer is up: false while the WebGL context is lost, and while the driver still compiles
   // the programs, which it does on threads of its own while the page goes on (startRendererPrograms). The
   // renderer is made the first time this is asked after they are done; with `wait` it is made now, waiting
@@ -1441,6 +1447,8 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
       holeOnScreen(holeDrawn, frame.composite)
       holeHeadingFor(out, x, y, hole, holeDrawn, settings, pose, parts.made.clocks.state?.fieldAtHole ?? 0, pointerSeen)
     },
+    placeSecondFor: (x, y, out) => pair.since < 0 && frame.composite.companionRadius > 0 &&
+      secondPlaceFor(out, x, y, frame.composite, settings, pose, pairPlane, parts.made.twoHoles, parts.made.flown.pairUnit, pair),
     ready: (wait = false) => {
       // Asked by a film's render or a lab, not by advance(), which makes the renderer the same way on the page
       if (wait && !whole) {

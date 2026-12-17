@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Anchor, Crosshair, MapPin, MousePointer2, Pause, Play, Rotate3d, RotateCcw, SlidersHorizontal } from 'lucide-react'
-import { sceneHand, useScenePointerStore } from '../store/scene_pointer_store'
+import { Anchor, ArrowRightFromLine, ArrowUpFromLine, ClipboardPaste, Copy, Crosshair, Focus, Keyboard, Link2, MapPin, MousePointer2, Pause, Play, Rotate3d, RotateCcw, SlidersHorizontal, SquareDot } from 'lucide-react'
+import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
+import { recordAs } from '../store/setting_history'
+import { copySetupLink } from '../store/setup_share'
 import { useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
+import { readView, viewText } from '../lib/view_clip'
 
 // Gap between the menu and the point it opens at, and the menu's margin from the window's edges
 const OFFSET = 4
 const EDGE = 8
 
 const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
-  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline-none
+  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink
   [@media(pointer:coarse)]:h-11`
 
 interface Item {
@@ -23,11 +26,42 @@ interface Item {
 }
 
 const sceneCanvas = () => document.querySelector<HTMLCanvasElement>('canvas[role="application"]')
+// How long after a finger lifts a mouse's press outside the menu moves no focus: the press a browser makes
+// of the lift comes at once, ms
+const KEEPS_FOCUS_MS = 700
+
+const CLIPBOARD_CLOSED = 'The browser kept the clipboard closed'
+
+// The camera's settings put on the clipboard as text (view_clip.ts), and a view read back from it as one step
+// of the history, so Ctrl+Z takes the whole of it back; a text that holds no view changes nothing and says so
+function copyView () {
+  navigator.clipboard.writeText(viewText(useParticleStore.getState())).then(() => sayOverScene('View copied'), () => sayOverScene(CLIPBOARD_CLOSED))
+}
+function pasteView () {
+  navigator.clipboard.readText().then((text) => {
+    const view = readView(text)
+    if (!view) {
+      sayOverScene('No view on the clipboard', text.trim().slice(0, 24))
+      return
+    }
+    recordAs('Paste a view', () => useParticleStore.setState(view))
+    sayOverScene('View pasted')
+  }, () => sayOverScene(CLIPBOARD_CLOSED))
+}
+
+const lookFrom = (side: ViewSide) => {
+  markUsed('views')
+  sceneHand.lookFrom?.(side)
+}
+const frameHole = () => {
+  markUsed('frame')
+  sceneHand.frameHole?.()
+}
 
 // The scene's own menu: what a right-click on the scene opens, and Shift+F10 on the focused scene (the
 // canvas asks for it, particle_canvas.tsx). On the hole it holds what is done to the hole, elsewhere what is
-// done from that point and to the view; each item names the key that does the same. One menu for the page,
-// in the look of a row's menu (hint_menu.tsx)
+// done from that point and to the view, the most wanted first; each item names the key that does the same.
+// One menu for the page, in the look of a row's menu (hint_menu.tsx)
 function SceneMenu () {
   const menu = useScenePointerStore(state => state.menu)
   const following = useParticleStore(state => state.blackHoleFollowing)
@@ -74,13 +108,27 @@ function SceneMenu () {
       event.preventDefault()
       event.stopPropagation()
       close()
-      if (menu.byKey) sceneCanvas()?.focus({ preventScroll: true })
+      sceneCanvas()?.focus({ preventScroll: true })
     }
+    // A finger's long press opens the menu while the finger is still down; as it lifts, the browser sends the
+    // mouse's press it makes of a touch to the scene, which would take the focus and so close the menu. For
+    // a moment after a finger lifts, a mouse's press outside the menu moves no focus
+    let liftedAt = -Infinity
+    const noteLift = () => { liftedAt = performance.now() }
+    const keepFocus = (event: MouseEvent) => {
+      if (performance.now() - liftedAt < KEEPS_FOCUS_MS && !menuRef.current?.contains(event.target as Node)) event.preventDefault()
+    }
+    document.addEventListener('touchend', noteLift, true)
+    document.addEventListener('touchcancel', noteLift, true)
+    document.addEventListener('mousedown', keepFocus, true)
     document.addEventListener('pointerdown', handlePointerDown, true)
     window.addEventListener('keydown', handleKeyDown, true)
     window.addEventListener('wheel', close, { capture: true, passive: true })
     window.addEventListener('resize', close)
     return () => {
+      document.removeEventListener('touchend', noteLift, true)
+      document.removeEventListener('touchcancel', noteLift, true)
+      document.removeEventListener('mousedown', keepFocus, true)
       document.removeEventListener('pointerdown', handlePointerDown, true)
       window.removeEventListener('keydown', handleKeyDown, true)
       window.removeEventListener('wheel', close, { capture: true })
@@ -90,11 +138,11 @@ function SceneMenu () {
 
   if (!menu) return null
 
-  // An item done: the menu goes, and the keyboard's focus returns to the scene it came from
+  // An item done: the menu goes, and the focus it held returns to the scene it came from
   const done = (action: () => void, refocus = true) => () => {
     useScenePointerStore.setState({ menu: null })
     action()
-    if (refocus && menu.byKey) sceneCanvas()?.focus({ preventScroll: true })
+    if (refocus) sceneCanvas()?.focus({ preventScroll: true })
   }
   const open = (card: CardId) => done(() => useWorkspace.getState().show(card, Math.max(menu.x, EDGE)), false)
   const items: Item[] = menu.onHole
@@ -102,15 +150,24 @@ function SceneMenu () {
       following
         ? { label: 'Anchor it here', icon: <Anchor />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) }
         : { label: 'Follow the pointer', icon: <MousePointer2 />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) },
+      { label: 'Frame it', icon: <Focus />, keys: 'F', run: done(frameHole) },
       { label: 'Center it', icon: <Crosshair />, keys: 'C', run: done(() => sceneHand.centreHole?.()) },
       { label: 'Black Hole settings', icon: <SlidersHorizontal />, run: open('black-hole') }
     ]
     : [
       { label: 'Put the hole here', icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
+      { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
       ...(away ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
       { label: threeD ? 'Turn 3D View off' : 'Turn 3D View on', icon: <Rotate3d />, run: done(() => useParticleStore.setState({ threeD: !threeD })) },
+      { label: 'Look from the front', icon: <SquareDot />, keys: '1', run: done(() => lookFrom('front')) },
+      { label: 'Look from the side', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookFrom('right')) },
+      { label: 'Look from the top', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookFrom('top')) },
       { label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
-      { label: threeD ? '3D View settings' : 'Camera settings', icon: <SlidersHorizontal />, run: open(threeD ? 'three-d' : 'camera') }
+      { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
+      { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
+      { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
+      { label: threeD ? '3D View settings' : 'Camera settings', icon: <SlidersHorizontal />, run: open(threeD ? 'three-d' : 'camera') },
+      { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
     ]
 
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {

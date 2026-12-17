@@ -24,6 +24,12 @@ script engine here, and a reel plays fractal clips; their own rules are `docs/fr
   them. A new key of `meta.json` goes into `META_KEYS` there and into `films/README.md`.
 - **The page holds only each film's title, kind and file**, as named imports, and fetches the rest of all of
   them in one chunk as the film mode opens (`loadLibraryDetails`).
+- **The library tells a film's length and shows its still**, neither read from the film as the page runs:
+  the length is planned as the page is built, by the page's own planners over every film's file and a
+  reel's clips (`scripts/film_lengths.mjs`, `virtual:film-lengths` of `vite.config.ts`; a film that does
+  not plan has none), and the still is `public/films/<folder>.jpg`, drawn by the film server
+  (`scripts/film_stills.mjs`, whose check `pnpm lint` runs). A shelf is in the order its user picks,
+  kept with the film store's choices: the newest first, by title, or the shortest first.
 - **The library lists the newest first by `created`**, which the build reads (`filmTimes` in
   `vite.config.ts`): a film without it goes last rather than failing the build, a scratch film (no
   `meta.json`) by its file's date on disk.

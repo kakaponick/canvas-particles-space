@@ -13,6 +13,7 @@ import { loadFilmTimeline } from '../lib/mode_chunks'
 import { clock, pickFiles, saveWords, setMenuHoldsEscape, titleOf } from '../lib/film_ui'
 import { libraryFilmOf } from '../lib/film_library'
 import { Spinner } from './controls/pending'
+import { ShortcutGroups, type ShortcutGroup } from './controls/shortcut_list'
 import { useLate } from '../hooks/use_late'
 import { setFilmStage } from '../lib/film_page'
 import {
@@ -66,9 +67,9 @@ const TOOLBAR_CLEAR = 68
 const TOP_CLEAR = 'top-[64px]'
 
 const ACTION = 'h-7 gap-1.5 rounded-sm border-rule-strong bg-transparent px-2 text-label font-medium text-ink hover:border-ink-2 hover:bg-ink/10 hover:text-ink [@media(pointer:coarse)]:h-11'
-const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-ink/90 hover:border-ink/50 hover:bg-ink/15 hover:text-ink ' +
+const TRANSPORT_BUTTON = 'h-9 w-9 shrink-0 border-transparent bg-transparent text-ink hover:border-rule-strong hover:bg-ink/15 hover:text-ink ' +
   'focus-visible:border-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11'
-const TRANSPORT_ON = 'border-ink/60 bg-ink/15 text-ink'
+const TRANSPORT_ON = 'border-ink-3 bg-ink/15 text-ink'
 
 // A time as a screen reader says it: "1 minute 16 seconds"
 function spokenSeconds (seconds: number) {
@@ -110,7 +111,7 @@ function CenterFlash () {
   const Icon = FLASH_ICONS[shown.kind]
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-black/75 px-4 text-ink">
+      <div key={shown.count} className="film-flash flex h-16 min-w-16 items-center justify-center gap-2 bg-carbon/75 px-4 text-ink">
         {Icon && <Icon className="h-7 w-7" />}
         {shown.text && <span className="font-mono text-data tabular-nums">{shown.text}</span>}
       </div>
@@ -157,7 +158,7 @@ function seekByKey (key: SeekKey, duration: number) {
 }
 
 // The keys, as the shortcuts sheet lists them: one list, which the sheet draws and the page keeps
-const SHORTCUTS: { group: string, keys: { keys: string[], does: string }[] }[] = [
+const SHORTCUTS: ShortcutGroup[] = [
   {
     group: 'Playback',
     keys: [
@@ -441,10 +442,10 @@ function TimeReadout () {
       onClick={() => setLeft(!left)}
       className={cn(
         'shrink-0 px-1 font-mono text-data tabular-nums hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink',
-        seeking ? 'text-ink' : 'text-ink/90'
+        seeking ? 'text-ink' : 'text-ink'
       )}
     >
-      {shown}<span className="text-ink/60"> / {clock(duration)}</span>
+      {shown}<span className="text-ink-3"> / {clock(duration)}</span>
     </button>
   )
 }
@@ -599,7 +600,7 @@ function Timeline () {
       {label !== null && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-ink/50 bg-surface px-1.5 py-0.5 font-mono text-data tabular-nums text-ink"
+          className="pointer-events-none absolute bottom-full z-[3] mb-1 -translate-x-1/2 whitespace-nowrap border border-rule-strong bg-surface px-1.5 py-0.5 font-mono text-data tabular-nums text-ink"
           style={{ left: `clamp(3rem, ${shareOf(label, duration)}%, calc(100% - 3rem))` }}
         >
           {labelChapter && <span className="text-ink">{labelChapter} · </span>}
@@ -673,7 +674,7 @@ function SoundControl () {
         shown="M"
         pressed={sound !== 'on'}
         onClick={toggleMuted}
-        className={cn(sound === 'blocked' && 'border-ink bg-ink text-black hover:bg-ink/80 hover:text-black')}
+        className={cn(sound === 'blocked' && 'border-ink bg-ink text-carbon hover:bg-ink/80 hover:text-carbon')}
       >
         <Icon aria-hidden="true" className="h-5 w-5" />
       </TransportButton>
@@ -797,7 +798,7 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
           role="menu"
           aria-label={heading}
           onKeyDown={onMenuKey}
-          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto border border-ink/40 bg-raised p-1', menuClassName)}
+          className={cn('absolute bottom-full z-20 mb-2 flex flex-col overflow-y-auto border border-rule-strong bg-raised p-1', menuClassName)}
         >
           <p aria-hidden="true" className="px-2 pb-1 pt-0.5 text-micro font-semibold text-ink-2">{heading}</p>
           {choices.map(choice => (
@@ -814,10 +815,10 @@ function TransportMenu ({ label, title, keys, heading, choices, face, lit, class
               className={cn(
                 'flex h-8 shrink-0 items-center gap-3 px-2 text-left font-mono text-data tabular-nums outline-none [@media(pointer:coarse)]:h-11',
                 'hover:bg-ink/15 hover:text-ink focus-visible:bg-ink/15 focus-visible:text-ink',
-                choice.checked ? 'text-ink' : 'text-ink/90'
+                choice.checked ? 'text-ink' : 'text-ink'
               )}
             >
-              {choice.aside !== undefined && <span className="w-10 shrink-0 text-ink/60">{choice.aside}</span>}
+              {choice.aside !== undefined && <span className="w-10 shrink-0 text-ink-3">{choice.aside}</span>}
               <span className="min-w-0 flex-1 truncate">{choice.label}</span>
               <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0', choice.checked && 'bg-ink')} />
             </button>
@@ -877,7 +878,7 @@ function ChapterMenu () {
       keys="Shift+ArrowLeft Shift+ArrowRight"
       heading="Chapters"
       choices={choices}
-      face={<span className="truncate"><span className="text-ink/60">{playing + 1}/{chapters.length}</span><span className="max-sm:hidden"> {now.name}</span></span>}
+      face={<span className="truncate"><span className="text-ink-3">{playing + 1}/{chapters.length}</span><span className="max-sm:hidden"> {now.name}</span></span>}
       lit={false}
       className="min-w-0"
       menuClassName="left-0 w-72"
@@ -920,12 +921,12 @@ function TimelineDock () {
 function TimelineLoading () {
   const late = useLate(true)
   return (
-    <section aria-label="Timeline" className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-ink/20 bg-surface text-label text-ink">
-      <header className="flex min-h-9 items-center gap-2 border-b border-ink/20 px-2 py-1">
+    <section aria-label="Timeline" className="flex h-[min(38vh,320px)] shrink-0 flex-col border-t border-rule-strong bg-surface text-label text-ink">
+      <header className="flex min-h-9 items-center gap-2 border-b border-rule-strong px-2 py-1">
         <h2 className="text-title font-semibold text-ink">Timeline</h2>
       </header>
       {late && (
-        <p className="flex items-center gap-2 px-2 py-3 text-ink/80">
+        <p className="flex items-center gap-2 px-2 py-3 text-ink-2">
           <Spinner />
           <span role="status">Loading the timeline…</span>
         </p>
@@ -979,13 +980,13 @@ function Transport ({ fullscreen, hidden, onFullscreen, onShortcuts, transportRe
         'z-10 flex shrink-0 flex-col px-3 pb-1.5 transition-opacity duration-300 motion-reduce:transition-none',
         fullscreen
           ? 'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/70 to-transparent pt-10'
-          : 'border-t border-ink/20 bg-surface pt-1',
+          : 'border-t border-rule-strong bg-surface pt-1',
         hidden && 'pointer-events-none opacity-0'
       )}
     >
       <Timeline />
       <div className="flex h-10 items-center gap-1 [@media(pointer:coarse)]:h-12">
-        <TransportButton label={label} keys="Space" shown="Space" disabled={waiting} onClick={togglePlaying} className="border-ink/60 text-ink">
+        <TransportButton label={label} keys="Space" shown="Space" disabled={waiting} onClick={togglePlaying} className="border-ink-3 text-ink">
           {playing
             ? <Pause aria-hidden="true" className="h-5 w-5" />
             : ended ? <RotateCcw aria-hidden="true" className="h-5 w-5" /> : <Play aria-hidden="true" className="h-5 w-5" />}
@@ -1056,7 +1057,7 @@ function StageMessage () {
 
   if (preparing) {
     return (
-      <p className="flex items-center gap-2 text-label text-ink/80">
+      <p className="flex items-center gap-2 text-label text-ink-2">
         <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-ink motion-reduce:animate-none" />
         <span aria-hidden="true">{past.words || 'Preparing the film…'}</span>
         <span role="status" className="sr-only">{past.spoken || 'Preparing the film…'}</span>
@@ -1067,7 +1068,7 @@ function StageMessage () {
     return (
       <div role="alert" className="pointer-events-auto flex max-w-xl flex-col items-center gap-3 text-center">
         <p className="text-title font-semibold text-ink">{needs.length > 0 ? 'Files missing' : 'The film did not load'}</p>
-        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-ink/90">{problem}</pre>
+        <pre className="max-h-[40vh] overflow-auto whitespace-pre-wrap text-left text-label leading-5 text-ink">{problem}</pre>
         <Button variant="outline" onClick={pickFiles} className={ACTION}>
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
           {needs.length > 0 ? 'Open the files' : 'Open another film'}
@@ -1077,14 +1078,10 @@ function StageMessage () {
   }
   if (status === 'empty') {
     return (
-      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-ink/40 px-10 py-8 text-center">
+      <div className="pointer-events-auto flex flex-col items-center gap-3 border border-dashed border-rule-strong px-10 py-8 text-center">
         <Clapperboard aria-hidden="true" className="h-6 w-6 text-ink" />
         <p className="text-title font-semibold text-ink">Choose a film</p>
-        <p className="text-label text-ink/80">Pick one from the library, or drop a .json or .js film here</p>
-        <Button variant="outline" onClick={pickFiles} className={ACTION}>
-          <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" />
-          Open a file
-        </Button>
+        <p className="text-label text-ink-2">Pick one from the library, or drop a film file here</p>
       </div>
     )
   }
@@ -1102,7 +1099,7 @@ function StartOverlay () {
         type="button"
         aria-label="Play"
         onClick={togglePlaying}
-        className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-ink bg-black/70 text-ink transition-colors duration-150 hover:bg-ink hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="pointer-events-auto flex h-16 w-16 items-center justify-center border border-ink bg-carbon/75 text-ink transition-colors duration-150 hover:bg-ink hover:text-carbon focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
         <Play aria-hidden="true" className="ml-1 h-8 w-8" />
       </button>
@@ -1147,7 +1144,7 @@ function EndOverlay () {
   if (!shown) return null
   const counting = next !== null && !held
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+    <div className="absolute inset-0 flex items-center justify-center bg-carbon/75">
       <div className="flex flex-wrap items-center justify-center gap-2 px-4">
         <Button variant="outline" onClick={togglePlaying} className={cn(ACTION, 'h-10 px-4 text-label')}>
           <RotateCcw aria-hidden="true" className="h-4 w-4" />
@@ -1157,7 +1154,7 @@ function EndOverlay () {
           <Button
             variant="outline"
             onClick={() => { void openNeighbour(1) }}
-            className={cn(ACTION, 'relative h-10 max-w-[24rem] overflow-hidden bg-ink px-4 text-label text-black hover:bg-ink/80 hover:text-black')}
+            className={cn(ACTION, 'relative h-10 max-w-[24rem] overflow-hidden bg-ink px-4 text-label text-carbon hover:bg-ink/80 hover:text-carbon')}
           >
             {counting && (
               <span
@@ -1187,7 +1184,7 @@ function ResumeNotice ({ fullscreen }: { fullscreen: boolean }) {
   }, [resumedAt])
   if (resumedAt === null) return null
   return (
-    <div className={cn('absolute left-3 z-[5] flex items-center gap-3 bg-black/80 py-1.5 pl-3 pr-1.5', fullscreen ? 'top-16' : TOP_CLEAR)}>
+    <div className={cn('absolute left-3 z-[5] flex items-center gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5', fullscreen ? 'top-16' : TOP_CLEAR)}>
       <p role="status" className="text-label text-ink">Resumed at {clock(resumedAt)}</p>
       <Button
         variant="outline"
@@ -1230,7 +1227,7 @@ function SaveBadge ({ fullscreen }: { fullscreen: boolean }) {
   if (!saving) return null
   return (
     <div className={cn('absolute inset-x-0 z-[5] flex justify-center px-3', fullscreen ? 'top-3' : TOP_CLEAR)}>
-      <div className="flex items-center gap-3 bg-black/85 py-1.5 pl-3 pr-1.5">
+      <div className="flex items-center gap-3 bg-carbon/85 py-1.5 pl-3 pr-1.5">
         <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin text-ink motion-reduce:animate-none" />
         <p className="font-mono text-data tabular-nums text-ink">
           Saving the video · {saveWords(saving)}
@@ -1258,7 +1255,7 @@ function SeekBadge ({ fullscreen }: { fullscreen: boolean }) {
   if (seekTo === null || !late) return null
   return (
     <div aria-hidden="true" className={cn('pointer-events-none absolute inset-x-0 flex justify-center', fullscreen ? 'top-3' : TOP_CLEAR)}>
-      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 font-mono text-data tabular-nums text-ink">
+      <p className="flex items-center gap-2 bg-carbon/85 px-3 py-1.5 font-mono text-data tabular-nums text-ink">
         <LoaderCircle className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
         Going to {clock(seekTo)} · {Math.round(seekDone * 100)}%
       </p>
@@ -1284,7 +1281,7 @@ function OpeningBadge ({ fullscreen }: { fullscreen: boolean }) {
   if (!shown || !late) return null
   return (
     <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', fullscreen ? 'top-3' : TOP_CLEAR)}>
-      <p className="flex items-center gap-2 bg-black/80 px-3 py-1.5 text-label text-ink">
+      <p className="flex items-center gap-2 bg-carbon/85 px-3 py-1.5 text-label text-ink">
         <LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 animate-spin text-ink motion-reduce:animate-none" />
         <span role="status">Opening {libraryFilmOf(opening)?.title ?? opening}…</span>
       </p>
@@ -1297,7 +1294,7 @@ function PlayProblem () {
   const status = useFilmStore(state => state.status)
   const problem = useFilmStore(state => state.problem)
   if (status !== 'ready' || !problem) return null
-  return <p role="alert" className="absolute inset-x-3 bottom-3 bg-carbon/90 p-2 text-label text-ink/90">{problem}</p>
+  return <p role="alert" className="absolute inset-x-3 bottom-3 bg-carbon/90 p-2 text-label text-ink">{problem}</p>
 }
 
 interface ShortcutsDialogProps {
@@ -1312,35 +1309,19 @@ function ShortcutsDialog ({ open, onOpenChange, container, onClosed }: Shortcuts
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container}>
-        <Dialog.Overlay className="absolute inset-0 z-50 bg-black/70" />
+        <Dialog.Overlay className="absolute inset-0 z-50 bg-carbon/75" />
         <Dialog.Content
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             onClosed()
           }}
-          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-ink/40 bg-raised p-5 outline-none"
+          className="absolute left-1/2 top-1/2 z-50 flex max-h-[calc(100%-2rem)] w-[min(30rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-rule-strong bg-raised p-5 outline-none"
         >
           <div className="flex flex-col gap-1">
             <Dialog.Title className="text-title font-semibold text-ink">Keyboard shortcuts</Dialog.Title>
-            <Dialog.Description className="text-label text-ink/70">They work anywhere on the page while Films is open.</Dialog.Description>
+            <Dialog.Description className="text-label text-ink-2">They work anywhere on the page while Films is open.</Dialog.Description>
           </div>
-          {SHORTCUTS.map(group => (
-            <section key={group.group} className="flex flex-col gap-1.5">
-              <h3 className="text-micro font-semibold text-ink-3">{group.group}</h3>
-              <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-1.5">
-                {group.keys.map(row => (
-                  <div key={row.does} className="contents">
-                    <dt className="flex items-center gap-1">
-                      {row.keys.map((key, index) => key === '…'
-                        ? <span key={index} aria-hidden="true" className="text-ink/60">…</span>
-                        : <kbd key={index} className="min-w-6 border border-ink/30 bg-ink/[0.06] px-1.5 py-0.5 text-center text-micro leading-4 text-ink">{key}</kbd>)}
-                    </dt>
-                    <dd className="self-center text-label text-ink/90">{row.does}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
+          <ShortcutGroups groups={SHORTCUTS} />
           <Dialog.Close asChild>
             <Button variant="outline" className={cn(ACTION, 'self-end px-4')}>DONE</Button>
           </Dialog.Close>

@@ -21,6 +21,8 @@ interface PopMenuProps {
   items: readonly MenuItem[]
   children: ReactNode
   className?: string
+  // One of a run of controls that share a Tab stop (a toolbar): the arrows reach it, Tab passes the run
+  roving?: boolean
 }
 
 // Gap between the button and its menu, and the menu's margin from the window's edges
@@ -30,7 +32,7 @@ const EDGE = 8
 // A button that opens a short menu under it: the arrows move through its items, Home and End go to its ends,
 // Enter takes one, Escape or a press outside closes it and the focus goes back to the button. The menu is
 // drawn over the page at its place, clear of whatever would cut it
-export function PopMenu ({ label, items, children, className }: PopMenuProps) {
+export function PopMenu ({ label, items, children, className, roving }: PopMenuProps) {
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -107,6 +109,8 @@ export function PopMenu ({ label, items, children, className }: PopMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        data-roving={roving ? '' : undefined}
+        tabIndex={roving ? -1 : undefined}
         title={label}
         onClick={() => setOpen(!open)}
         className={cn(
@@ -146,7 +150,7 @@ export function PopMenu ({ label, items, children, className }: PopMenuProps) {
                 }}
                 className={cn(
                   'flex h-7 w-full items-center gap-2 whitespace-nowrap pl-2 pr-4 text-left text-label transition-colors duration-100 max-md:h-11',
-                  'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline-none aria-disabled:pointer-events-none aria-disabled:text-ink-3',
+                  'hover:bg-ink/10 focus-visible:bg-ink/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-disabled:pointer-events-none aria-disabled:text-ink-3',
                   item.danger ? 'text-danger' : 'text-ink/90 hover:text-ink focus-visible:text-ink'
                 )}
               >

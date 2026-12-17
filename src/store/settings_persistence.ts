@@ -94,6 +94,16 @@ let held = false
 export function holdSettingsPersistence (hold: boolean) {
   held = hold
 }
+// Whether a film has the store now: what is written to it then is the film's, and no step of the viewer's
+// (setting_history.ts)
+export const settingsHeld = () => held
+
+// While the scene shows a preset beside the viewer's settings (compare of setting_history.ts) the store holds
+// the preset's, which are not the viewer's to keep: nothing is written down until the comparison ends
+let compared = false
+export function holdForComparison (hold: boolean) {
+  compared = hold
+}
 
 // Applies the stored settings and keeps them up to date; call before the first render
 export function startSettingsPersistence () {
@@ -125,7 +135,7 @@ export function startSettingsPersistence () {
   }
 
   useParticleStore.subscribe((state, previous) => {
-    if (!held && settingsChanged(state, previous)) scheduleSave()
+    if (!held && !compared && settingsChanged(state, previous)) scheduleSave()
   })
   usePresetStore.subscribe((state, previous) => {
     if (state.activeId !== previous.activeId) scheduleSave()

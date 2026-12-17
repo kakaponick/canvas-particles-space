@@ -82,8 +82,6 @@ function sinhApart (p: number, q: number) {
 
 // One notch of a mouse wheel is about 100 pixels
 const WHEEL_NOTCH_PIXELS = 100
-// A finger travels less than a wheel, so a swipe counts double
-export const SWIPE_GAIN = 2
 const WHEEL_LINE_PIXELS = 33
 
 const DOM_DELTA_LINE = 1

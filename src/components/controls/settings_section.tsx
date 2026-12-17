@@ -1,19 +1,23 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { categoryPanelId, settingsCategory } from '../../lib/settings_categories'
-import type { SettingsCategoryId, SimulationSwitchKey } from '../../lib/simulation_specs'
+import { categoryPanelId, settingsCategory, type SettingsCategory } from '../../lib/settings_categories'
+import type { SettingsCategoryId } from '../../lib/simulation_specs'
+import { flipCategory, turnedOn } from '../../store/category_turn'
 import { useParticleStore, type ParticleState } from '../../store/particle_store'
 import { changesOf, defaultOf, resetRows, shiftBetween, shiftOf, type Shift } from '../../store/setting_changes'
+import { sayOverScene } from '../../store/scene_pointer_store'
+import { recordAs } from '../../store/setting_history'
 import { useInert } from '../../store/setting_inert'
+import { usePending } from '../../store/setting_pending'
 import { useWorkspace } from '../../store/workspace_store'
-import { hostOf, noteSwitch } from '../deck/hosts'
-import { RowGrip, RowReset } from './row_parts'
+import { hostOf } from '../deck/hosts'
+import { RowGrip, RowReset, RowWas, WaitsFor } from './row_parts'
 
-// A group's heading is one level under the heading it stands beneath: h4 under a category's h3, h5 under
-// Fine Tuning's h4
-const GroupHeadingContext = createContext<'h4' | 'h5'>('h4')
+// A group's heading is one level under the heading it stands beneath: h3 under its card's h2 (deck/card.tsx),
+// h4 under Fine Tuning's h3
+const GroupHeadingContext = createContext<'h3' | 'h4'>('h3')
 
 // Where a group stands, as its category and the names above it: what its fold is kept by
 const GroupPathContext = createContext('')
@@ -70,24 +74,39 @@ interface SettingsRowProps {
   shift?: Shift | null
   resetTo?: string
   onReset?: () => void
+  // The value as the row writes it, for Copy in its menu, and what takes a pasted text as its value: true
+  // where the text was one
+  valueText?: string
+  onPaste?: (text: string) => boolean
 }
 
 // One line: a name on the left, its control on the right, on the grid every row shares, so a category reads
 // as one even column of rows
-export function SettingsRow ({ label, help, children, className, settingKey, shift = null, resetTo = '', onReset }: SettingsRowProps) {
+export function SettingsRow ({ label, help, children, className, settingKey, shift = null, resetTo = '', onReset, valueText, onPaste }: SettingsRowProps) {
   const helpId = useId()
   const inert = useInert(settingKey)
+  const pending = usePending(settingKey)
   const rowRef = useRef<HTMLDivElement>(null)
   const reset = useRef(onReset)
   reset.current = onReset
+  const paste = useRef(onPaste)
+  paste.current = onPaste
 
-  // Reset from the context menu
+  // Reset and Paste from the context menu
   useEffect(() => {
     const row = rowRef.current
     if (!row) return
     const handleReset = () => reset.current?.()
+    const handlePaste = (event: Event) => {
+      const detail = (event as CustomEvent<{ text: string, taken?: boolean }>).detail
+      if (paste.current?.(detail.text)) detail.taken = true
+    }
     row.addEventListener('hint-reset', handleReset)
-    return () => row.removeEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-paste', handlePaste)
+    return () => {
+      row.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-paste', handlePaste)
+    }
   }, [])
 
   return (
@@ -99,15 +118,31 @@ export function SettingsRow ({ label, help, children, className, settingKey, shi
       data-hint={help}
       data-hint-label={help ? label : undefined}
       data-hint-reset={help && onReset ? resetTo : undefined}
+      data-hint-value={help ? valueText : undefined}
+      data-hint-paste={help && onPaste ? '' : undefined}
       data-inert={inert}
+      data-pending={pending}
     >
       <RowGrip settingKey={settingKey} name={label} />
       <div className="flex h-[1.625rem] min-w-0 items-center justify-between gap-3 border-b border-rule px-0.5 max-md:h-11">
         <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
-        <div className="flex shrink-0 items-center gap-2 self-stretch">{children(help ? helpId : undefined)}</div>
+        <div className="flex shrink-0 items-center gap-2 self-stretch">
+          {/* Off its default the row writes where it came from, as a slider does */}
+          {shift !== null && resetTo !== '' && <RowWas>{resetTo}</RowWas>}
+          {children(help ? helpId : undefined)}
+        </div>
       </div>
       <RowReset shown={shift !== null && onReset !== undefined} name={label} to={resetTo} onReset={() => onReset?.()} />
-      {help && <p id={helpId} className="sr-only">{help}</p>}
+      {/* Read with the control it describes, and out of the page's reading order, where it would be read twice.
+          A setting that changes nothing as the scene stands says so there, as its dim name says it to the eye */}
+      {help && (
+        <p id={helpId} hidden>
+          {help}
+          {inert !== undefined && <WaitsFor entry={inert} />}
+          {shift !== null && resetTo !== '' && `. Default ${resetTo}`}
+          {pending !== undefined && '. The scene is still building what this asked for'}
+        </p>
+      )}
     </div>
   )
 }
@@ -183,7 +218,7 @@ export function SettingsGroup ({ label, quiet = false, children }: SettingsGroup
             aria-expanded={folds ? !folded : undefined}
             aria-controls={folds ? rowsId : undefined}
             onClick={folds ? toggle : undefined}
-            className="group/fold grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)_1.25rem] items-center text-left
+            className="group/fold grid min-w-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)_1.5rem] items-center text-left
               [[data-settings-group]_[data-settings-group]_&]:text-ink-2"
           >
             <span aria-hidden="true" className="flex justify-center"><span data-group-pip="" className="h-[0.3125rem] w-[0.3125rem]" /></span>
@@ -222,14 +257,14 @@ export function SettingsFine ({ children }: SettingsFineProps) {
 
   return (
     <div role="group" aria-labelledby={headerId} data-settings-fine="" data-folded={folded ? '' : undefined} data-fold-path={path} className="mt-6 [column-span:all]">
-      <h4 data-group-head="" className="flex h-7 items-stretch">
+      <h3 data-group-head="" className="flex h-7 items-stretch">
         <button
           type="button"
           id={headerId}
           aria-expanded={!folded}
           aria-controls={rowsId}
           onClick={toggle}
-          className="group/fold grid min-w-0 flex-1 grid-cols-[1rem_auto_minmax(0,1fr)_1.25rem] items-center text-left"
+          className="group/fold grid min-w-0 flex-1 grid-cols-[1.5rem_auto_minmax(0,1fr)_1.5rem] items-center text-left"
         >
           <span aria-hidden="true" className="flex justify-center"><span data-group-pip="" className="h-[0.3125rem] w-[0.3125rem]" /></span>
           <span className="px-0.5 text-label font-semibold text-ink">Fine Tuning</span>
@@ -238,9 +273,9 @@ export function SettingsFine ({ children }: SettingsFineProps) {
             {folded ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </span>
         </button>
-      </h4>
+      </h3>
       <div id={rowsId} data-group-rows="" className="pane-columns">
-        <GroupHeadingContext.Provider value="h5">
+        <GroupHeadingContext.Provider value="h4">
           <GroupPathContext.Provider value={path}>
             {children}
           </GroupPathContext.Provider>
@@ -257,118 +292,103 @@ interface ResetAllProps {
   onReset: () => void
 }
 
-// Back to the defaults for every moved setting of a category, or of them all: it takes a second press, as
-// nothing takes it back, and keeps its place and its width while there is nothing to reset, armed or not, so
-// what stands beside it never moves
+// Back to the defaults for every moved setting of a category, or of them all, at one press: the step is
+// taken back like any other (Ctrl+Z), and the line over the scene says so. It keeps its place and its width
+// while there is nothing to reset, so what stands beside it never moves
 export function ResetAll ({ count, what, onReset }: ResetAllProps) {
-  const [armed, setArmed] = useState(false)
   if (count === 0) return <span aria-hidden="true" className="h-6 w-[4.5rem] shrink-0" />
   const settings = `${count} ${count === 1 ? 'setting' : 'settings'}`
   return (
     <button
       type="button"
-      data-escape-cancels={armed ? '' : undefined}
-      aria-label={armed ? `Reset ${settings} of ${what} now` : `Reset ${settings} of ${what} to the defaults`}
-      title={armed ? 'Press again to reset' : `Back to the defaults: ${settings}`}
+      aria-label={`Reset ${settings} of ${what} to the defaults`}
+      title={`Back to the defaults: ${settings}. Ctrl+Z brings them back`}
       onClick={(event) => {
-        if (!armed) {
-          setArmed(true)
-          return
-        }
-        setArmed(false)
         // The button goes with what it reset; the focus stays in the panel
-        event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus()
+        event.currentTarget.closest<HTMLElement>('[data-card]')?.focus()
         onReset()
-      }}
-      onBlur={() => setArmed(false)}
-      onMouseLeave={() => setArmed(false)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !armed) return
-        // Escape takes back the first press, not the panel
-        event.preventDefault()
-        event.stopPropagation()
-        setArmed(false)
+        sayOverScene(`Reset ${settings} of ${what}`, 'Ctrl+Z brings them back')
       }}
       className={cn(
-        'relative h-6 w-[4.5rem] shrink-0 rounded-sm border text-micro font-medium tabular-nums transition-colors duration-100',
+        'relative h-6 w-[4.5rem] shrink-0 rounded-sm border border-rule-strong text-micro font-medium tabular-nums text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink',
         // A finger's target reaches past the button's drawn edge
-        '[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-2.5 [@media(pointer:coarse)]:before:content-[""]',
-        armed ? 'border-danger bg-danger/10 text-danger' : 'border-rule-strong text-ink-2 hover:border-ink-2 hover:text-ink'
+        '[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-2.5 [@media(pointer:coarse)]:before:content-[""]'
       )}
     >
-      {armed ? 'Confirm' : `Reset ${count}`}
+      {`Reset ${count}`}
     </button>
   )
 }
 
-// The switch a category is turned on and off by, in its head, with its mark while it stands off its default
-function HeadSwitch ({ field, title }: { field: SimulationSwitchKey, title: string }) {
-  const on = useParticleStore(state => state[field])
-  const initial = defaultOf(field) as boolean
-  const shift = shiftBetween(on, initial)
+// The switch a category is turned on and off by, in its head: a switch of the scene's own carries its mark
+// while it stands off its default and is reset from its menu; one that turns the category's strength (its
+// row, below, carries the mark and the reset) is the switch alone
+function HeadTurn ({ category }: { category: SettingsCategory }) {
+  const { turn, title } = category
+  const on = useParticleStore(state => turnedOn(category, state) ?? false)
+  const field = typeof turn === 'string' ? turn : null
+  const initial = field ? defaultOf(field) as boolean : false
+  const shift = field ? shiftBetween(on, initial) : null
   const ref = useRef<HTMLSpanElement>(null)
 
   // Reset from the context menu
   useEffect(() => {
     const element = ref.current
-    if (!element) return
+    if (!element || !field) return
     const handleReset = () => useParticleStore.setState({ [field]: initial } as Partial<ParticleState>)
     element.addEventListener('hint-reset', handleReset)
     return () => element.removeEventListener('hint-reset', handleReset)
   }, [field, initial])
 
+  const marks = field
+    ? { 'data-changed': shift ?? undefined, 'data-head-switch': '', 'data-setting-key': field, 'data-hint': `Turns ${title} on and off`, 'data-hint-label': title, 'data-hint-reset': initial ? 'on' : 'off' }
+    : { 'data-head-turn': '', title: on ? `Take ${title} out of the picture` : `Bring ${title} into the picture` }
   return (
-    <span
-      ref={ref}
-      data-changed={shift ?? undefined}
-      data-head-switch=""
-      data-setting-key={field}
-      data-hint={`Turns ${title} on and off`}
-      data-hint-label={title}
-      data-hint-reset={initial ? 'on' : 'off'}
-      className="flex h-7 shrink-0 items-center gap-1.5"
-    >
-      <span aria-hidden="true" className="row-pip" />
-      <SettingsSwitch on={on} onToggle={() => useParticleStore.setState({ [field]: !on } as Partial<ParticleState>)} label={title} />
+    <span ref={ref} {...marks} className="flex h-7 shrink-0 items-center gap-1.5">
+      {field && <span aria-hidden="true" className="row-pip" />}
+      <SettingsSwitch on={on} onToggle={() => flipCategory(category)} label={title} />
     </span>
   )
 }
 
 interface SettingsSectionProps {
-  // A category of SETTINGS_CATEGORIES (settings_categories.ts), which holds its name, icon, hint and whether
-  // its effect draws now
+  // A category of SETTINGS_CATEGORIES (settings_categories.ts), which holds its name, icon, hint, whether its
+  // effect draws now and what its switch turns
   id: SettingsCategoryId
-  // The switch that turns the category's effect on and off, shown in its head
-  switchField?: SimulationSwitchKey
   // A readout kept in the category's head, such as the frame rate
   action?: ReactNode
+  // A category that holds no row of a setting (the presets): its head keeps no room for a reset
+  plain?: boolean
   children: ReactNode
 }
 
 // One category of settings: its rows, built once with the page into an element of its own (deck/hosts.ts)
 // that a card takes in while it shows the category, so opening one builds nothing while the scene runs. Over
-// the rows stands one line that is always there, saying what the category is or, while its effect is off, how
-// to bring it back, with the way back to the defaults for what was moved in it and its switch; so no row
-// moves as the effect turns on and off. Its name, and where it stands, are its card's (deck/card.tsx)
-function SettingsSection ({ id, switchField, action, children }: SettingsSectionProps) {
-  const { title, help, on, off } = settingsCategory(id)
-  // What the line says while the category draws nothing, in the words its state calls for
-  const offNote = useParticleStore(state => (on && off && !on(state) ? (typeof off === 'function' ? off(state) : off) : null))
+// the rows stands one line that is always there, saying what the category is, with the way back to the
+// defaults for what was moved in it and its switch, which says whether it draws; a category with no switch
+// says its state in the line's words while it draws nothing (paused, neutral). So no row moves as the effect
+// turns on and off. Its name, and where it stands, are its card's (deck/card.tsx)
+function SettingsSection ({ id, action, plain = false, children }: SettingsSectionProps) {
+  const category = settingsCategory(id)
+  const { title, help, on, off } = category
+  // What the line of a category with no switch says while it draws nothing
+  const offNote = useParticleStore(state => (on && off && !on(state) ? off : null))
+  // The rows of the card off their defaults, where the camera stands apart (setting_changes.ts): what its
+  // Reset puts back
   const changed = useParticleStore(state => changesOf(state).byCategory[id] ?? 0)
   const stateId = useId()
-  noteSwitch(id, switchField)
 
   return createPortal(
     <section id={categoryPanelId(id)} aria-label={title} aria-describedby={stateId} data-settings-category={id} className="[outline:none]">
       {/* Its rule lies on the first line of the columns under it, over the rule of a group that opens one */}
-      <div className="sticky top-0 z-[5] -mb-px flex h-7 items-center gap-2 border-b border-rule-strong bg-surface pl-3 pr-1.5">
-        {/* One line, always: what the category is, or how to bring its effect back */}
-        <p id={stateId} data-settings-note="" className={cn('min-w-0 flex-1 truncate text-micro', offNote ? 'text-ink' : 'text-ink-3')}>
+      <div data-settings-head="" className="sticky top-0 z-[5] -mb-px flex h-[var(--settings-head)] items-center gap-2 border-b border-rule-strong bg-surface pl-[1.625rem] pr-1.5">
+        {/* One line, always: what the category is, or the state of one that has no switch */}
+        <p id={stateId} data-settings-note="" title={offNote ?? help} className={cn('settings-note min-w-0 flex-1 text-micro', offNote ? 'text-ink' : 'text-ink-2')}>
           {offNote ?? help}
         </p>
         {action}
-        <ResetAll count={changed} what={title} onReset={() => resetRows({ category: id })} />
-        {switchField && <HeadSwitch field={switchField} title={title} />}
+        {!plain && <ResetAll count={changed} what={title} onReset={() => recordAs(`the reset of ${title}`, () => resetRows({ category: id }))} />}
+        {category.turn && <HeadTurn category={category} />}
       </div>
       <GroupPathContext.Provider value={id}>
         <div className="pane-columns pb-2">

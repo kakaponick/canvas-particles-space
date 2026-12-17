@@ -253,11 +253,12 @@ function closingBy (from: number, d: number, closing: number, top: number) {
 
 /**
  * How far the gap closes from `from` over the time `dt` (closingSpan's inverse), no farther than to none: from
- * above the root one of Newton's steps, then on from below it (the span is concave in the gap closed). Allocates
- * nothing.
+ * above the root one of Newton's steps, then on from below it (the span is concave in the gap closed). A closing
+ * of none, or one whose top speed is none, closes nothing: the pair's time stands at Orbit Speed 0, where the
+ * span to any gap is without end. Allocates nothing.
  */
 export function closedGap (from: number, closing: number, top: number, dt: number) {
-  if (!(dt > 0)) return 0
+  if (!(dt > 0) || !(closing > 0) || !(top > 0)) return 0
   // Each part alone closes more: the least of them is above the root
   const peters = closing * dt / (from * from * from * from)
   let d = Math.min(top * dt, from * (peters >= 1 ? 1 : -Math.expm1(0.25 * Math.log1p(-peters))))

@@ -2,9 +2,11 @@
 // the words a screen reader hears for it. The ranges, the steps and the names are the sliders' own
 // (simulation_specs.ts), so the keys and the Settings panel never disagree.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
+import type { ViewSide } from '../store/scene_pointer_store'
 
-const CAMERA_KEYS = ['cameraYaw', 'cameraPitch', 'cameraZoom', 'cameraX', 'cameraY', 'cameraMoveRight', 'cameraMoveUp'] as const
-type CameraKey = typeof CAMERA_KEYS[number]
+// The camera's settings the keys, Home and the hand's eases move
+export const CAMERA_KEYS = ['cameraYaw', 'cameraPitch', 'cameraZoom', 'cameraX', 'cameraY', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraRoll'] as const
+export type CameraKey = typeof CAMERA_KEYS[number]
 export type CameraSettings = Record<CameraKey, number> & { threeD: boolean }
 export type CameraChange = Partial<Record<CameraKey, number>>
 
@@ -18,23 +20,24 @@ const FINE_PAN_RADII = 0.1
 const ZOOM_SHARE = 1.1
 
 // The keys the scene takes, for aria-keyshortcuts
-export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home I J K L W A S D [ ] Enter Space C PageUp PageDown Shift+F10 Escape'
+export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home Backspace Shift+Backspace F 1 3 7 Shift+1 Shift+3 Shift+7 I J K L W A S D [ ] Enter Space C PageUp PageDown Shift+F10 Escape'
 // What they do, for a screen reader (the scene's aria-describedby)
 export const CAMERA_KEYS_HELP = 'With 3D View on, the arrow keys circle the camera around the black hole; otherwise they pan a zoomed-in camera. ' +
   'Plus and minus zoom. I, J, K and L slide the view: they move the 3D camera up, left, down and right, and pan a zoomed-in camera otherwise. ' +
-  'Home puts the camera back where the preset in use has it. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
+  'F frames the black hole in the middle of the view. 1, 3 and 7 show it from the front, the right and the top, with Shift from the back, the left and below, and turn 3D View on. ' +
+  'Home puts the camera back where the preset in use has it; Backspace goes back to the view before, and with Shift forward again. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
   'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. Shift makes each ' +
   'step finer. Shift+F10 opens the scene\'s menu. Escape puts back a black hole being dragged and a camera being turned or moved.'
 
 // What a key does to the black hole and the flight on the focused scene, the pointer's gestures that are no
 // camera's (particle_canvas.tsx): W A S D move the hole, by the key's place on the keyboard whatever its
-// letter; Enter and Space switch it as a click does; C sends it to the middle as a double click does; Page
+// letter; Enter and Space switch it as a click does; C sends it to the middle; Page
 // Up and Page Down change the speed as the wheel does
 export type HoleKey = 'up' | 'left' | 'down' | 'right' | 'switch' | 'centre' | 'faster' | 'slower' | 'larger' | 'smaller'
 const HOLE_CODES: Record<string, HoleKey> = {
   KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', KeyC: 'centre', BracketRight: 'larger', BracketLeft: 'smaller'
 }
-const HOLE_NAMED: Record<string, HoleKey> = { Enter: 'switch', ' ': 'switch', PageUp: 'slower', PageDown: 'faster' }
+const HOLE_NAMED: Record<string, HoleKey> = { Enter: 'switch', ' ': 'switch', PageUp: 'faster', PageDown: 'slower' }
 export const holeKeyOf = (code: string, key: string): HoleKey | null => HOLE_CODES[code] ?? HOLE_NAMED[key] ?? null
 // The way each moving key steps the hole on the screen, across and down
 export const HOLE_KEY_STEPS: Record<'up' | 'left' | 'down' | 'right', readonly [number, number]> = {
@@ -49,6 +52,31 @@ export const slideOf = (code: string): Slide | null => SLIDE_CODES[code] ?? null
 // The 3D camera moves by this many black hole radii a press; with Shift, by the fine step
 const MOVE_RADII = 0.5
 const FINE_MOVE_RADII = 0.1
+
+// The digits that look from one side of the hole, by the keys' places on the keyboard and on the number pad,
+// as Blender's do: 1 the front, 3 the right, 7 the top, and with Shift the side opposite
+const VIEW_CODES: Record<string, readonly [ViewSide, ViewSide]> = {
+  Digit1: ['front', 'back'], Numpad1: ['front', 'back'],
+  Digit3: ['right', 'left'], Numpad3: ['right', 'left'],
+  Digit7: ['top', 'bottom'], Numpad7: ['top', 'bottom']
+}
+export const viewOf = (code: string, other: boolean): ViewSide | null => VIEW_CODES[code]?.[other ? 1 : 0] ?? null
+// F frames the hole
+export const framesHole = (code: string) => code === 'KeyF'
+
+// Where each side puts the 3D camera, Orbit Angle and Elevation in degrees: the front is the camera at rest,
+// a quarter turn takes it to a side, and the top and the bottom are Elevation's ends, a degree short of the
+// poles (simulation_specs.ts). The camera looks along (cos pitch sin yaw, sin pitch, cos pitch cos yaw)
+// (cameraTurn of camera_pose.ts) and stands opposite, so it stands on the scene's right, its +x, at a
+// quarter turn back: the side the gizmo over the scene then draws nearest (scene_nav.tsx)
+export function viewAngles (side: ViewSide, out: { yaw: number, pitch: number }) {
+  const { max, min } = SIMULATION_SETTING_SPECS.cameraPitch
+  out.yaw = side === 'back' ? 180 : side === 'right' ? -90 : side === 'left' ? 90 : 0
+  out.pitch = side === 'top' ? max : side === 'bottom' ? min : 0
+}
+export const VIEW_NAMES: Record<ViewSide, string> = {
+  front: 'From the front', back: 'From the back', left: 'From the left', right: 'From the right', top: 'From above', bottom: 'From below'
+}
 
 // A value moved onto its slider's step and held inside its range
 function fit (key: CameraKey, value: number): number {
@@ -148,11 +176,14 @@ export function describeSlide (camera: CameraSettings): string {
   return canPan(camera) ? `${named('cameraX', camera.cameraX)}, ${named('cameraY', camera.cameraY)}` : 'Zoom in to slide the view'
 }
 
+// The camera's settings that wait for 3D View
+const THREE_D_KEYS: ReadonlySet<CameraKey> = new Set(['cameraYaw', 'cameraPitch', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraRoll'])
+
 /** Whether the camera stands where Home puts it */
 export function cameraAtHome (camera: CameraSettings, home: Partial<Record<CameraKey, number>>) {
   for (const name of CAMERA_KEYS) {
     // The 3D camera's settings move nothing with 3D off, and a pan nothing while the whole picture shows
-    if (!camera.threeD && (name === 'cameraYaw' || name === 'cameraPitch' || name === 'cameraMoveRight' || name === 'cameraMoveUp')) continue
+    if (!camera.threeD && THREE_D_KEYS.has(name)) continue
     if ((name === 'cameraX' || name === 'cameraY') && !canPan(camera)) continue
     if (home[name] !== undefined && home[name] !== camera[name]) return false
   }

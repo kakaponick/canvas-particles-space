@@ -40,6 +40,11 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   shader source. Equal lines before and after say a change to the renderer's code hands the card the same
   commands and text; a change that renames what a shader reads is compared with the names put back (`node
   scripts/names_back.mjs <before> <after>`). Neither tells whether a shader compiles or what a pass costs.
+- **`node scripts/preset_stills.mjs check` holds every built-in preset to its still**
+  (`public/presets/<id>.webp`, which the Presets card shows), in `pnpm lint`, by the ids read off the
+  sources. It cannot tell whether a still is the picture its preset draws: `node scripts/preset_stills.mjs
+  --url <the page>` draws them anew from a page that is up, taking the machine's turn (its header gives the
+  options and when a preset is drawn).
 - **Film bytes are compared only at the user's word**: `node scripts/bench.mjs films --against <commit>`,
   for a user who asks which change moved a picture.
 - **Where a frame's time goes is measured**: `node scripts/bench.mjs passes` times every draw on the card

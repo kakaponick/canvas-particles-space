@@ -116,11 +116,29 @@
     --dock-right: 0px;
     /* The height of the deck's bar along the top (deck/bar.tsx); a finger's height on a narrow screen */
     --bar: 2.5rem;
+    /* The four sizes of the shell's type (tailwind.config.js) and the line of a row's text */
+    --type-title: 0.9375rem;
+    --type-label: 0.8125rem;
+    --type-data: 0.75rem;
+    --type-micro: 0.6875rem;
+    --type-line: 1rem;
   }
 
   @media (max-width: 767px) {
     :root {
-      --bar: 2.75rem;
+      --bar: calc(2.75rem + 1px);
+      --type-title: 1.0625rem;
+      --type-label: 0.9375rem;
+      --type-data: 0.875rem;
+      --type-micro: 0.75rem;
+      --type-line: 1.25rem;
+    }
+  }
+
+  /* Under a finger the bar is a finger's target tall at every width (barPx, workspace_store.ts) */
+  @media (pointer: coarse) {
+    :root {
+      --bar: calc(2.75rem + 1px);
     }
   }
 
@@ -172,11 +190,17 @@ textarea {
   outline-offset: 1px;
 }
 
-/* The words over the scene (the gestures' hints, what the scene waits for) hold on any picture by a stroke
-   of the ground round each letter: no box, no blur */
-.scene-words {
-  paint-order: stroke fill;
-  -webkit-text-stroke: 3px theme('colors.carbon');
+/* The way back to a deck put away (workspace.tsx): in sight as the deck goes, then only under the pointer or
+   the focus, and under a finger, which has neither, it stays */
+@keyframes deck-back {
+  0%,
+  75% {
+    opacity: 1;
+  }
+}
+
+.deck-back {
+  animation: deck-back 2.8s ease-out;
 }
 
 /* The grip a row is carried by (row_parts.tsx) takes its mark's place while a mouse is on the row or the
@@ -226,7 +250,7 @@ textarea {
      row shares, so names, axes and values stand in columns down a pane. 26 px, and 44 px under a finger */
   .row {
     display: grid;
-    grid-template-columns: 1rem minmax(0, 1fr) 1.25rem;
+    grid-template-columns: 1.5rem minmax(0, 1fr) 1.5rem;
     min-height: 1.625rem;
   }
 
@@ -280,12 +304,24 @@ textarea {
     pointer-events: none;
   }
 
+  /* The ticks: one path across the axis, each a pixel wide whatever the axis's width, standing on whole
+     pixels inside both of its ends (half a pixel in from each, the stroke's own half) */
   .axis-ticks {
     position: absolute;
-    inset: auto 0 1px 0;
+    bottom: 1px;
+    left: 0.5px;
+    width: calc(100% - 1px);
     height: 0.1875rem;
+    overflow: visible;
     pointer-events: none;
+    fill: none;
+    stroke: var(--tick);
+    stroke-width: 1px;
     --tick: theme('colors.ink-3');
+  }
+
+  .axis-ticks path {
+    vector-effect: non-scaling-stroke;
   }
 
   .axis-notch {
@@ -335,6 +371,27 @@ textarea {
   [data-changed] {
     --shift: CanvasText;
   }
+
+  /* An axis is drawn with grounds, which forced colours would all turn into the page's: its marks keep
+     theirs, in the system's ink */
+  .axis::after,
+  .axis-notch,
+  .axis-needle,
+  .axis-residual,
+  .row-pip {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .row-pip:not([data-changed] *, [data-shift]),
+  .axis-residual:not([data-changed] *) {
+    background: transparent;
+  }
+
+  .axis-ticks {
+    forced-color-adjust: none;
+    --tick: GrayText;
+  }
 }
 
 /* A setting that changes nothing as the scene stands (setting_inert.ts) is dim, as a category that draws
@@ -353,15 +410,131 @@ textarea {
   background-color: theme('colors.ink-3');
 }
 
-/* The rows of a card stand in as many columns as it has (deck/card.tsx), and no row or group is cut
-   between two; one column on a narrow screen's sheet */
+/* The rows of a card stand in as many columns as it has (deck/card.tsx); one column on a narrow screen's
+   sheet. No row is cut between two columns, and a group's name stays with its first row; a group itself may
+   go on at the top of the next column, so the columns end level: kept whole, a tall group left a hole of
+   its height under the shorter column */
 .pane-columns {
   column-count: var(--pane-columns, 1);
   column-gap: 0;
 }
 
-.pane-columns > * {
+.pane-columns > *,
+.pane-columns .row {
   break-inside: avoid;
+}
+
+.pane-columns > [data-settings-group],
+.pane-columns [data-group-rows] {
+  break-inside: auto;
+}
+
+.pane-columns [data-group-head] {
+  break-after: avoid;
+}
+
+/* A block of rows that is one setting (SettingsBlock: the particles' palette) is cut between two columns
+   only where two of its rows at least stand on each side: no colour alone under its group's name, and the
+   block's last row, which adds one, never alone over the next group */
+.pane-columns [data-block-name] .row:is(:nth-child(2), :nth-last-child(2), :last-child) {
+  break-before: avoid;
+}
+
+/* A group's first row in the column it goes on in (markContinued, deck/hosts.ts): the column breaks before
+   it, and its group's name stands over it in a line as tall as a row, so it stands level with the second row
+   of the column before */
+.pane-columns .row[data-continued] {
+  position: relative;
+  margin-top: 1.625rem;
+  break-before: column;
+}
+
+.pane-columns .row[data-continued]::before {
+  content: attr(data-continued);
+  position: absolute;
+  bottom: 100%;
+  left: 1.5rem;
+  right: 0.5rem;
+  display: flex;
+  height: 1.625rem;
+  align-items: center;
+  overflow: hidden;
+  font-size: var(--type-micro);
+  white-space: nowrap;
+  color: theme('colors.ink-2');
+}
+
+/* The line over a category's rows (settings_section.tsx): what it is, or how to bring it back. One line where
+   its card is two columns wide or more; two where the card is one column wide, a narrow screen's sheet too,
+   and one line would cut it. Its height is the card's width's, never the text's, so no row moves as the
+   words change */
+:root {
+  --settings-head: 1.75rem;
+}
+
+[data-card][data-columns='1'] {
+  --settings-head: 2.5rem;
+}
+
+.settings-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  line-height: 1rem;
+}
+
+[data-card][data-columns='1'] .settings-note {
+  -webkit-line-clamp: 2;
+  /* Two lines of a like length, never a last word alone */
+  text-wrap: balance;
+}
+
+/* A setting whose change the scene is still building its effect for (setting_pending.ts): its mark turns
+   till the picture shows it */
+@keyframes row-pending {
+  to {
+    rotate: 1turn;
+  }
+}
+
+[data-pending][data-setting-key] .row-pip {
+  width: 0.5rem;
+  height: 0.5rem;
+  clip-path: none;
+  border: 1.5px solid theme('colors.ink-3');
+  border-top-color: theme('colors.ink');
+  border-radius: 50%;
+  background: transparent;
+  animation: row-pending 0.9s linear infinite;
+}
+
+[data-pending][data-setting-key] [data-row-grip] .row-grip {
+  opacity: 0;
+}
+
+[data-pending][data-setting-key] [data-row-grip] .row-pip {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pending] .row-pip {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  /* A setting that changes nothing as the scene stands keeps its step back in the system's own dim ink */
+  [data-inert][data-setting-key] [data-row-name],
+  [data-inert][data-setting-key]:not([data-changed]) [data-row-value] {
+    color: GrayText;
+  }
+
+  [data-pending] .row-pip {
+    forced-color-adjust: none;
+    border-color: GrayText;
+    border-top-color: CanvasText;
+  }
 }
 
 /* A folded group keeps its head and puts its rows away */
@@ -507,4 +680,413 @@ textarea {
 .overflow-y-auto {
   scrollbar-width: thin;
   scrollbar-color: theme('colors.rule-strong') transparent;
+}
+
+/* The view's controls over the scene (scene_nav.tsx). The gizmo with a step of the turn on each side of it;
+   on a phone the gizmo over two rows of steps, two targets wide, as the strip under it is */
+.nav-turn {
+  display: grid;
+  grid-template-columns: 1.5rem 6rem 1.5rem;
+  grid-template-rows: 1.5rem 6rem 1.5rem;
+  grid-template-areas: '. up .' 'left gizmo right' '. down .';
+}
+
+.nav-gizmo {
+  width: 6rem;
+  height: 6rem;
+}
+
+@media (pointer: coarse) {
+  .nav-turn {
+    grid-template-columns: 2.75rem 6rem 2.75rem;
+    grid-template-rows: 2.75rem 6rem 2.75rem;
+  }
+}
+
+/* The strip: as wide as the gizmo over it, its groups rows parted by a hairline, a row's buttons sharing its
+   width */
+.nav-strip {
+  display: flex;
+  flex-direction: column;
+  width: 6rem;
+}
+
+.nav-group {
+  display: flex;
+  flex-flow: row wrap;
+}
+
+.nav-group > button {
+  flex: 1 0 1.75rem;
+}
+
+/* What folds the cluster on a narrow screen and brings it out again: no part of a wide one */
+.nav-more {
+  display: none;
+}
+
+.nav-group + .nav-group {
+  border-top: 1px solid theme('colors.rule-strong');
+}
+
+@media (max-width: 767px) {
+  .nav-turn {
+    grid-template-columns: 2.8125rem 2.8125rem;
+    grid-template-rows: 5.5rem 2.75rem 2.75rem;
+    grid-template-areas: 'gizmo gizmo' 'left right' 'up down';
+  }
+
+  .nav-gizmo {
+    width: 5.625rem;
+    height: 5.5rem;
+  }
+
+  /* The steps fill their cells and share their hairlines with the gizmo and one another, so the block is as
+     wide as the strip under it */
+  .nav-turn .nav-step {
+    width: 100%;
+    height: 100%;
+    place-self: stretch;
+    border-top-width: 0;
+  }
+
+  .nav-turn .nav-step:is([data-nav-step='right'], [data-nav-step='down']) {
+    border-left-width: 0;
+  }
+
+  /* Two buttons to a row, as wide as the turn block over the strip; a group's odd one out takes a row whole,
+     so no cell stands empty */
+  .nav-strip {
+    width: 5.625rem;
+  }
+
+  .nav-group > button {
+    flex: 1 0 2.75rem;
+  }
+
+  .nav-more {
+    display: flex;
+  }
+
+  /* Folded (scene_nav.tsx): the gizmo and the two states the picture's gestures depend on */
+  [data-scene-nav]:not([data-more]) .nav-turn {
+    grid-template-rows: 5.5rem;
+    grid-template-areas: 'gizmo gizmo';
+  }
+
+  [data-scene-nav]:not([data-more]) .nav-step,
+  [data-scene-nav]:not([data-more]) .nav-group:not(:first-child) {
+    display: none;
+  }
+}
+
+/* A finger's target round a gizmo's end reaches past its mark */
+@media (pointer: coarse) {
+  .nav-end::before {
+    content: '';
+    position: absolute;
+    inset: -0.625rem;
+  }
+}
+
+/* Under a mouse the steps show while the cluster is under it or holds the focus, in the places they keep;
+   a finger has no hover, and sees them always */
+@media (pointer: fine) {
+  .nav-step {
+    opacity: 0;
+    transition: opacity 100ms, color 100ms;
+  }
+
+  [data-scene-nav]:is(:hover, :focus-within) .nav-step {
+    opacity: 1;
+  }
+}
+
+/* The gizmo's axes: a line from the hole to each lettered end, the hole a dot; with 3D View off the whole of
+   it is dim, as a setting is that changes nothing as the scene stands */
+.nav-gizmo-line {
+  stroke: theme('colors.ink-2');
+  stroke-width: 1.5px;
+}
+
+.nav-gizmo-hole {
+  fill: theme('colors.ink-2');
+}
+
+[data-gizmo][data-flat] > * {
+  filter: opacity(0.6);
+}
+
+/* and so are the steps, which turn 3D on as the gizmo does */
+[data-scene-nav][data-flat] .nav-step:not(:hover) {
+  color: theme('colors.ink-3');
+}
+
+/* A gizmo's end another stands over steps out of sight and of reach (scene_nav.tsx) */
+.nav-end[data-covered] {
+  visibility: hidden;
+}
+
+/* An end in focus stands over the ends it may share its place with, whatever its depth */
+.nav-end:focus-visible {
+  z-index: 40 !important;
+}
+
+@media (forced-colors: active) {
+  .nav-gizmo-art {
+    forced-color-adjust: none;
+  }
+
+  .nav-gizmo-line {
+    stroke: CanvasText;
+  }
+
+  .nav-gizmo-hole {
+    fill: CanvasText;
+  }
+
+  .nav-end-main {
+    forced-color-adjust: none;
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  .nav-end-far {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-step {
+    transition: none;
+  }
+}
+
+/* What the pointer is on (scene_marks.tsx): a ring on the hole's shadow, heavier on its rim where a drag
+   sizes it, the guides through the frame's middle a carried hole holds on to, and the arrow at the frame's
+   edge to a hole outside it. Each is an ink line over a carbon one, so it holds on any picture */
+.scene-mark-ground {
+  fill: none;
+  stroke: theme('colors.carbon / 70%');
+  stroke-width: 3px;
+}
+
+.scene-mark-ink {
+  fill: none;
+  stroke: theme('colors.ink');
+  stroke-width: 1px;
+}
+
+[data-heavy] > .scene-mark-ground {
+  stroke-width: 5px;
+}
+
+[data-heavy] > .scene-mark-ink {
+  stroke-width: 2.5px;
+}
+
+.scene-guide {
+  stroke-dasharray: 4 4;
+}
+
+.scene-arrow {
+  cursor: pointer;
+  outline: none;
+}
+
+.scene-arrow-box {
+  x: -16px;
+  y: -16px;
+  width: 32px;
+  height: 32px;
+  fill: theme('colors.carbon / 85%');
+  stroke: theme('colors.rule-strong');
+  stroke-width: 1px;
+}
+
+.scene-arrow-head {
+  fill: none;
+  stroke: theme('colors.ink-2');
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 100ms;
+}
+
+.scene-arrow:hover .scene-arrow-head,
+.scene-arrow:focus-visible .scene-arrow-head {
+  stroke: theme('colors.ink');
+}
+
+.scene-arrow:hover .scene-arrow-box {
+  fill: theme('colors.carbon');
+}
+
+/* The shell's focus ring, 2 px of ink 1 px out, drawn as the box's own outline */
+.scene-arrow-focus {
+  x: -18px;
+  y: -18px;
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: theme('colors.ink');
+  stroke-width: 2px;
+  visibility: hidden;
+}
+
+.scene-arrow:focus-visible .scene-arrow-focus {
+  visibility: visible;
+}
+
+@media (pointer: coarse) {
+  .scene-arrow-box {
+    x: -22px;
+    y: -22px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .scene-arrow-focus {
+    x: -24px;
+    y: -24px;
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .scene-marks {
+    forced-color-adjust: none;
+  }
+
+  .scene-mark-ground {
+    stroke: Canvas;
+  }
+
+  .scene-mark-ink,
+  .scene-arrow-head,
+  .scene-arrow-focus {
+    stroke: CanvasText;
+  }
+
+  .scene-arrow-box {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-arrow-head {
+    transition: none;
+  }
+}
+
+/* The handles on the hole (scene_marks.tsx, hole_handles.ts): the spin's axis from the hole's middle to its tip
+   and the depth's rail with its knob, in the ring's ink over carbon. A knob is a filled dot; the axis's tip
+   away from the camera is hollow on a dashed axis. The handle the pointer is on is heavier and its knob
+   larger, and a dragged one shows alone. A finger's knob is larger, inside a target of 44 px */
+.scene-handle .scene-mark-ground,
+.scene-handle .scene-mark-ink {
+  stroke-linecap: round;
+}
+
+/* They cross the bright matter round the hole, where a ring's hairline would be lost: a wider, darker ground
+   and a heavier line */
+.scene-handle .scene-mark-ground {
+  stroke: theme('colors.carbon / 85%');
+  stroke-width: 5px;
+}
+
+.scene-handle .scene-mark-ink {
+  stroke-width: 1.5px;
+}
+
+.scene-knob-ground {
+  r: 8px;
+  fill: theme('colors.carbon / 85%');
+  stroke: none;
+}
+
+.scene-knob {
+  r: 4.5px;
+  fill: theme('colors.ink');
+  stroke: theme('colors.ink');
+  stroke-width: 1.5px;
+}
+
+.scene-handle[data-far] .scene-axis {
+  stroke-dasharray: 3 4;
+}
+
+.scene-handle[data-far] .scene-knob {
+  fill: theme('colors.carbon');
+}
+
+.scene-handles[data-hot='axis'] [data-handle='axis'] .scene-mark-ink,
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-mark-ink {
+  stroke-width: 2.5px;
+}
+
+.scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+  r: 6.5px;
+  stroke-width: 2px;
+}
+
+.scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob-ground,
+.scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground {
+  r: 10.5px;
+}
+
+.scene-handles[data-held='axis'] [data-handle='depth'],
+.scene-handles[data-held='depth'] [data-handle='axis'] {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .scene-knob {
+    r: 7px;
+  }
+
+  .scene-knob-ground {
+    r: 10px;
+  }
+
+  .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+    r: 9px;
+  }
+
+  .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob-ground,
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob-ground {
+    r: 12px;
+  }
+}
+
+@media (forced-colors: active) {
+  .scene-knob-ground {
+    fill: Canvas;
+  }
+
+  .scene-handle .scene-mark-ground {
+    stroke: Canvas;
+  }
+
+  .scene-knob {
+    fill: CanvasText;
+    stroke: CanvasText;
+  }
+
+  .scene-handle[data-far] .scene-knob {
+    fill: Canvas;
+  }
+
+  .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-mark-ink,
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-mark-ink,
+  .scene-handles[data-hot='axis'] [data-handle='axis'] .scene-knob,
+  .scene-handles[data-hot='depth'] [data-handle='depth'] .scene-knob {
+    stroke: Highlight;
+  }
 }

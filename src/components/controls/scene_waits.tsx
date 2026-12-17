@@ -10,10 +10,10 @@ const SETTLED_SPOKEN_MS = 5000
 // page's turning ring: how far the field's past is, with what is left and how long that takes at the pace so
 // far, and what the scene loads, each on a line of its own; it fades out once nothing is waited for. A narrow
 // screen breaks the past's line between what it is doing and how much is left, never inside either. A screen
-// reader hears the past when it comes, at each quarter and when the field has settled, not at every change,
+// reader hears the past when it comes, at each quarter and when the scene is ready, not at every change,
 // and what loads as it starts
 function SceneWaits () {
-  const { left, seconds, settling, names } = useSceneWaits()
+  const { left, seconds, settling, names, parts } = useSceneWaits()
   const loading = names.length > 0
   const shown = settling || loading
   // The words stay through the fade once the wait is through
@@ -21,8 +21,15 @@ function SceneWaits () {
   const loads = useRef('')
   if (settling) past.current = pastLeftWords(left, seconds)
   else if (shown) past.current = ''
-  if (loading) loads.current = `Loading ${names.join(', ')}…`
-  else if (shown) loads.current = ''
+  // A wait that counts its parts is being built, and says how many are still to come; the rest are loaded.
+  // A screen reader hears what is waited for as it starts, never each part's count
+  const loaded = names.filter(name => !(parts[name] > 0))
+  const built = names.filter(name => parts[name] > 0)
+  const loadedWords = loaded.length > 0 ? [`Loading ${loaded.join(', ')}`] : []
+  if (loading) {
+    loads.current = [...loadedWords.map(words => `${words}…`), ...built.map(name => `Building ${name}: ${parts[name]} ${parts[name] === 1 ? 'part' : 'parts'} left`)].join(' · ')
+  } else if (shown) loads.current = ''
+  const heard = [...loadedWords, ...built.map(name => `Building ${name}`)].join(', ')
   const [spoken, setSpoken] = useState('')
   // The quarter of the past last spoken, 4 its first; 0 while none is told
   const quarter = useRef(0)
@@ -38,7 +45,7 @@ function SceneWaits () {
     }
     if (quarter.current === 0) return
     quarter.current = 0
-    setSpoken('The field has settled')
+    setSpoken('The scene is ready')
     const timer = window.setTimeout(() => setSpoken(''), SETTLED_SPOKEN_MS)
     return () => window.clearTimeout(timer)
   }, [settling, left, seconds])
@@ -47,8 +54,9 @@ function SceneWaits () {
     <>
       <div
         aria-hidden="true"
+        data-scene-waits=""
         className={`fixed bottom-20 sm:bottom-8 left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex w-max max-w-[84vw] items-start justify-center gap-2
-          scene-words text-label leading-6 tabular-nums text-ink
+          rounded-sm bg-carbon/75 px-3 py-0.5 forced-colors:bg-[Canvas] text-label leading-6 tabular-nums text-ink
           pointer-events-none transition-opacity duration-500 ease-out ${shown ? 'opacity-100 delay-200' : 'opacity-0'}`}
       >
         <Spinner className="mt-[5px] h-3.5 w-3.5" />
@@ -60,7 +68,7 @@ function SceneWaits () {
         </div>
       </div>
       <p role="status" className="sr-only">{spoken}</p>
-      <p role="status" className="sr-only">{loading ? loads.current : ''}</p>
+      <p role="status" className="sr-only">{heard}</p>
     </>
   )
 }

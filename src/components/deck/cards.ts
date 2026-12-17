@@ -1,4 +1,4 @@
-import { ListRestart, Pin, type LucideIcon } from 'lucide-react'
+import { Bookmark, ListRestart, type LucideIcon } from 'lucide-react'
 import { SETTINGS_CATEGORIES } from '../../lib/settings_categories'
 import { BENCH_CARD, CHANGED_CARD, type CardId } from '../../store/workspace_store'
 
@@ -13,9 +13,9 @@ export interface Sort {
 
 export function sortOf (id: CardId): Sort {
   if (id === CHANGED_CARD) return { title: 'Changed', icon: ListRestart, category: false }
-  if (id === BENCH_CARD) return { title: 'Bench', icon: Pin, category: false }
+  if (id === BENCH_CARD) return { title: 'Bench', icon: Bookmark, category: false }
   const category = SETTINGS_CATEGORIES.find(entry => entry.id === id)
-  return { title: category?.title ?? id, icon: category?.icon ?? Pin, category: true }
+  return { title: category?.title ?? id, icon: category?.icon ?? Bookmark, category: true }
 }
 
 // A card a stored deck names that this version still has

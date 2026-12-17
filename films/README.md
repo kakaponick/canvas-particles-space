@@ -50,6 +50,7 @@ library and `bench.mjs films` read: `"film": "films/fourth_dimension_pop/clips/0
 - `kind`: `film`, `reel` (a film with `clips`) or `fractal` (a zoom into the Mandelbrot set); the check holds
   that it is the kind the film's file reads as.
 - `film`: the film's own file in the folder.
+- `still`: the second the film's still is drawn at, for a film whose own choice says little (below).
 - `created`: when the film was made, to the second, ISO 8601 in Moscow's zone; never rewritten. The library
   lists the newest first by it. `films.mjs created <film>` gives it to a film that has none, from when git
   first saw its file or `meta.json` (followed through renames), else now; a file's date on disk is no source,
@@ -71,6 +72,14 @@ sound gives the same bytes). It is
   of step with the picture.
 
 A take's `meta.json` has the same keys without `title` and `about`, which are the film's.
+
+## In the library
+
+The page's library lists a film by its still, its title and how long it runs. The length is planned when the
+page is built (`scripts/film_lengths.mjs`). The still is `public/films/<folder>.jpg`, one frame as the
+render makes it, drawn from the built page: `pnpm build`, then `node scripts/film_stills.mjs --only <film>`.
+It picks the second (a third of the way in, 12 s in at most, and later where that frame says little) unless
+`still` names one; `pnpm lint` holds that every film has its still.
 
 ## Takes
 

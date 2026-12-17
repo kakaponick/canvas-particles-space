@@ -13,6 +13,9 @@ const POSITIONS_KEPT = 30
 
 export type FilmQualityChoice = 'medium' | 'high' | 'max'
 export const FILM_QUALITIES: readonly FilmQualityChoice[] = ['medium', 'high', 'max']
+// What the library's shelves are in order of: when each film was made, its title, how long it runs
+export type LibraryOrder = 'newest' | 'title' | 'length'
+export const LIBRARY_ORDERS: readonly LibraryOrder[] = ['newest', 'title', 'length']
 // The paces the player offers, film seconds a clock second
 export const FILM_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
@@ -100,6 +103,7 @@ interface FilmState {
   // A film that ends starts again
   loop: boolean
   quality: FilmQualityChoice
+  order: LibraryOrder
   saving: FilmSaving | null
   saveProblem: string
   recent: { name: string, text: string }[]
@@ -110,6 +114,7 @@ interface FilmState {
   setOpen: (open: boolean) => void
   setTweaking: (tweaking: boolean) => void
   setQuality: (quality: FilmQualityChoice) => void
+  setOrder: (order: LibraryOrder) => void
   setMuted: (muted: boolean) => void
   setVolume: (volume: number) => void
   setRate: (rate: number) => void
@@ -125,6 +130,7 @@ function readStored () {
   try {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}') as Record<string, unknown>
     const quality = FILM_QUALITIES.find(choice => choice === stored.quality) ?? 'high'
+    const order = LIBRARY_ORDERS.find(choice => choice === stored.order) ?? 'newest'
     const recent = Array.isArray(stored.recent)
       ? stored.recent.filter((film): film is { name: string, text: string } =>
         typeof film === 'object' && film !== null && typeof film.name === 'string' && typeof film.text === 'string').slice(0, RECENT_COUNT)
@@ -134,21 +140,21 @@ function readStored () {
     if (typeof stored.positions === 'object' && stored.positions !== null) {
       for (const [name, second] of Object.entries(stored.positions)) if (typeof second === 'number' && second > 0) positions[name] = second
     }
-    return { quality, recent, muted: stored.muted === true, volume, loop: stored.loop === true, positions }
+    return { quality, order, recent, muted: stored.muted === true, volume, loop: stored.loop === true, positions }
   } catch {
     return STORED_DEFAULTS
   }
 }
 
-const STORED_DEFAULTS = { quality: 'high' as const, recent: [], muted: false, volume: 1, loop: false, positions: {} }
+const STORED_DEFAULTS = { quality: 'high' as const, order: 'newest' as const, recent: [], muted: false, volume: 1, loop: false, positions: {} }
 
 const stored = typeof window === 'undefined' ? STORED_DEFAULTS : readStored()
 // The loop the person chose, which is what is kept: a looping film holds the loop on while it is open (holdLoop)
 let chosenLoop = stored.loop
 
-function store (state: Pick<FilmState, 'quality' | 'recent' | 'muted' | 'volume' | 'positions'>) {
+function store (state: Pick<FilmState, 'quality' | 'order' | 'recent' | 'muted' | 'volume' | 'positions'>) {
   try {
-    const kept = { quality: state.quality, recent: state.recent, muted: state.muted, volume: state.volume, loop: chosenLoop, positions: state.positions }
+    const kept = { quality: state.quality, order: state.order, recent: state.recent, muted: state.muted, volume: state.volume, loop: chosenLoop, positions: state.positions }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(kept))
   } catch {
     // Storage blocked or full: the choices last until the page reloads
@@ -185,6 +191,10 @@ export const useFilmStore = create<FilmState>((set, get) => ({
   // Leaving the mode leaves its Settings too
   setOpen: (open) => set(open ? { open } : { open, tweaking: false }),
   setTweaking: (tweaking) => set({ tweaking }),
+  setOrder: (order) => {
+    set({ order })
+    store(get())
+  },
   setQuality: (quality) => {
     set({ quality })
     store(get())

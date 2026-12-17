@@ -1,24 +1,33 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, LocateFixed, Pin, PinOff, RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, BookOpen, ClipboardPaste, Copy, LocateFixed, RotateCcw } from 'lucide-react'
 import { isTextEntry } from '../../lib/utils'
+import { sayOverScene } from '../../store/scene_pointer_store'
 import { categoryOf, rowKindOf } from '../../store/setting_changes'
+import { recordAs } from '../../store/setting_history'
 import { useWorkspace } from '../../store/workspace_store'
 import { settingsCategory } from '../../lib/settings_categories'
 import { readGate } from '../../lib/simulation_specs'
-import { nameOfSetting, revealSetting } from '../deck/hosts'
+import { nameOfSetting, revealSetting, waitsFor } from '../deck/hosts'
 
 // A control that has a hint carries it on its row:
 //   data-hint         the one-line hint
 //   data-hint-label   the control's full name, the menu's title
-//   data-hint-reset   its default, formatted, when it can go back to one; the menu's Reset sends the row
-//                     a `hint-reset` event
+//   data-hint-reset   its default, formatted, when it can go back to one: the menu says it, and while the row
+//                     stands off it (data-changed) offers Reset, which sends the row a `hint-reset` event
+//   data-hint-value   its value as the row writes it, which Copy puts on the clipboard
+//   data-hint-paste   it takes a pasted text as its value: Paste sends the row a `hint-paste` event with the
+//                     clipboard's text, and the row marks the event taken where the text was a value
+//   data-hint-unit    what its unit counts, where the unit's sign does not say (simulation_specs.ts, unitNote)
 //   data-setting-key  the setting it sets, when it can be pinned to the Bench
 //   data-inert        the entry of its gate that holds it back while it changes nothing (setting_inert.ts)
-// The panels draw no hint lines: the hint sits here, a right-click, Shift+F10 or a long press away, and
+// The panels draw no hint lines: the hint sits here, a click on the row's grip, a right-click, Shift+F10 or
+// a long press away, and
 // screen readers read the same text from the control's aria-describedby. A row that changes nothing as the
-// scene stands says under its hint what it waits for, with the way to each such setting. Under them stand
-// what the keyboard does to a row in place of a drag: Pin, and on the Bench Move up, Move down and Unpin
+// scene stands says under its hint what it waits for, with the way to each such setting. More about it brings
+// the setting's full explanation (setting_descriptions.ts), which is fetched when asked for and never before.
+// Under them stand what the keyboard does to a row in place of a drag: on the Bench, Move up, Move down and
+// Take off
 
 // A finger held this long without moving opens the menu, as a right-click would
 const LONG_PRESS_MS = 500
@@ -31,7 +40,14 @@ interface OpenMenu {
   source: HTMLElement
   label: string
   hint: string
+  // The default as the row writes it, and whether the row stands off it
   reset: string | undefined
+  changed: boolean
+  // The value as the row writes it, and whether the row takes a pasted one
+  value: string | undefined
+  pastes: boolean
+  // What the value's unit counts, where its sign alone does not say
+  unit: string | undefined
   // What holds the setting back, as its gate writes it: 'threeD', '!threeD', 'a|b'
   inert: string | undefined
   // The setting the row sets, where it can be pinned, and whether the row stands on the Bench
@@ -52,6 +68,10 @@ function readRow (row: HTMLElement) {
     label: row.dataset.hintLabel ?? '',
     hint: row.dataset.hint ?? '',
     reset: row.dataset.hintReset,
+    changed: row.dataset.changed !== undefined,
+    value: row.dataset.hintValue,
+    pastes: row.dataset.hintPaste !== undefined,
+    unit: row.dataset.hintUnit,
     inert: row.dataset.inert,
     settingKey: key !== undefined && rowKindOf(key) !== null ? key : undefined,
     onBench: row.closest('[data-bench]') !== null,
@@ -59,17 +79,28 @@ function readRow (row: HTMLElement) {
   }
 }
 
-// What a setting held back waits for, in the names its rows carry: 'Spin or Second Black Hole', '3D View off'
-const waitsFor = (entry: string) =>
-  readGate(entry).map(({ key, on }) => on ? nameOfSetting(key) : `${nameOfSetting(key)} off`).join(' or ')
-
+// An item in the keyboard's focus is ringed in ink, as every control of the deck is: its ground alone, a tenth
+// of the ink, is 1.3 to 1 against the menu's. A finger's height on a narrow screen and under a finger
 const ITEM = `flex h-8 w-full items-center gap-2 px-3 text-left text-label text-ink/90 transition-colors duration-100
-  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline-none`
+  hover:bg-ink/10 hover:text-ink focus-visible:bg-ink/10 focus-visible:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink
+  max-md:h-11 [@media(pointer:coarse)]:h-11`
 
 // The one context menu of the page, mounted once: it reads the row it opens on, so no row builds a menu
 // of its own and opening it costs one render
+// The full explanation of a setting, by its key: every kind's, fetched together the first time one is asked for
+let explanations: Promise<Record<string, string>> | null = null
+const explain = (key: string) => {
+  explanations ??= import('../../lib/setting_descriptions').then(texts => ({
+    ...texts.SIMULATION_SETTING_DESCRIPTIONS, ...texts.SIMULATION_COLOR_DESCRIPTIONS, ...texts.SIMULATION_SHAPE_DESCRIPTIONS,
+    ...texts.SIMULATION_TEXT_DESCRIPTIONS, ...texts.SIMULATION_SWITCH_DESCRIPTIONS, ...texts.SIMULATION_PLAIN_DESCRIPTIONS
+  } as Record<string, string>))
+  return explanations.then(texts => texts[key] ?? '')
+}
+
 function HintMenu () {
   const [menu, setMenu] = useState<OpenMenu | null>(null)
+  // The full explanation, once asked for: the text, or the wait for it
+  const [more, setMore] = useState<string | null>(null)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const pinned = useWorkspace(state => state.pinned)
@@ -86,6 +117,7 @@ function HintMenu () {
       const rect = row.getBoundingClientRect()
       const inside = fromPointer && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
       const active = document.activeElement
+      setMore(null)
       setMenu({
         source: row,
         ...readRow(row),
@@ -162,6 +194,13 @@ function HintMenu () {
       event.stopPropagation()
       suppressClickUntil = -Infinity
     }
+    // and, before that click, press the row with the mouse a browser plays after a touch: the press would
+    // take the focus from the menu the long press opened, which closes as its focus leaves
+    const handleMouseDown = (event: MouseEvent) => {
+      if (event.timeStamp > suppressClickUntil) return
+      event.preventDefault()
+      event.stopPropagation()
+    }
 
     document.addEventListener('contextmenu', handleContextMenu)
     document.addEventListener('pointerdown', handlePointerDown, { capture: true, passive: true })
@@ -170,7 +209,9 @@ function HintMenu () {
     document.addEventListener('pointercancel', handlePointerEnd, { capture: true, passive: true })
     document.addEventListener('scroll', cancelPress, { capture: true, passive: true })
     document.addEventListener('click', handleClick, true)
+    document.addEventListener('mousedown', handleMouseDown, true)
     return () => {
+      document.removeEventListener('mousedown', handleMouseDown, true)
       cancelPress()
       document.removeEventListener('contextmenu', handleContextMenu)
       document.removeEventListener('pointerdown', handlePointerDown, { capture: true })
@@ -193,8 +234,8 @@ function HintMenu () {
     const left = Math.max(EDGE, Math.min(menu.x, window.innerWidth - width - EDGE))
     const below = menu.y + height <= window.innerHeight - EDGE
     const top = below ? menu.y : Math.max(EDGE, menu.anchorTop - height)
-    setPosition({ left, top })
-  }, [menu])
+    setPosition(now => now && now.left === left && now.top === top ? now : { left, top })
+  }, [menu, more])
 
   // The focus goes in once the menu is drawn at its place: until then it is hidden, and a hidden element
   // refuses the focus, which would leave its items out of the keyboard's reach
@@ -248,8 +289,34 @@ function HintMenu () {
   const at = key === undefined ? -1 : pinned.indexOf(key)
   const { pin, unpin } = useWorkspace.getState()
   const items: { label: string, icon: ReactNode, run: () => void }[] = []
-  if (menu.reset !== undefined) {
+  // The way back is offered only where there is somewhere to go back from
+  if (menu.reset !== undefined && menu.changed) {
     items.push({ label: `Reset to ${menu.reset}`, icon: <RotateCcw />, run: done(() => menu.source.dispatchEvent(new CustomEvent('hint-reset'))) })
+  }
+  const value = menu.value
+  if (value !== undefined) {
+    items.push({
+      label: `Copy ${value}`,
+      icon: <Copy />,
+      run: done(() => {
+        navigator.clipboard.writeText(value).then(() => sayOverScene('Copied', value), () => sayOverScene('The browser kept the clipboard closed'))
+      })
+    })
+  }
+  if (menu.pastes) {
+    items.push({
+      label: 'Paste a value',
+      icon: <ClipboardPaste />,
+      run: done(() => {
+        const { source, label } = menu
+        navigator.clipboard.readText().then((text) => {
+          const detail: { text: string, taken?: boolean } = { text }
+          recordAs(`Paste into ${label}`, () => source.dispatchEvent(new CustomEvent('hint-paste', { detail })))
+          if (detail.taken) sayOverScene(label, source.dataset.hintValue ?? '')
+          else sayOverScene(`Not a value of ${label}`, text.trim().slice(0, 24))
+        }, () => sayOverScene('The browser kept the clipboard closed'))
+      })
+    })
   }
   // The way to what a row held back waits for: its row, shown in its card
   if (menu.inert !== undefined) {
@@ -258,7 +325,7 @@ function HintMenu () {
     }
   }
   if (key !== undefined) {
-    if (at < 0) items.push({ label: 'Pin to the Bench', icon: <Pin />, run: done(() => pin(key)) })
+    if (at < 0) items.push({ label: 'Add to the Bench', icon: <BookmarkPlus />, run: done(() => pin(key)) })
     if (menu.onBench) {
       if (at > 0) items.push({ label: 'Move up', icon: <ArrowUp />, run: done(() => pin(key, at - 1), false) })
       if (at >= 0 && at < pinned.length - 1) items.push({ label: 'Move down', icon: <ArrowDown />, run: done(() => pin(key, at + 2), false) })
@@ -268,7 +335,21 @@ function HintMenu () {
     if (category && menu.listed) {
       items.push({ label: `Show in ${settingsCategory(category).title}`, icon: <LocateFixed />, run: done(() => revealSetting(key), false) })
     }
-    if (at >= 0) items.push({ label: 'Unpin from the Bench', icon: <PinOff />, run: done(() => unpin(key), !menu.onBench) })
+    if (at >= 0) items.push({ label: 'Take off the Bench', icon: <BookmarkMinus />, run: done(() => unpin(key), !menu.onBench) })
+  }
+  // Asked for, the full explanation takes the hint's place and the menu stays open on it
+  const explained = key ?? menu.source.dataset.settingKey
+  if (explained !== undefined && more === null) {
+    items.push({
+      label: 'More about it',
+      icon: <BookOpen />,
+      run: () => {
+        // The item goes as the text comes: the focus moves to the menu first, so it is not lost with it
+        menuRef.current?.focus({ preventScroll: true })
+        setMore('')
+        explain(explained).then(text => setMore(text || 'Nothing more is written about it.'), () => setMore('The explanation could not be loaded.'))
+      }
+    })
   }
 
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -295,7 +376,7 @@ function HintMenu () {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null)
       }}
-      className="fixed z-[70] w-max max-w-[min(20rem,calc(100vw-16px))] rounded-sm border border-rule-strong bg-raised outline-none"
+      className={`fixed z-[70] w-max rounded-sm border border-rule-strong bg-raised outline-none ${more === null ? 'max-w-[min(20rem,calc(100vw-16px))]' : 'max-w-[min(30rem,calc(100vw-16px))]'}`}
       // Drawn at its place once measured, so it never flashes at the wrong spot
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, visibility: 'hidden' }}
     >
@@ -303,8 +384,21 @@ function HintMenu () {
         <p className="text-label font-semibold text-ink">{menu.label}</p>
         <div id={hintId}>
           <p className="mt-0.5 text-label leading-5 text-ink-2">{menu.hint}</p>
+          {menu.reset !== undefined && (
+            <p className="text-label leading-5 text-ink-2">
+              Default <span className="font-mono text-data font-medium text-ink">{menu.reset}</span>
+              {menu.changed && menu.value !== undefined && <>, now <span className="font-mono text-data font-medium text-ink">{menu.value}</span></>}
+            </p>
+          )}
+          {menu.unit !== undefined && <p className="text-label leading-5 text-ink-2">{menu.unit}</p>}
           {menu.inert !== undefined && <p className="text-label leading-5 text-ink">Changes nothing now: waits for {waitsFor(menu.inert)}</p>}
         </div>
+        {/* The full explanation, where it was asked for: it scrolls inside the menu, which keeps its place */}
+        {more !== null && (
+          <p role="status" className="scroll-quiet mt-2 max-h-[40vh] select-text whitespace-pre-line border-t border-rule pt-2 text-label leading-5 text-ink">
+            {more === '' ? 'Loading\u2026' : more}
+          </p>
+        )}
       </div>
       {items.length > 0 && (
         <div className="border-t border-rule py-1">

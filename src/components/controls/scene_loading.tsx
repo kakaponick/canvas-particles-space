@@ -20,7 +20,8 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 // scene's programs, how many are done and how long the page has waited since it opened. A cold compile of the
 // field's step takes minutes on some cards (docs/step_cost.md). The programs' texts are built from constants, so
 // the browser's own cache of compiled programs serves a later visit, until an update changes a shader's text:
-// the note says that much and no more. It fades out once the renderer is made (`count` null) and is then gone. A
+// the note says that much and no more, in words no wider than what a card keeps clear round the frame's middle
+// (CLEAR_SHARE, workspace_store.ts), so a card opened meanwhile cuts none of it. It fades out once the renderer is made (`count` null) and is then gone. A
 // screen reader hears that the scene loads and that it is ready, not each count
 function SceneLoading ({ count }: { count: ProgramsCount | null }) {
   const shown = count !== null
@@ -39,16 +40,16 @@ function SceneLoading ({ count }: { count: ProgramsCount | null }) {
 
   if (gone) return null
   const parts = []
-  if (count && count.total > 0) parts.push(`${count.done} of ${count.total}`)
+  if (count && count.total > 0) parts.push(`part ${count.done} of ${count.total}`)
   if (seconds >= ELAPSED_AFTER_S) parts.push(clock(seconds))
   return (
     <div className="scene-loading" data-done={shown ? undefined : ''}>
       <div className="scene-loading-ring" aria-hidden="true" />
       <div aria-hidden="true">
-        <p className="scene-loading-head">Compiling shaders</p>
+        <p className="scene-loading-head">Building the scene</p>
         {/* Three lines from the first, as index.html's, so the ring never moves as one fills */}
         <p className="scene-loading-more">{parts.join(' · ') || ' '}</p>
-        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'Compiled after each update, then reused' : ' '}</p>
+        <p className="scene-loading-more">{seconds >= NOTE_AFTER_S ? 'Only on a first visit' : ' '}</p>
       </div>
       <p role="status" className="sr-only">{shown ? 'Loading the scene' : 'The scene is ready'}</p>
     </div>

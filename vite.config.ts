@@ -92,6 +92,38 @@ function filmTimes (): Plugin {
   }
 }
 
+const FILM_LENGTHS = 'virtual:film-lengths'
+// What of films/ a film's length is read from: any film file, and a meta.json, which names a folder's own
+const LENGTH_FILE = /\.(?:js|json)$/i
+
+// How long each film of films/ runs, seconds by its folder's name, for the library's list (film_mode.tsx):
+// planned here by the page's own planners (scripts/film_lengths.mjs), so the list tells a length without the
+// page fetching a film. A film that does not plan has none, and the build goes on
+function filmLengths (): Plugin {
+  const read = async () => {
+    const { filmLengths: plan } = await import(pathToFileURL(path.resolve(__dirname, 'scripts/film_lengths.mjs')).href) as {
+      filmLengths: (root: string) => Promise<{ lengths: Record<string, number> }>
+    }
+    return (await plan(__dirname)).lengths
+  }
+  return {
+    name: 'film-lengths',
+    resolveId: id => id === FILM_LENGTHS ? `\0${FILM_LENGTHS}` : null,
+    load: async id => id === `\0${FILM_LENGTHS}` ? `export default ${JSON.stringify(await read())}` : null,
+    // A film written or changed while the dev server runs tells its new length at once
+    configureServer (server) {
+      const refresh = (file: string) => {
+        if (!LENGTH_FILE.test(file) || path.relative(FILMS, file).startsWith('..')) return
+        const module = server.moduleGraph.getModuleById(`\0${FILM_LENGTHS}`)
+        if (module) void server.reloadModule(module)
+      }
+      server.watcher.on('add', refresh)
+      server.watcher.on('unlink', refresh)
+      server.watcher.on('change', refresh)
+    }
+  }
+}
+
 const OPENING = 'virtual:opening'
 const OPENING_FILM = path.resolve(FILMS, 'opening/opening.json')
 
@@ -161,7 +193,7 @@ function openingFilm (): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), describePage(), filmTimes(), openingFilm()],
+  plugins: [react(), describePage(), filmTimes(), filmLengths(), openingFilm()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src')

@@ -11,7 +11,7 @@ import SettingSwitch from './controls/setting_switch'
 import ColorPickerInput from './controls/color_picker_input'
 import SettingsSection, { SettingsFine, SettingsGroup, SettingsBlock, SettingsRow, SettingsSwitch } from './controls/settings_section'
 import FrameRateControl, { MeasuredFps } from './controls/frame_rate_control'
-import PresetControl, { ActivePresetName } from './controls/preset_control'
+import PresetControl from './controls/preset_control'
 
 // Every row below is its own small component bound to its own setting, so moving one (or a click on the
 // scene, which switches Follow Cursor) re-renders that row and not the rows around it
@@ -59,7 +59,7 @@ function SettingsBody () {
     // Nothing stands here: each category goes to its own element. Two levels deep, as its rows are written
     <>
       <>
-        <SettingsSection id="presets" action={<ActivePresetName />}>
+        <SettingsSection id="presets" plain>
           <PresetControl />
         </SettingsSection>
 
@@ -86,7 +86,7 @@ function SettingsBody () {
         </SettingsSection>
 
         {/* The 3D switch heads its section: the camera's sliders below it only matter while it is on */}
-        <SettingsSection id="three-d" switchField="threeD">
+        <SettingsSection id="three-d">
           <SettingSlider field="cameraYaw" />
           <SettingSlider field="cameraPitch" />
           <SettingSlider field="cameraSpin" />
@@ -117,7 +117,7 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        <SettingsSection id="particles" switchField="fieldEnabled">
+        <SettingsSection id="particles">
           {/* The field, then its motion, then the look of a particle and the colors it is drawn in */}
           <SettingSlider field="numParticles" />
           <SettingSlider field="farZ" />
@@ -409,7 +409,7 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        <SettingsSection id="photon-ring" switchField="ringEnabled">
+        <SettingsSection id="photon-ring">
           {/* The ring's light, colour and line, its bright side with the tints of its two sides, then what
             lights it */}
           <SettingSlider field="ringBrightness" />
@@ -458,7 +458,7 @@ function SettingsBody () {
           </SettingsFine>
         </SettingsSection>
 
-        <SettingsSection id="lensing" switchField="lensingEnabled">
+        <SettingsSection id="lensing">
           {/* The light the lens takes round the shadow, then matter near a hole drawn where the hole's rays
             show it; the lens's camera is the scene's own */}
           <SettingSlider field="lensingAbsorption" />

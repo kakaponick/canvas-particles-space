@@ -3,12 +3,18 @@ import { rowKindOf } from './setting_changes'
 
 // The deck as its user arranged it: the cards kept open and where each stands, the settings pinned to the
 // Bench in their order, the groups folded away. All of it outlasts a reload. A card opened from the bar and
-// not kept is a peek: there is one, it stands under the bar, and it leaves when another is opened
+// not kept is a peek: it stands under the bar and leaves when another is opened. Kept, it joins the stack
+// along the nearer edge, where every kept card stays whole and the frame between the stacks stays free for
+// the picture and the next peek; it floats where its user takes it out or asks for that. There are two, a category's
+// and a list's (what stands off its defaults, the Bench), so a setting picked in a list is shown in its
+// category's card with the list still there
 
 // A card: a category of settings by its id, the list of what stands off its defaults, or the Bench
 export type CardId = string
 export const CHANGED_CARD = 'changed'
 export const BENCH_CARD = 'bench'
+/** Whether a card is one of the two lists, which have a peek of their own */
+export const isListCard = (id: CardId) => id === CHANGED_CARD || id === BENCH_CARD
 
 // A kept card stands in the stack along the left or the right edge, or floats where it was put
 export type Dock = 'left' | 'right' | 'float'
@@ -22,7 +28,30 @@ export interface CardPlace {
   columns: number
   // Rolled up to its header
   rolled: boolean
+  // How tall it stands while it floats, CSS pixels; 0 for as tall as what it holds, up to the window
+  height: number
 }
+
+// How the hand moves the camera, the user's own and kept with the deck: how fast a drag turns it and the
+// wheel zooms it, as multiples of the page's own pace; which way a drag up and the wheel go; whether the
+// wheel is a trackpad's two fingers, which slide the view and leave the zoom to a pinch; whether the
+// camera glides on after a drag is let go; and whether a key alone, with no Ctrl or Alt, does anything away
+// from the scene and a row (the slash, the question mark, H), which a user of speech input turns off
+export interface Hand {
+  orbit: number
+  zoom: number
+  invertOrbit: boolean
+  invertZoom: boolean
+  trackpad: boolean
+  glide: boolean
+  keys: boolean
+}
+export const HAND: Hand = { orbit: 1, zoom: 1, invertOrbit: false, invertZoom: false, trackpad: false, glide: true, keys: true }
+// The ends of the two paces
+export const HAND_PACE = { min: 0.25, max: 4, step: 0.05 }
+
+// How much of a narrow screen the one card takes: its header alone, under the hole, or nearly all of it
+export type SheetSize = 'low' | 'half' | 'full'
 
 // What a pointer carries by a card's header: where the card is now, and the edge and the place in that edge's
 // stack it would take if let go
@@ -40,31 +69,65 @@ export interface Carried {
 // A column of rows with its gutters, rem: a card is as wide as its columns, whatever it holds, so no content
 // moves it. The bar's height, rem
 export const COLUMN_REM = 19
+// How far to each side of the frame's middle, where the hole stands, a card keeps clear: a share of the
+// window's shorter side, a little over the default hole's radius (8% of it) with its ring
+export const CLEAR_SHARE = 0.11
 export const BAR_REM = 2.5
+// The bar's height as index.css sets --bar, CSS pixels: a finger's target under 768 px and under a finger
+const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+export const barPx = (rem: number, width: number) => (COARSE || width < 768 ? 2.75 * rem + 1 : BAR_REM * rem)
 export const MOST_COLUMNS = 4
 
-const PLACE: CardPlace = { dock: 'float', x: 8, y: 48, columns: 0, rolled: false }
+const PLACE: CardPlace = { dock: 'float', x: 8, y: 48, columns: 0, rolled: false, height: 0 }
 
 interface WorkspaceState {
   // The kept cards, in the order they stand in their stacks
   open: readonly CardId[]
   places: Readonly<Record<CardId, CardPlace>>
-  // The card opened and not kept, and how far from the left edge it was opened, CSS pixels
+  // The category opened and not kept, and how far from the left edge it was opened, CSS pixels; and the list
+  // opened and not kept. `latest` is the one of the two opened last: a narrow screen shows that one
   peek: { id: CardId, x: number } | null
+  list: { id: CardId, x: number } | null
+  latest: 'peek' | 'list'
   carried: Carried | null
+  // The floating cards from the one behind to the one in front: a press on one brings it forward
+  front: readonly CardId[]
+  hand: Hand
+  // The deck put away, so the picture is judged with nothing over it (H)
+  hidden: boolean
+  // The sheet of the mouse, the keys and the hand's settings stands open (?)
+  controls: boolean
+  sheet: SheetSize
   // The settings on the Bench, by their keys, in the order their rows stand
   pinned: readonly string[]
   // The groups folded away, each by its category and its names
   folded: readonly string[]
   // The setting a pointer carries by its grip, for what can take it; null while none is carried
   carrying: string | null
-  // Opens a card as the peek; one already kept is left where it stands
-  show: (id: CardId, x?: number) => void
+  // Opens a card as the peek; one already kept is left where it stands. `from` is what opened it, which
+  // gets the focus back when Escape puts the peek away
+  show: (id: CardId, x?: number, from?: HTMLElement | null) => void
   // Keeps a card open: the peek becomes one of the kept, or a kept one takes a new place. It goes before the
   // card named, to the end for null, and stays where it is among the kept when none is given
   keep: (id: CardId, place?: Partial<CardPlace>, before?: CardId | null) => void
   close: (id: CardId) => void
-  closePeek: () => void
+  // Puts a peek away, the one that holds the focus or else the one opened last; true where there was one
+  closePeek: () => boolean
+  raise: (id: CardId) => void
+  // A floating card the stacks pushed onto another takes a free place, or joins the stack it is nearer
+  settle: (id: CardId) => void
+  setHand: (hand: Partial<Hand>) => void
+  setHidden: (hidden: boolean) => void
+  setControls: (open: boolean) => void
+  setSheet: (sheet: SheetSize) => void
+  // Empties the Bench, and puts back what the last emptying took
+  emptyBench: () => void
+  restoreBench: () => void
+  // What the last emptying took off the Bench, until something is pinned again
+  benchBefore: readonly string[]
+  // The kept cards Close every card put away, with their places, until a card is kept again
+  cardsBefore: { open: readonly CardId[], places: Readonly<Record<CardId, CardPlace>> } | null
+  restoreCards: () => void
   setCarried: (carried: Carried | null) => void
   // Pins a setting at a place among the pinned, the end when none is given; one already pinned moves there
   pin: (key: string, at?: number) => void
@@ -88,7 +151,23 @@ function readPlace (stored: unknown): CardPlace {
     x: number(stored.x, PLACE.x),
     y: number(stored.y, PLACE.y),
     columns: Math.min(Math.max(Math.round(number(stored.columns, 0)), 0), MOST_COLUMNS),
-    rolled: stored.rolled === true
+    rolled: stored.rolled === true,
+    height: Math.max(0, Math.round(number(stored.height, 0)))
+  }
+}
+
+function readHand (stored: unknown): Hand {
+  if (!isRecord(stored)) return HAND
+  const pace = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, HAND_PACE.min), HAND_PACE.max) : 1
+  const flag = (value: unknown, own: boolean) => typeof value === 'boolean' ? value : own
+  return {
+    orbit: pace(stored.orbit),
+    zoom: pace(stored.zoom),
+    invertOrbit: flag(stored.invertOrbit, HAND.invertOrbit),
+    invertZoom: flag(stored.invertZoom, HAND.invertZoom),
+    trackpad: flag(stored.trackpad, HAND.trackpad),
+    glide: flag(stored.glide, HAND.glide),
+    keys: flag(stored.keys, HAND.keys)
   }
 }
 
@@ -107,14 +186,15 @@ function read () {
     places: Object.fromEntries(open.map(id => [id, readPlace(places[id])])),
     // A setting a later version renamed or took out leaves the Bench
     pinned: [...new Set(strings(stored.pinned))].filter(key => rowKindOf(key) !== null),
-    folded: strings(stored.folded)
+    folded: strings(stored.folded),
+    hand: readHand(stored.hand)
   }
 }
 
 function write (state: WorkspaceState) {
-  const { open, places, pinned, folded } = state
+  const { open, places, pinned, folded, hand } = state
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ open, places, pinned, folded }))
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ open, places, pinned, folded, hand }))
   } catch {
     // Storage blocked: the deck holds until the page reloads
   }
@@ -125,43 +205,201 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
     set(patch)
     write(get())
   }
-  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], folded: [] } : read()
+  const first = typeof window === 'undefined' ? { open: [], places: {}, pinned: [], folded: [], hand: HAND } : read()
+  // What opened each peek and the sheet of controls, for the focus to go back to: what was named, or what
+  // held the focus as it opened. Where that is gone, or nothing held it, the focus goes to the scene, never
+  // to the page's start
+  const openers: Record<'peek' | 'list' | 'controls', HTMLElement | null> = { peek: null, list: null, controls: null }
+  const focused = () => {
+    const active = document.activeElement
+    return active instanceof HTMLElement && active !== document.body ? active : null
+  }
+  const back = (opener: HTMLElement | null) => (opener?.isConnected ? opener : document.querySelector<HTMLElement>('canvas[role="application"]'))?.focus({ preventScroll: true })
+  // Puts one of the two peeks away, the focus back to what opened it where the focus has nowhere better: it
+  // stood in the card that goes, or nowhere
+  const shut = (slot: 'peek' | 'list') => {
+    const entry = get()[slot]
+    if (!entry) return false
+    const active = document.activeElement
+    const free = !active || active === document.body || !active.isConnected || active.closest(`[data-card="${entry.id}"]`) !== null
+    set({ [slot]: null, latest: slot === 'peek' ? 'list' : 'peek' } as Partial<WorkspaceState>)
+    if (free) back(openers[slot])
+    openers[slot] = null
+    return true
+  }
+  // A card about to float where others already do takes the free place nearest to where it stood: beside one
+  // of them or under one, where what the stacks leave of the window has the room. Whether it found one
+  const clearOf = (id: CardId, next: CardPlace, others: readonly CardId[]) => {
+    const own = document.querySelector(`[data-card="${id}"]`)?.getBoundingClientRect()
+    const rects = others.map(other => document.querySelector(`[data-card="${other}"]`)?.getBoundingClientRect()).filter(rect => rect !== undefined)
+    if (!own || rects.length === 0) return true
+    const gap = 8
+    const { open, places } = get()
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const stacked = (side: Dock) => open.some(entry => entry !== id && places[entry]?.dock === side)
+    const from = gap + (stacked('left') ? COLUMN_REM * rem : 0)
+    const to = window.innerWidth - gap - (stacked('right') ? COLUMN_REM * rem : 0)
+    const covers = (x: number, y: number) => rects.some(rect => x < rect.right && x + own.width > rect.left && y < rect.bottom && y + own.height > rect.top)
+    const held = Math.min(Math.max(next.x, from), Math.max(from, to - own.width))
+    if (!covers(held, next.y)) return true
+    const top = next.y
+    // Not across the frame's middle either, where the hole stands
+    const middle = window.innerWidth / 2
+    const clear = CLEAR_SHARE * Math.min(window.innerWidth, window.innerHeight)
+    const overHole = (x: number) => x < middle + clear && x + own.width > middle - clear
+    const xs = [from, to - own.width, ...rects.flatMap(rect => [rect.right + gap, rect.left - gap - own.width])]
+    const ys = [top, ...rects.map(rect => rect.bottom + gap)]
+    let best: { x: number, y: number, far: number } | null = null
+    for (const y of ys) {
+      for (const x of xs) {
+        if (x < from || x + own.width > to || y < top || y + own.height > window.innerHeight - gap || covers(x, y) || overHole(x)) continue
+        const far = Math.abs(x - next.x) + Math.abs(y - next.y)
+        if (!best || far < best.far) best = { x, y, far }
+      }
+    }
+    if (!best) return false
+    next.x = best.x
+    next.y = best.y
+    return true
+  }
 
   return {
     peek: null,
+    list: null,
+    latest: 'peek',
     carried: null,
     carrying: null,
+    front: [],
+    hidden: false,
+    controls: false,
+    sheet: 'half',
+    benchBefore: [],
+    cardsBefore: null,
     ...first,
     // Under the bar at the left edge unless a place is given: clear of the hole at the scene's middle
-    show: (id, x = 8) => {
+    show: (id, x = 8, from = null) => {
       if (get().open.includes(id)) {
-        // Kept already: unrolled where it stands, and the peek gives way
+        // Kept already: unrolled where it stands, brought forward, and the peek gives way
         const place = get().places[id]
-        save({ peek: null, places: place?.rolled ? { ...get().places, [id]: { ...place, rolled: false } } : get().places })
+        save({ places: place?.rolled ? { ...get().places, [id]: { ...place, rolled: false } } : get().places })
+        get().raise(id)
         return
       }
-      set({ peek: { id, x } })
+      const slot = isListCard(id) ? 'list' : 'peek'
+      openers[slot] = from ?? focused()
+      set({ [slot]: { id, x }, latest: slot } as Partial<WorkspaceState>)
     },
     keep: (id, place, before) => {
-      const { open, places, peek } = get()
+      const { open, places, peek, list } = get()
       const rest = open.filter(entry => entry !== id)
       const held = before === undefined && open.includes(id) ? open.indexOf(id) : rest.length
       const index = typeof before === 'string' && rest.includes(before) ? rest.indexOf(before) : held
-      // A peek kept without a place stays where it was opened
-      const own = places[id] ?? { ...PLACE, x: peek?.id === id ? peek.x : PLACE.x }
+      // Where it stands now, for the place it is given
+      const stands = document.querySelector(`[data-card="${id}"]`)?.getBoundingClientRect()
+      const own = places[id] ?? { ...PLACE, x: stands?.left ?? (peek?.id === id ? peek.x : list?.id === id ? list.x : PLACE.x) }
+      const next = { ...own, ...place }
+      // A peek kept by its pin, with no word of where: the stack along the edge it stands nearer, or the
+      // other one where a floating card stands over the nearer stack's place and not over the other's, so
+      // keeping a card moves no card its user placed
+      if (!places[id] && place?.dock === undefined) {
+        const strip = COLUMN_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+        const floats = rest.filter(entry => places[entry]?.dock === 'float')
+          .map(entry => document.querySelector(`[data-card="${entry}"]`)?.getBoundingClientRect()).filter(rect => rect !== undefined)
+        const covered = (side: Dock) => floats.some(rect => side === 'left' ? rect.left < strip : rect.right > window.innerWidth - strip)
+        const nearer: Dock = (stands ? stands.left + stands.width / 2 : next.x) < window.innerWidth / 2 ? 'left' : 'right'
+        const other: Dock = nearer === 'left' ? 'right' : 'left'
+        next.dock = covered(nearer) && !covered(other) ? other : nearer
+      }
+      // One asked to float with no place named takes the free place nearest to where it stands, and where
+      // none is free stands there over what does: its user asked for it, and moves it
+      if (next.dock === 'float' && place?.x === undefined && place?.y === undefined && places[id]?.dock !== 'float') {
+        clearOf(id, next, rest.filter(entry => places[entry]?.dock === 'float'))
+      }
+      // One that joins a stack which has no room for it whole rolls the others there up to their headers,
+      // so it stands in sight under them and every kept card still shows its name and its count
+      let stood = places
+      if (next.dock !== 'float' && places[id]?.dock !== next.dock && !next.rolled) {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+        const rows = document.querySelectorAll(`[data-card="${id}"] [data-setting-key]`).length
+        const tall = rows > 0 ? (rows * 1.625 + 5) * rem : stands?.height ?? 0
+        const others = rest.filter(entry => places[entry]?.dock === next.dock && !places[entry].rolled)
+        const held = others.reduce((sum, entry) => sum + (document.querySelector(`[data-card="${entry}"]`)?.getBoundingClientRect().height ?? 0), 0)
+        if (held + tall > window.innerHeight - barPx(rem, window.innerWidth)) stood = { ...places, ...Object.fromEntries(others.map(entry => [entry, { ...places[entry], rolled: true }])) }
+      }
+      // The focus the card holds as it moves to another layer goes to its handle there
+      const focused = document.activeElement?.closest(`[data-card="${id}"]`) !== null && document.activeElement !== null
       save({
         open: [...rest.slice(0, index), id, ...rest.slice(index)],
-        places: { ...places, [id]: { ...own, ...place } },
-        peek: peek?.id === id ? null : peek
+        places: { ...stood, [id]: next },
+        peek: peek?.id === id ? null : peek,
+        list: list?.id === id ? null : list,
+        cardsBefore: null
+      })
+      get().raise(id)
+      requestAnimationFrame(() => {
+        const card = document.querySelector<HTMLElement>(`[data-card="${id}"]`)
+        // Its header, never the card: a card taller than its stack would be scrolled to the stack's top, and
+        // the rolled cards over it out of sight
+        if (next.dock !== 'float') card?.querySelector(':scope > header')?.scrollIntoView({ block: 'nearest' })
+        const active = document.activeElement
+        if (focused && (!active || active === document.body || !active.isConnected)) card?.querySelector<HTMLElement>('[data-card-handle]')?.focus({ preventScroll: true })
       })
     },
     close: (id) => {
-      const { open, places, peek } = get()
+      const { open, places, peek, list } = get()
+      if (!open.includes(id)) {
+        if (peek?.id === id) shut('peek')
+        else if (list?.id === id) shut('list')
+        return
+      }
       const rest = { ...places }
       delete rest[id]
-      save({ open: open.filter(entry => entry !== id), places: rest, peek: peek?.id === id ? null : peek })
+      save({ open: open.filter(entry => entry !== id), places: rest, front: get().front.filter(entry => entry !== id) })
     },
-    closePeek: () => { if (get().peek) set({ peek: null }) },
+    closePeek: () => {
+      const { peek, list, latest } = get()
+      const within = (entry: { id: CardId } | null) => entry !== null && (document.activeElement?.closest(`[data-card="${entry.id}"]`) ?? null) !== null
+      const slot = within(peek) ? 'peek' : within(list) ? 'list' : latest === 'list' && list ? 'list' : peek ? 'peek' : 'list'
+      return shut(slot)
+    },
+    raise: (id) => {
+      const { front } = get()
+      if (front[front.length - 1] !== id) set({ front: [...front.filter(entry => entry !== id), id] })
+    },
+    settle: (id) => {
+      const { open, places } = get()
+      const place = places[id]
+      if (!place || place.dock !== 'float') return
+      const next = { ...place }
+      if (clearOf(id, next, open.filter(entry => entry !== id && places[entry]?.dock === 'float'))) {
+        if (next.x !== place.x || next.y !== place.y) save({ places: { ...places, [id]: next } })
+        return
+      }
+      const rect = document.querySelector(`[data-card="${id}"]`)?.getBoundingClientRect()
+      const middle = rect ? rect.left + rect.width / 2 : place.x
+      save({ places: { ...places, [id]: { ...place, dock: middle < window.innerWidth / 2 ? 'left' : 'right', rolled: false } } })
+    },
+    setHand: (hand) => save({ hand: { ...get().hand, ...hand } }),
+    setHidden: (hidden) => set({ hidden }),
+    setControls: (controls) => {
+      if (controls === get().controls) return
+      if (controls) openers.controls = focused()
+      set({ controls })
+      if (controls) return
+      // Once the sheet has gone, and only where it took the focus with it
+      const opener = openers.controls
+      openers.controls = null
+      requestAnimationFrame(() => { if (!focused()) back(opener) })
+    },
+    setSheet: (sheet) => set({ sheet }),
+    emptyBench: () => {
+      const { pinned } = get()
+      if (pinned.length > 0) save({ pinned: [], benchBefore: pinned })
+    },
+    restoreBench: () => {
+      const { benchBefore } = get()
+      if (benchBefore.length > 0) save({ pinned: benchBefore, benchBefore: [] })
+    },
     setCarried: (carried) => set({ carried }),
     pin: (key, at) => {
       if (rowKindOf(key) === null) return
@@ -170,7 +408,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       // The place is counted among the rows as they stood, the carried one still among them
       const held = before.indexOf(key)
       const index = at === undefined ? rest.length : Math.min(Math.max(held >= 0 && held < at ? at - 1 : at, 0), rest.length)
-      save({ pinned: [...rest.slice(0, index), key, ...rest.slice(index)] })
+      save({ pinned: [...rest.slice(0, index), key, ...rest.slice(index)], benchBefore: [] })
     },
     unpin: (key) => save({ pinned: get().pinned.filter(entry => entry !== key) }),
     toggleFold: (id) => {
@@ -178,7 +416,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => {
       save({ folded: folded.includes(id) ? folded.filter(entry => entry !== id) : [...folded, id] })
     },
     setCarrying: (carrying) => set({ carrying }),
-    resetLayout: () => save({ open: [], places: {}, peek: null })
+    // Close every card: the kept ones are put by with their places, to put back until a card is kept again
+    resetLayout: () => {
+      const { open, places } = get()
+      save({ open: [], places: {}, peek: null, list: null, front: [], cardsBefore: open.length > 0 ? { open, places } : get().cardsBefore })
+    },
+    restoreCards: () => {
+      const { cardsBefore } = get()
+      if (cardsBefore) save({ open: cardsBefore.open, places: cardsBefore.places, cardsBefore: null })
+    }
   }
 })
 

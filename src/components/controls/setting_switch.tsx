@@ -33,6 +33,13 @@ const SettingSwitch = memo(function SettingSwitch ({ field }: { field: Simulatio
       shift={shiftBetween(on, initial)}
       resetTo={initial ? 'on' : 'off'}
       onReset={() => set(initial)}
+      valueText={on ? 'on' : 'off'}
+      onPaste={(text) => {
+        const word = text.trim().toLowerCase()
+        const next = ['on', 'yes', 'true', '1'].includes(word) ? true : ['off', 'no', 'false', '0'].includes(word) ? false : null
+        if (next !== null) set(next)
+        return next !== null
+      }}
     >
       {(describedBy) => <SettingsSwitch on={on} onToggle={() => set(!on)} label={label} describedBy={describedBy} />}
     </SettingsRow>

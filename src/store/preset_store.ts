@@ -1,4 +1,5 @@
 import { createWithEqualityFn } from 'zustand/traditional'
+import { ownSettings } from './own_settings'
 import { useParticleStore } from './particle_store'
 import {
   normalizePresetName,
@@ -167,6 +168,9 @@ interface PresetState {
   updatePreset: (id: string) => void
   applyPreset: (id: string) => void
   deletePreset: (id: string) => void
+  // Adds presets read from a file (setup_share.ts): one whose name a preset already has is left out, as is
+  // one with a built-in preset's name. How many came in
+  addPresets: (presets: readonly { name: string, settings: SimulationSettings }[]) => number
 }
 
 // The preset the settings started from, as its entry: the Default one where a saved preset has since gone
@@ -177,7 +181,11 @@ export const usePresetStore = createWithEqualityFn<PresetState>((set, get) => {
   const commit = (presets: SimulationPreset[], activeId: string) => {
     set({ presets, activeId, storageFailed: !storePresets(presets) })
   }
-  const currentSettings = () => pickSimulationSettings(useParticleStore.getState())
+  // The viewer's own, where a comparison had put the preset's in the store
+  const currentSettings = () => {
+    ownSettings()
+    return pickSimulationSettings(useParticleStore.getState())
+  }
 
   return {
     presets: typeof window === 'undefined' ? [] : loadPresets(),
@@ -214,6 +222,19 @@ export const usePresetStore = createWithEqualityFn<PresetState>((set, get) => {
       const { presets, activeId } = get()
       if (!presets.some(preset => preset.id === id)) return
       commit(presets.filter(preset => preset.id !== id), activeId === id ? DEFAULT_PRESET_ID : activeId)
+    },
+
+    addPresets: (incoming) => {
+      const { presets, activeId } = get()
+      const next = [...presets]
+      for (const entry of incoming) {
+        const name = normalizePresetName(entry.name)
+        if (!name || isReservedPresetName(name) || findPresetByName(next, name)) continue
+        next.push({ id: createPresetId(), name, settings: pickSimulationSettings(entry.settings) })
+      }
+      const added = next.length - presets.length
+      if (added > 0) commit(next, activeId)
+      return added
     }
   }
 })

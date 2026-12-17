@@ -41,7 +41,7 @@ const NOT_FILMS = new Set(['voice', 'out', 'pictures'])
 // The folders of a film that hold parts of it to play: a reel's clips, the reels another voice paces, posters
 const PARTS = ['clips', 'voices', 'posters']
 export const KINDS = ['film', 'reel', 'fractal']
-const META_KEYS = ['title', 'about', 'kind', 'film', 'created', 'made', 'brief', 'scores', 'audio']
+const META_KEYS = ['title', 'about', 'kind', 'film', 'created', 'made', 'brief', 'scores', 'audio', 'still']
 // The sound a film plays on the page: AAC in an MP4 box, which every current browser streams and decodes, its
 // index at the head so it plays before it is all there. Speech alone in one channel; a voice over music in two
 export const AUDIO_FILE = /\.m4a$/i
@@ -187,6 +187,7 @@ function checkFolder (folder, where, isTake, problems) {
     if (typeof meta[key] !== 'string' || meta[key].trim() === '') problems.push(`${where}/meta.json: "${key}" is a line of text`)
   }
   if (!KINDS.includes(meta.kind)) problems.push(`${where}/meta.json: "kind" is one of ${KINDS.join(', ')}`)
+  if (meta.still !== undefined && !(typeof meta.still === 'number' && meta.still >= 0)) problems.push(`${where}/meta.json: "still" is the second the film's still is drawn at`)
   if (typeof meta.film !== 'string' || !FILM_FILE.test(meta.film)) {
     problems.push(`${where}/meta.json: "film" names the film's own .js or .json file in the folder`)
   } else if (!fs.existsSync(path.join(folder, meta.film))) {
@@ -343,7 +344,7 @@ function create (name, named) {
   if (!FILM_FILE.test(file)) throw new Error('--file is a .js or .json name')
   fs.mkdirSync(folder, { recursive: true })
   writeMeta(folder, { title: named.title, about: named.about, kind, film: file, created: moscowMoment(Date.now()), made: [line] })
-  console.log(`Made films/${name}/meta.json: write the film into films/${name}/${file}`)
+  console.log(`Made films/${name}/meta.json: write the film into films/${name}/${file}, then draw its still for the library (pnpm build; node scripts/film_stills.mjs --only ${name})`)
 }
 
 function made (name, named) {

@@ -44,6 +44,9 @@ the scene as an agent" keeps the rules.
   setting the title's words are drawn from (its face, its size, its glow's reach) is also a field of
   `TitleStyle` (`title_sprite.ts`, read by `titleStyleOf`) and a key of `TITLE_DRAWN_KEYS` (`title_life.ts`):
   the page and a film's render draw the sprite from it (`title_draw.ts`), and the scene never reads it.
+- **A built-in preset owes its still** (`preset_store.ts`, `preset_scenes.ts`): `public/presets/<id>.webp`,
+  192 by 108, shown in the Presets card. `node scripts/preset_stills.mjs --url <the page>` draws them
+  (`--only <ids>` for some) when one is added or what it sets changes; lint fails a preset that has none.
 - **A spec says what its number is** (`SimulationSettingSpec`), in fields `describe` gives an agent; the
   audit holds each.
   - `unit`, with the digits shown: `radii(1)`, `share(0)`, `times(2)`. A unit no entry of `SETTING_UNITS`

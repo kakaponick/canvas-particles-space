@@ -5,7 +5,7 @@ import {
 import { isGraded } from './grade'
 import type { ParticleState } from '../store/particle_store'
 import { FLOW_KEYS } from './flows'
-import type { SettingsCategoryId } from './simulation_specs'
+import type { SettingsCategoryId, SimulationSliderKey, SimulationSwitchKey } from './simulation_specs'
 
 // One category of settings: a row of its family's menu in the bar (deck/bar.tsx) and the SettingsSection of the
 // same id that it shows. The ids are SETTINGS_CATEGORY_IDS (simulation_specs.ts), which every spec names its
@@ -19,13 +19,26 @@ export interface SettingsCategory {
   // Whether the category's effect draws anything now; its tab says so with a dot, and a tab whose effect is
   // off is drawn dim. A category without it (the hole itself, the particles' lighting) is always there
   on?: (state: ParticleState) => boolean
-  // What the pane says while it is off, and how to bring it back; a category switched by an ON/OFF in its bar
-  // says that its changes wait for the switch; one that is off for more than one reason says which
-  off?: string | ((state: ParticleState) => string)
+  // What the first line of a category with no switch says while it draws nothing, its state and why, in
+  // place of what it is: one line of the pane, at most 35 characters (the audit holds it). A category with a
+  // switch says its state by the switch, which stands on that line, and keeps the line for what it is
+  off?: string
+  // What its switch, in its card's head and beside its name in the bar's menu, turns: a switch of the scene's
+  // own, or the strength that brings the effect in, with the value the switch brings it in at (where the
+  // strength is a multiple of nature's, 1, the real thing; a size, a count or a share, the one the presets and
+  // the guides draw; a clock, a moment just after its event). A category drawn by more than one strength names
+  // the others in `also`: its switch takes them all out and brings back those that stood. `with` is what the
+  // effect cannot draw without, set as the switch brings it in where it holds it back. Only a category that
+  // is never off (the hole, the camera) and one that is no on and off (a neutral grade, a paused scene) has none
+  turn?: SimulationSwitchKey | CategoryStrength
 }
 
-// A note is one line of the pane: at most 35 characters (the audit holds it)
-const SWITCHED = 'OFF · changes wait for the switch'
+export interface CategoryStrength {
+  key: SimulationSliderKey
+  on: number
+  also?: readonly SimulationSliderKey[]
+  with?: Partial<Record<SimulationSliderKey, number>>
+}
 
 // The rail's runs, set apart by a rule: the page and its camera, the field, the body at the centre and what
 // moves round it, what plays out there on a clock a film moves, the diagrams of space drawn round it, the sky
@@ -36,29 +49,29 @@ const SWITCHED = 'OFF · changes wait for the switch'
 export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = [
   [
     { id: 'presets', title: 'Presets', icon: BookMarked, help: 'Every setting, saved in this browser' },
-    { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion and the frame rate', on: state => !state.isPaused, off: 'PAUSED · Scene Motion is off' },
+    { id: 'playback', title: 'Playback', icon: Gauge, help: 'Motion and the frame rate', on: state => !state.isPaused, off: 'Paused · Scene Motion is off' },
     { id: 'camera', title: 'Camera', icon: Camera, help: 'Zoom and pan of the picture, its scale' },
-    { id: 'three-d', title: '3D View', icon: Rotate3d, help: 'Drag the scene or use arrows to circle', on: state => state.threeD, off: SWITCHED }
+    { id: 'three-d', title: '3D View', icon: Rotate3d, help: 'Drag the scene or use arrows to circle', on: state => state.threeD, turn: 'threeD' }
   ],
   [
-    { id: 'particles', title: 'Particles', icon: Sparkles, help: 'The field that flies at you, its colors', on: state => state.fieldEnabled, off: SWITCHED },
-    { id: 'shape', title: 'Shape', icon: Shapes, help: 'Particles gather into words or a picture', on: state => state.shape > 0, off: 'OFF · raise Shape to gather it' },
+    { id: 'particles', title: 'Particles', icon: Sparkles, help: 'The field that flies at you, its colors', on: state => state.fieldEnabled, turn: 'fieldEnabled' },
+    { id: 'shape', title: 'Shape', icon: Shapes, help: 'Particles gather into words or a picture', on: state => state.shape > 0, turn: { key: 'shape', on: 1 } },
     { id: 'lighting', title: 'Particle Lighting', icon: Lightbulb, help: 'How each particle shines and shifts color' }
   ],
   [
     { id: 'black-hole', title: 'Black Hole', icon: Eclipse, help: 'The hole, its spin, its pull and its place' },
-    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in the hole\'s stead', on: state => state.neutronStar > 0 || state.neutronSurface > 0, off: 'OFF · raise Neutron Star to draw it' },
-    { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in the hole\'s stead', on: state => state.planet > 0, off: 'OFF · raise Planet to show it' },
-    { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, off: 'OFF · raise Size to bring it in' },
-    { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, off: SWITCHED },
-    { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, off: SWITCHED },
-    { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, off: 'OFF · raise Count to add stars' },
-    { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), off: 'OFF · raise Flow A, B or C' }
+    { id: 'neutron-star', title: 'Neutron Star', icon: Atom, help: 'A hot, magnetised star in the hole\'s stead', on: state => state.neutronStar > 0 || state.neutronSurface > 0, turn: { key: 'neutronStar', on: 1, also: ['neutronSurface'] } },
+    { id: 'planet', title: 'Planet', icon: Earth, help: 'A mapped world in the hole\'s stead', on: state => state.planet > 0, turn: { key: 'planet', on: 1 } },
+    { id: 'companion', title: 'Second Black Hole', icon: Blend, help: 'A second hole in orbit, and the merger', on: state => state.companionSize > 0, turn: { key: 'companionSize', on: 0.8 } },
+    { id: 'photon-ring', title: 'Photon Ring', icon: Torus, help: 'The thin ring of light round the shadow', on: state => state.ringEnabled, turn: 'ringEnabled' },
+    { id: 'lensing', title: 'Gravitational Lensing', icon: Aperture, help: 'How the hole bends the light behind it', on: state => state.lensingEnabled, turn: 'lensingEnabled' },
+    { id: 'orbiting-stars', title: 'Orbiting Stars', icon: Orbit, help: 'Stars on orbits round the hole', on: state => state.orbitCount > 0, turn: { key: 'orbitCount', on: 8 } },
+    { id: 'flows', title: 'Flows', icon: Wind, help: 'Bands of matter sent round the hole', on: state => FLOW_KEYS.some(keys => state[keys.brightness] > 0), turn: { key: FLOW_KEYS[0].brightness, on: 1, also: FLOW_KEYS.slice(1).map(keys => keys.brightness) } }
   ],
   [
-    { id: 'supernova', title: 'Supernova', icon: Sparkle, help: 'A star explodes at the hole, on a clock', on: state => state.blast > 0 || state.star > 0, off: 'OFF · raise Blast Clock or Star' },
-    { id: 'ringdown', title: 'Ringdown', icon: AudioWaveform, help: 'The struck horizon wobbles and waves', on: state => state.ringing > 0, off: 'OFF · raise Clock to strike it' },
-    { id: 'title', title: 'Title', icon: Type, help: 'Words in space that the hole can take', on: state => state.title > 0 && state.titleLeave < 1, off: 'OFF · raise Title to bring it in' }
+    { id: 'supernova', title: 'Supernova', icon: Sparkle, help: 'A star explodes at the hole, on a clock', on: state => state.blast > 0 || state.star > 0, turn: { key: 'star', on: 1, also: ['blast'] } },
+    { id: 'ringdown', title: 'Ringdown', icon: AudioWaveform, help: 'The struck horizon wobbles and waves', on: state => state.ringing > 0, turn: { key: 'ringing', on: 0.05 } },
+    { id: 'title', title: 'Title', icon: Type, help: 'Words in space that the hole can take', on: state => state.title > 0 && state.titleLeave < 1, turn: { key: 'title', on: 1, with: { titleLeave: 0 } } }
   ],
   [
     {
@@ -68,7 +81,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       help: 'The sheet, the lattice and grids of space',
       // The particles on the sheet are drawn with its lines off too
       on: state => state.gridSheet > 0 || state.gridLattice > 0 || state.gridSky > 0 || state.gridHorizon > 0 || state.gridRide > 0,
-      off: 'OFF · raise Sheet, Lattice, a grid'
+      turn: { key: 'gridSheet', on: 0.5, also: ['gridLattice', 'gridSky', 'gridHorizon', 'gridRide'] }
     },
     {
       id: 'sheet-light',
@@ -77,9 +90,8 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       help: 'Light on the sheet: flash, photons, beams',
       // The holes' light and the flash light the sheet's own lines; the photons and the beams are drawn without them
       on: state => (state.gridSheet > 0 && (state.gridLight > 0 || state.gridFront > 0)) || state.gridFrontPhotons > 0 || state.gridBeams > 0,
-      off: state => state.gridSheet <= 0 && (state.gridLight > 0 || state.gridFront > 0)
-        ? 'OFF · raise Sheet, Photons, Beams'
-        : 'OFF · raise one of the lights'
+      // The holes' light falls on the sheet's lines: with no sheet the switch brings the sheet in too
+      turn: { key: 'gridLight', on: 1, also: ['gridFront', 'gridFrontPhotons', 'gridBeams'], with: { gridSheet: 0.5 } }
     },
     {
       id: 'sheet-marks',
@@ -87,19 +99,19 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
       icon: DraftingCompass,
       help: 'Light\'s path, axis, rings, field lines',
       on: state => state.lightPath > 0 || state.lightPathStraight > 0 || state.spinAxisLine > 0 || state.dragRings > 0 || (state.fieldLines > 0 && state.magnet > 0),
-      off: 'OFF · raise one of its marks'
+      turn: { key: 'lightPath', on: 1, also: ['lightPathStraight', 'spinAxisLine', 'dragRings', 'fieldLines'] }
     }
   ],
   [
-    { id: 'stars', title: 'Background Stars', icon: Star, help: 'The sky color and the stars far behind', on: state => state.starsBrightness > 0, off: 'OFF · raise Brightness to show them' },
-    { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Glowing clouds behind the stars', on: state => state.nebula > 0, off: 'OFF · raise Brightness to show it' },
-    { id: 'web', title: 'Cosmic Web', icon: Network, help: 'Galaxies strung along filaments', on: state => state.cosmicWeb > 0, off: 'OFF · raise Brightness to show it' },
-    { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, off: 'OFF · raise Brightness to show it' }
+    { id: 'stars', title: 'Background Stars', icon: Star, help: 'The sky color and the stars far behind', on: state => state.starsBrightness > 0, turn: { key: 'starsBrightness', on: 1 } },
+    { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Glowing clouds behind the stars', on: state => state.nebula > 0, turn: { key: 'nebula', on: 1 } },
+    { id: 'web', title: 'Cosmic Web', icon: Network, help: 'Galaxies strung along filaments', on: state => state.cosmicWeb > 0, turn: { key: 'cosmicWeb', on: 1 } },
+    { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, turn: { key: 'plasma', on: 1 } }
   ],
   [
-    { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, off: 'OFF · raise Bloom to show it' },
-    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'NEUTRAL · move a slider to grade' },
-    { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain and fringe', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0, off: 'OFF · raise one of its effects' }
+    { id: 'bloom', title: 'Bloom', icon: Sun, help: 'Glow round whatever is bright', on: state => state.bloom > 0, turn: { key: 'bloom', on: 1 } },
+    { id: 'grade', title: 'Grade', icon: Palette, help: 'Light and colour of the whole picture', on: isGraded, off: 'Neutral · move a slider to grade' },
+    { id: 'film', title: 'Film Look', icon: Film, help: 'Letterbox, vignette, grain and fringe', on: state => state.letterbox > 0 || state.vignette > 0 || state.filmGrain > 0 || state.lensFringe > 0, turn: { key: 'vignette', on: 0.3, also: ['letterbox', 'filmGrain', 'lensFringe'] } }
   ]
 ]
 

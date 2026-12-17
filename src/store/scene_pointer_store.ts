@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Handle, HandlesSeen } from '../lib/hole_handles'
 
 // The gestures on the scene the visitor has tried, so their hints retire one by one (interaction_hints.tsx)
 export interface InteractionsUsed {
@@ -8,7 +9,7 @@ export interface InteractionsUsed {
   click: boolean
   // Carried the hole: a drag, a finger, W A S D
   drag: boolean
-  // Changed the speed: Shift with the wheel, a swipe with 3D off, Page Up or Page Down
+  // Changed the speed: Shift with the wheel, Page Up or Page Down
   scroll: boolean
   // Turned the 3D camera: a drag or a swipe away from the hole, the arrow keys
   orbit: boolean
@@ -18,9 +19,22 @@ export interface InteractionsUsed {
   pan: boolean
   // Opened the scene's menu: a right-click, Shift+F10
   menu: boolean
-  // Sent the hole to the middle: a double click or tap, C
+  // Sent the hole to the middle: C, the scene's menu
   centre: boolean
+  // Brought a point or the hole to the middle of the view: a double click or tap, F, the button over the scene
+  frame: boolean
+  // Sized the hole by its edge, the square brackets or Alt with the wheel
+  size: boolean
+  // Looked from the front, the side or the top: the gizmo over the scene, 1 3 7
+  views: boolean
+  // Opened the deck: a menu of the bar, the palette
+  deck: boolean
+  // Dragged a handle on the hole: the tip of its spin's axis, the knob of its depth
+  handle: boolean
 }
+
+// The side a view of the 3D camera looks from (sceneHand.lookFrom)
+export type ViewSide = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom'
 
 // The scene's menu as it stands open: where it was asked for, CSS pixels, whether that is on the hole, and
 // whether the keyboard asked (the focus goes back to the scene when it closes)
@@ -32,33 +46,96 @@ export interface SceneMenuAt {
 }
 
 // What the viewer's hand on the scene says to the words over it (particle_canvas.tsx writes it on a change
-// alone, never a frame): whether a resting mouse is over a hole it can pick up, whether a hand carries the
-// hole, the gestures tried, and how many times the viewer has switched the hole between following and
+// alone, never a frame): whether a resting mouse is over a hole it can pick up, whether a hand carries a
+// hole and which, the handles on the main hole and the one in hand,
+// the gestures tried, and how many times the viewer has switched the hole between following and
 // anchored on the scene itself. The line of hints (interaction_hints.tsx) confirms such a switch, and says
 // for a moment a value the hand moves that the picture does not show as a number (`said` its name and
-// `saidValue` the number as its slider writes it: the zoom, the speed, the hole's size), counted by `told`;
-// a preset, saved settings coming back, a film or a card change a setting without a word over the scene
+// `saidValue` the number as its slider writes it: the zoom, the speed, the hole's size), counted by `told`,
+// for `saidFor` ms, and aloud to a screen reader where `spoken` (sayOverScene: a step taken back, a value
+// copied); saved settings coming back, a film or a card change a setting without a word over the scene
 interface ScenePointerState {
   overHole: boolean
+  // A resting mouse is on the hole's edge, where a drag sizes it
+  overEdge: boolean
+  // A hand carries a hole: the main one, or the second while `second`
   carrying: boolean
+  // A resting mouse is over the second hole, which a drag carries, or a hand carries it
+  second: boolean
+  // The handles on the main hole are on show (hole_handles.ts): a resting mouse is near an anchored hole, a
+  // finger has tapped the hole, or a hand drags one
+  handles: boolean
+  // The handle a resting pointer is on or a hand drags, and whether a hand drags it
+  handle: Handle
+  handling: boolean
+  // A carried hole holds on to the middle of the frame across (its x) or down (its y): the guides show
+  snapX: boolean
+  snapY: boolean
   used: InteractionsUsed
   switched: number
   said: string
   saidValue: string
+  saidFor: number
+  spoken: boolean
   told: number
   menu: SceneMenuAt | null
 }
 
+// The gestures tried are kept with the browser, so a hint retired stays retired on the next visit
+const USED_KEY = 'scene-used-v1'
+const NOT_USED: InteractionsUsed = {
+  move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, size: false, views: false, deck: false,
+  handle: false
+}
+function readUsed (): InteractionsUsed {
+  try {
+    const kept = JSON.parse(localStorage.getItem(USED_KEY) ?? '{}') as Record<string, unknown>
+    const used = { ...NOT_USED }
+    for (const key of Object.keys(used) as (keyof InteractionsUsed)[]) used[key] = kept[key] === true
+    return used
+  } catch {
+    return { ...NOT_USED }
+  }
+}
+
 export const useScenePointerStore = create<ScenePointerState>()(() => ({
   overHole: false,
+  overEdge: false,
   carrying: false,
-  used: { move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false },
+  second: false,
+  handles: false,
+  handle: '',
+  handling: false,
+  snapX: false,
+  snapY: false,
+  used: typeof localStorage === 'undefined' ? { ...NOT_USED } : readUsed(),
   switched: 0,
   said: '',
   saidValue: '',
+  saidFor: 1200,
+  spoken: false,
   told: 0,
   menu: null
 }))
+
+useScenePointerStore.subscribe((state, previous) => {
+  if (state.used === previous.used) return
+  try {
+    localStorage.setItem(USED_KEY, JSON.stringify(state.used))
+  } catch {
+    // A browser that keeps nothing shows the hints again
+  }
+})
+
+/** Marks a gesture as tried, from wherever it was (the canvas, the deck, the buttons over the scene) */
+export function markUsed (kind: keyof InteractionsUsed) {
+  if (!useScenePointerStore.getState().used[kind]) useScenePointerStore.setState(state => ({ used: { ...state.used, [kind]: true } }))
+}
+
+// A word said where the hints stand, by whatever did something the picture may not show: a step taken back
+// or put again, a value copied or pasted, a preset applied. It is told to a screen reader too
+export const sayOverScene = (said: string, saidValue = '', ms = 2400) =>
+  useScenePointerStore.setState(state => ({ said, saidValue, saidFor: ms, spoken: true, told: state.told + 1 }))
 
 // What the scene's menu does, which the canvas alone can do: it holds the hole's spring and the camera of the
 // last frame. The canvas sets them while it stands (particle_canvas.tsx), as the opening sets its control
@@ -68,5 +145,28 @@ export const sceneHand: {
   centreHole?: () => void
   // Anchors the hole at a point of the screen, CSS pixels
   putHole?: (x: number, y: number) => void
+  // The camera back where the preset in use has it, eased there
   resetView?: () => void
+  // Turns the 3D camera by so many degrees round the hole and above it: eased for a step of the buttons over
+  // the scene, at once (`eased` false) for each move of a drag on the gizmo, which the press makes one step
+  turnBy?: (yawDegrees: number, pitchDegrees: number, eased?: boolean) => void
+  // Zooms by a factor about the middle of the view, eased: the plus and the minus over the scene
+  zoomBy?: (factor: number) => void
+  // The 3D camera looks from one side of the hole, eased; it turns 3D View on where it is off
+  lookFrom?: (side: ViewSide) => void
+  // Brings the hole to the middle of the view at a size that shows what is round it, eased
+  frameHole?: () => void
+} = {}
+
+// What the canvas saw in the frame it just drew, told to whoever draws over the scene without a render of
+// React's: the canvas calls each one that is set, once a frame, with numbers alone (particle_canvas.tsx)
+export const sceneSeen: {
+  // The main hole on the screen: its centre and the radius of its shadow, CSS pixels; a radius of 0 while it
+  // is not drawn
+  hole?: (x: number, y: number, radius: number) => void
+  // The second hole the same way, told while the pointer is on it or a hand carries it
+  second?: (x: number, y: number, radius: number) => void
+  // The handles on the main hole, told while they are on show: the record the canvas keeps of them, read at
+  // the call and not kept
+  handles?: (seen: HandlesSeen) => void
 } = {}

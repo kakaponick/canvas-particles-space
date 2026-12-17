@@ -222,7 +222,7 @@ for (const [, id] of settingsBody.matchAll(/<SettingsSection\s+id="([\w-]+)"/g))
 // What a category or a group says of its state is one line of the pane, which holds 35 characters of it
 const MOST_NOTE = 35
 const categoriesText = fs.readFileSync(path.join(root, 'src', 'lib', 'settings_categories.ts'), 'utf8')
-for (const [, note] of [...categoriesText.matchAll(/'((?:OFF|PAUSED) · [^']*)'/g), ...settingsBody.matchAll(/data-settings-note=""[^>]*>([^<{]+)</g)]) {
+for (const [, note] of [...categoriesText.matchAll(/\boff: '([^']*)'/g), ...settingsBody.matchAll(/data-settings-note=""[^>]*>([^<{]+)</g)]) {
   if (note.length > MOST_NOTE) problem(`the Settings note "${note}" is ${note.length} characters, more than the ${MOST_NOTE} a line of the pane holds`)
 }
 const MOST_ROWS = 9

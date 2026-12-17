@@ -39,7 +39,7 @@ export function FilmSettingsNote () {
 // The toolbar button, the one place the mode opens and closes. While Settings stands for the film the
 // films panel is not shown, so the button is not lit and brings the panel back. A leaf: opening the mode
 // re-renders this button and nothing else of the toolbar
-export function FilmToggle ({ className }: { className: string }) {
+export function FilmToggle ({ className, named = false }: { className: string, named?: boolean }) {
   const open = useFilmStore(state => state.open)
   const tweaking = useFilmStore(state => state.tweaking)
   const setOpen = useFilmStore(state => state.setOpen)
@@ -49,14 +49,19 @@ export function FilmToggle ({ className }: { className: string }) {
     <button
       type="button"
       data-films-toggle=""
-      aria-label="Films"
+      data-roving=""
+      tabIndex={-1}
+      // Its name is what a press does now, as its title says it
+      aria-label={shown ? 'Close films' : open ? 'Back to the films' : 'Films'}
       aria-expanded={shown}
       aria-controls={shown ? FILMS_PANEL_ID : undefined}
-      title={shown ? 'Close films' : open ? 'Back to the films' : 'Films'}
+      title={shown ? 'Close films, back to the scene' : open ? 'Back to the films' : 'Films'}
       onClick={() => { if (open && tweaking) setTweaking(false); else setOpen(!open) }}
       className={className}
     >
       <Clapperboard aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+      {/* With the films on show it is the way back to the scene, and says so in words */}
+      {(named || shown) && <span className="max-md:hidden">{shown ? 'Close films' : 'Films'}</span>}
     </button>
   )
 }

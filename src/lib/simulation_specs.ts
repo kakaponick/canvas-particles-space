@@ -115,13 +115,18 @@ export function readGate (entry: string) {
   return entry.split('|').map(name => name.startsWith('!') ? { key: name.slice(1), on: false } : { key: name, on: true })
 }
 
-// A number at so many digits, with no minus before a zero
+// A number at so many digits, with no minus before a zero, and its thousands set apart from five figures
+// on, where the eye no longer counts them
 function fix (value: number, digits: number) {
   const text = value.toFixed(digits)
-  return Number(text) === 0 ? (0).toFixed(digits) : text
+  if (Number(text) === 0) return (0).toFixed(digits)
+  return Math.abs(value) < 10000 ? text : value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 const whole = (value: number) => Math.round(value).toLocaleString('en-US')
+
+// A power of ten's exponent, to so many digits and no zero carried past its last: 10^0, 10^13.5
+const power = (value: number, digits: number) => String(Number(fix(value, digits).replace(/,/g, '')))
 
 // How each unit is written: the one place a unit's sign is spelled
 const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => string> = {
@@ -145,14 +150,14 @@ const UNIT_FORMATS: Record<SettingUnit, (value: number, digits: number) => strin
   // With the sign: each stop is a doubling of the light
   stops: (value, digits) => `${value > 0 ? '+' : ''}${fix(value, digits)} EV`,
   // Shown with a caret, and said in words (metresSaid)
-  metres: (value, digits) => `10^${value.toFixed(digits)} m`,
+  metres: (value, digits) => `10^${power(value, digits)} m`,
   kelvin: (value, digits) => `${fix(value, digits)} K`,
   gyr: (value, digits) => `${fix(value, digits)} Gyr`,
   // Shown with a caret, and said in words (gaussSaid)
-  gauss: (value, digits) => `10^${value.toFixed(digits)} G`,
+  gauss: (value, digits) => `10^${power(value, digits)} G`,
   // Shown with a caret, and said in words (rsSaid, massSaid)
-  rsPower: (value, digits) => `10^${value.toFixed(digits)} rs`,
-  massPower: (value, digits) => `10^${value.toFixed(digits)} M`,
+  rsPower: (value, digits) => `10^${power(value, digits)} rs`,
+  massPower: (value, digits) => `10^${power(value, digits)} M`,
   lightSpeeds: (value, digits) => `${fix(value, digits)} c`,
   em: (value, digits) => `${fix(value, digits)} em`,
   cells: (value, digits) => `${fix(value, digits)} cells`,
@@ -175,6 +180,18 @@ const deg = measure('deg')
 const degPerSecond = measure('degPerSecond')
 const rad = measure('rad')
 const radPerSecond = measure('radPerSecond')
+// The units whose sign alone does not say what it counts (r, u, a caret's power): a row says it in words
+// where its value is explained, its tip and its menu, from the one text that says what the unit is
+const SIGNED_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['radii', 'rs', 'scene', 'perFrame', 'pxPerFrame', 'times', 'stops', 'lightSpeeds', 'em'])
+const POWER_SIGNED_UNITS: ReadonlySet<SettingUnit> = new Set<SettingUnit>(['metres', 'gauss', 'rsPower', 'massPower'])
+/** A unit's sign and what it counts ('r: radii of the black hole\'s shadow...'), or nothing for a unit that says itself */
+export function unitNote (unit: SettingUnit): string | undefined {
+  if (!SIGNED_UNITS.has(unit) && !POWER_SIGNED_UNITS.has(unit)) return undefined
+  // The sign as a value is written with it: what follows the number
+  const sign = UNIT_FORMATS[unit](1, 0).replace(/^[\d.,+^ \u2212-]+/, '')
+  return `${POWER_SIGNED_UNITS.has(unit) ? `10^n ${sign}` : sign}: ${SETTING_UNITS[unit]}`
+}
+
 // digits of the percentage: share(0) shows 0.5 as 50%, share(1) as 50.0%
 const share = measure('share')
 const percent = measure('percent')

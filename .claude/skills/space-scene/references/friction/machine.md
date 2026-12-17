@@ -9,6 +9,84 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/screen.mjs` (the habit, at `dev`: start it afresh after a change to the Tailwind theme,
   and save a tool's screenshots into the main checkout's `scratch/`), `tailwind.config.js`.
 
+### A drag that moves two settings, kept as one step of the history (2026-12-17)
+- Missing: the history joining every write of one press into the step in hand whatever settings each moves:
+  it keys a step by the settings a write changed, so a drag that moves now one of two settings, now both (the
+  spin's axis, the second hole's place) makes a step at each change. Meanwhile such a drag takes its own step
+  back and writes the whole way from the press again at each move, and drops the steps ahead by hand when
+  Escape takes it back.
+- Where: `src/store/setting_history.ts` (`note`, `kindOf`), `src/components/particle_canvas.tsx` (the habit:
+  `writeDrag`, `unwriteDrag`), `docs/ux_scene.md` ("A drag that moves two settings is one named step").
+
+### A drag under the pointer's lock, checked in a browser that gives none (2026-12-17)
+- Missing: a browser for the page's checks that gives the pointer's lock: the headless one refuses it
+  (`pointerlockerror`), so what the browser itself does under a lock (the capture it lets go, the Escape it
+  keeps to itself, the seconds after a press within which it gives one) is read off its documents and not
+  off a run. Meanwhile a check stands in for the browser's part and sends the locked pointer's moves itself.
+- Where: `scripts/chrome.mjs` (the habit, in its header), `docs/ux_scene.md` ("A long drag of the mouse goes
+  on past the window's edge").
+
+### Where a pair's holes are drawn, read by a check of the page (2026-12-17)
+- Missing: `window.space` giving where the frame drew each hole of a pair and their centre: `measure().pair`
+  gives the gap and the phase alone, and the marks are told the second hole's place only while the pointer
+  is on it. Meanwhile a check lays the pair with 3D off from the hole's place (the centre) and Black Hole
+  Size's share of the short side (a radius, which the shadow's radius as drawn is some percent under), and
+  holds the pair still at Orbit Speed 0, since two holes that turn never rest.
+- Where: `src/lib/scene_api.ts` (`measure`), `docs/ux_scene.md` (the habit's fact: "The second hole is
+  carried as the main one is").
+
+### A number read off the page that came back as nothing (2026-12-17)
+- Missing: `evaluate` of `scripts/chrome.mjs` giving back `-0`, `NaN` and the infinities: DevTools sends
+  them apart from a value, and it returns `undefined` for each. Meanwhile a check that reads a number adds
+  `+ 0` in the page, which makes `-0` a 0, or compares there and returns the verdict.
+- Where: `evaluate` in `scripts/chrome.mjs`.
+
+### A phone's hints checked with touch emulation turned on under a loaded page (2026-12-17)
+- Missing: the hints taking a finger's words when the pointer becomes one: the page chooses them once, as
+  its script loads (`isTouchScreen`). Meanwhile a check of a phone turns touch emulation on and then reloads.
+- Where: `src/components/controls/interaction_hints.tsx` (`isTouchScreen`), `docs/ux_scene.md` (the habit's
+  fact: "A finger's words are chosen once"), `scripts/chrome.mjs`.
+
+### A card's first opening measured in a browser opened for the run (2026-12-17)
+- Missing: `openBrowser` taking a profile that has drawn the page before: it gives a new one each time, so
+  the browser's first draw of a kind of content (a card, the list of a search) holds the page's frames up
+  for 0.1 to 0.2 s in every run. Meanwhile the page's own cost is measured after a reload inside one browser.
+- Where: `openBrowser` in `scripts/chrome.mjs`, `drawRowsOnce` in `src/components/deck/hosts.ts`.
+
+### A store read by a page check after the dev server's hot reload (2026-12-17)
+- Missing: the app's own instance of the hand's and the deck's stores handed to a check of the page, which
+  `window.space` does not reach: a module imported by its plain `/src/...` address is a second instance once
+  the dev server has hot-reloaded it, as the app holds the one at `?t=`, and the check reads a store nobody
+  writes. Meanwhile the dev server is started afresh before the check, or the check imports the address the
+  app loaded.
+- Where: `scripts/screen.mjs` (`dev` starts the server afresh), `src/lib/scene_api.ts`.
+
+### A place on the screen read as soon as the hole was sent there (2026-12-17)
+- Missing: a call of `window.space` that returns once the hole rests where it was sent: it follows its
+  spring (Follow Stiffness, Follow Damping), and `scene.seeHole`, the ring and the arrow over the scene give
+  where it is on its way. Meanwhile a place on the screen is read a second and a half after it is set.
+- Where: `src/lib/scene_api.ts` (`frames`, `measure`), `docs/ux_scene.md` (the marks).
+
+### A value put back when what it was measured by changes, in a component (2026-12-17)
+- Missing: lint refusing a ref written while a component renders (`eslint-plugin-react-hooks` 4.6 has no
+  such rule): the dev page renders twice under `React.StrictMode`, and a reset made in the first render is
+  lost by the second. Meanwhile such a reset stands in the layout effect.
+- Where: `.eslintrc.cjs`; `useFold` in `src/components/deck/bar.tsx` (the habit: its reset of the widths it
+  remembers).
+
+### One window measure read by several components through `useSyncExternalStore` (2026-12-17)
+- Missing: a kept check of the deck with two readers of one source on the page (a card and the bar on
+  `useViewport`): a source that keeps the last value it told in one variable of its module tells one reader
+  and is silent for the rest. Meanwhile the source tells every reader, and React compares what each reads.
+- Where: `src/hooks/use_viewport.ts` (the habit, in `subscribe`).
+
+### The focus handed back when a peek is put away (2026-12-17)
+- Missing: a kept check of where the focus stands after Escape and after a peek's Close: a store's write is
+  heard before React commits, so the card that goes still holds the focus when the write asks where it is,
+  and "inside the card that goes" has to count as free.
+- Where: `shut` in `src/store/workspace_store.ts` (the habit, in its comment), `docs/ux.md` ("A list has a
+  peek of its own").
+
 ### A drag of the deck made with the browser's own mouse (2026-12-17)
 - Missing: `openBrowser` handing over the events its socket hears (what a draggable started comes in
   `Input.dragIntercepted`), and a kept check of the deck's drags: a card by its header, a row by its grip
@@ -20,15 +98,15 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: a kept check of the scene's hand (the wheel, each button's drag and click, two fingers, read off
   `space.get`) on a page that does not load anew under it: a build served, or a driver that refuses while a
   source changes.
-- Where: `scripts/screen.mjs` (the habit, at `dev`), `scripts/chrome.mjs`, `docs/ux.md` (the mouse's buttons,
-  the wheel).
+- Where: `scripts/screen.mjs` (the habit, at `dev`), `scripts/chrome.mjs`, `docs/ux_scene.md` (the mouse's
+  buttons, the wheel).
 
 ### A camera's Home that put a preset's scene into the Default preset's view (2026-12-17)
 - Missing: that kept check asking for Home under a preset with a camera of its own, and while the scene still
   waits for what the preset turned on: the first read every reset off the Default preset, the second hid
   Reset view. A defect named under a report's "left undone" is a defect of the task, fixed before it lands.
-- Where: `docs/ux.md` (the habit: "Home is the camera of the preset in use"), `src/store/preset_store.ts`
-  (`cameraHome`), `src/components/controls/interaction_hints.tsx`.
+- Where: `docs/ux_scene.md` (the habit: "Home is the camera of the preset in use"), `src/store/preset_store.ts`
+  (`cameraHome`), `src/components/scene_nav.tsx`.
 
 ### A full redesign of the UI, sent back twice by the operator (2026-12-17)
 - Missing: a measure of how much of a card stands empty, taken in the browser (its rows' height over its

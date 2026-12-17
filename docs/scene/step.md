@@ -54,3 +54,4 @@ Each particle is seen through two poses of the camera (`cameraPose` in `src/lib/
 
 - Its brightness is judged by its own move, both ends seen through this frame's pose (`own`), so a camera that turns streaks the trails and lights nothing.
 - The circle places things in the scene; only the pose sees them.
+- The circle's centre is the hole's depth on the line of flight, which a hole that follows the pointer or is anchored aside leaves: the hand's turn moves the camera across its own axes as `orbitShift` says (M d + v held, d the hole's place from that centre), so it circles the hole and the hole stands still on the screen, as large (a law of `scripts/laws/world.mjs`).

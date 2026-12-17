@@ -6,9 +6,11 @@ import { create } from 'zustand'
 // counted, so two asks of one kind end with the second. Written when an ask starts or ends, never per frame
 interface SceneLoadsState {
   loads: Record<string, number>
+  // How many parts a wait the page finds by asking still has to come, by its words: said after them
+  parts: Record<string, number>
 }
 
-export const useSceneLoadsStore = create<SceneLoadsState>()(() => ({ loads: {} }))
+export const useSceneLoadsStore = create<SceneLoadsState>()(() => ({ loads: {}, parts: {} }))
 
 // Starts a wait under `what`; the function it gives ends it, once however often it is called
 export function startSceneLoad (what: string) {
@@ -24,9 +26,12 @@ export function startSceneLoad (what: string) {
   }
 }
 
-// Holds a wait under `what` while `on` is true: for one the page finds by asking (the programs compiling)
+// Holds a wait under `what` while `on` is true: for one the page finds by asking (the programs compiling),
+// with how many of its parts are still to come, where it can count them
 let held: Record<string, (() => void) | undefined> = {}
-export function holdSceneLoad (what: string, on: boolean) {
+export function holdSceneLoad (what: string, on: boolean, parts = 0) {
+  const count = on ? parts : 0
+  if ((useSceneLoadsStore.getState().parts[what] ?? 0) !== count) useSceneLoadsStore.setState(state => ({ parts: { ...state.parts, [what]: count } }))
   if (on && !held[what]) held[what] = startSceneLoad(what)
   else if (!on && held[what]) {
     held[what]!()

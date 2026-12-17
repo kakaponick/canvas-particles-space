@@ -121,7 +121,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Description
     ref={ref}
-    className={cn("text-label text-muted-foreground", className)}
+    className={cn("text-label text-ink-2", className)}
     {...props}
   />
 ))

@@ -66,6 +66,11 @@ export function sameSimulationSettings (a: SimulationSettings, b: SimulationSett
   return SIMULATION_SETTING_KEYS.every(key => sameSetting(key, a, b))
 }
 
+/** Whether two setups hold the same but for the keys named: what was changed, apart from where the camera stands */
+export function sameSettingsBut (a: SimulationSettings, b: SimulationSettings, but: ReadonlySet<string>) {
+  return SIMULATION_SETTING_KEYS.every(key => but.has(key) || sameSetting(key, a, b))
+}
+
 // Only the settings that differ from the defaults
 export function changedSimulationSettings (current: SimulationSettings, defaults: SimulationSettings) {
   const changed: Record<string, unknown> = {}

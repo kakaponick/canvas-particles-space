@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { useInert } from '../../store/setting_inert'
-import { RowGrip, RowReset } from './row_parts'
+import { RowGrip, RowReset, WaitsFor } from './row_parts'
 
 interface ColorPickerInputProps {
   value: string
@@ -15,6 +15,14 @@ interface ColorPickerInputProps {
   resetValue?: string
   // The setting the row sets, by its key: it can then be carried by its grip and pinned to the Bench
   settingKey?: string
+}
+
+// A colour as text: six hex digits, or three, each doubled; null for anything else
+function readHex (text: string) {
+  const digits = text.trim().replace(/^#/, '').toLowerCase()
+  if (/^[0-9a-f]{6}$/.test(digits)) return `#${digits}`
+  if (/^[0-9a-f]{3}$/.test(digits)) return `#${[...digits].map(digit => digit + digit).join('')}`
+  return null
 }
 
 // One row: name, swatch and hex; the whole row opens the browser's color picker. A colour has no order, so
@@ -37,8 +45,21 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       const { value: current, onChange: change, resetValue: reset } = live.current
       if (reset !== undefined && reset !== current) change(reset)
     }
+    // Paste from the context menu: a colour as it is written, #rrggbb or #rgb, with or without the sign
+    const handlePaste = (event: Event) => {
+      const detail = (event as CustomEvent<{ text: string, taken?: boolean }>).detail
+      const hex = readHex(detail.text)
+      if (!hex) return
+      detail.taken = true
+      const { value: current, onChange: change } = live.current
+      if (hex !== current.toLowerCase()) change(hex)
+    }
     row.addEventListener('hint-reset', handleReset)
-    return () => row.removeEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-paste', handlePaste)
+    return () => {
+      row.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-paste', handlePaste)
+    }
   }, [])
 
   return (
@@ -50,6 +71,8 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
       data-hint={description}
       data-hint-label={description ? name : undefined}
       data-hint-reset={description && resetValue !== undefined ? resetValue.toUpperCase() : undefined}
+      data-hint-value={description ? value.toUpperCase() : undefined}
+      data-hint-paste={description ? '' : undefined}
       data-inert={inert}
     >
       <RowGrip settingKey={settingKey} name={name} />
@@ -58,6 +81,13 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
           focus-within:bg-ink/[0.07] focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink"
       >
         <span data-row-name="" className="min-w-0 flex-1 truncate text-label text-ink/90">{label}</span>
+        {/* Off its default the row shows where it came from, before where it stands */}
+        {moved && (
+          <>
+            <span aria-hidden="true" data-row-default="" title={`Default ${resetValue.toUpperCase()}`} className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: resetValue }} />
+            <span aria-hidden="true" className="font-mono text-micro text-ink-3">{'\u2192'}</span>
+          </>
+        )}
         {/* Forced colours keep the swatch's own colour: it is the value, not decoration */}
         <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 border border-ink/40 forced-colors:[forced-color-adjust:none]" style={{ backgroundColor: value }} />
         <span aria-hidden="true" data-row-value="" className="shrink-0 font-mono text-data font-medium tabular-nums text-ink">{value.toUpperCase()}</span>
@@ -76,7 +106,13 @@ function ColorPickerInput ({ value, onChange, label, ariaLabel, description, res
         to={resetValue?.toUpperCase() ?? ''}
         onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
       />
-      {description && <p id={descriptionId} className="sr-only">{description}</p>}
+      {description && (
+        <p id={descriptionId} hidden>
+          {description}
+          {inert !== undefined && <WaitsFor entry={inert} />}
+          {moved && `. Default ${resetValue.toUpperCase()}`}
+        </p>
+      )}
     </div>
   )
 }

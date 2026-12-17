@@ -9,15 +9,16 @@ export default {
     extend: {
       colors: {
         // The shell has no hue of its own: the picture beside it is judged by eye, and a tinted surround
-        // would move what its white looks like. Three steps of carbon, two rules, three inks
+        // would move what its white looks like. Three steps of carbon, two rules, three inks: the third still
+        // reads as text (4.5 to 1 and over) on every ground of the shell, a row under the pointer included
         carbon: '#0b0b0b',
         surface: '#121212',
         raised: '#1b1b1b',
         rule: '#2c2c2c',
         'rule-strong': '#4d4d4d',
         ink: '#e9e7e2',
-        'ink-2': '#a9a7a2',
-        'ink-3': '#807f7b',
+        'ink-2': '#b4b2ad',
+        'ink-3': '#8f8e8a',
         // Hue is data alone, one colour to a job. A setting above its default and one below it, in the
         // scene's own Doppler tints (Flight Tint Ahead and Behind): light from what comes and what goes
         up: '#8fbcff',
@@ -66,11 +67,12 @@ export default {
         mono: ['Geist Mono', 'ui-monospace', 'monospace']
       },
       fontSize: {
-        // A panel's or a dialog's name, a row's name, a number, a note
-        title: ['0.9375rem', '1.25rem'],
-        label: ['0.8125rem', '1rem'],
-        data: ['0.75rem', '1rem'],
-        micro: ['0.6875rem', '1rem']
+        // A panel's or a dialog's name, a row's name, a number, a note: each a step larger where the screen is
+        // a phone's, held at arm's length (index.css)
+        title: ['var(--type-title)', '1.25rem'],
+        label: ['var(--type-label)', 'var(--type-line)'],
+        data: ['var(--type-data)', 'var(--type-line)'],
+        micro: ['var(--type-micro)', '1rem']
       },
       borderRadius: {
         lg: 'var(--radius)',

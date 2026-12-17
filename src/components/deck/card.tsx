@@ -1,54 +1,60 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, Ellipsis, Pin, PinOff, X } from 'lucide-react'
+import {
+  memo, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode
+} from 'react'
+import { ChevronDown, ChevronUp, Ellipsis, Pin, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useViewport } from '../../hooks/use_viewport'
 import { useParticleStore } from '../../store/particle_store'
 import { changesOf } from '../../store/setting_changes'
 import {
-  BAR_REM, BENCH_CARD, CHANGED_CARD, COLUMN_REM, MOST_COLUMNS, useWorkspace, type CardId, type Carried
+  BENCH_CARD, CHANGED_CARD, CLEAR_SHARE, COLUMN_REM, MOST_COLUMNS, barPx, useWorkspace, type CardId, type Carried, type SheetSize
 } from '../../store/workspace_store'
 import { PopMenu, type MenuItem } from '../controls/pop_menu'
 import Bench from './bench'
 import { sortOf } from './cards'
 import ChangedList from './changed_list'
-import { hostOf } from './hosts'
+import { hostOf, markContinued } from './hosts'
 
 // A card of the deck: one category of settings, the list of what stands off its defaults, or the Bench. It is
 // as wide as its columns of rows and as tall as what it holds, up to the window, so it never stands half
 // empty. Opened from the bar it is a peek under the bar, which the next one opened replaces; kept, it floats
 // where it was put or stands in the stack along an edge, and outlasts a reload. Dragged by its header it is
 // picked up, and let go near an edge it joins that edge's stack at the place the line shows; its menu does
-// the same for the keyboard. A category's rows are not built here: the card takes in the element they were
-// built into with the page (hosts.ts) and gives it back
+// the same for the keyboard, and the arrows on its handle move it. A floating card is brought before the
+// others by a press on it, is made wider or narrower by its right edge, a column at a time, and shorter by
+// its foot. Its place is counted in rem, so it holds with the text at any size. A category's rows are not
+// built here: the card takes in the element they were built into with the page (hosts.ts) and gives it back
 
 // How near an edge a carried card joins its stack, a header's press is a drag once it moves this far, and a
 // card's margin from the window's edges, CSS pixels
 const DOCK_REACH = 96
 const SLOP = 5
 const MARGIN = 8
-
-const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+// An arrow on the handle moves a floating card this far, and with Shift a pixel
+const KEY_MOVE = 16
+// The least a card's foot can be dragged up to
+const LEAST_HEIGHT = 120
 
 export type CardMode = 'peek' | 'float' | 'stack' | 'sheet'
 
 // Where a carried card would stand in an edge's stack: before the first card whose middle lies under the
 // pointer, the end otherwise; and how far down the window that is, for the line that shows it
-function landing (zone: 'left' | 'right', clientY: number, id: CardId) {
+function landing (zone: 'left' | 'right', clientY: number, id: CardId, bar: number) {
   const cards = [...document.querySelectorAll<HTMLElement>(`[data-stack="${zone}"] [data-card]`)].filter(card => card.dataset.card !== id)
   for (const card of cards) {
     const rect = card.getBoundingClientRect()
     if (clientY < rect.top + rect.height / 2) return { before: card.dataset.card ?? null, line: rect.top }
   }
   const last = cards[cards.length - 1]?.getBoundingClientRect()
-  return { before: null, line: last ? last.bottom : BAR_REM * remPx() }
+  return { before: null, line: last ? last.bottom : bar }
 }
 
 // How many columns keep a category's card short: its rows at their height against half the window's, no more
 // than the window is wide for
-function columnsFor (id: CardId) {
-  const rows = hostOf(id).querySelectorAll('[data-setting-key]').length
-  const tall = rows * 1.625 * remPx()
-  const fit = Math.max(1, Math.floor((window.innerWidth - 2 * MARGIN) / (COLUMN_REM * remPx())))
-  return Math.min(Math.max(1, Math.ceil(tall / (window.innerHeight * 0.5))), MOST_COLUMNS, fit)
+function columnsFor (rows: number, rem: number, width: number, height: number) {
+  const tall = rows * 1.625 * rem
+  const fit = Math.max(1, Math.floor((width - 2 * MARGIN) / (COLUMN_REM * rem)))
+  return Math.min(Math.max(1, Math.ceil(tall / (height * 0.5))), MOST_COLUMNS, fit)
 }
 
 // A category's rows, taken in while the card shows them
@@ -63,36 +69,127 @@ function CategoryRows ({ id }: { id: CardId }) {
 }
 
 // How many of a card's settings stand off their defaults, beside its name: the one thing a rolled card says
-function CardCount ({ id }: { id: CardId }) {
+function CardCount ({ id, rolled }: { id: CardId, rolled: boolean }) {
   const count = useParticleStore(state => id === CHANGED_CARD ? changesOf(state).total : id === BENCH_CARD ? 0 : changesOf(state).byCategory[id] ?? 0)
   const pinned = useWorkspace(state => state.pinned.length)
-  const shown = id === BENCH_CARD ? pinned : count
+  // Open, a category's first line says the count beside its reset, the Changed card's does, and the bar
+  // says the Bench's: said once
+  const shown = rolled ? (id === BENCH_CARD ? pinned : count) : 0
   return <span aria-hidden="true" className="w-[3ch] shrink-0 text-right font-mono text-micro tabular-nums text-ink-2">{shown > 0 ? shown : ''}</span>
 }
 
-const HEAD_BUTTON = 'flex h-6 w-6 shrink-0 items-center justify-center text-ink-3 transition-colors duration-100 hover:bg-ink/10 hover:text-ink max-md:h-11 max-md:w-9'
+// A finger's target under 768 px and under a finger, its width in pixels: in rem, text set large pushed the
+// header's last buttons past the screen's edge
+const HEAD_BUTTON = cn(
+  'flex h-7 w-7 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:bg-ink/10 hover:text-ink focus-visible:-outline-offset-2',
+  'max-md:h-11 max-md:w-[44px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[44px]'
+)
+
+const SHEET_SIZES: readonly SheetSize[] = ['low', 'half', 'full']
+const SHEET_HEIGHT: Record<SheetSize, string> = {
+  low: 'max-h-11',
+  half: 'max-h-[46dvh]',
+  full: 'max-h-[calc(100dvh-var(--bar)-0.5rem)]'
+}
 
 function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   const place = useWorkspace(state => state.places[id])
-  const peekX = useWorkspace(state => (state.peek?.id === id ? state.peek.x : 0))
+  const peekX = useWorkspace(state => (state.peek?.id === id ? state.peek.x : state.list?.id === id ? state.list.x : 0))
   const carried = useWorkspace(state => (state.carried?.id === id ? state.carried : null))
-  // The stacks a peek stands clear of, so the card just opened covers none that are kept
+  // Where it stands among the floating cards, from the one behind
+  const rank = useWorkspace(state => state.front.indexOf(id))
+  const sheetSize = useWorkspace(state => state.sheet)
+  // Among the kept cards, whatever shows it now: a narrow screen's sheet shows a kept card too
+  const held = useWorkspace(state => state.open.includes(id))
+  // The stacks a card that floats stands clear of, a peek and a kept one alike, so none covers a kept card
   const stackLeft = useWorkspace(state => state.open.some(entry => entry !== id && state.places[entry]?.dock === 'left'))
   const stackRight = useWorkspace(state => state.open.some(entry => entry !== id && state.places[entry]?.dock === 'right'))
+  // The kept cards that float, by where each stands: a peek opens clear of them
+  const floating = useWorkspace(state => state.open.filter(entry => entry !== id && state.places[entry]?.dock === 'float')
+    .map(entry => `${entry}:${state.places[entry].x}:${state.places[entry].y}:${state.places[entry].columns}`).join('|'))
+  // The other peek, where this one was opened after it: the later of the two stands clear of the earlier
+  const earlier = useWorkspace((state) => {
+    const own = state.peek?.id === id ? 'peek' : state.list?.id === id ? 'list' : null
+    if (!own || state.latest !== own) return null
+    return (own === 'peek' ? state.list : state.peek)?.id ?? null
+  })
+  // Where a peek stands when its own place is taken by a kept card (see `wanted`)
+  const [spot, setSpot] = useState<number | null>(null)
+  const view = useViewport()
   const ref = useRef<HTMLElement>(null)
   const { title, icon: Icon, category } = sortOf(id)
   const rolled = mode !== 'peek' && mode !== 'sheet' && !carried && (place?.rolled ?? false)
   const floats = mode === 'peek' || mode === 'float' || carried !== null
-  const columns = !floats || !category ? 1 : place?.columns || columnsFor(id)
-  const width = columns * COLUMN_REM * remPx()
+  const fit = Math.max(1, Math.floor((view.width - 2 * MARGIN) / (COLUMN_REM * view.rem)))
+  const bar = barPx(view.rem, view.width)
+  const stack = COLUMN_REM * view.rem
+  // What the stacks leave free of the window, which a card that floats stands inside
+  const frameLeft = MARGIN + (stackLeft && !carried ? stack : 0)
+  const frameRight = view.width - MARGIN - (stackRight && !carried ? stack : 0)
+  // The middle of the frame, where the hole stands, and how far to each side a card keeps clear of it. A card
+  // that sets its own width is no wider than the side of that it stands on, and scrolls instead: the picture
+  // a setting changes stays in sight beside it. A width its user chose is the user's
+  const middle = view.width / 2
+  const clear = CLEAR_SHARE * Math.min(view.width, view.height)
+  const onLeft = (mode === 'float' ? place?.x ?? MARGIN : peekX) < middle - clear
+  const aside = Math.max(1, Math.floor((onLeft ? middle - clear - frameLeft : frameRight - middle - clear) / (COLUMN_REM * view.rem)))
+  // Its category's rows, counted as it renders. A card that stands as the page loads renders before the
+  // page has built them (settings_body.tsx, in the same pass): they are counted again once they stand
+  const rows = category ? hostOf(id).querySelectorAll('[data-setting-key]').length : 0
+  const [, recount] = useState(0)
+  useLayoutEffect(() => {
+    if (category && hostOf(id).querySelectorAll('[data-setting-key]').length !== rows) recount(count => count + 1)
+  }, [category, id, rows])
+  const columns = !floats || !category ? 1 : Math.min(place?.columns || Math.min(columnsFor(rows, view.rem, view.width, view.height), aside), fit)
+  const width = columns * COLUMN_REM * view.rem
+  // A group that goes on in the next column is named there again (markContinued): as the card comes, and
+  // when its columns, its folds or the number of its rows change
+  const folds = useWorkspace(state => state.folded.length)
+  useLayoutEffect(() => {
+    if (!category) return
+    const host = hostOf(id)
+    markContinued(host, columns)
+    // A row added or taken away (a colour of the palette) moves the columns' breaks: the host's own size
+    // changes then, and only then are the rows read again
+    let asked = 0
+    let size = ''
+    const watched = new ResizeObserver(([entry]) => {
+      const now = `${Math.round(entry.borderBoxSize[0].inlineSize)}x${Math.round(entry.borderBoxSize[0].blockSize)}`
+      if (now === size) return
+      const first = size === ''
+      size = now
+      // The first report is of the size the effect has just read the rows at
+      if (first) return
+      cancelAnimationFrame(asked)
+      asked = requestAnimationFrame(() => {
+        markContinued(host, columns)
+        // What the marks themselves changed of the host's height is no news
+        const box = host.getBoundingClientRect()
+        size = `${Math.round(box.width)}x${Math.round(box.height)}`
+      })
+    })
+    watched.observe(host)
+    return () => {
+      cancelAnimationFrame(asked)
+      watched.disconnect()
+    }
+  }, [id, category, columns, rows, folds, mode])
+  const { keep, close, raise } = useWorkspace.getState()
+
+  // A peek takes the focus as it opens, so the next Tab is its first control and Escape is its own; a row a
+  // search shows takes it from here a moment later (hosts.ts)
+  const cameAs = useRef(mode)
+  useLayoutEffect(() => {
+    // Once, as it comes: a kept card is not given the focus by standing there
+    if (cameAs.current === 'peek' || cameAs.current === 'sheet') ref.current?.focus({ preventScroll: true })
+  }, [])
 
   const startMove = (event: ReactPointerEvent<HTMLElement>) => {
-    if (mode === 'sheet' || event.button !== 0 || (event.target as Element).closest('button')) return
+    if (mode === 'sheet' || event.button !== 0 || (event.target as Element).closest('button:not([data-card-handle])')) return
     const rect = ref.current?.getBoundingClientRect()
     if (!rect) return
     const grab = { x: event.clientX - rect.left, y: event.clientY - rect.top }
     const from = { x: event.clientX, y: event.clientY }
-    const bar = BAR_REM * remPx()
     let moved = false
     const at = (pointer: PointerEvent): Carried => {
       const zone = pointer.clientX < DOCK_REACH ? 'left' : pointer.clientX > window.innerWidth - DOCK_REACH ? 'right' : null
@@ -101,14 +198,26 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
         x: Math.min(Math.max(pointer.clientX - grab.x, MARGIN - rect.width + 96), window.innerWidth - 96),
         y: Math.min(Math.max(pointer.clientY - grab.y, bar), window.innerHeight - 32),
         zone,
-        ...(zone ? landing(zone, pointer.clientY, id) : { before: null, line: 0 })
+        ...(zone ? landing(zone, pointer.clientY, id, bar) : { before: null, line: 0 })
       }
+    }
+    // The header holds the pointer from the press to the lift, a finger's too (its header takes no pan of
+    // the browser's, touch-none), so the drag is never the page's to cancel
+    const header = event.currentTarget
+    const pointerId = event.pointerId
+    try {
+      header.setPointerCapture(pointerId)
+    } catch {
+      // A pointer that has gone already: its lift ends the drag
     }
     const stop = () => {
       window.removeEventListener('pointermove', handleMove)
       window.removeEventListener('pointerup', handleUp)
       window.removeEventListener('pointercancel', handleCancel)
+      window.removeEventListener('blur', handleCancel)
       window.removeEventListener('keydown', handleKey, true)
+      header.removeEventListener('lostpointercapture', handleCancel)
+      if (header.hasPointerCapture(pointerId)) header.releasePointerCapture(pointerId)
       useWorkspace.getState().setCarried(null)
     }
     const handleMove = (move: PointerEvent) => {
@@ -120,8 +229,8 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       const landed = moved ? at(up) : null
       stop()
       if (!landed) return
-      if (landed.zone) useWorkspace.getState().keep(id, { dock: landed.zone, rolled: false }, landed.before)
-      else useWorkspace.getState().keep(id, { dock: 'float', x: landed.x, y: landed.y })
+      if (landed.zone) keep(id, { dock: landed.zone, rolled: false }, landed.before)
+      else keep(id, { dock: 'float', x: landed.x, y: landed.y })
     }
     const handleCancel = () => stop()
     // Escape takes a carried card back where it was
@@ -134,37 +243,156 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
     window.addEventListener('pointermove', handleMove)
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleCancel)
+    window.addEventListener('blur', handleCancel)
     window.addEventListener('keydown', handleKey, true)
+    header.addEventListener('lostpointercapture', handleCancel)
   }
 
-  const { keep, close } = useWorkspace.getState()
+  // The arrows on the handle: a floating card moves, a peek is kept and moves, a docked one changes its
+  // place in its stack
+  const moveByKey = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const steps: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    const step = steps[event.key]
+    if (!step || mode === 'sheet') return
+    event.preventDefault()
+    event.stopPropagation()
+    if (mode === 'stack') {
+      if (step[1] === 0) return
+      const { open, places } = useWorkspace.getState()
+      const stack = open.filter(entry => places[entry]?.dock === place?.dock)
+      const at = stack.indexOf(id)
+      const to = at + step[1]
+      if (to < 0 || to >= stack.length) return
+      // Before the card it passes going up; before the one after the card it passes going down
+      keep(id, {}, step[1] < 0 ? stack[to] : stack[to + 1] ?? null)
+      return
+    }
+    const rect = ref.current?.getBoundingClientRect()
+    if (!rect) return
+    const by = event.shiftKey ? 1 : KEY_MOVE
+    keep(id, {
+      dock: 'float',
+      x: Math.min(Math.max(rect.left + step[0] * by, MARGIN - rect.width + 96), window.innerWidth - 96),
+      y: Math.min(Math.max(rect.top + step[1] * by, bar), window.innerHeight - 40)
+    })
+  }
+
+  // A drag of the right edge sets how many columns the card has, and of its foot how tall it stands; a
+  // double click on the foot gives it back the height of what it holds
+  const startResize = (edge: 'right' | 'foot') => (event: ReactPointerEvent<HTMLSpanElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = ref.current?.getBoundingClientRect()
+    if (!rect) return
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    const column = COLUMN_REM * view.rem
+    const handleMove = (move: PointerEvent) => {
+      if (edge === 'right') {
+        const next = Math.min(Math.max(Math.round((move.clientX - rect.left) / column), 1), MOST_COLUMNS, fit)
+        if (next !== (useWorkspace.getState().places[id]?.columns || columns)) keep(id, { dock: 'float', x: rect.left, y: rect.top, columns: next })
+      } else {
+        const next = Math.max(Math.round(move.clientY - rect.top), LEAST_HEIGHT)
+        if (next !== useWorkspace.getState().places[id]?.height) keep(id, { dock: 'float', x: rect.left, y: rect.top, height: next })
+      }
+    }
+    const stop = () => {
+      handle.removeEventListener('pointermove', handleMove)
+      handle.removeEventListener('pointerup', stop)
+      handle.removeEventListener('pointercancel', stop)
+    }
+    handle.addEventListener('pointermove', handleMove)
+    handle.addEventListener('pointerup', stop)
+    handle.addEventListener('pointercancel', stop)
+  }
+
   const kept = mode === 'float' || mode === 'stack'
   const columnWords = ['As many as keep it short', 'One column', 'Two columns', 'Three columns', 'Four columns']
+  // The menu holds what can be chosen where the card stands: in a stack a card is one column and as tall as
+  // what it holds, so its columns and its height are a floating card's alone, and no more columns than fit
+  // the window. Its close is the header's own button
+  const sized = mode !== 'stack'
   const items: MenuItem[] = [
     { label: 'Dock left', checked: kept && place?.dock === 'left', onSelect: () => keep(id, { dock: 'left', rolled: false }, null) },
     { label: 'Dock right', checked: kept && place?.dock === 'right', onSelect: () => keep(id, { dock: 'right', rolled: false }, null) },
     { label: 'Float', checked: kept && place?.dock === 'float', onSelect: () => keep(id, { dock: 'float' }) },
-    ...(category
-      ? columnWords.map((label, index): MenuItem => ({
-        label, checked: (place?.columns ?? 0) === index, rule: index === 0, disabled: mode === 'stack', onSelect: () => keep(id, { columns: index })
+    ...(category && sized
+      ? columnWords.slice(0, fit + 1).map((label, index): MenuItem => ({
+        label, checked: (place?.columns ?? 0) === index, rule: index === 0, onSelect: () => keep(id, { columns: index })
       }))
       : []),
-    { label: `Close ${title}`, rule: true, onSelect: () => close(id) }
+    ...(sized
+      ? [
+        { label: 'As tall as what it holds', checked: (place?.height ?? 0) === 0, rule: true, onSelect: () => keep(id, { height: 0 }) },
+        { label: 'Half the window tall', checked: (place?.height ?? 0) > 0, onSelect: () => keep(id, { height: Math.round(view.height / 2) }) }
+      ]
+      : [])
   ]
 
-  // Kept inside the window wherever it was put and however the window changed since
-  const top = BAR_REM * remPx() + MARGIN
-  const stack = COLUMN_REM * remPx()
-  const least = MARGIN + (mode === 'peek' && stackLeft ? stack : 0)
-  const most = window.innerWidth - width - MARGIN - (mode === 'peek' && stackRight ? stack : 0)
+  // Kept inside the window wherever it was put and however the window or the text's size changed since
+  const top = bar + MARGIN
+  const least = frameLeft
+  const most = frameRight - width
   const left = (x: number) => Math.min(Math.max(x, least), Math.max(least, most))
-  const y = carried ? carried.y : mode === 'float' ? Math.min(Math.max(place?.y ?? top, BAR_REM * remPx()), window.innerHeight - 40) : top
+  // A peek stands under what opened it, moved to the side of the frame's middle its opener is on where it
+  // would lie across it; and where a kept card already floats there, or the peek opened before it stands, in
+  // the free place nearest to that: beside one of them, at an edge of the frame, just past the middle (spot,
+  // measured once it stands). With no place free it stays under its opener, over what stands there
+  // Inside what the stacks leave free, and beside the middle: on the side its opener is on where that side
+  // has the room, else on the other, and across the middle only where neither has
+  const besideMiddle = (x: number) => {
+    const held = left(x)
+    if (held + width <= middle - clear || held >= middle + clear) return held
+    const fitsLeft = middle - clear - width >= least
+    const fitsRight = middle + clear <= most
+    if (fitsLeft && (held + width / 2 < middle || !fitsRight)) return middle - clear - width
+    return fitsRight ? middle + clear : held
+  }
+  const wanted = besideMiddle(peekX)
+  useLayoutEffect(() => {
+    if (mode !== 'peek') return
+    const own = ref.current?.getBoundingClientRect()
+    if (!own) return
+    const others = [...document.querySelectorAll<HTMLElement>(`[data-card-mode="float"]${earlier ? `, [data-card="${earlier}"]` : ''}`)].map(card => card.getBoundingClientRect())
+    const covers = (x: number) => others.some(rect => x < rect.right && x + own.width > rect.left && own.top < rect.bottom && own.bottom > rect.top)
+    const inside = (x: number) => x >= least - 0.5 && x <= Math.max(least, most) + 0.5
+    const acrossMiddle = (x: number) => x < middle + clear && x + own.width > middle - clear
+    const free = [wanted, ...others.flatMap(rect => [rect.right + MARGIN, rect.left - MARGIN - own.width]), least, middle + clear, most]
+      .filter(x => inside(x) && !covers(x) && (x === wanted || !acrossMiddle(x)))
+      .sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0]
+    setSpot(free === undefined || free === wanted ? null : free)
+  }, [mode, wanted, least, most, middle, clear, floating, width, earlier])
+  // A kept card the stacks have moved off its own place (a stack came to an edge it stood at, the window
+  // got narrower) and onto another that floats takes a free place, or joins a stack (settle)
+  const pushed = mode === 'float' && !carried && place !== undefined && Math.abs(left(place.x) - place.x) > 0.5
+  useLayoutEffect(() => {
+    if (!pushed) return
+    const own = ref.current?.getBoundingClientRect()
+    if (!own) return
+    const covered = [...document.querySelectorAll<HTMLElement>('[data-card-mode="float"]')].some((card) => {
+      if (card === ref.current) return false
+      const rect = card.getBoundingClientRect()
+      return own.left < rect.right && own.right > rect.left && own.top < rect.bottom && own.bottom > rect.top
+    })
+    if (covered) useWorkspace.getState().settle(id)
+  }, [pushed, id, least, most, floating, width])
+  const y = carried ? carried.y : mode === 'float' ? Math.min(Math.max(place?.y ?? top, bar), view.height - 40) : top
+  const tall = mode === 'float' && !carried && !rolled && (place?.height ?? 0) > 0 ? place?.height : undefined
   const style: CSSProperties = mode === 'sheet'
     ? { ['--pane-columns' as string]: 1 }
     : {
       ['--pane-columns' as string]: columns,
       ...(floats
-        ? { width, left: carried ? carried.x : left(mode === 'float' ? place?.x ?? MARGIN : peekX), top: y, maxHeight: `calc(100dvh - ${y + MARGIN}px)` }
+        ? {
+          width: `${columns * COLUMN_REM}rem`,
+          maxWidth: `calc(100vw - ${2 * MARGIN}px)`,
+          left: carried ? carried.x : mode === 'float' ? left(place?.x ?? MARGIN) : spot ?? wanted,
+          top: y,
+          height: tall,
+          maxHeight: `calc(100dvh - ${y + MARGIN}px)`,
+          zIndex: mode === 'float' && !carried ? Math.max(rank, 0) + 1 : undefined
+        }
         : {})
     }
 
@@ -172,6 +400,9 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
   if (id === CHANGED_CARD) body = <ChangedList />
   else if (id === BENCH_CARD) body = <Bench />
   else body = <CategoryRows id={id} />
+
+  const sheetAt = SHEET_SIZES.indexOf(sheetSize)
+  const setSheet = (to: number) => useWorkspace.getState().setSheet(SHEET_SIZES[Math.min(Math.max(to, 0), SHEET_SIZES.length - 1)])
 
   return (
     <section
@@ -181,47 +412,68 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       tabIndex={-1}
       data-card={id}
       data-card-mode={carried ? 'carried' : mode}
+      data-columns={mode === 'sheet' ? 1 : columns}
       style={style}
+      // A press anywhere on a floating card brings it before the others
+      onPointerDownCapture={mode === 'float' ? () => raise(id) : undefined}
       className={cn(
-        'flex min-h-0 flex-col bg-surface text-ink [outline:none]',
+        'flex min-h-0 flex-col bg-surface text-ink focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ink',
         floats && 'card-in fixed border border-rule-strong',
-        carried ? 'z-[65] cursor-grabbing select-none !animate-none' : floats && (mode === 'peek' ? 'z-[56]' : 'z-50'),
+        carried ? 'z-[65] cursor-grabbing select-none !animate-none' : mode === 'peek' && 'z-[56]',
         mode === 'stack' && !carried && 'border-b border-rule-strong last:border-b-0',
-        // One card along the bottom of a narrow screen, as tall as it holds up to under the hole
-        mode === 'sheet' && 'card-in fixed inset-x-0 bottom-0 z-50 max-h-[46dvh] border-t border-rule-strong'
+        // One card along the bottom of a narrow screen: its header alone, as tall as it holds up to under the
+        // hole, or nearly all of the screen, as its user sets it
+        mode === 'sheet' && cn('card-in fixed inset-x-0 bottom-0 z-50 border-t border-rule-strong', SHEET_HEIGHT[sheetSize])
       )}
     >
       <header
         onPointerDown={startMove}
         className={cn(
-          'flex h-8 shrink-0 items-center gap-1.5 bg-raised pl-2.5 pr-1 max-md:h-11',
+          'flex h-8 shrink-0 items-center gap-1 bg-raised pl-0.5 pr-0.5 max-md:h-11 [@media(pointer:coarse)]:h-11',
           !rolled && 'border-b border-rule-strong',
-          mode !== 'sheet' && (carried ? 'cursor-grabbing' : 'cursor-grab')
+          // A drag of the header is the card's, a finger's as well: the browser takes no pan from it
+          mode !== 'sheet' && cn('touch-none', carried ? 'cursor-grabbing' : 'cursor-grab')
         )}
       >
-        <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-2" strokeWidth={1.75} />
-        <h2 className="min-w-0 flex-1 truncate text-label font-semibold leading-5">{title}</h2>
-        <CardCount id={id} />
-        {kept
-          ? (
-            <button type="button" aria-expanded={!rolled} aria-label={rolled ? `Unroll ${title}` : `Roll ${title} up`} title={rolled ? 'Unroll' : 'Roll up'} onClick={() => keep(id, { rolled: !rolled })} className={cn(HEAD_BUTTON, 'max-md:hidden')}>
-              {rolled ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />}
+        {/* The handle: what a pointer drags is the whole header; this is the keyboard's hold on the card */}
+        <button
+          type="button"
+          data-card-handle=""
+          aria-label={mode === 'sheet' ? title : `Move ${title}`}
+          aria-keyshortcuts={mode === 'sheet' ? undefined : 'ArrowLeft ArrowRight ArrowUp ArrowDown'}
+          title={mode === 'sheet' ? undefined : mode === 'stack' ? 'Drag to move or undock; Up and Down move it in the stack' : 'Drag to move or dock; the arrows move it, Shift by a pixel'}
+          tabIndex={mode === 'sheet' ? -1 : 0}
+          onKeyDown={moveByKey}
+          className={cn(HEAD_BUTTON, 'cursor-[inherit] hover:bg-transparent max-md:w-[36px]')}
+        >
+          <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+        </button>
+        <h2 className="min-w-[3rem] flex-1 truncate text-label font-semibold leading-5">{title}</h2>
+        <CardCount id={id} rolled={rolled} />
+        {mode === 'sheet' && (
+          <>
+            <button type="button" aria-label={`Make ${title} shorter`} title="Shorter" aria-disabled={sheetAt === 0 || undefined} onClick={() => setSheet(sheetAt - 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-ink-3')}>
+              <ChevronDown aria-hidden="true" className="h-4 w-4" />
             </button>
-          )
-          : (
-            <button type="button" aria-label={`Keep ${title} open`} title="Keep open" onClick={() => keep(id)} className={HEAD_BUTTON}>
-              <Pin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <button type="button" aria-label={`Make ${title} taller`} title="Taller" aria-disabled={sheetAt === SHEET_SIZES.length - 1 || undefined} onClick={() => setSheet(sheetAt + 1)} className={cn(HEAD_BUTTON, 'aria-disabled:text-ink-3')}>
+              <ChevronUp aria-hidden="true" className="h-4 w-4" />
             </button>
-          )}
+          </>
+        )}
+        {kept && (
+          <button type="button" aria-expanded={!rolled} aria-label={rolled ? `Unroll ${title}` : `Roll ${title} up`} title={rolled ? 'Unroll' : 'Roll up'} onClick={() => keep(id, { rolled: !rolled })} className={HEAD_BUTTON}>
+            {rolled ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />}
+          </button>
+        )}
+        {!held && (
+          <button type="button" aria-label={`Keep ${title} open`} title="Keep open at the side" onClick={() => keep(id)} className={HEAD_BUTTON}>
+            <Pin aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+        )}
         {mode !== 'sheet' && (
-          <PopMenu label={`${title}: place and columns`} items={items} className={HEAD_BUTTON}>
+          <PopMenu label={`${title}: place and size`} items={items} className={HEAD_BUTTON}>
             <Ellipsis aria-hidden="true" className="h-3.5 w-3.5" />
           </PopMenu>
-        )}
-        {mode === 'sheet' && kept && (
-          <button type="button" aria-label={`Stop keeping ${title}`} title="Stop keeping" onClick={() => close(id)} className={HEAD_BUTTON}>
-            <PinOff aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </button>
         )}
         <button type="button" data-card-close="" aria-label={`Close ${title}`} title="Close" onClick={() => close(id)} className={HEAD_BUTTON}>
           <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -229,6 +481,21 @@ function Card ({ id, mode }: { id: CardId, mode: CardMode }) {
       </header>
       {/* Rolled, the rows are put away and stay built */}
       <div data-card-body="" className={cn('scroll-quiet min-h-0 flex-1', rolled && 'hidden')}>{body}</div>
+      {/* The edges a floating card is sized by */}
+      {mode === 'float' && !carried && !rolled && (
+        <>
+          {category && fit > 1 && (
+            <span aria-hidden="true" title="Drag: more or fewer columns" onPointerDown={startResize('right')} className="absolute inset-y-0 -right-1 w-2 cursor-ew-resize touch-none" />
+          )}
+          <span
+            aria-hidden="true"
+            title="Drag: shorter or taller; double-click: as tall as what it holds"
+            onPointerDown={startResize('foot')}
+            onDoubleClick={() => keep(id, { height: 0 })}
+            className="absolute inset-x-0 -bottom-1 h-2 cursor-ns-resize touch-none"
+          />
+        </>
+      )}
     </section>
   )
 }

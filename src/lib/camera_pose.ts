@@ -26,6 +26,55 @@ export function cameraTurn (yaw: number, pitch: number, out: Float64Array) {
 // Slots of a pose (cameraPose): the turn A row by row, then the offset b
 export const POSE_SLOTS = 12
 
+/**
+ * The camera's move across its own axes that keeps a point of the scene where the camera sees it while its
+ * circle turns from (`yawFrom`, `pitchFrom`) to (`yawTo`, `pitchTo`), radians: `dx`, `dy`, `dz` the point's
+ * place from the point the camera circles, the scene's y down, and the move in the same unit, as Move Right,
+ * Move Up and Move In count it (in black hole radii both). The camera sees the point at R H (M d + v), v = (-right,
+ * up, pivot - in) (cameraPose), so it stands still on the screen, and as far off, where M d + v does: v' = v +
+ * (M - M') d. With d the hole's place the camera circles the hole wherever the hole stands, its head and roll
+ * as they were. Into `out` the move to add; `turn` is scratch of 9
+ */
+export function orbitShift (
+  yawFrom: number, pitchFrom: number, yawTo: number, pitchTo: number, dx: number, dy: number, dz: number,
+  out: { right: number, up: number, in: number }, turn: Float64Array
+) {
+  cameraTurn(yawFrom, pitchFrom, turn)
+  const fromX = turn[0] * dx + turn[1] * dy + turn[2] * dz
+  const fromY = turn[3] * dx + turn[4] * dy + turn[5] * dz
+  const fromZ = turn[6] * dx + turn[7] * dy + turn[8] * dz
+  cameraTurn(yawTo, pitchTo, turn)
+  out.right = turn[0] * dx + turn[1] * dy + turn[2] * dz - fromX
+  out.up = fromY - (turn[3] * dx + turn[4] * dy + turn[5] * dz)
+  out.in = turn[6] * dx + turn[7] * dy + turn[8] * dz - fromZ
+}
+
+/**
+ * The angle of the camera's circle, radians, read off the turn a frame laid (`pose`, row-major, A = R H M of
+ * cameraPose) with its roll and head (`roll`, `lookYaw`, `lookPitch`, radians) taken off: Orbit Angle and what
+ * Auto Orbit has turned on top of it, which the scene carries and no setting holds. M's first row is
+ * (cos yaw, 0, -sin yaw)
+ */
+export function circleYaw (pose: ArrayLike<number>, roll: number, lookYaw: number, lookPitch: number) {
+  const cr = Math.cos(roll)
+  const sr = Math.sin(roll)
+  const cp = Math.cos(lookPitch)
+  const sp = Math.sin(lookPitch)
+  const cy = Math.cos(lookYaw)
+  const sy = Math.sin(lookYaw)
+  // A column of A turned back through the roll, the look up and the look aside, in that order: its first
+  // number is M's
+  const unturned = (column: number) => {
+    const x = pose[column]
+    const y = pose[3 + column]
+    const z = pose[6 + column]
+    const unrolledX = cr * x - sr * y
+    const unrolledY = sr * x + cr * y
+    return cy * unrolledX + sy * (sp * unrolledY + cp * z)
+  }
+  return Math.atan2(-unturned(2), unturned(0))
+}
+
 // Where the camera stands and looks, beyond its circle round the pivot c = (0, 0, pivot): a point p of the
 // scene is at q = A (p - c) + b in the camera's space (across, down, ahead of it). The circle's turn M
 // (cameraTurn) puts it as before; then the camera moves in its own axes (right, up, in toward what it
@@ -617,6 +666,72 @@ export function holeOnScreen (out: HoleOnScreen, drawn: HoleDrawn) {
   out.radius = drawn.horizon * zoom
 }
 
+// What secondOnScreen reads of the composite a frame laid
+export interface SecondDrawn {
+  companionX: number
+  companionY: number
+  companionRadius: number
+  cameraZoom: number
+  zoomX: number
+  zoomY: number
+  shakeX: number
+  shakeY: number
+}
+
+// Where a frame drew the second hole and how long its shadow's radius is there, as holeOnScreen gives the main
+// one: radius 0 while none is seen
+export function secondOnScreen (out: HoleOnScreen, drawn: SecondDrawn) {
+  const zoom = drawn.cameraZoom
+  out.x = drawn.zoomX + (drawn.companionX - drawn.shakeX - drawn.zoomX) * zoom
+  out.y = drawn.zoomY + (drawn.companionY - drawn.shakeY - drawn.zoomY) * zoom
+  out.radius = drawn.companionRadius * zoom
+}
+
+// The spin's axis as the camera sees it, a unit vector: across and down the screen, and toward the camera
+export interface AxisSeen {
+  x: number
+  y: number
+  toward: number
+}
+
+/**
+ * The axis Spin Tilt and Spin Axis lay (`tilt`, `axis`, degrees), as the camera's turn sees it, into `out`: the
+ * knobs lay it for the camera at rest (stepTwoHoles of companion.ts: at Spin Axis 0 it points up the screen,
+ * above 0 round to the left, and Spin Tilt leans it from the line to the camera), and the camera's turn
+ * (`turn`, the pose's first nine, row by row) carries it as it carries everything in the scene (seeSpins)
+ */
+export function axisSeen (out: AxisSeen, tilt: number, axis: number, turn: ArrayLike<number>) {
+  const across = Math.sin(tilt * DEGREE)
+  const x = -across * Math.sin(axis * DEGREE)
+  const y = -across * Math.cos(axis * DEGREE)
+  const z = -Math.cos(tilt * DEGREE)
+  out.x = turn[0] * x + turn[1] * y + turn[2] * z
+  out.y = turn[3] * x + turn[4] * y + turn[5] * z
+  out.toward = -(turn[6] * x + turn[7] * y + turn[8] * z)
+}
+
+/**
+ * Spin Tilt and Spin Axis, degrees, of the axis the camera's turn sees `x` across and `y` down the screen of its
+ * length (past its whole length it is held there, side-on to the camera), on the side toward the camera (`near`)
+ * or away from it: axisSeen turned back through the turn's transpose, into `out`. An axis along the line to the
+ * camera at rest has no way across the screen, and keeps the Spin Axis it had (`axisNow`)
+ */
+export function axisLaid (
+  out: { spinTilt: number, spinAxis: number }, x: number, y: number, near: boolean, turn: ArrayLike<number>, axisNow: number
+) {
+  const across = Math.sqrt(x * x + y * y)
+  const held = across > 1 ? 1 / across : 1
+  const seenX = x * held
+  const seenY = y * held
+  const seenZ = (near ? -1 : 1) * Math.sqrt(Math.max(1 - seenX * seenX - seenY * seenY, 0))
+  const sceneX = turn[0] * seenX + turn[3] * seenY + turn[6] * seenZ
+  const sceneY = turn[1] * seenX + turn[4] * seenY + turn[7] * seenZ
+  const sceneZ = turn[2] * seenX + turn[5] * seenY + turn[8] * seenZ
+  const flat = Math.sqrt(sceneX * sceneX + sceneY * sceneY)
+  out.spinTilt = Math.atan2(flat, -sceneZ) / DEGREE
+  out.spinAxis = flat > 1e-6 ? Math.atan2(-sceneX, -sceneY) / DEGREE : axisNow
+}
+
 // What holeHeadingFor reads of the camera's sight of the hole the frame laid (HolesPlaced)
 export type HoleSight = Pick<HolesPlaced, 'focal' | 'vanishX' | 'vanishY' | 'holeWorldX' | 'holeWorldY' | 'holeWorldZ' | 'holeDepth'>
 
@@ -699,4 +814,74 @@ export function holeHeadingFor (
   }
   out.x = hole.x + bestX
   out.y = hole.y + bestY
+}
+
+// What secondPlaceFor reads of the pair as the frame stepped it (Pair of companion.ts): the second hole's size in
+// the main one's radii, the gap and the angle as they stand, and the Distance and the Orbit Phase, radians, they
+// were last asked for
+export interface PairStood {
+  companion: number
+  gap: number
+  asked: number
+  phase: number
+  askedPhase: number
+}
+
+// What it reads of the composite a frame laid: its zoom and shake
+export type ZoomDrawn = Pick<HoleDrawn, 'cameraZoom' | 'zoomX' | 'zoomY' | 'shakeX' | 'shakeY'>
+
+// A ray that meets the pair's plane at less than this sine of an angle has no place on it to give: the plane
+// is edge on to it
+const PLANE_EDGE_ON = 1e-3
+
+/**
+ * The Distance, main hole radii, and the Orbit Phase, degrees, that put the second hole at (`x`, `y`) on the
+ * screen, CSS pixels, into `out`, with the gap between the two that Distance then leaves: a hand that carries it
+ * keeps it under the pointer in the plane the pair turns in, about the centre the two keep. `drawn`, `sight` and `pose` are the zoom, the sight and the camera of the
+ * frame that drew it, `plane` the pair's plane as that frame carried it (its two directions, then the way it
+ * faces, row by row), `stands` where the main hole stands from the pair's centre and `pairUnit` the CSS pixels
+ * of a main radius at the pivot (layHolesSeen), `pair` the pair as the frame stepped it.
+ * The pointer's ray from the camera, eye + t d with d = Aᵀ (r, 1) and eye = -Aᵀ b from the point the camera
+ * circles, meets the plane through the centre at one point; its place along the plane's two directions is the
+ * second hole's from the centre, the gap's 1 / (1 + its size), at the angle the pair's phase counts. The knobs
+ * move the pair by what they are moved (stepPair), so each is what the frame was asked for and the way left to
+ * go. False where the ray meets no such place: no second hole, the plane edge on to it, or behind the camera
+ */
+export function secondPlaceFor (
+  out: { distance: number, phase: number, gap: number }, x: number, y: number, drawn: ZoomDrawn, sight: HoleSight, pose: ArrayLike<number>,
+  plane: ArrayLike<number>, stands: Pick<PairStands, 'mainSceneX' | 'mainSceneY' | 'mainSceneZ'>, pairUnit: number, pair: PairStood
+) {
+  const { focal, vanishX, vanishY, holeWorldX, holeWorldY, holeWorldZ, holeDepth } = sight
+  const unit = pairUnit * holeDepth / focal
+  if (!(pair.companion > 0) || !(unit > 0)) return false
+  // The point of the frame before its zoom and shake, and the ray through it in the camera's frame, 1 deep
+  const zoom = drawn.cameraZoom
+  const rayX = (drawn.zoomX + (x - drawn.zoomX) / zoom + drawn.shakeX - vanishX) / focal
+  const rayY = (drawn.zoomY + (y - drawn.zoomY) / zoom + drawn.shakeY - vanishY) / focal
+  const wayX = pose[0] * rayX + pose[3] * rayY + pose[6]
+  const wayY = pose[1] * rayX + pose[4] * rayY + pose[7]
+  const wayZ = pose[2] * rayX + pose[5] * rayY + pose[8]
+  const eyeX = -(pose[0] * pose[9] + pose[3] * pose[10] + pose[6] * pose[11])
+  const eyeY = -(pose[1] * pose[9] + pose[4] * pose[10] + pose[7] * pose[11])
+  const eyeZ = -(pose[2] * pose[9] + pose[5] * pose[10] + pose[8] * pose[11])
+  // The pair's centre from the point the camera circles: the main hole's place less its own from the centre
+  const centreX = holeWorldX - stands.mainSceneX * unit
+  const centreY = holeWorldY - stands.mainSceneY * unit
+  const centreZ = holeWorldZ - holeDepth - stands.mainSceneZ * unit
+  const facing = wayX * plane[6] + wayY * plane[7] + wayZ * plane[8]
+  if (Math.abs(facing) < PLANE_EDGE_ON * Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ)) return false
+  const ahead = ((centreX - eyeX) * plane[6] + (centreY - eyeY) * plane[7] + (centreZ - eyeZ) * plane[8]) / facing
+  if (!(ahead > NEAR_DEPTH)) return false
+  const fromX = eyeX + ahead * wayX - centreX
+  const fromY = eyeY + ahead * wayY - centreY
+  const fromZ = eyeZ + ahead * wayZ - centreZ
+  const along = (fromX * plane[0] + fromY * plane[1] + fromZ * plane[2]) / unit
+  const across = (fromX * plane[3] + fromY * plane[4] + fromZ * plane[5]) / unit
+  const gap = Math.sqrt(along * along + across * across) * (1 + pair.companion)
+  let turned = Math.atan2(across, along) - pair.phase
+  turned -= FULL_TURN * Math.round(turned / FULL_TURN)
+  out.gap = gap
+  out.distance = pair.asked + gap - pair.gap
+  out.phase = (pair.askedPhase + turned) / DEGREE
+  return true
 }

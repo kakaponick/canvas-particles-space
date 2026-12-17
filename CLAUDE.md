@@ -73,7 +73,7 @@ next touches it.
 | The change | Owes |
 |---|---|
 | Any | `pnpm build`, `pnpm lint` clean; `node scripts/lab.mjs shaders`, every program building |
-| A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, `mode`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` or `mode` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure |
+| A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, `mode`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` or `mode` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure; a built-in preset added or what it sets changed, its still, `node scripts/preset_stills.mjs --url <the page>` |
 | A law: a module `scripts/laws.mjs` bundles, a number a law of `scripts/laws/` names, either text of a mirror (`scripts/mirrors/rows.mjs`) | `pnpm test`, every law holding |
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
@@ -110,9 +110,12 @@ prices an earlier look.
 
 Every panel reads well at its defaults and still lets the user change layout and look; a UI change is judged
 by readability, compactness and clarity first. Before a change to a panel, read `docs/ux.md`: the bar and
-its menus, cards and their stacks, the palette, what never moves, the marks of a changed setting, where a
-setting sits, groups and Fine Tuning, the Bench, hints, the film's timeline, sliders, the camera's keys,
-scrolling.
+its menus, the name of a control drawn as a mark, cards and their stacks, the palette, what never moves, the
+marks of a changed setting, a category's switch, where a setting sits, groups and Fine Tuning, the Bench,
+hints, a row's menu, the history of steps, comparing and hiding, the sheet of controls, presets and passing
+a setup on, the film's timeline, sliders, typing a value, scrolling. Before a change to how the scene is
+worked by hand (the mouse, a finger, the keys) or to what is drawn over it (the view's controls, the marks,
+the scene's menu, the hints), read `docs/ux_scene.md`.
 
 ## Render performance
 
@@ -179,6 +182,7 @@ drives the page and makes films. Before adding or changing a setting, a spec, `m
 
 A film is a folder of `films/` (`films/README.md`), made by `node scripts/films.mjs new`; whoever makes or
 changes one adds its line in the same commit:
-`node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`. Before changing film
+`node scripts/films.mjs made <film> --model <id> --agent "<harness>" --did "<what>"`, and a new film its
+still for the library (`node scripts/film_stills.mjs --only <film>`). Before changing film
 code, read the file `docs/films.md` names for it and add a new rule there; `docs/fractal_films.md` for the
 Mandelbrot zoom (any `fractal*` file).

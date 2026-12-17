@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent
+} from 'react'
 import { Slider } from '@/components/ui/slider'
 import { shiftBetween } from '../../store/setting_changes'
 import { useInert } from '../../store/setting_inert'
-import { RowGrip, RowReset } from './row_parts'
+import { usePending } from '../../store/setting_pending'
+import { sayOverScene } from '../../store/scene_pointer_store'
+import { RowGrip, RowReset, WaitsFor } from './row_parts'
 
 interface SliderControlProps {
   id: string
@@ -19,10 +23,13 @@ interface SliderControlProps {
   onChange: (value: number) => void
   // In the slider's context menu (hint_menu.tsx), and always read by screen readers
   description?: string
+  // What the value's unit counts, where its sign alone does not say (simulation_specs.ts, unitNote)
+  unitNote?: string
   // Tints the range and the needle with this colour, for a row that sets a colour's share
   fillColor?: string
-  // The default: the value a double-click returns to, notched on the axis, and what the row marks itself
-  // off. A slider whose range crosses zero returns to zero without it, and is never marked
+  // The default: the value Delete returns to, notched on the axis, written beside a value that left it, and
+  // what the row marks itself off. A slider whose range crosses zero returns to zero without it, and is
+  // never marked
   resetValue?: number
   // The setting the row sets, by its key: it can then be carried by its grip and pinned to the Bench
   settingKey?: string
@@ -32,25 +39,33 @@ interface SliderControlProps {
   // How the range spreads along the track: the value at a share p of it is min + (max - min) * p^curve, and
   // a range that crosses zero is spread so from zero each way (SimulationSettingSpec.curve); absent or 1, evenly
   curve?: number
+  // The value a typed text stands for, null where it is none, and what the number's field starts with: a
+  // setting's own reading of its unit (setting_entry.ts). Without them the number is read as it is written
+  readValue?: (text: string) => number | null
+  entryText?: (value: number) => string
 }
 
 // A slider whose range crosses zero holds on to zero: a drag this close to it, as a share of the
-// range, lands on it. The mouse wheel still reaches the values in between
+// range, lands on it. Shift lets go of it, and so do the keys, the wheel and a typed number
 const ZERO_SNAP_SHARE = 0.02
 // Wheel distance in pixels for one step, so a trackpad swipe moves a few steps rather than to the end
 const WHEEL_STEP_PX = 50
-// A finger may be scrolling the panel, so a touch moves the value only once it goes sideways this far
+// A press is a drag once it moves this far sideways: a mouse or pen, and a finger, which may be scrolling
+// the panel and moves the value only once it goes sideways
+const MOUSE_SLOP = 3
 const TOUCH_SLOP = 6
-// A short tap that stays within the slop sets the value where it lands, so a finger needs no drag (WCAG
-// 2.5.7); a tap that lands while the panel is still scrolling only stops the scroll
-const TAP_MS = 250
+// A press that stays within the slop and lifts this soon is a click: on the number, it opens its field. A
+// tap that lands while the panel is still scrolling only stops the scroll
+const CLICK_MS = 500
 const SCROLL_SETTLE_MS = 150
-// A curved slider is driven along its track rather than by its step: the track in this many positions, an
-// arrow key or a wheel notch moving one hundredth of it and Page Up, Page Down or Shift with an arrow one
-// tenth, at least one step of the value each time
-const TRACK_POSITIONS = 1000
+// With Shift a drag moves the value a tenth as far, so a long range is set to a step
+const FINE_DRAG = 0.1
+// A curved slider is driven along its track rather than by its step: an arrow key or a wheel notch moves one
+// hundredth of it and Page Up or Page Down one tenth, at least one step of the value each time. On an even
+// track an arrow is one step and a page ten
 const KEY_SHARE = 0.01
 const PAGE_SHARE = 0.1
+const PAGE_STEPS = 10
 
 // When anything on the page last scrolled, read by the tap above
 let lastScrollAt = -Infinity
@@ -103,6 +118,16 @@ function movedAlong (value: number, direction: number, share: number, min: numbe
   return next !== value ? next : onStep(value + direction * step, min, max, step)
 }
 
+// The value a key moves a slider to: a share of its track (KEY_SHARE an arrow, PAGE_SHARE a Page key), on the
+// slider's step and never less than one, so a range of many steps is crossed in as many presses as a range of
+// few; with Shift, the fine hand, one step an arrow and PAGE_STEPS a Page key
+function keyed (value: number, direction: number, page: boolean, fine: boolean, min: number, max: number, step: number, curve: number) {
+  if (fine) return onStep(value + direction * step * (page ? PAGE_STEPS : 1), min, max, step)
+  if (curve !== 1) return movedAlong(value, direction, page ? PAGE_SHARE : KEY_SHARE, min, max, step, curve)
+  const stride = Math.max(step, Math.round((max - min) * (page ? PAGE_SHARE : KEY_SHARE) / step) * step)
+  return onStep(value + direction * stride, min, max, step)
+}
+
 // The round values an axis is ticked at, as shares of its length in percent: every step of a range of a
 // dozen steps or fewer, else 1, 2 or 5 times a power of ten that puts some eight ticks along it. A curved
 // range crowds them as its values crowd, so the ticks say how the track is spread
@@ -125,9 +150,35 @@ function tickShares (min: number, max: number, step: number, curve: number) {
 // Where a mark so many pixels wide stands at a share of the axis, kept inside both of its ends
 const along = (share: number, width: number) => `calc(${share}% - ${share / 100 * width}px)`
 
+// A number as it is written, for a slider with no unit of its own to read
+const plainNumber = (text: string) => {
+  const value = Number(text.trim().replace(',', '.').replace(/[^\d.eE+-]+$/, ''))
+  return text.trim() !== '' && Number.isFinite(value) ? value : null
+}
+
+// A press on the axis, from its landing to its lift
+interface Press {
+  id: number
+  touch: boolean
+  x: number
+  y: number
+  // When it landed, for the click; never for a tap that only stopped a scroll
+  at: number
+  // On the number itself: a click there opens its field
+  onValue: boolean
+  dragging: boolean
+  // The pointer's last place and where the value stands along the track, as the drag carries it
+  lastX: number
+  share: number
+  width: number
+}
+
 // One row, an axis: the name on the left and the value on the right over the range's quiet tint, and at the
 // row's foot the ticks, the default's notch, the value's needle and the residual between them, in the colour
-// of the way the value moved. No mark crosses the text, so it reads the same at any value
+// of the way the value moved. No mark crosses the text, so it reads the same at any value. A drag anywhere on
+// the row carries the value from where it stands, never to where the press landed, and a tenth as fast with
+// Shift; a click on the number, Enter or a digit opens the number's field; off its default the row writes
+// the default before the value
 function SliderControl ({
   id,
   label,
@@ -140,35 +191,57 @@ function SliderControl ({
   speakValue,
   onChange,
   description,
+  unitNote,
   fillColor,
   resetValue,
   curve = 1,
   settingKey,
-  bare = false
+  bare = false,
+  readValue,
+  entryText
 }: SliderControlProps) {
   const descriptionId = description ? `${id}-description` : undefined
   const rowRef = useRef<HTMLDivElement>(null)
-  // Found by its full name too (Planet Spin, Flow A Swirl), which its short label leaves to its group
   const inert = useInert(settingKey)
+  const pending = usePending(settingKey)
   const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const crossesZero = min < 0 && max > 0
   const markValue = resetValue ?? (crossesZero ? 0 : undefined)
   const markPosition = markValue === undefined ? 0 : shareOf(markValue, min, max, curve) * 100
   const position = shareOf(value, min, max, curve) * 100
   // Off its default, and which way; a row with no default of its own is never marked
   const shift = resetValue === undefined ? null : shiftBetween(value, resetValue)
-  const ticks = useMemo(() => tickShares(min, max, step, curve)
-    .map(share => `linear-gradient(var(--tick), var(--tick)) ${share.toFixed(2)}% 0 / 1px 100% no-repeat`).join(', '), [min, max, step, curve])
+  // The ticks as one path, a stroke down at each share of the axis (index.css, .axis-ticks). Not as
+  // backgrounds of a gradient each: the browser builds what it draws a gradient with the first time a card
+  // shows one and again the first time a row changes, 0.15 s each in its graphics process, which the scene's
+  // frames wait for (a trace of the page; CompileShaderFXC under LinearGradient4)
+  const ticks = useMemo(() => tickShares(min, max, step, curve).map(share => `M${share.toFixed(2)} 0V1`).join(''), [min, max, step, curve])
   // Measured along the track, so a curved range holds on to zero over the same width of it as an even one
   const snapToZero = (next: number) =>
     crossesZero && Math.abs(shareOf(next, min, max, curve) - shareOf(0, min, max, curve)) <= ZERO_SNAP_SHARE ? 0 : next
   const curved = curve !== 1
 
+  // The number's field: the text in it while it stands open, and whether that text is no value
+  const [editing, setEditing] = useState<string | null>(null)
+  const [refused, setRefused] = useState(false)
+  const refusedId = useId()
+  // The field was opened by a typed digit, which it holds already; and it is being closed here, so the blur
+  // that follows is no leaving of the user's
+  const seeded = useRef(false)
+  const closing = useRef(false)
+  const read = (text: string) => {
+    const typed = readValue ? readValue(text) : plainNumber(text)
+    return typed === null ? null : Math.min(Math.max(typed, min), max)
+  }
+  const fieldText = (next: number) => entryText ? entryText(next) : String(next)
+
   // The listeners are attached once and read the current props from here
-  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve })
-  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve }
-  // A finger on the slider: where and when it landed, whether it drags, and the slider's box for the drag
-  const touch = useRef<{ id: number, x: number, y: number, at: number, dragging: boolean, rect: DOMRect | null } | null>(null)
+  const live = useRef({ value, min, max, step, onChange, crossesZero, markValue, curve, read })
+  live.current = { value, min, max, step, onChange, crossesZero, markValue, curve, read }
+  const press = useRef<Press | null>(null)
+
+  const thumb = () => containerRef.current?.querySelector<HTMLElement>('[role="slider"]') ?? null
 
   useEffect(() => {
     const container = containerRef.current
@@ -216,92 +289,198 @@ function SliderControl ({
       if (container.querySelector('[role="slider"]')?.matches(':focus-visible')) listen(true)
     }
     const handleFocusOut = () => listen(false)
-    // Reset from the context menu
+    // Reset and Paste from the context menu
     const handleReset = () => {
       const { value: current, onChange: change, markValue: mark } = live.current
       if (mark !== undefined && mark !== current) change(mark)
+    }
+    const handlePaste = (event: Event) => {
+      const { value: current, onChange: change, read: reads } = live.current
+      const detail = (event as CustomEvent<{ text: string, taken?: boolean }>).detail
+      const next = reads(detail.text)
+      if (next === null) return
+      detail.taken = true
+      if (next !== current) change(next)
     }
     listen(false)
     container.addEventListener('focusin', handleFocusIn)
     container.addEventListener('focusout', handleFocusOut)
     row.addEventListener('hint-reset', handleReset)
+    row.addEventListener('hint-paste', handlePaste)
     return () => {
       row.removeEventListener('hint-reset', handleReset)
+      row.removeEventListener('hint-paste', handlePaste)
       container.removeEventListener('wheel', handleWheel)
       container.removeEventListener('focusin', handleFocusIn)
       container.removeEventListener('focusout', handleFocusOut)
     }
   }, [])
 
-  const valueAt = (clientX: number, measured?: DOMRect | null) => {
-    const rect = measured ?? containerRef.current!.getBoundingClientRect()
-    const share = Math.min(Math.max((clientX - rect.left) / Math.max(rect.width, 1), 0), 1)
-    return snapToZero(onStep(valueAtShare(share, min, max, curve), min, max, step))
+  // The field takes the focus as it opens, its text picked whole, so typing replaces it
+  useLayoutEffect(() => {
+    if (editing === null) return
+    const input = inputRef.current
+    if (!input || document.activeElement === input) return
+    input.focus({ preventScroll: true })
+    // Opened by a typed digit, the field holds it already and the next goes after it; opened on the value, the
+    // value is picked whole, so typing replaces it
+    if (seeded.current) input.setSelectionRange(input.value.length, input.value.length)
+    else input.select()
+  }, [editing])
+
+  const openField = (seed?: string) => {
+    seeded.current = seed !== undefined
+    closing.current = false
+    setRefused(false)
+    setEditing(seed ?? fieldText(value))
   }
-  const touchTo = (clientX: number, rect?: DOMRect | null) => {
-    const next = valueAt(clientX, rect)
-    if (next !== value) onChange(next)
+  // The field's text taken as the value; text that is no value keeps the field open and says so
+  const closeField = (take: boolean, refocus: boolean) => {
+    if (take && editing !== null) {
+      const next = read(editing)
+      if (next === null && editing.trim() !== '') {
+        setRefused(true)
+        return false
+      }
+      if (next !== null && next !== value) onChange(next)
+      // A number past an end is taken as the end, and the row says so: what was typed is not what stands.
+      // Told by the numbers as the field writes them (a share's field holds a percentage), the one typed
+      // past the one the end is written as; a word or a number inside the range says nothing
+      const typed = plainNumber(editing)
+      const end = next === max || next === min ? plainNumber(fieldText(next)) : null
+      if (next !== null && typed !== null && end !== null && (next === max ? typed > end : typed < end)) {
+        sayOverScene(`${ariaLabel ?? label} set to ${formatValue(next)}`, 'the end of its range')
+      }
+    }
+    closing.current = true
+    setEditing(null)
+    setRefused(false)
+    if (refocus) thumb()?.focus({ preventScroll: true })
+    return true
   }
 
-  // Touch is handled here instead of by the slider, which would take every finger that lands on it
-  const touchHandlers = {
+  // Every press on the axis is handled here, ahead of the slider, which would send the value to wherever a
+  // press landed
+  const pointerHandlers = {
     onPointerDownCapture: (event: ReactPointerEvent<HTMLDivElement>) => {
-      // The slider would take any button; a right-click opens the hint menu and must not move the value
-      if (event.pointerType !== 'touch' && event.button !== 0) {
-        event.stopPropagation()
-        return
-      }
-      if (event.pointerType !== 'touch') return
+      // The number's field is its own
+      if ((event.target as Element).closest('input')) return
       event.stopPropagation()
+      const touch = event.pointerType === 'touch'
+      // A right-click opens the hint menu and moves nothing
+      if (!touch && event.button !== 0) return
       // A finger that lands while the panel scrolls is stopping the scroll, and taps nothing
-      const tapAt = event.timeStamp - lastScrollAt > SCROLL_SETTLE_MS ? event.timeStamp : -Infinity
-      touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: tapAt, dragging: false, rect: null }
+      const at = !touch || event.timeStamp - lastScrollAt > SCROLL_SETTLE_MS ? event.timeStamp : -Infinity
+      press.current = {
+        id: event.pointerId,
+        touch,
+        x: event.clientX,
+        y: event.clientY,
+        at,
+        onValue: (event.target as Element).closest('[data-row-value]') !== null,
+        dragging: false,
+        lastX: event.clientX,
+        share: shareOf(value, min, max, curve),
+        width: 1
+      }
+      // A press beside the open field takes what the field holds
+      if (editing !== null && !closeField(true, false)) closeField(false, false)
+      if (!touch) {
+        // The keys follow the hand: the arrows move the slider just pressed. No other focus moves, and no text
+        // is picked by the drag
+        event.preventDefault()
+        thumb()?.focus({ preventScroll: true })
+      }
     },
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
-      const pending = touch.current
-      if (!pending || pending.id !== event.pointerId) return
-      if (!pending.dragging) {
-        const dx = Math.abs(event.clientX - pending.x)
-        const dy = Math.abs(event.clientY - pending.y)
-        if (dy > TOUCH_SLOP && dy >= dx) {
-          touch.current = null
+      const held = press.current
+      if (!held || held.id !== event.pointerId) return
+      if (!held.dragging) {
+        const dx = Math.abs(event.clientX - held.x)
+        const dy = Math.abs(event.clientY - held.y)
+        // The finger scrolls the panel
+        if (held.touch && dy > TOUCH_SLOP && dy >= dx) {
+          press.current = null
           return
         }
-        if (dx <= TOUCH_SLOP) return
-        pending.dragging = true
-        // Measured once for the whole drag, not on every move right after the fill has changed
-        pending.rect = event.currentTarget.getBoundingClientRect()
+        if (dx <= (held.touch ? TOUCH_SLOP : MOUSE_SLOP)) return
+        held.dragging = true
+        // Measured once for the whole drag, and counted from here, so the slop moves nothing
+        held.width = Math.max(event.currentTarget.getBoundingClientRect().width, 1)
+        held.lastX = event.clientX
+        held.share = shareOf(value, min, max, curve)
         event.currentTarget.setPointerCapture(event.pointerId)
       }
-      touchTo(event.clientX, pending.rect)
+      const fine = event.shiftKey
+      held.share = Math.min(Math.max(held.share + (event.clientX - held.lastX) / held.width * (fine ? FINE_DRAG : 1), 0), 1)
+      held.lastX = event.clientX
+      const carried = onStep(valueAtShare(held.share, min, max, curve), min, max, step)
+      const next = fine ? carried : snapToZero(carried)
+      if (next !== value) onChange(next)
     },
     onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => {
-      const pending = touch.current
-      if (pending?.id !== event.pointerId) return
-      touch.current = null
-      if (!pending.dragging && event.timeStamp - pending.at < TAP_MS) touchTo(event.clientX)
+      const held = press.current
+      if (held?.id !== event.pointerId) return
+      press.current = null
+      if (!held.dragging && held.onValue && event.timeStamp - held.at < CLICK_MS) openField()
     },
     onPointerCancel: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (touch.current?.id === event.pointerId) touch.current = null
+      if (press.current?.id === event.pointerId) press.current = null
     }
   }
 
-  // A curved slider's keys move it along the track (movedAlong), ahead of the slider's own, which would move
-  // it by one of its positions
-  const handleCurvedKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Home' || event.key === 'End') {
+  // The keys of the focused slider, taken ahead of the slider's own: an arrow one step (a hundredth of a
+  // curved track), Page Up and Page Down ten, Home and End the ends, Delete or Backspace the default; Shift
+  // makes an arrow the finest step there is; Enter, F2 or a typed digit opens the number's field
+  const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (editing !== null || event.ctrlKey || event.metaKey || event.altKey) return
+    const { key } = event
+    if (key === 'Enter' || key === 'F2') {
       event.preventDefault()
-      const next = event.key === 'Home' ? min : max
-      if (next !== value) onChange(next)
+      openField()
       return
     }
-    const ahead = ['ArrowRight', 'ArrowUp', 'PageUp'].includes(event.key)
-    const back = ['ArrowLeft', 'ArrowDown', 'PageDown'].includes(event.key)
-    if (!ahead && !back) return
+    if (/^[0-9.,-]$/.test(key)) {
+      event.preventDefault()
+      openField(key)
+      return
+    }
+    let next: number
+    if (key === 'Home') next = min
+    else if (key === 'End') next = max
+    else if (key === 'Delete' || key === 'Backspace') {
+      if (markValue === undefined) return
+      next = markValue
+      // Said as the double click's reset is, with the way back
+      if (next !== value) sayOverScene(`${ariaLabel ?? label} back to ${formatValue(next)}`, 'Ctrl+Z brings it back')
+    } else {
+      const ahead = key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp'
+      const back = key === 'ArrowLeft' || key === 'ArrowDown' || key === 'PageDown'
+      if (!ahead && !back) return
+      next = keyed(value, ahead ? 1 : -1, key.startsWith('Page'), event.shiftKey, min, max, step, curve)
+    }
     event.preventDefault()
-    const share = event.key.startsWith('Page') || event.shiftKey ? PAGE_SHARE : KEY_SHARE
-    const next = movedAlong(value, ahead ? 1 : -1, share, min, max, step, curve)
+    event.stopPropagation()
     if (next !== value) onChange(next)
+  }
+
+  const handleFieldKeys = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    event.stopPropagation()
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      closeField(true, true)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      closeField(false, true)
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'PageUp' || event.key === 'PageDown') {
+      // The arrows step the value in the field as they step the slider, and the scene follows
+      event.preventDefault()
+      const from = read(editing ?? '') ?? value
+      const next = keyed(from, event.key.endsWith('Up') ? 1 : -1, event.key.startsWith('Page'), event.shiftKey, min, max, step, curve)
+      setRefused(false)
+      setEditing(fieldText(next))
+      if (next !== value) onChange(next)
+    }
   }
 
   // A dark colour's own needle would vanish on the dark row, so it is drawn in the ink
@@ -309,6 +488,7 @@ function SliderControl ({
     ? { range: { backgroundColor: `color-mix(in srgb, ${fillColor} 16%, transparent)` }, needle: isDark(fillColor) ? undefined : fillColor }
     : null
   const name = ariaLabel ?? label
+  const defaultText = markValue === undefined ? undefined : formatValue(markValue)
 
   return (
     <div
@@ -318,55 +498,51 @@ function SliderControl ({
       data-changed={shift ?? undefined}
       data-hint={description}
       data-hint-label={description ? name : undefined}
-      data-hint-reset={description && markValue !== undefined ? formatValue(markValue) : undefined}
+      data-hint-reset={description && markValue !== undefined ? defaultText : undefined}
+      data-hint-value={description ? formatValue(value) : undefined}
+      data-hint-paste={description ? '' : undefined}
+      data-hint-unit={description ? unitNote : undefined}
       data-inert={inert}
+      data-pending={pending}
     >
       {!bare && <RowGrip settingKey={settingKey} name={name} />}
       <div
         ref={containerRef}
         className="axis h-[1.625rem] touch-pan-y transition-colors duration-100 hover:bg-ink/[0.05] max-md:h-11
           has-[:focus-visible]:bg-ink/[0.07] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ink"
-        onDoubleClick={markValue === undefined ? undefined : () => onChange(markValue)}
-        // Delete or Backspace on the focused slider is the keyboard's double-click
-        onKeyDown={markValue === undefined
-          ? undefined
-          : (event) => {
-            if (event.key !== 'Delete' && event.key !== 'Backspace') return
-            event.preventDefault()
-            if (markValue !== value) onChange(markValue)
-          }}
-        title={markValue === undefined
-          ? (description ? 'Right-click: what it does' : undefined)
-          : `Double-click or Delete: back to ${formatValue(markValue)}${description ? ' · Right-click: what it does' : ''}`}
-        onKeyDownCapture={curved ? handleCurvedKeys : undefined}
-        {...touchHandlers}
+        title={`${description ?? ''}${defaultText === undefined ? '' : `${description ? '\n' : ''}Default ${defaultText}`}${unitNote === undefined ? '' : `\n${unitNote}`}${pending === undefined ? '' : '\nThe scene is still building what this asked for: the picture shows it once it has'}` || undefined}
+        onKeyDownCapture={handleKeys}
+        // A double click on the row puts it back on its default, as the faders of most tools do; on the number
+        // it is the field's own, which a click has opened
+        onDoubleClick={(event) => {
+          if (resetValue === undefined || value === resetValue || (event.target as Element).closest('[data-row-value], input')) return
+          onChange(resetValue)
+          // Said, with the way back: a double click may be a slip
+          sayOverScene(`${ariaLabel ?? label} back to ${formatValue(resetValue)}`, 'Ctrl+Z brings it back')
+        }}
+        {...pointerHandlers}
       >
         <Slider
           id={id}
-          // A curved slider hands the slider its place along the track, and takes the value back from it
+          // A curved slider hands the slider its place along the track; the value itself is set here, by the
+          // drag and the keys above, so the slider only shows it and says it
           min={curved ? 0 : min}
-          max={curved ? TRACK_POSITIONS : max}
+          max={curved ? 1000 : max}
           step={curved ? 1 : step}
-          value={[curved ? shareOf(value, min, max, curve) * TRACK_POSITIONS : value]}
-          onValueChange={(values) => {
-            const next = curved
-              ? snapToZero(onStep(valueAtShare(values[0] / TRACK_POSITIONS, min, max, curve), min, max, step))
-              : snapToZero(values[0])
-            if (next !== value) onChange(next)
-          }}
+          value={[curved ? shareOf(value, min, max, curve) * 1000 : value]}
           // A finger gets taller rows on a narrow screen
           trackHeight="h-[1.625rem] rounded-none bg-transparent max-md:h-11"
-          // The needle shows the value; the thumb stays invisible but takes the focus and the arrow keys
+          // The needle shows the value; the thumb stays invisible but takes the focus and the keys
           thumbSize="h-[1.625rem] w-px opacity-0 max-md:h-11"
           thumbLabel={name}
           thumbDescribedBy={descriptionId}
           thumbValueText={(speakValue ?? formatValue)(value)}
-          thumbKeyShortcuts={markValue === undefined ? undefined : 'Delete'}
+          thumbKeyShortcuts={markValue === undefined ? 'Enter' : 'Enter Delete'}
           rangeClassName={tinted ? '' : 'bg-ink/[0.06]'}
           rangeStyle={tinted?.range}
           className="w-full touch-pan-y"
         />
-        <span aria-hidden="true" className="axis-ticks" style={{ background: ticks }} />
+        <svg aria-hidden="true" className="axis-ticks" viewBox="0 0 100 1" preserveAspectRatio="none"><path d={ticks} /></svg>
         {markValue !== undefined && <span aria-hidden="true" className="axis-notch" style={{ left: along(markPosition, 1) }} />}
         {shift && (
           <span
@@ -379,8 +555,44 @@ function SliderControl ({
         {/* The slider itself carries the name and the value for screen readers */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-between gap-3 px-0.5 pb-[0.4375rem]">
           <span data-row-name="" className="min-w-0 truncate text-label text-ink/90">{label}</span>
-          <span data-row-value="" className="row-value shrink-0 whitespace-nowrap font-mono text-data font-medium tabular-nums">{formatValue(value)}</span>
+          <span className={`flex shrink-0 items-baseline gap-1.5 whitespace-nowrap font-mono text-data tabular-nums ${editing !== null ? 'invisible' : ''}`}>
+            {/* Off its default the row writes where it came from, before where it stands */}
+            {shift && defaultText !== undefined && (
+              <>
+                <span data-row-default="" className="text-micro text-ink-3">{defaultText}</span>
+                <span className="text-micro text-ink-3">{'→'}</span>
+              </>
+            )}
+            {/* A click on the number opens its field */}
+            <span data-row-value="" className="row-value pointer-events-auto cursor-text font-medium decoration-ink-3 underline-offset-2 hover:underline">{formatValue(value)}</span>
+          </span>
         </div>
+        {/* What was typed is no value: said where the name stands, in the row's own words for its range */}
+        {editing !== null && refused && (
+          <span id={refusedId} role="alert" className="absolute left-0 top-0 z-[2] flex h-[calc(100%-0.4375rem)] max-w-[calc(100%-7.75rem)] items-center truncate bg-surface px-0.5 text-micro text-danger">
+            {`Type ${formatValue(min)} to ${formatValue(max)}`}
+          </span>
+        )}
+        {editing !== null && (
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={`${name}: type a value`}
+            aria-invalid={refused || undefined}
+            aria-describedby={refused ? refusedId : undefined}
+            value={editing}
+            onChange={(event) => { setEditing(event.target.value); setRefused(false) }}
+            onKeyDown={handleFieldKeys}
+            // Leaving the field takes what it holds, where that is a value, and drops it otherwise
+            onBlur={() => { if (!closing.current && !closeField(true, false)) closeField(false, false) }}
+            className={`absolute right-0 top-0 z-[2] h-[calc(100%-0.4375rem)] w-[7.5rem] max-w-[65%] bg-carbon px-1 text-right font-mono text-data font-medium tabular-nums text-ink
+              outline outline-1 -outline-offset-1 focus-visible:outline-1 focus-visible:-outline-offset-1 ${refused ? 'outline-danger focus-visible:outline-danger' : 'outline-ink focus-visible:outline-ink'}`}
+          />
+        )}
       </div>
       {!bare && (
         <RowReset
@@ -390,7 +602,12 @@ function SliderControl ({
           onReset={() => { if (resetValue !== undefined) onChange(resetValue) }}
         />
       )}
-      {description && <p id={descriptionId} className="sr-only">{description}</p>}
+      {description && (
+        <p id={descriptionId} hidden>
+          {description}
+          {inert !== undefined && <WaitsFor entry={inert} />}
+        </p>
+      )}
     </div>
   )
 }

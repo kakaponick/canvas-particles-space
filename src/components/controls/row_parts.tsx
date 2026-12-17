@@ -1,6 +1,7 @@
-import type { DragEvent as ReactDragEvent } from 'react'
+import { useLayoutEffect, useRef, type DragEvent as ReactDragEvent } from 'react'
 import { GripVertical, RotateCcw } from 'lucide-react'
 import { SETTING_DRAG_TYPE, useWorkspace } from '../../store/workspace_store'
+import { waitsFor } from '../deck/hosts'
 
 // The cells every row of a panel shares (index.css, .row): the mark and grip that lead it, and its way back
 // to the default at its end. Both keep their place whether or not they show, so a row holds still as its
@@ -32,7 +33,12 @@ export function RowGrip ({ settingKey, name }: RowGripProps) {
       aria-hidden="true"
       draggable
       data-row-grip=""
-      title="Drag to the Bench"
+      title="Drag to the Bench; click for the row's menu"
+      // The row's menu (hint_menu.tsx), which a right click and Shift+F10 open too, here in plain sight
+      onClick={(event) => {
+        const at = event.currentTarget.getBoundingClientRect()
+        event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.left, clientY: at.bottom }))
+      }}
       onDragStart={start}
       onDragEnd={() => useWorkspace.getState().setCarrying(null)}
       className="relative flex cursor-grab items-center justify-center active:cursor-grabbing max-md:pointer-events-none"
@@ -40,6 +46,28 @@ export function RowGrip ({ settingKey, name }: RowGripProps) {
       <span className="row-pip" />
       <GripVertical className="row-grip absolute h-3.5 w-3.5" strokeWidth={1.75} />
     </span>
+  )
+}
+
+// What a row that changes nothing as the scene stands adds to its control's description, for one who hears
+// the row and cannot see it dim: what it waits for, by name. Written once the rows stand, since a name is
+// read off its row (deck/hosts.ts)
+export function WaitsFor ({ entry }: { entry: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.textContent = `. It changes nothing now: it waits for ${waitsFor(entry)}`
+  }, [entry])
+  return <span ref={ref} />
+}
+
+// Where a row off its default came from, written before where it stands: a slider's number, a switch's side,
+// a colour's swatch
+export function RowWas ({ children }: { children: string }) {
+  return (
+    <>
+      <span aria-hidden="true" data-row-default="" className="font-mono text-micro text-ink-3">{children}</span>
+      <span aria-hidden="true" className="font-mono text-micro text-ink-3">{'\u2192'}</span>
+    </>
   )
 }
 

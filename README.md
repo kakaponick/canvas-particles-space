@@ -64,43 +64,91 @@ the scene fades in.
 On the scene:
 
 - **Mouse movement**: the black hole follows your cursor with inertia
-- **Click**: set the black hole down where it is; a click on an anchored black hole picks it up again, and a
-  click beside it moves nothing. An anchored black hole can be dragged to a new place; a double-click puts it
-  back in the middle
-- **Wheel**: zoom toward the pointer. With Shift it changes Base Speed (down is faster), with Alt the black
-  hole's size
-- **Drag**: with 3D View on, circle the camera around the black hole; with it off, slide a zoomed-in picture.
-  The right or the middle button (or Shift with the left) slides the view in both: it moves the 3D camera
-  across and up
+- **Click**: set a following black hole down where it is; a click on an anchored black hole picks it up
+  again, and a click beside it moves nothing
+- **Drag**: with 3D View on, circle the camera round the black hole, wherever the hole stands; with it off,
+  slide a zoomed-in picture. The right or the middle button slides the view in both, and so does Shift with a
+  drag off the hole: it moves the 3D camera across and up
+- **Drag the black hole**, once it is anchored, to a new place: with Shift along one line; it holds on to the
+  middle of the frame unless Alt is held. **Drag its edge** to size it
+- **Wheel**: zoom toward the pointer; in 3D, out past the whole picture, the camera backs away. Turned
+  sideways it slides the view. With Shift it changes Base Speed (up is faster), with Alt the black hole's
+  size
+- **Double-click**: zoom in on that point; on the black hole, frame it in the middle of the view
 - **Right-click**: the scene's menu, for the black hole under the pointer or for that point of the scene. A
-  click of the middle button, or Reset view at the foot of the scene, puts the camera back where the preset in
-  use has it
-- **Touch**: drag the black hole with a finger; swipe elsewhere to circle the 3D camera, or to change Base
-  Speed with 3D View off; two fingers zoom and slide the view
-- **Keyboard**: Tab reaches the scene first. With the focus on it the arrow keys circle the 3D camera, or pan
-  a zoomed-in flat one; plus and minus zoom; I J K L slide the view; W A S D move the black hole and the
-  square brackets size it; Shift makes each step finer; Home puts the camera back and Shift+F10 opens the
-  scene's menu. A screen reader hears where the camera now stands
+  click of the middle button puts the view back where the preset in use has it
+- **The controls over the scene**, at the foot of its right side: a gizmo of the scene's three axes (drag it
+  to turn the camera, press an end to look from that side) with a step of the turn on each side, and buttons
+  for 3D View, the hole's following, zooming, framing the hole, going back to the view before and putting
+  the view back where the preset has it. They step aside for a card that floats over their place; on a
+  narrow screen they fold to the gizmo, 3D View and the hole's following, with a button that brings out the
+  rest. An arrow at the frame's edge points to a black hole that is off the screen, and frames it when
+  pressed
+- **Touch**: swipe to circle the camera, or with 3D View off to slide a zoomed-in picture; drag the black
+  hole with a finger; two fingers pinch to zoom and carry a zoomed-in picture, and in 3D twist to roll it; a
+  double tap zooms in on that point, or frames the hole; press and hold for the scene's menu
+- **Keyboard**: Tab reaches the scene first. With the focus on it the arrow keys circle the camera, or with
+  3D View off pan a zoomed-in picture; plus and minus zoom; I J K L slide the view; F frames the black hole;
+  1, 3 and 7 show it from the front, the side and the top in 3D, with Shift from the other side; Home puts
+  the view back where the preset has it; Backspace goes back to the view before, and with Shift forward
+  again. W A S D move the black hole and the square brackets size it; Enter or Space sets it down or lets it
+  follow the pointer; C puts it in the middle; Page Up and Page Down raise and lower Base Speed. Shift makes
+  each step finer, Shift+F10 opens the scene's menu and Escape takes back a drag. A screen reader hears where
+  the camera now stands
+- **Your own hand**: the sheet of controls (`?`) lists all of this, and under the lists sets how fast a drag
+  turns the camera and the wheel zooms, which way each goes, whether the wheel is a trackpad's two fingers,
+  and whether the camera glides on after a drag
 
-One bar along the top is where everything is opened from. At its left a field finds any setting or category by
-what you type (`/` from anywhere; the arrows and Enter take one). Then come the families of categories (View,
-Particles, Bodies, Events, Sheet, Sky, Finish), each a menu of its categories with a switch where the category
-has one and a count of what you changed in it. At the right end: the measured frame rate (while FPS Counter is
-on), Changed, the Bench, the films and fullscreen.
+One bar along the top is where everything is opened from. At its left a field finds any setting, category,
+preset or command by what you type (`/` from anywhere; the arrows and Enter take one; a slip of the hand is
+forgiven). Then come the families of categories (View, Particles, Bodies, Events, Space, Sky, Image), each a
+menu of its categories with a switch for every one that can be turned off and a count of what you changed in
+it. After them come the measured frame rate, while FPS Counter is on, and the name of the preset in use, with
+"changed" once your setup differs from it; a press on it opens the presets. At the right end: undo and redo,
+Changed, the Bench, the films, the sheet of what the mouse, a finger and the keys do (`?`), fullscreen and
+the deck's own menu. A bar too narrow for all of it drops the tools' names first, then gathers the families
+behind one button and leaves the preset's name to the Presets row of their menu. A control drawn as a sign
+alone (a tool of the bar, a card's buttons, the controls over the scene) shows its name beside it under the
+keyboard's focus, and after a long press of a finger.
 
-- **A category opens as a card**, as large as what it holds. Opened from the bar it stands under the bar until
-  you open another or press Escape. Keep it (its pin, or drag it by its header) and it stays: floating where
-  you put it, or in the stack along the left or the right edge. Several can stand at once; a kept card rolls up
-  to its header; the layout is kept in this browser
+- **A category opens as a card**, as large as what it holds. Opened from the bar it stands under the bar,
+  beside the middle of the frame, where the black hole is, and clear of the cards you kept, until you open
+  another or press Escape. Keep it by its pin and it joins the stack along the nearer edge, so the frame
+  between the stacks stays free for the picture and the next card; drag it out by its header, or ask its
+  menu, and it floats where you put it. Several can stand at once; a floating card
+  comes forward when pressed, takes more or fewer columns by its right edge and a height by its foot, and
+  moves with the arrows on its header's handle; a kept card rolls up to its header; the layout is kept in
+  this browser
 - **A setting off its default is marked where it stands**: a point up in blue above the default, a point down
-  in orange below it, with a reset at the row's end, and counted on its category and its family. **Changed**
-  lists them all, each with its reset
-- **The Bench**: the settings pinned for the task at hand, in your order. Drag a setting by the mark at its
-  left onto the Bench or its button in the bar, or pin it from its menu
-- The cards show no help text: right-click a control (or press Shift+F10 or the Menu key on it, or long-press
-  it on a touch screen) for its one-line hint, a reset to its default and Pin to the Bench. A double-click on a
-  slider, or Delete while it has the focus, also resets it. The current settings are kept in this browser
-  across reloads
+  in orange below it, where it came from written before where it stands (a slider's default, a switch's
+  side, a colour's default swatch), with a reset at the row's end, and counted on its category and its
+  family. **Changed** lists them all, each with its reset; where the camera stands is counted apart, as
+  looking round changes no setup. A category's Reset puts its settings back at one press, which Ctrl+Z takes
+  back, and leaves the camera where it stands: Home puts the view back. A setting whose effect the scene is
+  still building shows a turning ring at its left until the picture has it
+- **A category's switch**, in its card's first line and beside its name in the menu, takes the whole effect
+  out of the picture and brings it back as it stood
+- **A slider** is dragged from where its value stands, and with Shift ten times finer. A click on its number,
+  Enter or a digit types the value, with or without its unit; a number past an end is taken as the end, and
+  the scene says so, and text that is no value is answered with the range it takes. With the focus on it the
+  arrows move it a hundredth of its range and Page Up and Page Down a tenth (with Shift one step and ten),
+  Home and End go to its ends, and Delete or a double click puts it back on its default. A choice between
+  named options is a list, a setting of two states a switch
+- **Undo and redo**: Ctrl+Z takes back the last step on the settings (a drag, a preset, a reset, the hole
+  moved or sized), and Ctrl+Shift+Z or Ctrl+Y puts it again; the bar's two buttons name the step. Looking
+  round has a history of its own: with the scene in focus Backspace goes back to the view before and
+  Shift+Backspace forward again, and the Previous view button over the scene goes back too
+- **Compare and hide**: `\` shows the scene as the preset in use was saved, and again your settings; H puts
+  the interface away and brings it back. Both, with `/` and `?`, can be turned off in the sheet of keys
+  (Single-key Shortcuts)
+- **The Bench**: the settings kept at hand for the task, in your order. Drag a setting by the mark at its left
+  onto the Bench or its button in the bar, or add it from its menu
+- **Passing a setup on**: over the presets' list, and in the deck's menu, Copy link makes a link that opens
+  the scene with your settings, Save file writes them with your saved presets, and Load file reads such a file
+- The cards show no help text: click the grip at a row's left or right-click the control (or press Shift+F10
+  or the Menu key on it, or long-press it on a touch screen) for its one-line hint, what its unit counts, its
+  full explanation, a reset to its default, copy and paste of its value, and Add to the Bench. The current
+  settings are kept in this browser across reloads
 
 ### Settings
 
@@ -113,8 +161,9 @@ and meaning; `window.space.describe()` reads the same text. The groups:
   Matter (Accretion Ring, Gas Disc, Relativistic Jets, Tidal Disruption, Star Rosette, Traced Disc, Spiral
   Galaxy), Light (Einstein Ring, Photon Ring, Light Front, Bent Light, Warp Flight), Space (Gravity Well,
   Curved Space, Space Lattice, Spinning Horizon, Hubble Flow, Observable Universe), Bodies (Magnetar, Earth,
-  Binary, Merger, Supernova) and Show (Title Card, Particle Figure). Save your own setups under a name; they
-  stay in this browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
+  Binary, Merger, Supernova) and Show (Title Card, Particle Figure). Over the list the card shows a still of
+  the preset under the pointer beside what it shows. Save your own setups under a name; they stay in this
+  browser. Every length around the hole is in black hole radii, so Black Hole Size alone scales it
 - **Playback**: Scene Motion (freeze the scene), **FPS Limit** (AUTO follows the display, or a cap of 30-240;
   motion speed does not depend on the frame rate) and FPS Counter
 - **3D View**: the ON/OFF switch at the head of the section. The field becomes a column of particles flowing
@@ -263,7 +312,8 @@ by the same players that render the mp4, so every frame on screen is the frame t
 machine falls behind, a frame is stepped without being shown, and the film slows down rather than skip ahead. It
 plays films of the scene, fractal films and reels, as JSON or as scripts. The panel opens a film from a file, or
 from a file dropped anywhere on the page or text pasted onto it; it also lists the films opened before and the
-films in `films/`, which are bundled with the page. A film whose shapes use a picture, or a reel that names
+films in `films/`, which are bundled with the page and stand on shelves by kind: Films, Reels, Fractal zooms,
+and Scratch for the trial films, which opens when asked. A film whose shapes use a picture, or a reel that names
 other files, asks for those files, and they can be opened or dropped next to the film; files in `films/` are
 found by themselves. From Scene turns the scene as it is set now into a 20 s film. Under the picture there is Play
 and Pause (Space or K) and the film's progress. Save MP4 renders the film on this machine at the quality chosen;
@@ -295,7 +345,7 @@ src/
 │   ├── workspace.tsx            # The deck over the scene: its bar, its cards and their stacks
 │   ├── film_mode.tsx            # The film mode: a film played live, opened and saved
 │   ├── settings_body.tsx        # Every setting, built once with the page
-│   ├── deck/                    # The bar with its menus and palette, a card, Changed, the Bench
+│   ├── deck/                    # The bar with its menus and palette, a card, Changed, the Bench, a mark's name
 │   ├── controls/                # Sliders, switches, presets, colours, the hint menu (hint_menu.tsx)
 │   └── ui/                      # shadcn/ui components
 ├── lib/
@@ -346,16 +396,19 @@ src/
 │   ├── settings_persistence.ts  # Keeps the current settings across reloads
 │   ├── preset_store.ts          # The built-in presets (Default, Nature's, the scenes) and the saved ones
 │   ├── setting_changes.ts       # Which settings stand off their defaults, and which way each moved
+│   ├── setting_history.ts       # The steps on the settings, and the view's own, taken back and put again
 │   ├── setting_inert.ts         # Which settings change nothing as the scene stands, for their rows
+│   ├── setting_pending.ts       # Which settings the scene is still building the effect of, for their rows
 │   ├── workspace_store.ts       # The deck: the cards open, where each stands, the Bench's pins, the folds
 │   └── film_store.ts            # The film mode: the film in it, how it plays, the films opened before
-├── hooks/                       # The palette's store, a narrow screen, what the scene waits for
+├── hooks/                       # The palette's store, a narrow screen, the preset in use, what the scene waits for
 ├── app.tsx                      # Main app component
 ├── main.tsx                     # Entry point; loads window.space in development or with ?agent
 └── index.css                    # Global styles and the bundled fonts
 mcp/space_mcp.mjs                # The space MCP server: films from a shell or an agent
 films/                           # Example films (.json and .js) and the showreel's sound scripts
 public/index.md                  # The page's description for agents
+public/presets/                  # The built-in presets' stills (scripts/preset_stills.mjs draws them)
 .claude/skills/space-scene/      # The manual for agents, with the knob map and the audit
 ```
 

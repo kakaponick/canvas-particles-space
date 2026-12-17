@@ -128,10 +128,10 @@ const TextRow = memo(function TextRow ({ field, kind }: { field: SimulationShape
         </label>
         <RowReset shown={moved} name={label} to={reset || kind.empty} onReset={putBack} />
       </div>
-      <p id={descriptionId} className="sr-only">{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
+      <p id={descriptionId} hidden>{`${hint}. Enter sets it, Shift+Enter starts a new line, Escape puts it back`}</p>
       {/* Always in its place, a line tall, so a problem that comes and goes moves no row; a screen reader
           hears it when it appears */}
-      <p id={problemId} role="status" className="ml-4 mr-5 min-h-4 truncate px-0.5 text-micro text-danger" title={problem ?? undefined}>
+      <p id={problemId} role="status" className="mx-6 min-h-4 truncate px-0.5 text-micro text-danger" title={problem ?? undefined}>
         {problem}
       </p>
     </div>

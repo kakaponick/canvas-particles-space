@@ -10,7 +10,8 @@ export function useSceneWaits () {
   const left = usePastStore(state => state.left)
   const seconds = usePastStore(state => state.seconds)
   const loads = useSceneLoadsStore(state => state.loads)
+  const parts = useSceneLoadsStore(state => state.parts)
   const names = Object.keys(loads)
   const loading = useLate(names.length > 0)
-  return { left, seconds, settling: left > 0, names: loading ? names : [] }
+  return { left, seconds, settling: left > 0, names: loading ? names : [], parts }
 }

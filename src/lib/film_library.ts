@@ -103,7 +103,7 @@ const folderNames = [...byFolder(FILES).keys()]
 const entries = new Map(Object.entries(FILES).map(([path, file]) => [folderOf(path), `${folderOf(path)}/${file}`.toLowerCase()]))
 
 // Where a title files on the shelf: "The Fourth Dimension" under F, "A reel" under R
-const shelfKey = (title: string) => title.replace(/^(?:the|an?)\s+/i, '').toLowerCase()
+export const shelfKey = (title: string) => title.replace(/^(?:the|an?)\s+/i, '').toLowerCase()
 
 function libraryFilms (): LibraryFilm[] {
   const films: LibraryFilm[] = folderNames.map(folder => {

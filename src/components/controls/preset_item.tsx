@@ -3,13 +3,15 @@ import { Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const itemAction = cn(
-  'flex h-full w-6 shrink-0 items-center justify-center text-ink-3 transition-colors duration-100 hover:text-ink',
+  'flex h-full w-6 shrink-0 items-center justify-center text-ink-2 transition-colors duration-100 hover:text-ink',
   'focus-visible:-outline-offset-2 max-md:w-11'
 )
 
 interface PresetItemProps {
+  // What the row is found by, by whoever lists it
+  id?: string
   name: string
-  // Shown on the pointer over the name while the preset is not the modified active one
+  // What the preset shows, read with its name
   description?: string
   active: boolean
   // The current setup differs from the active preset
@@ -33,6 +35,7 @@ interface PresetItemProps {
 // falling back to the page. The two actions keep their places at the row's end whether or not they are
 // there, and the second press stands in both, so the name never moves
 function PresetItem ({
+  id,
   name,
   description,
   active,
@@ -58,7 +61,8 @@ function PresetItem ({
 
   return (
     <li
-      className={cn('grid h-[1.625rem] grid-cols-[1rem_minmax(0,1fr)_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]', className)}
+      data-preset-id={id}
+      className={cn('grid h-[1.625rem] grid-cols-[1.5rem_minmax(0,1fr)_auto] items-stretch border-b border-rule text-label max-md:h-11', active && 'bg-ink/[0.07]', className)}
       // Leaving with the pointer cancels a pending Delete, unless the keyboard is on it; the focus goes back to
       // the trash button instead of falling to the page
       onMouseLeave={(event) => {
@@ -72,7 +76,8 @@ function PresetItem ({
         ref={applyButton}
         type="button"
         aria-pressed={active}
-        title={changed ? 'Click to drop the changes and return to this preset' : description}
+        aria-description={description}
+        title={changed ? 'Back to this preset as saved; Ctrl+Z brings your changes back' : undefined}
         onClick={onApply}
         className={cn(
           'flex h-full min-w-0 items-center gap-2 px-0.5 text-left transition-colors duration-100 hover:text-ink focus-visible:-outline-offset-2',
@@ -82,7 +87,7 @@ function PresetItem ({
       >
         <span className="truncate">{name}</span>
         {badge}
-        {changed && <span className="shrink-0 font-normal text-ink-3">modified</span>}
+        {changed && <span className="shrink-0 font-normal text-ink-2">changed</span>}
       </button>
 
       {/* Two places, kept for every preset: a built-in one leaves them empty */}

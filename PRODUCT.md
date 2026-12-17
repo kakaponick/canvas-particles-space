@@ -44,14 +44,19 @@ the interface exposes each term of them as a knob in physical units, where 1 is 
 - About 700 settings in 28 categories (`src/lib/settings_categories.ts`, `src/components/settings_body.tsx`):
   sliders with units, colours, switches, shapes and words, a palette of particle colours, the frame rate.
 - Presets: built-in and saved in this browser; apply, update, delete, save as; the active one says when the
-  settings have moved away from it.
-- A search over every setting by name, hint, group and category.
-- A one-line hint and a reset to the default for every control, in its context menu.
-- Gestures on the scene itself (the hole, the camera, the speed) and their keys (docs/ux.md).
+  settings have moved away from it, and one key shows the scene as it was saved. A setup is passed on as a
+  link or a file.
+- A palette over every setting by name, hint, group and category, and over the categories, the presets and
+  the deck's commands.
+- Every step on the settings is taken back and put again.
+- A one-line hint, the full explanation, copy, paste and a reset to the default for every control, in its
+  context menu; a number is typed as well as dragged.
+- Gestures on the scene itself (the hole, the camera, the speed) and their keys (docs/ux_scene.md).
 - Films: a library, a player with chapters, speed, loop and full screen, a timeline of lanes and keys that can
   be edited, rendering to mp4, sharing.
-- The information architecture is frozen for this redesign: which setting sits in which category and group,
-  and what each control does (the operator, 17.12.2026: "UX is kept as it is for now").
+- Which setting sits in which category and group is frozen (the operator, 17.12.2026: "UX is kept as it is
+  for now"). What each control does is not: the operator's later word, "apply every finding of both audits",
+  opened it, and docs/ux.md says what each does.
 - Text of the interface is English; a film's own title is in its film's language.
 
 ## Brand Commitments
@@ -74,5 +79,7 @@ a source of functional requirements.
 
 ## Accessibility & Inclusion
 
-Keyboard reach for every control and gesture, screen-reader names and values with units, forced-colours
-support, reduced motion honoured, touch targets of 44 px on the narrow sheet (docs/ux.md holds these today).
+Keyboard reach for every control and gesture, screen-reader names and values with units, the page's parts
+named, its headings in order and a way past the scene, single-key shortcuts that can be turned off,
+forced-colours support, reduced motion honoured, touch targets of 44 px on the narrow sheet (docs/ux.md
+holds these today).

@@ -147,6 +147,153 @@ export default function world ({ law }, m) {
     }
   }
 
+  // The 3D camera circles the point at the hole's depth on the line of flight (cameraPose); a hole that stands off
+  // that line, anchored aside or following the pointer, the hand's turn keeps where it is by moving the camera across
+  // its own axes as orbitShift says (camera_pose.ts, particle_canvas.tsx's turnTo): M d + v held, d the hole's place
+  // from that point in radii, (hole - vanishing point) over the shadow's radius at full size. Turned alone, the hole
+  // swings across the screen
+  law('A turn of the 3D camera with orbitShift\'s move keeps a hole that stands off the line of flight where the camera sees it, as large: anchored a quarter of the frame from its middle, turned 60° round and 30° up, its place within 0.05 px and its shadow\'s radius within 1e-4 of itself, where the turn alone moves it over 100 px', t => {
+    const { DEGREE } = m.units
+    const { orbitShift } = m.camera_pose
+    const settings = { fieldEnabled: false, threeD: true, cameraFloat: 0, cameraBank: 0, cameraYaw: 40, cameraPitch: 20, blackHoleFollowing: false, blackHoleX: 0.25, blackHoleY: 0.35 }
+    const drawn = (turnedTo) => {
+      const { scene, input } = sceneOf(m, { ...settings, ...turnedTo })
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
+      const hole = { x: 0, y: 0, radius: 0 }
+      scene.seeHole(hole)
+      const zoom = { zoom: 1, x: 0, y: 0, centreX: 0, centreY: 0, radius: 0, width: 0, height: 0 }
+      scene.seeZoom(zoom)
+      return { hole, away: [(scene.hole.x - scene.frame.vanishX) / zoom.radius, (scene.hole.y - scene.frame.vanishY) / zoom.radius] }
+    }
+    const { hole: before, away } = drawn({})
+    t.above('the hole off the frame\'s middle, px', Math.hypot(before.x - 960, before.y - 540), 300)
+    const move = { right: 0, up: 0, in: 0 }
+    orbitShift(40 * DEGREE, 20 * DEGREE, 100 * DEGREE, 50 * DEGREE, away[0], away[1], 0, move, new Float64Array(9))
+    const { hole: alone } = drawn({ cameraYaw: 100, cameraPitch: 50 })
+    t.above('turned alone, how far the hole swings, px', Math.hypot(alone.x - before.x, alone.y - before.y), 100)
+    const { hole: after } = drawn({ cameraYaw: 100, cameraPitch: 50, cameraMoveRight: move.right, cameraMoveUp: move.up, cameraMoveIn: move.in })
+    t.near('turned with the move, across, px', after.x, before.x, 0.05)
+    t.near('and down, px', after.y, before.y, 0.05)
+    t.within('its shadow\'s radius', after.radius, before.radius, 1e-4)
+  })
+
+  // A handle on the hole (hole_handles.ts, particle_canvas.tsx): the tip of the spin's axis is drawn where the camera
+  // sees the axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis
+  // the camera sees there (axisLaid). The scene's own sight of the spin, which its shadow, lens and ring are drawn
+  // by, is seeSpins' (companion.ts); the frame's turn is the pose's in the card's floats, which holds an angle to 1e-6
+  law('The spin\'s axis a handle shows is the axis the scene sees, and a drag of its tip lays the axis shown there: axisSeen\'s lean from the line to the camera and its turn on the screen against the frame\'s own, within 1e-5 rad at rest and with the camera turned, rolled and looking aside; axisLaid of axisSeen gives Spin Tilt and Spin Axis back within a thousandth of a degree, the tip on the camera\'s side and on the far one', t => {
+    const { DEGREE } = m.units
+    const { axisSeen, axisLaid } = m.camera_pose
+    const seen = { x: 0, y: 0, toward: 0 }
+    const laid = { spinTilt: 0, spinAxis: 0 }
+    const cameras = [
+      ['3D off', { threeD: false }],
+      ['Orbit Angle 40, Elevation 20', { threeD: true, cameraYaw: 40, cameraPitch: 20 }],
+      ['Orbit Angle -130, Elevation -60, Roll 25, Look Aside 10', { threeD: true, cameraYaw: -130, cameraPitch: -60, cameraRoll: 25, cameraLookYaw: 10 }]
+    ]
+    let far = 0
+    for (const [where, camera] of cameras) {
+      for (const [tilt, axis] of [[80, 0], [35, 120], [140, -75], [90, 90], [5, 10]]) {
+        const { scene, input } = sceneOf(m, { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, blackHoleSpin: 0.6, spinTilt: tilt, spinAxis: axis, ...camera })
+        for (let frame = 0; frame < 2; frame++) scene.advance(1 / REFERENCE_FPS, input)
+        const { composite } = scene.frame
+        const what = `${where}, Spin Tilt ${tilt}, Spin Axis ${axis}`
+        axisSeen(seen, tilt, axis, composite.turn)
+        if (seen.toward < 0) far++
+        t.near(`${what}: its length`, Math.hypot(seen.x, seen.y, seen.toward), 1, 1e-6)
+        t.near(`${what}: its lean from the line to the camera against the frame's, rad`, Math.atan2(Math.hypot(seen.x, seen.y), seen.toward), composite.spinTilt, 1e-5)
+        // Its turn on the screen, from up toward the left, the short way round
+        const turn = Math.atan2(-seen.x, -seen.y) - composite.spinAxis
+        t.near(`${what}: its turn on the screen against the frame's, rad`, turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI)), 0, 1e-5)
+        axisLaid(laid, seen.x, seen.y, seen.toward >= 0, composite.turn, axis)
+        t.near(`${what}: laid from where it is seen, Spin Tilt`, laid.spinTilt, tilt, 1e-3)
+        const back = laid.spinAxis - axis
+        t.near(`${what}: and Spin Axis, off`, back - 360 * Math.round(back / 360), 0, 1e-3)
+      }
+    }
+    t.above('the cases whose tip is the end away from the camera', far, 3)
+    // Past its whole length the tip is held there: side-on to the camera at rest, its way kept
+    const rest = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    axisLaid(laid, 3, -4, true, rest, 0)
+    t.near('a tip five lengths out, right and up, at rest: Spin Tilt', laid.spinTilt, 90, 1e-9)
+    t.near('and Spin Axis, round to the right of up', laid.spinAxis, -Math.atan2(3, 4) / DEGREE, 1e-9)
+    axisLaid(laid, 0, 0, true, rest, 33)
+    t.near('a tip at the hole\'s middle: Spin Tilt', laid.spinTilt, 0, 1e-9)
+    t.near('and the Spin Axis it had', laid.spinAxis, 33, 1e-9)
+  })
+
+  // A hand carries the second hole by the two settings that place it (particle_canvas.tsx's carrySecond): the pair
+  // turns in its own plane about the centre the two keep, where the hole's place puts it, so the point under the
+  // pointer is where the pointer's ray meets that plane, and the knobs move the pair by what they are moved (stepPair)
+  law('A second hole carried to a point of the screen stands there: with the Distance and the Orbit Phase scene.placeSecondFor gives, the next frame draws it within 0.01 px of the point, the main hole the rest of the gap the other way from a centre that has not moved; with the camera at rest and turned, moved and zoomed, the plane tilted, the gap closed by Inspiral and the plane carried by precession', t => {
+    const { secondOnScreen } = m.camera_pose
+    const pairs = [
+      ['3D off, the plane the screen\'s', { threeD: false, companionSize: 0.5 }],
+      ['3D off, zoomed 2.5 and panned', { threeD: false, companionSize: 0.5, cameraZoom: 2.5, cameraX: 1.5, cameraY: -1 }],
+      ['Orbit Angle 40, Elevation 20, Orbit Tilt 40 toward 30', { threeD: true, cameraYaw: 40, cameraPitch: 20, companionSize: 0.7, companionTilt: 40, companionNode: 30 }],
+      ['turned, moved, rolled and zoomed, Size 3, Inspiral 300', { threeD: true, cameraYaw: -70, cameraPitch: 35, cameraRoll: 20, cameraMoveRight: 3, cameraMoveUp: -2, cameraMoveIn: 4, cameraZoom: 1.6, companionSize: 3, companionDistance: 14, companionTilt: 60, companionNode: -100, companionInspiral: 300 }],
+      ['both holes spinning off the orbit, Precession 40', { threeD: true, cameraYaw: 25, cameraPitch: -15, companionSize: 0.5, companionTilt: 30, companionNode: 60, blackHoleSpin: 0.9, spinTilt: 50, companionOwnSpin: 0.9, companionSpinTilt: 120, companionSpinAxis: 70, companionPrecession: 40, companionInspiral: 20 }]
+    ]
+    const drawn = { x: 0, y: 0, radius: 0 }
+    const placed = { distance: 0, phase: 0, gap: 0 }
+    for (const [what, settings] of pairs) {
+      const { scene, input } = sceneOf(m, { fieldEnabled: false, cameraFloat: 0, cameraBank: 0, blackHoleFollowing: false, blackHoleX: 0.45, blackHoleY: 0.55, ...settings })
+      // A second of the pair's own turning, so the gap and the phase are its own and its plane has been carried
+      for (let frame = 0; frame < 60; frame++) scene.advance(1 / REFERENCE_FPS, input)
+      secondOnScreen(drawn, scene.frame.composite)
+      t.above(`${what}: the second hole is drawn, its shadow's radius, px`, drawn.radius, 5)
+      const before = scene.measure().pair
+      if (settings.companionInspiral) t.above(`${what}: radii the waves have closed the gap below Distance`, input.settings.companionDistance - before.gap, 1e-3)
+      // The pair's centre on the screen before the carry: the two holes' places by their masses' shares
+      const { step } = scene.frame
+      const share = settings.companionSize / (1 + settings.companionSize)
+      const centre = [0, 1, 2].map(axis => step[`holeWorld${'XYZ'[axis]}`] + (step[`companionWorld${'XYZ'[axis]}`] - step[`holeWorld${'XYZ'[axis]}`]) * share)
+      for (const [dx, dy] of [[140, -90], [-260, 60], [30, 210]]) {
+        const x = drawn.x + dx
+        const y = drawn.y + dy
+        t.is(`${what}, ${dx} px across and ${dy} down: a place is found`, scene.placeSecondFor(x, y, placed), true)
+        input.settings.companionDistance = placed.distance
+        input.settings.companionPhase = placed.phase
+        // A frame with no time in it moves the pair by what the knobs moved alone
+        scene.advance(0, input)
+        secondOnScreen(drawn, scene.frame.composite)
+        t.near(`${what}, ${dx} px across and ${dy} down: the second hole across, px`, drawn.x, x, 0.01)
+        t.near('and down, px', drawn.y, y, 0.01)
+        t.near('the gap it stands at against the one the carry gave, radii', scene.measure().pair.gap, placed.gap, 1e-9)
+        const now = [0, 1, 2].map(axis => step[`holeWorld${'XYZ'[axis]}`] + (step[`companionWorld${'XYZ'[axis]}`] - step[`holeWorld${'XYZ'[axis]}`]) * share)
+        t.near('the centre the pair keeps, moved, of the gap', Math.hypot(now[0] - centre[0], now[1] - centre[1], now[2] - centre[2]) / Math.hypot(step.companionWorldX - step.holeWorldX, step.companionWorldY - step.holeWorldY, step.companionWorldZ - step.holeWorldZ), 0, 1e-9)
+      }
+    }
+    // No second hole, and the two become one: no place to carry it to
+    const { scene: lone, input: loneInput } = sceneOf(m, { fieldEnabled: false, companionSize: 0 })
+    lone.advance(1 / REFERENCE_FPS, loneInput)
+    t.is('with no second hole no place is given', lone.placeSecondFor(900, 500, placed), false)
+    const { scene: one, input: oneInput } = sceneOf(m, { fieldEnabled: false, companionSize: 0.5, companionDistance: 0.5 })
+    for (let frame = 0; frame < 2; frame++) one.advance(1 / REFERENCE_FPS, oneInput)
+    t.is('nor once the two are one', one.placeSecondFor(900, 500, placed), false)
+  })
+
+  // Orbit Speed runs the pair's time, and at 0 it stands: the pair neither turns nor closes, whatever Inspiral says.
+  // The closing's span to any gap is then without end, and closedGap, its inverse, closes nothing; read as a root of
+  // 0 times that span it was no number, and the pair's gap with it
+  law('A pair whose time stands closes nothing: at Orbit Speed 0 with Inspiral 300 a second of frames leaves the gap and the phase where they were, where Orbit Speed 1 closes it; closedGap of a closing of none, or of one with no top speed, is 0', t => {
+    const { closedGap } = m.companion
+    const settings = { fieldEnabled: false, threeD: false, companionSize: 0.7, companionDistance: 6, companionInspiral: 300 }
+    const { scene, input } = sceneOf(m, settings)
+    for (let frame = 0; frame < 30; frame++) scene.advance(1 / REFERENCE_FPS, input)
+    const turning = scene.measure().pair
+    t.above('radii Orbit Speed 1 has closed the gap in half a second', 6 - turning.gap, 1e-3)
+    input.settings.companionSpeed = 0
+    for (let frame = 0; frame < 60; frame++) scene.advance(1 / REFERENCE_FPS, input)
+    const stood = scene.measure().pair
+    t.near('the gap after a second at Orbit Speed 0, radii, against the gap before it', stood.gap, turning.gap, 1e-12)
+    t.near('and the phase, rad', stood.phase, turning.phase, 1e-12)
+    t.is('the two still apart', stood.since < 0, true)
+    t.is('closedGap of a closing of none', closedGap(15, 0, 0, 1 / 60), 0)
+    t.is('and of a closing with no top speed', closedGap(15, 2400, 0, 1 / 60), 0)
+    t.above('where a closing with a top speed closes, r_s in a frame', closedGap(15, 2400, 25, 1 / 60), 1e-4)
+  })
+
   law('One time: a second stepped as 60 frames and as 240 leaves the hole\'s place, the camera and the pair\'s phase the same within 1e-6 of their size', t => {
     const slow = secondIn(REFERENCE_FPS)
     const fast = secondIn(4 * REFERENCE_FPS)

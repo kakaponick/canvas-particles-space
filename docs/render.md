@@ -85,10 +85,15 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   reads is a chunk too (the magnetosphere's, the jets', the remnant's, the merger's phases: `*_load.ts`; a
   planet's map, a picture, is read so), fetched when the effect is first shown and handed to the scene, which never stalls on one and
   says what the effect does before it comes; a film's render reads it before its first frame.
-- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, before the first frame, in
-  a detached element the open panel attaches (a long task while the scene runs makes the next frame jump). A
-  category not on show stays mounted and hidden, each toggle is a leaf bound to its own setting, each slider
-  subscribes to its own through `SettingSlider`, and `settings_persistence.ts` writes in idle time.
+- **Opening Settings builds nothing.** `SettingsBody` is built once with the page, before the first frame,
+  each category into a detached element of its own that its card takes in (`deck/hosts.ts`; a long task while
+  the scene runs makes the next frame jump). The browser builds what it draws a kind of thing with the first
+  time it draws one, and the scene's frames wait for it: a row is drawn with nothing a card's first draw
+  would build (a slider's ticks are one path, never a gradient), and what the palette's list is drawn with
+  is paid as the page loads, two of its lines drawn and changed twice, too faint to see, in the page's first
+  idle moment (`drawChangeOnce`, called by `workspace.tsx`). A category not on show stays mounted, in no document, each
+  toggle is a leaf bound to its own setting, each slider subscribes to its own through `SettingSlider`, and
+  `settings_persistence.ts` writes in idle time.
 - **The field is the graphics card's.** Only `scene.measure()`, asked on demand, reads its records back
   (`read` in `field_feedback.ts`). The main thread makes a particle only when the field grows
   (`spawnParticle`, sent once, `fieldBorn`, carried through its past by `settle`); after that the step moves

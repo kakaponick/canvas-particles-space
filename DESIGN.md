@@ -8,8 +8,8 @@ colors:
   rule: "#2c2c2c"
   rule-strong: "#4d4d4d"
   ink: "#e9e7e2"
-  ink-2: "#a9a7a2"
-  ink-3: "#807f7b"
+  ink-2: "#b4b2ad"
+  ink-3: "#8f8e8a"
   up: "#8fbcff"
   down: "#ff9169"
   now: "#f1c15b"
@@ -41,8 +41,8 @@ rounded:
 spacing:
   row: "1.625rem"
   row-touch: "2.75rem"
-  mark-cell: "1rem"
-  reset-cell: "1.25rem"
+  mark-cell: "1.5rem"
+  reset-cell: "1.5rem"
   bar: "2.5rem"
   card-header: "2rem"
   card-line: "1.75rem"
@@ -78,7 +78,7 @@ its default and its residual, so a moved number shows itself where it stands.
 
 The system refuses the floating dev-GUI: a glass panel, one neon accent, every group in a box, a window as
 tall as the screen whatever it holds. This file says what the deck looks like and why; what it does is in
-`docs/ux.md`, and who it is for in `PRODUCT.md`.
+`docs/ux.md`, what the hand does on the scene in `docs/ux_scene.md`, and who it is for in `PRODUCT.md`.
 
 **Key Characteristics:**
 - An achromatic shell: hue is data alone.
@@ -106,18 +106,21 @@ which way a setting moved; a value with no order (a colour, a shape, words) is `
 
 ### Tertiary
 - **Now amber** (`now`): time in film mode: the timeline's playhead, the seek bar's fill and handle.
-- **Danger red** (`danger`): what is wrong or cannot be taken back: a problem's line, an armed reset or
-  delete, a menu's item with no way back.
+- **Danger red** (`danger`): what is wrong or cannot be taken back: a problem's line, the range said to a
+  typed text that is no value, an armed delete, a menu's item with no way back.
 
 ### Neutral
-- **Carbon** (`carbon`): the deepest ground: the search field, the text on a selection, the stroke round the
-  words over the scene.
+- **Carbon** (`carbon`): the deepest ground: the search field, the text on a selection, the plate under the
+  words and the controls over the scene.
 - **Surface** (`surface`): a card's ground and the bar's.
 - **Raised** (`raised`): the one raised step: a card's header, a menu.
 - **Hairlines** (`rule`, `rule-strong`): the rule under a row and inside a menu; the stronger, a card's
   edge, a group's rule, an axis's baseline, a control's border.
-- **Second and third ink** (`ink-2`, `ink-3`): controls at rest, counts, a hint's text; the third, notes,
-  ticks, placeholders, a category that is off.
+- **Second and third ink** (`ink-2`, `ink-3`): the second, controls at rest, counts, a hint's text, the
+  palette's placeholder, a category that draws nothing; the third, ticks, a note, a card field's
+  placeholder, a menu item's icon, a switch that is off, what cannot be pressed, a row that changes nothing.
+  The third stands where it still reads as text, 4.5 to 1 and over, on every ground of the shell, a row
+  under the pointer included (`tailwind.config.js`).
 
 ### Named Rules
 **The Data Hue Rule.** Hue is data alone, one colour to one job. A colour's swatch and a palette colour's
@@ -125,8 +128,9 @@ share slider show the value itself, which is data too. Nothing else is tinted: a
 move what the picture's white looks like.
 
 **The Form First Rule.** State is said by form before hue. A row's mark is a point up, a point down or a
-square; the mark of a group or of a folded tab is hollow, for what is inside; a switch is filled or hollow.
-Under forced colours every mark is the system's text colour.
+square; the mark of a group is hollow, for what is inside; a switch is filled or hollow. Under forced colours
+every mark is the system's text colour, and an axis keeps its baseline, ticks, notch, needle and residual,
+which are drawn as grounds, in the system's inks (`src/index.css`).
 
 **The Inverse Video Rule.** Selection is ink for ground and carbon for text: the button of a card on show,
 the menu that is open, the palette's line under the arrows, the film on show. Its focus ring is carbon,
@@ -142,15 +146,20 @@ already ship with the page for the films' captions. Orbitron and Unbounded are t
 title faces, and no panel is set in them.
 
 ### Hierarchy
-- **Title** (600, 0.9375rem/1.25rem): the films panel's name and a dialog's.
-- **Label** (400, 0.8125rem/1rem): a row's name, a family's name, a menu's item, prose; 600 for a card's
-  name and a group's heading.
-- **Data** (Geist Mono 500, 0.75rem/1rem, tabular figures): a value with its unit, a colour's hex, a film's
-  time.
-- **Micro** (400, 0.6875rem/1rem): a category's state line, a note, the Reset button; in Geist Mono, a count.
+- **Title** (600, `--type-title`, 0.9375rem/1.25rem): the films panel's name and a dialog's.
+- **Label** (400, `--type-label`, 0.8125rem/1rem): a row's name, a family's name, a menu's item, prose; 600
+  for a card's name and a group's heading.
+- **Data** (Geist Mono 500, `--type-data`, 0.75rem/1rem, tabular figures): a value with its unit, a colour's
+  hex, a film's time.
+- **Micro** (400, `--type-micro`, 0.6875rem/1rem): a category's state line, a note, the Reset button; in
+  Geist Mono, a count.
 
 These four are the only sizes of type (`text-title`, `text-label`, `text-data`, `text-micro`,
-`tailwind.config.js`), in the film mode as in the deck.
+`tailwind.config.js`), in the film mode as in the deck. Each is a variable of `src/index.css`, and a step
+larger under 768 px, where the screen is a phone's, held at arm's length: 1.0625rem, 0.9375rem, 0.875rem and
+0.75rem, Label and Data on a line of 1.25rem (`--type-line`). A figure that is part of a sign is no size of
+the type: the count on the corner of a tool's sign in a narrow bar, the seconds inside the player's skip,
+the letter on an end of the gizmo.
 
 ### Named Rules
 **The One Width Rule.** A number is Geist Mono in tabular figures and carries its unit; a name never is.
@@ -160,19 +169,34 @@ Emphasis is a weight or a step of ink, never a larger size, capitals or tracking
 
 The scene is full bleed, and the deck is measured in rem.
 
-- **The bar** is one line along the top, 2.5rem (`--bar`; 2.75rem below 768 px): the palette's field, 15rem,
-  the families' names, and at the right end the buttons for what is not a category.
+- **The bar** is one line along the top, 2.5rem (`--bar`; below 768 px 2.75rem over its hairline, a tool
+  44 px tall): the palette's field, 15rem
+  and no narrower than 10rem, the families' names, and at the right end the toolbar of what is not a
+  category, each tool 2.5rem wide or as wide as its sign, name and count. It folds by what fits, the tools'
+  names first, then the families into one button, where the names have their room again, then the names.
 - **A card's width** is its columns of rows (`COLUMN_REM`, 19rem each, `src/store/workspace_store.ts`): a
-  stack along an edge is one column, a floating category one to four. Its height is what it holds, up to the
-  window; no card stands half empty.
-- **A card's lines**: a 2rem `raised` header; under it one 1.75rem line that is always there (what the
-  category is, its reset, its switch; a list's legend); rows of 1.625rem on one grid (`.row`): 1rem for the
-  mark and the grip, the control, 1.25rem for the reset.
+  stack along an edge is one column, a floating category one to four, and left alone no more than stand to
+  one side of the frame's middle. Its height is what it holds, up to the window, or the height its user gave
+  it; no card stands half empty.
+- **The frame's middle is the hole's**: 0.11 of the window's shorter side to each side of it, its shadow and
+  ring at their defaults. A card opened from the bar stands beside it, not across it, and clear of a kept
+  card that floats there.
+- **A card's lines**: a 2rem `raised` header; under it one line that is always there (what the category is,
+  its reset, its switch; a list's legend), 1.75rem, or 2.5rem for two lines of text where the card is one
+  column wide (`--settings-head`); rows of 1.625rem on one grid (`.row`): 1.5rem for the mark and the grip,
+  the control, 1.5rem for the reset. A group's head keeps the same two cells, for its mark and its fold, so
+  names stand on one edge down a card.
 - **Rhythm**: a group starts 1rem under the last, Fine Tuning 1.5rem under, across every column. Rows flow
-  down the columns (`.pane-columns`), no group cut between two.
-- **Over the scene**, words centre on what the stacks leave free (`--dock-left`, `--dock-right`).
-- **Below 768 px** one card shows, as a sheet along the bottom, 46dvh at most, in one column; rows are
-  2.75rem.
+  down the columns (`.pane-columns`), which end level: no row is cut between two and a group's name stays
+  with its first row; a group that goes on at the top of the next column is named there again ("Gravity,
+  continued"), a row tall, in the micro size and the second ink, level with the second row beside it.
+- **Over the scene**, words centre on what the stacks leave free (`--dock-left`, `--dock-right`) and move
+  clear of a card that stands in their place; the view's controls stand at the foot of the right side, clear
+  of a stack docked there and to the left of a card that floats over their place (`--nav-shift`), and below
+  768 px under the bar at the right.
+- **Below 768 px** one card shows, as a sheet along the bottom, in one column, at one of three heights: its
+  header alone, 46dvh at most, or all but 0.5rem under the bar. Rows are 2.75rem, and so are a card's header
+  and a line of the bar's menus and of the palette.
 
 **The Still Card Rule.** Nothing in a card moves when a value does: widths are fixed rem, a cell or a line is
 there whether or not it shows anything, a count keeps its width.
@@ -181,83 +205,153 @@ there whether or not it shows anything, a count keeps its width.
 
 One elevation: a raised ground with its edge. There are no shadows, no blur and no glass: frame time over a
 WebGL canvas is the constraint. A `box-shadow` is only ever a drawn line (a hollow mark, the seek bar's focus
-ring). The words over the scene hold on any picture by a 3 px carbon stroke round each letter
-(`.scene-words`), not by a box.
+ring). The words over the scene hold on the brightest picture on a flat plate of 75% carbon, as the controls
+over it stand on 85%.
 
 Motion is as flat: a colour changes in 100 ms; a card comes in once, 0.375rem from under the bar in 140 ms
-(`card-in`), and the seek bar thickens by a scale in 150 ms, neither of them under reduced motion.
+(`card-in`), and the seek bar thickens by a scale in 150 ms, neither of them under reduced motion. The sheet
+of controls dims the page behind it with 70% black, flat.
 
 ## Shapes
 
 Corners are square: the shell's radius (`rounded-sm`, `--radius` less 4 px) comes to nothing. Round forms
-belong to the switch, the seek bar and a dot mark. Lines are 1 px, a needle and a residual 2 px. Marks are
-small solids: a point or a square 7 by 6 px for a row, a hollow 5 px square for a group, a 12 px diamond for
-a timeline's key. A dashed line is a place to put something (a stack's column while a card is carried, the
-empty Bench) or a lesser rule (Fine Tuning). Icons are Lucide outlines, 1rem at a 1.75 stroke. The focus
-ring is 2 px of ink, 1 px out, or
-inside a row's edge.
+belong to the switch, the seek bar, a dot mark, a count on a sign's corner, the gizmo's ends, the ring on
+the hole and the ring that turns while something is waited for. Lines are 1 px, a needle and a residual
+2 px. Marks are small solids: a point or a square 7 by 6 px for a row, a hollow 5 px square for a group, a
+4 px square for a category whose card stands, a 12 px diamond for a timeline's key. A dashed line is a place
+to put something (a stack's column while a card is carried, the empty Bench, the Bench's button while a
+setting is carried, the frame's middle while the hole is) or a lesser rule (Fine Tuning). Icons are Lucide
+outlines, 1rem at a 1.75 stroke; the Bench's is a bookmark, in the bar, on its card and in a row's menu. The
+focus ring is 2 px of ink, 1 px out, or inside a row's edge.
 
 ## Components
 
 Files are under `src/components/`.
 
 ### Bar (`deck/bar.tsx`)
-A `surface` line over the scene with a strong hairline under it. A family's name and a button are `ink-2`
-at rest, ink on a 10% ink ground under the pointer, inverse while its menu or its card is open; a count
-beside a name is Micro in Geist Mono in a slot that is there while empty. A menu is a 16rem `surface` list
-under its name: icon, name, count, and the category's switch in a cell of its own; a category that draws
-nothing is `ink-3`. The palette's list is the same ground; the line under the arrows is inverse, and what was
-typed is underlined in the name.
+A `surface` line over the scene with a strong hairline under it. A family's name and a tool are `ink-2` at
+rest, ink on a 10% ink ground under the pointer, inverse while its menu or its card is open; a tool with
+nothing to do (undo with no step) is `ink-3`. A count beside a name is Micro in Geist Mono in a slot that is
+there, blank, while it counts nothing; under 768 px it is a small inverse pill on the sign's corner, there while it counts
+something. A menu is a 16rem `surface` list under its name: icon, name, the mark of a card that stands, the
+count, and in a 3.5rem cell of its own the category's switch, the row's own pill, or the word of a category
+that has none and draws nothing; the name of a category that draws nothing is `ink-2`, and the Presets row
+says the preset in use after its name in Micro `ink-2`. The palette's list
+is the same ground, 32rem wide: the line under the arrows is inverse, what was typed is underlined in the
+name, a setting's value is Data in the colour of the way it moved, led by its sign, and where it lives is
+Micro. Between the families and the tools the bar names the preset in use in Micro, its name in 500 ink and
+"· changed" in `ink-2`, no narrower than 4.5rem and gone once the families fold into one button, with the
+frame rate before it in Data while FPS Counter is on; a comparison puts an ink-edged Micro chip in the
+preset's place.
 
 ### Card (`deck/card.tsx`)
-A `surface` block as large as what it holds: a `raised` header (icon, the name in 600 Label, its count, and
-`ink-3` icon buttons: keep or roll up, its menu, close), then its rows. A peek and a floating card are edged
-all round with a strong hairline; a stack is one column on an edge, its cards parted by a strong hairline. A
-carried card's places are dashed outlines of the two columns, the one reached filled with 15% ink, and a 2 px
-ink line where the card would stand.
+A `surface` block as large as what it holds: a `raised` header (its icon, which is the keyboard's handle,
+the name in 600 Label, its count while it is rolled up (the Bench's always), in a slot that is there while
+empty, and `ink-2` icon buttons: roll up, keep, its menu, close), then its rows. A
+peek and a floating card are edged all round with a strong hairline; a stack is one column on an edge, its
+cards parted by a strong hairline. A carried card's places are dashed outlines of the two columns, each
+named, the one reached filled with 15% ink, and a 2 px ink line where the card would stand.
 
 ### Axis row (`controls/slider_control.tsx`), the signature
 The name at the left and the value at the right, over a 6% ink tint from the low end to the value. At the
 row's foot: a strong-hairline baseline, `ink-3` ticks at round values, an ink notch at the default, a needle
 at the value, and between the two the residual bar in the colour of the way the value moved, which the
-leading mark and the value take too.
+leading mark and the value take too. Off its default the value is led by the default and an arrow, in Micro
+`ink-3`. The number's field is `carbon` with a 1 px ink edge over the value's place, 7.5rem wide; while its
+text is no value its edge is `danger`, and the range it takes is said in Micro `danger` where the name
+stands.
 
-### Other rows (`controls/settings_section.tsx`, `controls/row_parts.tsx`)
-A switch (a pill 1.75 by 1rem), a colour (a square swatch, its hex in Data) and a text stand on the row's
-grid over a hairline; a text keeps a Micro line under it for its problem, in `danger`. The grip takes the
-mark's place and colour under the pointer; the reset is an `ink-3` icon in the last cell. A row whose setting
-changes nothing as the scene stands has its name in `ink-3`, and on its default its value, its needle and
-its notch too.
+### Other rows (`controls/settings_section.tsx`, `controls/setting_slider.tsx`, `controls/row_parts.tsx`)
+A switch (a pill 1.75 by 1rem), a choice (the option's name in Data with a chevron, which opens the list), a
+colour (a square swatch, its hex in Data) and a text stand on the row's grid over a hairline; a text keeps a
+Micro line under it for its problem, in `danger`. Off its default a switch or a choice is led by the
+default's side or name and an arrow, in Micro Geist Mono `ink-3`, a colour by its default's swatch and the
+arrow. The grip takes the mark's place and colour under the pointer or the focus; the reset is an `ink-3`
+icon in the last cell. A row whose setting changes nothing as
+the scene stands has its name in `ink-3`, and on its default its value, its needle and its notch too. A row
+whose change the scene is still building has a ring in the mark's place, 0.5rem, 1.5 px of `ink-3` with an
+ink top, turning once in 0.9 s and still under reduced motion.
 
 ### A category's rows (`controls/settings_section.tsx`, `deck/changed_list.tsx`)
-Over the rows one Micro line, `ink-3`, or ink while it says how to bring the category back, with a Reset
-button and the switch at its right, and a strong hairline under it, on which every column's first row
-starts. A group is a strong hairline and a 600 Label heading, never a frame; a
-group of Fine Tuning is 500 in `ink-2`. In the Changed card a category's name is a Micro heading over its
-rows.
+Over the rows one Micro line, `ink-2`, that says what the category is (in ink the state of one with no
+switch while it draws nothing: paused, neutral), with a Reset button and the switch at its right, and a strong hairline under it, on which every column's first row
+starts. In a card of one column its words take two lines of a like length, cut after that. A group is a
+strong hairline and a 600 Label heading, never a frame; a group of Fine Tuning is 500 in `ink-2`. In the
+Changed card the first line is the legend of the three marks, and a category's name is a Micro heading over
+its rows.
 
-### Buttons and menus (`controls/pop_menu.tsx`, `controls/hint_menu.tsx`)
-A button is an outline: a strong hairline and `ink-2`, ink under the pointer. Armed, a reset or a delete
-turns `danger` on a 10% `danger` ground. A menu is `raised` with a strong-hairline edge; a button whose menu
-is open holds a 15% ink ground.
+### Presets (`controls/preset_control.tsx`, `controls/preset_item.tsx`)
+Under the card's line, which holds no Reset here, a strip 4.125rem tall that keeps its place while the list
+scrolls: the preset's still, 6 by 3.375rem on `carbon` inside a hairline (a saved preset's plate says
+"saved" in Micro `ink-3`), beside three Micro lines at most, `ink-2` with the preset's name in ink. Then the
+save button and three outline buttons in
+Micro, words alone, and under them the list. A preset is a row on the cards' grid: the one in use has a 5 px
+dot in the leading cell, a 7% ink ground and its name in 500.
 
-### Over the scene (`controls/interaction_hints.tsx`, `scene_menu.tsx`)
-The hints are Label words with the carbon stroke, no ground. What is said for a moment in their place (the
-hole's switch, a value the hand moves) is one line on an 85% carbon ground with a strong hairline, its number
-in Data. Reset view is the same ground as an outline button at the scene's foot, right of the middle. The
-scene's menu is a row's menu: `raised`, a Micro line that names what it is for, items with an `ink-3` icon
-and, at the right, the key that does the same in Micro Geist Mono.
+### Buttons, menus and tips (`controls/pop_menu.tsx`, `controls/hint_menu.tsx`, `deck/tips.tsx`)
+A button is an outline: a strong hairline and `ink-2`, ink under the pointer. Armed, a preset's delete
+turns `danger` on a 10% `danger` ground; a reset, which a step takes back, has no armed state. A menu is
+`raised` with a strong-hairline edge; a button whose menu is open holds a 15% ink ground. An item in the
+keyboard's focus is ringed in ink over its 10% ink ground, and is 2.75rem tall under a finger. An item that
+is one of a set carries a check while it holds; a row's menu names the control in 600 Label over its hint in
+`ink-2`, its default and value in Data, what its unit counts in `ink-2`, and its items lead with an `ink-3`
+icon. The name of a control drawn as a mark is a tip: Micro ink on `raised` with a strong-hairline edge,
+18rem at most, 6 px under its control, or over it where the window ends.
+
+### The sheet of controls (`controls_sheet.tsx`, `controls/shortcut_list.tsx`)
+A `raised` dialog with a strong-hairline edge, 64rem at most, its name in Title. Each group of gestures is a
+600 Micro name in `ink-2` over a list in columns of 22rem: a key is a cap, Micro on a 6% ink ground with a
+30% ink edge, and what it does is Label. The hand's settings under them are rows of the cards, two columns.
+
+### Over the scene (`scene_nav.tsx`, `scene_marks.tsx`, `controls/interaction_hints.tsx`, `scene_menu.tsx`)
+**The view's controls** are one cluster at the foot of the scene's right side: the gizmo, a 6rem square of
+85% carbon with a strong hairline round it, a 1.5rem step of the turn on each of its sides, and under it a
+strip as wide as the gizmo on the same ground: three rows of icon buttons 2rem tall that share their row's
+width, parted by a strong hairline (3D View and the hole's following; plus and minus; the hole framed,
+Previous view and Reset view). A button is `ink-2`, ink on 10% ink under the pointer, on 15% ink while it
+is on, `ink-3` while it has nothing to do. The zoom's factor stands left of plus and minus in Data on a
+plate of 75% carbon, in a place it keeps. Under a mouse the steps show while the cluster is under it or
+holds the focus. Under 768 px, and under a finger, a button and a step are 2.75rem tall. Under 768 px the
+strip is two buttons wide, as the gizmo's block over it, a group's third button takes a row, and the
+cluster is folded to the gizmo and the first row until a 2.75rem button of two chevrons under them brings
+out the steps and the other rows.
+
+**The gizmo** draws the scene's three axes as the camera sees them: a 1.5 px `ink-2` line from the hole, a
+dot, to each of three ends that carry the axis's letter (X, Y, Z: 1rem `ink-2` discs, the letter in
+carbon, 0.625rem at 700), and the three ends opposite as hollow 0.75rem rings; the nearer end stands over the farther, and the
+farther is dimmer. An end a nearer one would cover is not drawn. Its axes carry no hue: the red, green and
+blue of a 3D tool would be three more hues with no data behind them (the Data Hue Rule), and a tinted mark
+beside the picture moves what its colours look like. An end is told by its letter and its form, lettered or
+hollow (the Form First Rule). With 3D View off the whole of it is dimmed, as a row is that changes nothing.
+
+**The marks** are an ink line over a wider carbon one, which holds on any picture. A ring lies on the hole's
+shadow while a resting mouse is on the hole or a hand carries it: 1 px, and 2.5 px on its rim, where a drag
+sizes it. Dashed guides run down and across the frame's middle while a carried hole holds on to them. A hole
+off the frame has an arrow at the frame's edge, turned to it: an `ink-2` head, ink under the pointer, in a
+32 px box of 85% carbon with a strong hairline (44 px under a finger).
+
+**The hints** are Label words on a plate of 75% carbon, one line at a desktop's widths, the way to the sheet
+of controls underlined at the line's end; the line of what the scene waits for stands on the same plate, after the turning ring. What is
+said for a moment in their place, or a line above a wait (the hole's switch, by a filled or a hollow dot; a
+value the hand moves; a limit it met; a step taken back), is one line on 85% carbon with a strong hairline,
+its number in Data, a note that follows it (the way back) in Label `ink-2`.
+
+**The scene's menu** is a row's menu: `raised`, a Micro line that names what it is for, items with an `ink-3`
+icon and, at the right, the key that does the same in Micro Geist Mono.
 
 ### Film mode (`film_mode.tsx`, `film_player.tsx`, `film_timeline.tsx`)
-The same world. The Films panel is a 340 px `surface` column, the film on show inverse. A transport button
-has no edge at rest and holds a 15% ink ground while on. The seek bar is a 4 px line that thickens to 6 px,
-its fill and handle `now`; the timeline's playhead is a 1 px `now` line, its keys hollow diamonds, filled
-when picked.
+The same world, in the shell's own inks, rules and plates: no ink or black at an opacity stands for text, an
+edge or a plate (the scrims over the film itself are the one black). The Films panel is a 340 px `surface`
+column, the film on show inverse; its library stands
+on shelves, each under a Micro `ink-2` name with its count. A transport button has no edge at rest and holds
+a 15% ink ground while on. The seek bar is a 4 px line that thickens to 6 px, its fill and handle `now`; the
+timeline's playhead is a 1 px `now` line, its keys hollow diamonds, filled when picked.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** draw a new number as an axis row, its value in Geist Mono with its unit.
+- **Do** draw a new number as an axis row, its value in Geist Mono with its unit; a choice between named
+  options as a list, a number of two states as a switch.
 - **Do** give new state its slot first: a cell, a line or a fixed width that is there while empty.
 - **Do** keep the forced-colours and the reduced-motion twin of whatever is added.
 

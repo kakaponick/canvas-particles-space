@@ -1,6 +1,7 @@
 // Which settings stand off their defaults, and which way each moved: what a row marks itself by, what a
 // category's tab counts and what the Changed view lists. The default is the Default preset's value, the one a
 // row's notch marks and its reset returns to
+import { CAMERA_KEYS } from '../lib/camera_keys'
 import { useParticleStore, type ParticleColor, type ParticleState } from './particle_store'
 import { DEFAULT_PRESET } from './preset_store'
 import {
@@ -86,9 +87,17 @@ export function shiftOf (key: string, state: ParticleState): Shift | null {
 
 export const defaultOf = (key: string) => DEFAULTS[key]
 
+// Where the camera stands: the settings a hand on the scene moves as it looks round (the keys Home puts
+// back, and Auto Orbit, which a turn of the hand stops). Looking round is no change of the setup: these rows
+// carry their marks in their cards, and are counted apart from what was changed
+export const VIEW_KEYS: ReadonlySet<string> = new Set([...CAMERA_KEYS, 'cameraSpin'])
+
 interface Changes {
+  // The rows off their defaults but for where the camera stands, in all and in each category
   total: number
   byCategory: Readonly<Record<string, number>>
+  // The rows of where the camera stands that are off their defaults
+  view: number
 }
 
 // The last count: every tab and the header ask on each store update, the measured frame rate's included,
@@ -100,12 +109,16 @@ export function changesOf (state: ParticleState): Changes {
   if (counted?.state === state) return counted.changes
   const byCategory: Record<string, number> = {}
   let total = 0
+  let view = 0
   for (const row of ROWS) {
     if (shiftOfRow(row, state) === null) continue
-    total++
-    byCategory[row.category] = (byCategory[row.category] ?? 0) + 1
+    if (VIEW_KEYS.has(row.key)) view++
+    else {
+      total++
+      byCategory[row.category] = (byCategory[row.category] ?? 0) + 1
+    }
   }
-  counted = { state, changes: { total, byCategory } }
+  counted = { state, changes: { total, byCategory, view } }
   return counted.changes
 }
 
@@ -117,9 +130,11 @@ function defaultsOfRow (row: Row): Record<string, unknown> {
 
 // Puts rows back on their defaults: one by its key, a category's, or every row
 export function resetRows (which: { key: string } | { category: SettingsCategoryId } | 'all') {
+  // A reset of a category, or of them all, is the setup's: where the camera stands is its own to put back
+  // (Home, or its row's own reset), as the count over the reset leaves it out
   const rows = which === 'all'
-    ? ROWS
-    : 'key' in which ? ROWS.filter(row => row.key === which.key) : ROWS.filter(row => row.category === which.category)
+    ? ROWS.filter(row => !VIEW_KEYS.has(row.key))
+    : 'key' in which ? ROWS.filter(row => row.key === which.key) : ROWS.filter(row => row.category === which.category && !VIEW_KEYS.has(row.key))
   const state = useParticleStore.getState()
   const next: Record<string, unknown> = {}
   for (const row of rows) {
@@ -134,7 +149,7 @@ let listed: { state: ParticleState, keys: string } | null = null
 
 export function changedKeys (state: ParticleState) {
   if (listed?.state === state) return listed.keys
-  const keys = ROWS.filter(row => shiftOfRow(row, state) !== null).map(row => row.key).join(',')
+  const keys = ROWS.filter(row => !VIEW_KEYS.has(row.key) && shiftOfRow(row, state) !== null).map(row => row.key).join(',')
   listed = { state, keys }
   return keys
 }

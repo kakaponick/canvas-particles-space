@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && tsc -p tsconfig.node.json --noEmit && vite build",
     "preview": "vite preview",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0 && node scripts/films.mjs check && node scripts/scene_kinds.mjs && node scripts/step_parts.mjs && node scripts/doc_sizes.mjs && node scripts/doc_rot.mjs && node .claude/skills/space-scene/scripts/audit.mjs",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0 && node scripts/films.mjs check && node scripts/scene_kinds.mjs && node scripts/step_parts.mjs && node scripts/doc_sizes.mjs && node scripts/doc_rot.mjs && node scripts/preset_stills.mjs check && node scripts/film_stills.mjs check && node .claude/skills/space-scene/scripts/audit.mjs",
     "test": "node scripts/laws.mjs"
   },
   "dependencies": {
