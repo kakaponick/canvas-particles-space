@@ -136,8 +136,11 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   with no word.
 - **A value the hand moves that the picture shows as no number is said where the hints stand**, its name and
   the number as its slider writes it, for as long as the hand moves it: the zoom, the speed, the hole's size.
-  A camera away from where Home puts it has its way back on the scene: Reset view at its foot
-  (`interaction_hints.tsx`), with the zoom while it is zoomed in, there only while the camera is away.
+- **Home is the camera of the preset in use** (`cameraHome`, `preset_store.ts`): the preset the settings
+  started from, so the view a scene of the presets was made with is what a reset comes back to, by the Home
+  key, the middle button's click, the scene's menu and Reset view at the scene's foot
+  (`interaction_hints.tsx`), which is there only while the camera is away and says the zoom while it is
+  zoomed in.
 - **The wheel over the scene zooms the camera toward the pointer**, by e^(-pixels / 450), a quarter more a
   notch, eased frame by frame under Cut at Zoom's jump so the trails streak and are not cut
   (`camera_hand.ts`). The point of the picture under the pointer stays under it (Pan X and Pan Y follow), as

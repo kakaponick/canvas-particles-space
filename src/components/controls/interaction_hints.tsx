@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { sceneHand, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
-import { DEFAULT_PRESET } from '../../store/preset_store'
+import { activePresetOf, usePresetStore } from '../../store/preset_store'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
 import { cameraAtHome } from '../../lib/camera_keys'
 import { SIMULATION_SETTING_SPECS } from '../../lib/simulation_specs'
@@ -36,17 +36,19 @@ function useSceneKeyboardFocus () {
   return focused
 }
 
-// The way back for a camera that has left where Home puts it, there only while it has: the pointer's twin of
+// The way back for a camera that has left where Home puts it, the camera of the preset in use, there only
+// while it has: the pointer's twin of
 // Home, beside the middle button's click and the scene's menu. With the camera zoomed in it says how far
 function ViewReset () {
-  const away = useParticleStore(state => !cameraAtHome(state, DEFAULT_PRESET.settings))
+  const home = usePresetStore(state => activePresetOf(state).settings)
+  const away = useParticleStore(state => !cameraAtHome(state, home))
   const zoom = useParticleStore(state => state.cameraZoom)
   if (!away) return null
   return (
     <button
       type="button"
       onClick={() => sceneHand.resetView?.()}
-      title="Put the camera back: Home, or a click of the middle button"
+      title="Put the camera back where the preset has it: Home, or a click of the middle button"
       className="fixed bottom-3 right-[calc(var(--dock-right,0px)_+_0.75rem)] z-30 flex h-7 items-center gap-1.5 rounded-sm border border-rule-strong bg-carbon/85 px-2
         text-label text-ink-2 transition-colors duration-100 hover:border-ink-2 hover:text-ink
         max-md:bottom-auto max-md:top-[calc(var(--bar)_+_0.5rem)] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3"
@@ -168,7 +170,8 @@ function InteractionHints () {
       </p>
       {/* A value the hand moved is the pointer's own word; the keys tell a screen reader theirs (the scene's status) */}
       <p role="status" className="sr-only">{confirming ? holeSaid.toLowerCase() : ''}</p>
-      {shown && <ViewReset />}
+      {/* The way back stands while the scene waits too: it shares no place with the line that says so */}
+      {openingOver && !filmInScene && <ViewReset />}
     </>
   )
 }

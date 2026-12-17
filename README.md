@@ -73,12 +73,13 @@ On the scene:
   The right or the middle button (or Shift with the left) slides the view in both: it moves the 3D camera
   across and up
 - **Right-click**: the scene's menu, for the black hole under the pointer or for that point of the scene. A
-  click of the middle button, or Reset view at the foot of the scene, puts the camera back
+  click of the middle button, or Reset view at the foot of the scene, puts the camera back where the preset in
+  use has it
 - **Touch**: drag the black hole with a finger; swipe elsewhere to circle the 3D camera, or to change Base
   Speed with 3D View off; two fingers zoom and slide the view
 - **Keyboard**: Tab reaches the scene first. With the focus on it the arrow keys circle the 3D camera, or pan
   a zoomed-in flat one; plus and minus zoom; I J K L slide the view; W A S D move the black hole and the
-  square brackets size it; Shift makes each step finer; Home resets the camera and Shift+F10 opens the
+  square brackets size it; Shift makes each step finer; Home puts the camera back and Shift+F10 opens the
   scene's menu. A screen reader hears where the camera now stands
 
 One bar along the top is where everything is opened from. At its left a field finds any setting or category by

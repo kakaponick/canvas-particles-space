@@ -22,7 +22,7 @@ export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 
 // What they do, for a screen reader (the scene's aria-describedby)
 export const CAMERA_KEYS_HELP = 'With 3D View on, the arrow keys circle the camera around the black hole; otherwise they pan a zoomed-in camera. ' +
   'Plus and minus zoom. I, J, K and L slide the view: they move the 3D camera up, left, down and right, and pan a zoomed-in camera otherwise. ' +
-  'Home resets the camera. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
+  'Home puts the camera back where the preset in use has it. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
   'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. Shift makes each ' +
   'step finer. Shift+F10 opens the scene\'s menu. Escape puts back a black hole being dragged and a camera being turned or moved.'
 
@@ -73,7 +73,7 @@ function zoomed (zoom: number, way: 1 | -1, fine: boolean): number {
 
 /**
  * The settings a key changes, or null when the key is not the camera's. `fine` is Shift; `home` is where
- * Home puts the camera, the defaults its sliders reset to.
+ * Home puts the camera, the camera of the preset the settings started from (cameraHome of preset_store.ts).
  * An arrow that has nowhere left to go returns an empty change: the key is still the camera's.
  */
 export function cameraKeyChange (key: string, fine: boolean, camera: CameraSettings, home: Partial<Record<CameraKey, number>>): CameraChange | null {

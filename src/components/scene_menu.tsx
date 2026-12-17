@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { Anchor, Crosshair, MapPin, MousePointer2, Pause, Play, Rotate3d, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { sceneHand, useScenePointerStore } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
-import { DEFAULT_PRESET } from '../store/preset_store'
+import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
 
@@ -33,7 +33,8 @@ function SceneMenu () {
   const following = useParticleStore(state => state.blackHoleFollowing)
   const threeD = useParticleStore(state => state.threeD)
   const paused = useParticleStore(state => state.isPaused)
-  const away = useParticleStore(state => !cameraAtHome(state, DEFAULT_PRESET.settings))
+  const home = usePresetStore(state => activePresetOf(state).settings)
+  const away = useParticleStore(state => !cameraAtHome(state, home))
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 

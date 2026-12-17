@@ -24,7 +24,7 @@ import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import type { HoleOnScreen } from '../lib/camera_pose'
 import { sceneHand, useScenePointerStore, type InteractionsUsed } from '../store/scene_pointer_store'
 import { useFilmStore } from '../store/film_store'
-import { DEFAULT_PRESET } from '../store/preset_store'
+import { cameraHome } from '../store/preset_store'
 import { readPlanetMap } from '../lib/planet_map'
 import { readMagnetosphereTable, showsTwistedStar } from '../lib/magnetosphere_load'
 import { readRemnantTable } from '../lib/remnant_load'
@@ -802,11 +802,12 @@ function ParticleCanvas () {
       markUsed('drag')
     }
 
-    // The camera back where Home puts it: the middle button's click, the scene's menu, the button over the scene
+    // The camera back where Home puts it, the camera of the preset in use (cameraHome): the middle button's
+    // click, the scene's menu, the button over the scene
     const resetView = () => {
       if (zoomTweenId) cancelAnimationFrame(zoomTweenId)
       zoomTweenId = 0
-      const change = homeChange(useParticleStore.getState(), DEFAULT_PRESET.settings)
+      const change = homeChange(useParticleStore.getState(), cameraHome())
       if (Object.keys(change).length > 0) useParticleStore.setState(change)
       say('View reset')
     }
@@ -1204,7 +1205,7 @@ function ParticleCanvas () {
         if (statusRef.current) statusRef.current.textContent = said
         return
       }
-      const change = cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), DEFAULT_PRESET.settings)
+      const change = cameraKeyChange(event.key, event.shiftKey, useParticleStore.getState(), cameraHome())
       if (!change) return
       event.preventDefault()
       if (Object.keys(change).length > 0) useParticleStore.setState(change)

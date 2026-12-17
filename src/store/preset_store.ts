@@ -169,6 +169,10 @@ interface PresetState {
   deletePreset: (id: string) => void
 }
 
+// The preset the settings started from, as its entry: the Default one where a saved preset has since gone
+export const activePresetOf = (state: Pick<PresetState, 'presets' | 'activeId'>): Readonly<SimulationPreset> =>
+  BUILT_IN_PRESETS.find(preset => preset.id === state.activeId) ?? state.presets.find(preset => preset.id === state.activeId) ?? DEFAULT_PRESET
+
 export const usePresetStore = createWithEqualityFn<PresetState>((set, get) => {
   const commit = (presets: SimulationPreset[], activeId: string) => {
     set({ presets, activeId, storageFailed: !storePresets(presets) })
@@ -213,3 +217,7 @@ export const usePresetStore = createWithEqualityFn<PresetState>((set, get) => {
     }
   }
 })
+
+// Where Home puts the camera (camera_keys.ts): the camera of the preset the settings started from, so the
+// view a scene of the presets was made with is the one a reset comes back to, and not the Default preset's
+export const cameraHome = () => activePresetOf(usePresetStore.getState()).settings

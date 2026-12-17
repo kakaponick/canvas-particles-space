@@ -23,6 +23,13 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `scripts/screen.mjs` (the habit, at `dev`), `scripts/chrome.mjs`, `docs/ux.md` (the mouse's buttons,
   the wheel).
 
+### A camera's Home that put a preset's scene into the Default preset's view (2026-12-17)
+- Missing: that kept check asking for Home under a preset with a camera of its own, and while the scene still
+  waits for what the preset turned on: the first read every reset off the Default preset, the second hid
+  Reset view. A defect named under a report's "left undone" is a defect of the task, fixed before it lands.
+- Where: `docs/ux.md` (the habit: "Home is the camera of the preset in use"), `src/store/preset_store.ts`
+  (`cameraHome`), `src/components/controls/interaction_hints.tsx`.
+
 ### A full redesign of the UI, sent back twice by the operator (2026-12-17)
 - Missing: a measure of how much of a card stands empty, taken in the browser (its rows' height over its
   own), so compactness is a number before the operator sees a panel half empty; a thread with no old panel
