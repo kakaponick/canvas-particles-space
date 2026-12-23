@@ -128,6 +128,26 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   (`camera_hand.ts`): a tenth of a degree, a thousandth of the zoom and of a pan's radius, a hundredth of a
   move's. A key moves by the slider's step.
 
+## Down in the hole
+
+- **While the camera goes down into the hole (`isDescending`) the hand is the descent's** (`descent_hand.ts`), and nothing
+  of the scene it would take hold of answers: no click, handle, carry, slide or size. It begins at 8 r_s looking at the
+  hole, from the side the camera stands on, as one step of the history, and lights the Nebula where the sky has stars
+  alone; leaving brings back the view and the sky it began from.
+- **No way down by hand ends in black.** Every hand goes along one scale, the logarithm of what is left to where the view
+  ends (`descentDepth`), which the picture changes evenly along, and stops at the last place with a view, said with what
+  goes deeper. On the way the camera tips up after the sky as the dark grows (`lookKeeping`), and tips back to the hand's own
+  look on the way up. The law is in `scripts/laws/fall.mjs`.
+- **The wheel up and a pinch open go down**, 280 pixels an e-fold; a drag, a swipe and a trackpad's two fingers look
+  round with the sky under the pointer (Look, and Turn about the vertical), whatever the button. A right-click opens the
+  descent's own menu and a middle one puts the view back.
+- **The panel** (`descent_panel.tsx`) stands where the view's controls stand, along the foot on a narrow screen: the distance and
+  what the camera is past, a gauge of the way with the photon sphere and the horizon on it, going by itself, Hover or
+  Free fall, and Leave. Looking at the hole, the dark's edge or the sky is the menu's and the keys'.
+- **A frame with nothing but black in it says why** (`descent_dark.tsx`, `descentSight`), in its middle and with the ways
+  out as buttons: too deep to hover, past the view's end, no light in the sky, the hole over the whole frame. Any
+  setting, pasted view or preset can bring one about, so a new way a descent can go black gets its words there.
+
 ## The keys
 
 - **What the pointer does to the camera, the keyboard does too.** The scene is a Tab stop with a visible
@@ -146,7 +166,10 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   Down make the flight faster and slower, as a notch of the wheel with Shift does. The keys that ask a row
   for its menu (`docs/ux.md`) ask the focused scene for its own, which opens at the hole. Escape takes back a
   drag.
-- **A held key repeats**, but F, a side's digit, Home, Enter, Space and C.
+- **G goes down into the hole and leaves it.** There plus and minus go down and up, Space goes by itself and stops, the
+  arrows look round by 5°, and 1, 3 and 7 look at the hole, the dark's edge and the sky; the keys of the hole and of the
+  slide do nothing, and Home and Backspace leave by the view they bring back.
+- **A held key repeats**, but G, F, a side's digit, Home, Enter, Space and C.
 
 ## The camera's moves
 
@@ -248,7 +271,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   down to see more from above or below, as the arrows' ways go. Under a mouse the steps show while the
   cluster is under it or holds the focus, in places they keep; a finger sees them always. Under 768 px they
   are two rows under the gizmo, left and right over up and down.
-- **Under the gizmo a strip of three groups**: the hole's following (a pointer while it follows,
+- **Under the gizmo a strip of four groups**, the last the way down into the hole (G), grey where there is none: the hole's following (a pointer while it follows,
   an anchor while it is anchored; Enter); plus and minus, which zoom by half again about the view's middle,
   the zoom's factor on a plate beside them while it is not 1, its place kept; the hole framed (F), Previous
   view (Backspace), dim while there is none, and Reset view (Home), dim while the camera is at home. The
@@ -285,10 +308,10 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   is, or for the keyboard at the hole. The focus goes to its first item for the keyboard and to the menu
   itself for a pointer, which is on its way to an item, and back on the scene when it closes, however it
   was opened. It keeps inside the window, above its point where there is no room below.
-- **On the hole it holds what is done to the hole**: follow or anchor (Enter), frame (F), centre (C), the
-  Black Hole's card.
+- **On the hole it holds what is done to the hole**: follow or anchor (Enter), frame (F), centre (C), the way down
+  into it (G), the Black Hole's card.
 - **Elsewhere, what is done from that point and to the view**: the hole put there; the hole framed (F); Reset
-  view (Home), there while the camera is away; a look from the front, the side and the top
+  view (Home), there while the camera is away; the way down into the hole (G); a look from the front, the side and the top
   (1, 3, 7); the motion paused or resumed; the view copied and pasted, and a link to this view and setup
   copied (`copySetupLink`); the Camera card; the sheet of controls (`?`). An item names the key that does the same.
 - **A view is copied as text** (`view_clip.ts`): every setting that places or turns the camera,

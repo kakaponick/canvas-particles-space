@@ -440,12 +440,13 @@ const settingTracks = {
   backgroundB: [[0, 0], [1, 255]]
 }
 // A setting moved alone, its gate left as Default has it, is told inert where that gate is shut (section 11
-// holds what inert says); any other note is a track the plan did not take
+// holds what inert says), and a descent from end to end of Distance in a second does rush; any other note is a track the
+// plan did not take
 for (const [key, keyframes] of Object.entries(settingTracks)) {
   const plan = attempt(`film.tracks.${key}`, () => planFilm({ duration: 1, settings: { cameraZoom: 2 }, tracks: { [key]: keyframes } }))
   // What the title's words are drawn from is read where the words are set, and a track on it is told so
   const drawn = TITLE_DRAWN_KEYS.includes(key)
-  const notes = plan ? plan.notes.filter(note => note.code !== 'inert' && !note.message.includes('the title\'s words are drawn when they are set')) : []
+  const notes = plan ? plan.notes.filter(note => note.code !== 'inert' && note.code !== 'descent' && !note.message.includes('the title\'s words are drawn when they are set')) : []
   if (plan && drawn && notes.length === plan.notes.length) problem(`film.tracks.${key}: a track on what the title's words are drawn from is not told when it is read`)
   if (notes.length > 0) problem(`film.tracks.${key}: ${sentences(notes)}`)
 }

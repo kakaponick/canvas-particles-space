@@ -29,6 +29,14 @@ export const MOUSE_HELP: readonly ShortcutGroup[] = [
     ]
   },
   {
+    group: 'Down in the hole',
+    keys: [
+      { keys: ['(wheel)'], does: 'Go down to the hole and back up; so does a pinch' },
+      { keys: ['(drag)'], does: 'Look round, the sky under the pointer; so does a swipe' },
+      { keys: ['(right-click)'], does: 'The descent\'s menu' }
+    ]
+  },
+  {
     group: 'A finger',
     keys: [
       { keys: ['(swipe)'], does: 'Circle the camera round the hole' },
@@ -79,6 +87,16 @@ export const KEY_HELP: readonly ShortcutGroup[] = [
       { keys: ['Home'], does: 'Put the view back where the preset has it' },
       { keys: ['Backspace'], does: 'Back to the view before; with Shift, forward again' },
       { keys: ['Shift'], does: 'With any of these: a finer step' }
+    ]
+  },
+  {
+    group: 'Down in the hole, with the scene in focus',
+    keys: [
+      { keys: ['G'], does: 'Go down into the hole, and leave it' },
+      { keys: ['+', '−'], does: 'Go down or up' },
+      { keys: ['Space'], does: 'Go by itself, and stop' },
+      { keys: ['←', '→', '↑', '↓'], does: 'Look round' },
+      { keys: ['1', '3', '7'], does: 'Look at the hole, the edge of its dark, the sky' }
     ]
   },
   {

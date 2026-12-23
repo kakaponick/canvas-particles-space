@@ -294,14 +294,59 @@ export default function fall ({ law }, m) {
     t.is('and none of it straight up', spunSeen(beside, [1, 0, 0]) ? 1 : 0, 0)
   })
 
+  // The settings of a descent read with no scene (src/lib/descent_camera.ts)
+  const { createDescentCamera, darkEnds, descentEnd, descentLeast, descentSight, lookKeeping, skyMiddle } = m.descent_camera
+  const settingsOf = given => ({
+    cameraFall: 3, cameraFallFree: 0, cameraFallLook: 0, cameraFallTurn: 0, cameraYaw: 40, cameraPitch: 20, cameraRoll: 0, cameraLookYaw: 0, cameraLookPitch: 0,
+    cameraZoom: 1, blackHoleSpin: 0, spinTilt: 0, spinAxis: 0, starsBrightness: 1, nebula: 1, cosmicWeb: 0, plasma: 0, gridSky: 0, ...given
+  })
+  const DESCENTS = [
+    ['a still hole', {}], ['a hole of spin 0.9 across its axis', { blackHoleSpin: 0.9, spinTilt: 90, spinAxis: 30 }], ['a hole of spin 0.95 near its pole', { blackHoleSpin: 0.95, cameraPitch: 80, spinTilt: 80 }]
+  ]
+
+  law('A descent\'s end is where its view ends, hovering and falling', t => {
+    const camera = createDescentCamera()
+    for (const [name, given] of DESCENTS) {
+      for (const cameraFallFree of [0, 1]) {
+        const end = descentEnd(settingsOf({ ...given, cameraFallFree }))
+        const stands = cameraFall => camera.lay(settingsOf({ ...given, cameraFallFree, cameraFall })) ? 1 : 0
+        const how = `${cameraFallFree ? 'falling to' : 'hovering over'} ${name}`
+        t.is(`${how}, a view a ten-thousandth over ${end.toFixed(4)} r_s`, stands(end + 1e-4), 1)
+        if (end > 0) t.is(`${how}, and none a ten-thousandth under it`, stands(end - 1e-4), 0)
+      }
+    }
+  })
+
+  law('The camera a hand takes down keeps some of the sky in its frame all the way', t => {
+    for (const [name, given] of DESCENTS) {
+      for (const cameraFallFree of [0, 1]) {
+        const end = descentEnd(settingsOf({ ...given, cameraFallFree }))
+        for (const [width, height] of [[1920, 1080], [390, 844]]) {
+          const half = Math.atan(height / Math.max(width, height)) * 180 / Math.PI
+          let black = 0
+          for (const left of [8, 4, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]) {
+            const state = settingsOf({ ...given, cameraFallFree, cameraFall: Math.max(end + left, descentLeast(end)) })
+            const ends = darkEnds(state)
+            const to = { look: Math.max(lookKeeping(ends, half), 0), turn: 0 }
+            if (Number.isNaN(ends)) skyMiddle(state, to)
+            if (descentSight({ ...state, cameraFallLook: to.look, cameraFallTurn: to.turn }, width, height) !== 'sky') black++
+          }
+          t.is(`black frames ${cameraFallFree ? 'falling to' : 'hovering over'} ${name}, ${width} x ${height}`, black, 0)
+        }
+      }
+    }
+    t.is('the operator\'s view of 23.12.2026, hovering at 0.002 r_s, is told as too deep to hover', descentSight(settingsOf({ cameraFall: 0.002, cameraFallLook: 180 }), 1920, 1080) === 'hovers' ? 1 : 0, 1)
+    t.is('and a look at the hole from 1.1 r_s as the dark', descentSight(settingsOf({ cameraFall: 1.1 }), 1920, 1080) === 'dark' ? 1 : 0, 1)
+  })
+
   law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {
     const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
-    const lay = (look, head = {}, shadow = 1, distance = 0.5) => {
+    const lay = (look, head = {}, shadow = 1, distance = 0.5, turned = 0) => {
       const camera = { roll: 0, lookYaw: 0, lookPitch: 0, spin: 0, spinRight: 0, spinUp: 0, spinToward: 0, ...head }
       const turn = new Float64Array(12)
       m.camera_pose.cameraPose(0.4, -0.3, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, turn)
       const laid = { ...createFallLaid(), ...colors, turn }
-      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, gravityRedshift: 1 }, camera, shadow)
+      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, cameraFallTurn: turned, gravityRedshift: 1 }, camera, shadow)
       return laid
     }
     const seen = (name, laid, x, y, z) => t.near(name, Math.hypot(laid.fallUp[0] - x, laid.fallUp[1] - y, laid.fallUp[2] - z), 0, 1e-12)
@@ -320,6 +365,9 @@ export default function fall ({ law }, m) {
     fallSeen(lay(90, {}, 1, 1e7), 0, 0, 0.01, star)
     fallSeen(lay(100, {}, 1, 1e7), 0, Math.tan(10 * Math.PI / 180), 0.01, moved)
     t.below('a star 10 degrees lower on the picture once the camera looks 10 degrees higher', apart(star, moved), 2e-3)
+    fallSeen(lay(90, {}, 1, 1e7, 10), -Math.tan(10 * Math.PI / 180), 0, 0.01, moved)
+    t.below('and 10 degrees to the left once it turns 10 degrees to the right', apart(star, moved), 2e-3)
+    seen('a turn leaves straight up where it was', lay(90, {}, 1, 0.5, 70), 0, -1, 0)
     // The spin's axis: one that points along the picture's up, seen level with the hole ahead, is the camera's north, and
     // the turn goes to its right, as the lens has it
     const spins = { spin: 0.9, spinUp: 0.9 }

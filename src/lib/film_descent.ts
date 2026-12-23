@@ -4,9 +4,8 @@
 // degrees between 1.1 and 1. No still shows it, so the plan reads it off the law and tells the film
 import { trackValue, type FilmTrack } from './film_track'
 import { note, type PlanNote } from './plan_notes'
-import { cameraPose } from './camera_pose'
-import { createFallLaid, fallEdge, fallFrame, fallSeen, layFallView, type FallCamera } from './falling_camera'
-import { DEGREE } from './units'
+import { createDescentCamera, type DescentSettings } from './descent_camera'
+import { fallEdge, fallFrame, fallSeen } from './falling_camera'
 
 // Seconds between two readings, and the most readings of one stretch: a film may last an hour
 const READ_EVERY = 0.1
@@ -26,7 +25,7 @@ const STOP_COUNTS = 0.15
 const RUSH = 3
 // A camera whose every move is slower than this share of its own fastest rests there by its keys: a stop that is meant
 const RESTS = 0.05
-const DESCENT_KEYS = ['cameraFall', 'cameraFallLook', 'cameraFallFree']
+const DESCENT_KEYS = ['cameraFall', 'cameraFallLook', 'cameraFallTurn', 'cameraFallFree']
 
 interface DescentFilm {
   width: number
@@ -40,36 +39,21 @@ interface Reading { time: number, pace: number, edge: number, look: number }
 
 type Values = (key: string) => (time: number) => number
 
-// The camera of a moment laid as the scene lays it (layFall), from the film's own settings
-function createCamera (valueOf: Values) {
-  const [distance, falls, look, yaw, pitch, roll, lookYaw, lookPitch, spin, tilt, axis] = [
-    'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'blackHoleSpin', 'spinTilt', 'spinAxis'
-  ].map(valueOf)
-  const laid = { ...createFallLaid(), turn: new Float64Array(9) }
-  const pose = new Float64Array(12)
-  const camera: FallCamera = { roll: 0, lookYaw: 0, lookPitch: 0, spin: 0, spinRight: 0, spinUp: 0, spinToward: 0 }
+const CAMERA_KEYS = [
+  'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraFallTurn', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
+  'blackHoleSpin', 'spinTilt', 'spinAxis'
+] as const satisfies readonly (keyof DescentSettings)[]
+
+// The camera of a moment of the film, from the film's own settings
+function createFilmCamera (valueOf: Values) {
+  const camera = createDescentCamera()
+  const values = CAMERA_KEYS.map(valueOf)
+  const state = {} as Record<keyof DescentSettings, number>
   return {
-    laid,
-    // The turn alone is asked for, so the point the camera circles is none
+    laid: camera.laid,
     lay (time: number) {
-      camera.roll = roll(time) * DEGREE
-      camera.lookYaw = lookYaw(time) * DEGREE
-      camera.lookPitch = lookPitch(time) * DEGREE
-      cameraPose(yaw(time) * DEGREE, pitch(time) * DEGREE, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, pose)
-      for (let k = 0; k < 9; k++) laid.turn[k] = pose[k]
-      // Spin Tilt and Spin Axis in the scene (seeSpins of companion.ts), whose y runs down and z away
-      camera.spin = spin(time)
-      const right = -Math.sin(tilt(time) * DEGREE) * Math.sin(axis(time) * DEGREE)
-      const up = Math.sin(tilt(time) * DEGREE) * Math.cos(axis(time) * DEGREE)
-      const toward = Math.cos(tilt(time) * DEGREE)
-      camera.spinRight = pose[0] * right - pose[1] * up - pose[2] * toward
-      camera.spinUp = -(pose[3] * right - pose[4] * up - pose[5] * toward)
-      camera.spinToward = -(pose[6] * right - pose[7] * up - pose[8] * toward)
-      const far = distance(time)
-      laid.fallU = far > 0 ? 1 / far : 0
-      if (laid.fallU === 0) return false
-      layFallView(laid, { cameraFall: far, cameraFallFree: falls(time), cameraFallLook: look(time) }, camera)
-      return laid.fallEdge >= 0
+      CAMERA_KEYS.forEach((key, k) => { state[key] = values[k](time) })
+      return camera.lay(state)
     }
   }
 }
@@ -92,7 +76,8 @@ function readStretch (film: DescentFilm, from: number, to: number) {
   }
   const falls = valueOf('cameraFallFree')
   const look = valueOf('cameraFallLook')
-  const { laid, lay } = createCamera(valueOf)
+  const turn = valueOf('cameraFallTurn')
+  const { laid, lay } = createFilmCamera(valueOf)
   const long = Math.max(film.width, film.height)
   const every = Math.max(READ_EVERY, (to - from) / MOST_READINGS)
   const readings: Reading[] = []
@@ -140,7 +125,7 @@ function readStretch (film: DescentFilm, from: number, to: number) {
     const plain = drifts.filter(drift => drift <= 3 * middle)
     const free = falls(time) > 0.5
     readings.push({
-      time, pace: plain.length > 0 ? plain.reduce((sum, drift) => sum + drift, 0) / plain.length / 2 : 0, edge: Math.abs(edgeOf(laid.fallU, free) - edgeOf(u0, free)), look: Math.abs(look(time + MOMENT) - look(time - MOMENT))
+      time, pace: plain.length > 0 ? plain.reduce((sum, drift) => sum + drift, 0) / plain.length / 2 : 0, edge: Math.abs(edgeOf(laid.fallU, free) - edgeOf(u0, free)), look: Math.abs(look(time + MOMENT) - look(time - MOMENT)) + Math.abs(turn(time + MOMENT) - turn(time - MOMENT))
     })
   }
   return readings

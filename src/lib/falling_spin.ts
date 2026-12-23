@@ -82,6 +82,15 @@ export function fallSpunFrame (into: Float64Array | number[], u: number, a: numb
   return stands
 }
 
+/** The distance, Schwarzschild radii, fallSpunFrame's camera has a view down to: none stands or falls under it */
+export function fallSpunEnd (a: number, cosine: number, falls: boolean) {
+  const root = Math.sqrt(1 - a * a)
+  if (falls) return 0.5 * INNER_LEAST * a * a / (1 + root)
+  // Where Sigma (1 - STANDS_LEAST) is 2 r
+  const half = 1 / (1 - STANDS_LEAST)
+  return 0.5 * Math.max(half + Math.sqrt(half * half - a * a * cosine * cosine), 1 + root)
+}
+
 /** What a ray holds: how far its K stands from the circling light's, over their sum (above 0 with less), its energy,
  * lambda, K, eta + lambda^2, its ways along theta and round the axis at the camera, its way in, and whether the camera
  * stands outside the circling light */

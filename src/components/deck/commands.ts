@@ -2,6 +2,8 @@ import { fullscreenTarget } from '../../lib/film_page'
 import { useFilmStore } from '../../store/film_store'
 import { useParticleStore } from '../../store/particle_store'
 import { BUILT_IN_PRESETS, usePresetStore } from '../../store/preset_store'
+import { isDescending } from '../../lib/descent_camera'
+import { enterDescent, hasHole, leaveDescent } from '../../store/descent_hand'
 import { sayOverScene, sceneHand } from '../../store/scene_pointer_store'
 import { resetRows } from '../../store/setting_changes'
 import { compare, putAgain, recordAs, takeBack } from '../../store/setting_history'
@@ -44,6 +46,14 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', run: () => useWorkspace.getState().setHidden(true) },
   { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace sensitivity invert trackpad glide single-key', run: () => useWorkspace.getState().setControls(true) },
   { label: 'Reset the view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
+  {
+    label: 'Go down into the hole',
+    keys: 'G',
+    also: 'fall descent inside horizon camera descend',
+    idle: () => isDescending(useParticleStore.getState()) || !hasHole(useParticleStore.getState()),
+    run: enterDescent
+  },
+  { label: 'Leave the descent', keys: 'G', also: 'out hole camera back exit', idle: () => !isDescending(useParticleStore.getState()), run: leaveDescent },
   { label: 'Copy a link to these settings', also: 'share url', run: copySetupLink },
   { label: 'Save the settings to a file', also: 'export download presets', run: exportSetup },
   { label: 'Load settings from a file', also: 'import open presets', run: pickSetupFile },

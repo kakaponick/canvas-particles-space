@@ -15,12 +15,13 @@ import { createSpeedDial, turnSpeedDial, wheelPixels } from '../lib/base_speed'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
 import {
-  cameraKeyChange, describeCamera, describeSlide, framesHole, holeKeyOf, homeChange, slideChange, slideOf, viewAngles, viewOf, CAMERA_KEYS,
+  cameraKeyChange, describeCamera, describeSlide, framesHole, holeKeyOf, homeChange, slideChange, slideOf, viewAngles, viewOf, descends, CAMERA_KEYS, DESCENT_KEYS,
   HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
 } from '../lib/camera_keys'
 import {
   fitMove, fitTurn, fitZoom, lookHolding, pairLook, panFor, pictureAt, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
+import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { axisLaid, cameraTurn, circleYaw, orbitShift, secondOnScreen, type AxisSeen, type HoleOnScreen } from '../lib/camera_pose'
 import {
@@ -28,6 +29,9 @@ import {
 } from '../lib/hole_handles'
 import { markUsed, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
+import {
+  cancelLook, dragLookBy, leaveDescent, lookInDescent, pinchDescent, playDescent, pressLook, stepDescent, stepLook, stopDescent, toggleDescent, wheelDescent
+} from '../store/descent_hand'
 import { useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
 import { cameraHome } from '../store/preset_store'
@@ -290,7 +294,7 @@ function ParticleCanvas () {
     //   depth  the press took the knob of the hole's depth: a drag along its rail lays Depth
     //   second the press picked up the second hole, which a drag carries in the pair's plane (Distance, Orbit Phase)
     //   spent  the gesture is over (Escape, a menu, or a pinch's first finger lifted) and waits for its pointers to lift
-    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'pinch' | 'axis' | 'depth' | 'second' | 'spent' = 'none'
+    let gesture: 'none' | 'hole' | 'size' | 'orbit' | 'slide' | 'pinch' | 'axis' | 'depth' | 'second' | 'gaze' | 'spent' = 'none'
     // The pointer that pressed, how it pressed (its type and, of a mouse or pen, its button: 0 the left, 1 the
     // middle, 2 the right), where, and whether it has moved past the slop
     let gestureId = -1
@@ -384,6 +388,8 @@ function ParticleCanvas () {
     let secondX = 0
     let secondY = 0
     let pinchFrom = 1
+    // The descent's distance as two fingers came down on it; 0 where they zoom the scene's own camera
+    let pinchFall = 0
     let zoomFrom = 1
     let twistFrom = 0
     let rollingFrom = NaN
@@ -794,6 +800,8 @@ function ParticleCanvas () {
       const tellHole = sceneSeen.hole
       if (tellHole) {
         scene.seeHole(holeTold)
+        // The camera going down into the hole draws none of it the scene's own way
+        if (isDescending(state)) holeTold.radius = 0
         tellHole(holeTold.x, holeTold.y, holeTold.radius)
         // and, while they are on show, of its handles and of the second hole
         if (handlesShown) {
@@ -816,6 +824,9 @@ function ParticleCanvas () {
     // The scene is the viewer's once it is drawn and the opening hands it over: before that a gesture would
     // change what nothing shows yet
     const sceneIsLive = () => sceneUp && !canvasGl.isContextLost() && useParticleStore.getState().openingOver
+    // While the camera goes down into the hole the hand is the descent's (descent_hand.ts): nothing of the scene it would
+    // take hold of is drawn
+    const descending = () => isDescending(useParticleStore.getState())
 
     const setCanvasCursor = (cursor: string) => {
       if (cursor === canvasCursor) return
@@ -980,6 +991,12 @@ function ParticleCanvas () {
       hovering = true
       hoverX = x
       hoverY = y
+      if (descending()) {
+        setCanvasCursor('grab')
+        tellHandles(false, '')
+        tellPointer(false, false)
+        return
+      }
       const live = sceneIsLive()
       // With the deck put away nothing is drawn over the picture, and no handle is there to take
       const near = live && !useParticleStore.getState().blackHoleFollowing && !useWorkspace.getState().hidden && seeHandles() &&
@@ -1032,6 +1049,7 @@ function ParticleCanvas () {
       glideRelease = null
       if (tween && zoomTweenId) cancelAnimationFrame(zoomTweenId)
       if (tween) zoomTweenId = 0
+      if (tween) stopDescent()
     }
 
     // A turn of the camera begins: where it stands, and the hole's place from the point it circles, in
@@ -1357,7 +1375,7 @@ function ParticleCanvas () {
         for (const key of CAMERA_KEYS) {
           const from = easeFrom[key]
           const to = easeTo[key]
-          eased[key] = part >= 1
+          eased[key] = part >= 1 || DESCENT_KEYS.has(key)
             ? to
             : key === 'cameraZoom'
               ? from * (to / from) ** part
@@ -1401,6 +1419,8 @@ function ParticleCanvas () {
     // The camera back where Home puts it, the camera of the preset in use (cameraHome), eased there: Home, the
     // middle button's click, the scene's menu, the button over the scene
     const resetView = () => {
+      // Out of a descent first, with the sky lit for it, unless the preset itself is one
+      if (descending() && !((cameraHome().cameraFall ?? 0) > 0)) leaveDescent()
       const state = useParticleStore.getState()
       const change = homeChange(state, cameraHome())
       say('View reset')
@@ -1516,7 +1536,7 @@ function ParticleCanvas () {
 
     // The scene's menu, opened at a point of the screen (scene_menu.tsx)
     const openMenu = (x: number, y: number, byKey: boolean) => {
-      useScenePointerStore.setState({ menu: { x, y, onHole: onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS), byKey } })
+      useScenePointerStore.setState({ menu: { x, y, onHole: !descending() && onHoleAt(x, y, MOUSE_GRAB_SHADOWS, MIN_MOUSE_GRAB_RADIUS), byKey } })
       markUsed('menu')
     }
 
@@ -1688,7 +1708,7 @@ function ParticleCanvas () {
     }
     // Whether a drag of this gesture goes on under the lock: the camera turned or slid, a hole carried. A
     // handle and the rim stay under a pointer the viewer sees
-    const drags = () => gesture === 'orbit' || gesture === 'slide' || gesture === 'hole' || gesture === 'second'
+    const drags = () => gesture === 'orbit' || gesture === 'gaze' || gesture === 'slide' || gesture === 'hole' || gesture === 'second'
 
     // The CSS pixels a slide carries the picture by for each radius the camera moves across its own axes: as
     // many as the hole's shadow is drawn in, so the hole stays under the pointer
@@ -1753,6 +1773,11 @@ function ParticleCanvas () {
         })
       } else if (gesture === 'slide' && dragged && !keep) {
         writeByHand({ cameraMoveRight: slideFromRight, cameraMoveUp: slideFromUp })
+      } else if (gesture === 'gaze' && dragged && !keep) {
+        cancelLook()
+      } else if (gesture === 'pinch' && pinchFall > 0 && !keep) {
+        stopDescent()
+        writeByHand({ cameraFall: pinchFall })
       } else if (gesture === 'pinch' && !keep) {
         writeByHand({ cameraZoom: zoomFrom, cameraX: panFromX, cameraY: panFromY, cameraRoll: rollFrom })
       } else if (gesture === 'axis' && dragged && !keep) {
@@ -1813,6 +1838,7 @@ function ParticleCanvas () {
       canvas.setPointerCapture(event.pointerId)
       pinchFrom = Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1)
       const state = useParticleStore.getState()
+      pinchFall = descending() ? state.cameraFall : 0
       zoomFrom = state.cameraZoom
       panFromX = state.cameraX
       panFromY = state.cameraY
@@ -1874,8 +1900,12 @@ function ParticleCanvas () {
       orbitFromPitch = state.cameraPitch
       lockAsked = false
       dragStep = null
-      const handle = gestureButton !== 0 ? '' : handleOn(x, y, event.pointerType)
-      if (gestureButton !== 0) {
+      const falls = descending()
+      const handle = gestureButton !== 0 || falls ? '' : handleOn(x, y, event.pointerType)
+      if (falls) {
+        gesture = 'gaze'
+        pressLook()
+      } else if (gestureButton !== 0) {
         gesture = 'slide'
         startSlide()
       } else if (handle !== '') {
@@ -1939,7 +1969,7 @@ function ParticleCanvas () {
         tellPointer(false, false)
         tellHandles(true, gesture, true)
         setCanvasCursor(handleCursor(gesture, true))
-      } else if (gesture === 'orbit' || gesture === 'slide') {
+      } else if (gesture === 'orbit' || gesture === 'slide' || gesture === 'gaze') {
         setCanvasCursor('grabbing')
       }
     }
@@ -1968,6 +1998,10 @@ function ParticleCanvas () {
           secondX = x
           secondY = y
         } else return
+        if (pinchFall > 0) {
+          pinchDescent(pinchFall, Math.max(Math.hypot(secondX - firstX, secondY - firstY), 1) / pinchFrom)
+          return
+        }
         anchorAt.x = (firstX + secondX) / 2
         anchorAt.y = (firstY + secondY) / 2
         // The fingers' twist rolls the camera with them, once it has passed TWIST_STARTS
@@ -1992,6 +2026,7 @@ function ParticleCanvas () {
       if (gesture === 'hole') carryHole(x, y, event.shiftKey, event.altKey)
       else if (gesture === 'size') sizeByEdge(x, y)
       else if (gesture === 'orbit') dragTurn(x, y, event.timeStamp)
+      else if (gesture === 'gaze') dragLookBy(x - pressX, y - pressY)
       else if (gesture === 'slide') slideCamera(x, y)
       else if (gesture === 'axis') dragAxis(x, y)
       else if (gesture === 'depth') dragDepth(x, y)
@@ -2092,7 +2127,7 @@ function ParticleCanvas () {
           openMenu(event.clientX, event.clientY, false)
         } else if (gestureButton === 1) resetView()
         // A press on a handle that did not drag moves nothing, and is no click on the hole under it
-        else if (was === 'axis' || was === 'depth') tapStep = null
+        else if (was === 'axis' || was === 'depth' || was === 'gaze') tapStep = null
         else tapped(event.clientX, event.clientY, event.timeStamp, was === 'hole')
       } else if (gestureButton === 2) rightUpAt = event.timeStamp
       if (event.pointerType === 'mouse') showHover(event.clientX, event.clientY, event.shiftKey)
@@ -2148,7 +2183,7 @@ function ParticleCanvas () {
         return
       }
       scene.seeHole(holeSeen)
-      if (holeSeen.radius > 0) openMenu(holeSeen.x, holeSeen.y, true)
+      if (holeSeen.radius > 0 && !descending()) openMenu(holeSeen.x, holeSeen.y, true)
       else openMenu(scene.width / 2, scene.height / 2, true)
     }
 
@@ -2206,6 +2241,23 @@ function ParticleCanvas () {
       setCanvasCursor('')
     }
 
+    // The keys of a descent, which do what a drag, the wheel and its panel do: false for one that does nothing there
+    const descentKey = (event: KeyboardEvent) => {
+      const fine = event.shiftKey
+      const arrows: Record<string, readonly [number, number]> = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+      const arrow = arrows[event.key]
+      const looks: Record<string, 'hole' | 'edge' | 'sky'> = { Digit1: 'hole', Numpad1: 'hole', Digit3: 'edge', Numpad3: 'edge', Digit7: 'sky', Numpad7: 'sky' }
+      const look = looks[event.code]
+      if (arrow) stepLook(arrow[0], arrow[1], fine)
+      else if (event.key === '+' || event.key === '=') stepDescent(1, fine)
+      else if (event.key === '-' || event.key === '_') stepDescent(-1, fine)
+      else if (event.key === ' ') {
+        if (!event.repeat) playDescent()
+      } else if (look) lookInDescent(look)
+      else return false
+      return true
+    }
+
     // The camera and the hole from the keyboard, while the scene has the focus (camera_keys.ts): the arrows
     // circle the camera, plus and minus zoom, I J K L slide the view, F frames the
     // hole, 1 3 7 look from a side, Home resets; W A S D move the hole on the screen, the square brackets size
@@ -2214,13 +2266,30 @@ function ParticleCanvas () {
     // the camera or the hole now is
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.altKey || event.metaKey || !sceneIsLive() || event.key === 'Shift') return
-      stopMotion(true)
+      // A descent's own keys carry on from where its last is going (descentKey)
+      if (!descending()) stopMotion(true)
       const status = statusRef.current
       // Back to the view before the hand's last look round, and with Shift forward again
       if (event.key === 'Backspace') {
         event.preventDefault()
         const went = event.shiftKey ? viewAgain() : viewBack()
         if (status) status.textContent = went ? (event.shiftKey ? 'The next view' : 'The view before') : 'No other view'
+        return
+      }
+      if (descends(event.code)) {
+        event.preventDefault()
+        if (event.repeat) return
+        toggleDescent()
+        if (status) status.textContent = descending() ? 'The camera goes down into the hole' : 'The descent is over'
+        return
+      }
+      if (descending() && event.key !== 'Home') {
+        if (descentKey(event)) {
+          event.preventDefault()
+          const { cameraFall, cameraFallLook } = SIMULATION_SETTING_SPECS
+          const state = useParticleStore.getState()
+          if (status) status.textContent = `${cameraFall.spokenName} ${cameraFall.format(state.cameraFall)}, ${cameraFallLook.spokenName} ${cameraFallLook.format(state.cameraFallLook)}`
+        }
         return
       }
       if (framesHole(event.code)) {
@@ -2323,6 +2392,13 @@ function ParticleCanvas () {
       const delta = event.shiftKey && event.deltaY === 0 ? event.deltaX : event.deltaY
       const pixels = wheelPixels(delta, event.deltaMode, window.innerHeight)
       const across = event.shiftKey ? 0 : wheelPixels(event.deltaX, event.deltaMode, window.innerHeight)
+      if (descending()) {
+        if (hand.trackpad && !event.ctrlKey) {
+          pressLook()
+          dragLookBy(-across, -pixels)
+        } else if (pixels !== 0) wheelDescent(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.ctrlKey)
+        return
+      }
       if (event.shiftKey) {
         if (pixels === 0) return
         changeBaseSpeed(-pixels)

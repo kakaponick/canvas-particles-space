@@ -7,6 +7,8 @@ import SceneWaits from './components/controls/scene_waits'
 import SceneMenu from './components/scene_menu'
 import SceneMarks from './components/scene_marks'
 import SceneNav from './components/scene_nav'
+import DescentPanel from './components/descent_panel'
+import DescentDark from './components/descent_dark'
 import { FilmDrop, FilmMode } from './components/mode_shell'
 import { prefetchModes } from './lib/mode_chunks'
 import { useFilmStore } from './store/film_store'
@@ -19,7 +21,9 @@ function SceneOverlays () {
   return (
     <>
       <SceneMarks />
+      <DescentDark />
       <SceneNav />
+      <DescentPanel />
       <InteractionHints />
       <SceneWaits />
       <SceneMenu />

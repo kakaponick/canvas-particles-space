@@ -5,7 +5,10 @@ import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 import type { ViewSide } from '../store/scene_pointer_store'
 
 // The camera's settings the keys, Home and the hand's eases move
-export const CAMERA_KEYS = ['cameraYaw', 'cameraPitch', 'cameraZoom', 'cameraX', 'cameraY', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraRoll'] as const
+export const CAMERA_KEYS = ['cameraYaw', 'cameraPitch', 'cameraZoom', 'cameraX', 'cameraY', 'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraRoll',
+  'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraFallTurn'] as const
+// Those of a camera going down into the hole, which no ease goes between: from the scene's own camera to it is a cut
+export const DESCENT_KEYS: ReadonlySet<CameraKey> = new Set<CameraKey>(['cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraFallTurn'])
 export type CameraKey = typeof CAMERA_KEYS[number]
 export type CameraSettings = Record<CameraKey, number>
 export type CameraChange = Partial<Record<CameraKey, number>>
@@ -17,13 +20,13 @@ const FINE_TURN_DEGREES = 1
 const ZOOM_SHARE = 1.1
 
 // The keys the scene takes, for aria-keyshortcuts
-export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home Backspace Shift+Backspace F 1 3 7 Shift+1 Shift+3 Shift+7 I J K L W A S D [ ] Enter Space C PageUp PageDown Shift+F10 Escape'
+export const CAMERA_KEY_SHORTCUTS = 'ArrowLeft ArrowRight ArrowUp ArrowDown + - Home Backspace Shift+Backspace F 1 3 7 Shift+1 Shift+3 Shift+7 I J K L W A S D [ ] Enter Space C G PageUp PageDown Shift+F10 Escape'
 // What they do, for a screen reader (the scene's aria-describedby)
 export const CAMERA_KEYS_HELP = 'The arrow keys circle the camera around the black hole. ' +
   'Plus and minus zoom. I, J, K and L slide the view: they move the camera up, left, down and right. ' +
   'F frames the black hole in the middle of the view. 1, 3 and 7 show it from the front, the right and the top, with Shift from the back, the left and below. ' +
   'Home puts the camera back where the preset in use has it; Backspace goes back to the view before, and with Shift forward again. W, A, S and D move the black hole and anchor it; the square brackets make it smaller and larger; Enter or Space ' +
-  'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. Shift makes each ' +
+  'switches it between following the cursor and anchored; C anchors it in the middle. Page Up and Page Down change the speed. G takes the camera down into the hole and back: there plus and minus go down and up, Space goes by itself, the arrow keys look round, and 1, 3 and 7 look at the hole, at the edge of its dark and at the sky. Shift makes each ' +
   'step finer. Shift+F10 opens the scene\'s menu. Escape puts back a black hole being dragged and a camera being turned or moved.'
 
 // What a key does to the black hole and the flight on the focused scene, the pointer's gestures that are no
@@ -58,6 +61,8 @@ const VIEW_CODES: Record<string, readonly [ViewSide, ViewSide]> = {
   Digit7: ['top', 'bottom'], Numpad7: ['top', 'bottom']
 }
 export const viewOf = (code: string, other: boolean): ViewSide | null => VIEW_CODES[code]?.[other ? 1 : 0] ?? null
+// G goes down into the hole, and leaves it
+export const descends = (code: string) => code === 'KeyG'
 // F frames the hole
 export const framesHole = (code: string) => code === 'KeyF'
 
@@ -163,6 +168,8 @@ export function cameraAtHome (camera: CameraSettings, home: Partial<Record<Camer
   for (const name of CAMERA_KEYS) {
     // A pan moves nothing while the whole picture shows
     if ((name === 'cameraX' || name === 'cameraY') && !canPan(camera)) continue
+    // Nor does how a descent goes while there is none
+    if (DESCENT_KEYS.has(name) && name !== 'cameraFall' && camera.cameraFall === 0) continue
     if (home[name] !== undefined && home[name] !== camera[name]) return false
   }
   return true

@@ -3,6 +3,7 @@ import { markUsed, useScenePointerStore } from '../../store/scene_pointer_store'
 import { useParticleStore } from '../../store/particle_store'
 import { useFilmStore } from '../../store/film_store'
 import { useWorkspace } from '../../store/workspace_store'
+import { isDescending } from '../../lib/descent_camera'
 import { useNarrow } from '../../hooks/use_narrow'
 import { useSceneWaits } from '../../hooks/use_scene_waits'
 
@@ -215,30 +216,37 @@ function InteractionHints () {
   const handle = useScenePointerStore(state => state.handle)
   const handling = useScenePointerStore(state => state.handling)
   const keyboard = useSceneKeyboardFocus()
+  const descending = useParticleStore(isDescending)
   useDeckFound()
 
   const deck = !used.deck && (isTouchScreen ? 'Settings are in the bar above' : '/ finds any setting')
   const orbit = !used.orbit && (isTouchScreen ? 'Swipe to circle the hole' : 'Drag to circle the hole')
-  const hints = isTouchScreen
-    ? [deck, orbit, !used.drag && 'Drag the hole', !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
-      !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', !used.handle && 'Tap the hole for its handles']
-    // A mouse picks up an anchored black hole alone: a following one is already under it
-    : [
-      deck,
-      orbit,
-      !used.zoom && 'Scroll to zoom',
-      !used.pan && 'Right-drag to slide the view',
-      following && !used.move && 'Move to bend light',
-      following && !used.click && 'Click to anchor',
-      !following && !used.drag && 'Drag the hole',
-      !following && !used.size && 'Drag its rim to size it',
-      !following && !used.handle && 'Rest on the hole for its handles',
-      !used.frame && 'Double-click to zoom in',
-      !used.menu && 'Right-click for the menu',
-      !used.scroll && 'Shift + scroll for speed'
+  // The camera goes down into the hole: the hand does other things there
+  const hints = descending
+    ? [
+      !used.descend && (isTouchScreen ? 'Pinch open to go down' : 'Scroll up to go down'),
+      !used.gaze && (isTouchScreen ? 'Swipe to look round' : 'Drag to look round')
     ]
+    : isTouchScreen
+      ? [deck, orbit, !used.drag && 'Drag the hole', !used.zoom && 'Pinch to zoom', !used.pan && 'Two fingers slide the view',
+        !used.frame && 'Double-tap to zoom in', !used.menu && 'Press and hold for the menu', !used.handle && 'Tap the hole for its handles']
+    // A mouse picks up an anchored black hole alone: a following one is already under it
+      : [
+        deck,
+        orbit,
+        !used.zoom && 'Scroll to zoom',
+        !used.pan && 'Right-drag to slide the view',
+        following && !used.move && 'Move to bend light',
+        following && !used.click && 'Click to anchor',
+        !following && !used.drag && 'Drag the hole',
+        !following && !used.size && 'Drag its rim to size it',
+        !following && !used.handle && 'Rest on the hole for its handles',
+        !used.frame && 'Double-click to zoom in',
+        !used.menu && 'Right-click for the menu',
+        !used.scroll && 'Shift + scroll for speed'
+      ]
   // The keys most used on the focused scene; the sheet, a key away, lists them all
-  const keys = [
+  const keys = descending ? ['+ − go down and up', 'Space goes by itself', 'Arrows look round', 'G leaves'] : [
     'Arrows circle the hole',
     '+ − zoom',
     'F frames the hole',
@@ -294,6 +302,11 @@ function InteractionHints () {
     return () => window.clearTimeout(timer)
   }, [told])
 
+  // What was said last stays through its fade
+  const spokeOfHole = useRef(false)
+  if (saying) spokeOfHole.current = false
+  else if (confirming) spokeOfHole.current = true
+
   const lineRef = useRef<HTMLDivElement>(null)
   const sayRef = useRef<HTMLParagraphElement>(null)
   const [refs] = useState(() => [lineRef, sayRef] as const)
@@ -347,10 +360,10 @@ function InteractionHints () {
         className={`fixed ${waiting ? 'bottom-32 sm:bottom-[4.75rem]' : 'bottom-20 sm:bottom-8'} left-[calc(50%_+_(var(--dock-left)_-_var(--dock-right))_/_2)] -translate-x-1/2 z-30 flex max-w-[84vw] items-center gap-2 whitespace-nowrap rounded-sm border border-rule-strong bg-carbon/85 px-3 py-1
           text-label leading-6 text-ink pointer-events-none transition-opacity ${sayable && (confirming || saying) ? 'opacity-100 duration-100' : 'opacity-0 duration-300'}`}
       >
-        {!saying && <span className={`h-2 w-2 rounded-full border border-ink ${following ? 'bg-ink' : 'bg-transparent'}`} />}
+        {spokeOfHole.current && <span className={`h-2 w-2 rounded-full border border-ink ${following ? 'bg-ink' : 'bg-transparent'}`} />}
         {/* What the hand moves now speaks over the switch it made before */}
-        {saying ? said : holeSaid}
-        {saying && saidValue !== '' && (isNote(saidValue)
+        {spokeOfHole.current ? holeSaid : said}
+        {!spokeOfHole.current && saidValue !== '' && (isNote(saidValue)
           ? <span className="text-ink-2">{saidValue}</span>
           : <span className="font-mono text-data font-medium tabular-nums">{saidValue}</span>)}
       </p>

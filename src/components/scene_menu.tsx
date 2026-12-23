@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { Anchor, ArrowRightFromLine, ArrowUpFromLine, ClipboardPaste, Copy, Crosshair, Focus, Keyboard, Link2, MapPin, MousePointer2, Pause, Play, RotateCcw, SlidersHorizontal, SquareDot } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ArrowRightFromLine, ArrowUpFromLine, ClipboardPaste, Copy, Crosshair, Focus, Keyboard, Link2, MapPin, MousePointer2, LogOut, Pause, Play, RotateCcw, SlidersHorizontal, SquareDot } from 'lucide-react'
 import { markUsed, sayOverScene, sceneHand, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
@@ -7,7 +7,9 @@ import { recordAs } from '../store/setting_history'
 import { copySetupLink } from '../store/setup_share'
 import { useWorkspace, type CardId } from '../store/workspace_store'
 import { cameraAtHome } from '../lib/camera_keys'
+import { isDescending } from '../lib/descent_camera'
 import { readView, viewText } from '../lib/view_clip'
+import { enterDescent, hasHole, leaveDescent, lookInDescent, playDescent, setFreeFall } from '../store/descent_hand'
 
 // Gap between the menu and the point it opens at, and the menu's margin from the window's edges
 const OFFSET = 4
@@ -68,6 +70,10 @@ function SceneMenu () {
   const paused = useParticleStore(state => state.isPaused)
   const home = usePresetStore(state => activePresetOf(state).settings)
   const away = useParticleStore(state => !cameraAtHome(state, home))
+  const descending = useParticleStore(isDescending)
+  const enterable = useParticleStore(hasHole)
+  const free = useParticleStore(state => state.cameraFallFree > 0.5)
+  const falling = useScenePointerStore(state => state.descentPlays !== 0)
   const [position, setPosition] = useState<{ left: number, top: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -144,29 +150,45 @@ function SceneMenu () {
     if (refocus) sceneCanvas()?.focus({ preventScroll: true })
   }
   const open = (card: CardId) => done(() => useWorkspace.getState().show(card, Math.max(menu.x, EDGE)), false)
-  const items: Item[] = menu.onHole
+  const down: Item[] = enterable ? [{ label: 'Go down into the hole', icon: <ArrowDownToDot />, keys: 'G', run: done(enterDescent) }] : []
+  const shared: Item[] = [
+    { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
+    { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
+    { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
+    { label: 'Camera settings', icon: <SlidersHorizontal />, run: open('camera') },
+    { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
+  ]
+  const items: Item[] = descending
     ? [
-      following
-        ? { label: 'Anchor it here', icon: <Anchor />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) }
-        : { label: 'Follow the pointer', icon: <MousePointer2 />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) },
-      { label: 'Frame it', icon: <Focus />, keys: 'F', run: done(frameHole) },
-      { label: 'Center it', icon: <Crosshair />, keys: 'C', run: done(() => sceneHand.centreHole?.()) },
-      { label: 'Black Hole settings', icon: <SlidersHorizontal />, run: open('black-hole') }
+      { label: 'Leave the descent', icon: <LogOut />, keys: 'G', run: done(leaveDescent) },
+      { label: falling ? 'Stop here' : 'Go by itself', icon: falling ? <Pause /> : <Play />, keys: 'Space', run: done(playDescent) },
+      { label: free ? 'Hover' : 'Fall freely', icon: <ArrowDownToDot />, run: done(() => setFreeFall(!free)) },
+      { label: 'Look at the hole', icon: <SquareDot />, keys: '1', run: done(() => lookInDescent('hole')) },
+      { label: 'Look at the edge of the dark', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookInDescent('edge')) },
+      { label: 'Look at the sky', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookInDescent('sky')) },
+      ...shared
     ]
-    : [
-      { label: 'Put the hole here', icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
-      { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
-      ...(away ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
-      { label: 'Look from the front', icon: <SquareDot />, keys: '1', run: done(() => lookFrom('front')) },
-      { label: 'Look from the side', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookFrom('right')) },
-      { label: 'Look from the top', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookFrom('top')) },
-      { label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
-      { label: 'Copy the view', icon: <Copy />, run: done(copyView) },
-      { label: 'Paste a view', icon: <ClipboardPaste />, run: done(pasteView) },
-      { label: 'Copy a link to this view and setup', icon: <Link2 />, run: done(copySetupLink) },
-      { label: 'Camera settings', icon: <SlidersHorizontal />, run: open('camera') },
-      { label: 'Every control', icon: <Keyboard />, keys: '?', run: done(() => useWorkspace.getState().setControls(true), false) }
-    ]
+    : menu.onHole
+      ? [
+        following
+          ? { label: 'Anchor it here', icon: <Anchor />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) }
+          : { label: 'Follow the pointer', icon: <MousePointer2 />, keys: 'Enter', run: done(() => sceneHand.switchHole?.()) },
+        { label: 'Frame it', icon: <Focus />, keys: 'F', run: done(frameHole) },
+        { label: 'Center it', icon: <Crosshair />, keys: 'C', run: done(() => sceneHand.centreHole?.()) },
+        ...down,
+        { label: 'Black Hole settings', icon: <SlidersHorizontal />, run: open('black-hole') }
+      ]
+      : [
+        { label: 'Put the hole here', icon: <MapPin />, run: done(() => sceneHand.putHole?.(menu.x, menu.y)) },
+        { label: 'Frame the hole', icon: <Focus />, keys: 'F', run: done(frameHole) },
+        ...(away ? [{ label: 'Reset view', icon: <RotateCcw />, keys: 'Home', run: done(() => sceneHand.resetView?.()) }] : []),
+        ...down,
+        { label: 'Look from the front', icon: <SquareDot />, keys: '1', run: done(() => lookFrom('front')) },
+        { label: 'Look from the side', icon: <ArrowRightFromLine />, keys: '3', run: done(() => lookFrom('right')) },
+        { label: 'Look from the top', icon: <ArrowUpFromLine />, keys: '7', run: done(() => lookFrom('top')) },
+        { label: paused ? 'Resume the motion' : 'Pause the motion', icon: paused ? <Play /> : <Pause />, run: done(() => useParticleStore.getState().togglePause()) },
+        ...shared
+      ]
 
   const handleKeys = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const moves: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }

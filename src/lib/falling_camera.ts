@@ -225,8 +225,9 @@ export interface FallCamera {
 }
 
 /**
- * Lays the falling camera of a frame, a stage of advance (scene.ts) calls it after the sky's: Fall Look turns the camera
- * from straight down (0) to straight up (180), the sky with the hole, then its head and its roll as the camera's own. The
+ * Lays the falling camera of a frame, a stage of advance (scene.ts) calls it after the sky's: Look turns the camera from
+ * straight down (0) to straight up (180) and Turn about that line, the sky with the hole, then its head and its roll as
+ * the camera's own. The
  * camera's circle stands it over one side of the hole, so Orbit Angle and Elevation choose the sky overhead and, round a
  * hole that spins, how far from the spin's axis it goes down. None where there is no hole (`shadowRadius` 0)
  */
@@ -240,12 +241,24 @@ export function layFall (composite: FallLaid, state: SimulationSettings, camera:
   composite.fallDust = heatOfColor(composite.nebulaStarlight)
 }
 
+/** What of the settings places the falling camera and turns it */
+export type FallPlace = Pick<SimulationSettings, 'cameraFall' | 'cameraFallFree' | 'cameraFallLook' | 'cameraFallTurn'>
+
 /** Lays where the falling camera is, how it stands and what it counts light by: all of layFall but the colours */
-export function layFallView (composite: FallView, state: Pick<SimulationSettings, 'cameraFall' | 'cameraFallFree' | 'cameraFallLook'>, camera: FallCamera) {
+export function layFallView (composite: FallView, state: FallPlace, camera: FallCamera) {
   const { fallUp, fallNorth, fallEast, fallTurn, turn } = composite
-  // Look comes before the head and the roll: what a direction the camera sees before it is seen as after it
+  // Turn, about the way out of the hole, then Look come before the head and the roll: what a direction the camera sees
+  // before them is seen as after them
   cameraPose(0, 0, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, headPose)
   cameraPose(0, 0, 0, 0, state.cameraFallLook * DEGREE, 0, 0, 0, 0, lookPose)
+  const aside = Math.sin(state.cameraFallTurn * DEGREE)
+  const along = Math.cos(state.cameraFallTurn * DEGREE)
+  for (let row = 0; row < 3; row++) {
+    const right = lookPose[3 * row]
+    const down = lookPose[3 * row + 1]
+    lookPose[3 * row] = right * along - down * aside
+    lookPose[3 * row + 1] = right * aside + down * along
+  }
   for (let row = 0; row < 3; row++) {
     // Straight down is straight ahead before both; the picture's y runs down
     let down = 0

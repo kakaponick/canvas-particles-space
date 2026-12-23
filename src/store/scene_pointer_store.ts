@@ -31,6 +31,10 @@ export interface InteractionsUsed {
   deck: boolean
   // Dragged a handle on the hole: the tip of its spin's axis, the knob of its depth
   handle: boolean
+  // Went down toward the hole or back up in a descent: the wheel, two fingers, plus and minus, Space, its panel
+  descend: boolean
+  // Looked round in a descent: a drag, a swipe, the arrow keys
+  gaze: boolean
 }
 
 // The side a view of the camera looks from (sceneHand.lookFrom)
@@ -79,13 +83,15 @@ interface ScenePointerState {
   spoken: boolean
   told: number
   menu: SceneMenuAt | null
+  // A descent goes by itself: 1 down to the hole, -1 back up, 0 where a hand moves it (descent_hand.ts)
+  descentPlays: number
 }
 
 // The gestures tried are kept with the browser, so a hint retired stays retired on the next visit
 const USED_KEY = 'scene-used-v1'
 const NOT_USED: InteractionsUsed = {
   move: false, click: false, drag: false, scroll: false, orbit: false, zoom: false, pan: false, menu: false, centre: false, frame: false, size: false, views: false, deck: false,
-  handle: false
+  handle: false, descend: false, gaze: false
 }
 function readUsed (): InteractionsUsed {
   try {
@@ -115,7 +121,8 @@ export const useScenePointerStore = create<ScenePointerState>()(() => ({
   saidFor: 1200,
   spoken: false,
   told: 0,
-  menu: null
+  menu: null,
+  descentPlays: 0
 }))
 
 useScenePointerStore.subscribe((state, previous) => {

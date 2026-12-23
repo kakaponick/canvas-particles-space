@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
-import { Anchor, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, History, House, Minus, MousePointer2, Plus } from 'lucide-react'
+import { Anchor, ArrowDownToDot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsDown, ChevronsUp, Focus, History, House, Minus, MousePointer2, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { markUsed, sceneHand, type ViewSide } from '../store/scene_pointer_store'
 import { useParticleStore } from '../store/particle_store'
@@ -7,6 +7,9 @@ import { useFilmStore } from '../store/film_store'
 import { activePresetOf, usePresetStore } from '../store/preset_store'
 import { useHistory, viewBack } from '../store/setting_history'
 import { useWorkspace } from '../store/workspace_store'
+import { hasHole, enterDescent } from '../store/descent_hand'
+import { useBesideCards } from '../hooks/use_beside_cards'
+import { isDescending } from '../lib/descent_camera'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
@@ -33,8 +36,6 @@ const SLOP = 4
 const FINGER_SLOP = 10
 // Half an end's target, CSS pixels: an end stands this far and a little more inside the gizmo's edge
 const END_HALF = 12
-// The room between the cluster and a card it stands beside, CSS pixels
-const NAV_GAP = 12
 // An end drawn this close behind a nearer one, CSS pixels, has its letter under the nearer end's disc and
 // goes: half a target's width. A lettered end's disc is 16 px, so farther off than this the nearer disc
 // stops short of the letter behind it and both read, as at the view the scene opens in, where the right
@@ -357,57 +358,11 @@ function SceneNav () {
   // the picture is small there, and a finger turns, zooms and slides it by itself
   const [more, setMore] = useState(false)
   // The cluster stays out of a film's way while one plays in the scene, and leaves with the deck put away
-  const shown = openingOver && !filmInScene && !hidden
-  // A card that floats over the cluster's own place would hide it: the cluster then stands beside the card,
-  // on its left, as it stands beside a stack docked at the right. Measured when the deck or the window
-  // changes, never a frame, and written to its own style; a narrow screen's column has its place under the bar
-  useLayoutEffect(() => {
-    const nav = ref.current
-    if (!shown || !nav) return
-    const place = () => {
-      const now = nav.getBoundingClientRect()
-      const shift = parseFloat(nav.style.getPropertyValue('--nav-shift')) || 0
-      // Where it stands with no card in its way
-      const home = { left: now.left + shift, right: now.right + shift, top: now.top, bottom: now.bottom }
-      let edge = Infinity
-      if (window.innerWidth >= 768) {
-        for (const card of document.querySelectorAll('[data-card]')) {
-          if (card.closest('[data-stack]')) continue
-          const rect = card.getBoundingClientRect()
-          if (rect.width > 0 && rect.left < home.right && rect.right > home.left && rect.top < home.bottom && rect.bottom > home.top) edge = Math.min(edge, rect.left)
-        }
-      }
-      const next = edge === Infinity ? 0 : Math.max(0, home.right - (edge - NAV_GAP))
-      // With no room left of the card it stays, and the card's own close is the way to it
-      const fits = home.left - next >= NAV_GAP
-      nav.style.setProperty('--nav-shift', `${fits ? Math.round(next) : 0}px`)
-    }
-    place()
-    const cards = new ResizeObserver(place)
-    const watch = () => {
-      cards.disconnect()
-      for (const card of document.querySelectorAll('[data-card]')) cards.observe(card)
-    }
-    watch()
-    // The deck draws its change first. One measure for however many changes a frame holds, and none for
-    // a card on its way under the pointer, which changes no place till it is let go
-    let asked = 0
-    const unsubscribe = useWorkspace.subscribe((state, previous) => {
-      if (asked !== 0 || (state.open === previous.open && state.places === previous.places && state.peek === previous.peek && state.list === previous.list)) return
-      asked = requestAnimationFrame(() => {
-        asked = 0
-        watch()
-        place()
-      })
-    })
-    window.addEventListener('resize', place)
-    return () => {
-      cancelAnimationFrame(asked)
-      cards.disconnect()
-      unsubscribe()
-      window.removeEventListener('resize', place)
-    }
-  }, [shown])
+  // and gives its place to the descent's panel while the camera goes down into the hole (descent_panel.tsx)
+  const descending = useParticleStore(isDescending)
+  const enterable = useParticleStore(hasHole)
+  const shown = openingOver && !filmInScene && !hidden && !descending
+  useBesideCards(ref, shown)
   if (!shown) return null
 
   return (
@@ -492,6 +447,17 @@ function SceneNav () {
             onPress={() => sceneHand.resetView?.()}
           >
             <House aria-hidden="true" className={ICON} strokeWidth={1.75} />
+          </NavButton>
+        </div>
+        <div className="nav-group">
+          <NavButton
+            label="Go down into the hole"
+            title={enterable ? 'Go down into the hole and see the sky from there (G)' : 'No black hole to go down to'}
+            keys="G"
+            disabled={!enterable}
+            onPress={enterDescent}
+          >
+            <ArrowDownToDot aria-hidden="true" className={ICON} strokeWidth={1.75} />
           </NavButton>
         </div>
         <button

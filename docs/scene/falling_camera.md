@@ -1,6 +1,6 @@
 # The camera that goes down into the hole
 
-Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to the hole, hovering at each distance or in free fall from rest far away; round a hole that spins by `src/lib/falling_spin.ts`.
+Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to the hole, hovering at each distance or in free fall from rest far away; round a hole that spins by `src/lib/falling_spin.ts`.
 
 ## Its rays, dark and light
 
@@ -11,7 +11,8 @@ Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_came
 - **A star is a point**: the bend moves it and multiplies its light by its image's size over its own, and leaves its size on the picture. So a sky squeezed into a ring is many faint stars, not specks under a pixel.
 - **Colour**: a star's tint and the dust's starlight are black bodies of that colour's heat (`heatOfColor`), seen at g T; the nebula's two lines stand at another wavelength (`shiftedLine`), so overhead at the horizon they have gone into the infrared. What has no heat and no line (the web, the plasma, the grid) takes g^Beaming alone.
 
-- **Look turns the head, so the sky with the hole**: the pass takes the camera's turn with Look in it (`fallTurn`), and what is overhead stays so whatever the camera looks at.
+- **Look and Turn turn the head, so the sky with the hole**: the pass takes the camera's turn with both in it (`fallTurn`), Turn about the way out of the hole and Look from it, and what is overhead stays so whatever the camera looks at.
+- **What a descent shows is read off the settings alone** (`src/lib/descent_camera.ts`): where its view ends, where the dark ends, whether the frame holds any sky. The hand (`docs/ux_scene.md`, "Down in the hole") and the film's check go by it.
 
 `Reads:` Orbit Angle and Elevation as the sky's turn, the head and the roll (`layFall`); the spin and its axis as the camera sees them (`seeSpins`); Redshift and Beaming; the hole's Size only as whether there is one.
 

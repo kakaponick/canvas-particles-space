@@ -338,7 +338,7 @@ export interface FilmSpeech {
 // them instead of stopping on it; the camera rests only where it holds or turns back
 export const CAMERA_KEYS = new Set([
   'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraMoveRight', 'cameraMoveUp',
-  'cameraMoveIn', 'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'frameMetres'
+  'cameraMoveIn', 'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraFallTurn', 'cameraZoom', 'cameraX', 'cameraY', 'cameraPair', 'frameMetres'
 ])
 
 // How fast a key leaves the end of a segment whose ease is not "ease", in units a second: its own slope there
@@ -1500,7 +1500,7 @@ export const CALM_LIGHT_KEYS = [
 // its turns in degrees against Cut at Turn (radians), its zoom against Cut at Zoom. Its moves and pans are
 // cut by Cut at Move in pixels of the screen, which the plan does not know: a step of one of them in one
 // step of the scene is taken for a cut unless Cut at Move is at its top, where nothing cuts
-const CALM_TURN_KEYS = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraFallLook']
+const CALM_TURN_KEYS = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'cameraFallLook', 'cameraFallTurn']
 const CALM_SHIFT_KEYS = ['cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraX', 'cameraY', 'cameraPair']
 
 // Where a track steps: a hold key that changes the value, or a change within less than `span` seconds that

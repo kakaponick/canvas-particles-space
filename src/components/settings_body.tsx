@@ -84,6 +84,7 @@ function SettingsBody () {
             <SettingSlider field="cameraFall" />
             <SettingSlider field="cameraFallFree" />
             <SettingSlider field="cameraFallLook" />
+            <SettingSlider field="cameraFallTurn" />
           </SettingsGroup>
           <SettingsGroup label="Frame">
             <SettingSlider field="cameraZoom" />

@@ -26,13 +26,15 @@ measured in").
 
 ## Down into the hole
 
-`cameraFall`, `cameraFallFree`, `cameraFallLook`: the sky seen by a camera that goes straight down to the hole.
+`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`: the sky seen by a camera that goes straight down to the hole.
 `cameraFall` is its distance to the centre in Schwarzschild radii: 1 the horizon, 0 the scene's own camera again.
 
 - `cameraFallFree` 0 hovers, lowered as on a rope: the picture most films give of a fall. The dark is half the
   view at 1.5 and closes over it; the sky is a disc 42 degrees across at 1.02 and a point at 1, all of it bluer.
   At 1 and under the frame is black.
 - 1 falls freely and goes inside, down to 0.05 and less: the dark stays under it, half the view at the centre.
+- `cameraFallTurn` turns the camera about the vertical, to the right: at Look 90 a pan along the dark's edge, at 0 and 180
+  a spin of the picture about its middle.
 - `cameraFallLook` 180 looks straight up, 0 at the hole. The dark's edge, the brightest place, stands hovering at
   45 degrees at 3, 90 at 1.5, 135 at 1.1 and 159 at 1.02, in free fall at 24 at 3, 42 at 1, 53 at 0.5 and 72 at
   0.1: a look near it puts it across the frame.
