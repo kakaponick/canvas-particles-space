@@ -75,9 +75,13 @@ export const FLOW_CORNER_FLOATS = 4
 // FLOW_SEGMENTS spares an instance
 export const FLOW_VERTEX_COUNT = FLOW_SEGMENTS * 4
 export const FLOW_INDEX_COUNT = FLOW_SEGMENTS * 6
-// What the pass that cuts a flow's trails keeps of each particle (trailCuts): each piece's turn round the centre
-// at both images, what the trail asks past one slice a piece at each, and two numbers unused
+// What the pass that cuts a line's trails keeps of each (trailCuts, orbitCutVertexShaderSource): each piece's turn
+// round the centre at both images and what the trail asks past one slice a piece at each, two numbers left over
 export const FLOW_TURN_FLOATS = 28
+// A flow's trail keeps how long ago the light of each image left each of its points too (seenEnd), the
+// FLOW_SEGMENTS + 1 points of an image after the other's: the first two in the two numbers left over, the rest
+// after them. Its corners read them, so a point's light time is solved once a frame and not at each corner drawn
+export const FLOW_KEPT_FLOATS = FLOW_TURN_FLOATS - 2 + 2 * (FLOW_SEGMENTS + 1)
 // The stars' traces are cut the flows' way, FLOW_SEGMENTS stretches a trail in the order they are drawn, oldest
 // first (orbitCutVertexShaderSource in line_shaders.ts), and draw ORBIT_SPARES spares a trail at each image.
 // A simplification, taken on the operator's standing word of 09.12.2026 (CLAUDE.md, "Working here": a decision
@@ -105,13 +109,18 @@ while (longestStride * FLOW_SCAN_RADIX < LOOKUP_TRAILS) longestStride *= FLOW_SC
 export const FLOW_SCAN_AHEAD = (FLOW_SCAN_RADIX - 1) * longestStride
 // The halvings a spare finds its trail in (spareOf): as many as reach LOOKUP_TRAILS
 export const LOOKUP_HALVINGS = Math.ceil(Math.log2(LOOKUP_TRAILS + 1))
-// The table a spare finds its trail in (flowLookupVertexShaderSource), three texels a trail in three bands of
-// FLOW_LOOKUP_ROWS rows: a flow's particle's own numbers, its pieces' slices at both images, and the sums of the
-// spares given up to it and its own; a trail's texel stands at its number's remainder by FLOW_LOOKUP_WIDTH across,
-// the rest down its band. Below the bands the stars' stretches as the ring of traces holds them (STRETCH_TEXELS a
+// The table a spare finds its trail in (flowLookupVertexShaderSource), a texel a trail in each of its bands of
+// FLOW_LOOKUP_ROWS rows: in the first three (CUT_TEXELS) a flow's particle's own numbers, its pieces' slices at both
+// images, and the sums of the spares given up to it and its own; in the rest what a flow's corners read, how long ago
+// each point's light left it (FLOW_KEPT_FLOATS, from its asks on). A trail's texel stands at its number's remainder by
+// FLOW_LOOKUP_WIDTH across, the rest down its band. Below the bands the stars' stretches as the ring of traces holds them (STRETCH_TEXELS a
 // stretch, RECORDS_ACROSS a row, a stretch's place in the ring its number), which a spare of a trace reads its
 // stretch from. Its texels are 32-bit words, each number's bits, so a stretch's half floats come as they were kept
-export const FLOW_LOOKUP_TEXELS = 3
+export const CUT_TEXELS = 3
+export const LEFT_TEXELS = (FLOW_KEPT_FLOATS - FLOW_TURN_FLOATS) / 4 + 1
+// Of those, the texels that hold the first image's points, all a flow drawn at one image reads (the traced disc's map)
+export const LEFT_FIRST = Math.ceil((2 + FLOW_SEGMENTS + 1) / 4)
+export const FLOW_LOOKUP_TEXELS = CUT_TEXELS + LEFT_TEXELS
 export const FLOW_LOOKUP_WIDTH = 1024
 export const FLOW_LOOKUP_ROWS = Math.ceil(LOOKUP_TRAILS / FLOW_LOOKUP_WIDTH)
 export const FLOW_LOOKUP_HEIGHT = FLOW_LOOKUP_ROWS * FLOW_LOOKUP_TEXELS

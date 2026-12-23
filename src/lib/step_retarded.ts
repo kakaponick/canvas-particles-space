@@ -36,7 +36,7 @@ import { SHADOW_RADII } from './units'
 import { STEP_ALL, gatedText } from './step_gates'
 
 // The spin of the hole the light's time of an image is taken round (F45), which retardedEnds sets in the step from
-// the hole whose image it is, and the flows' program from the spin its gas turns round (flowKerrWay of line_shaders.ts)
+// the hole whose image it is, and the flows' pass from the spin its gas turns round (flowKerrWay of line_shaders.ts)
 const IMAGE_KERR_GLSL = `  // The spin of the hole the field's images are solved round (F45), the main one's or the second's: its unit axis in
   // the camera's frame and chi, which retardedEnds sets (holeKerr); 0 round a hole that does not spin
   vec4 imageKerr = vec4(0.0);
@@ -50,7 +50,7 @@ const IMAGE_KERR_GLSL = `  // The spin of the hole the field's images are solved
 `
 
 // The light's time of an image along its own ray (lightDelay): the field's step joins it in RETARDED_GLSL, and the
-// flows' program, whose particles are drawn where they stood when their light left (F4), joins it alone
+// flows' pass before their draws, whose particles are drawn where they stood when their light left (F4), joins it alone
 // (LIGHT_DELAY_GLSL), so one text times both
 const LIGHT_DELAY_TEXT = `  // How many frames the light of an image of a place "at" of the camera's measure takes to the camera: its time
   // along that image's ray ("other": the second's) round the hole "hole" (its centre on the picture, its

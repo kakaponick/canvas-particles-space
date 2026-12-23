@@ -4,13 +4,13 @@
 
 import { LATTICE_SEGMENTS } from './space_lattice'
 import {
-  FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, LOOKUP_HALVINGS, MOST_SLICES, PATH_TEXELS, PIECE_SLICES,
+  CUT_TEXELS, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_RADIX, FLOW_SEGMENTS, LEFT_TEXELS, LOOKUP_HALVINGS, MOST_SLICES, PATH_TEXELS, PIECE_SLICES,
   RECORDS_ACROSS, RECORDS_FROM, STRETCH_TEXELS
 } from './flows'
 import { BEHIND_GLSL } from './behind_glsl'
 import { DENT_GLSL, RIDE_GLSL } from './sheet_glsl'
 import { MODERN_VERTEX, STROKE_REACH } from './stroke_shaders'
-import { declareRows, type UniformRows } from './uniform_rows'
+import { declareRows, heldText, type UniformRows } from './uniform_rows'
 import { SHIFT_GLSL } from './shift_light'
 import { MOTION_LIGHT_GLSL } from './step_light'
 import { DISC_HEAT_GLSL, DISC_SHIFT_GLSL } from './disc_glsl'
@@ -815,7 +815,8 @@ ${BEHIND_GLSL}
 // The table the spares of a line program's trails find their trails in (flowLookupVertexShaderSource): a flow's,
 // a particle's trail a trail, or the stars' traces', FLOW_SEGMENTS stretches a trail in the order they are drawn,
 // with the stretches themselves below its bands and the flows' paths (STRETCH_TEXELS a stretch, RECORDS_ACROSS a row). Its texels are
-// 32-bit words, each number's bits. Bound on the title's unit while the lines are drawn in slices (u_cuts 1 or 3)
+// 32-bit words, each number's bits. Bound on its own unit, read while the lines are drawn in slices (u_cuts 1 or 3)
+// and by a flow's corners while the scene's light has a speed (leftAt)
 const TABLE_GLSL = `
   uniform highp usampler2D u_flowLookup; // the table, while u_cuts is 1 or 3
   uniform float u_particles;    // the trails the table holds, which the spares search (spareOf)
@@ -826,6 +827,7 @@ const TABLE_GLSL = `
   const int STRETCH_TEXELS = ${STRETCH_TEXELS};
   const int RECORDS_ACROSS = ${RECORDS_ACROSS};
   const int RECORDS_FROM = ${RECORDS_FROM};
+  const int CUT_TEXELS = ${CUT_TEXELS};
 
   // Texel "k" of trail "trail" in the table
   vec4 lookupOf (int trail, int k) {
@@ -1339,9 +1341,10 @@ ${DENT_GLSL}
 
 // A flow (flows.ts): every particle is placed from its own four numbers and the flow's clock, and its trail
 // is the stretch of the same path it has just come along, in pieces. Nothing about a particle is kept from
-// one frame to the next
-export const flowVertexShaderSource = MODERN_VERTEX + `
-  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back, or the spare among its instance's
+// one frame to the next. This text is in all its programs: the pass that times and cuts its trails once a frame
+// (flowCutVertexShaderSource) and the strokes, which read what it kept (flowVertexShaderSource, and on the traced disc's
+// map flowMapVertexShaderSource)
+const FLOW_GLSL = `
   attribute vec4 a_flowSeed;    // the particle's own numbers, 0 to 1: when in a life, where round the hole, where across the band, how bright
 
   uniform vec2 u_resolution;    // drawing buffer size in device pixels
@@ -1349,25 +1352,11 @@ ${declareRows(FLOW_ROWS)}
   // The camera sees the flow (u_turnX_focal, its focal length, is 0 while the traced disc's map is drawn)
 #define FLOW_3D (u_turnX_focal > 0.0)
   uniform vec2 u_flowFrom;      // the black hole's place from the vanishing point, device pixels
-  uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 2: the pass that cuts the trails (trailCuts); 3: the spares
-${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
+  uniform float u_cuts;         // 0: each piece drawn whole; 1: each piece's first slice, of those the flow's table gives it; 3: the spares
+${RIDE_GLSL}${SIDE_GLSL}${TABLE_GLSL}${LINE_LIGHT_GLSL}
   const float SHADOW_RADII = ${SHADOW_RADII};
 ${DISC_HEAT_GLSL}
 ${DISC_SHIFT_GLSL}
-  varying vec2 v_ends;
-  varying float v_across;
-  varying float v_halfWidth;
-  varying vec4 v_color;
-  // What the pass that cuts a particle's trail keeps (trailCuts), by transform feedback: its pieces' turns at
-  // the primary image (0 to 2) and the second (3 to 5), and the slices past one a piece the trail asks at each
-  varying vec4 v_turns0;
-  varying vec4 v_turns1;
-  varying vec4 v_turns2;
-  varying vec4 v_turns3;
-  varying vec4 v_turns4;
-  varying vec4 v_turns5;
-  varying vec4 v_asks;
-
   const float PI = 3.14159265359;
   const float PIECES = ${FLOW_SEGMENTS}.0;
   const int PIECE_COUNT = ${FLOW_SEGMENTS};
@@ -1658,6 +1647,38 @@ ${DISC_SHIFT_GLSL}
     return end;
   }
 
+  // Where among the numbers a trail keeps from its asks on (v_asks, v_left0 to v_left5) the s of point "k" at image
+  // "image" stands: after the asks' two, an image's points after the other's. The lines' table holds those numbers in
+  // their order, past its first CUT_TEXELS texels (flowLookupVertexShaderSource)
+  int keptAt (int image, int k) {
+    return 2 + image * (PIECE_COUNT + 1) + k;
+  }
+`
+
+// A flow's trails timed and cut once a frame, before its draws (keepTrails in particle_renderer.ts): a pass of points,
+// one a particle, that draws nothing and keeps by transform feedback what every corner of its trail reads. A program of
+// its own, as the stars' cut is: a card runs as many vertices at once as the program's registers leave room for, whatever
+// each of them runs, and the light time's solve takes 69 of fxc's where the strokes take 43 (docs/frame_cost.md)
+export const flowCutVertexShaderSource = MODERN_VERTEX + `
+${FLOW_GLSL}${LIGHT_TIME_GLSL}${LIGHT_DELAY_GLSL}
+  // What the pass that cuts a particle's trail keeps (trailCuts), by transform feedback: its pieces' turns at
+  // the primary image (0 to 2) and the second (3 to 5), the slices past one a piece the trail asks at each (v_asks'
+  // first two), and how many lives before now each image's light left each of its points (keptAt's 26: v_asks' last
+  // two, then v_left0 to v_left5)
+  varying vec4 v_turns0;
+  varying vec4 v_turns1;
+  varying vec4 v_turns2;
+  varying vec4 v_turns3;
+  varying vec4 v_turns4;
+  varying vec4 v_turns5;
+  varying vec4 v_asks;
+  varying vec4 v_left0;
+  varying vec4 v_left1;
+  varying vec4 v_left2;
+  varying vec4 v_left3;
+  varying vec4 v_left4;
+  varying vec4 v_left5;
+
   // How many lives the light of image "order" (0 the primary, 1 the second, 2 the third) takes from a place of the
   // traced disc's map ("place": texels from the hole, in the flow's own axes) to the lens's camera, u_delay_camera
   // Schwarzschild radii from the hole on the way the camera's frame looks ahead (right, down, ahead: the frame
@@ -1732,8 +1753,8 @@ ${DISC_SHIFT_GLSL}
     return (d1 - slope * s1) / (1.0 - slope);
   }
 
-  // Point "k" of the trail of the particle whose clock stands at "turns", drawn where it stood when the light of
-  // image "order" the camera sees now left it (F4 of docs/physics_plan.md): the crossing of its path with the
+  // How many lives before now (s) the light of image "order" the camera sees now left point "k" of the trail of the
+  // particle whose clock stands at "turns", and the point where it stood then ("end"), where it is drawn (F4 of docs/physics_plan.md): the crossing of its path with the
   // camera's past light cone, s = d(s), s the lives before now and d the light's lives from where it stood then
   // (endDelay), less those every body's light shares. A flow has no state: placeAt puts a particle at any time, in
   // whichever life its clock is in then, so its past is its own path and no line to an order (the field's
@@ -1742,16 +1763,18 @@ ${DISC_SHIFT_GLSL}
   // of the last two, each slope held within light's own; a flow that runs faster than the scene's light, whose path
   // the cone may cross more than once, is drawn at that secant's root. In one loop whose count the compiler is not
   // told, so it writes the light's time and placeAt out once. With no light's speed (u_delay_light 0) the point
-  // where it stands now
-  FlowEnd seenEnd (float turns, float k, vec4 seed, float order) {
+  // where it stands now, s 0. Solved once a frame a point, in the pass before the draws (trailCuts), whose s every
+  // corner of the trail's pieces reads (leftAt): a corner places both its piece's ends, so solved there a point is
+  // solved some twenty times over
+  float seenEnd (float turns, float k, vec4 seed, float order, out FlowEnd end) {
     float s0 = 0.0;
     float d0 = 0.0;
     float s1 = 0.0;
     float d1 = 0.0;
-    FlowEnd end;
+    float s = 0.0;
     int rounds = u_delay_light > 0.0 ? 4 : 1;
     for (int i = 0; i < rounds; i++) {
-      float s = i > 0 ? delayRoot(s0, d0, s1, d1) : 0.0;
+      s = i > 0 ? delayRoot(s0, d0, s1, d1) : 0.0;
       end = endAt(turns - s, k, seed);
       if (i + 1 < rounds) {
         s0 = s1;
@@ -1760,7 +1783,7 @@ ${DISC_SHIFT_GLSL}
         d1 = endDelay(end, order);
       }
     }
-    return end;
+    return s;
   }
 
   // A point of a trail (seenEnd) as a corner places it before the holes' rays move it: on the layer at the camera's
@@ -1771,23 +1794,28 @@ ${DISC_SHIFT_GLSL}
     return vec4(u_zoom_centre + (end.seen.xy - u_zoom_centre) * u_zoom_zoom, end.seen.z, laid);
   }
 
-  // A particle's trail cut once a frame, by a pass of points that draws nothing (u_cuts 2): how far each piece's
+  // A particle's trail timed and cut once a frame, by a pass of points that draws nothing: how many lives
+  // before now the light left each of its points (seenEnd), which its corners read (leftAt), how far each piece's
   // path turns round the centre where its image sweeps at each image (pieceTurn, 0 where it does not, where the
   // piece is not drawn, before the particle's birth, across a rebirth or gone near the camera, and where it is laid
   // on the sheet), kept by transform feedback with the slices past one a piece those turns ask (slicesAsked), which
   // the flow's spares are drawn for (flowLookupVertexShaderSource). Each image's points stand where the light of
-  // that image left them (seenEnd): the primary's, then the second's, in one loop whose count the compiler is not
-  // told
+  // that image left them: the primary's, then the second's where one is drawn (imagesDrawn of particle_renderer.ts), or
+  // on the traced disc's map those of the crossing the map is drawn for (u_delay_order), in one loop whose count the
+  // compiler is not told
   void trailCuts (float turns, vec4 seed) {
     float turnsAt[${2 * FLOW_SEGMENTS}];
     for (int p = 0; p < 2 * PIECE_COUNT; p++) turnsAt[p] = 0.0;
+    float kept[${4 * LEFT_TEXELS}];
+    for (int n = 0; n < ${4 * LEFT_TEXELS}; n++) kept[n] = 0.0;
     vec2 asks = vec2(0.0);
     FlowEnd newer = FlowEnd(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
-    int points = (PIECE_COUNT + 1) * (u_cuts > 1.5 ? 2 : 1);
+    int points = (PIECE_COUNT + 1) * (u_side_on > 0.0 && u_sideEye_rayImage > 0.0 ? 2 : 1);
     for (int j = 0; j < points; j++) {
       int image = j / (PIECE_COUNT + 1);
       int k = j - image * (PIECE_COUNT + 1);
-      FlowEnd older = seenEnd(turns, float(k), seed, float(image));
+      FlowEnd older;
+      kept[keptAt(image, k)] = seenEnd(turns, float(k), seed, FLOW_3D ? float(image) : u_delay_order, older);
       if (k > 0) {
         vec4 from = trailPoint(older);
         vec4 to = trailPoint(newer);
@@ -1806,7 +1834,8 @@ ${DISC_SHIFT_GLSL}
     v_turns3 = vec4(turnsAt[12], turnsAt[13], turnsAt[14], turnsAt[15]);
     v_turns4 = vec4(turnsAt[16], turnsAt[17], turnsAt[18], turnsAt[19]);
     v_turns5 = vec4(turnsAt[20], turnsAt[21], turnsAt[22], turnsAt[23]);
-    v_asks = vec4(asks, 0.0, 0.0);
+    v_asks = vec4(asks, kept[2], kept[3]);
+${Array.from({ length: LEFT_TEXELS - 1 }, (_, n) => `    v_left${n} = vec4(${[4, 5, 6, 7].map(at => `kept[${4 * n + at}]`).join(', ')});`).join('\n')}
   }
 
   void main () {
@@ -1816,6 +1845,31 @@ ${DISC_SHIFT_GLSL}
       imageMass = 1.0;
       imageGrowth = u_mapY_growth;
     }
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+    // Its clock: which life it is in and how far into it (lifeAt)
+    trailCuts(u_age_phase + a_flowSeed.x, a_flowSeed);
+  }
+`
+
+// The strokes: a quad a piece of every particle's trail, and the spares its pieces ask
+export const flowVertexShaderSource = MODERN_VERTEX + `
+  attribute vec4 a_flowCorner;  // x: 0 at the piece's newer end, 1 at its older; y: the side; z: the piece, from the particle back, or the spare among its instance's
+${FLOW_GLSL}
+  varying vec2 v_ends;
+  varying float v_across;
+  varying float v_halfWidth;
+  varying vec4 v_color;
+
+  // The s of point "k" of a particle's trail at image "image", as the pass before the draws solved it (trailCuts)
+  float leftAt (int particle, int image, int k) {
+    int at = keptAt(image, k);
+    int texel = at / 4;
+    return lookupOf(particle, CUT_TEXELS + texel)[at - 4 * texel];
+  }
+
+  void main () {
+    sideCamera();
     v_ends = vec2(0.0);
     v_across = 0.0;
     v_halfWidth = 0.0;
@@ -1823,13 +1877,6 @@ ${DISC_SHIFT_GLSL}
     v_roundPath = vec4(0.0);
     v_roundFirst = vec4(0.0);
     v_roundLast = vec4(0.0);
-    v_turns0 = vec4(0.0);
-    v_turns1 = vec4(0.0);
-    v_turns2 = vec4(0.0);
-    v_turns3 = vec4(0.0);
-    v_turns4 = vec4(0.0);
-    v_turns5 = vec4(0.0);
-    v_asks = vec4(0.0);
 
     // The particle, the piece this quad draws and its slice (pieceSlice): a piece's own quad its first slice, of
     // those the flow's table gives it where the rays sweep the pieces' images (u_cuts 1); a spare, FLOW_SEGMENTS
@@ -1838,32 +1885,30 @@ ${DISC_SHIFT_GLSL}
     float piece = a_flowCorner.z;
     float slice = 0.0;
     float slices = 1.0;
+    int particle = gl_InstanceID;
     if (u_cuts > 2.5) {
-      int particle;
       if (!spareOf(float(gl_InstanceID * PIECE_COUNT) + a_flowCorner.z, particle, piece, slice, slices)) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
       }
       seed = lookupOf(particle, 0);
-    } else if (u_cuts > 0.5 && u_cuts < 1.5) {
-      slices = cutsOf(lookupOf(gl_InstanceID, 1), int(piece));
+    } else if (u_cuts > 0.5) {
+      slices = cutsOf(lookupOf(particle, 1), int(piece));
     }
 
     // Its clock: which life it is in and how far into it (lifeAt)
     float turns = u_age_phase + seed.x;
-    if (u_cuts > 1.5 && u_cuts < 2.5) {
-      trailCuts(turns, seed);
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
-    }
 
     // The piece runs from where the particle was to where it was a little later, before its birth nowhere, each end
-    // where it stood when the light of this draw's image left it (seenEnd; on the traced disc's map, the image of
-    // the crossing the map is drawn for), in one loop whose count the compiler is not told
-    float order = FLOW_3D ? u_second : u_delay_order;
+    // where it stood when the light of this draw's image left it (on the traced disc's map, the image of the crossing
+    // the map is drawn for), as many lives before now as the pass before the draws solved (leftAt), in one loop whose
+    // count the compiler is not told
     FlowEnd ends[2];
     int endCount = u_second > 1.5 ? 1 : 2;
-    for (int e = 0; e < endCount; e++) ends[e] = seenEnd(turns, piece + float(e), seed, order);
+    for (int e = 0; e < endCount; e++) {
+      float s = u_delay_light > 0.0 ? leftAt(particle, int(u_second), int(piece) + e) : 0.0;
+      ends[e] = endAt(turns - s, piece + float(e), seed);
+    }
     FlowEnd newerEnd = ends[0];
     FlowEnd olderEnd = ends[1];
     // The trail dims toward its tail as a power of what is left of it (the square by default), so the
@@ -2040,6 +2085,12 @@ ${DISC_SHIFT_GLSL}
   }
 `
 
+// The strokes on the traced disc's map (drawDiscMap), which lays the equator straight on: no camera, no hole's rays, no
+// sheet and no shift of light, each a number the map's draws are always sent (sendFlows), so none of it is in its text
+export const flowMapVertexShaderSource = heldText(flowVertexShaderSource, {
+  u_turnX_focal: 0, u_side_on: 0, u_ride_share: 0, u_shift_unit: 0, u_away_growth: 0, u_cuts: 0, u_second: 0
+})
+
 // The slices a trail hands its pieces at one image, from how far each piece's path turns round the centre where
 // its image sweeps (pieceTurn, 0 where it does not or the piece is not drawn), into "count" (shareSlices), and
 // packed four bits a piece, six pieces a number of 24 bits, which a float holds whole (shareCuts). "given" is
@@ -2111,13 +2162,14 @@ ${Array.from({ length: FLOW_SCAN_RADIX }, (_, m) => `  attribute vec2 a_sum${m};
   }
 `
 
-// The flow's table, which its spares find their trails in (spareOf in flowVertexShaderSource): a point to each
-// texel, three a particle. Each trail is given the slices past one a piece its pieces ask (a_asks), or where the
-// flow asks more in all than FLOW_SPARES a particle at an image (a_total, the sum over the flow) its share of
+// The flow's table, which its spares find their trails in (spareOf in flowVertexShaderSource) and its corners how long
+// ago each point's light left it (leftAt): a point to each texel, FLOW_LOOKUP_TEXELS a particle. Each trail is given
+// the slices past one a piece its pieces ask (a_asks), or where the flow asks more in all than FLOW_SPARES a particle at an image (a_total, the sum over the flow) its share of
 // them, the sums of what is given up to each particle being the sums of the asks scaled down and rounded down
 // (FLOW_SPARES' simplification, its three facts over it in flows.ts). Its texels: the particle's own numbers;
-// its pieces' slices at both images (shareCuts: x and y the primary's, z and w the second's); and the spares
-// given up to and with it at both images (x, y) and its own (z, w)
+// its pieces' slices at both images (shareCuts: x and y the primary's, z and w the second's); the spares
+// given up to and with it at both images (x, y) and its own (z, w); and from the fourth on what its pass kept from
+// its asks on, as it stands (trailCuts), the stars' traces having none
 export const flowLookupVertexShaderSource = MODERN_VERTEX + `
   attribute vec4 a_turns0;      // its pieces' turns at the primary image (trailCuts), four a number
   attribute vec4 a_turns1;
@@ -2125,10 +2177,11 @@ export const flowLookupVertexShaderSource = MODERN_VERTEX + `
   attribute vec4 a_turns3;      // and at the second
   attribute vec4 a_turns4;
   attribute vec4 a_turns5;
-  attribute vec2 a_asks;        // the slices past one a piece its trail asks at both images
+  attribute vec4 a_asks;        // the slices past one a piece its trail asks at both images (x, y), and what a flow keeps after them
   attribute vec2 a_sums;        // the asks summed over the flow up to and with this particle
   attribute vec2 a_total;       // and over the whole flow
   attribute vec4 a_seed;        // its own numbers (flows.ts)
+${Array.from({ length: LEFT_TEXELS - 1 }, (_, n) => `  attribute vec4 a_left${n};`).join('\n')}
   uniform float u_spares;       // the spares the flow draws at each image, FLOW_SPARES a particle
   flat out vec4 v_texel;
 ${SLICES_GLSL}${SHARE_GLSL}
@@ -2150,8 +2203,11 @@ ${SLICES_GLSL}${SHARE_GLSL}
     int row = particle / LOOKUP_WIDTH;
     gl_Position = vec4((vec2(particle - row * LOOKUP_WIDTH, row + k * LOOKUP_ROWS) + 0.5) / LOOKUP_SIZE * 2.0 - 1.0, 0.0, 1.0);
     gl_PointSize = 1.0;
-    vec4 given = givenTo(a_sums, a_asks, a_total, u_spares);
-    if (k == 0) {
+    vec4 given = givenTo(a_sums, a_asks.xy, a_total, u_spares);
+    if (k >= ${CUT_TEXELS}) {
+      vec4 left[${LEFT_TEXELS}] = vec4[${LEFT_TEXELS}](a_asks, ${Array.from({ length: LEFT_TEXELS - 1 }, (_, n) => `a_left${n}`).join(', ')});
+      v_texel = left[k - ${CUT_TEXELS}];
+    } else if (k == 0) {
       v_texel = a_seed;
     } else if (k == 1) {
       float primary[${FLOW_SEGMENTS}] = float[${FLOW_SEGMENTS}](a_turns0.x, a_turns0.y, a_turns0.z, a_turns0.w, a_turns1.x, a_turns1.y, a_turns1.z, a_turns1.w, a_turns2.x, a_turns2.y, a_turns2.z, a_turns2.w);

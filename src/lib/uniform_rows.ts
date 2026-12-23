@@ -57,3 +57,16 @@ export function declareRows (rows: UniformRows): string {
   }
   return lines.join('\n')
 }
+
+// A program's text with numbers it is always sent written into it, each a component of a row (u_side_on) or a float of
+// its own, so the compiler leaves out what they shut: a variant of the text for the draws they never move in
+export function heldText (text: string, held: Readonly<Record<string, number>>): string {
+  let out = text
+  for (const [name, value] of Object.entries(held)) {
+    const row = new RegExp(`#define ${name} .*`)
+    const alone = new RegExp(`uniform float ${name};`)
+    if (!row.test(out) && !alone.test(out)) throw new Error(`${name} is no number this text is sent`)
+    out = out.replace(row, `#define ${name} ${value.toFixed(1)}`).replace(alone, `const float ${name} = ${value.toFixed(1)};`)
+  }
+  return out
+}

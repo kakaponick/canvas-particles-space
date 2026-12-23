@@ -149,7 +149,7 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
   frame binds one; `node scripts/lab.mjs units` reads the unit every texture is on at every draw.
 - **A buffer transform feedback writes is named by no vertex attribute of the array bound meanwhile**,
   enabled or not, or ANGLE refuses the draw and writes nothing: a program that sums or lays a table by passes
-  of points (`trailCuts`, `cutTrails`) keeps a vertex array of its own.
+  of points (`trailCuts`, `keepTrails`) keeps a vertex array of its own.
 - **A program that takes an integer attribute keeps its array on in every draw**, one that reads nothing of it
   included (the stars' spares): an attribute whose array is off reads its generic value, a float, and WebGL2
   refuses the draw (INVALID_OPERATION) and draws nothing, which a still shows only as what is missing.
@@ -178,8 +178,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
     `Program::MainLinkLoadEvent::wait`). So the field's step is built with the laws its settings run alone
     (`step_gates.ts`): a law whose gate is off is out of its text, which then writes what the whole text writes
     to the card compiler's rounding (`docs/step_cost.md`), and the cold page compiles the defaults' variant. The
-    flows' program, which no frame of the defaults draws, is built the first time a frame draws a flow
-    (`flowReady`, `startFlowProgram`), as the composite's variants are.
+    flows' programs, which no frame of the defaults draws, are built the first time a frame draws by each
+    (`flowReady`, `startFlowProgram`, `startFlowMapProgram`, `startFlowCutProgram`), as the composite's variants are.
   - **A law turned on builds its variant of the step**, started the first frame whose settings turn its gate on;
     the page steps meanwhile with a compiled variant that keeps all it asks, or else with the one it stepped with,
     which leaves the new law out, and `compiling` counts it (the scene's wait line). A frame drawn whole steps with

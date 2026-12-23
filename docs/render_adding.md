@@ -73,3 +73,8 @@ every texture is on at every draw.
   builds on first use** starts with the frame that wants it and in `startLarge` (or `startSmall`, which `prepare`
   runs, where it is small), is counted by `waiting`, is taken through `programDone` unless the frame is whole, and
   is dropped in `dispose`.
+- **A shader several draws share charges every one of them for what it carries**: a varying costs from the corner on
+  whether a pixel reads it or not, flat or smooth, and a solve one pass runs holds back every other vertex of its
+  program. So what joins a shared shader is timed in a draw that does not use it (the lattice, the traced disc's map,
+  the stars' traces), and what only some of its draws need is a variant of the text (`lineFragment(round)`,
+  `heldText`) or a pass of its own (`docs/frame_cost.md`, "What sets it").

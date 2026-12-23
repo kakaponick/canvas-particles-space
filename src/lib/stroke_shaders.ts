@@ -356,31 +356,15 @@ export const particleFragmentShaderSource = `#version 300 es
   }
 `
 
-// A line's stroke (the orbits' traces, the lattice, the flows): its coverage of the pixel, premultiplied,
-// which the layers of lines keep the brighter of (the blend MAX), so the pieces of a line and crossing lines
-// do not add up. Those layers hold light above black, drawn anew every frame
-export const lineFragmentShaderSource = `#version 300 es
-  precision highp float;
-
-  in vec2 v_ends;
-  in float v_across;
-  in float v_halfWidth;
-  in vec4 v_color;
-  in float v_front;
-  in vec2 v_cut;
-  // A sector of a piece's image round a hole's ring, read by roundCover; 0 in v_roundFirst.z for a capsule. v_ends is
+const LINE_ROUND_INS = `  // A sector of a piece's image round a hole's ring, read by roundCover; 0 in v_roundFirst.z for a capsule. v_ends is
   // then the pixel's place from the hole's centre and v_halfWidth the line's own. A capsule laid on the sheet behind a
   // hole has the holes' centres in the first and in the last, z and w, the radius each hides it within
   in vec4 v_roundPath;
   in vec4 v_roundFirst;
   in vec4 v_roundLast;
-  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
-  // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
-  // the other, which the brighter-of-two blend leaves as it was
-  layout(location = 0) out vec4 behind;
-  layout(location = 1) out vec4 before;
+`
 
-  // Where the way from a hole's centre along the unit "way" lies within "reach" of a place "at" from it: from x to y,
+const LINE_ROUND_GLSL = `  // Where the way from a hole's centre along the unit "way" lies within "reach" of a place "at" from it: from x to y,
   // y below x where it does not
   vec2 wayPast (vec2 way, vec2 at, float reach) {
     float middle = dot(way, at);
@@ -459,10 +443,9 @@ export const lineFragmentShaderSource = `#version 300 es
     return clamp(max(shown, 0.5) + 0.5 - away / grain, 0.0, 1.0) * light * clamp(1.5 - 0.5 * light + from / slope, 0.0, 1.0);
   }
 
-  void main () {
-    // Distance to the segment: past either end it is measured from the end point, which rounds the cap
-    float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
-    float coverage = v_roundFirst.z != 0.0
+`
+
+const LINE_ROUND_COVER = `    float coverage = v_roundFirst.z != 0.0
       ? roundCover(v_ends, v_roundPath, v_roundFirst, v_roundLast, v_halfWidth)
       : clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
     if (v_roundFirst.z == 0.0 && v_roundLast.z + v_roundLast.w > 0.0) {
@@ -471,7 +454,31 @@ export const lineFragmentShaderSource = `#version 300 es
       coverage *= v_roundLast.z > 0.0 ? clamp(apart.x - v_roundLast.z + 0.5, 0.0, 1.0) : 1.0;
       coverage *= v_roundLast.w > 0.0 ? clamp(apart.y - v_roundLast.w + 0.5, 0.0, 1.0) : 1.0;
     }
-    // Premultiplied, the form the brighter-of-two blend compares
+`
+
+// A line's stroke (the orbits' traces, the lattice, the flows): its coverage of the pixel, premultiplied,
+// which the layers of lines keep the brighter of (the blend MAX), so the pieces of a line and crossing lines
+// do not add up. Those layers hold light above black, drawn anew every frame
+const lineFragment = (round: boolean) => `#version 300 es
+  precision highp float;
+
+  in vec2 v_ends;
+  in float v_across;
+  in float v_halfWidth;
+  in vec4 v_color;
+  in float v_front;
+  in vec2 v_cut;
+${round ? LINE_ROUND_INS : ''}  // What lies behind the black holes, which the lens reads, and what stands in front of them: one
+  // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
+  // the other, which the brighter-of-two blend leaves as it was
+  layout(location = 0) out vec4 behind;
+  layout(location = 1) out vec4 before;
+
+${round ? LINE_ROUND_GLSL : ''}  void main () {
+    // Distance to the segment: past either end it is measured from the end point, which rounds the cap
+    float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
+${round ? LINE_ROUND_COVER : `    float coverage = clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
+`}    // Premultiplied, the form the brighter-of-two blend compares
     float alpha = v_color.a * coverage;
     vec4 light = vec4(v_color.rgb * alpha, alpha);
     // A stroke that crosses the boundary turns to the other side a pixel past the crossing
@@ -480,3 +487,9 @@ export const lineFragmentShaderSource = `#version 300 es
     before = light * front;
   }
 `
+
+// Of the lines a hole's ring can carry round in sectors (the orbits' traces, the flows as strokes), and of those no
+// sector is ever drawn of (the lattice, the flows on the traced disc's map): what a sector is drawn by, three vectors
+// handed on from every corner, costs every line it is carried for (docs/frame_cost.md)
+export const lineFragmentShaderSource = lineFragment(true)
+export const plainLineFragmentShaderSource = lineFragment(false)

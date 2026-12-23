@@ -3,7 +3,7 @@
 // renderer and calls its prepare, as the page does, again until it says every program is started (its second
 // stage waits for the driver to finish the first), and watches what they link: a program that joins either
 // is built here without a line of this file. A program's seconds run from its own link.
-import { createParticleRenderer, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
+import { createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
 
 // The function that asked for a program, read off the stack: the one above startProgram, which is how a
 // program started outside startRendererPrograms gets a name here (startPhotonProgram, prepare)
@@ -73,8 +73,8 @@ export async function shaders (gl) {
   }
 
   // The renderer's own, each by its name in what startRendererPrograms returns
-  // and the flows' program, which the renderer starts on its first flow (startFlowProgram)
-  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl) }
+  // and the flows' three, which the renderer starts on its first flow (startFlowProgram, startFlowMapProgram, startFlowCutProgram)
+  const built = { ...startRendererPrograms(gl), flow: startFlowProgram(gl), flowMap: startFlowMapProgram(gl), flowCut: startFlowCutProgram(gl) }
   const missing = []
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {

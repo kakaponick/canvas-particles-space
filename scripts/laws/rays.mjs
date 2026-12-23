@@ -1109,7 +1109,7 @@ export default function rays ({ law, waiting }, m) {
   // c^3, in r_s / c (the scene's own light, world.light, times its life the lives the map is drawn back by).
   // The third crossing's map (2 pi +
   // psi) is not held here, since lightTimeTo's halving of the camera's angle finds no single ray that winds so far
-  const mapRun = readGlsl(cutFunction(m.webgl_shaders.flowVertexShaderSource, 'mapDelay').text, { ...CARD, uniforms: timeTables })
+  const mapRun = readGlsl(cutFunction(m.webgl_shaders.flowCutVertexShaderSource, 'mapDelay').text, { ...CARD, uniforms: timeTables })
   law('A clump of a traced flow is drawn on each crossing\'s map where it stood when that crossing\'s light left it: seen edge on from the default camera (Size 8%, 28.9 r_s off) beside the hole, 1.6 to 6 r_s out, the second image\'s light lags the primary\'s by what the rays followed directly give, to 1% of the lag, and 1.6 r_s out, where the second\'s ray goes half round the photon sphere more, by 16 GM / c^3 within 10%, in the scene\'s own light', t => {
     const D = DEFAULT_CAMERA
     // The disc seen edge on: the flow's x the camera's right, its y ahead, the way its plane faces up the picture; a
@@ -1645,6 +1645,43 @@ export default function rays ({ law, waiting }, m) {
       t.below(`${where}: the most a trail's spares stand off its share of them`, worst, 1)
     }
   })
+
+  // How long ago the light of each image left each point of a flow's trail is solved once a frame, by the pass before
+  // its draws (trailCuts), kept by transform feedback, laid into the lines' table as it stands (flowLookupVertexShaderSource)
+  // and read by every corner (leftAt). Here each number the pass keeps is its own number, laid where the shaders' texts
+  // lay it, and read back as a corner reads it
+  const { CUT_TEXELS, LEFT_TEXELS, LEFT_FIRST, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_ROWS, FLOW_LOOKUP_HEIGHT, FLOW_CAPACITY } = m.flows
+  law('A corner of a flow reads how long ago the light left its own point: for the first particle, the last of a row, the first of the next and the last a flow holds, each point of the trail at each image reads the number the pass before the draws solved for it, and no two points share one', t => {
+    const flow = m.webgl_shaders.flowVertexShaderSource
+    const cut = m.webgl_shaders.flowCutVertexShaderSource
+    const lookup = m.webgl_shaders.flowLookupVertexShaderSource
+    // The numbers in the order the pass hands them on, 1 more than each one's place in "kept", 0 for the asks
+    const laid = new Map([...cut.matchAll(/(v_asks|v_left\d) = vec4\(((?:asks|kept).*)\);/g)].map(([, name, inside]) =>
+      [name.slice(2), inside.split(', ').flatMap(part => part === 'asks' ? [0, 0] : [Number(/kept\[(\d+)\]/.exec(part)[1]) + 1])]))
+    const order = /vec4\[\d+\]\((a_asks[^)]*)\)/.exec(lookup)[1].split(', ').map(name => laid.get(name.slice(2)))
+    t.is('texels the light times are laid in', order.length, LEFT_TEXELS)
+    const words = new Uint32Array(FLOW_LOOKUP_WIDTH * FLOW_LOOKUP_HEIGHT * 4)
+    const floats = new Float32Array(words.buffer)
+    const particles = [0, FLOW_LOOKUP_WIDTH - 1, FLOW_LOOKUP_WIDTH, FLOW_CAPACITY - 1]
+    particles.forEach((particle, i) => order.forEach((texel, n) => {
+      const row = Math.floor(particle / FLOW_LOOKUP_WIDTH) + (CUT_TEXELS + n) * FLOW_LOOKUP_ROWS
+      texel.forEach((value, channel) => { floats[(row * FLOW_LOOKUP_WIDTH + particle % FLOW_LOOKUP_WIDTH) * 4 + channel] = value + 100 * i })
+    }))
+    const run = readGlsl(cutFunction(flow, 'leftAt').text, { ...CARD, uniforms: { u_flowLookup: glslTable(FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT, words, { channels: 4, words: true }) } })
+    particles.forEach((particle, i) => {
+      const read = new Set()
+      for (const image of [0, 1]) {
+        for (let k = 0; k <= FLOW_SEGMENTS; k++) {
+          const [left, place] = run({ particle, image, k }, 'float left = leftAt(int(particle), int(image), int(k)); float place = float(keptAt(int(image), int(k)));', ['left', 'place'])
+          t.is(`particle ${particle + 1}, image ${image + 1}, point ${k}: the number read, against the one kept for it`, left, place + 1 + 100 * i)
+          if (image === 0) t.below(`particle ${particle + 1}, point ${k}: the texel of the first image's, among those a flow drawn at one image lays`, Math.floor(place / 4), LEFT_FIRST - 0.5)
+          read.add(left)
+        }
+      }
+      t.is(`particle ${particle + 1}: numbers read`, read.size, 2 * (FLOW_SEGMENTS + 1))
+    })
+  })
+
   // The quad a piece is drawn in (pieceCorner of line_shaders.ts, in doubles): four corners, and what the
   // fragment shader is handed at each. Carried through a map that is the same everywhere, the line's own
   // capsule goes where the map puts it, so its edge beside each end, its round end's tip and its light are

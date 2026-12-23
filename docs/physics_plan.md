@@ -31,7 +31,6 @@ Their laws and mirror rows run at every landing now; what no landing runs is owe
 the code named.
 
 - **E64** (`dragSpan`): a bench of the card's past under drag.
-- **F4** (`seenEnd`, `placeAt`, `mapDelay`): a bench of the light times and map draws.
 - **F25** (`hearAt`, `lightRow`, `echoSwing`): the composite's and the sheet table's time and compile.
 - **F26** (`outrunSky`, `echoSheetOutrun`): the survey at an outrun, the outrun table's time and compile,
   `sheetHere` on the main thread.

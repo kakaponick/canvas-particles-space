@@ -5,10 +5,10 @@ import {
   RIDE_ROWS
 } from './sheet_glsl'
 import {
-  QUAD_VERTICES, QUAD_VERTEX_COUNT, fadeVertexShaderSource, fadeFragmentShaderSource, brightestFragmentShaderSource, BRIGHTEST_BLOCK, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, FADE_ROWS, PARTICLE_ROWS
+  QUAD_VERTICES, QUAD_VERTEX_COUNT, fadeVertexShaderSource, fadeFragmentShaderSource, brightestFragmentShaderSource, BRIGHTEST_BLOCK, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, plainLineFragmentShaderSource, FADE_ROWS, PARTICLE_ROWS
 } from './stroke_shaders'
 import {
-  orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource, flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS
+  orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource, flowCutVertexShaderSource, flowMapVertexShaderSource, flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource, SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS
 } from './line_shaders'
 import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
@@ -49,8 +49,8 @@ import {
 import { GRID_INSTANCE_COUNT, GRID_INSTANCE_FLOATS, GRID_LINES_PER_SIDE, createGridInstances, createRingTable, layRings, sendSheet, SHEET_UNIFORMS, type GridSettings } from './space_grid'
 import { LATTICE_INSTANCE_FLOATS, createLatticeInstances, latticeInstancesWithin, type LatticeSettings } from './space_lattice'
 import {
-  FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_AHEAD, FLOW_INDEX_COUNT, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_TEXELS, FLOW_LOOKUP_WIDTH, FLOW_SCAN_AHEAD,
-  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LOOKUP_TRAILS, ORBIT_SPARES, PATH_TEXELS, PATHS_FROM, RECORDS_ACROSS,
+  CUT_TEXELS, FLOW_CAPACITY, FLOW_CORNER_FLOATS, FLOW_CUT_AHEAD, FLOW_INDEX_COUNT, FLOW_KEPT_FLOATS, FLOW_LOOKUP_HEIGHT, FLOW_LOOKUP_WIDTH, FLOW_SCAN_AHEAD,
+  FLOW_SCAN_RADIX, FLOW_SEED_FLOATS, FLOW_SEGMENTS, FLOW_SPARES, FLOW_TURN_FLOATS, LEFT_FIRST, LEFT_TEXELS, LOOKUP_TRAILS, ORBIT_SPARES, PATH_TEXELS, PATHS_FROM, RECORDS_ACROSS,
   RECORDS_FROM, STRETCH_TEXELS,
   createFlowCorners, createFlowIndices, createFlowSeeds, type FlowSettings } from './flows'
 import { DISC_CROSSINGS, DISC_MAP_SIZE } from './disc_trace'
@@ -831,14 +831,20 @@ type SideUniforms = RowUniforms<typeof SIDE_ROWS> & { seen: CachedUniform }
  * 4. while the space sheet is on, draws its lines over the frame, keeping the brighter of the two.
  * Returns null when a program fails to build.
  */
-// What the pass that cuts a flow's trails keeps (trailCuts in line_shaders.ts), FLOW_TURN_FLOATS a particle in
-// this order, and where the table of its spares reads it, each attribute on a location of the table program's own
-// array (cutTrails)
+// What the pass that cuts a line's trails keeps (orbitCutVertexShaderSource, trailCuts in line_shaders.ts),
+// FLOW_TURN_FLOATS a trail in this order, a flow's with its points' light times after them (FLOW_KEPT_FLOATS), and
+// where the table reads it, each attribute on a location of the table program's own array (drawTable)
 const FLOW_TURN_VARYINGS = ['v_turns0', 'v_turns1', 'v_turns2', 'v_turns3', 'v_turns4', 'v_turns5', 'v_asks'] as const
+const FLOW_KEPT_VARYINGS = [...FLOW_TURN_VARYINGS, 'v_left0', 'v_left1', 'v_left2', 'v_left3', 'v_left4', 'v_left5'] as const
 const FLOW_LOOKUP_ATTRIBUTES = {
-  a_turns0: 0, a_turns1: 1, a_turns2: 2, a_turns3: 3, a_turns4: 4, a_turns5: 5, a_asks: 6, a_sums: 7, a_total: 8, a_seed: 9
+  a_turns0: 0, a_turns1: 1, a_turns2: 2, a_turns3: 3, a_turns4: 4, a_turns5: 5, a_asks: 6,
+  a_left0: 7, a_left1: 8, a_left2: 9, a_left3: 10, a_left4: 11, a_left5: 12, a_sums: 13, a_total: 14, a_seed: 15
 } as const
 const FLOW_LOOKUP_ATTRIBUTE_COUNT = Object.keys(FLOW_LOOKUP_ATTRIBUTES).length
+// Where in the cuts' buffer the first trail's numbers begin, after the zeros the sums read ahead of it, at the
+// longer of the two lines' strides so both leave them zeros, and where among a trail's its asks stand, in bytes
+const FIRST_KEPT = FLOW_CUT_AHEAD * FLOW_KEPT_FLOATS * 4
+const ASKS_AT = 6 * 4 * 4
 
 // The renderer's programs, handed to the driver and not yet waited for (startRendererPrograms)
 export interface RendererPrograms {
@@ -868,13 +874,26 @@ const fieldStepSource = (steps: boolean, gates: number) => fieldStepVertexShader
 
 // Hands every program of the renderer to the driver at once, so they compile side by side, on the driver's
 // threads where it has KHR_parallel_shader_compile. Nothing here waits: createParticleRenderer does
-// The flows' program, which the renderer starts the first time a frame draws a flow (flowReady), and the labs with
+// The flows' strokes' program, which the renderer starts the first time a frame draws a flow (flowReady), and the labs with
 // the programs startRendererPrograms starts
 export function startFlowProgram (gl: WebGL2RenderingContext) {
   return startProgram(gl, flowVertexShaderSource, lineFragmentShaderSource, {
     a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
     a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
-  }, FLOW_TURN_VARYINGS)
+  })
+}
+
+// The same on the traced disc's map, which the renderer starts the first time it draws one
+export function startFlowMapProgram (gl: WebGL2RenderingContext) {
+  return startProgram(gl, flowMapVertexShaderSource, plainLineFragmentShaderSource, {
+    a_flowCorner: ATTRIBUTE_LOCATIONS.flowCorner,
+    a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed
+  })
+}
+
+// And the pass before their draws, which times and cuts its trails (flowCutVertexShaderSource), started with either
+export function startFlowCutProgram (gl: WebGL2RenderingContext) {
+  return startProgram(gl, flowCutVertexShaderSource, flowScanFragmentShaderSource, { a_flowSeed: ATTRIBUTE_LOCATIONS.flowSeed }, FLOW_KEPT_VARYINGS)
 }
 
 export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = STEP_ALL): RendererPrograms {
@@ -902,7 +921,7 @@ export function startRendererPrograms (gl: WebGL2RenderingContext, stepGates = S
       ...position,
       a_gridLine: ATTRIBUTE_LOCATIONS.gridLine
     }),
-    lattice: startProgram(gl, latticeVertexShaderSource, lineFragmentShaderSource, {
+    lattice: startProgram(gl, latticeVertexShaderSource, plainLineFragmentShaderSource, {
       a_position: ATTRIBUTE_LOCATIONS.position,
       a_latticeLine: ATTRIBUTE_LOCATIONS.latticeLine
     }),
@@ -1467,46 +1486,58 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     return !!orbitFramedProgram
   }
-  // The flows' program, the largest the page has after the step and the composite (14 s of fxc cold on the RTX 3070,
-  // docs/step_cost.md): built the first time a frame draws a flow, which on the page leaves the flows out until the
-  // driver has it; no frame of the defaults draws one, so the page's first frame waits for none of it (docs/render.md,
-  // "No large program is started on speculation"). Undefined until it is taken, null where it does not build
-  let flowBuild: ProgramBuild | null = null
-  let flowProgram: WebGLProgram | null | undefined
-  let flowUniforms: ReturnType<typeof flowUniformsOf> | null = null
-  function startFlow () {
-    if (flowBuild || flowProgram !== undefined) return
-    flowBuild = startFlowProgram(gl)
+  // The flows' programs: the strokes', the strokes' on the traced disc's map, and the pass's that times and cuts their
+  // trails before either, the largest the page has after the step and the composite (docs/step_cost.md). Each is built
+  // the first time a frame draws by it, side by side, which on the page leaves those flows out until the driver has
+  // them; no frame of the defaults draws a flow, so the page's first frame waits for none (docs/render.md, "No large
+  // program is started on speculation"). A program is undefined until it is taken, null where it does not build
+  const flowOf = (start: (gl: WebGL2RenderingContext) => ProgramBuild | null) => ({
+    start,
+    build: null as ProgramBuild | null,
+    program: undefined as WebGLProgram | null | undefined,
+    uniforms: null as ReturnType<typeof flowUniformsOf> | null
+  })
+  const flowStrokes = flowOf(startFlowProgram)
+  const flowOnMap = flowOf(startFlowMapProgram)
+  const flowCut = flowOf(startFlowCutProgram)
+  const flowPrograms = [flowStrokes, flowOnMap, flowCut]
+  // Hands one to the driver, if it was not yet: whether it did
+  function startFlow (one: typeof flowStrokes) {
+    if (one.build || one.program !== undefined) return false
+    one.build = one.start(gl)
+    return !!one.build
   }
-  function flowReady () {
-    if (flowProgram === undefined) {
-      if (!flowBuild) {
-        startFlow()
-        if (flowBuild && !whole) {
+  // Takes one from the driver, with the units it reads its tables on: a hole's outline, the images of the holes' rays,
+  // the merger's, the light time's (F4) and the lines' own, where its spares find their trails and its corners their
+  // light times
+  function takeFlow (one: typeof flowStrokes) {
+    if (one.program !== undefined) return
+    const program = one.build ? finishProgram(gl, one.build) : null
+    one.program = program
+    one.build = null
+    if (!program) return
+    one.uniforms = flowUniformsOf(program)
+    gl.useProgram(program)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_rayImage'), TEXTURE_UNITS.rayImage)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_lightTime'), TEXTURE_UNITS.lightTime)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
+  }
+  // Whether the strokes can be drawn by `drawn`, and their trails timed and cut
+  function flowReady (drawn: typeof flowStrokes) {
+    if (drawn.program === undefined || flowCut.program === undefined) {
+      const begun = startFlow(drawn)
+      if (startFlow(flowCut) || begun || !programDone(gl, drawn.build, parallelCompile) || !programDone(gl, flowCut.build, parallelCompile)) {
+        if (!whole) {
           leftOut++
           return false
         }
       }
-      if (!whole && !programDone(gl, flowBuild, parallelCompile)) {
-        leftOut++
-        return false
-      }
-      flowProgram = flowBuild ? finishProgram(gl, flowBuild) : null
-      flowBuild = null
-      if (flowProgram) {
-        flowUniforms = flowUniformsOf(flowProgram)
-        gl.useProgram(flowProgram)
-        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_behindShape'), TEXTURE_UNITS.shadowShape)
-        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_rayImage'), TEXTURE_UNITS.rayImage)
-        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_mergerTable'), TEXTURE_UNITS.mergerTable)
-        // the light time's table, which each end of a flow is drawn where its light left by (F4)
-        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_lightTime'), TEXTURE_UNITS.lightTime)
-        // and the table its spares find their trails in, on its own unit
-        gl.uniform1i(gl.getUniformLocation(flowProgram, 'u_flowLookup'), TEXTURE_UNITS.lineTable)
-        setUniform2f(gl, flowUniforms.resolution, width, height)
-      }
+      takeFlow(drawn)
+      takeFlow(flowCut)
     }
-    return !!flowProgram
+    return !!drawn.program && !!flowCut.program
   }
   // A program a frame starts is asked about from the next frame on
   function photonProgramReady () {
@@ -1560,7 +1591,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   function startLarge () {
     for (const variant of VARIANT_ORDER) startVariant(variant)
     startOrbitFramed()
-    startFlow()
+    for (const one of flowPrograms) startFlow(one)
     for (let pass = 0; pass < 2; pass++) {
       if (!echoSheetBuilds[pass] && echoSheetPrograms[pass] === undefined) {
         echoSheetBuilds[pass] = startProgram(gl, compositeVertexShaderSource, ECHO_SHEET_SOURCES[pass], position)
@@ -1587,7 +1618,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of variantBuilds) count(build)
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
-    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, flowBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
+    for (const { build } of flowPrograms) count(build)
+    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
     return left + field.waiting(stepsExpected)
   }
@@ -2009,10 +2041,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, gridUniforms.pixelRatio, ratio)
     gl.useProgram(latticeProgram)
     setUniform2f(gl, latticeUniforms.resolution, width, height)
-    if (flowProgram && flowUniforms) {
-      gl.useProgram(flowProgram)
-      setUniform2f(gl, flowUniforms.resolution, width, height)
-    }
   }
 
   // The scene texture holds the light above the background, so it starts black
@@ -2272,7 +2300,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // stand in (`front` 1)
   const imagesDrawn = (step: StepSettings, front: number) => front > 0 && step.rayImage > 0 ? 2 : 1
   // Whether a piece of a line is drawn in slices (pieceSlice) while a hole's rays move the lines (Ray Image):
-  // its trail cut once a frame and its spares drawn after the pieces (cutTrails); else each piece whole, in one
+  // its trail cut once a frame and its spares drawn after the pieces (keepTrails, sumAsks, drawTable); else each piece whole, in one
   const cutsDrawn = (step: StepSettings, front: number) =>
     front > 0 && step.rayImage > 0 && (step.holeSeen > 0 || step.companionSeen > 0)
 
@@ -2304,7 +2332,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // while the layer in front of the holes is bound beside the layer of lines, and each piece goes on its side.
   // While the holes' rays move the traces (Ray Image), a second draw of the rows lays their second images, in
   // front of the holes; where they sweep a stretch's image round a ring the traces are cut as a flow's trails
-  // are (cutTrails), FLOW_SEGMENTS stretches a trail in the order they are drawn, oldest first, each stretch is
+  // are (keepTrails, sumAsks, drawTable), FLOW_SEGMENTS stretches a trail in the order they are drawn, oldest first, each stretch is
   // drawn in its first slice and the slices past one in one draw an image of the spares the trails ask
   function drawOrbits (frame: FrameInput, front: number, target: WebGLFramebuffer | null) {
     // The kept rows lie in one run of the ring, or in two when they pass its end
@@ -2333,7 +2361,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform1f(gl, orbitCutUniforms.stretches, stretches)
       setUniform1f(gl, orbitCutUniforms.ringFrom, from)
       setUniform1f(gl, orbitCutUniforms.ringRoom, own.traceRoom)
-      cutTrails(trails, flowCutBuffer, FLOW_CUT_AHEAD * FLOW_TURN_FLOATS * 4, FLOW_TURN_FLOATS * 4, trails * ORBIT_SPARES, target)
+      keepTrails(trails, FLOW_TURN_FLOATS)
+      drawTable(trails, FLOW_TURN_FLOATS, sumAsks(trails, FLOW_TURN_FLOATS), flowCutBuffer, FIRST_KEPT, FLOW_TURN_FLOATS * 4, trails * ORBIT_SPARES, 0, CUT_TEXELS, target)
     }
     // Round a spin the program that reads each end's frame, once the driver has it
     const framed = frame.orbitFramed && orbitFramedReady()
@@ -2438,7 +2467,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (!flowCutsMade) {
       flowCutsMade = true
       gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + LOOKUP_TRAILS) * FLOW_TURN_FLOATS * 4, gl.DYNAMIC_COPY)
+      gl.bufferData(gl.ARRAY_BUFFER, (FLOW_CUT_AHEAD + LOOKUP_TRAILS) * FLOW_KEPT_FLOATS * 4, gl.DYNAMIC_COPY)
       for (const buffer of flowSumBuffers) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
         gl.bufferData(gl.ARRAY_BUFFER, (FLOW_SCAN_AHEAD + LOOKUP_TRAILS) * 2 * 4, gl.DYNAMIC_COPY)
@@ -2486,31 +2515,36 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.activeTexture(gl.TEXTURE0 + TEXTURE_UNITS.scene)
   }
 
-  // The trails of a line program cut where the rays sweep its image (drawFlows, drawOrbits): a pass of the program
-  // in use, one point a trail drawing nothing, keeps each piece's turn and the trail's asks after the zeros ahead of
-  // the first trail; passes of the sums' program add the asks up across the trails, FLOW_SCAN_RADIX numbers a stride
-  // apart a pass, from one buffer of sums into the other, until the stride reaches the trails' count; and the table
-  // the spares find their trails in is drawn from both, a point a texel, `spares` drawn at an image, its first
-  // texel a trail's numbers read from `seeds` at `seedAt` bytes, `seedStride` apart; then bound on the title's unit
-  // for the program's draws. A buffer a transform feedback writes is named by no attribute of the array bound
-  // meanwhile, or ANGLE refuses the draw: the line programs' arrays name none of them, the sums' program's are named
-  // again before each pass, and the table's are in an array of their own. Leaves `target` bound, the default
-  // array and no program the caller had in use
-  function cutTrails (count: number, seeds: WebGLBuffer | null, seedAt: number, seedStride: number, spares: number, target: WebGLFramebuffer | null) {
-    const turnBytes = FLOW_TURN_FLOATS * 4
-    const firstTurn = FLOW_CUT_AHEAD * turnBytes
-    const asksAt = 6 * 4 * 4
+  // The trails of a line program cut where the rays sweep its image (drawFlows, drawOrbits), in three steps.
+  // First a pass of the program in use, one point a trail drawing nothing, keeps `floats` numbers a trail after the
+  // zeros ahead of the first (FIRST_KEPT): each piece's turn, the trail's asks and, a flow's, how long ago the light
+  // left each of its points.
+  // A buffer a transform feedback writes is named by no attribute of the array bound meanwhile, or ANGLE refuses the
+  // draw: the line programs' arrays name none of them, the sums' program's are named again before each pass, and the
+  // table's are in an array of their own
+  function keepTrails (count: number, floats: number) {
     gl.enable(gl.RASTERIZER_DISCARD)
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
-    gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer, firstTurn, count * turnBytes)
+    gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, flowCutBuffer, FIRST_KEPT, count * floats * 4)
     gl.beginTransformFeedback(gl.POINTS)
     gl.drawArraysInstanced(gl.POINTS, 0, 1, count)
     gl.endTransformFeedback()
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
+    gl.disable(gl.RASTERIZER_DISCARD)
+  }
+
+  // Then passes of the sums' program add the asks up across the trails, FLOW_SCAN_RADIX numbers a stride apart a
+  // pass, from one buffer of sums into the other, until the stride reaches the trails' count. Hands back the buffer
+  // that holds the sums
+  function sumAsks (count: number, floats: number): WebGLBuffer | null {
+    gl.enable(gl.RASTERIZER_DISCARD)
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, flowCutFeedback)
     gl.useProgram(flowScanProgram)
     gl.bindVertexArray(flowScanArray)
     let source = flowCutBuffer
-    let stride = turnBytes
-    let first = firstTurn + asksAt
+    let stride = floats * 4
+    let first = FIRST_KEPT + ASKS_AT
     let into = 0
     for (let apart = 1; ; apart *= FLOW_SCAN_RADIX) {
       gl.bindBuffer(gl.ARRAY_BUFFER, source)
@@ -2529,14 +2563,28 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null)
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null)
     gl.disable(gl.RASTERIZER_DISCARD)
-    // The table: the turns and the asks, the sums up to each trail and the whole count's, which every trail reads
-    // (a divisor past the count), and a trail's own numbers
+    gl.bindVertexArray(null)
+    return source
+  }
+
+  // And the table the lines' corners read is drawn from both, a point a texel, `texels` of them a trail from `from`
+  // on: the first CUT_TEXELS what the spares find their trails by, `spares` drawn at an image, a trail's own numbers
+  // read from `seeds` at `seedAt` bytes, `seedStride` apart; the rest a flow's light times. A trail reads the whole
+  // count's sum too (a divisor past the count). Leaves `target` bound, the default array and no program the caller
+  // had in use
+  function drawTable (
+    count: number, floats: number, sums: WebGLBuffer | null, seeds: WebGLBuffer | null, seedAt: number, seedStride: number,
+    spares: number, from: number, texels: number, target: WebGLFramebuffer | null
+  ) {
+    const bytes = floats * 4
     gl.useProgram(flowLookupProgram)
     gl.bindVertexArray(flowLookupArray)
     gl.bindBuffer(gl.ARRAY_BUFFER, flowCutBuffer)
-    for (let k = 0; k < 6; k++) gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_turns0 + k, 4, gl.FLOAT, false, turnBytes, firstTurn + k * 16)
-    gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_asks, 2, gl.FLOAT, false, turnBytes, firstTurn + asksAt)
-    gl.bindBuffer(gl.ARRAY_BUFFER, source)
+    // The turns, the asks and a flow's light times, one after another as they are kept; the stars' traces have no
+    // light times, and the texels drawn for them read none
+    const kept = floats / 4
+    for (let k = 0; k < FLOW_KEPT_FLOATS / 4; k++) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, bytes, FIRST_KEPT + (k < kept ? k * 16 : 0))
+    gl.bindBuffer(gl.ARRAY_BUFFER, sums)
     gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_sums, 2, gl.FLOAT, false, 8, FLOW_SCAN_AHEAD * 8)
     gl.vertexAttribPointer(FLOW_LOOKUP_ATTRIBUTES.a_total, 2, gl.FLOAT, false, 8, (FLOW_SCAN_AHEAD + count - 1) * 8)
     gl.vertexAttribDivisor(FLOW_LOOKUP_ATTRIBUTES.a_total, count)
@@ -2546,61 +2594,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.bindFramebuffer(gl.FRAMEBUFFER, flowLookupFramebuffer)
     gl.viewport(0, 0, FLOW_LOOKUP_WIDTH, FLOW_LOOKUP_HEIGHT)
     gl.disable(gl.BLEND)
-    gl.drawArraysInstanced(gl.POINTS, 0, FLOW_LOOKUP_TEXELS, count)
+    gl.drawArraysInstanced(gl.POINTS, from, texels, count)
     gl.enable(gl.BLEND)
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     gl.bindVertexArray(null)
   }
 
-  // A flow's trails cut where the rays sweep its image (drawFlows, cutTrails), its particles' own numbers its
-  // trails'. Leaves the flow program in use, `target` bound and the seeds' buffer bound
-  function cutFlow (count: number, slot: number, target: WebGLFramebuffer | null) {
-    if (!flowProgram || !flowUniforms) return
-    setUniform1f(gl, flowUniforms.cuts, 2)
-    cutTrails(count, flowSeedBuffer, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4, 0, count * FLOW_SPARES, target)
-    gl.useProgram(flowProgram)
-    gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
-    setUniform1f(gl, flowUniforms.particles, count)
-    setUniform1f(gl, flowUniforms.cuts, 1)
-  }
-
-  // The flows are drawn anew every frame into the layer of lines: every particle and its trail are placed by
-  // the vertex shader from the flow's clock, the brighter of a stroke and what is there; `front` as for the
-  // orbits, and a second draw of each flow for its second images, as theirs. A flow the traced disc takes is
-  // drawn here only by the share it leaves, and `onMap` draws the flows it takes into its map instead
-  // (drawDiscMap), where no ray moves them, the map of a crossing (`crossing`) each where it stood when the light of
-  // that crossing's image left it.
-  // Each end of a stroke is drawn where its particle stood when the light of its image left it (F4, seenEnd in
-  // line_shaders.ts): the light's speed a life in the measure the ends are timed in, and the lives every body's light
-  // shares, from the pivot's depth straight ahead (focal / c, the field's step's)
-  function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false, crossing = 0) {
-    if (!flowReady() || !flowProgram || !flowUniforms) return
-    if (!flowFilled) {
-      flowFilled = true
-      gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, createFlowCorners(), gl.STATIC_DRAW)
-      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCorner, FLOW_CORNER_FLOATS, gl.FLOAT, false, 0, 0)
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices(), gl.STATIC_DRAW)
-      gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 1)
-    }
-    if (frame.flowSeed !== flowSeeded) {
-      flowSeeded = frame.flowSeed
-      gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
-      gl.bufferData(gl.ARRAY_BUFFER, createFlowSeeds(flowSeeded), gl.STATIC_DRAW)
-    }
-    const u = flowUniforms
-    // The light time's table, which the ends are timed by round a hole in front of the camera and on the map
-    sendLightTime(frame.step.frontAway > 0 || onMap)
-    gl.useProgram(flowProgram)
-    // The map: the equator straight on, its centre the hole, DISC_MAP_SIZE texels across twice its reach; a
-    // stroke as wide in black hole radii as it is drawn on the screen at the hole's distance
+  // The numbers of the flows' two programs that hold for a whole draw of the flows (drawFlows): the picture, or the
+  // map laid straight on, a flow's light, and Particles on Sheet
+  function sendFlows (u: ReturnType<typeof flowUniformsOf>, frame: FrameInput, onMap: boolean) {
     const composite = frame.composite
-    const mapUnit = DISC_MAP_SIZE / (2 * Math.max(composite.discReach, 0.01))
-    // A hole that is still growing has few pixels to a radius; its strokes are held to DISC_STROKE_MOST
-    // texels a pixel of Size, or each would cover the map
-    const mapWidth = Math.min(mapUnit / Math.max(composite.horizon, 0.0001), DISC_STROKE_MOST)
+    const step = frame.step
     if (onMap) {
       setUniform2f(gl, u.resolution, DISC_MAP_SIZE, DISC_MAP_SIZE)
       put4(gl, u.zoom, 'centre.x', 0, 'centre.y', 0, 'zoom', 1, '', 0)
@@ -2615,19 +2620,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       setUniform2f(gl, u.resolution, width, height)
       put4(gl, u.zoom, 'centre.x', own.layerZoomX * ratio, 'centre.y', own.layerZoomY * ratio, 'zoom', own.layerZoom, '', 0)
     }
-    // Particles on Sheet lays the flows on the sheet the particles were stepped with; the disc takes no flow
-    // that lies on it
-    const step = frame.step
-    const images = onMap ? 1 : imagesDrawn(step, front)
-    // Where the rays sweep the pieces' images, a flow's trails are cut first (cutFlow) and its spares drawn after
-    // its pieces, in one draw an image of those the trails ask
-    const cut = !onMap && cutsDrawn(step, front)
-    if (cut) makeCuts(target)
-    for (let slot = 0; slot < frame.flows.length; slot++) {
-      const flow = frame.flows[slot]
-      if (flow.pace[0] > 0 && flow.brightness > 0 && flow.count > 0) putPath(flow, slot, target)
-    }
-    setUniform1f(gl, u.cuts, cut ? 1 : 0)
     // Drawn as strokes, a flow's light is shifted as the traced disc's gas is, by the disc's knobs
     // and stretched by the growth on its way to the camera (E9), on the map not: the composite stretches the traced disc
     if (!onMap) {
@@ -2636,7 +2628,6 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
     put4(gl, u.away, 'colour.r', frame.shiftAway.r, 'colour.g', frame.shiftAway.g, 'colour.b', frame.shiftAway.b,
       'growth', onMap ? 0 : grownPerPixel(step.expansion, step.expansionRedshift, step.light) / ratio)
-    setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {
       put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), 'lensed', step.rideLensed, 'body', step.rideBody)
@@ -2645,6 +2636,153 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     } else {
       put4(gl, u.ride, 'share', 0, 'slab', 1, 'lensed', 0, 'body', 1)
     }
+  }
+
+  // Whether the scene's light has a speed a flow's points are timed by, as strokes or on the traced disc's map
+  const flowTimed = (frame: FrameInput, flow: FlowSettings, onMap: boolean) =>
+    frame.step.light * flow.seconds > 0 && (onMap ? frame.composite.horizon > 0 && frame.composite.traceU > 0 : flow.depth > 0)
+
+  // One flow's numbers: its place, its plane, its path and its pace, its light, and the light's speed its points are timed
+  // by, in the measure they are timed in, with the lives every body's light shares, from the pivot's depth straight
+  // ahead (focal / c, the field's step's)
+  function sendFlow (u: ReturnType<typeof flowUniformsOf>, frame: FrameInput, slot: number, front: number, brightness: number, onMap: boolean, crossing: number) {
+    const flow = frame.flows[slot]
+    const composite = frame.composite
+    const step = frame.step
+    const riding = step.ride > 0 && !onMap
+    const timed = flowTimed(frame, flow, onMap)
+    // The map: the equator straight on, its centre the hole, DISC_MAP_SIZE texels across twice its reach; a
+    // stroke as wide in black hole radii as it is drawn on the screen at the hole's distance
+    const mapUnit = DISC_MAP_SIZE / (2 * Math.max(composite.discReach, 0.01))
+    // A hole that is still growing has few pixels to a radius; its strokes are held to DISC_STROKE_MOST
+    // texels a pixel of Size, or each would cover the map
+    const mapWidth = Math.min(mapUnit / Math.max(composite.horizon, 0.0001), DISC_STROKE_MOST)
+    if (onMap) {
+      put4(gl, u.place, 'hole.x', DISC_MAP_SIZE / 2, 'hole.y', DISC_MAP_SIZE / 2, 'unit', mapUnit, 'width', flow.size * mapWidth)
+    } else {
+      put4(gl, u.place, 'hole.x', flow.x * ratio, 'hole.y', flow.y * ratio, 'unit', flow.unit * ratio, 'width', flow.size * ratio)
+      // Its own plane as the camera sees it, and the disc's thickness
+      const turn = flow.turn
+      put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
+      put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', flow.depth * ratio)
+      put4(gl, u.turnZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8], 'ratio', ratio)
+      // A flow's depth is a share of its centre's distance from the camera
+      const share = flow.depth > 0 ? 1 / flow.depth : 0
+      sendSides(u, front, step, share)
+      setUniform2f(gl, u.flowFrom, (flow.x - frame.vanishX) * ratio, (flow.y - frame.vanishY) * ratio)
+      put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
+      const orbit = flow.orbit
+      put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
+    }
+    if (riding) {
+      // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;
+      // its height is measured the way the well goes down
+      const plane = flow.plane
+      const down = step.sheet.down
+      put4(gl, u.inPlaneU, 'step.x', plane[0] / ratio, 'step.y', plane[1] / ratio, 'step.z', plane[2] / ratio, 'centre', plane[3])
+      put4(gl, u.inPlaneV, 'step.x', plane[4] / ratio, 'step.y', plane[5] / ratio, 'step.z', plane[6] / ratio, 'centre', plane[7])
+      put4(gl, u.inPlaneH,
+        'step.x', plane[8] * down / ratio,
+        'step.y', plane[9] * down / ratio,
+        'step.z', plane[10] * down / ratio,
+        'centre', plane[11] * down)
+    }
+    const law = flow.law
+    put4(gl, u.law, 'fall', law[0], 'turn', law[1], 'ratio', law[2], 'first', law[3])
+    const shape = flow.shape
+    put4(gl, u.shape, 'height', shape[0], 'grow', shape[1], 'bell', shape[2], 'bend', shape[3])
+    const draw = flow.draw
+    put4(gl, u.draw, 'phase', draw[0], 'anew', draw[1], 'appear', draw[2], 'leave', draw[3])
+    const style = flow.style
+    put4(gl, u.style, 'dimmest', style[0], 'trail', style[1], 'fadeFrom', style[2], 'fadeTo', style[3])
+    put4(gl, u.path, 'from', flow.from, 'to', flow.to, 'spread', flow.spread, 'wound', flow.wound)
+    put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
+    put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
+    const pace = flow.pace
+    put4(gl, u.pace, 'share', pace[0], 'row', PATHS_FROM + 2 * slot, 'span', pace[1], 'way', pace[2])
+    if (pace[0] > 0) {
+      const track = flow.track
+      put4(gl, u.track, 'far', track[0], 'near', track[1], 'end', track[2], 'rest', track[3])
+    }
+    put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
+    // The scene's light, CSS pixels a second: as strokes in the flow's centre's distance a life, on the map in the
+    // hole's Schwarzschild radii (Size over SHADOW_RADII) a life, from the lens's camera's distance
+    const light = step.light * REFERENCE_FPS * flow.seconds
+    const shared = light > 0 ? step.focal / light : 0
+    if (onMap) {
+      const radius = composite.horizon / SHADOW_RADII
+      const turn = flow.turn
+      put4(gl, u.delay, 'light', timed ? light / radius : 0, 'shared', shared, 'order', crossing, 'camera', composite.traceU > 0 ? 1 / composite.traceU : 0)
+      put4(gl, u.mapX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'unit', SHADOW_RADII / mapUnit)
+      put4(gl, u.mapY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'growth', composite.traceGrowth)
+      put3(gl, u.mapZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8])
+      const orbit = flow.orbit
+      put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
+    } else {
+      put4(gl, u.delay, 'light', timed ? light / flow.depth : 0, 'shared', shared, 'order', 0, 'camera', 0)
+    }
+  }
+
+  // A flow's trails before their draws (drawFlows): how long ago the light left each of their points where the
+  // scene's light has a speed (`timed`), and their cuts where the rays sweep its image (`cut`), its particles' own
+  // numbers its trails', in a program of their own; the table holds the light times of the `images` drawn. Leaves
+  // `target` and the seeds' buffer bound
+  function readyFlow (count: number, slot: number, images: number, timed: boolean, cut: boolean, target: WebGLFramebuffer | null) {
+    keepTrails(count, FLOW_KEPT_FLOATS)
+    const from = cut ? 0 : CUT_TEXELS
+    const sums = cut ? sumAsks(count, FLOW_KEPT_FLOATS) : flowSumBuffers[0]
+    drawTable(count, FLOW_KEPT_FLOATS, sums, flowSeedBuffer, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4, 0, count * FLOW_SPARES,
+      from, CUT_TEXELS + (timed ? images > 1 ? LEFT_TEXELS : LEFT_FIRST : 0) - from, target)
+    gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+  }
+
+  // The flows are drawn anew every frame into the layer of lines: every particle and its trail are placed by
+  // the vertex shader from the flow's clock, the brighter of a stroke and what is there; `front` as for the
+  // orbits, and a second draw of each flow for its second images, as theirs. A flow the traced disc takes is
+  // drawn here only by the share it leaves, and `onMap` draws the flows it takes into its map instead
+  // (drawDiscMap), where no ray moves them, the map of a crossing (`crossing`) each where it stood when the light of
+  // that crossing's image left it.
+  // Each end of a stroke is drawn where its particle stood when the light of its image left it (F4, seenEnd in
+  // line_shaders.ts): the light's speed a life in the measure the ends are timed in, and the lives every body's light
+  // shares, from the pivot's depth straight ahead (focal / c, the field's step's)
+  function drawFlows (frame: FrameInput, front: number, target: WebGLFramebuffer | null, onMap = false, crossing = 0) {
+    const drawn = onMap ? flowOnMap : flowStrokes
+    if (!flowReady(drawn) || !drawn.program || !drawn.uniforms || !flowCut.program || !flowCut.uniforms) return
+    if (!flowFilled) {
+      flowFilled = true
+      gl.bindBuffer(gl.ARRAY_BUFFER, flowCornerBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, createFlowCorners(), gl.STATIC_DRAW)
+      gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowCorner, FLOW_CORNER_FLOATS, gl.FLOAT, false, 0, 0)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, createFlowIndices(), gl.STATIC_DRAW)
+      gl.vertexAttribDivisor(ATTRIBUTE_LOCATIONS.flowSeed, 1)
+    }
+    if (frame.flowSeed !== flowSeeded) {
+      flowSeeded = frame.flowSeed
+      gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, createFlowSeeds(flowSeeded), gl.STATIC_DRAW)
+    }
+    const u = drawn.uniforms
+    // The light time's table, which the points are timed by round a hole in front of the camera and on the map
+    sendLightTime(frame.step.frontAway > 0 || onMap)
+    const step = frame.step
+    const images = onMap ? 1 : imagesDrawn(step, front)
+    // Where the rays sweep the pieces' images, a flow's trails are cut first (readyFlow) and its spares drawn after
+    // its pieces, in one draw an image of those the trails ask
+    const cut = !onMap && cutsDrawn(step, front)
+    if (cut || step.light > 0) {
+      makeCuts(target)
+      gl.useProgram(flowCut.program)
+      sendFlows(flowCut.uniforms, frame, onMap)
+    }
+    for (let slot = 0; slot < frame.flows.length; slot++) {
+      const flow = frame.flows[slot]
+      if (flow.pace[0] > 0 && flow.brightness > 0 && flow.count > 0) putPath(flow, slot, target)
+    }
+    gl.useProgram(drawn.program)
+    sendFlows(u, frame, onMap)
+    setUniform1f(gl, u.cuts, cut ? 1 : 0)
+    setUniform1f(gl, u.second, 0)
     gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)
     gl.enableVertexAttribArray(ATTRIBUTE_LOCATIONS.flowCorner)
@@ -2656,71 +2794,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (!(brightness > 0) || flow.count === 0) continue
       // Each flow reads its own stretch of the particles' numbers
       gl.vertexAttribPointer(ATTRIBUTE_LOCATIONS.flowSeed, FLOW_SEED_FLOATS, gl.FLOAT, false, 0, slot * FLOW_CAPACITY * FLOW_SEED_FLOATS * 4)
-      if (onMap) {
-        put4(gl, u.place, 'hole.x', DISC_MAP_SIZE / 2, 'hole.y', DISC_MAP_SIZE / 2, 'unit', mapUnit, 'width', flow.size * mapWidth)
-      } else {
-        put4(gl, u.place, 'hole.x', flow.x * ratio, 'hole.y', flow.y * ratio, 'unit', flow.unit * ratio, 'width', flow.size * ratio)
-        // Its own plane as the camera sees it, and the disc's thickness
-        const turn = flow.turn
-        put4(gl, u.turnX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'focal', frame.orbitFocal * ratio)
-        put4(gl, u.turnY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'depth', flow.depth * ratio)
-        put4(gl, u.turnZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8], 'ratio', ratio)
-        // A flow's depth is a share of its centre's distance from the camera
-        const share = flow.depth > 0 ? 1 / flow.depth : 0
-        sendSides(u, front, step, share)
-        setUniform2f(gl, u.flowFrom, (flow.x - frame.vanishX) * ratio, (flow.y - frame.vanishY) * ratio)
-        put4(gl, u.shift, 'unit', flow.hole * ratio / SHADOW_RADII, 'doppler', composite.discDoppler, 'tint', composite.discTint, 'climb', step.cameraClimb)
-        const orbit = flow.orbit
-        put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
+      const timed = flowTimed(frame, flow, onMap)
+      if (cut || timed) {
+        gl.useProgram(flowCut.program)
+        sendFlow(flowCut.uniforms, frame, slot, front, brightness, onMap, crossing)
+        readyFlow(flow.count, slot, images, timed, cut, target)
+        gl.useProgram(drawn.program)
+        if (onMap) gl.viewport(crossing * DISC_MAP_SIZE, 0, DISC_MAP_SIZE, DISC_MAP_SIZE)
       }
-      if (riding) {
-        // Where its own places fall in the equator: a device pixel of the flow is a CSS pixel over the ratio;
-        // its height is measured the way the well goes down
-        const plane = flow.plane
-        const down = step.sheet.down
-        put4(gl, u.inPlaneU, 'step.x', plane[0] / ratio, 'step.y', plane[1] / ratio, 'step.z', plane[2] / ratio, 'centre', plane[3])
-        put4(gl, u.inPlaneV, 'step.x', plane[4] / ratio, 'step.y', plane[5] / ratio, 'step.z', plane[6] / ratio, 'centre', plane[7])
-        put4(gl, u.inPlaneH,
-          'step.x', plane[8] * down / ratio,
-          'step.y', plane[9] * down / ratio,
-          'step.z', plane[10] * down / ratio,
-          'centre', plane[11] * down)
-      }
-      const law = flow.law
-      put4(gl, u.law, 'fall', law[0], 'turn', law[1], 'ratio', law[2], 'first', law[3])
-      const shape = flow.shape
-      put4(gl, u.shape, 'height', shape[0], 'grow', shape[1], 'bell', shape[2], 'bend', shape[3])
-      const draw = flow.draw
-      put4(gl, u.draw, 'phase', draw[0], 'anew', draw[1], 'appear', draw[2], 'leave', draw[3])
-      const style = flow.style
-      put4(gl, u.style, 'dimmest', style[0], 'trail', style[1], 'fadeFrom', style[2], 'fadeTo', style[3])
-      put4(gl, u.path, 'from', flow.from, 'to', flow.to, 'spread', flow.spread, 'wound', flow.wound)
-      put4(gl, u.arms, 'count', flow.arms, 'width', flow.armWidth, 'turn', flow.armTurn, 'wind', flow.armWind)
-      put3(gl, u.age, 'phase', flow.phase, 'lives', flow.lives, 'piece', flow.piece)
-      const pace = flow.pace
-      put4(gl, u.pace, 'share', pace[0], 'row', PATHS_FROM + 2 * slot, 'span', pace[1], 'way', pace[2])
-      if (pace[0] > 0) {
-        const track = flow.track
-        put4(gl, u.track, 'far', track[0], 'near', track[1], 'end', track[2], 'rest', track[3])
-      }
-      put4(gl, u.light, 'colour.r', flow.color.r, 'colour.g', flow.color.g, 'colour.b', flow.color.b, 'brightness', brightness)
-      // The scene's light, CSS pixels a second: as strokes in the flow's centre's distance a life, on the map in the
-      // hole's Schwarzschild radii (Size over SHADOW_RADII) a life, from the lens's camera's distance
-      const light = step.light * REFERENCE_FPS * flow.seconds
-      const shared = light > 0 ? step.focal / light : 0
-      if (onMap) {
-        const radius = composite.horizon / SHADOW_RADII
-        const turn = flow.turn
-        put4(gl, u.delay, 'light', radius > 0 && composite.traceU > 0 ? light / radius : 0, 'shared', shared, 'order', crossing, 'camera', composite.traceU > 0 ? 1 / composite.traceU : 0)
-        put4(gl, u.mapX, 'to.x', turn[0], 'to.y', turn[1], 'to.z', turn[2], 'unit', SHADOW_RADII / mapUnit)
-        put4(gl, u.mapY, 'to.x', turn[3], 'to.y', turn[4], 'to.z', turn[5], 'growth', composite.traceGrowth)
-        put3(gl, u.mapZ, 'to.x', turn[6], 'to.y', turn[7], 'to.z', turn[8])
-        const orbit = flow.orbit
-        put4(gl, u.orbit, 'spin', orbit[0], 'last', orbit[1], 'peak', orbit[2], 'second', orbit[3])
-      } else {
-        put4(gl, u.delay, 'light', flow.depth > 0 ? light / flow.depth : 0, 'shared', shared, 'order', 0, 'camera', 0)
-      }
-      if (cut) cutFlow(flow.count, slot, target)
+      sendFlow(u, frame, slot, front, brightness, onMap, crossing)
+      setUniform1f(gl, u.particles, flow.count)
       // Each image's pieces, then the spares its trails ask, FLOW_SEGMENTS an instance, each reading its
       // particle's numbers from the table, so the seeds' attribute is left out of their draw
       const instances = Math.ceil(flow.count * FLOW_SPARES / FLOW_SEGMENTS)
@@ -4385,8 +4468,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of photonBuilds) dropProgram(gl, build)
     if (orbitFramedProgram) gl.deleteProgram(orbitFramedProgram)
     dropProgram(gl, orbitFramedBuild)
-    if (flowProgram) gl.deleteProgram(flowProgram)
-    dropProgram(gl, flowBuild)
+    for (const { program, build } of flowPrograms) {
+      if (program) gl.deleteProgram(program)
+      dropProgram(gl, build)
+    }
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
     for (let pass = 0; pass < 2; pass++) {

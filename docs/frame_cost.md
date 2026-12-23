@@ -118,16 +118,16 @@ not need, which leave at once (a build whose extra slices left at the shader's f
 against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. A trail cut once a frame and its 36
 spares handed to the pieces that ask (F39's first part, 13.12.2026, against `66422c94~1`, two runs each,
 alternated): the flow 6 396 and 6 389 (2 756 and 2 774 before F24; F24 6 228 and 6 255), every slice within a
-twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now**, the spares
-drawn for the trails that ask alone, the asks summed across the flow, and a line's width round a hole's ring in
-sectors (23.12.2026, against master `45c30de0`, two runs each, alternated): the flow 14 075 and 14 074 by `--rate 60`
-(master 12 144 and 12 136), 1.16 of it, the asks' sums 88 and the flow's table 72 beside it (`passes` names them by
-their first attribute, `a_sum0` and `a_turns0`), and 4 000 of it at the free rate 2 029 and 2 032 (1 787 and 1 776);
-the preset's trails ask 97 280 spares at the primary image and 186 315 at the second, of the 360 000 an image a flow
-of 30 000 draws, and 326 465 and 567 285 at Size 10. The stars' traces, cut the flows' way, a trail of twelve
-stretches: 128 stars at Trail 10, 802 and 787 with the sums' 27 and the table's 16 (865 and 800), 48 at Star Size 8
-three degrees from edge on 132 and 136 (131 and 115), and 128 seen 10 degrees above their plane at Orbit Size 3,
-1 053 and 1 095 before the sectors.
+twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now**, each
+point's light time solved once a frame in the pass that cuts the trails (23.12.2026, two runs, `--rate 60`): the flow
+of 30 000 as strokes 6 509 and 6 525, that pass 1 086 and 1 080, the table 310 and 306, the asks' sums 89 (`passes`
+names the three by their first attribute, `a_flowSeed`, `a_turns0`, `a_sum0`), 0.56 of master `d6135da6` in all; 4 000
+at the free rate 849 and 836, 257 and 259, 45; on the traced disc's map, three draws, 4 546 and 4 532, its passes 1 586
+and 1 718, its tables 337 and 334, 0.54 of master; the preset's trails ask 97 280 spares at the primary image and 186
+315 at the second, of the 360 000 an image a flow of 30 000 draws, and 326 465 and 567 285 at Size 10. The stars'
+traces, cut the flows' way, a trail of twelve stretches: 128 stars at Trail 10, 802 and 787 with the sums' 27 and the
+table's 16 (865 and 800), 48 at Star Size 8 three degrees from edge on 132 and 136 (131 and 115), and 128 seen 10
+degrees above their plane at Orbit Size 3, 1 053 and 1 095 before the sectors.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -162,8 +162,21 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
   was 0.04 of a flow's pass.
 
-**Open.** Which landing since F39 took the preset's flow as strokes from 3 881 us to master `45c30de0`'s 12 140 is
-not read. The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
+- **A flow's light times** (F4): where each point of a trail stood when each image's light left it takes three light
+  times a point. Solved at every corner drawn, for both its piece's ends, they took the preset's strokes from 4 027 us
+  to 11 665; solved once a point they are the pass above, and the strokes read them from the table. The program they
+  stand in counts beside the solves: left in the strokes' program and run by its pass alone, they held the strokes and the
+  pass at 8 421 and 8 510 (72 registers of fxc's against 43).
+- **A vector handed from every corner to the pixels** costs a line whether its pixels read it or not: the three a sector
+  is drawn by (`LINE_ROUND_INS` in `stroke_shaders.ts`) and `roundCover` take 1 890 us of the preset's strokes, 3 190 of
+  its map's, where none is drawn; the vectors alone 1 390 and 4 150, the code alone 590 and 680, and handed on flat, by
+  the first vertex, 6 350 and 7 719 against 6 516 and 7 742. So the lines no sector is drawn of, the map's strokes and
+  the lattice, take the fragment shader without them (`plainLineFragmentShaderSource`).
+- **The traced disc's map is a flow drawn three times** (F4), once a crossing: one draw of it took 1 547 us before.
+
+**Open.** The strokes still carry the sectors' vectors for every piece, 1 890 us of 6 516, though only the slices beside a
+hole's ring are sectors; drawn in the spares' draw alone, in a program of its own, they would leave the pieces' draw,
+at one more spare asked for each piece whose first slice is one. The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
 RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
 
 ## Where a width's frame time ends it

@@ -67,9 +67,9 @@ export function translate (gates) {
     return found ? `: ${found[0]}` : ''
   }
 
-  // and the flows' program, which the renderer starts on its first flow (startFlowProgram); a tree from before it
+  // and the flows' own, which the renderer starts on its first flow (startFlowProgram and its kin); a tree from before them
   // starts the flows' among its own
-  const built = { ...startRendererPrograms(gl, gates), ...(scene.startFlowProgram ? { flow: scene.startFlowProgram(gl) } : {}) }
+  const built = { ...startRendererPrograms(gl, gates), ...(scene.startFlowProgram ? { flow: scene.startFlowProgram(gl) } : {}), ...(scene.startFlowMapProgram ? { flowMap: scene.startFlowMapProgram(gl) } : {}), ...(scene.startFlowCutProgram ? { flowCut: scene.startFlowCutProgram(gl) } : {}) }
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
       if (build === null) continue

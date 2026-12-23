@@ -22,10 +22,10 @@ export { SHEET_GLSL, RIDE_GLSL, SHEET_ROWS, RIDE_ROWS } from './sheet_glsl'
 export { BEHIND_GLSL } from './behind_glsl'
 export {
   MODERN_VERTEX, QUAD_VERTICES, QUAD_VERTEX_COUNT, STROKE_REACH, FADE_ROWS, PARTICLE_ROWS, BRIGHTEST_BLOCK,
-  fadeVertexShaderSource, fadeFragmentShaderSource, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource,
+  fadeVertexShaderSource, fadeFragmentShaderSource, particleVertexShaderSource, particleFragmentShaderSource, lineFragmentShaderSource, plainLineFragmentShaderSource,
   brightestFragmentShaderSource
 } from './stroke_shaders'
-export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource,
+export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource, orbitFramedVertexShaderSource, orbitCutVertexShaderSource, latticeVertexShaderSource, flowVertexShaderSource, flowCutVertexShaderSource, flowMapVertexShaderSource,
   flowScanVertexShaderSource, flowScanFragmentShaderSource, flowLookupVertexShaderSource, flowLookupFragmentShaderSource
 } from './line_shaders'
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'
