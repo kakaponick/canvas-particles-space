@@ -597,11 +597,13 @@ export function turnFilm (yaw: number, pitch: number) {
 // shows the picture folded at its sides. The floor is the film's Zoom as it stands now, so the wheel never
 // turns where nothing moves; film_render.ts holds the camera at it as the film's Zoom moves on
 export function zoomFilm (factor: number) {
+  const was = look.zoom
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
   const own = Number(overrides.cameraZoom ?? player?.filmValues(['cameraZoom'])?.cameraZoom) || 1
   look.zoom = Math.max(Math.min(1, 1 / own), Math.min(ZOOM_MOST, look.zoom * factor))
   showLook()
+  return look.zoom !== was
 }
 
 // The viewer has let go: after a moment the camera's turn eases back to the film's, the short way round;

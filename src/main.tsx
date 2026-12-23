@@ -4,11 +4,13 @@ import App from './app'
 import { startSettingsPersistence } from './store/settings_persistence'
 import { startSettingHistory } from './store/setting_history'
 import { applyLinkedSetup } from './store/setup_share'
+import { startPanelScroll } from './lib/panel_scroll'
 import './index.css'
 
 startSettingsPersistence()
 startSettingHistory()
 applyLinkedSetup()
+startPanelScroll()
 
 // The agent API (window.space): always in development, and on a deployed build with ?agent in the address.
 // It is a separate chunk, so visitors without ?agent never download it. Agents reach it through a browser

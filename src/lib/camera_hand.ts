@@ -8,6 +8,7 @@
 // point s of the screen at a zoom Z is L = (p Z - s - c (Z - 1)) / Z, which has no pole at Z = 1: there it
 // is clamped to nothing, as the whole picture has nowhere to look.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
+import { scrollShare } from './scroll_motion'
 import type { ZoomSeen } from './scene'
 
 /** A look, or a point, in CSS pixels */
@@ -105,10 +106,8 @@ export function pairLook (seen: ZoomSeen, pan: Pan, out: Across) {
   out.y += pan.cameraY * seen.radius
 }
 
-// A wheel's pixels move the zoom toward its goal at this rate, the share of the way left that a second
-// closes e times over, and by no more than this ratio a tick, under Cut at Zoom's default (simulation_specs.ts)
-// so the trails streak and are not cut
-const ZOOM_EASE_SECONDS = 0.07
+// The wheel's zoom goes to its goal as every scroll does (scroll_motion.ts), and by no more than this ratio a tick,
+// under Cut at Zoom's default (simulation_specs.ts) so the trails streak and are not cut
 const ZOOM_TICK_MOST = Math.log(1.06)
 const ZOOM_THERE = 0.002
 
@@ -116,6 +115,5 @@ const ZOOM_THERE = 0.002
 export function zoomToward (zoom: number, goal: number, seconds: number) {
   const left = Math.log(goal / zoom)
   if (Math.abs(left) < ZOOM_THERE) return goal
-  const step = left * (1 - Math.exp(-seconds / ZOOM_EASE_SECONDS))
-  return zoom * Math.exp(held(step, -ZOOM_TICK_MOST, ZOOM_TICK_MOST))
+  return zoom * Math.exp(held(left * scrollShare(seconds), -ZOOM_TICK_MOST, ZOOM_TICK_MOST))
 }

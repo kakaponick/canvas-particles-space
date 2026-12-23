@@ -11,7 +11,8 @@ import { createOpening, openingControl } from '../lib/opening'
 import { TITLE_DRAWN_KEYS, titleStyleOf } from '../lib/title_life'
 import { renderTitleSprite, waitForTitleFont } from '../lib/title_draw'
 import type { TitleSprite } from '../lib/title_sprite'
-import { createSpeedDial, turnSpeedDial, wheelPixels } from '../lib/base_speed'
+import { createSpeedDial, dialTurns, turnSpeedDial } from '../lib/base_speed'
+import { createScroller, tickSeconds, wheelTurn } from '../lib/scroll_motion'
 import { createFramePacer, pacedFrameMs } from '../lib/frame_pacing'
 import { randomSeed } from '../lib/random'
 import {
@@ -30,7 +31,8 @@ import {
 import { markUsed, sceneHand, sceneSeen, useScenePointerStore, type ViewSide } from '../store/scene_pointer_store'
 import { byHand, holdStep, lastStep, recordAs, sealStep, undo, viewAgain, viewBack } from '../store/setting_history'
 import {
-  cancelLook, dragLookBy, leaveDescent, lookInDescent, pinchDescent, playDescent, pressLook, stepDescent, stepLook, stopDescent, toggleDescent, wheelDescent
+  cancelLook, dragLookBy, leaveDescent, lookInDescent, pinchDescent, playDescent, pressLook, scrollLook, stepDescent, stepLook, stopDescent, toggleDescent,
+  wheelDescent
 } from '../store/descent_hand'
 import { useWorkspace } from '../store/workspace_store'
 import { useFilmStore } from '../store/film_store'
@@ -103,8 +105,6 @@ const MOVE_FOUND = 120
 // pinch, which the browser sends as the wheel with Ctrl, sends fewer pixels to a spread of the fingers
 const WHEEL_ZOOM_PIXELS = 450
 const PINCH_ZOOM_PIXELS = 300
-// The longest tick the wheel's zoom counts, s: after a stall it does not leap
-const ZOOM_TICK_SECONDS_MOST = 0.05
 // Alt with the wheel sizes the hole by e^(-pixels / this), and the square brackets by so many percent of the
 // frame's short side, with Shift the fine step; the hand never sizes it below this, which would lose it
 const WHEEL_SIZE_PIXELS = 600
@@ -429,6 +429,8 @@ function ParticleCanvas () {
     let wheelAt = -Infinity
     // The hole's size the wheel turns, kept finer than the slider's step so a slow turn still moves it
     let handSize = NaN
+    // Where the wheel's slide has the camera across its own axes, finer than the settings' grain
+    const slid = { right: NaN, up: NaN }
     let canvasCursor = ''
     // The view's ease (startEase): what it eases (the camera's settings to `easeTo`, a turn round the hole), the
     // frame it runs in, when it began, and the step it holds open
@@ -1036,7 +1038,7 @@ function ParticleCanvas () {
     }
 
     // The view's ease and a glide end where they stand: a press, a wheel or a key on the scene, another motion
-    // of the hand's. `tween` ends the wheel's zoom too, which the wheel itself carries on
+    // of the hand's. `tween` ends what the wheel moves too, which the wheel itself carries on
     const stopMotion = (tween: boolean) => {
       if (easeId) cancelAnimationFrame(easeId)
       easeId = 0
@@ -1047,9 +1049,13 @@ function ParticleCanvas () {
       glideId = 0
       glideRelease?.()
       glideRelease = null
-      if (tween && zoomTweenId) cancelAnimationFrame(zoomTweenId)
-      if (tween) zoomTweenId = 0
-      if (tween) stopDescent()
+      if (!tween) return
+      if (zoomTweenId) cancelAnimationFrame(zoomTweenId)
+      zoomTweenId = 0
+      speedScroll.stop()
+      sizeScroll.stop()
+      slideScroll.stop()
+      stopDescent()
     }
 
     // A turn of the camera begins: where it stands, and the hole's place from the point it circles, in
@@ -1129,7 +1135,7 @@ function ParticleCanvas () {
     const glide = (now: number) => {
       glideId = 0
       if (movedElsewhere(turned)) return stopMotion(false)
-      const seconds = Math.min(Math.max(now - glideAt, 0) / 1000, ZOOM_TICK_SECONDS_MOST)
+      const seconds = tickSeconds(now, glideAt)
       glideAt = now
       const fade = Math.exp(-seconds / GLIDE_SECONDS)
       askedYaw += yawPace * GLIDE_SECONDS * (1 - fade)
@@ -1157,7 +1163,9 @@ function ParticleCanvas () {
       const baseSpeed = turnSpeedDial(speedDial, state.baseSpeed, pixels, state.scrollSpeedStep)
       if (baseSpeed !== state.baseSpeed) state.setBaseSpeed(baseSpeed)
       say(SIMULATION_SETTING_SPECS.baseSpeed.label, SIMULATION_SETTING_SPECS.baseSpeed.format(baseSpeed))
+      return dialTurns(speedDial)
     }
+    const speedScroll = createScroller((_x, y) => sceneIsLive() && changeBaseSpeed(-y))
 
     // The part of the camera's look that Pan in Pair adds, as `seen` drew it: the hand's pan leaves it alone
     const readPair = (seen: ZoomSeen) => {
@@ -1243,10 +1251,8 @@ function ParticleCanvas () {
       zoomTweenId = 0
       const state = useParticleStore.getState()
       if (state.cameraZoom !== zoomWrote || state.cameraMoveIn !== inWrote) return
-      let next = zoomToward(reachWrote, zoomGoal, Math.min(Math.max(now - zoomTweenAt, 0) / 1000, ZOOM_TICK_SECONDS_MOST))
-      // A step shorter than the grain would leave the zoom where it is for ever
-      if (next >= 1 && fitZoom(next) === zoomWrote && reachWrote >= 1) next = zoomGoal
-      zoomTweenAt = now
+      const next = zoomToward(reachWrote, zoomGoal, tickSeconds(now, zoomTweenAt))
+      zoomTweenAt = Math.max(now, zoomTweenAt)
       reachWrote = next
       zoomCamera(next)
       sayReach()
@@ -1256,8 +1262,8 @@ function ParticleCanvas () {
     // The camera's reach aimed `factor` times closer, toward the point (x, y) on the screen, eased by the
     // wheel's tween (at once under reduced motion): the wheel, a double click or tap, the plus and the minus
     // over the scene. Out past the whole picture the camera backs off along Move In to its end. An end pushed
-    // against is said once
-    const aimZoom = (factor: number, x: number, y: number) => {
+    // against is said once. `at` is when it was asked, the wheel's event's time
+    const aimZoom = (factor: number, x: number, y: number, at = performance.now()) => {
       const tweening = zoomTweenId !== 0
       // The point held stays the same while the wheel turns in one place
       if (!tweening || x !== anchorAt.x || y !== anchorAt.y) holdPoint(x, y)
@@ -1287,7 +1293,7 @@ function ParticleCanvas () {
         const state = useParticleStore.getState()
         zoomWrote = state.cameraZoom
         inWrote = state.cameraMoveIn
-        zoomTweenAt = performance.now()
+        zoomTweenAt = at
         zoomTweenId = requestAnimationFrame(tweenZoom)
       }
     }
@@ -1301,17 +1307,26 @@ function ParticleCanvas () {
     }
 
     // The wheel zooms the camera toward the point under the pointer, by e^(-pixels / perE)
-    const wheelZoom = (pixels: number, x: number, y: number, perE: number) => aimZoom(Math.exp(-pixels / perE), x, y)
+    const wheelZoom = (pixels: number, x: number, y: number, perE: number, at: number) => aimZoom(Math.exp(-pixels / perE), x, y, at)
 
-    // The hole's size set by the hand: on its slider's step, and never to nothing, which would take the hole
-    // from under the pointer
+    // The hole's size set by the hand: a tenth of its slider's step fine, so its rim grows by less than a pixel at a
+    // time, and never to nothing, which would take the hole from under the pointer
     const sizeHole = (size: number) => {
       const { max, step, format } = SIMULATION_SETTING_SPECS.blackHoleSize
+      const grain = step / 10
       handSize = Math.min(Math.max(size, SMALLEST_HAND_SIZE), max)
-      const stepped = Number((Math.round(handSize / step) * step).toFixed(6))
+      const stepped = Number((Math.round(handSize / grain) * grain).toFixed(6))
       if (stepped !== useParticleStore.getState().blackHoleSize) writeByHand({ blackHoleSize: stepped })
       sayValue('Black Hole Size', format(stepped))
+      return handSize > SMALLEST_HAND_SIZE && handSize < max
     }
+    const sizeScroll = createScroller((_x, y) => {
+      if (!sceneIsLive() || descending()) return false
+      const size = useParticleStore.getState().blackHoleSize
+      // The finer size the wheel keeps holds while the slider has not moved it elsewhere
+      const from = Math.abs(handSize - size) < SIMULATION_SETTING_SPECS.blackHoleSize.step ? handSize : size
+      return sizeHole(from * Math.exp(-y / WHEEL_SIZE_PIXELS))
+    })
 
     // The hole goes back to the middle of the screen and is anchored there: C, the scene's menu
     const centreHole = () => {
@@ -1732,13 +1747,21 @@ function ParticleCanvas () {
     }
 
     // The wheel's slide of the view (a trackpad's two fingers, a wheel turned sideways), by (dx, dy) CSS pixels
-    // of the picture, from where the camera stands now: each turn of the wheel is a slide of its own
-    const slideBy = (dx: number, dy: number) => {
+    // of the picture, from where the camera stands now, as far as either way goes on
+    const slideScroll = createScroller((dx, dy) => {
+      if (!sceneIsLive() || descending()) return false
       const state = useParticleStore.getState()
       const unit = readSlideUnit()
-      moveBy(state.cameraMoveRight - dx / unit, state.cameraMoveUp + dy / unit)
+      slid.right = (fitMove(slid.right) === state.cameraMoveRight ? slid.right : state.cameraMoveRight) - dx / unit
+      slid.up = (fitMove(slid.up) === state.cameraMoveUp ? slid.up : state.cameraMoveUp) + dy / unit
+      moveBy(slid.right, slid.up)
       markUsed('pan')
-    }
+      const endsRight = Math.abs(moved.cameraMoveRight - slid.right) > MOVE_END_SLACK
+      const endsUp = Math.abs(moved.cameraMoveUp - slid.up) > MOVE_END_SLACK
+      if (endsRight) slid.right = moved.cameraMoveRight
+      if (endsUp) slid.up = moved.cameraMoveUp
+      return !((endsRight || dx === 0) && (endsUp || dy === 0))
+    })
 
     // The gesture ends as it stands (`keep`), or is taken back (Escape, a pointer the browser took away): a
     // carried hole heads back for where it was, a hole sized goes back to its size, a camera turned or slid
@@ -2375,35 +2398,31 @@ function ParticleCanvas () {
         quietUntil = 0
       }
       wheelAt = event.timeStamp
+      const at = event.timeStamp
       const hand = useWorkspace.getState().hand
+      const { x, y } = wheelTurn(event)
       // With Shift some browsers turn the wheel sideways
-      const delta = event.shiftKey && event.deltaY === 0 ? event.deltaX : event.deltaY
-      const pixels = wheelPixels(delta, event.deltaMode, window.innerHeight)
-      const across = event.shiftKey ? 0 : wheelPixels(event.deltaX, event.deltaMode, window.innerHeight)
+      const pixels = event.shiftKey && y === 0 ? x : y
+      const across = event.shiftKey ? 0 : x
       if (descending()) {
-        if (hand.trackpad && !event.ctrlKey) {
-          pressLook()
-          dragLookBy(-across, -pixels)
-        } else if (pixels !== 0) wheelDescent(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.ctrlKey)
+        if (hand.trackpad && !event.ctrlKey) scrollLook(-across, -pixels, at)
+        else if (pixels !== 0) wheelDescent(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.ctrlKey, at)
         return
       }
       if (event.shiftKey) {
         if (pixels === 0) return
-        changeBaseSpeed(-pixels)
+        speedScroll.turn(0, pixels, at)
         markUsed('scroll')
       } else if (event.altKey) {
         if (pixels === 0) return
-        const size = useParticleStore.getState().blackHoleSize
-        // The finer size the wheel keeps holds while the slider has not moved it elsewhere
-        const from = Math.abs(handSize - size) < SIMULATION_SETTING_SPECS.blackHoleSize.step ? handSize : size
-        sizeHole(from * Math.exp(-pixels / WHEEL_SIZE_PIXELS))
+        sizeScroll.turn(0, pixels, at)
         markUsed('size')
       } else if (hand.trackpad && !event.ctrlKey) {
         // Two fingers carry the picture as they carry a page
-        if (across !== 0 || pixels !== 0) slideBy(-across, -pixels)
+        if (across !== 0 || pixels !== 0) slideScroll.turn(-across, -pixels, at)
       } else {
-        if (across !== 0 && !event.ctrlKey) slideBy(-across, 0)
-        if (pixels !== 0) wheelZoom(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.clientX, event.clientY, event.ctrlKey ? PINCH_ZOOM_PIXELS : WHEEL_ZOOM_PIXELS)
+        if (across !== 0 && !event.ctrlKey) slideScroll.turn(-across, 0, at)
+        if (pixels !== 0) wheelZoom(pixels * hand.zoom * (hand.invertZoom ? -1 : 1), event.clientX, event.clientY, event.ctrlKey ? PINCH_ZOOM_PIXELS : WHEEL_ZOOM_PIXELS, at)
       }
     }
 

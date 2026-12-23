@@ -22,6 +22,7 @@ import {
 } from '../lib/film_session'
 import { filmPast } from '../lib/film_render'
 import { pastWords } from '../lib/past_pace'
+import { createScroller, wheelTurn } from '../lib/scroll_motion'
 
 // The film mode's player (film_mode.tsx holds its panel): the stage the film plays on, its transport, what
 // stands over the picture (the first Play, the end, a seek under way, the answer to a key), full screen and
@@ -1490,16 +1491,26 @@ export function Stage () {
   useEffect(() => {
     const element = picture.current
     if (!element) return
-    const onWheel = (event: WheelEvent) => {
+    const zooms = () => {
       const state = useFilmStore.getState()
-      if (!state.zooms || state.saving !== null) return
-      event.preventDefault()
-      // A wheel that counts in lines moves about 16 pixels a line
-      zoomFilm(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 16 : 1) * ZOOM_PER_WHEEL_PIXEL))
+      return state.zooms && state.saving === null
+    }
+    const scroller = createScroller((_x, y) => {
+      if (!zooms()) return false
+      const went = zoomFilm(Math.exp(-y * ZOOM_PER_WHEEL_PIXEL))
       releaseLook()
+      return went
+    })
+    const onWheel = (event: WheelEvent) => {
+      if (!zooms()) return
+      event.preventDefault()
+      scroller.turn(0, wheelTurn(event).y, event.timeStamp)
     }
     element.addEventListener('wheel', onWheel, { passive: false })
-    return () => element.removeEventListener('wheel', onWheel)
+    return () => {
+      element.removeEventListener('wheel', onWheel)
+      scroller.stop()
+    }
   }, [])
   const onTheFilm = (event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target as Node

@@ -402,6 +402,28 @@ export default function fall ({ law }, m) {
     }
   })
 
+  law('The wheel carries the camera the same way at any frame rate, from its first frame on, and never past its goal', t => {
+    const { scrolledBy, tickSeconds, SCROLL_RATE } = m.scroll_motion
+    const { zoomToward } = m.camera_hand
+    // Half a second after a notch, the frames counted as the page's clock gives them
+    const run = (fps, left, step) => {
+      for (let k = 1; k <= Math.round(fps / 2); k++) left = step(left, tickSeconds(1000 * k / fps, 1000 * (k - 1) / fps))
+      return left
+    }
+    const pixels = (left, seconds) => left - scrolledBy(left, seconds)
+    const zoomed = (zoom, seconds) => zoomToward(zoom, 1.25, seconds)
+    for (const fps of [30, 60, 144, 240]) {
+      t.near(`at ${fps} frames a second, the pixels of a notch left after half a second`, run(fps, 100, pixels), 100 * Math.exp(-SCROLL_RATE / 2), 1e-9)
+      t.near('and the zoom of a notch', Math.log(1.25 / run(fps, 1, zoomed)), Math.log(1.25) * Math.exp(-SCROLL_RATE / 2), 1e-9)
+    }
+    // The wheel's event comes after the frame it is counted from began: a frame of no time, which moves nothing
+    t.is('a frame with no time in it leaves the zoom where it is', zoomToward(1, 1.25, tickSeconds(1000, 1003)), 1)
+    t.is('and the pixels', scrolledBy(100, tickSeconds(1000, 1003)), 0)
+    t.is('a way too short to see is covered whole', scrolledBy(0.04, 0.001), 0.04)
+    t.is('and the zoom ends on its goal', zoomToward(1.2499, 1.25, 0.001), 1.25)
+    t.below('the zoom in a frame after a stall, under Cut at Zoom\'s jump', zoomToward(1, 8, 0.05), 1.0600001)
+  })
+
   law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {
     const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
     const lay = (look, head = {}, shadow = 1, distance = 0.5, turned = 0) => {

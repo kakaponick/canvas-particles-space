@@ -112,8 +112,14 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 
 ## The wheel
 
+- **Everything the wheel moves goes one way** (`scroll_motion.ts`), Lenis's: a turn of the wheel moves a goal, and each
+  frame covers the same share of what is left to it by the clock, e times less every sixth of a second, so notches run
+  into one motion at any frame rate. The zoom, the slide, the speed, the hole's size, the descent and its look, a film's
+  zoom and every list of the page that scrolls (`panel_scroll.ts`, one listener for all) take it from there: a new thing
+  the wheel moves takes `createScroller` and never writes on the event. A frame of no time moves nothing, a press ends
+  it, a finger is not eased, and reduced motion has it at once.
 - **The wheel over the scene zooms the camera toward the pointer** (`aimZoom`), by e^(-pixels / 450), a
-  quarter more a notch, times the user's Zoom Pace, eased frame by frame under Cut at Zoom's jump so the
+  quarter more a notch, times the user's Zoom Pace, no frame past Cut at Zoom's jump so the
   trails streak and are not cut (`zoomToward`, `camera_hand.ts`). The point of the picture under the pointer
   stays under it (Pan X and Pan Y follow), as far as the frame lets it. Out past the whole picture
   the camera backs off along Move In until the hole's shadow is 2 px in radius (`FARTHEST_SHADOW_PX`), the
@@ -128,7 +134,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   deck's.
 - **What the hand writes is finer than a slider's step**, so a drag turns and slides evenly
   (`camera_hand.ts`): a tenth of a degree, a thousandth of the zoom and of a pan's radius, a hundredth of a
-  move's. A key moves by the slider's step.
+  move's and of the hole's size. A key moves by the slider's step.
 
 ## Down in the hole
 

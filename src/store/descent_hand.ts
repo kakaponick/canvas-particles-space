@@ -8,6 +8,7 @@ import {
 import { aimOnSky } from '../lib/descent_look'
 import { CAMERA_KEYS, homeChange } from '../lib/camera_keys'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
+import { createScroller, reducedMotion, scrollShare, tickSeconds, SCROLL_RATE } from '../lib/scroll_motion'
 import { DEGREE } from '../lib/units'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { cameraHome } from './preset_store'
@@ -26,16 +27,15 @@ const KEY_DEPTH = 0.4
 const FINE_KEY_DEPTH = 0.05
 const KEY_LOOK = 5
 const FINE_KEY_LOOK = 1
-// The seconds the way left and the look left fall e times in as they go to where the hand sent them, the look's over the
-// user's Descent Look Pace: a turn from the sky to the dark's edge as the camera lets go is over in a quarter of a second
-const DEPTH_SECONDS = 0.12
-const LOOK_SECONDS = 0.08
+// Times a second the way left to where a hand holds the camera falls e times (the gauge's knob, two fingers), closer after it
+// than the wheel's SCROLL_RATE; and the look's left, times the user's Descent Look Pace: a turn from the sky to the dark's edge
+// as the camera lets go is over in a quarter of a second
+const HELD_RATE = 20
+const LOOK_RATE = 12.5
 // Going by itself: e-folds a second, times the user's Descent Pace, the seconds it gathers way in, and the e-folds before the end it slows over
 const PLAY_PACE = 0.4
 const PLAY_GATHERS = 0.5
 const PLAY_SLOWS = 0.8
-// The longest tick a frame counts, s: after a stall it does not leap
-const TICK_MOST = 0.05
 // A motion is over this near its end: e-folds, and degrees
 const DEPTH_THERE = 1e-3
 const LOOK_THERE = 0.05
@@ -54,6 +54,7 @@ let release: (() => void) | null = null
 let tickAt = 0
 let depth = 0
 let goal = 0
+let rate = SCROLL_RATE
 // 1 going down by itself, -1 up, 0 where a hand sent it
 let plays = 0
 let playedFor = 0
@@ -74,7 +75,6 @@ const settings = useParticleStore.getState
 const write = (patch: Partial<ParticleState>) => byHand(() => useParticleStore.setState(patch))
 const wrap = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 const grain = (value: number, digits: number) => Number(value.toFixed(digits))
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const tellPlays = (now: number) => {
   plays = now
   if (useScenePointerStore.getState().descentPlays !== now) useScenePointerStore.setState({ descentPlays: now })
@@ -105,6 +105,7 @@ export function stopDescent () {
   frame = 0
   release?.()
   release = null
+  lookScroll.stop()
   if (plays !== 0) tellPlays(0)
 }
 
@@ -132,8 +133,8 @@ function tick (now: number) {
     stopDescent()
     return
   }
-  const seconds = Math.min(Math.max(now - tickAt, 0) / 1000, TICK_MOST)
-  tickAt = now
+  const seconds = tickSeconds(now, tickAt)
+  tickAt = Math.max(now, tickAt)
   const end = descentEnd(state)
   const way = goal - depth
   const { hand } = useWorkspace.getState()
@@ -141,9 +142,9 @@ function tick (now: number) {
     playedFor += seconds
     const pace = PLAY_PACE * hand.descent * Math.min(playedFor / PLAY_GATHERS, 1) * Math.min(Math.abs(way) / PLAY_SLOWS + 0.05, 1)
     depth += Math.sign(way) * Math.min(pace * seconds, Math.abs(way))
-  } else depth += way * -Math.expm1(-seconds / DEPTH_SECONDS)
+  } else depth += way * scrollShare(seconds, rate)
   if (Math.abs(goal - depth) < DEPTH_THERE) depth = goal
-  const looks = writePlace(distanceAt(depth, end), -Math.expm1(-seconds * hand.look / LOOK_SECONDS))
+  const looks = writePlace(distanceAt(depth, end), scrollShare(seconds, LOOK_RATE * hand.look))
   if (depth === goal && looks) {
     if (plays > 0) sayEnd(state)
     stopDescent()
@@ -159,8 +160,11 @@ function sayEnd (state: ParticleState) {
   else say('The middle of the hole', '')
 }
 
-// Sends the camera to `to` e-folds of what is left of the way, by itself (`by` its way) or at the hand's pace
-function send (to: number, by = 0) {
+// Sends the camera to `to` e-folds of what is left of the way, by itself (`by` its way) or at the hand's pace, `after` it;
+// `at` is when it was asked, the wheel's event's time
+function send (to: number, by = 0, after = SCROLL_RATE, at = performance.now()) {
+  lookScroll.stop()
+  rate = after
   const state = settings()
   const end = descentEnd(state)
   if (!frame) {
@@ -178,7 +182,7 @@ function send (to: number, by = 0) {
   if (to < least - DEPTH_THERE && by === 0) sayEnd(state)
   if (plays !== by) tellPlays(by)
   playedFor = 0
-  if (reduced() && by === 0) {
+  if (reducedMotion() && by === 0) {
     depth = goal
     writePlace(distanceAt(depth, end), 1)
     stopDescent()
@@ -190,7 +194,7 @@ function send (to: number, by = 0) {
   wrote.cameraFallTurn = state.cameraFallTurn
   sealIfNew()
   release = holdStep()
-  tickAt = performance.now()
+  tickAt = at
   frame = requestAnimationFrame(tick)
 }
 // A motion after a pause is a step of the history of its own; one the wheel carries on is the same
@@ -205,8 +209,8 @@ function sealIfNew () {
 const goalNow = () => frame ? (plays === 0 ? goal : depth) : depthOf(settings())
 
 /** The wheel over the scene: up goes down to the hole */
-export function wheelDescent (pixels: number, pinch: boolean) {
-  send(goalNow() + pixels / (pinch ? PINCH_DEPTH_PIXELS : WHEEL_DEPTH_PIXELS))
+export function wheelDescent (pixels: number, pinch: boolean, at: number) {
+  send(goalNow() + pixels / (pinch ? PINCH_DEPTH_PIXELS : WHEEL_DEPTH_PIXELS), 0, SCROLL_RATE, at)
   markUsed('descend')
 }
 
@@ -219,12 +223,12 @@ export function stepDescent (way: number, fine: boolean) {
 /** Two fingers spread `spread` times wider than the pinch began, at the distance `from` */
 export function pinchDescent (from: number, spread: number) {
   const end = descentEnd(settings())
-  send(descentDepth(from, end) - SPREAD_DEPTH * Math.log(spread))
+  send(descentDepth(from, end) - SPREAD_DEPTH * Math.log(spread), 0, HELD_RATE)
   markUsed('descend')
 }
 
-/** The gauge's hand: straight to a depth (descentDepth) */
-export const sendDescent = (to: number) => send(to)
+/** The gauge's hand: to a depth (descentDepth), close after a knob held */
+export const sendDescent = (to: number, held = false) => send(to, 0, held ? HELD_RATE : SCROLL_RATE)
 
 /** Whether the camera hovers as low as one can, where the only way on is to fall */
 export const hoversLast = (state: ParticleState) => state.cameraFallFree <= 0.5 && atLast(state)
@@ -295,12 +299,25 @@ export function turnLook (up: number, right: number) {
 }
 // Past straight down or straight up the camera is upside down, and a turn aside goes the other way round
 const sideOf = (look: number) => look < 0 ? -1 : 1
-export function dragLookBy (rightward: number, downward: number) {
+function lookedBy (rightward: number, downward: number) {
   const [right, down] = unrolled(rightward, downward)
   // Degrees a pixel at the middle of the frame, where the picture's focal length is half its long side
   const degrees = 2 / Math.max(window.innerWidth, window.innerHeight, 1) / settings().cameraZoom / DEGREE
   const across = Math.max(Math.abs(Math.sin(dragLook * DEGREE)), STEEP) * sideOf(dragLook)
-  turnLook(dragLook + down * degrees, dragTurn - right * degrees / across)
+  return [dragLook + down * degrees, dragTurn - right * degrees / across] as const
+}
+export const dragLookBy = (rightward: number, downward: number) => turnLook(...lookedBy(rightward, downward))
+// The look the wheel has turned, kept finer than its settings
+const lookScroll = createScroller((x, y) => {
+  if (!isDescending(settings())) return false;
+  [dragLook, dragTurn] = lookedBy(x, y)
+  turnLook(dragLook, dragTurn)
+  return true
+})
+/** A trackpad's two fingers over the scene look round as a drag does */
+export function scrollLook (rightward: number, downward: number, at: number) {
+  if (!lookScroll.moving()) pressLook()
+  lookScroll.turn(rightward, downward, at)
 }
 export const cancelLook = () => turnLook(dragLook, dragTurn)
 export function stepLook (up: number, right: number, fine: boolean) {

@@ -86,10 +86,10 @@ function Gauge () {
     return useParticleStore.subscribe(write)
   }, [])
 
-  const send = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const send = (event: ReactPointerEvent<HTMLDivElement>, held: boolean) => {
     const rect = event.currentTarget.getBoundingClientRect()
     const { top, foot } = scaleOf(useParticleStore.getState())
-    sendDescent(top + (foot - top) * Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1))
+    sendDescent(top + (foot - top) * Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1), held)
   }
   const handleKeys = (event: ReactKeyboardEvent) => {
     const { top, foot } = scaleOf(useParticleStore.getState())
@@ -112,9 +112,9 @@ function Gauge () {
       onPointerDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)
-        send(event)
+        send(event, false)
       }}
-      onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) send(event) }}
+      onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) send(event, true) }}
       onKeyDown={handleKeys}
       className="relative mx-3 h-9 cursor-ew-resize touch-none select-none max-md:h-11 [@media(pointer:coarse)]:h-11"
     >

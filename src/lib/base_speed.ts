@@ -82,16 +82,6 @@ function sinhApart (p: number, q: number) {
 
 // One notch of a mouse wheel is about 100 pixels
 const WHEEL_NOTCH_PIXELS = 100
-const WHEEL_LINE_PIXELS = 33
-
-const DOM_DELTA_LINE = 1
-const DOM_DELTA_PAGE = 2
-
-export function wheelPixels (deltaY: number, deltaMode: number, pageHeight: number) {
-  if (deltaMode === DOM_DELTA_LINE) return deltaY * WHEEL_LINE_PIXELS
-  if (deltaMode === DOM_DELTA_PAGE) return deltaY * pageHeight
-  return deltaY
-}
 
 export interface SpeedDial {
   // Exact position, so the small deltas of a trackpad add up between steps of the setting
@@ -113,6 +103,9 @@ export function turnSpeedDial (dial: SpeedDial, current: number, pixels: number,
   dial.value = Math.round(dial.position / BASE_SPEED_STEP) / Math.round(1 / BASE_SPEED_STEP)
   return dial.value
 }
+
+/** Whether the dial stands between its ends, where a turn either way moves it */
+export const dialTurns = (dial: SpeedDial) => dial.position > BASE_SPEED_MIN && dial.position < BASE_SPEED_MAX
 
 // A step in which Frame Size moves by this many powers of ten or more is a cut, not a pace (a film starting on
 // the page, looping or seeking): Scale Flight flies nothing for it. A dive crosses a power of ten in some tenths

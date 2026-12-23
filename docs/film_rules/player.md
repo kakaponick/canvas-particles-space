@@ -137,7 +137,7 @@ panel): what a viewer of any video player reaches for is there and works as it d
   the film's own frames, and with no turn a render's arithmetic is unchanged.
 - **A globe turns the same way** (`setLook` hands the turn to `drawGraphics`). A reel gives the turn to its
   film clips; a fractal film has none (`looks`).
-- **Every particle film zooms** by a pinch, the wheel or + and - (`zoomFilm`), multiplying the camera's Zoom
+- **Every particle film zooms** by a pinch, the wheel (eased as every scroll, `scroll_motion.ts`) or + and - (`zoomFilm`), multiplying the camera's Zoom
   after the tracks and growing a globe on the frame; a fractal film keeps its own zoom.
 - **The zoom goes in to 8 times and out no wider than the frame at Zoom 1**, since the composite reads the
   scene beyond the frame's edge mirrored and a wider frame shows the picture folded; its floor is the film's
