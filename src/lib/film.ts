@@ -26,6 +26,7 @@ import {
 } from './agent_values'
 import { note, type PlanNote } from './plan_notes'
 import { inertThroughout, needsOf, type Inert } from './setting_gates'
+import { noteDescent } from './film_descent'
 
 export const FILM_SIZES: Record<string, readonly [number, number]> = {
   '1080p': [1920, 1080],
@@ -1806,6 +1807,7 @@ export function planFilm (source: unknown): FilmPlan {
   }
   plan.inert = inertInFilm(plan, ownSettings)
   for (const each of plan.inert) notes.push(note('inert', each.key, inertMessage(each)))
+  noteDescent(plan, notes)
   if (calm) noteCalm(plan, notes)
   if (loop > 0) noteSeam(plan, isObject(source.settings) ? source.settings : {})
   noteShapeFaces(plan)

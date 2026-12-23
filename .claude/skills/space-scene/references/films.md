@@ -129,6 +129,10 @@ from the first second.
   place, one line instead of two) until a preview of those seconds prints none. A preview measures the
   frames it draws, so ask for the seconds where words and shapes arrive and move; the render measures every
   frame.
+- A still shows no pace. "The descent jerks" (a camera on its way into the hole) is a defect with its seconds: key it
+  again until no check says so. Another moving camera nothing measures: preview its move at equal steps, half a second
+  apart, and compare how far one feature goes from frame to frame; a step near nothing between two long ones is a stop,
+  a step three times the others a rush.
 - Two previews of one film are the same bytes; a code change that breaks that gave the scene a clock or
   `Math.random`.
 - Read the storyboard as a comic strip, as a viewer would.

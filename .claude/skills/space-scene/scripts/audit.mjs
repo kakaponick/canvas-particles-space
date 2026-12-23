@@ -733,6 +733,18 @@ refused('a repeating track whose round is longer than its keys', { duration: 30,
 refused('a repeating track of no length', { duration: 30, tracks: { particleSize: { keys: [[0, 1], [4, 2]], every: 0 } } })
 const leaping = attempt('a repeating track that leaps', () => planFilm({ duration: 30, fade: { keys: [[0, 0], [4, 0.5]], every: 4 } }))
 if (leaping && !leaping.notes.some(note => note.message.includes('leaps once a round'))) problem('a repeating track whose round ends on another value is not told it leaps')
+// A descent into the hole is told where its picture jerks (film_descent.ts): the two tracks of a film the operator sent
+// back, an even distance, and one that rests by its keys. The even descent is the guide's own recipe
+const descentNotes = (what, tracks) => attempt(what, () => planFilm({ duration: 15, preset: 'Above the Horizon', settings: { cameraRoll: 90 }, tracks }))
+  ?.notes.filter(note => note.code === 'descent').map(note => note.message).join('; ')
+const jerking = descentNotes('a descent of two tracks keyed apart', {
+  cameraFall: [[0, 9], [6, 2.8], [9, 1.75], [11, 1.45], [12.2, 1.08], [13.2, 1.005], [14.2, 1]],
+  cameraFallLook: [[0, 14], [6, 24], [8.5, 52], [11, 88], [12.6, 160], [13.4, 180]]
+})
+if (jerking !== undefined && !(jerking.includes('stops at 6.5 s') && jerking.includes('rushes at 12.'))) problem(`a descent that stops at 6.5 s and rushes at 12 s is told: ${jerking || 'nothing'}`)
+if (descentNotes('a descent at an even distance', { cameraFall: [[0, 9], [14, 1]], cameraFallLook: [[0, 40]] })?.includes('rushes') === false) problem('a descent at an even distance is not told it rushes')
+const resting = descentNotes('a descent that rests on its way', { cameraFall: [[0, 9], [4, 2.5], [8, 2.5], [13, 1.2]], cameraFallLook: [[0, 20], [4, 45], [8, 45], [13, 150]] })
+if (resting) problem(`a descent that rests by its keys is told: ${resting}`)
 const startling = attempt('a calm film that startles', () => planFilm({
   duration: 60, calm: true,
   tracks: { blast: [[50, 0], [58, 8, 'linear']], bloom: [[30, 0.2], [35, 0.6, 'hold']], cameraZoom: [[30, 1], [32, 2, 'hold']] }

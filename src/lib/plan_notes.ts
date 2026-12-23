@@ -18,6 +18,8 @@ export type NoteCode =
   | 'face'
   // A track that leaps, or a repeating track whose round leaps
   | 'jump' | 'round'
+  // A camera going down into the hole whose picture stops or rushes on the way
+  | 'descent'
   // What a calm film does not do
   | 'calm'
   // The seam of a loop

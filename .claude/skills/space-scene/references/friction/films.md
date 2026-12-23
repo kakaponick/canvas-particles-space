@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### A camera's move that stops and rushes, seen only by the operator (2026-12-23)
+- Missing: the pace of the picture, read off a rendered film's own frames, for every moving camera: the plan reads it
+  off the law for a descent into the hole alone, and contact sheets show no pace.
+- Where: `src/lib/film_descent.ts`, `encodeVideo`; the habit in references/films.md, beside `Crowded:`.
+
 ### Seven stills lost to a pipe after half an hour's wait (2026-12-23)
 - Missing: `space.mjs` and the film server going on when nobody reads what they print: a `| head -3` closed the pipe
   on the "waiting for" lines, and each run died as its turn came, with no picture and no word.

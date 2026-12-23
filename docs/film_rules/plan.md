@@ -25,6 +25,9 @@ changes its guide in the same edit.
   `set()` tells the same of the live scene), a track that holds another value from the first frame, a pan
   without a zoom, a face without the words' letters. A new way for a key to do nothing is a note of `planFilm`
   first. A gate enters a spec only once `scripts/gates.mjs` holds it to the picture.
+- **A descent into the hole is told where it jerks** (`film_descent.ts`): the picture's drift is read off the falling
+  camera's law ten times a second, since two smooth tracks cancel into a stop and an even distance rushes. A stop its
+  keys rest at, a swing and a cut are the author's.
 - **A guide's recipe plans without a note**, and the audit holds it: every recipe of `FILM_GUIDE` (its name at
   two spaces, a colon, the film's keys as JSON, a parenthesis of what is said of them), the script guide's
   example and every fenced `json` film of the `space-scene` skill. The audit also holds that a run of

@@ -37,9 +37,9 @@ measured in").
   45 degrees at 3, 90 at 1.5, 135 at 1.1 and 159 at 1.02, in free fall at 24 at 3, 42 at 1, 53 at 0.5 and 72 at
   0.1: a look near it puts it across the frame.
 - A descent as a shot goes by the dark's edge, not by the distance: from 1.1 to 1 the dark closes over 45 degrees, so
-  an even distance rushes at the end, and a distance and a look keyed apart stop and jerk. These keys close the dark
-  steadily with the look on its edge, slower into the point (hovering, 15 s; for another length scale the seconds of
-  both tracks alike). `cameraRoll` 90 puts the hole at the right of the frame, -90 at the left.
+  an even distance rushes at the end, and a distance and a look keyed apart stop and jerk, which the film's check
+  names with its seconds. These keys close the dark steadily with the look on its edge, slower into the point
+  (hovering, 15 s; for another length scale the seconds of both tracks alike). `cameraRoll` 90 puts the hole at the right of the frame, -90 at the left.
 
   ```json
   { "duration": 15, "warmup": 0, "preset": "Above the Horizon", "settings": { "cameraRoll": 90 }, "tracks": {
