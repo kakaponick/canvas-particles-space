@@ -37,10 +37,13 @@ export function dustDims (nanometres: number) {
   const b = y * (1.41338 + y * (2.28305 + y * (1.07233 + y * (-5.38434 + y * (-0.62251 + y * (5.30260 + y * -2.09002))))))
   return a + b / 3.1
 }
+// The wavelengths, nanometres, of hydrogen's red line (H-alpha) and oxygen's green one ([O III])
+export const HYDROGEN_LINE = 656.3
+export const OXYGEN_LINE = 500.7
 // Hydrogen's red line (H-alpha), oxygen's green one ([O III]) and the blue a hot star's scattered light is brightest
 // in: how much dust dims each of a map's three lights; and a screen's red, green and blue primaries, by which it
 // dims the stars behind
-export const LINES_DIMMED = [dustDims(656.3), dustDims(500.7), dustDims(440)] as const
+export const LINES_DIMMED = [dustDims(HYDROGEN_LINE), dustDims(OXYGEN_LINE), dustDims(440)] as const
 export const SCREEN_DIMMED = [dustDims(612), dustDims(549), dustDims(464)] as const
 
 // How far forward dust throws the light it scatters, the mean cosine of the turn (Draine 2003, the green)

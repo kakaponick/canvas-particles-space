@@ -79,6 +79,12 @@ function SettingsBody () {
             <SettingSlider field="cameraMoveUp" />
             <SettingSlider field="cameraMoveIn" />
           </SettingsGroup>
+          {/* The camera that goes straight down to the hole, and into it in free fall */}
+          <SettingsGroup label="Descent">
+            <SettingSlider field="cameraFall" />
+            <SettingSlider field="cameraFallFree" />
+            <SettingSlider field="cameraFallLook" />
+          </SettingsGroup>
           <SettingsGroup label="Frame">
             <SettingSlider field="cameraZoom" />
             <SettingSlider field="cameraX" />

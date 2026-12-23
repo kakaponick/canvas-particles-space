@@ -315,6 +315,58 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       nebulaScatter: 2.5
     }
   },
+  // The sky as it closes behind a camera lowered to the horizon (knobs/camera.md, "Down into the hole"): 0.02 r_s over it,
+  // looking up, all the sky is a disc 42 degrees across, seven times bluer. No gas glows, whose lines have gone past the
+  // violet: dust lit by the stars inside it alone, their warm light turned blue. Beaming is under nature's 4 as an eye that
+  // has grown used to the light: at 4 the disc is one white
+  {
+    id: 'above-the-horizon',
+    name: 'Above the Horizon',
+    group: 'Light',
+    description: 'The whole sky closed to a blue disc over a camera hovering at the horizon',
+    sets: {
+      fieldEnabled: false,
+      cameraFall: 1.02,
+      cameraFallLook: 180,
+      cameraYaw: 149,
+      cameraPitch: -61,
+      starsBrightness: 3,
+      starDensity: 0.21,
+      nebula: 0.7,
+      nebulaFilaments: 0.8,
+      nebulaRoughness: 0.88,
+      nebulaLit: 1,
+      nebulaReach: 0,
+      nebulaDust: 4,
+      nebulaScatter: 2.5,
+      nebulaStarlight: '#ffd9b0',
+      particleBeam: 1.2
+    }
+  },
+  // The sky from inside the hole (knobs/camera.md, "Falling into the hole"), 0.3 r_s from its middle: the look a little
+  // above level puts the dark's edge at the foot of the frame and the sky squeezed over it, its gas's lines in bands from
+  // blue to red, each fading as it reddens. The nebula and the stars of a setup the operator sent on 23.12.2026
+  {
+    id: 'inside-the-horizon',
+    name: 'Inside the Horizon',
+    group: 'Light',
+    description: 'The sky seen from inside the hole, squeezed over its dark and redder overhead',
+    sets: {
+      fieldEnabled: false,
+      cameraFall: 0.3,
+      cameraFallFree: 1,
+      cameraFallLook: 88,
+      cameraYaw: 149,
+      cameraPitch: -61,
+      starsBrightness: 2.5,
+      starDensity: 0.21,
+      starsFaintest: 0.55,
+      nebula: 0.7,
+      nebulaFilaments: 1,
+      nebulaRoughness: 0.91,
+      nebulaLit: 0.65
+    }
+  },
   // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of
   // what falls in lingers and flows round, and one side is the brighter. Seen from the flight's side: straight
   // on, the matter behind the hole burns the frame white round the ring

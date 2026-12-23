@@ -23,3 +23,24 @@ measured in").
   moves of one key the same way flow through the key between them, and the camera rests only where it
   holds or turns back. The craft of a push and of keeping the hole off the frame's edge: films.md, "The
   camera". Where the hole rests: black-hole.md, "Where the hole is".
+
+## Down into the hole
+
+`cameraFall`, `cameraFallFree`, `cameraFallLook`: the sky seen by a camera that goes straight down to the hole.
+`cameraFall` is its distance to the centre in Schwarzschild radii: 1 the horizon, 0 the scene's own camera again.
+
+- `cameraFallFree` 0 hovers, lowered as on a rope: the picture most films give of a fall. The dark is half the
+  view at 1.5 and closes over it; the sky is a disc 42 degrees across at 1.02 and a point at 1, all of it bluer.
+  At 1 and under the frame is black.
+- 1 falls freely and goes inside, down to 0.05 and less: the dark stays under it, half the view at the centre.
+- `cameraFallLook` 180 looks straight up, 0 at the hole. The dark's edge, the brightest place, stands hovering at
+  45 degrees at 3, 90 at 1.5, 135 at 1.1 and 159 at 1.02, in free fall at 24 at 3, 42 at 1, 53 at 0.5 and 72 at
+  0.1: a look near it puts it across the frame.
+- A descent as a shot: `cameraFall` from 9 to 1.5 looking near the hole, then to 1.001 in a third of that time as
+  `cameraFallLook` turns to 180. `cameraRoll` 90 puts the hole at the right of the frame, -90 at the left.
+- The colour: a glowing gas has lines, which go through the rainbow and out of sight; dust (`nebulaReach` 0,
+  `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue. Its light grows a
+  thousandfold on the way: `particleBeam` 1.2 to 2 holds the frame, as an eye grown used to it.
+- Orbit Angle and Elevation choose which part of the sky lies overhead; Move, Pan and the hole's place do nothing.
+- Only the sky is drawn (Stars, Nebula, Cosmic Web, Plasma, Lensed Grid): particles, discs, orbiting stars, a second
+  hole, the title and a blast are not, and a spin does nothing.

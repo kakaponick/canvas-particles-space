@@ -72,6 +72,7 @@ import { measureScene, type SceneMeasure } from './scene_measure'
 import { JET_KINDS, createJetSpinPair, type JetField } from './jet_table'
 import { layTracedDisc } from './disc_trace'
 import { STAR_SPREAD, laySky } from './composite_sky'
+import { createFallLaid, layFall } from './falling_camera'
 export type { TitleSprite } from './title_sprite'
 export type { SceneMeasure } from './scene_measure'
 
@@ -623,6 +624,7 @@ function createSceneParts (seed: number, input: SceneInput) {
       ring: 0,
       ringDoppler: 0,
       ringSide: 0,
+      ...createFallLaid(),
       cameraClimb: 0,
       ringPhase: 0,
       ringBase: 1,
@@ -1352,6 +1354,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
     const faces = layFaces(parts, clocks, flown, camera, sights)
     layEcho(parts, clocks, twoHoles, flown, camera, pulls, sights, faces)
     layWaves(parts, clocks, twoHoles, ringings, flown, sights, zoomed, faces)
+    layFall(sights.composite, clocks.state, camera, twoHoles.shadowRadius)
     const sheetLight = laySheetLight(parts, clocks, flown, sights, laidSheet)
     layMarksAndLattice(parts, clocks, twoHoles, flown, camera, swirls, sights, laidSheet, sheetLight)
     renderer.render(frame)

@@ -224,7 +224,11 @@ export const NEBULA_GLSL = `  // A direction of the scene in a shell's own axes,
     vec3 light = near.rgb + far.rgb * exp(-depth * vec3(${LINES_DIMMED.map(times => times.toFixed(4)).join(', ')}));
     depth += far.a * u_nebulaDust_share;
     through = exp(-depth * vec3(${SCREEN_DIMMED.map(times => times.toFixed(4)).join(', ')}));
+#ifdef FALLING
+    vec3 color = light.r * fallHydrogen + light.g * fallOxygen + light.b * fallStarlight;
+#else
     vec3 color = light.r * u_nebulaHydrogen + light.g * u_nebulaOxygen + light.b * u_nebulaStarlight;
+#endif
     if (u_nebulaDust_flash > 0.0 && u_lightPowerNow > 0.0 && since >= 0.0) {
       color += screenLight(u_colorLight) * (1.0 - through) * (u_nebulaDust_flash * exp2(since * u_nebulaDust_flashRate));
     }
@@ -310,6 +314,15 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
     // point of light: the zoom moves the stars apart and leaves each the size it was
     vec3 star = faceRay(place, face, 1.0);
     vec3 seen = vec3(dot(u_turnRight, star), dot(u_turnDown, star), dot(u_turnAhead, star));
+#ifdef FALLING
+    // Seen from the falling camera a star is a point still: what bends its light moves it and changes its light, by its
+    // image's size over its own, and leaves it the size it was on the picture. Its place there is its place off the ray,
+    // over what the ray moves by with the pixel
+    if (dot(seen, lensLook) <= 0.0) return vec3(0.0);
+    seen = normalize(seen);
+    vec2 off = dot(seen, fallAlong) * fallAlongPx + dot(seen, fallRound) * fallRoundPx;
+    return starShade(key, presence, length(off) * u_cameraZoom, flare) * fallStar(hash12(key + 29.0));
+#endif
     // Read along a bent ray the picture cannot hold, a star is as far from it as the angle between them
     if (lensBehind > 0.0) return starShade(key, presence, u_skyLens_focal * length(normalize(lensLook) - normalize(seen)) * u_cameraZoom, flare);
     if (seen.z <= 0.0) return vec3(0.0);
@@ -340,7 +353,7 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
 
 // main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added to
 // what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
-export const SKY_MAIN = `    // The nebula lies before the rest of the sky, whose light its dust dims and reddens (skyThrough), and is read where
+export const SKY_LIT_MAIN = `    // The nebula lies before the rest of the sky, whose light its dust dims and reddens (skyThrough), and is read where
     // the bent ray comes from as the stars are. Its light is light already
     vec3 skyThrough = vec3(1.0);
     if (u_nebula > 0.0) emitted += nebulaLight(bentRay(cssPx), lit, skyThrough);
@@ -348,8 +361,10 @@ export const SKY_MAIN = `    // The nebula lies before the rest of the sky, whos
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPowerNow > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
       emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA) * skyThrough;
-    }
-    if (u_web > 0.0) {
+    }`
+
+// and those whose colour is no light's of a heat or a line: the cosmic web and the primordial plasma
+export const SKY_FAR_MAIN = `    if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid, read where the bent ray lands, as the stars are:
       // light from behind the holes passes them, and their lenses bend it. Inside the plasma's wall, while it
       // stands, as it stood when its light left (webSeen), which multiplies its light
@@ -360,6 +375,9 @@ export const SKY_MAIN = `    // The nebula lies before the rest of the sky, whos
       // Round the sky's centre too, the wall the cosmic web lies within
       emitted += screenLight(primordialPlasma(cssPx - u_skyLens_centre) * u_plasma) * skyThrough;
     }`
+
+export const SKY_MAIN = `${SKY_LIT_MAIN}
+${SKY_FAR_MAIN}`
 
 // A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
 // spread is the 0.6 the shader held before the size was a setting

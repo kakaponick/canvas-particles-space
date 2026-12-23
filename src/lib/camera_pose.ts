@@ -631,6 +631,7 @@ export interface HoleDrawn {
   holeX: number
   holeY: number
   horizon: number
+  fallU: number
   cameraZoom: number
   zoomX: number
   zoomY: number
@@ -642,7 +643,8 @@ export function holeOnScreen (out: HoleOnScreen, drawn: HoleDrawn) {
   const zoom = drawn.cameraZoom
   out.x = drawn.zoomX + (drawn.holeX - drawn.shakeX - drawn.zoomX) * zoom
   out.y = drawn.zoomY + (drawn.holeY - drawn.shakeY - drawn.zoomY) * zoom
-  out.radius = drawn.horizon * zoom
+  // The falling camera (falling_camera.ts) sees no hole at a place of the scene to mark or to take hold of
+  out.radius = drawn.fallU > 0 ? 0 : drawn.horizon * zoom
 }
 
 // What secondOnScreen reads of the composite a frame laid

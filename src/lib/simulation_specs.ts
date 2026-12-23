@@ -226,6 +226,9 @@ function spec (label: string, min: number, max: number, step: number, [unit, dig
 }
 
 // A choice between named options, kept as the place of the chosen one in the list
+// The two ways a camera goes down into the hole (falling_camera.ts)
+const DESCENTS = ['hovering', 'free fall'] as const
+
 const choice = (label: string, options: readonly string[], hint: string, facts: Omit<SpecFacts, 'words'>): SpecDraft =>
   ({ label, min: 0, max: options.length - 1, step: 1, unit: 'choice', digits: 0, format: value => options[Math.round(value)] ?? options[0], hint, options, ...facts })
 
@@ -453,6 +456,12 @@ export const SIMULATION_SETTING_SPECS = {
     cameraLookYaw: spoken(spec('Look Aside', -180, 180, 1, deg(0), 'Camera looks right of the hole; − = left', { default: 0 }), 'Camera Look Aside'),
     // Ends: ±89, a degree short of straight up and down, where the camera's up is lost (precision)
     cameraLookPitch: spoken(spec('Look Up', -89, 89, 1, deg(0), 'Camera looks above the hole; − = below', { default: 0 }), 'Camera Look Up'),
+    // Ends: 0, off; 50, where the picture stops: the dark is 6 degrees across there, as from any camera so far. Its step
+    // is the nearest to the horizon a hovering camera is wanted at: the sky is 9 degrees across there
+    cameraFall: curved(spoken(spec('Distance', 0, 50, 0.001, rs(3), 'To the centre; 1 = horizon, 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Descent Distance'), 3),
+    cameraFallFree: spoken(choice('Motion', DESCENTS, 'Free fall goes inside; hovering ends at 1', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Motion'),
+    // Ends: its own range, straight down at the hole and straight up out of it
+    cameraFallLook: spoken(spec('Look', 0, 180, 1, deg(0), '0 = at the hole, 180 = straight up', { default: 180, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Look'),
     // Ends: ±1 100, where the picture stops: the hole leaves the frame, half a 16:9 frame's long side across,
     // 889 radii at the smallest hole (Size 0.1)
     cameraMoveRight: curved(spoken(spec('Move Right', -FRAME_REACH, FRAME_REACH, 0.1, radii(1), 'Camera moves right, in hole radii', { default: 0 }), 'Camera Move Right'), 3),

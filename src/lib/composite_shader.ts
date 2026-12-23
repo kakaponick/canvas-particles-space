@@ -16,9 +16,10 @@ import { ECHO_ROWS, ECHO_GLSL, ECHO_KERR_GLSL, ECHO_PAIR_GLSL, ECHO_PAIR_READ_GL
 import { ECHO_MOVING_ROWS, ECHO_MOVING_GLSL, ECHO_MOVING_READ_GLSL } from './blast_echo_moving'
 import { FILM_ROWS, FILM_UNIFORMS, FILM_SENT, FRINGE_GLSL, FRINGED_GLSL, KNEE_GLSL, HASH_GLSL, FILM_MAIN } from './composite_film'
 import { GRID_ROWS, GRID_GLSL, GRID_MAIN } from './composite_grid'
-import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN } from './composite_sky'
+import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GLSL, NEBULA_GLSL, SKY_GLSL, STARS_GLSL, SKY_MAIN, SKY_LIT_MAIN, SKY_FAR_MAIN } from './composite_sky'
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
+import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
@@ -54,7 +55,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -107,6 +108,9 @@ ${SENT_GLSL}
   uniform float u_horizon;       // shadow radius; 0 before the black hole forms
   uniform float u_einstein;      // Einstein ring radius; 0 turns the lens off
 ${declareRows(LENS_ROWS)}
+#ifdef FALLING
+${declareRows(FALL_ROWS)}
+#endif
   // The Ray Traced lens is on (u_trace_camera, 1 / the camera's distance, is 0 with no lens)
 #define LENS_TRACED (u_trace_camera > 0.0)
   uniform sampler2D u_shadowShape; // a spinning hole's shadow: its radius all the way round, in round-shadow radii, from the axis's right toward its up; the main hole's in the first row, the second hole's in the second
@@ -211,6 +215,9 @@ ${HASH_GLSL}
 ${LENS_GLOBALS}
 
 ${SHIFT_GLSL}
+#ifdef FALLING
+${FALL_GLOBALS}
+#endif
 
   // The light a number of the screen stands for. A setting gives its colours and brightnesses, and a look its
   // shape, in the screen's numbers: each light drawn is made light where it is read, so alone on black it
@@ -299,6 +306,10 @@ ${LENS_GLSL}
 
 ${CAMERA_WAVE_GLSL}
 
+#ifdef FALLING
+${FALL_GLSL}
+#endif
+
 #ifdef BLAST_ECHO
   // Round a spinning hole the echo's ray is Kerr's (blast_echo.ts), after the lens's kerrAim it starts from
 ${ECHO_KERR_GLSL}
@@ -317,15 +328,20 @@ ${HORIZON_GLSL}
 #endif
     vec2 screen = vec2(fc.x, u_resolution.y - fc.y);
     vec2 frag = u_zoomCenter + (screen - u_zoomCenter) / u_cameraZoom + u_shake;
+#ifndef FALLING
     // A camera that stands in a ringing hole's field sees each direction where one with no ring would see the
     // light it gets there (camera_wave.ts, F46): the whole picture is read from there
     if (u_cameraWave[${CAMERA_WAVE_VECTORS - 1}].w > 0.0) {
       vec3 seen = cameraWaveSeen(normalize(cameraRay(frag)), u_holeAhead);
       frag = (u_skyLens_centre + u_skyLens_focal * seen.xy / max(seen.z, 0.000001)) * u_pixelRatio;
     }
+#endif
     // Pixels of the scene under one pixel of the screen: edges and hairlines are measured in it, so the
     // zoom leaves them as sharp and as thin as they were
     float px = 1.0 / u_cameraZoom;
+#ifdef FALLING
+${fallMain(SKY_LIT_MAIN, `${SKY_FAR_MAIN}\n${GRID_MAIN}`)}
+#else
 #ifdef ECHO_MOVING
     // What the march of this pixel's ray finds round a pair that moves or spins, or the coarse grid's read for it;
     // in the grid's pass, what the pass draws
@@ -415,6 +431,7 @@ ${DISC_MAIN}
     }
 
 ${BLAST_GLARE_MAIN}
+#endif
 
     // All of it light so far, made the screen's numbers once, which the film acts on
     color = pow(max(color, 0.0), vec3(1.0 / SCREEN_GAMMA));
@@ -442,6 +459,12 @@ export const compositeEchoFragmentShaderSource = '#define BLAST_ECHO\n' + compos
 // echo is out
 export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#define ECHO_MOVING\n' + compositeFragmentShaderSource
 
+// The variant while the camera falls into the hole (falling_camera.ts), a program of its own and no other's part: the sky
+// alone, along the falling camera's rays
+export const FALLING_VARIANT = 16
+
+export const compositeFallingFragmentShaderSource = '#define FALLING\n' + compositeFragmentShaderSource
+
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,
 // 8 the echo's pair moving or spinning, which only a variant with the echo takes.
 // A simplification (the operator's standing word, 09.12.2026, taken 23.12.2026): the one with every part, a disc traced
@@ -450,6 +473,7 @@ export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#def
 // stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
 // own over the frame, or its map laid into a texture the variant reads already
 export function compositeVariantSource (variant: number) {
+  if (variant === FALLING_VARIANT) return compositeFallingFragmentShaderSource
   return (variant === 15 ? '#define NO_PLANET\n' : '') + (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
     (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

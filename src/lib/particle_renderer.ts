@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, FALLING_VARIANT, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS
@@ -278,6 +278,18 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   ringDoppler: number
   // Radians
   ringSide: number
+  // The camera that falls into the hole (layFall of falling_camera.ts): 1 / its distance in Schwarzschild radii (0: none
+  // falls), straight up in its frame, the angle from it the dark begins at, Redshift's multiple and the heats of the
+  // stars' two tints and of the dust's starlight, kelvin
+  fallU: number
+  fallUp: Float64Array
+  // What it counts a photon's energy and its way in by (fallFrame)
+  fallFrame: Float64Array
+  fallEdge: number
+  fallRedshift: number
+  fallWarm: number
+  fallCool: number
+  fallDust: number
   // The doublings all light reaches the camera bluer by for its own climb out of the holes' wells (climbSeen)
   cameraClimb: number
   // Radians the energy pattern has turned
@@ -1241,14 +1253,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   // disc, 2 the star, 4 the echo, 8 the echo's pair moving or spinning, which only a variant with the echo
   // takes; 0 is compositeProgram. The first frame that wants one starts it (a render's, all of them before its
   // first frame: waiting); on the page a part turned on is left out of the frame until the driver has its variant
-  // (variantComposite)
+  // (variantComposite). FALLING_VARIANT stands apart, wanted alone
   // The parts a variant keeps, most first, when the one wanted does not build or is not compiled yet
-  const VARIANT_FALLBACK = [15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
+  const VARIANT_FALLBACK = [FALLING_VARIANT, 15, 13, 14, 12, 7, 5, 6, 3, 4, 1, 2] as const
   // The variants a render starts before its first frame (startLarge), in the order the page's defaults first
   // draw them: the echo (the opening's blast lights the dust), the traced disc and the star, then those of more
   // parts, those with the echo first
-  const VARIANT_ORDER = [4, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15] as const
-  const VARIANTS = 16
+  const VARIANT_ORDER = [4, 1, 2, 5, 6, 7, 3, 12, 13, 14, 15, FALLING_VARIANT] as const
+  const VARIANTS = FALLING_VARIANT + 1
   // A variant there is: every sum of the parts but the moving pair's without the echo
   const variantStands = (variant: number) => variant > 0 && ((variant & 8) === 0 || (variant & 4) > 0)
   const VARIANT_SOURCES = Array.from({ length: VARIANTS }, (_, variant) => variantStands(variant) ? compositeVariantSource(variant) : '')
@@ -3227,7 +3239,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
     // (a part whose program does not build is left out); the size of the frame is set here for it, and skipped
     // for the plain one, which resize has told
-    const wanted = (settings.discShare > 0 ? 1 : 0) + (settings.neutronStar > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
+    const wanted = settings.fallU > 0 ? FALLING_VARIANT : (settings.discShare > 0 ? 1 : 0) + (settings.neutronStar > 0 && settings.horizon > 0 ? 2 : 0) + (settings.echo > 0 ? 4 : 0) +
       (settings.echo > 0 && own.echoMovingOn > 0 ? 8 : 0)
     // Where its program does not build, or on the page is still compiling, the most of its parts that has one:
     // the variant wanted is started if it is not, and the fewer parts only taken where they are compiled
@@ -3495,6 +3507,14 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const skyCentreY = skyCamera[1]
     const skyFocal = skyCamera[2]
     const skyRadius = settings.skySize > 0 ? settings.skySize : skyFocal
+    if (settings.fallU > 0) {
+      const up = settings.fallUp
+      put4(gl, u.fall, 'up.x', up[0], 'up.y', up[1], 'up.z', up[2], 'u', settings.fallU)
+      put4(gl, u.fallLook, 'edge', settings.fallEdge, 'redshift', settings.fallRedshift, 'warm', settings.fallWarm, 'cool', settings.fallCool)
+      const counts = settings.fallFrame
+      put4(gl, u.fallFrame, 'energy', counts[0], 'energyUp', counts[1], 'inward', counts[2], 'inwardUp', counts[3])
+      put2(gl, u.fallDust, 'kelvin', settings.fallDust, '', 0)
+    }
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),
     // and the second hole's while there is one
@@ -3625,7 +3645,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     if (settings.gridSky > 0 || settings.horizonGrid > 0) setUniform3f(gl, u.gridColor, settings.gridColor.r, settings.gridColor.g, settings.gridColor.b)
     if (settings.gridSky > 0) {
       setUniform1f(gl, u.gridCell, Math.max(settings.gridCell, 1))
-      setUniform1f(gl, u.gridPull, settings.gridPull)
+      // Drawn in toward the hole on the picture of a camera that stands outside it alone
+      setUniform1f(gl, u.gridPull, settings.fallU > 0 ? 0 : settings.gridPull)
       if (settings.gridPull > 0) {
         const haze = Math.max(settings.gridSkyHaze, 0.1) * ratio
         put2(gl, u.gridHaze, 'from', haze, 'to', haze * (1 - Math.min(Math.max(settings.gridSkyHazeSpan, 0.05), 0.95)))

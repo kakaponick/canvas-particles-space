@@ -21,6 +21,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The defaults, the integrated card read back | 2 300 to 2 700 | 10.12.2026 |
 | The sky on (`{"skyLight":1}`) | 430.4 (403.1 to 480.0) | 12.12.2026, three runs |
 | The nebula at its defaults (`{"nebula":1}`) | 221.6 and 442.0, the defaults of the same runs 343.7 and 415.4: within the card's scatter | 23.12.2026, `--rate 60` |
+| The falling camera over a nebula and stars, no field: `cameraFall` 0.3 looking level, and 3 looking at the hole | 335.5 and 303.1, the scene's own camera of the same run 425.6 | one run |
 | A struck hole ringing at Wobble Size 0.1, Ringdown Clock held at 0.3 s | 476.1 (452.2 to 493.3) | 13.12.2026, three runs |
 | A struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1) | 355 to 358 | 10.12.2026 |
 | A merger's wave out, the merged hole's lens and oval | 833 to 854 | 10.12.2026 |

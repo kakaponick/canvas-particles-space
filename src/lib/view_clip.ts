@@ -6,7 +6,7 @@ import { SIMULATION_SETTING_SPECS } from './simulation_specs'
 // Orbit, Hand Float, Bank) and its cuts are the scene's, not where it looks from
 const VIEW_NUMBERS = [
   'cameraZoom', 'cameraX', 'cameraY', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch',
-  'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn'
+  'cameraMoveRight', 'cameraMoveUp', 'cameraMoveIn', 'cameraFall', 'cameraFallFree', 'cameraFallLook'
 ] as const
 type ViewNumber = typeof VIEW_NUMBERS[number]
 export type View = Partial<Record<ViewNumber, number>>

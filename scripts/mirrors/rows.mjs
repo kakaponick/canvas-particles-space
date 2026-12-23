@@ -54,6 +54,7 @@ export const shaderTexts = m => ({
   'composite with the blast echo': m.webgl_shaders.compositeEchoFragmentShaderSource,
   'echo table': m.blast_echo.echoTableFragmentShaderSource,
   'composite with the moving echo': m.webgl_shaders.compositeMovingEchoFragmentShaderSource,
+  'composite of the falling camera': m.composite_shader.compositeFallingFragmentShaderSource,
   'echo sheet table': m.blast_echo_moving.echoSheetFragmentShaderSource,
   'echo sheet outrun table': m.blast_echo_moving.echoSheetOutrunShaderSource,
   step: m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL),
@@ -149,6 +150,12 @@ export function mirrorRows (m) {
     'vec3 p1 = pairHoleAt(vec3(0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, -s2 / (s1 + s2), before, v1, w1, j1); ' +
     'vec3 p2 = pairHoleAt(vec3(apart, 0.0, 0.0), vec3(dx, 0.0, 0.0), vec3(apart, 0.0, 0.0), turned, s1 / (s1 + s2), before, v2, w2, j2);'
 
+  // What the camera that goes down into the hole counts a photon by, falling (1) or hovering (0)
+  const fallFrameOf = (u, falls) => {
+    const frame = [0, 0, 0, 0]
+    m.falling_camera.fallFrame(frame, u, falls > 0.5)
+    return frame
+  }
   const { DISC_CROSSINGS, discRadius, discRay, discRising, discShift } = m.disc_trace
   const { DISC_KERR_CROSSINGS, DISC_KERR_FLOATS, kerrDiscCrossings } = m.disc_kerr
   const { discHeat, discHeatPeak } = m.disc_heat
@@ -1550,6 +1557,38 @@ export function mirrorRows (m) {
       // ray's angle and left the sweep about 0.00001 / u off: half a radian at 100 000 radii; the angle no sine
       // of the card, whose 1e-7 radians were 0.36% of a ray's 2.65e-5 just outside the shadow from 100 000
       // radii and left the sweep 0.03 off
+      tolerance: 0.0001
+    },
+    {
+      name: 'fallSweep',
+      law: 'how far round the hole the ray the camera falling into it sees comes from, outside the horizon and inside',
+      sides: [
+        glsl('composite of the falling camera', 'fallSweep', {
+          gives: ['fallSweep(vec2(sine, cosine), u)'], uniforms: ({ u, falls }) => ({ u_fallFrame: fallFrameOf(u, falls) })
+        }),
+        ts('falling_camera.ts', 'fallSweep', ({ sine, cosine, u, falls }) => [m.falling_camera.fallSweep(sine, cosine, u, fallFrameOf(u, falls))])
+      ],
+      // The camera from Distance's farther end to its nearest, 0.01, both sides of the photon sphere and of the horizon;
+      // rays from beside straight up to a thousandth of the way short of the dark
+      inputs: [...[50, 10, 3, 1.6, 1.4, 1, 0.5, 0.1, 0.01].map(r => [r, 1]), ...[50, 3, 1.6, 1.4, 1.1, 1.001].map(r => [r, 0])].flatMap(([r, falls]) => [0.001, 0.05, 0.3, 0.6, 0.9, 0.99, 0.999].map(share => {
+        const psi = share * m.falling_camera.fallEdge(1 / r, fallFrameOf(1 / r, falls))
+        return { sine: Math.sin(psi), cosine: Math.cos(psi), u: 1 / r, falls }
+      })),
+      // Radians: a pixel of a 4K frame is some 0.0005
+      tolerance: 0.0002
+    },
+    {
+      name: 'lineLight',
+      law: 'the colour and the brightness of a line of one wavelength, which the falling camera sees shifted',
+      sides: [
+        glsl('composite of the falling camera', 'lineLight', { run: 'vec4 seen = lineLight(nanometres);', gives: ['seen.r', 'seen.g', 'seen.b', 'seen.a'] }),
+        ts('falling_camera.ts', 'lineLight', ({ nanometres }) => {
+          const into = { r: 0, g: 0, b: 0 }
+          const bright = m.falling_camera.lineLight(nanometres, into)
+          return [into.r, into.g, into.b, bright]
+        })
+      ],
+      inputs: [250, 380, 440, 500.7, 555, 600, 656.3, 700, 1312.6].map(nanometres => ({ nanometres })),
       tolerance: 0.0001
     },
     {

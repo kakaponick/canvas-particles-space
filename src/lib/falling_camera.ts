@@ -1,0 +1,358 @@
+// The camera that goes down into the hole: what it sees of the sky on the way straight down to a hole that does not spin
+// (Schwarzschild), by either of the two ways to be there.
+// - Hovering, it is lowered as slowly as one likes, at rest at each distance, its engines or its rope holding it. All light
+//   reaches it bluer alike, 1 / sqrt(1 - r_s / r) times, and the dark closes over it: half of all it sees at the photon
+//   sphere, and at the horizon the whole sky is a point straight up. Nothing hovers at the horizon or inside, so there its
+//   view ends.
+// - Falling, let go from rest far away, it is the rain's (Painleve 1921, Gullstrand 1922): space's own fall, v = sqrt(r_s /
+//   r) of light's speed, smooth through the horizon, so nothing here has a place where it divides by 0 there. Inside, the
+//   dark stays under it: 42 degrees round straight down at the horizon, half the view at the middle.
+//
+// Lengths are in Schwarzschild radii, u is 1 / the camera's distance from the middle, and psi the angle of a ray from
+// straight up, the way out of the hole, as the camera sees it. A photon it sees at psi with an energy of 1 has, far away,
+// the energy E and the angular momentum L = sin(psi) / u, both kept all its way, and moves in by P = -dr / dlambda; each
+// camera's E and P go straight with cos(psi) (fallFrame): 1 + v cos(psi) and v + cos(psi) falling, s and s cos(psi)
+// hovering, s = sqrt(1 - u).
+// - Its light is seen 1 / E times bluer (fallDoublings).
+// - Its path is Schwarzschild's of b = L / E. Where P is above 0 it comes from the sky past no nearest point, if b is under
+//   the photon sphere's or the camera stands outside it; where it moves out it has turned at its nearest point, outside the
+//   photon sphere. Every other ray comes from the hole, and is dark (fallEdge).
+//
+// A simplification (the operator's yes of 23.12.2026: "a first version: a hole that does not spin, the stars and the
+// nebula"): the frame seen so holds the sky alone (the stars, the nebula, the web, the plasma, the Lensed Grid), and the
+// hole's spin is left out. The particles, the discs and flows, the orbiting stars, a second hole, the sheet, the blast and
+// the title are not drawn while the camera falls, at any distance. Nature's law for them needs each body's rays from the
+// falling camera, a solve a body in the step and in every line program; a spin's, Kerr's ray in the rain's frame (Doran
+// 2000), whose inside holds a second horizon.
+
+import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE } from './units'
+import { carlsonRF } from './quadrature'
+import { cameraPose } from './camera_pose'
+import { HYDROGEN_LINE, OXYGEN_LINE } from './nebula'
+import { blackBodyLight } from './black_body'
+import { SCREEN_GAMMA } from './shift_light'
+import { type SceneColor, createSceneColor } from './scene_color'
+import type { SimulationSettings } from './simulation_presets'
+import type { UniformRows } from './uniform_rows'
+
+// How near the photon sphere's impact parameter a ray is followed: at it the sweep has no end, so this is precision's
+const NEAR_CRITICAL = 1e-5
+
+/**
+ * Radians a ray that has turned nowhere sweeps round the hole between far away and 1 / u, for k = 1 / b above the photon
+ * sphere's 1 / CRITICAL_IMPACT: the integral of du / sqrt(k^2 - u^2 + u^3) from 0. That cubic has one real root -x and
+ * two complex, whose product is x (1 + x) and sum 1 + x. Over s = u + x it is Carlson's 2 R_F(U12^2, U13^2, U23^2) (DLMF
+ * 19.29.4), U12 and U13 each other's conjugates, which one step of Gauss's transformation (DLMF 19.22) makes real:
+ * a = Re U12, z = U23, 2 R_F(a^2, (z a / w)^2, w^2) with w half of |z + U12| + |z - U12|. Each number is written as no
+ * difference of two near each other, so it holds in a card's floats from a ray through the middle to the photon sphere's
+ */
+export function fallPlunge (k: number, u: number) {
+  // x^2 (1 + x) = k^2, from above, where Newton's steps come down on it and never pass it
+  let x = Math.min(k, Math.cbrt(k * k))
+  for (let i = 0; i < 6; i++) x -= (x * x * (1 + x) - k * k) / (x * (2 + 3 * x))
+  const near = u + x
+  // The quadratic's middle and the square of its roots' length from -x
+  const c = 0.5 * (1 + 3 * x)
+  const a2 = x * (3 * x + 2)
+  const h2 = Math.max(0.25 * (3 * x - 1) * (x + 1), 0)
+  const q1 = Math.sqrt((near - c) * (near - c) + h2)
+  const q0 = Math.sqrt((x - c) * (x - c) + h2)
+  const root1 = Math.sqrt(near)
+  const root0 = Math.sqrt(x)
+  const product = q1 * q0
+  const real = near * x - c * (near + x) + a2
+  // The squares of the real and the imaginary part of sqrt(near - z) sqrt(x - conj z)
+  const spread = h2 * u * u
+  const re2 = real > 0 ? 0.5 * (product + real) : 0.5 * spread / (product - real)
+  const im2 = real > 0 ? 0.5 * spread / (product + real) : 0.5 * (product - real)
+  const a = (root1 + root0) * Math.sqrt(re2) / u
+  const m2 = (root1 - root0) * (root1 - root0) * im2 / (u * u)
+  const z = (q1 * root0 + q0 * root1) / u
+  const w = 0.5 * (Math.sqrt((z + a) * (z + a) + m2) + Math.sqrt((z - a) * (z - a) + m2))
+  const low = z * a / w
+  return 2 * carlsonRF(a * a, low * low, w * w)
+}
+
+// The nearest the horizon a hovering camera is drawn from, 1 - u: past it the sky is under a degree across, and a card's
+// floats no longer hold what is left of 1 - u
+const HOVERS_LEAST = 1e-5
+
+/**
+ * What a camera 1 / u away counts a photon's E and P by, into `into`: E = into[0] + into[1] cos(psi), P = into[2] + into[3]
+ * cos(psi). False where a hovering one cannot be
+ */
+export function fallFrame (into: Float64Array | number[], u: number, falls: boolean) {
+  const v = Math.sqrt(u)
+  const s = Math.sqrt(Math.max(1 - u, HOVERS_LEAST))
+  into[0] = falls ? 1 : s
+  into[1] = falls ? v : 0
+  into[2] = falls ? v : 0
+  into[3] = falls ? 1 : s
+  return falls || 1 - u >= HOVERS_LEAST
+}
+
+/**
+ * How far round the hole, radians from straight up, the ray the camera of `frame` sees at psi (its sine and cosine)
+ * comes from: psi itself with no hole, more the nearer it passes. For a ray that comes from the sky (fallEdge)
+ */
+export function fallSweep (sine: number, cosine: number, u: number, frame: ArrayLike<number>) {
+  const energy = frame[0] + frame[1] * cosine
+  const b = sine / (u * energy)
+  if (b < CRITICAL_IMPACT * (1 - NEAR_CRITICAL) || u > 1 / PHOTON_SPHERE) {
+    return fallPlunge(Math.max(energy * u / Math.max(sine, 1e-6), (1 + NEAR_CRITICAL) / CRITICAL_IMPACT), u)
+  }
+  // Outside the photon sphere past its b: from far away in to the camera, or by the nearest point first (traceSweep of
+  // lens_trace.ts, whose roots these are), how far the ray stands from it by the orbit's equation at the camera
+  const at = Math.max(b, CRITICAL_IMPACT * (1 + NEAR_CRITICAL))
+  const angle = 2 * Math.asin(CRITICAL_IMPACT / at)
+  const sixth = Math.sin(angle / 6)
+  const u1 = -4 / 3 * Math.sin(Math.PI / 3 - angle / 6) * sixth
+  const u2 = 4 / 3 * Math.sin(Math.PI / 3 + angle / 6) * sixth
+  const gap = 2 / Math.sqrt(3) * Math.sin(Math.PI / 3 - angle / 3)
+  const spread = u2 - u1
+  const away = 2 * Math.sqrt(u2) * carlsonRF(-u1 * gap, spread * gap, (gap + u2) * spread)
+  const inward = (frame[2] + frame[3] * cosine) * u / sine
+  const left = inward * inward / ((u - u1) * (u2 + gap - u))
+  const near = 2 * Math.sqrt(left) * carlsonRF((u - u1) * gap, spread * gap, (gap + left) * spread)
+  return inward > 0 ? away - near : away + near
+}
+
+/** The angle from straight up past which the camera of `frame` sees the hole's dark: where b is the photon sphere's */
+export function fallEdge (u: number, frame: ArrayLike<number>) {
+  const carried = CRITICAL_IMPACT * frame[1]
+  const r = 1 / u
+  const across = Math.hypot(r, carried)
+  const lean = Math.atan2(carried, r)
+  // Rounded, the sine passes 1 at the photon sphere, where the two meet
+  const reach = Math.asin(Math.min(CRITICAL_IMPACT * frame[0] / across, 1))
+  return r < PHOTON_SPHERE ? lean + reach : lean + Math.PI - reach
+}
+
+/** The doublings of its frequency the light seen at psi has come bluer by: -log2 E */
+export const fallDoublings = (cosine: number, frame: ArrayLike<number>) => -Math.log2(Math.max(frame[0] + frame[1] * cosine, 1e-6))
+
+// How bright a line of one wavelength (nanometres) is to the eye and the screen's three primaries that show it, linear:
+// the CIE 1931 observer as one bell for each of its curves, x two (Wyman, Sloan and Shirley 2013), and sRGB's matrix. A
+// primary below 0, a colour purer than the screen shows, is 0
+const bell = (at: number, middle: number, width: number) => Math.exp(-0.5 * ((at - middle) / width) ** 2)
+export function lineLight (nanometres: number, into: SceneColor) {
+  const x = 1.065 * bell(nanometres, 595.8, 33.33) + 0.366 * bell(nanometres, 446.8, 19.44)
+  const y = 1.014 * bell(Math.log(nanometres), Math.log(556.3), 0.075)
+  const z = 1.839 * bell(Math.log(nanometres), Math.log(449.8), 0.051)
+  into.r = Math.max(3.2406 * x - 1.5372 * y - 0.4986 * z, 0)
+  into.g = Math.max(-0.9689 * x + 1.8758 * y + 0.0415 * z, 0)
+  into.b = Math.max(0.0557 * x - 0.204 * y + 1.057 * z, 0)
+  return y
+}
+
+// The heats a star's colour is read as: a red dwarf's and the hottest stars'
+const COOLEST_STAR = 2000
+const HOTTEST_STAR = 40000
+const heatScratch = createSceneColor()
+
+/** The heat of the black body whose blue over its red is that of a colour of the screen's numbers, held to the stars' */
+export function heatOfColor (color: SceneColor) {
+  const asked = (Math.max(color.b, 1e-3) / Math.max(color.r, 1e-3)) ** SCREEN_GAMMA
+  let low = COOLEST_STAR
+  let high = HOTTEST_STAR
+  for (let i = 0; i < 20; i++) {
+    const heat = Math.sqrt(low * high)
+    blackBodyLight(heat, heatScratch)
+    if (heatScratch.b < asked * heatScratch.r) low = heat
+    else high = heat
+  }
+  return Math.sqrt(low * high)
+}
+
+// The falling camera's packed uniforms (uniform_rows.ts)
+export const FALL_ROWS = {
+  // Straight up, the way out of the hole, in the camera's frame (right, down, ahead), and 1 / its distance
+  fall: ['up.x', 'up.y', 'up.z', 'u'],
+  // The angle from it the dark begins at, Redshift's multiple of the doublings, and the heats of the warmest star's
+  // tint and the coolest's
+  fallLook: ['edge', 'redshift', 'warm', 'cool'],
+  // What the camera counts a photon's energy far away and its way in by (fallFrame): each its part whatever the ray's
+  // angle and its part by the cosine
+  fallFrame: ['energy', 'energyUp', 'inward', 'inwardUp'],
+  // The heat of the starlight the nebula's dust scatters
+  fallDust: ['kelvin', '']
+} as const satisfies UniformRows
+
+// What the composite is handed of the falling camera (CompositeSettings of particle_renderer.ts holds it): 1 / its
+// distance, 0 while it does not fall
+export interface FallLaid {
+  fallU: number
+  fallUp: Float64Array
+  fallFrame: Float64Array
+  fallEdge: number
+  fallRedshift: number
+  fallWarm: number
+  fallCool: number
+  fallDust: number
+  starWarm: SceneColor
+  starCool: SceneColor
+  nebulaStarlight: SceneColor
+}
+export const createFallLaid = () => ({ fallU: 0, fallUp: new Float64Array(3), fallFrame: new Float64Array(4), fallEdge: 0, fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0 })
+
+const headPose = new Float64Array(12)
+
+/**
+ * Lays the falling camera of a frame, a stage of advance (scene.ts) calls it after the sky's: Fall Look turns the camera
+ * from straight down (0) to straight up (180), then its head and its roll as the camera's own (`roll`, `lookYaw`,
+ * `lookPitch`, radians). The camera's circle turns the sky round it, so Orbit Angle and Elevation choose over which side of
+ * the hole it falls. None where there is no hole (`shadowRadius` 0)
+ */
+export function layFall (
+  composite: FallLaid, state: SimulationSettings, camera: { roll: number, lookYaw: number, lookPitch: number }, shadowRadius: number
+) {
+  composite.fallU = state.cameraFall > 0 && shadowRadius > 0 ? 1 / state.cameraFall : 0
+  if (composite.fallU === 0) return
+  cameraPose(0, 0, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, headPose)
+  // The hole lies as far below the middle of the picture as the camera looks up from it; the picture's y runs down
+  const look = state.cameraFallLook * DEGREE
+  const down = Math.sin(look)
+  const ahead = Math.cos(look)
+  for (let row = 0; row < 3; row++) composite.fallUp[row] = -(headPose[3 * row + 1] * down + headPose[3 * row + 2] * ahead)
+  // Where a hovering camera cannot be it sees nothing
+  composite.fallEdge = fallFrame(composite.fallFrame, composite.fallU, state.cameraFallFree > 0.5) ? fallEdge(composite.fallU, composite.fallFrame) : -1
+  composite.fallRedshift = state.gravityRedshift
+  composite.fallWarm = heatOfColor(composite.starWarm)
+  composite.fallCool = heatOfColor(composite.starCool)
+  composite.fallDust = heatOfColor(composite.nebulaStarlight)
+}
+
+// What the sky's texts read of the falling camera (composite_sky.ts), before them in the pass
+export const FALL_GLOBALS = `  // The shifted colours of the nebula's three lights
+  vec3 fallHydrogen;
+  vec3 fallOxygen;
+  vec3 fallStarlight;
+  // Toward where the ray comes from in the camera's frame, and the way it moves there as it is seen farther from
+  // straight up and farther round it; what a step each way there is on the picture, CSS pixels; the light a point's
+  // image is brighter by (its image's size over its own); the doublings its light is seen bluer by
+  vec3 fallAlong;
+  vec3 fallRound;
+  vec2 fallAlongPx;
+  vec2 fallRoundPx;
+  float fallGain;
+  float fallShift;
+
+  // A star's light seen from the falling camera, its tint "warmth" of the way from the warmest to the coolest: a black
+  // body's of its tint's heat, so another's once shifted, beside its own
+  vec3 fallStar (float warmth) {
+    float kelvin = mix(u_fallLook_warm, u_fallLook_cool, warmth);
+    return fallGain * shiftedHeat(kelvin, fallShift, u_particleBeam) / blackBodyLight(kelvin);
+  }`
+
+// The law's text on the card, twins of fallPlunge, fallSweep and lineLight above
+export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps between far away and 1 / u, k = 1 / b above the photon sphere's
+  // (fallPlunge of falling_camera.ts says how)
+  float fallPlunge (float k, float u) {
+    float x = min(k, pow(k, 2.0 / 3.0));
+    for (int i = 0; i < 6; i++) x -= (x * x * (1.0 + x) - k * k) / (x * (2.0 + 3.0 * x));
+    float near = u + x;
+    float c = 0.5 * (1.0 + 3.0 * x);
+    float a2 = x * (3.0 * x + 2.0);
+    float h2 = max(0.25 * (3.0 * x - 1.0) * (x + 1.0), 0.0);
+    float q1 = sqrt((near - c) * (near - c) + h2);
+    float q0 = sqrt((x - c) * (x - c) + h2);
+    float root1 = sqrt(near);
+    float root0 = sqrt(x);
+    float product = q1 * q0;
+    float real = near * x - c * (near + x) + a2;
+    float spread = h2 * u * u;
+    float larger = 0.5 * (product + abs(real));
+    float smaller = 0.25 * spread / larger;
+    float a = (root1 + root0) * sqrt(real > 0.0 ? larger : smaller) / u;
+    float m = sqrt(real > 0.0 ? smaller : larger) / (root1 + root0);
+    float z = (q1 * root0 + q0 * root1) / u;
+    float w = 0.5 * (length(vec2(z + a, m)) + length(vec2(z - a, m)));
+    float low = z * a / w;
+    return 2.0 * carlsonRF(vec3(a * a, low * low, w * w));
+  }
+
+  // How far round the hole the ray the falling camera sees at psi (its sine and cosine from straight up) comes from
+  float fallSweep (vec2 psi, float u) {
+    float energy = u_fallFrame_energy + u_fallFrame_energyUp * psi.y;
+    float b = psi.x / (u * energy);
+    if (b < CRITICAL_IMPACT * ${(1 - NEAR_CRITICAL).toFixed(6)} || u > ${(1 / PHOTON_SPHERE).toFixed(8)}) {
+      return fallPlunge(max(energy * u / max(psi.x, 0.000001), ${(1 + NEAR_CRITICAL).toFixed(6)} / CRITICAL_IMPACT), u);
+    }
+    float u1;
+    float u2;
+    float gap;
+    traceRoots(max(b, CRITICAL_IMPACT * ${(1 + NEAR_CRITICAL).toFixed(6)}), u1, u2, gap);
+    float spread = u2 - u1;
+    float away = 2.0 * sqrt(u2) * carlsonRF(vec3(-u1 * gap, spread * gap, (gap + u2) * spread));
+    float inward = (u_fallFrame_inward + u_fallFrame_inwardUp * psi.y) * u / psi.x;
+    float left = inward * inward / ((u - u1) * (u2 + gap - u));
+    float near = 2.0 * sqrt(left) * carlsonRF(vec3((u - u1) * gap, spread * gap, (gap + left) * spread));
+    return inward > 0.0 ? away - near : away + near;
+  }
+
+  // A line's light, linear in the screen's primaries, and in w how bright it is to the eye (lineLight)
+  vec4 lineLight (float nanometres) {
+    vec2 x = (vec2(nanometres) - vec2(595.8, 446.8)) / vec2(33.33, 19.44);
+    vec2 y = (vec2(log(nanometres)) - vec2(${Math.log(556.3).toFixed(7)}, ${Math.log(449.8).toFixed(7)})) / vec2(0.075, 0.051);
+    vec3 eye = vec3(1.065 * exp(-0.5 * x.x * x.x) + 0.366 * exp(-0.5 * x.y * x.y), 1.014 * exp(-0.5 * y.x * y.x), 1.839 * exp(-0.5 * y.y * y.y));
+    return vec4(max(vec3(dot(eye, vec3(3.2406, -1.5372, -0.4986)), dot(eye, vec3(-0.9689, 1.8758, 0.0415)), dot(eye, vec3(0.0557, -0.204, 1.057))), 0.0), eye.y);
+  }
+
+  // A line's light in the colour a setting gives it, seen shifted by "doublings": the line stands at another wavelength,
+  // whose colour it has and the eye sees by its own share, down to none past the red and the blue; its colour's part that
+  // is no line's goes with that share. All of it g^Beaming times brighter
+  vec3 shiftedLine (vec3 color, float nanometres, float doublings) {
+    vec4 own = lineLight(nanometres);
+    vec4 seen = lineLight(nanometres * exp2(-doublings));
+    float light = dot(color, LUMA) / max(dot(own.rgb, LUMA), 0.0001);
+    return max(light * seen.rgb + (color - light * own.rgb) * (seen.w / own.w), 0.0) * shiftLight(doublings, u_particleBeam);
+  }`
+
+// main, in the falling camera's variant of the pass: the sky alone, seen along the rays the camera's fall lets in. "sky"
+// the text of the lights that have a heat or a line of their own, "rest" of those whose colour has none
+export const fallMain = (sky: string, rest: string) => `    // The ray's angle from straight up and the way it leaves it toward, from lengths
+    vec3 view = normalize(cameraRay(frag));
+    float cosine = dot(view, u_fall_up);
+    vec3 side = view - cosine * u_fall_up;
+    float sine = max(length(side), 0.000001);
+    side /= sine;
+    float psi = atan(sine, cosine);
+    // The dark's edge across a pixel of the screen
+    float pixelAngle = px * view.z / (u_skyLens_focal * u_pixelRatio);
+    float seen = clamp(0.5 + (u_fallLook_edge - psi) / pixelAngle, 0.0, 1.0);
+    vec3 color = vec3(0.0);
+    if (seen > 0.0) {
+      // No nearer the edge than a tenth of a pixel, where the ray goes round the hole without end
+      psi = min(psi, u_fallLook_edge - 0.1 * pixelAngle);
+      vec2 at = vec2(sin(psi), cos(psi));
+      float sweep = fallSweep(at, u_fall_u);
+      // How fast the sweep grows with the angle, over a small step of it toward straight up
+      float stepBack = min(0.002, 0.25 * psi);
+      float slope = max((sweep - fallSweep(vec2(sin(psi - stepBack), cos(psi - stepBack)), u_fall_u)) / stepBack, 0.0001);
+      float round = sin(sweep);
+      vec3 turned = cross(u_fall_up, side);
+      lensLook = cos(sweep) * u_fall_up + round * side;
+      lensBehind = 1.0;
+      fallAlong = cos(sweep) * side - round * u_fall_up;
+      fallRound = turned;
+      // A step of the angle seen, on the picture (a perspective's), over what it is where the ray comes from
+      float widened = sine / (abs(round) < 0.0001 ? 0.0001 : round);
+      vec3 alongSeen = cosine * side - sine * u_fall_up;
+      fallAlongPx = u_skyLens_focal * (alongSeen.xy * view.z - view.xy * alongSeen.z) / (view.z * view.z * slope);
+      fallRoundPx = u_skyLens_focal * (turned.xy * view.z - view.xy * turned.z) / (view.z * view.z) * widened;
+      fallGain = abs(widened) / slope;
+      fallShift = -u_fallLook_redshift * log2(max(u_fallFrame_energy + u_fallFrame_energyUp * at.y, 0.000001));
+      fallHydrogen = shiftedLine(u_nebulaHydrogen, ${HYDROGEN_LINE.toFixed(1)}, fallShift);
+      fallOxygen = shiftedLine(u_nebulaOxygen, ${OXYGEN_LINE.toFixed(1)}, fallShift);
+      fallStarlight = u_nebulaStarlight * shiftedHeat(u_fallDust_kelvin, fallShift, u_particleBeam) / blackBodyLight(u_fallDust_kelvin);
+      vec2 cssPx = lookPoint(lensLook) / u_pixelRatio;
+      vec2 samplePx = cssPx * u_pixelRatio;
+      // No blast's front crosses the sky a falling camera sees
+      float lit = -1.0;
+      vec3 emitted = vec3(0.0);
+${sky}
+      color = emitted;
+      emitted = vec3(0.0);
+${rest}
+      color = (color + emitted * shiftLight(fallShift, u_particleBeam)) * u_exposure * seen;
+    }`
