@@ -26,8 +26,9 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   - A reference built on the text's own search shares its defects: such a row stands beside a law that shares
     no line with it.
 - **`scripts/lab.mjs` runs the shaders on the card** in a headless Chrome, with no build and no page.
-  `shaders` builds every program cold and prints the driver's log of one that fails: `pnpm build` passes
-  with a shader that does not compile. `mirrors` runs the rows on the card itself, a line a row with its
+  `shaders` builds every program cold, those a render starts before its first frame too, and prints the
+  driver's log of one that fails: `pnpm build` passes with a shader that does not compile. `--moved <commit>`,
+  as a landing runs it, builds those alone that read otherwise there. `mirrors` runs the rows on the card itself, a line a row with its
   widest gap beside the tolerance it may be, and ends in the rows that do not stand. A row that stands in
   `pnpm test` and not here is two findings: the text's, repaired by arithmetic a card rounds as Node does
   (never by the tolerance), and the model's, whose function is read off the card on a sweep of inputs and
@@ -118,8 +119,13 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
 - **Agents at once are counted by the machine's bottleneck** (the operator, 14.12.2026): 2 to 3 running laws,
   each on the card once, at its end; a task that makes a check cheaper lands before those that wait for it.
   `turn.mjs waits` and `land.mjs log` give the queue as it stands.
+- **A check runs where what it reads moved** (`scripts/land_owes.mjs`): a landing compares the programs the
+  renderer hands the driver, and the code each long check reaches without its comments, with master's. A word
+  of the interface, a comment or a skill owes lint, the audit and at most the build. A new long check is owed
+  by such a comparison, never by a file's name alone, and `scripts/land_cases.mjs`, run by a landing that
+  changes the rules, fails one owed by a change that moves nothing it reads.
 - **Once, at the landing**: build, lint, shaders, the audit, `pnpm test`, `lab.mjs mirrors` and `disc` run
-  once, in `land.mjs`, never again by hand after a rebase; while working, run a law by its words or one lab
+  once, those that are owed, in `land.mjs`, never again by hand after a rebase; while working, run a law by its words or one lab
   command.
 - **Landings take turns across the machine too** (`scripts/land.mjs`, whose header says what it runs, in what
   order, how long a check may hold the queue, and what it does when master moves by hand): a branch waits its

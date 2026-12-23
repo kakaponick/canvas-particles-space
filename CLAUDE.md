@@ -72,14 +72,14 @@ next touches it.
 
 | The change | Owes |
 |---|---|
-| Any | `pnpm build`, `pnpm lint` clean; `node scripts/lab.mjs shaders`, every program building |
+| Any | `pnpm lint` clean; `pnpm build`, where the page is built from it |
+| A shader's text | `node scripts/lab.mjs shaders`, every program building |
 | A setting, preset, film-format key or script word added, renamed or removed; a setting's label, hint, description, default, slider end or spec field (unit, `real`, `gate`, category); a guide's text (`FILM_GUIDE`, `SCRIPT_GUIDE`, `REEL_GUIDE`, the `space-scene` skill but its friction log) | the audit, `node .claude/skills/space-scene/scripts/audit.mjs`, no problem; a `gate` entered or changed, `node scripts/gates.mjs --keys <keys>`, no failure; a built-in preset added or what it sets changed, its still, `node scripts/preset_stills.mjs --url <the page>` |
 | A law: a module `scripts/laws.mjs` bundles, a number a law of `scripts/laws/` names, either text of a mirror (`scripts/mirrors/rows.mjs`) | `pnpm test`, every law holding |
 | Either text of a mirror, GLSL its function reads, or the model of the card (`scripts/mirrors/glsl_run.mjs`) | `node scripts/lab.mjs mirrors`, every row holding on the card |
 | The text of the field's step (`field_step.ts`, `step_*.ts`), no number to change | `node scripts/step_hash.mjs` before and after, the same lines if the text stays; else `node scripts/step_pair.mjs same <the text before>`, the same bytes in every scene its loops run in |
 | What the traced disc's map is drawn from (`line_shaders.ts`, `flows.ts`, `disc_trace.ts`, the composite's `TRACED_DISC`, the flows and the map in `scene.ts` or `particle_renderer.ts`) | `node scripts/lab.mjs disc`, the map holding the flow |
 | A claim of a cheaper per-frame path | the pass's microseconds before and after (`node scripts/bench.mjs passes`, or `advance` for the main thread), which replace its "Now" in its ledger: `docs/frame_cost.md`, the step's `docs/step_cost.md`, the composite's `docs/composite_cost.md` |
-| Only `films/` or docs | build and lint |
 
 - **The checks a script judges run at the landing** (`docs/checks.md`, "Once, at the landing").
 - **A threshold is the law's own**: a number out is a finding, fixed in that change or entered as

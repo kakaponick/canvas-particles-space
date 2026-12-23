@@ -1,9 +1,10 @@
 // Every program the scene hands the driver, built and asked how it went: the page side of
 // `node scripts/lab.mjs shaders`. It names no program itself. It calls startRendererPrograms, makes the
 // renderer and calls its prepare, as the page does, again until it says every program is started (its second
-// stage waits for the driver to finish the first), and watches what they link: a program that joins either
+// stage waits for the driver to finish the first), then its waiting, as a film's render does, and watches what they link: a program that joins either
 // is built here without a line of this file. A program's seconds run from its own link.
 import { createParticleRenderer, startFlowCutProgram, startFlowMapProgram, startFlowProgram, startRendererPrograms } from '../../src/lib/particle_renderer'
+import { programKey } from './program_key.js'
 
 // The function that asked for a program, read off the stack: the one above startProgram, which is how a
 // program started outside startRendererPrograms gets a name here (startPhotonProgram, prepare)
@@ -23,14 +24,39 @@ function namedLines (log, source) {
 /**
  * Builds the renderer's programs and those its prepare starts, cold, and returns for each its name, whether
  * it linked, the seconds the driver took and what the driver said of its shaders and its link, with the
- * lines of the source its words name. `note` says what could not be reached when a program failed.
+ * lines of the source its words name. `note` says what could not be reached when a program failed. A program whose
+ * key is among `known` was built from the same texts before: the driver is not handed it, the renderer is told it
+ * stands, and it is counted in `stood`.
  */
-export async function shaders (gl) {
+export async function shaders (gl, known = []) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile')
   // What is linked from here on, with its shaders, which finishProgram would throw away once it has asked
   const linked = []
   const link = gl.linkProgram.bind(gl)
+  const standing = new Set(known)
+  const stood = new Set()
+  // What was set on each program before its link, and the shaders compiled only as a program that moved takes them
+  const set = new Map()
+  const note = (program, given) => set.set(program, [...set.get(program) ?? [], given])
+  const wrap = (name, does) => {
+    const own = gl[name].bind(gl)
+    gl[name] = (...given) => does(own, ...given)
+  }
+  wrap('bindAttribLocation', (own, program, place, name) => { note(program, [place, name]); own(program, place, name) })
+  wrap('transformFeedbackVaryings', (own, program, names, mode) => { note(program, [...names]); own(program, names, mode) })
+  const compile = gl.compileShader.bind(gl)
+  gl.compileShader = () => {}
+  wrap('getProgramParameter', (own, program, what) => stood.has(program) || own(program, what))
+  wrap('getUniformLocation', (own, program, name) => stood.has(program) ? null : own(program, name))
+  wrap('getAttribLocation', (own, program, name) => stood.has(program) ? -1 : own(program, name))
+  wrap('useProgram', (own, program) => { if (!stood.has(program)) own(program) })
   gl.linkProgram = program => {
+    const parts = gl.getAttachedShaders(program) ?? []
+    if (standing.has(programKey(parts.map(shader => gl.getShaderSource(shader)), set.get(program) ?? []))) {
+      stood.add(program)
+      return
+    }
+    parts.forEach(compile)
     linked.push({ program, shaders: gl.getAttachedShaders(program) ?? [], asker: asker(), began: performance.now() })
     link(program)
   }
@@ -79,6 +105,7 @@ export async function shaders (gl) {
   const name = (programs, prefix) => {
     for (const [key, build] of Object.entries(programs)) {
       if (build === null) missing.push(prefix + key)
+      else if (stood.has(build.program)) continue
       else if (build.program) linked.find(entry => entry.program === build.program).name = prefix + key
       else name(build, `${prefix}${key}.`)
     }
@@ -111,7 +138,15 @@ export async function shaders (gl) {
     look(linked.slice(made))
     await pause()
   }
+  // Those a render starts before its first frame and the page with the first frame that wants them (the composite's
+  // variants with the traced disc, a star, an echo, and the pair's tables)
+  const prepared = linked.length
+  while (renderer.waiting() > 0) {
+    look(linked.slice(made))
+    await pause()
+  }
+  for (const entry of linked.slice(prepared)) entry.name = `waiting: ${entry.asker}`
   await finished(linked.slice(own))
   programs.push(...linked.slice(own).map(told))
-  return { programs, note: '' }
+  return { programs, note: '', stood: stood.size }
 }

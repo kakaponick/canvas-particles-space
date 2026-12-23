@@ -11,7 +11,8 @@
 // A landing takes a ticket in the queue's folder and waits for every earlier one, as the card's turn does
 // (turn.mjs); a ticket whose process is gone is skipped, and the checks it had started are stopped. Its turn
 // come, it rebases the branch on master (a conflict gives the ticket back and names the files), works out
-// what the change owes from its diff against master by the table of "Checking a change", and runs each check
+// what the change owes by the table of "Checking a change", a long check only where the code it reads is not
+// master's (land_owes.mjs), and runs each check
 // once, in three lanes side by side: the processor's (lint and the audit, then the build), the laws' (`pnpm test`
 // in the machine's threads but two, LAW_JOBS, which reads src/ itself and waits for no build) and the card's
 // (`lab.mjs shaders`, `mirrors`, `disc`, which take the card's turn themselves). Each runs against a limit set by its own runs in the log ("A check's limit"): past it, its
@@ -45,9 +46,9 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { LOGS, inQueue, logLine, readLog } from './turn.mjs'
+import { codeMoved, esbuildOf, labScripts, programsMoved, scriptsFrom, treeOf } from './land_owes.mjs'
 import { revertsSaid, silentReverts } from './land_reverts.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -211,8 +212,16 @@ async function waitForTurn (ticket) {
 
 const SKILL = '.claude/skills/space-scene/'
 const isFriction = file => file.startsWith(`${SKILL}references/friction`)
-// What CLAUDE.md's last row calls films/ or docs: docs/, films/, and any Markdown but the skill's guides
+// The files that say what a change owes, held by land_cases.mjs
+const RULES = ['scripts/land.mjs', 'scripts/land_owes.mjs', 'scripts/land_cases.mjs', 'scripts/lab/shaders.js', 'scripts/lab/program_key.js']
+// What owes no long check: docs/, films/, and any Markdown but the skill's guides
 const isDoc = file => file.startsWith('docs/') || file.startsWith('films/') || (file.endsWith('.md') && (!file.startsWith(SKILL) || isFriction(file)))
+// Whether the page's build reads none of the files: docs, skills, the root's Markdown and the scripts, but those
+// vite.config.ts imports (the films' lengths) with what they import. dist/ then stands as it is
+function unbuilt (files) {
+  const built = scriptsFrom(root, ['scripts/film_lengths.mjs'])
+  return files.every(file => !built.has(file) && (['docs/', '.claude/', 'scripts/'].some(folder => file.startsWith(folder)) || /^[^/]+\.md$/.test(file)))
+}
 const base = file => file.split('/').pop()
 // What the traced disc's map is drawn from, by file: the composite's TRACED_DISC by any composite file that holds it
 const DISC_FILES = ['line_shaders.ts', 'flows.ts', 'disc_trace.ts', 'scene.ts', 'particle_renderer.ts']
@@ -227,11 +236,6 @@ function changedFiles (from, to) {
   return [...new Set(files)].sort()
 }
 
-function esbuildOf () {
-  const fromRoot = createRequire(path.join(root, 'package.json'))
-  return createRequire(fromRoot.resolve('vite'))('esbuild')
-}
-
 // The modules `pnpm test` bundles, read off scripts/laws.mjs: each under its name, the store beside them
 function lawModules () {
   const text = fs.readFileSync(path.join(root, 'scripts', 'laws.mjs'), 'utf8')
@@ -241,14 +245,15 @@ function lawModules () {
   return { modules: [...list[1].matchAll(/'(\w+)'/g)].map(match => match[1]), store: store[1] }
 }
 
+// Those modules of `tree` as one entry; '.' for paths told from the folder it is bundled in
 const entryOf = (tree, { modules, store }) => {
-  const source = (name, folder = 'lib') => JSON.stringify(path.join(tree, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
+  const source = (name, folder = 'lib') => JSON.stringify(tree === '.' ? `./src/${folder}/${name}.ts` : path.join(tree, 'src', folder, `${name}.ts`).replaceAll(path.sep, '/'))
   return [...modules.map(name => `export * as ${name} from ${source(name)}`), `export * as ${store} from ${source(store, 'store')}`].join('\n')
 }
 
 // The files of the repository a bundle of `contents` reads, as paths from the root
 async function inputsOf (contents) {
-  const result = await esbuildOf().build({
+  const result = await esbuildOf(root).build({
     stdin: { contents, resolveDir: root, loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', write: false, metafile: true, logLevel: 'silent', absWorkingDir: root
   })
@@ -258,65 +263,53 @@ async function inputsOf (contents) {
 // The scene's modules of `tree` bundled into `folder` and imported, as the laws take them
 async function modulesOf (tree, names, folder, label) {
   const outfile = path.join(folder, `${label}.mjs`)
-  await esbuildOf().build({
+  await esbuildOf(root).build({
     stdin: { contents: entryOf(tree, names), resolveDir: tree, loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent', nodePaths: [path.join(root, 'node_modules')]
   })
   return import(pathToFileURL(outfile).href)
 }
 
-// The rows of the mirrors whose GLSL side, cut out as the card's run cuts it, reads otherwise at `from` than in
-// the checkout, and the rows whose TypeScript side reads a changed file
-async function mirrorsMoved (from, names, changed) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-land-owes-'))
+// The rows of the mirrors whose GLSL side, cut out as the card's run cuts it, reads otherwise in the tree `before`
+// than in the checkout, and the rows whose TypeScript side's module does, with what it takes of others
+async function mirrorsMoved (before, folder, names) {
+  const { mirrorRows, shaderTexts } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'rows.mjs')).href)
+  const { cutFunction, words } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'cut.mjs')).href)
+  const now = await modulesOf(root, names, folder, 'now')
+  let then = null
   try {
-    const before = path.join(folder, 'before')
-    fs.mkdirSync(before)
-    const archive = spawnSync('git', ['archive', '--format=tar', from, 'src'], { cwd: root, maxBuffer: 1 << 30 })
-    if (archive.status !== 0) throw new Error(`git archive ${from}: ${archive.stderr}`)
-    const unpacked = spawnSync('tar', ['-x'], { cwd: before, input: archive.stdout })
-    if (unpacked.status !== 0) throw new Error(`tar: ${unpacked.stderr}`)
-    const { mirrorRows, shaderTexts } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'rows.mjs')).href)
-    const { cutFunction, words } = await import(pathToFileURL(path.join(root, 'scripts', 'mirrors', 'cut.mjs')).href)
-    const now = await modulesOf(root, names, folder, 'now')
-    let then = null
-    try {
-      then = await modulesOf(before, names, folder, 'then')
-    } catch {
-      // A module the laws read was not yet there: every row's GLSL is new
-    }
-    const rows = mirrorRows(now)
-    const textsNow = shaderTexts(now)
-    let textsThen = {}
-    try {
-      textsThen = then ? shaderTexts(then) : {}
-    } catch {
-      // As above
-    }
-    const cut = (texts, side) => {
-      try {
-        return cutFunction(texts[side.of], side.function, words(side.run ?? '')).text
-      } catch {
-        return null
-      }
-    }
-    const moved = []
-    const tsInputs = new Map()
-    for (const row of rows) {
-      for (const side of row.sides) {
-        if (side.glsl) {
-          if (cut(textsNow, side) !== cut(textsThen, side)) moved.push(`the GLSL of "${row.name}" (${side.of}, ${side.function})`)
-          continue
-        }
-        if (!tsInputs.has(side.of)) tsInputs.set(side.of, await inputsOf(`export * from ${JSON.stringify(path.join(root, 'src', 'lib', side.of.endsWith('.ts') ? side.of : `${side.of}.ts`).replaceAll(path.sep, '/'))}`))
-        const read = tsInputs.get(side.of).filter(file => changed.includes(file))
-        if (read.length > 0) moved.push(`the TypeScript of "${row.name}" (${side.of}, ${side.function}) reads ${read.join(', ')}`)
-      }
-    }
-    return [...new Set(moved)]
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true })
+    then = await modulesOf(before, names, folder, 'then')
+  } catch {
+    // A module the laws read was not yet there: every row's GLSL is new
   }
+  const rows = mirrorRows(now)
+  const textsNow = shaderTexts(now)
+  let textsThen = {}
+  try {
+    textsThen = then ? shaderTexts(then) : {}
+  } catch {
+    // As above
+  }
+  const cut = (texts, side) => {
+    try {
+      return cutFunction(texts[side.of], side.function, words(side.run ?? '')).text
+    } catch {
+      return null
+    }
+  }
+  const moved = []
+  const tsMoved = new Map()
+  for (const row of rows) {
+    for (const side of row.sides) {
+      if (side.glsl) {
+        if (cut(textsNow, side) !== cut(textsThen, side)) moved.push(`the GLSL of "${row.name}" (${side.of}, ${side.function})`)
+        continue
+      }
+      if (!tsMoved.has(side.of)) tsMoved.set(side.of, await codeMoved(before, root, `export * from './src/lib/${side.of.endsWith('.ts') ? side.of : `${side.of}.ts`}'`, root))
+      if (tsMoved.get(side.of)) moved.push(`the TypeScript of "${row.name}" (${side.of}, ${side.function})`)
+    }
+  }
+  return [...new Set(moved)]
 }
 
 // What the change from `from` to `to` (the checkout's files when `to` is null) owes: the checks this script
@@ -325,48 +318,70 @@ async function owed (from, to) {
   const changed = changedFiles(from, to)
   const run = new Map()
   const named = []
+  // The words a check is given to run on what moved alone
+  const moved = new Map()
   const owe = (check, why) => run.has(check) || run.set(check, why)
-  if (changed.length === 0) return { changed, run, named }
-  owe('pnpm build', 'every change')
+  if (changed.length === 0) return { changed, run, named, moved }
+  if (!unbuilt(changed)) owe('pnpm build', 'the page is built from it')
   owe('pnpm lint', 'every change')
   // Every check the table of "Checking a change" owes that a script can judge is run
   owe('audit', 'every landing: seconds, and it reads all of src/, films/, the skill and the guides, more than a rule of the diff could name')
-  const docsAlone = changed.every(isDoc)
-  if (docsAlone) return { changed, run, named }
-  owe('lab.mjs shaders', 'every change but one of films/ and docs alone: the page\'s programs compile')
+  if (changed.every(isDoc)) return { changed, run, named, moved }
+  const rules = changed.filter(file => RULES.includes(file))
+  if (rules.length > 0) owe('land_cases.mjs', `${rules.join(', ')}: what a landing owes is told by it`)
 
-  const lab = changed.filter(file => file === 'scripts/lab.mjs' || file.startsWith('scripts/lab/'))
-  const names = lawModules()
-  let lawInputs = null
+  // The long checks are owed by what they would read otherwise than on master (land_owes.mjs), never by a file's name
+  // alone: `before` is master's tree beside the checkout, unpacked once a check of src/ is in question
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-land-owes-'))
   try {
-    if (names) lawInputs = await inputsOf(entryOf(root, names))
-  } catch {
-    // A module that does not build: the build says so; the laws are owed by any file of src/
-  }
-  // The runner, the subjects and the scripts and tables they import or read (laws_kept.mjs's header says what keys
-  // a law), and the bundle's files
-  const lawFiles = changed.filter(file => ['scripts/laws.mjs', 'scripts/laws_kept.mjs', 'scripts/lab/mirrors.js'].includes(file) ||
-    ['scripts/laws/', 'scripts/mirrors/', 'scripts/ringdown/', 'scripts/magnetosphere/', 'scripts/remnant/', 'public/jets/'].some(folder => file.startsWith(folder)) ||
-    (lawInputs ? lawInputs.includes(file) : file.startsWith('src/')))
-  if (lawFiles.length > 0) owe('pnpm test', `${lawFiles.slice(0, 4).join(', ')}${lawFiles.length > 4 ? ` and ${lawFiles.length - 4} more` : ''}: ${lawFiles.length === 1 ? 'a law\'s or a module the laws bundle' : 'laws\' or modules the laws bundle'}`)
-
-  const mirrorTexts = changed.filter(file => file.startsWith('scripts/mirrors/'))
-  if (mirrorTexts.length > 0) owe('lab.mjs mirrors', `${mirrorTexts.join(', ')}: a mirror's text or the model of the card`)
-  else if (lab.length > 0) owe('lab.mjs mirrors', `${lab.join(', ')}: the lab's own code`)
-  else if (lawFiles.some(file => file.startsWith('src/'))) {
-    try {
-      const moved = await mirrorsMoved(from, names, changed)
-      if (moved.length > 0) owe('lab.mjs mirrors', `${moved.slice(0, 3).join('; ')}${moved.length > 3 ? `; and ${moved.length - 3} more sides` : ''}`)
-    } catch (error) {
-      owe('lab.mjs mirrors', `the mirrors' texts could not be compared (${String(error.message ?? error).split('\n')[0]}), so they are run`)
+    const src = changed.some(file => file.startsWith('src/'))
+    const before = src ? treeOf(from, folder, root) : null
+    for (const [check, command] of [['lab.mjs shaders', 'shaders'], ['lab.mjs mirrors', 'mirrors'], ['lab.mjs disc', 'disc']]) {
+      const scripts = labScripts(root, command)
+      const own = changed.filter(file => scripts.has(file))
+      if (own.length > 0) owe(check, `${own.join(', ')}: the check's own code`)
     }
-  }
+    const programs = src && !run.has('lab.mjs shaders') ? await programsMoved(before, root, root, folder) : null
+    if (programs) {
+      owe('lab.mjs shaders', programs)
+      moved.set('lab.mjs shaders', ['--moved', from])
+    }
 
-  const composites = changed.filter(file => /^src\/lib\/composite_\w+\.ts$/.test(file) && fs.existsSync(path.join(root, file)) &&
-    fs.readFileSync(path.join(root, file), 'utf8').includes('TRACED_DISC'))
-  const disc = changed.filter(file => file.startsWith('src/') && DISC_FILES.includes(base(file))).concat(composites)
-  if (disc.length > 0) owe('lab.mjs disc', `${disc.join(', ')}: what the traced disc's map is drawn from`)
-  else if (lab.length > 0) owe('lab.mjs disc', `${lab.join(', ')}: the lab's own code`)
+    const names = lawModules()
+    let lawInputs = null
+    try {
+      if (names) lawInputs = await inputsOf(entryOf(root, names))
+    } catch {
+      // A module that does not build: the build says so; the laws are owed by any file of src/
+    }
+    // The runner, the subjects and the scripts and tables they import or read (laws_kept.mjs's header says what keys
+    // a law), and the bundle's files where the bundle's code moved
+    const bundled = src && (!names || await codeMoved(before, root, entryOf('.', names), root))
+    const lawFiles = changed.filter(file => ['scripts/laws.mjs', 'scripts/laws_kept.mjs', 'scripts/lab/mirrors.js'].includes(file) ||
+      ['scripts/laws/', 'scripts/mirrors/', 'scripts/ringdown/', 'scripts/magnetosphere/', 'scripts/remnant/', 'public/jets/'].some(place => file.startsWith(place)) ||
+      (bundled && (lawInputs ? lawInputs.includes(file) : file.startsWith('src/'))))
+    if (lawFiles.length > 0) owe('pnpm test', `${lawFiles.slice(0, 4).join(', ')}${lawFiles.length > 4 ? ` and ${lawFiles.length - 4} more` : ''}: ${lawFiles.length === 1 ? 'a law\'s or a module the laws bundle' : 'laws\' or modules the laws bundle'}`)
+
+    const mirrorTexts = changed.filter(file => file.startsWith('scripts/mirrors/'))
+    if (mirrorTexts.length > 0) owe('lab.mjs mirrors', `${mirrorTexts.join(', ')}: a mirror's text or the model of the card`)
+    else if (bundled && !run.has('lab.mjs mirrors')) {
+      try {
+        const sides = await mirrorsMoved(before, folder, names)
+        if (sides.length > 0) owe('lab.mjs mirrors', `${sides.slice(0, 3).join('; ')}${sides.length > 3 ? `; and ${sides.length - 3} more sides` : ''}`)
+      } catch (error) {
+        owe('lab.mjs mirrors', `the mirrors' texts could not be compared (${String(error.message ?? error).split('\n')[0]}), so they are run`)
+      }
+    }
+
+    const composites = changed.filter(file => /^src\/lib\/composite_\w+\.ts$/.test(file) && fs.existsSync(path.join(root, file)) &&
+      fs.readFileSync(path.join(root, file), 'utf8').includes('TRACED_DISC'))
+    const disc = changed.filter(file => file.startsWith('src/') && DISC_FILES.includes(base(file))).concat(composites)
+    if (disc.length > 0 && !run.has('lab.mjs disc') && await codeMoved(before, root, 'export * from \'./scripts/lab/disc.js\'', root)) {
+      owe('lab.mjs disc', `${disc.join(', ')}: what the traced disc's map is drawn from`)
+    }
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
 
   const step = changed.filter(isStepText)
   if (step.length > 0) named.push(`the step's text (${step.join(', ')}): \`node scripts/step_hash.mjs\` before and after, the same lines if the text stays; else \`node scripts/step_pair.mjs same <the text before>\``)
@@ -380,7 +395,7 @@ async function owed (from, to) {
   const frame = changed.filter(isFramePath)
   if (frame.length > 0) named.push(`a bench, if the change claims a cheaper per-frame path (${frame.slice(0, 3).join(', ')}${frame.length > 3 ? ', ...' : ''}): \`node scripts/bench.mjs passes\` or \`advance\`, its numbers in docs/frame_cost.md`)
   if (changed.some(file => file.startsWith('src/lib/'))) named.push('stills of what it draws, if it changes a picture (the space-scene skill)')
-  return { changed, run, named }
+  return { changed, run, named, moved }
 }
 
 function printOwed ({ changed, run, named }, against) {
@@ -435,12 +450,13 @@ const CHECKS = {
     argv: () => node('.claude/skills/space-scene/scripts/audit.mjs'),
     says: output => `no problem: ${(output.trim().split('\n')[0] ?? '').split(': ').slice(1).join(': ').split('. ')[0]}`
   },
+  'land_cases.mjs': { argv: () => node('scripts/land_cases.mjs'), says: verdict },
   'pnpm build': { argv: () => node('scripts/low.mjs', 'pnpm', 'build'), says: () => 'clean' },
   'pnpm test': {
     argv: () => node('scripts/laws.mjs', '--jobs', String(LAW_JOBS)),
     says: output => lastLine(output, line => /\blaws? holds?\b/.test(line)) ?? 'ended'
   },
-  'lab.mjs shaders': { argv: () => node('scripts/lab.mjs', 'shaders'), says: verdict },
+  'lab.mjs shaders': { argv: words => node('scripts/lab.mjs', 'shaders', ...words), says: verdict },
   'lab.mjs mirrors': { argv: () => node('scripts/lab.mjs', 'mirrors'), says: verdict },
   'lab.mjs disc': { argv: () => node('scripts/lab.mjs', 'disc'), says: verdict }
 }
@@ -448,7 +464,7 @@ const CHECKS = {
 // bundle src/ themselves and read no build: run after lint and the build, they held each landing some 40 s longer
 // than those took (land.mjs log, 16.12.2026: lint 14 to 37 s, the build 17 to 39 s, the laws 828 to 1296 s)
 const LANES = {
-  processor: [['pnpm lint', 'audit'], ['pnpm build']],
+  processor: [['pnpm lint', 'audit'], ['pnpm build'], ['land_cases.mjs']],
   laws: [['pnpm test']],
   card: [['lab.mjs shaders'], ['lab.mjs mirrors'], ['lab.mjs disc']]
 }
@@ -563,11 +579,11 @@ function runCheck ({ name, argv, says, limit, queueLimit = QUEUE_LIMIT }, folder
 }
 
 // Runs the owed checks of both lanes; ends at the first that fails or when `halt` says why to stop
-async function runChecks (owes, folder, ticket, halt) {
+async function runChecks ({ run: owes, moved }, folder, ticket, halt) {
   const given = testChecks()
   const lanes = given
     ? { processor: given.processor ?? [], laws: given.laws ?? [], card: given.card ?? [] }
-    : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
+    : Object.fromEntries(Object.entries(LANES).map(([lane, stages]) => [lane, stages.map(stage => stage.filter(name => owes.has(name)).map(name => ({ name, words: moved.get(name), ...CHECKS[name] }))).filter(stage => stage.length > 0)]))
   // Each check's limit, from the log as it stands when the checks start
   const records = readLog(LANDINGS)
   for (const check of Object.values(lanes).flat(2)) {
@@ -591,7 +607,7 @@ async function runChecks (owes, folder, ticket, halt) {
     for (const stage of stages) {
       if (ended()) return
       const started = await Promise.all(stage.map(async check => {
-        const argv = typeof check.argv === 'function' ? await check.argv() : check.argv
+        const argv = typeof check.argv === 'function' ? await check.argv(check.words ?? []) : check.argv
         if (ended()) return null
         const says = check.says ?? (() => 'clean')
         const running = runCheck({ name: check.name, argv, says, limit: check.limit, queueLimit: check.queueLimit }, folder, children)
@@ -706,7 +722,7 @@ async function land ({ drop }) {
       printOwed(owes, `master ${short(onto)}`)
       record.base = onto
       const halt = () => (git(['rev-parse', 'master']) !== onto ? 'master moved by hand under the landing' : null)
-      const { results, failed, halted } = await runChecks(owes.run, folder, ticket, halt)
+      const { results, failed, halted } = await runChecks(owes, folder, ticket, halt)
       for (const result of results) checks[result.name] = { seconds: Math.round(result.seconds), work: Math.round(result.work), ok: result.ok, round, ...(result.hung ? { hung: result.hung } : {}) }
       record.checks = checks
       record.rounds = round
@@ -756,14 +772,15 @@ async function land ({ drop }) {
     const given = testChecks()
     const argv = given?.main ?? node(path.join(main, 'scripts', 'low.mjs'), 'pnpm', 'build')
     const limit = given?.mainLimit ?? limitOf(MAIN_BUILD, readLog(LANDINGS)).seconds
-    const built = await runCheck({ name: MAIN_BUILD, argv, says: () => 'clean', limit }, folder, new Set(), main)
+    const stands = !given && unbuilt(changedFiles(record.base, record.landed))
+    const built = stands ? { ok: true } : await runCheck({ name: MAIN_BUILD, argv, says: () => 'clean', limit }, folder, new Set(), main)
     deleteStrays(main)
-    record.mainBuild = { seconds: seconds(Date.now() - began), work: Math.round(built.work), ok: built.ok }
+    if (!stands) record.mainBuild = { seconds: seconds(Date.now() - began), work: Math.round(built.work), ok: built.ok }
     if (!built.ok) {
       console.log(`\nthe main checkout's build FAILED after the landing (${built.says}; ${built.file}):\n${failure(built)}`)
       process.exitCode = 1
     } else {
-      console.log(`the main checkout built in ${record.mainBuild.seconds} s`)
+      console.log(stands ? 'the main checkout\'s dist/ stands: its build reads nothing this landing changed' : `the main checkout built in ${record.mainBuild.seconds} s`)
       // A clean landing's outputs are in its commit message and landings.jsonl: its folder goes. A refused or
       // failed one keeps its folder, whose outputs say why (some 400 of them stood in the temporary folder by
       // 14.12.2026)

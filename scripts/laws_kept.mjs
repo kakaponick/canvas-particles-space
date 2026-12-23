@@ -5,7 +5,7 @@
 // - The subject's file and every script it imports, followed from file to file (its helpers: stand_in.mjs,
 //   step_model.mjs, the mirrors' reader of GLSL, ...).
 // - The bundle's modules those files name (`m.<module>`, any `.<name>` of MODULES), each with every file it
-//   imports, as esbuild's own map of the bundle follows them. A script that reaches the bundle by a computed name
+//   imports, as esbuild's own map of the bundle follows them, and each as its code, the comments left out. A script that reaches the bundle by a computed name
 //   (`m[...]`), takes it apart (`{ ... } = m`) or walks it (`Object.keys(m)`) keys its subject by the whole bundle.
 // - What the runner and the build add to every law: the code of scripts/laws.mjs and of this file (their comments
 //   left out), the lockfile, the tsconfigs, esbuild's and Node's versions, the platform.
@@ -129,21 +129,26 @@ export function moduleFiles (metafile, entry) {
   return [...seen].sort()
 }
 
-// A script's code, its lines of comment left out
+// A script's code, its lines of comment left out: a word about a law moves none of its numbers
 const codeOf = text => text.toString().split(/\r?\n/).filter(line => !line.trim().startsWith('//')).join('\n')
 
 // The key of every subject (`subjects`, the path of each one's file), from the tree at `root`, the bundle's map and
 // its modules (each its name and file from `root`), `runner` the scripts that run the laws: a hash a subject, and
 // each subject's scripts
-export function subjectKeys (root, subjects, modules, metafile, runner, esbuildVersion) {
+export function subjectKeys (root, subjects, modules, metafile, runner, esbuild) {
   const files = new Map()
+  const code = file => {
+    const text = readOr(file) ?? 'missing'
+    if (/\.tsx?$/.test(file)) return esbuild.transformSync(text, { loader: file.endsWith('x') ? 'tsx' : 'ts', minifyWhitespace: true, legalComments: 'none' }).code
+    return /\.m?js$/.test(file) ? codeOf(text) : text
+  }
   const hashOf = file => {
-    if (!files.has(file)) files.set(file, sha(readOr(file) ?? 'missing'))
+    if (!files.has(file)) files.set(file, sha(code(file)))
     return files.get(file)
   }
   const common = [
     `node ${process.version} ${process.platform} ${process.arch}`,
-    `esbuild ${esbuildVersion}`,
+    `esbuild ${esbuild.version}`,
     ...runner.map(file => `${path.basename(file)} ${sha(codeOf(fs.readFileSync(file)))}`),
     ...['pnpm-lock.yaml', ...fs.readdirSync(root).filter(name => /^tsconfig.*\.json$/.test(name)).sort()].map(name => `${name} ${hashOf(path.join(root, name))}`)
   ]

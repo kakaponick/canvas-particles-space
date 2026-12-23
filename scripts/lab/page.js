@@ -21,7 +21,7 @@ export function card () {
 }
 
 export const run = {
-  shaders: async () => JSON.stringify(await shaders(context())),
+  shaders: async known => JSON.stringify(await shaders(context(), known)),
   mirrors: (names, options) => JSON.stringify(mirrors(context(), names, options)),
   step: opts => JSON.stringify(stepField(context(), opts)),
   disc: opts => JSON.stringify(readDisc(context(), opts)),

@@ -137,7 +137,7 @@ async function bundleModules () {
       stdin: { contents: entry, resolveDir: root, loader: 'ts' }, absWorkingDir: root, metafile: true,
       bundle: true, format: 'esm', platform: 'node', outfile: path.join(folder, 'modules.mjs'), logLevel: 'silent'
     })
-    return { folder, metafile, esbuildVersion: esbuild.version }
+    return { folder, metafile, esbuild }
   } catch (error) {
     fs.rmSync(folder, { recursive: true, force: true })
     throw error
@@ -457,7 +457,7 @@ async function run () {
   const started = performance.now()
   lowerPriority()
   sweepKept()
-  const { folder, metafile, esbuildVersion } = await bundleModules()
+  const { folder, metafile, esbuild } = await bundleModules()
   const reads = recordReads()
   const read = new Set()
   const results = []
@@ -480,7 +480,7 @@ async function run () {
     const subjects = SUBJECTS.map(name => path.join(root, 'scripts', 'laws', `${name}.mjs`))
     const { keys, scripts } = subjectKeys(root, subjects,
       [...MODULES.map(name => ({ name, file: `src/lib/${name}.ts` })), { name: STORE, file: `src/store/${STORE}.ts` }], metafile,
-      [fileURLToPath(import.meta.url), path.join(root, 'scripts', 'laws_kept.mjs')], esbuildVersion)
+      [fileURLToPath(import.meta.url), path.join(root, 'scripts', 'laws_kept.mjs')], esbuild)
     const twins = new Map()
     const places = entries.map(entry => {
       const named = `${entry.subject}\n${entry.name}`

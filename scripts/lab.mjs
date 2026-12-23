@@ -4,7 +4,7 @@
 // source as it stands, in a headless Chrome on the graphics card: no build, no dev server, no page of the
 // scene. Needs Node 22+ and Chrome, Chromium or Edge.
 //
-//   node scripts/lab.mjs shaders
+//   node scripts/lab.mjs shaders [--moved <commit>]
 //   node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]
 //   node scripts/lab.mjs step [--frames 300] [--every 100] [--set '<json>'] [--records '<json>'] ...
 //   node scripts/lab.mjs disc [--frames 60] [--set '<json>']
@@ -14,16 +14,19 @@
 // its answer; it exits 1 when the answer is no. The browser takes the machine's turn (turn.mjs), as the
 // bench and the film server's previews do, so a slow start is a place in the queue.
 //
-// shaders builds every program the scene hands the driver: those startRendererPrograms starts and those
-// the renderer's prepare starts for an effect's first use, the composite with TRACED_DISC among them. It
-// calls the two as the page does and watches what they link (lab/shaders.js), so a new program is built
-// here once it joins either. It prints a line a program with the seconds its cold compile took, and all
-// the driver said: for a shader that did not compile, its log and the lines of the source the log names
-// (a shader's text is joined from parts, so the line is found by its words, not its number). pnpm build
-// passes with a shader that does not compile; this does not, and every change owes it (CLAUDE.md,
-// "Checking a change"). The programs outside the scene's renderer are not built here: the Mandelbrot
-// zoom's and a film's globe say their own driver's log when they fail, and a render's frame packer falls
-// back to the browser's encoder without a word.
+// shaders builds every program the scene hands the driver: those startRendererPrograms starts, those the
+// renderer's prepare starts for an effect's first use, and those its waiting starts before a render's
+// first frame, the composite's variants (TRACED_DISC, a star, an echo) among them. It calls the three as
+// the page does and watches what they link (lab/shaders.js), so a new program is built here once it joins
+// one. --moved builds those alone whose texts, or what is set on them before the link, read otherwise than
+// at that commit (land_owes.mjs), the rest standing as built there: what a landing runs. It prints a line
+// a program with the seconds its cold compile took, and all the driver said: for a shader that did not
+// compile, its log and the lines of the source the log names (a shader's text is joined from parts, so the
+// line is found by its words, not its number). pnpm build passes with a shader that does not compile; this
+// does not, and a change that moves a program's text owes it (CLAUDE.md, "Checking a change"). The
+// programs outside the scene's renderer are not built here: the Mandelbrot zoom's and a film's globe say
+// their own driver's log when they fail, and a render's frame packer falls back to the browser's encoder
+// without a word.
 // A cold compile moves with the card's load more than a change moves it (the composite, its text unchanged,
 // read 9 to 22 s over eight runs). A change's compile is read against master's from a second worktree, the
 // two run in turn, each variant as a ratio to the TRACED_DISC variant of its own run, which compiles beside
@@ -218,11 +221,12 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { findBrowser, openBrowser } from './chrome.mjs'
 import { getReady, takeTurn } from './turn.mjs'
+import { programsOf, treeOf as treeAt } from './land_owes.mjs'
 import { CACHE, compileAll } from './lab/hlsl_compile.mjs'
 import { loopsOf } from './lab/hlsl_live.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const USAGE = 'node scripts/lab.mjs shaders\n' +
+const USAGE = 'node scripts/lab.mjs shaders [--moved <commit>]\n' +
   'node scripts/lab.mjs mirrors [<row> ...] [--widest 5] [--text]\n' +
   'node scripts/lab.mjs step [--frames 300] [--every 100] [--set \'<json>\'] [--records \'<json>\'] ...   (the header lists every option)\n' +
   'node scripts/lab.mjs disc [--frames 60] [--set \'<json>\']\n' +
@@ -280,7 +284,17 @@ const indented = (text, by) => text.split('\n').map(line => by + line).join('\n'
 // A number as short as it can be said and still be told from its neighbour
 const short = value => (Number.isFinite(value) ? String(Number(value.toPrecision(7))) : String(value))
 
-function tellShaders ({ programs, note }) {
+// The keys of the programs a commit's renderer hands the driver (land_owes.mjs)
+async function programsAt (commit) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'space-lab-moved-'))
+  try {
+    return await programsOf(treeAt(commit, folder, root), root, folder, 'before')
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+function tellShaders ({ programs, note, stood = 0 }) {
   for (const program of programs) {
     console.log(`${program.linked ? '  built ' : '  FAILED'} ${seconds(program.seconds)}  ${program.name}`)
     for (const { stage, compiled, log, lines } of program.said) {
@@ -299,7 +313,7 @@ function tellShaders ({ programs, note }) {
     console.log(`VERDICT not every program was built: ${note}`)
     return false
   }
-  console.log(`VERDICT every program builds: ${programs.length} of them`)
+  console.log(`VERDICT every program builds: ${stood > 0 ? `${programs.length} whose text moved, ${stood} standing as they were built` : `${programs.length} of them`}`)
   return true
 }
 
@@ -743,7 +757,8 @@ try {
     console.log(`VERDICT lab.mjs sheet ${held ? 'held' : `did not hold${complete ? ' (the front complete)' : ''}`}`)
     process.exit(held ? 0 : 1)
   }
-  if (command === 'shaders' && rest.length > 0) throw new Error('shaders takes no options')
+  if (command === 'shaders' && rest.length > 0 && !(rest.length === 2 && rest[0] === '--moved')) throw new Error('shaders takes --moved <commit> or nothing')
+  const known = command === 'shaders' && rest.length > 0 ? await programsAt(rest[1]) : []
   // mirrors: the rows named, how many of each row's widest gaps are told, whether its programs are printed
   const names = command === 'mirrors' ? [...rest] : []
   const texts = names.includes('--text') ? (names.splice(names.indexOf('--text'), 1), true) : false
@@ -759,8 +774,8 @@ try {
     await browser.evaluate(script)
     console.log(`on ${await browser.evaluate('lab.card()')}`)
     if (command === 'shaders') {
-      console.log('building every program cold: the composite pass takes the longest, half a minute and more on a slow or a busy card')
-      ok = tellShaders(JSON.parse(await browser.evaluate('lab.run.shaders()')))
+      console.log(`building every program${known.length > 0 ? ` that reads otherwise than at ${rest[1].slice(0, 8)}` : ''} cold: the composite pass takes the longest, half a minute and more on a slow or a busy card`)
+      ok = tellShaders(JSON.parse(await browser.evaluate(`lab.run.shaders(${JSON.stringify(known)})`)))
     } else if (command === 'mirrors') {
       ok = tellMirrors(JSON.parse(await browser.evaluate(`lab.run.mirrors(${JSON.stringify(names)}, ${JSON.stringify({ texts, widest })})`)), { texts, widest })
     } else if (command === 'disc') {
