@@ -141,8 +141,8 @@ function PresetItem ({
         {!builtIn && !confirming && (
           <button
             type="button"
-            aria-label={`Copy the settings of ${name}`}
-            title="Copy its settings as text"
+            aria-label={`Copy settings of ${name}`}
+            title="Copy settings"
             onClick={onCopy}
             className={itemAction}
           >
