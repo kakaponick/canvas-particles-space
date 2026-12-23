@@ -41,13 +41,20 @@ const fitPan = (radii: number) => {
   return Math.round(held(radii, min, max) * PAN_GRAIN) / PAN_GRAIN
 }
 
-/** The orbit's angle, which goes round, and the elevation inside its slider's range, on the hand's grain */
+/** An angle brought round into -180 to 180 degrees: the short way round */
+export const wrapDegrees = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
+
+/** The orbit's angle and the elevation, which both go round, on the hand's grain */
 export function fitTurn (yaw: number, pitch: number, out: { cameraYaw: number, cameraPitch: number }) {
-  const { min, max } = SIMULATION_SETTING_SPECS.cameraPitch
-  const wrapped = ((yaw + 180) % 360 + 360) % 360 - 180
-  out.cameraYaw = Math.round(wrapped * TURN_GRAIN) / TURN_GRAIN
-  out.cameraPitch = Math.round(held(pitch, min, max) * TURN_GRAIN) / TURN_GRAIN
+  out.cameraYaw = Math.round(wrapDegrees(yaw) * TURN_GRAIN) / TURN_GRAIN
+  out.cameraPitch = Math.round(wrapDegrees(pitch) * TURN_GRAIN) / TURN_GRAIN
 }
+
+/**
+ * -1 where an Elevation past a pole stands the camera upside down, else 1: a turn round the hole times this carries the picture
+ * the way the hand goes. Read as a gesture begins, so a drag over a pole does not turn back on itself
+ */
+export const uprightAt = (pitch: number) => Math.abs(wrapDegrees(pitch)) > 90 ? -1 : 1
 
 /** A move of the camera across its own axes, radii, inside its slider's range */
 export function fitMove (radii: number) {

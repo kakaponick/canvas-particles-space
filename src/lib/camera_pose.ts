@@ -489,9 +489,11 @@ export function layHolesSeen (
   // by more than Cut at Turn, or moved by more than Cut at Move would show at the pivot
   let turned = yaw - view.yaw
   turned -= FULL_TURN * Math.round(turned / FULL_TURN)
+  let raised = pitch - view.pitch
+  raised -= FULL_TURN * Math.round(raised / FULL_TURN)
   const cutTurn = state.cameraCutTurn
   const moved = Math.hypot(moveRight - view.moveRight, moveUp - view.moveUp, moveIn - view.moveIn) / worldPerPixel
-  const cut = !view.stepped || Math.abs(turned) > cutTurn || Math.abs(pitch - view.pitch) > cutTurn ||
+  const cut = !view.stepped || Math.abs(turned) > cutTurn || Math.abs(raised) > cutTurn ||
     Math.abs(roll - view.roll) > cutTurn || Math.abs(lookYaw - view.lookYaw) > cutTurn ||
     Math.abs(lookPitch - view.lookPitch) > cutTurn || moved > state.cameraCutShift
   settings.cameraYawFrom = cut ? yaw : view.yaw

@@ -58,7 +58,9 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
 - **A planet or a neutron star in the hole's stead is the hole** to the hand: it stands where the hole
   stands and is picked up, carried, sized and framed as the hole is.
 - **A drag of the left button circles the camera**, 0.3° a pixel times the user's Turn Pace: across turns
-  Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round.
+  Orbit Angle, down raises Elevation, which Invert Vertical Drag turns round. Both go all the way round: over a pole
+  the camera stands upside down on the far side, and a turn aside begun there (a drag, the gizmo, its steps, an arrow, a
+  film's own) goes the other way round (`uprightAt`), so the picture follows the hand.
 - **A long drag of the mouse goes on past the window's edge** (`askLock`): a turn, a slide or a carried hole
   whose pointer reaches the edge takes the pointer's lock, once a gesture, and from there the pointer's moves
   alone carry it on; the lock goes back at the lift, at Escape (which the browser keeps to itself under a
@@ -179,7 +181,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   minus write at once, a step a press, and a view gone back to stands at once.
 - **A turn let go while it moves glides on** (`startGlide`): from 30° a second or more, of a pointer that
   moved within 60 ms of its lift (one held still first stays put), its pace falling e times every 0.08 s;
-  Elevation's ends stop its climb. The user's Glide turns it off, and reduced motion does.
+  Elevation goes on over a pole as Orbit Angle goes round. The user's Glide turns it off, and reduced motion does.
 - **A motion ends where it stands** at a press, a turn of the wheel or a key on the scene, and when another
   hand moves a setting it wrote (a slider, a preset, a film).
 - **F frames the hole** (`frameHole`): the hole in the middle of the view, its shadow's radius a tenth of the
@@ -188,8 +190,8 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   larger than that already. By F, a double click or tap on the hole, the cluster's button, the arrow to a hole off the frame
   and the scene's menu.
 - **A side is two angles** (`viewAngles`): the front is Orbit Angle and Elevation 0, along the flight; the
-  right a quarter turn back, Orbit Angle -90°; the top Elevation's end, 89°, a degree short of the pole; with
-  Shift the back (180°), the left (90°) and below (-89°). The camera is eased round the hole the short way
+  right a quarter turn back, Orbit Angle -90°; the top the pole, Elevation 90°; with
+  Shift the back (180°), the left (90°) and below (-90°). The camera is eased round the hole the short way
   (`lookFromSide`).
 - **Home is the camera of the preset in use** (`cameraHome`, `preset_store.ts`): the preset the settings
   started from, so the view a scene of the presets was made with is what a reset comes back to, by the Home
@@ -224,8 +226,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   its name and the number as its slider writes it, until 1.2 s after the hand last moved it: the zoom, a
   turn's two angles, a slide's two lengths, Move In where the wheel backs the camera off, the speed, the
   hole's size, its spin's axis and its depth, the second hole's Distance and Orbit Phase.
-- **A limit is said once a gesture** and stands 1.2 s over the numbers (`sayLimit`): Elevation's ends
-  ("Straight above", "Straight below"), a move's end, the zoom's ("Closest zoom", and
+- **A limit is said once a gesture** and stands 1.2 s over the numbers (`sayLimit`): a move's end, the zoom's ("Closest zoom", and
   "As far back as the camera goes", which stands 2.4 s with the way back: "Home resets the view · Backspace
   goes back", and for a finger "Reset view brings it back"; with no hole to back off from, "Whole picture"),
   the size's ends, the axis side-on, the depth's ends, the two

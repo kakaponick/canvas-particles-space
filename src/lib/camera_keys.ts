@@ -2,6 +2,7 @@
 // the words a screen reader hears for it. The ranges, the steps and the names are the sliders' own
 // (simulation_specs.ts), so the keys and the Settings panel never disagree.
 import { SIMULATION_SETTING_SPECS } from './simulation_specs'
+import { uprightAt, wrapDegrees } from './camera_hand'
 import type { ViewSide } from '../store/scene_pointer_store'
 
 // The camera's settings the keys, Home and the hand's eases move
@@ -67,14 +68,13 @@ export const descends = (code: string) => code === 'KeyG'
 export const framesHole = (code: string) => code === 'KeyF'
 
 // Where each side puts the camera, Orbit Angle and Elevation in degrees: the front looks along the flight,
-// a quarter turn takes it to a side, and the top and the bottom are Elevation's ends, a degree short of the
-// poles (simulation_specs.ts). The camera looks along (cos pitch sin yaw, sin pitch, cos pitch cos yaw)
+// a quarter turn takes it to a side, and the top and the bottom are the poles
+// themselves. The camera looks along (cos pitch sin yaw, sin pitch, cos pitch cos yaw)
 // (cameraTurn of camera_pose.ts) and stands opposite, so it stands on the scene's right, its +x, at a
 // quarter turn back: the side the gizmo over the scene then draws nearest (scene_nav.tsx)
 export function viewAngles (side: ViewSide, out: { yaw: number, pitch: number }) {
-  const { max, min } = SIMULATION_SETTING_SPECS.cameraPitch
   out.yaw = side === 'back' ? 180 : side === 'right' ? -90 : side === 'left' ? 90 : 0
-  out.pitch = side === 'top' ? max : side === 'bottom' ? min : 0
+  out.pitch = side === 'top' ? 90 : side === 'bottom' ? -90 : 0
 }
 export const VIEW_NAMES: Record<ViewSide, string> = {
   front: 'From the front', back: 'From the back', left: 'From the left', right: 'From the right', top: 'From above', bottom: 'From below'
@@ -89,9 +89,6 @@ function fit (key: CameraKey, value: number): number {
 
 // A pan moves the picture only while the camera is zoomed in (Pan X in simulation_specs.ts)
 const canPan = (camera: CameraSettings) => camera.cameraZoom > 1
-
-// The angle around the black hole goes round: past 180 it comes back at -180
-const wrapYaw = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 
 function zoomed (zoom: number, way: 1 | -1, fine: boolean): number {
   const { step } = SIMULATION_SETTING_SPECS.cameraZoom
@@ -111,14 +108,14 @@ export function cameraKeyChange (key: string, fine: boolean, camera: CameraSetti
   switch (key) {
   case 'ArrowLeft':
   case 'ArrowRight': {
-    const way = key === 'ArrowRight' ? 1 : -1
-    change = { cameraYaw: wrapYaw(camera.cameraYaw + way * (fine ? FINE_TURN_DEGREES : TURN_DEGREES)) }
+    const way = (key === 'ArrowRight' ? 1 : -1) * uprightAt(camera.cameraPitch)
+    change = { cameraYaw: wrapDegrees(camera.cameraYaw + way * (fine ? FINE_TURN_DEGREES : TURN_DEGREES)) }
     break
   }
   case 'ArrowUp':
   case 'ArrowDown': {
     const way = key === 'ArrowUp' ? 1 : -1
-    change = { cameraPitch: fit('cameraPitch', camera.cameraPitch + way * (fine ? FINE_TURN_DEGREES : TURN_DEGREES)) }
+    change = { cameraPitch: wrapDegrees(camera.cameraPitch + way * (fine ? FINE_TURN_DEGREES : TURN_DEGREES)) }
     break
   }
   case '+':

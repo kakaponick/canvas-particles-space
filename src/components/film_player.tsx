@@ -17,7 +17,7 @@ import { ShortcutGroups, type ShortcutGroup } from './controls/shortcut_list'
 import { useLate } from '../hooks/use_late'
 import { setFilmStage } from '../lib/film_page'
 import {
-  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, endScrub, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
+  FILM_SEEK_LONG_STEP, FILM_SEEK_STEP, attachStage, cancelVideo, filmUpright, releaseLook, turnFilm, zoomFilm, libraryNeighbour, openNeighbour, endScrub, scrubFilm, seekFilm, seekFilmBy, setFilmRate, setFilmVolume,
   stepFilm, toggleLoop, toggleMuted, togglePlaying
 } from '../lib/film_session'
 import { filmPast } from '../lib/film_render'
@@ -326,7 +326,7 @@ function usePlayerKeys (toggleFullscreen: () => void, openShortcuts: () => void,
         take()
         if (turn) {
           const degrees = event.shiftKey ? LOOK_FINE_KEY_DEGREES : LOOK_KEY_DEGREES
-          turnFilm(turn[0] * degrees, turn[1] * degrees)
+          turnFilm(turn[0] * degrees * filmUpright(), turn[1] * degrees)
           releaseLook()
         } else {
           releaseLook(true)
@@ -1404,7 +1404,7 @@ export function Stage () {
 
   // A press on a film that turns into a drag looks around: where it is now, and whether it has moved
   // far enough to be a drag, after which its click neither plays nor pauses
-  const drag = useRef<{ id: number, x: number, y: number, turning: boolean } | null>(null)
+  const drag = useRef<{ id: number, x: number, y: number, turning: boolean, across: number } | null>(null)
   const dragged = useRef(false)
   const [turning, setTurning] = useState(false)
   const looks = useFilmStore(state => state.looks && state.saving === null)
@@ -1439,7 +1439,7 @@ export function Stage () {
     }
     // Any button turns the camera, the right one too
     drag.current = looks && onTheFilm(event) && (event.button === 0 || event.button === 2)
-      ? { id: event.pointerId, x: event.clientX, y: event.clientY, turning: false }
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY, turning: false, across: 1 }
       : null
   }
   const onPictureMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1462,6 +1462,7 @@ export function Stage () {
     if (!press.turning) {
       if (Math.hypot(dx, dy) <= LOOK_DRAG_SLOP) return
       press.turning = true
+      press.across = filmUpright()
       dragged.current = true
       try {
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -1472,7 +1473,7 @@ export function Stage () {
     }
     press.x = event.clientX
     press.y = event.clientY
-    turnFilm(dx * LOOK_DEGREES_PER_PIXEL, dy * LOOK_DEGREES_PER_PIXEL)
+    turnFilm(dx * LOOK_DEGREES_PER_PIXEL * press.across, dy * LOOK_DEGREES_PER_PIXEL)
   }
   const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     fingers.current.delete(event.pointerId)

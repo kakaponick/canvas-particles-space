@@ -176,6 +176,34 @@ export default function world ({ law }, m) {
     t.within('its shadow\'s radius', after.radius, before.radius, 1e-4)
   })
 
+  law('Elevation goes round over the poles: past one the camera is the camera of the far side turned upside down, and the turn from 179.5 to -179.5 degrees is one degree of a move and no cut', t => {
+    const { DEGREE } = m.units
+    const { cameraTurn } = m.camera_pose
+    const pose = (yaw, pitch) => {
+      const out = new Float64Array(9)
+      cameraTurn(yaw * DEGREE, pitch * DEGREE, out)
+      return out
+    }
+    for (const [yaw, pitch] of [[40, 90], [40, 120], [-70, 180], [10, -135]]) {
+      const past = pose(yaw, pitch)
+      const far = pose(yaw + 180, 180 - pitch)
+      let off = 0
+      for (let k = 0; k < 9; k++) off = Math.max(off, Math.abs(past[k] - (k < 6 ? -far[k] : far[k])))
+      t.near(`Orbit Angle ${yaw}, Elevation ${pitch}, against the far side's upside down`, off, 0, 1e-12)
+      let square = 0
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) square = Math.max(square, Math.abs(past[3 * a] * past[3 * b] + past[3 * a + 1] * past[3 * b + 1] + past[3 * a + 2] * past[3 * b + 2] - (a === b ? 1 : 0)))
+      t.near('and its three ways square and whole', square, 0, 1e-12)
+    }
+    const { scene, input } = sceneOf(m, { cameraFloat: 0, cameraBank: 0, cameraPitch: 179.5 })
+    scene.advance(1 / REFERENCE_FPS, input)
+    input.settings = { ...input.settings, cameraPitch: -179.5 }
+    scene.advance(1 / REFERENCE_FPS, input)
+    t.near('where the strokes start, degrees of Elevation', scene.frame.step.cameraPitchFrom / DEGREE, 179.5, 1e-6)
+    input.settings = { ...input.settings, cameraPitch: 90 }
+    scene.advance(1 / REFERENCE_FPS, input)
+    t.near('and a quarter turn in a frame is a cut', scene.frame.step.cameraPitchFrom / DEGREE, 90, 1e-6)
+  })
+
   // A handle on the hole (hole_handles.ts, particle_canvas.tsx): the tip of the spin's axis is drawn where the camera
   // sees the axis Spin Tilt and Spin Axis lay (axisSeen of camera_pose.ts), and a drag of it lays the two whose axis
   // the camera sees there (axisLaid). The scene's own sight of the spin, which its shadow, lens and ring are drawn

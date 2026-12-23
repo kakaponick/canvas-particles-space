@@ -93,8 +93,6 @@ export const breathe = () => new Promise<void>(resolve => setTimeout(resolve, 0)
 
 const settingsNumber = (value: unknown) => typeof value === 'number' ? value : 0
 
-// The Elevation a viewer's turn may take the camera to, as the slider's range (simulation_specs.ts)
-const MAX_LOOK_PITCH = 89
 // The camera's Zoom the viewer's zoom keeps within: the slider's own range
 const ZOOM_RANGE = SIMULATION_SETTING_SPECS.cameraZoom
 
@@ -382,7 +380,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
   // The turn a copy put back was taken under (load), and the film's own Elevation at its frame: before the next
   // step the scene's camera is told how far the viewer's turn now lies from it (scene.turnBefore), so the frames
   // after a copy are those of a camera turned as the viewer now turns it since the first frame
-  const copyTurn = { yaw: 0, pitch: 0, filmPitch: 0, due: false }
+  const copyTurn = { yaw: 0, pitch: 0, due: false }
   // The least size of a subtitle's letters in the canvas's pixels (setSubtitleFloor); none in a render
   let subtitleFloor = 0
   // Settings the viewer has taken over from the film (setOverrides): their values win over the film's and
@@ -418,11 +416,10 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
       own[key] = overrides[key]
       keptAny = true
     }
-    const pitch = Math.max(-MAX_LOOK_PITCH, Math.min(MAX_LOOK_PITCH, settings.cameraPitch + look.pitch))
     lookAdded.yaw = look.yaw
-    lookAdded.pitch = pitch - settings.cameraPitch
+    lookAdded.pitch = look.pitch
     settings.cameraYaw += lookAdded.yaw
-    settings.cameraPitch = pitch
+    settings.cameraPitch += lookAdded.pitch
     const zoom = Math.max(ZOOM_RANGE.min, Math.min(1, settings.cameraZoom), Math.min(ZOOM_RANGE.max, settings.cameraZoom * look.zoom))
     lookAdded.zoom = zoom / settings.cameraZoom
     settings.cameraZoom = zoom
@@ -541,9 +538,7 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     track(time)
     if (copyTurn.due) {
       copyTurn.due = false
-      // The pitch the viewer's turn would have added at the copy's frame, held as track holds it
-      const pitch = Math.max(-MAX_LOOK_PITCH, Math.min(MAX_LOOK_PITCH, copyTurn.filmPitch + look.pitch)) - copyTurn.filmPitch
-      scene.turnBefore(look.yaw - copyTurn.yaw, pitch - copyTurn.pitch)
+      scene.turnBefore(look.yaw - copyTurn.yaw, look.pitch - copyTurn.pitch)
     }
     showTitle(scene, time)
     stepScene(scene, index, show)
@@ -680,7 +675,6 @@ export async function createFilmPlayer (plan: FilmPlan, pixel: number, imageUrls
     keptAny = copy.keptAny
     copyTurn.yaw = lookAdded.yaw
     copyTurn.pitch = lookAdded.pitch
-    copyTurn.filmPitch = (Number(plan.settings.cameraPitch) || 0) - lookAdded.pitch
     copyTurn.due = true
     if (secondStarted) freshSecond()
     return true

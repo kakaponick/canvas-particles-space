@@ -428,8 +428,8 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, any turn cuts; 3.15, where the picture stops: past half a turn (pi) no turn cuts
     cameraCutTurn: spoken(spec('Cut at Turn', 0, 3.15, 0.01, rad(2), 'Turn in a frame that cuts the trails', { default: 0.35 }), 'Camera Cut at Turn'),
     cameraYaw: spoken(spec('Orbit Angle', -180, 180, 1, deg(0), 'Around the hole; drag or arrows turn it', { default: 40 }), 'Camera Orbit Angle'),
-    // Ends: ±89, a degree short of the poles, where the camera's up is lost (precision)
-    cameraPitch: spoken(spec('Elevation', -89, 89, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
+    // Ends: ±180, its own range: a whole turn over the poles, past which the camera stands upside down
+    cameraPitch: spoken(spec('Elevation', -180, 180, 1, deg(0), 'Higher: seen more from above', { default: 20 }), 'Camera Elevation'),
     // Ends: ±10 800, the frame rate: half a turn in a 60 Hz frame, past which the orbit reads backward
     cameraSpin: curved(spoken(spec('Auto Orbit', -HALF_TURN_DEGREES, HALF_TURN_DEGREES, 1, degPerSecond(0), 'Camera circles the hole; 0 = still', { default: 0 }), 'Camera Auto Orbit'), 3),
     // Ends: 0, still; 180, its own range: a sway of the roll's whole half turn

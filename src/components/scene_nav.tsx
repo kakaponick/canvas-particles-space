@@ -10,6 +10,7 @@ import { useWorkspace } from '../store/workspace_store'
 import { hasHole, enterDescent } from '../store/descent_hand'
 import { useBesideCards } from '../hooks/use_beside_cards'
 import { isDescending } from '../lib/descent_camera'
+import { uprightAt } from '../lib/camera_hand'
 import { cameraAtHome } from '../lib/camera_keys'
 import { cameraPose, POSE_SLOTS } from '../lib/camera_pose'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
@@ -130,7 +131,7 @@ function Gizmo () {
   const tileRef = useRef<HTMLDivElement>(null)
   const endRefs = useRef<(HTMLButtonElement | null)[]>([])
   const lineRefs = useRef<(SVGLineElement | null)[]>([])
-  const press = useRef<{ id: number, lastX: number, lastY: number, fromX: number, fromY: number, slop: number, dragging: boolean } | null>(null)
+  const press = useRef<{ id: number, lastX: number, lastY: number, fromX: number, fromY: number, slop: number, dragging: boolean, across: number } | null>(null)
 
   useLayoutEffect(() => {
     const tile = tileRef.current
@@ -202,7 +203,8 @@ function Gizmo () {
     if (event.button !== 0) return
     press.current = {
       id: event.pointerId, lastX: event.clientX, lastY: event.clientY, fromX: event.clientX, fromY: event.clientY,
-      slop: event.pointerType === 'touch' ? FINGER_SLOP : SLOP, dragging: false
+      slop: event.pointerType === 'touch' ? FINGER_SLOP : SLOP, dragging: false,
+      across: uprightAt(useParticleStore.getState().cameraPitch)
     }
   }
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -214,7 +216,7 @@ function Gizmo () {
       event.currentTarget.setPointerCapture(event.pointerId)
     }
     // Each move at once: the camera follows the pointer, and the press makes the drag one step
-    turn((event.clientX - held.lastX) * GIZMO_DEGREES_PER_PIXEL, (event.clientY - held.lastY) * GIZMO_DEGREES_PER_PIXEL, false)
+    turn((event.clientX - held.lastX) * GIZMO_DEGREES_PER_PIXEL * held.across, (event.clientY - held.lastY) * GIZMO_DEGREES_PER_PIXEL, false)
     held.lastX = event.clientX
     held.lastY = event.clientY
   }
@@ -315,7 +317,7 @@ function Step ({ area, label, title, keys, yaw, pitch, children }: { area: strin
       aria-label={label}
       aria-keyshortcuts={keys}
       title={title}
-      onClick={() => turn(yaw, pitch)}
+      onClick={() => turn(yaw * uprightAt(useParticleStore.getState().cameraPitch), pitch)}
       style={{ gridArea: area }}
       className="nav-step flex size-6 items-center justify-center place-self-center border border-rule-strong bg-carbon/85 text-ink-2 transition-colors duration-100 hover:text-ink focus-visible:outline-offset-0
         max-md:size-11 [@media(pointer:coarse)]:size-11"

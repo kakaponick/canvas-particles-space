@@ -19,7 +19,7 @@ import {
   HOLE_KEY_STEPS, CAMERA_KEYS_HELP, CAMERA_KEY_SHORTCUTS, VIEW_NAMES, type CameraKey
 } from '../lib/camera_keys'
 import {
-  fitMove, fitTurn, fitZoom, lookHolding, pairLook, panFor, pictureAt, zoomToward, type Across, type Pan
+  fitMove, fitTurn, fitZoom, lookHolding, pairLook, panFor, pictureAt, uprightAt, wrapDegrees, zoomToward, type Across, type Pan
 } from '../lib/camera_hand'
 import { isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
@@ -185,8 +185,6 @@ const MOVE_END_SLACK = 0.006
 const REACH_SLACK = 1e-3
 // The camera's settings the view's ease moves, at rest
 const NO_EASE = Object.fromEntries(CAMERA_KEYS.map(key => [key, 0])) as Record<CameraKey, number>
-// An angle brought round into -180 to 180 degrees: the short way round
-const wrapDegrees = (degrees: number) => ((degrees + 180) % 360 + 360) % 360 - 180
 // An exponential ease-out, from 0 to 1 over 0 to 1, there at 1
 const easeOut = (part: number) => part >= 1 ? 1 : (1 - 2 ** (-10 * part)) / (1 - 2 ** -10)
 // The settings the title's words are drawn from: when one changes, they are drawn again
@@ -371,7 +369,9 @@ function ParticleCanvas () {
     let turnAtY = 0
     let orbitRate = ORBIT_DEGREES_PER_PIXEL
     let orbitFlip = 1
-    // The angles a drag asks for, before Elevation's ends hold them, and how fast they go, degrees a second,
+    // The way round a drag across turns the camera: the other way while it stands upside down (uprightAt)
+    let orbitAcross = 1
+    // The angles a drag asks for, before they are brought round, and how fast they go, degrees a second,
     // smoothed, and when the pointer last moved: a turn let go while it moves glides on
     let askedYaw = 0
     let askedPitch = 0
@@ -1086,7 +1086,7 @@ function ParticleCanvas () {
     // The camera turned to Orbit Angle `yaw` and Elevation `pitch`, degrees, on the hand's grain, and moved
     // across its own axes so the hole stays where it was on the screen and as far off (beginTurn): one write,
     // with Auto Orbit at 0, so the camera's own turning never fights the hand (said once; Backspace brings
-    // it back with the turn). An end of Elevation, or of a move, is said once a gesture
+    // it back with the turn). An end of a move is said once a gesture
     const turnTo = (yaw: number, pitch: number) => {
       const state = useParticleStore.getState()
       fitTurn(yaw, pitch, turn)
@@ -1102,11 +1102,8 @@ function ParticleCanvas () {
       turned.cameraSpin = 0
       if (turned.cameraYaw !== state.cameraYaw || turned.cameraPitch !== state.cameraPitch || turned.cameraMoveRight !== state.cameraMoveRight ||
         turned.cameraMoveUp !== state.cameraMoveUp || turned.cameraMoveIn !== state.cameraMoveIn || state.cameraSpin !== 0) writeByHand(turned)
-      const { min, max } = SIMULATION_SETTING_SPECS.cameraPitch
       const reach = SIMULATION_SETTING_SPECS.cameraMoveRight.max - MOVE_END_SLACK
       if (state.cameraSpin !== 0) sayLimit('Auto-rotation off', 'Backspace brings it back')
-      else if (pitch > max) sayLimit('Straight above')
-      else if (pitch < min) sayLimit('Straight below')
       else if (Math.abs(turned.cameraMoveRight) > reach || Math.abs(turned.cameraMoveUp) > reach || Math.abs(turned.cameraMoveIn) > reach) sayLimit('The camera\'s move ends here')
       sayTurn(turned.cameraYaw, turned.cameraPitch)
       markUsed('orbit')
@@ -1115,7 +1112,7 @@ function ParticleCanvas () {
     // A drag's turn: the pointer's way from the press at the viewer's pace (degrees a pixel) and way up, and
     // the pace it turns at, for a glide
     const dragTurn = (x: number, y: number, at: number) => {
-      const yaw = orbitFromYaw + (x - pressX) * orbitRate
+      const yaw = orbitFromYaw + (x - pressX) * orbitRate * orbitAcross
       const pitch = orbitFromPitch + (y - pressY) * orbitRate * orbitFlip
       const seconds = (at - movedAt) / 1000
       if (seconds > 0) {
@@ -1126,14 +1123,6 @@ function ParticleCanvas () {
       askedYaw = yaw
       askedPitch = pitch
       turnTo(yaw, pitch)
-    }
-
-    // Elevation's ends stop a glide's climb
-    const holdGlidePitch = () => {
-      const { min, max } = SIMULATION_SETTING_SPECS.cameraPitch
-      if (askedPitch <= max && askedPitch >= min) return
-      askedPitch = Math.min(Math.max(askedPitch, min), max)
-      pitchPace = 0
     }
 
     // A frame of the glide: the pace falls e times in GLIDE_SECONDS, the way it covers meanwhile its integral
@@ -1147,7 +1136,6 @@ function ParticleCanvas () {
       askedPitch += pitchPace * GLIDE_SECONDS * (1 - fade)
       yawPace *= fade
       pitchPace *= fade
-      holdGlidePitch()
       turnTo(askedYaw, askedPitch)
       if (Math.hypot(yawPace, pitchPace) * GLIDE_SECONDS < GLIDE_LEFT_LEAST) return stopMotion(false)
       glideId = requestAnimationFrame(glide)
@@ -1157,7 +1145,6 @@ function ParticleCanvas () {
     // the drag's own step (holdStep), which a press, a wheel or a key ends where it stands
     const startGlide = (at: number) => {
       if (!useWorkspace.getState().hand.glide || input.reducedMotion || at - movedAt > GLIDE_FRESH_MS) return
-      holdGlidePitch()
       if (Math.hypot(yawPace, pitchPace) < GLIDE_FROM) return
       glideRelease = holdStep()
       glideAt = performance.now()
@@ -1379,7 +1366,7 @@ function ParticleCanvas () {
             ? to
             : key === 'cameraZoom'
               ? from * (to / from) ** part
-              : key === 'cameraYaw' || key === 'cameraRoll' ? wrapDegrees(from + wrapDegrees(to - from) * part) : from + (to - from) * part
+              : key === 'cameraYaw' || key === 'cameraPitch' || key === 'cameraRoll' ? wrapDegrees(from + wrapDegrees(to - from) * part) : from + (to - from) * part
           if (eased[key] !== state[key]) changed = true
         }
         if (changed) writeByHand(eased)
@@ -1469,7 +1456,7 @@ function ParticleCanvas () {
       // Auto Orbit's turn on top of Orbit Angle is taken off, so the camera stands on that side
       easeYawBy = wrapDegrees(sideAngles.yaw - turnSpin - state.cameraYaw)
       easePitchFrom = state.cameraPitch
-      easePitchTo = sideAngles.pitch
+      easePitchTo = state.cameraPitch + wrapDegrees(sideAngles.pitch - state.cameraPitch)
       startEase('turn')
       sayLimit(VIEW_NAMES[side])
     }
@@ -1896,6 +1883,7 @@ function ParticleCanvas () {
       const hand = useWorkspace.getState().hand
       orbitRate = ORBIT_DEGREES_PER_PIXEL * hand.orbit
       orbitFlip = hand.invertOrbit ? -1 : 1
+      orbitAcross = uprightAt(state.cameraPitch)
       orbitFromYaw = state.cameraYaw
       orbitFromPitch = state.cameraPitch
       lockAsked = false

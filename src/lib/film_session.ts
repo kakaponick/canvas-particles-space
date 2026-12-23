@@ -4,6 +4,7 @@
 import { useFilmStore, type FilmEntry } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'
 import { holdSettingsPersistence } from '../store/settings_persistence'
+import { uprightAt } from './camera_hand'
 import { SIMULATION_SETTING_KEYS } from './simulation_presets'
 import type { Patch } from './agent_values'
 import { LIBRARY, addressName, baseName, libraryAudio, libraryFilmOf, libraryText, resolveLibraryFilm } from './film_library'
@@ -26,8 +27,6 @@ const LOOK_BACK_AFTER_MS = 1000
 const LOOK_BACK_RATE = 5
 // A turn this small, in degrees, is the film's own camera again
 const LOOK_SETTLED = 0.05
-// How far up or down a viewer can turn: from any Elevation to either end of its range (film_render.ts)
-const LOOK_PITCH_REACH = 178
 // How far a viewer can zoom in, as a share of the film's own camera Zoom (and of the size a globe on the frame
 // is drawn at); the slider's range bounds the camera too (film_render.ts). Out, a viewer goes no wider than
 // the frame at Zoom 1 (zoomFilm)
@@ -580,12 +579,15 @@ function settleLook () {
   showLook()
 }
 
+/** -1 while the film's camera under the viewer's turn stands upside down, else 1 (uprightAt): what a turn aside goes by */
+export const filmUpright = () => uprightAt((Number(overrides.cameraPitch ?? player?.filmValues(['cameraPitch'])?.cameraPitch) || 0) + look.pitch)
+
 // Turns the camera by these degrees: right and up are positive. Whatever was easing it back stops
 export function turnFilm (yaw: number, pitch: number) {
   window.clearTimeout(lookTimer)
   cancelAnimationFrame(lookFrame)
   look.yaw += yaw
-  look.pitch = Math.max(-LOOK_PITCH_REACH, Math.min(LOOK_PITCH_REACH, look.pitch + pitch))
+  look.pitch += pitch
   showLook()
 }
 
@@ -623,6 +625,7 @@ export function releaseLook (now = false) {
   if (useFilmStore.getState().holds || (look.yaw === 0 && look.pitch === 0)) return
   // A whole turn is the same camera: the way back is never longer than half of one
   look.yaw -= 360 * Math.round(look.yaw / 360)
+  look.pitch -= 360 * Math.round(look.pitch / 360)
   lookTimer = window.setTimeout(() => {
     let last = performance.now()
     const ease = (at: number) => {

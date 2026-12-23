@@ -1574,7 +1574,7 @@ function noteCalm (plan: FilmPlan, notes: PlanNote[]) {
       let cut: boolean
       if (turn) {
         let turned = value - before
-        if (track.key === 'cameraYaw') turned -= 360 * Math.round(turned / 360)
+        if (track.key === 'cameraYaw' || track.key === 'cameraPitch') turned -= 360 * Math.round(turned / 360)
         cut = Math.abs(turned) * Math.PI / 180 > cutTurn(time)
       } else {
         cut = value > 0 && before > 0 && Math.max(value / before, before / value) > 1 + cutZoom(time)
