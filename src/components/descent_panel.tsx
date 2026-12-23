@@ -5,7 +5,7 @@ import { useBesideCards } from '../hooks/use_beside_cards'
 import { descentDepth, descentEnd, descentLeast, isDescending } from '../lib/descent_camera'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { PHOTON_SPHERE } from '../lib/units'
-import { leaveDescent, playDescent, sendDescent, setFreeFall, stepDescent } from '../store/descent_hand'
+import { atLast, hoversLast, leaveDescent, playDescent, sendDescent, setFreeFall, stepDescent } from '../store/descent_hand'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore, type ParticleState } from '../store/particle_store'
 import { useScenePointerStore } from '../store/scene_pointer_store'
@@ -164,8 +164,9 @@ function DescentPanel () {
   const hidden = useWorkspace(state => state.hidden)
   const free = useParticleStore(state => state.cameraFallFree > 0.5)
   const plays = useScenePointerStore(state => state.descentPlays)
-  // Whether the way left is up: the camera stands at the view's end
-  const atEnd = useParticleStore(state => isDescending(state) && state.cameraFall <= descentLeast(descentEnd(state)) * 1.0005)
+  // At the view's end the way left is up, but where hovering ends it is on inside
+  const falls = useParticleStore(hoversLast)
+  const atEnd = useParticleStore(atLast) && !falls
   const ref = useRef<HTMLDivElement>(null)
   const shown = descending && openingOver && !filmInScene && !hidden
   useBesideCards(ref, shown)
@@ -195,11 +196,11 @@ function DescentPanel () {
       </div>
       <Gauge />
       <div className="flex border-t border-rule-strong">
-        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'Go back up by itself (Space)' : 'Go down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-rule-strong text-ink">
+        <Press title={plays !== 0 ? 'Stop here (Space)' : atEnd ? 'Go back up by itself (Space)' : falls ? 'Nothing hovers lower: let go, through the horizon and on inside (Space)' : 'Go down by itself (Space)'} keys="Space" onPress={playDescent} className="flex-1 border-r border-rule-strong text-ink">
           {plays !== 0
             ? <Pause aria-hidden="true" className={ICON} strokeWidth={1.75} />
             : atEnd ? <ArrowUp aria-hidden="true" className={ICON} strokeWidth={1.75} /> : <ArrowDown aria-hidden="true" className={ICON} strokeWidth={1.75} />}
-          {plays !== 0 ? 'Stop' : atEnd ? 'Go up' : 'Go down'}
+          {plays !== 0 ? 'Stop' : atEnd ? 'Go up' : falls ? 'Fall inside' : 'Go down'}
         </Press>
         <div role="radiogroup" aria-label="How it goes down" onKeyDown={handleWays} className="flex">
           {WAYS.map(way => (

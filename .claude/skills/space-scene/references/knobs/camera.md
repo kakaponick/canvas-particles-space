@@ -35,7 +35,7 @@ measured in").
 - 1 falls freely and goes inside, down to 0.05 and less: the dark stays under it, half the view at the centre.
 - `cameraFallTurn` turns the camera about the vertical, to the right: at Look 90 a pan along the dark's edge, at 0 and 180
   a spin of the picture about its middle.
-- `cameraFallLook` 180 looks straight up, 0 at the hole. The dark's edge, the brightest place, stands hovering at
+- `cameraFallLook` 180 looks straight up, 0 at the hole, under 0 the other side upside down. The dark's edge, the brightest place, stands hovering at
   45 degrees at 3, 90 at 1.5, 135 at 1.1 and 159 at 1.02, in free fall at 24 at 3, 42 at 1, 53 at 0.5 and 72 at
   0.1: a look near it puts it across the frame.
 - A descent as a shot goes by the dark's edge, not by the distance: from 1.1 to 1 the dark closes over 45 degrees, so

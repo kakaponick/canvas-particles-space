@@ -1,10 +1,11 @@
 // The hand on a camera that goes down into the hole (Descent): the wheel, the drag and the keys of the scene
 // (particle_canvas.tsx) and the descent's panel (descent_panel.tsx) all move it from here. Down goes evenly along what the
 // picture shows (descentDepth) to the deepest place that shows anything, and as the dark grows over the frame the camera
-// tips up after the sky (lookKeeping), so no way down by hand ends in a black frame
+// tips up after the sky (aimOnSky), so no way down by hand ends in a black frame
 import {
-  darkEnds, descentDepth, descentEnd, descentLeast, distanceAt, isDescending, lookKeeping, skyMiddle
+  descentDepth, descentEnd, descentLeast, distanceAt, isDescending
 } from '../lib/descent_camera'
+import { aimOnSky } from '../lib/descent_look'
 import { CAMERA_KEYS, homeChange } from '../lib/camera_keys'
 import { SIMULATION_SETTING_SPECS } from '../lib/simulation_specs'
 import { DEGREE } from '../lib/units'
@@ -96,19 +97,6 @@ function unrolled (right: number, down: number) {
   return [right * Math.cos(roll) - down * Math.sin(roll), right * Math.sin(roll) + down * Math.cos(roll)] as const
 }
 
-// Where the camera should look from where it is, into `aim`: where the hand left it, tipped up as far as keeps the sky in
-function aimLook (state: ParticleState) {
-  aim.look = wantedLook
-  aim.turn = wantedTurn
-  if (look === 'sky') {
-    skyMiddle(state, aim)
-    return
-  }
-  const ends = darkEnds(state)
-  if (ends !== ends) skyMiddle(state, aim)
-  else aim.look = look === 'edge' ? ends : Math.max(wantedLook, lookKeeping(ends, halfHeight()))
-}
-
 /** Ends the descent's motion where it stands */
 export function stopDescent () {
   if (frame) cancelAnimationFrame(frame)
@@ -122,11 +110,11 @@ function writePlace (distance: number, share: number) {
   const state = settings()
   const { max } = SIMULATION_SETTING_SPECS.cameraFall
   wrote.cameraFall = Math.min(grain(distance, 5), max)
-  aimLook({ ...state, cameraFall: wrote.cameraFall })
-  const up = aim.look - state.cameraFallLook
+  aimOnSky({ ...state, cameraFall: wrote.cameraFall }, look, wantedLook, wantedTurn, halfHeight(), aim)
+  const up = wrap(aim.look - state.cameraFallLook)
   const round = wrap(aim.turn - state.cameraFallTurn)
   const there = Math.abs(up) < LOOK_THERE && Math.abs(round) < LOOK_THERE
-  wrote.cameraFallLook = grain(there ? aim.look : state.cameraFallLook + up * share, 2)
+  wrote.cameraFallLook = grain(there ? aim.look : wrap(state.cameraFallLook + up * share), 2)
   wrote.cameraFallTurn = grain(wrap(there ? aim.turn : state.cameraFallTurn + round * share), 2)
   if (wrote.cameraFall !== state.cameraFall || wrote.cameraFallLook !== state.cameraFallLook || wrote.cameraFallTurn !== state.cameraFallTurn) write({ ...wrote })
   return there || share >= 1
@@ -232,11 +220,21 @@ export function pinchDescent (from: number, spread: number) {
 /** The gauge's hand: straight to a depth (descentDepth) */
 export const sendDescent = (to: number) => send(to)
 
-/** Goes down by itself to the end of the view, or back up from there; stops where it is while it goes */
+/** Whether the camera hovers as low as one can, where the only way on is to fall */
+export const hoversLast = (state: ParticleState) => state.cameraFallFree <= 0.5 && atLast(state)
+/** Whether the camera stands at the end of its view */
+export const atLast = (state: ParticleState) => isDescending(state) && state.cameraFall <= descentLeast(descentEnd(state)) + 1e-3
+
+/** Goes down by itself to the end of the view, from where hovering ends on inside in free fall, and back up from the last of it; stops where it is while it goes */
 export function playDescent () {
   if (plays !== 0) {
     stopDescent()
     return
+  }
+  if (hoversLast(settings())) {
+    setFreeFall(true)
+    // Inside, the sky is brightest round the dark, and dim and red overhead
+    lookInDescent('edge')
   }
   const state = settings()
   const end = descentEnd(state)
@@ -279,9 +277,8 @@ export function pressLook () {
   dragTurn = state.cameraFallTurn
 }
 export function turnLook (up: number, right: number) {
-  const { min, max } = SIMULATION_SETTING_SPECS.cameraFallLook
   look = 'free'
-  wantedLook = grain(Math.min(Math.max(up, min), max), 2)
+  wantedLook = grain(wrap(up), 2)
   wantedTurn = grain(wrap(right), 2)
   const state = settings()
   wrote.cameraFall = state.cameraFall
@@ -290,11 +287,14 @@ export function turnLook (up: number, right: number) {
   if (wantedLook !== state.cameraFallLook || wantedTurn !== state.cameraFallTurn) write({ cameraFallLook: wantedLook, cameraFallTurn: wantedTurn })
   markUsed('gaze')
 }
-export function dragLookBy (across: number, along: number) {
-  const [right, down] = unrolled(across, along)
+// Past straight down or straight up the camera is upside down, and a turn aside goes the other way round
+const sideOf = (look: number) => look < 0 ? -1 : 1
+export function dragLookBy (rightward: number, downward: number) {
+  const [right, down] = unrolled(rightward, downward)
   // Degrees a pixel at the middle of the frame, where the picture's focal length is half its long side
   const degrees = 2 / Math.max(window.innerWidth, window.innerHeight, 1) / settings().cameraZoom / DEGREE
-  turnLook(dragLook + down * degrees, dragTurn - right * degrees / Math.max(Math.sin(dragLook * DEGREE), STEEP))
+  const across = Math.max(Math.abs(Math.sin(dragLook * DEGREE)), STEEP) * sideOf(dragLook)
+  turnLook(dragLook + down * degrees, dragTurn - right * degrees / across)
 }
 export const cancelLook = () => turnLook(dragLook, dragTurn)
 export function stepLook (up: number, right: number, fine: boolean) {
@@ -302,7 +302,7 @@ export function stepLook (up: number, right: number, fine: boolean) {
   const by = fine ? FINE_KEY_LOOK : KEY_LOOK
   const state = settings()
   const [across, down] = unrolled(right * by, -up * by)
-  turnLook(state.cameraFallLook - down, state.cameraFallTurn + across)
+  turnLook(state.cameraFallLook - down, state.cameraFallTurn + across * sideOf(state.cameraFallLook))
 }
 
 /** Whether there is a hole to go down to: none, a star and a planet in its stead have no way in */

@@ -295,7 +295,8 @@ export default function fall ({ law }, m) {
   })
 
   // The settings of a descent read with no scene (src/lib/descent_camera.ts)
-  const { createDescentCamera, darkEnds, descentEnd, descentLeast, descentSight, lookKeeping, skyMiddle } = m.descent_camera
+  const { createDescentCamera, descentDepth, descentEnd, descentLeast, descentSight, distanceAt } = m.descent_camera
+  const { aimOnSky } = m.descent_look
   const settingsOf = given => ({
     cameraFall: 3, cameraFallFree: 0, cameraFallLook: 0, cameraFallTurn: 0, cameraYaw: 40, cameraPitch: 20, cameraRoll: 0, cameraLookYaw: 0, cameraLookPitch: 0,
     cameraZoom: 1, blackHoleSpin: 0, spinTilt: 0, spinAxis: 0, starsBrightness: 1, nebula: 1, cosmicWeb: 0, plasma: 0, gridSky: 0, ...given
@@ -326,9 +327,8 @@ export default function fall ({ law }, m) {
           let black = 0
           for (const left of [8, 4, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]) {
             const state = settingsOf({ ...given, cameraFallFree, cameraFall: Math.max(end + left, descentLeast(end)) })
-            const ends = darkEnds(state)
-            const to = { look: Math.max(lookKeeping(ends, half), 0), turn: 0 }
-            if (Number.isNaN(ends)) skyMiddle(state, to)
+            const to = { look: 0, turn: 0 }
+            aimOnSky(state, 'free', 0, 0, half, to)
             if (descentSight({ ...state, cameraFallLook: to.look, cameraFallTurn: to.turn }, width, height) !== 'sky') black++
           }
           t.is(`black frames ${cameraFallFree ? 'falling to' : 'hovering over'} ${name}, ${width} x ${height}`, black, 0)
@@ -337,6 +337,44 @@ export default function fall ({ law }, m) {
     }
     t.is('the operator\'s view of 23.12.2026, hovering at 0.002 r_s, is told as too deep to hover', descentSight(settingsOf({ cameraFall: 0.002, cameraFallLook: 180 }), 1920, 1080) === 'hovers' ? 1 : 0, 1)
     t.is('and a look at the hole from 1.1 r_s as the dark', descentSight(settingsOf({ cameraFall: 1.1 }), 1920, 1080) === 'dark' ? 1 : 0, 1)
+  })
+
+  law('Where a descent looks goes by its place and the hand\'s look, not by where it looks now, and moves with the place without a jump', t => {
+    const D = Math.PI / 180
+    const wayOfLook = ({ look, turn }) => [Math.sin(look * D) * Math.sin(turn * D), -Math.sin(look * D) * Math.cos(turn * D), Math.cos(look * D)]
+    const aimed = (state, look, turn) => {
+      const to = { look: 0, turn: 0 }
+      aimOnSky(state, 'free', look, turn, 29.4, to)
+      return to
+    }
+    for (const [name, given] of DESCENTS) {
+      const end = descentEnd(settingsOf(given))
+      let trembles = 0
+      let share = 0
+      for (const [look, turn] of [[109, -24], [0, 130], [-60, 40]]) {
+        const at = depth => aimed(settingsOf({ ...given, cameraFall: distanceAt(depth, end) }), look, turn)
+        let before = null
+        for (let depth = 2; depth > descentDepth(descentLeast(end), end); depth -= 0.2) {
+          const now = at(depth)
+          const turnedThere = aimed(settingsOf({ ...given, cameraFall: distanceAt(depth, end), cameraFallLook: now.look, cameraFallTurn: now.turn }), look, turn)
+          trembles = Math.max(trembles, Math.abs(turnedThere.look - now.look), Math.abs(turnedThere.turn - now.turn))
+          // A step the look moves over 2 degrees in, cut in ten: a jump would lie whole in one of them
+          const whole = before ? apart(wayOfLook(before), wayOfLook(now)) / D : 0
+          if (whole > 2) {
+            let most = 0
+            for (let k = 0; k < 10; k++) most = Math.max(most, apart(wayOfLook(at(depth + 0.02 * k)), wayOfLook(at(depth + 0.02 * (k + 1)))) / D)
+            share = Math.max(share, most / whole)
+          }
+          before = now
+        }
+      }
+      const under = aimed(settingsOf({ ...given, cameraFall: distanceAt(-1, end) }), -60, 40)
+      const same = aimed(settingsOf({ ...given, cameraFall: distanceAt(-1, end) }), 60, 220)
+      t.below(`over ${name}, a look from upside down aims where the same look upright does`, apart(wayOfLook(under), wayOfLook(same)), 1e-9)
+      t.is('and stays upside down', under.look < 0 ? 1 : 0, 1)
+      t.is(`over ${name}, degrees the aim moves once the camera looks there`, trembles, 0)
+      t.below('the most of a move that lies in a tenth of its step', share, 0.5)
+    }
   })
 
   law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {

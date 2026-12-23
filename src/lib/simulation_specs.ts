@@ -461,8 +461,8 @@ export const SIMULATION_SETTING_SPECS = {
     // is the nearest to the horizon a hovering camera is wanted at: the sky is 9 degrees across there
     cameraFall: curved(spoken(spec('Distance', 0, 50, 0.001, rs(3), 'To centre; 1 = horizon (no spin), 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Descent Distance'), 3),
     cameraFallFree: spoken(choice('Motion', DESCENTS, 'Free fall goes inside; hovering stops at 1', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Motion'),
-    // Ends: its own range, straight down at the hole and straight up out of it
-    cameraFallLook: spoken(spec('Look', 0, 180, 1, deg(0), '0 = at the hole, 180 = straight up', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Look'),
+    // Ends: ±180, its own range: a whole turn, straight up out of the hole at both
+    cameraFallLook: spoken(spec('Look', -180, 180, 1, deg(0), '0 = at the hole, 180 = straight up', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Look'),
     cameraFallTurn: spoken(spec('Turn', -180, 180, 1, deg(0), 'About the vertical, to the right; − = left', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Turn'),
     // Ends: ±1 100, where the picture stops: the hole leaves the frame, half a 16:9 frame's long side across,
     // 889 radii at the smallest hole (Size 0.1)

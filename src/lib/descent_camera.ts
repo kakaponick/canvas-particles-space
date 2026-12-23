@@ -86,86 +86,13 @@ export const descentLeast = (end: number) => end + (end > 0 ? HAND_FROM_END : HA
 export const descentDepth = (distance: number, end: number) => Math.log(Math.max(distance - end, 1e-6))
 export const distanceAt = (depth: number, end: number) => end + Math.exp(depth)
 
-// The looks tried for where the dark ends, degrees apart, and how often the span between two is halved
-const LOOK_STEP = 6
-const HALVINGS = 8
-const NOWHERE = new Float64Array(3)
-function seesSky (look: number) {
-  asked.cameraFallLook = look
-  own.lay(asked)
-  return fallSeen(own.laid, 0, 0, 0, NOWHERE)
-}
-
-/**
- * The look, degrees from straight down, at which the dark ends and the sky begins, on the side Turn looks to; NaN where all of
- * that side is dark, as beside a hole that spins fast
- */
-export function darkEnds (state: DescentSettings) {
-  ask(state)
-  asked.cameraRoll = 0
-  asked.cameraLookYaw = 0
-  asked.cameraLookPitch = 0
-  if (!own.lay(asked)) return NaN
-  if (state.blackHoleSpin <= 0) return 180 - own.laid.fallEdge / DEGREE
-  let dark = 0
-  let sky = NaN
-  for (let look = LOOK_STEP; look <= 180 && sky !== sky; look += LOOK_STEP) {
-    if (seesSky(look)) sky = look
-    else dark = look
-  }
-  if (sky !== sky) return NaN
-  for (let k = 0; k < HALVINGS; k++) {
-    const middle = 0.5 * (dark + sky)
-    if (seesSky(middle)) sky = middle
-    else dark = middle
-  }
-  return sky
-}
-
-/** Look and Turn, degrees, that put what is left of the sky in the middle of the frame: straight up, but over a spin */
-export function skyMiddle (state: DescentSettings, out: { look: number, turn: number }) {
-  out.look = 180
-  out.turn = state.cameraFallTurn
-  if (state.blackHoleSpin <= 0) return
-  ask(state)
-  asked.cameraRoll = 0
-  asked.cameraLookYaw = 0
-  asked.cameraLookPitch = 0
-  asked.cameraFallTurn = 0
-  let [right, away, up] = [0, 0, 0]
-  for (let look = LOOK_STEP / 2; look < 180; look += LOOK_STEP) {
-    for (let turn = -180; turn < 180; turn += 2 * LOOK_STEP) {
-      asked.cameraFallTurn = turn
-      if (!seesSky(look)) continue
-      const share = Math.sin(look * DEGREE) ** 2
-      right += share * Math.sin(turn * DEGREE)
-      away += share * Math.cos(turn * DEGREE)
-      up -= Math.sin(look * DEGREE) * Math.cos(look * DEGREE)
-    }
-  }
-  const across = Math.hypot(right, away)
-  if (across + Math.abs(up) < 1e-9) return
-  out.look = 90 + Math.atan2(up, across) / DEGREE
-  // Straight up or near it any turn shows it
-  if (across > 0.05 * Math.abs(up)) out.turn = Math.atan2(right, away) / DEGREE
-}
-
-// The share of the frame's half height the dark's edge is let over its middle while the hole is small, and goes under it
-// as the sky closes
-const EDGE_OFF = 0.6
-
-/**
- * The least look that keeps the sky in a frame whose half height is `half` degrees: at the hole while it stands whole in
- * the frame, along the dark's edge where that is level, and straight up as the sky closes to a point
- */
-export const lookKeeping = (ends: number, half: number) => Math.min(ends - EDGE_OFF * half * Math.cos(ends * DEGREE), 180)
-
 /** What a descent's frame shows: the sky, or why there is none in it */
 export type DescentSight = 'sky' | 'hovers' | 'inner' | 'unlit' | 'dark'
 
 // Points of the frame asked across and down it: a sky of 9 degrees, the least a hand leaves, falls between no two
 const SIGHT_ACROSS = 15
 const SIGHT_DOWN = 9
+const NOWHERE = new Float64Array(3)
 const SKY_KEYS = ['starsBrightness', 'nebula', 'cosmicWeb', 'plasma', 'gridSky'] as const
 
 export function descentSight (state: DescentSettings & Pick<SimulationSettings, typeof SKY_KEYS[number] | 'cameraZoom'>, width: number, height: number): DescentSight {

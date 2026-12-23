@@ -138,14 +138,15 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   alone; leaving brings back the view and the sky it began from.
 - **No way down by hand ends in black.** Every hand goes along one scale, the logarithm of what is left to where the view
   ends (`descentDepth`), which the picture changes evenly along, and stops at the last place with a view, said with what
-  goes deeper. On the way the camera tips up after the sky as the dark grows (`lookKeeping`), and tips back to the hand's own
+  goes deeper. On the way the camera tips up after the sky as the dark grows (`aimOnSky`, `descent_look.ts`, which goes by the place and the hand's look, never by the look it moves), and tips back to the hand's own
   look on the way up. The law is in `scripts/laws/fall.mjs`.
 - **The wheel up and a pinch open go down**, 280 pixels an e-fold; a drag, a swipe and a trackpad's two fingers look
-  round with the sky under the pointer (Look, and Turn about the vertical), whatever the button. A right-click opens the
+  round with the sky under the pointer (Look, and Turn about the vertical), whatever the button; both go all the way round, and past straight up or down the
+  camera is upside down. A right-click opens the
   descent's own menu and a middle one puts the view back.
 - **The panel** (`descent_panel.tsx`) stands where the view's controls stand, along the foot on a narrow screen: the distance and
   what the camera is past, a gauge of the way with the photon sphere and the horizon on it, going by itself, Hover or
-  Free fall, and Leave. Looking at the hole, the dark's edge or the sky is the menu's and the keys'.
+  Free fall (where hovering ends its button is Fall inside, the way on), and Leave. Looking at the hole, the dark's edge or the sky is the menu's and the keys'.
 - **A frame with nothing but black in it says why** (`descent_dark.tsx`, `descentSight`), in its middle and with the ways
   out as buttons: too deep to hover, past the view's end, no light in the sky, the hole over the whole frame. Any
   setting, pasted view or preset can bring one about, so a new way a descent can go black gets its words there.
