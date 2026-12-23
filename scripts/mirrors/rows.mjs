@@ -178,6 +178,21 @@ export function mirrorRows (m) {
       return keep(ray, lit) ? [{ ...input, up, north, east }] : []
     })
   })
+  // And beside the ergosphere, where the sky is a point: rays across it, by its own size, round the hole's own ray. The
+  // hole and the distance are floats before the rays are chosen, as the row hands them on: there a last digit is a share of
+  // the sky
+  const fallSpunPoint = () => [[1e-3, 0.95, 1.57], [1e-5, 0.95, 1.57], [1e-7, 0.95, 1.57], [1e-7, 0.95, 0.9], [1e-6, 0.3, 1.57], [1e-7, 0.95, 0.17]].flatMap(([left, ...hole]) => {
+    const [a, tilt] = hole.map(Math.fround)
+    const input = { r: Math.fround(m.falling_spin.fallSpunEnd(a, Math.cos(tilt), false) + left), a, tilt, falls: 0 }
+    const frame = fallSpunOf(input)
+    return [[0, 0], [0.4, 0.5], [0.4, 3.5], [0.8, 2], [0.8, 5]].flatMap(([out, chi]) => {
+      const up = 1 / frame[1] + out * Math.sqrt(left) * 2.5 * Math.sin(chi)
+      const north = out * Math.sqrt(left) * 2.5 * Math.cos(chi)
+      const way = [up, north, -Math.sqrt(Math.max(1 - up * up - north * north, 0))]
+      const ray = []
+      return m.falling_spin.fallSpunAim(...way, frame, ray) && Math.abs(ray[0]) > 0.01 ? [{ ...input, up: way[0], north: way[1], east: way[2] }] : []
+    })
+  })
   const { DISC_CROSSINGS, discRadius, discRay, discRising, discShift } = m.disc_trace
   const { DISC_KERR_CROSSINGS, DISC_KERR_FLOATS, kerrDiscCrossings } = m.disc_kerr
   const { discHeat, discHeatPeak } = m.disc_heat
@@ -1592,7 +1607,7 @@ export function mirrorRows (m) {
       ],
       // The camera from Distance's farther end to its nearest, 0.01, both sides of the photon sphere and of the horizon;
       // rays from beside straight up to a thousandth of the way short of the dark
-      inputs: [...[50, 10, 3, 1.6, 1.4, 1, 0.5, 0.1, 0.01].map(r => [r, 1]), ...[50, 3, 1.6, 1.4, 1.1, 1.001].map(r => [r, 0])].flatMap(([r, falls]) => [0.001, 0.05, 0.3, 0.6, 0.9, 0.99, 0.999].map(share => {
+      inputs: [...[50, 10, 3, 1.6, 1.4, 1, 0.5, 0.1, 0.01].map(r => [r, 1]), ...[50, 3, 1.6, 1.4, 1.1, 1.001, 1 + 1e-5, 1 + 1e-7].map(r => [r, 0])].flatMap(([r, falls]) => [0.001, 0.05, 0.3, 0.6, 0.9, 0.99, 0.999].map(share => {
         const psi = share * m.falling_camera.fallEdge(1 / r, fallFrameOf(1 / r, falls))
         return { sine: Math.sin(psi), cosine: Math.cos(psi), u: 1 / r, falls }
       })),
@@ -1615,7 +1630,7 @@ export function mirrorRows (m) {
       ],
       // Hovering and falling from far away to beside the ergosphere, the horizon and the second horizon, over a pole and
       // over the equator; every ray that had an energy far away
-      inputs: fallSpunRays({ keep: ray => ray[1] > 0.02 }),
+      inputs: [...fallSpunRays({ keep: ray => ray[1] > 0.02 }), ...fallSpunPoint()],
       tolerance: 0.0001
     },
     {
@@ -1637,7 +1652,7 @@ export function mirrorRows (m) {
       ],
       // The same cameras' rays from the sky, those a hundredth short of the dark's edge and nearer left out: there a
       // float's last digit turns a ray by more
-      inputs: fallSpunRays({ keep: (ray, lit) => lit && (Math.abs(ray[0]) > 0.01) }),
+      inputs: [...fallSpunRays({ keep: (ray, lit) => lit && (Math.abs(ray[0]) > 0.01) }), ...fallSpunPoint()],
       // Radians: a pixel of a 4K frame is some 0.0005
       tolerance: 0.0003
     },

@@ -29,9 +29,9 @@
 import { GAUSS_16_AT, GAUSS_16_WEIGHT } from './quadrature'
 import type { UniformRows } from './uniform_rows'
 
-// How near a hovering camera comes to where nothing stands still, 1 - 2 r / Sigma, and a falling one to the second horizon,
-// a share of r-: nearer, a card's floats no longer hold what is left
-const STANDS_LEAST = 1e-5
+// How near a hovering camera comes to where nothing stands still, 1 - 2 r / Sigma: the sky is under a pixel of a 4K frame
+// there. And a falling one to the second horizon, a share of r-: nearer, a card's floats no longer hold what is left
+const STANDS_LEAST = 1e-8
 const INNER_LEAST = 1.01
 // The most steps of the latitude: a ray that needs more is a hair off the dark's edge
 const ROLL_STEPS = 48
@@ -103,8 +103,12 @@ export function fallSpunAim (up: number, north: number, east: number, frame: Arr
   const size = Math.sqrt(sigma)
   // The light's own way is against the look; its energy and its way east before the boost, then its two parts along the
   // hole's own light rays, the smaller as what is left of the larger
-  const energy = gamma * (1 + beta * east)
-  const way = -gamma * (east + beta)
+  // Beside the ergosphere the sky draws together against the turn, where east and beta are a hair off -1 and 1: what is left
+  // of each is taken from what is not near it, so a card's floats hold it
+  const against = east < 0 ? (up * up + north * north) / (1 - east) : 1 + east
+  const slack = 1 / (gamma * gamma * (1 + beta))
+  const energy = gamma * (slack + beta * against)
+  const way = gamma * (slack - against)
   const across = way * way + north * north
   const larger = energy + Math.abs(up)
   const smaller = across / larger
@@ -270,8 +274,10 @@ export const FALL_SPUN_GLSL = `  // The ray the camera sees along way = (up, nor
   float fallSpunAim (vec3 way, out vec4 kept, out vec4 moves) {
     float a = u_fallHole_spin;
     float size = sqrt(u_fallNorth_sigma);
-    float energy = u_fallSpun_gamma * (1.0 + u_fallSpun_beta * way.z);
-    float turn = -u_fallSpun_gamma * (way.z + u_fallSpun_beta);
+    float against = way.z < 0.0 ? dot(way.xy, way.xy) / (1.0 - way.z) : 1.0 + way.z;
+    float left = 1.0 / (u_fallSpun_gamma * u_fallSpun_gamma * (1.0 + u_fallSpun_beta));
+    float energy = u_fallSpun_gamma * (left + u_fallSpun_beta * against);
+    float turn = u_fallSpun_gamma * (left - against);
     float larger = energy + abs(way.x);
     float smaller = (turn * turn + way.y * way.y) / larger;
     float comes = (way.x > 0.0 ? larger : smaller) / u_fallSpun_kappa;

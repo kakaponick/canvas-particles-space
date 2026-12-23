@@ -138,7 +138,7 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   alone; leaving brings back the view and the sky it began from.
 - **No way down by hand ends in black.** Every hand goes along one scale, the logarithm of what is left to where the view
   ends (`descentDepth`), which the picture changes evenly along, and stops at the last place with a view, said with what
-  goes deeper. On the way the camera tips up after the sky as the dark grows (`aimOnSky`, `descent_look.ts`, which goes by the place and the hand's look, never by the look it moves), and tips back to the hand's own
+  goes deeper: hovering, a ten-millionth of r_s over the end, where the sky is a point, closing to it as the root of what is left. On the way the camera tips up after the sky as the dark grows (`aimOnSky`, `descent_look.ts`, which goes by the place and the hand's look, never by the look it moves), and tips back to the hand's own
   look on the way up. The law is in `scripts/laws/fall.mjs`.
 - **The wheel up and a pinch open go down**, 280 pixels an e-fold; a drag, a swipe and a trackpad's two fingers look
   round with the sky under the pointer (Look, and Turn about the vertical), whatever the button; both go all the way round, and past straight up or down the
@@ -242,9 +242,10 @@ words a screen reader hears too (`CAMERA_KEYS_HELP` and `CAMERA_KEY_SHORTCUTS`, 
   turns the camera, so the two modes of one drag are told apart before the press; grabbing while a hole or
   the camera is carried. The gizmo's is grab.
 - **The hand's own settings stand under the sheet of controls' lists** (`controls_sheet.tsx`; `Hand`,
-  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace and Zoom Pace, 0.25× to 4× of the
+  `workspace_store.ts`), rows like a card's, kept with the deck: Turn Pace, Zoom Pace, Descent Look Pace and Descent Pace, 0.25× to 4× of the
   page's own; Invert Vertical Drag and Invert Zoom; Trackpad; Glide; Single-key Shortcuts. Turn Pace is the
-  scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch.
+  scene's drag alone, Zoom Pace the wheel's and a trackpad's pinch, in a descent too; Descent Look Pace is the turn the
+  camera makes by itself after the sky, Descent Pace the way it goes by itself.
 
 ## The controls over the scene
 

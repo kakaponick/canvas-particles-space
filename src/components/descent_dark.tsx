@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { descentSight, isDescending, type DescentSight } from '../lib/descent_camera'
+import { isDescending } from '../lib/descent_camera'
+import { descentSight, type DescentSight } from '../lib/descent_look'
 import { leaveDescent, lightSky, lookInDescent, rescueDescent } from '../store/descent_hand'
 import { useFilmStore } from '../store/film_store'
 import { useParticleStore } from '../store/particle_store'

@@ -2,7 +2,7 @@
 // deep its view goes, where the dark begins, and whether anything but the dark stands in its frame. The hand on the scene
 // (particle_canvas.tsx), the descent's panel and the film's check of a descent's pace (film_descent.ts) go by it
 import { cameraPose, POSE_SLOTS } from './camera_pose'
-import { createFallLaid, fallSeen, layFallView, type FallCamera, type FallPlace } from './falling_camera'
+import { createFallLaid, layFallView, type FallCamera, type FallPlace } from './falling_camera'
 import { fallSpunEnd } from './falling_spin'
 import type { SimulationSettings } from './simulation_presets'
 import { DEGREE } from './units'
@@ -73,38 +73,27 @@ export function descentEnd (state: DescentSettings, free = state.cameraFallFree 
   return fallSpunEnd(state.blackHoleSpin, camera.spinToward / Math.hypot(camera.spinRight, camera.spinUp, camera.spinToward), free)
 }
 
-// The nearest a hand brings the camera to that end: hovering, the sky is 13 degrees across there and still a sky; to
-// the middle of a still hole, a hundredth, where the picture stopped changing long before
-const HAND_FROM_END = 0.002
-const HAND_FROM_MIDDLE = 0.01
-export const descentLeast = (end: number) => end + (end > 0 ? HAND_FROM_END : HAND_FROM_MIDDLE)
+// The nearest a hand brings the camera to that end: hovering, the sky is a tenth of a degree across there, a pixel or two of
+// the frame, a point; falling, to the second horizon, whose light a card's floats hold no nearer; to the middle of a still
+// hole, a hundredth, where the picture stopped changing long before
+const HOVERS_FROM_END = 1e-7
+const FALLS_FROM_END = 0.002
+const FALLS_FROM_MIDDLE = 0.01
+export const descentLeast = (end: number, free: boolean) => end + (!free ? HOVERS_FROM_END : end > 0 ? FALLS_FROM_END : FALLS_FROM_MIDDLE)
+
+// What is left to the end from which the sky over a hovering camera, 13 degrees across there, closes to its point
+const CLOSES_FROM = 0.002
 
 /**
  * How far down a descent is, on a scale its picture changes evenly along: the logarithm of what is left to the end. Far away
- * the dark grows as 1 / r, and near the horizon the sky over a hovering camera closes as the root of what is left
+ * the dark grows as 1 / r, and near the horizon the sky over a hovering camera closes as the root of what is left, which its
+ * logarithm would follow for ever: from CLOSES_FROM it goes by that root, at the pace it came with, to nothing
  */
-export const descentDepth = (distance: number, end: number) => Math.log(Math.max(distance - end, 1e-6))
-export const distanceAt = (depth: number, end: number) => end + Math.exp(depth)
-
-/** What a descent's frame shows: the sky, or why there is none in it */
-export type DescentSight = 'sky' | 'hovers' | 'inner' | 'unlit' | 'dark'
-
-// Points of the frame asked across and down it: a sky of 9 degrees, the least a hand leaves, falls between no two
-const SIGHT_ACROSS = 15
-const SIGHT_DOWN = 9
-const NOWHERE = new Float64Array(3)
-const SKY_KEYS = ['starsBrightness', 'nebula', 'cosmicWeb', 'plasma', 'gridSky'] as const
-
-export function descentSight (state: DescentSettings & Pick<SimulationSettings, typeof SKY_KEYS[number] | 'cameraZoom'>, width: number, height: number): DescentSight {
-  if (!own.lay(state)) return state.cameraFallFree > 0.5 ? 'inner' : 'hovers'
-  if (SKY_KEYS.every(key => state[key] <= 0)) return 'unlit'
-  const reach = 1 / Math.max(width, height, 1) / state.cameraZoom
-  for (let row = 0; row < SIGHT_DOWN; row++) {
-    for (let column = 0; column < SIGHT_ACROSS; column++) {
-      const x = (2 * (column + 0.5) / SIGHT_ACROSS - 1) * width * reach
-      const y = (2 * (row + 0.5) / SIGHT_DOWN - 1) * height * reach
-      if (fallSeen(own.laid, x, y, 0, NOWHERE)) return 'sky'
-    }
-  }
-  return 'dark'
+export function descentDepth (distance: number, end: number) {
+  const left = Math.max(distance - end, 0)
+  return Math.log(Math.max(left, CLOSES_FROM)) - 2 * (1 - Math.sqrt(Math.min(left / CLOSES_FROM, 1)))
+}
+export function distanceAt (depth: number, end: number) {
+  const past = Math.min(depth - Math.log(CLOSES_FROM), 0)
+  return end + (past < 0 ? CLOSES_FROM * Math.max(1 + 0.5 * past, 0) ** 2 : Math.exp(depth))
 }

@@ -22,7 +22,7 @@ export function ShortcutGroups ({ groups }: { groups: readonly ShortcutGroup[] }
           {/* One width for the keys in every group, so what each does starts on one line down the sheet */}
           <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-1.5">
             {group.keys.map(row => (
-              <div key={row.does} className="contents">
+              <div key={[...row.keys, row.does].join(' ')} className="contents">
                 <dt className="flex flex-wrap items-center gap-1">
                   {row.keys.map((key, index) => key === '…'
                     ? <span key={index} aria-hidden="true" className="text-ink-2">…</span>

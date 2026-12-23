@@ -44,7 +44,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Redo', keys: 'Ctrl+Shift+Z', also: 'again', run: putAgain },
   { label: 'Compare with the preset in use', keys: '\\', also: 'before after', run: compare },
   { label: 'Hide the interface', keys: 'H', also: 'clean picture deck', run: () => useWorkspace.getState().setHidden(true) },
-  { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace sensitivity invert trackpad glide single-key', run: () => useWorkspace.getState().setControls(true) },
+  { label: 'Mouse, touch and keys', keys: '?', also: 'help shortcuts keyboard controls hand turn pace zoom pace descent look pace sensitivity invert trackpad glide single-key', run: () => useWorkspace.getState().setControls(true) },
   { label: 'Reset the view', keys: 'Home', also: 'camera back', run: () => sceneHand.resetView?.() },
   {
     label: 'Go down into the hole',

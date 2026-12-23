@@ -2,20 +2,20 @@
 // look and turn that keep that shape in its frame. All of it goes by the camera's place and the look a hand left it,
 // never by where it looks now: an aim that read the look it moves would send it back and forth for ever
 import { createDescentCamera, type DescentSettings } from './descent_camera'
+import { fallSeen } from './falling_camera'
 import { fallSpunAim, SPUN_RAY } from './falling_spin'
+import type { SimulationSettings } from './simulation_presets'
 import { DEGREE } from './units'
 
 // Directions are the camera's own as it looks straight down with no turn: right, down the picture, ahead to the hole
 type Way = Float64Array
 const way = () => new Float64Array(3)
 
-// The grid a small sky off to the side is found on, degrees apart, under half of the least a hand leaves of it
-const FOUND_STEP = 5
-// The rays its edge is followed along round a place in it, the step out along each, degrees, and the halvings of the last:
-// 0.01 of a degree
+// The rays the sky's edge is followed along round a place in it, the step out along each, degrees, and the halvings of the
+// last: a thousandth of the smallest sky a hand leaves
 const RAYS = 24
 const OUT_STEP = 10
-const HALVINGS = 10
+const HALVINGS = 18
 // The parts the way from the hand's look to the sky's middle is walked in
 const PARTS = 72
 // The share of the frame's half height the dark's edge is let over its middle while the hole is small, and goes under it
@@ -78,37 +78,23 @@ function towardOf (look: number, turn: number, out: Way) {
   return out
 }
 
-// A place in the sky, into `heart`: straight up, or the middle of those of a grid where that is dark. False where none is
+// A place in the sky, into `heart`: where the light comes from that falls in along the hole's own ray, straight up to a
+// camera that does not go round with the hole (fallSpunFrame's boost turns it against the turn). The sky closes round it
 function findSky () {
-  heart.set(UP)
-  if (seesSky(heart)) return true
-  heart.fill(0)
-  const nearest = way()
-  let found = false
-  for (let look = 0.5 * FOUND_STEP; look < 180; look += FOUND_STEP) {
-    const round = Math.max(Math.round(360 * Math.sin(look * DEGREE) / FOUND_STEP), 1)
-    for (let k = 0; k < round; k++) {
-      towardOf(look, 360 * k / round, probe)
-      if (!seesSky(probe)) continue
-      for (let axis = 0; axis < 3; axis++) heart[axis] += probe[axis]
-      if (!found) nearest.set(probe)
-      found = true
-    }
-  }
-  if (!found) return false
-  if (!seesSky(unit(heart))) heart.set(nearest)
-  return true
+  const { fallUp, fallEast, fallSpun } = camera.laid
+  for (let k = 0; k < 3; k++) heart[k] = fallUp[k] / fallSpun[1] - fallSpun[2] * fallEast[k]
+  unit(heart)
 }
 
 /**
  * The sky the camera sees, as `stand` laid it: its middle into `middle`, and the radius, radians, of the round cap as large.
  * Round a spin its edge is followed from a place in it, and the two are integrals over what that edge holds, so both move as
- * smoothly as the camera does. None where it is all dark
+ * smoothly as the camera does
  */
 function skyShape (middle: Way) {
   middle.set(UP)
   if (camera.laid.fallSpun[4] <= 0) return camera.laid.fallEdge
-  if (!findSky()) return NaN
+  findSky()
   const least = Math.abs(heart[0]) < 0.6 ? 0 : 1
   for (let k = 0; k < 3; k++) first[k] = (k === least ? 1 : 0) - heart[least] * heart[k]
   unit(first)
@@ -179,7 +165,6 @@ export function aimOnSky (state: DescentSettings, kind: 'free' | 'edge' | 'sky',
   out.turn = turn
   if (!stand(state)) return
   const radius = skyShape(middle)
-  if (radius !== radius) return
   const lean = angleOf(middle, UP) / DEGREE / half
   const share = Math.min(Math.max((lean - UPRIGHT) / (LEANS - UPRIGHT), 0), 1)
   const leans = share * share * (3 - 2 * share)
@@ -245,4 +230,34 @@ export function aimOnSky (state: DescentSettings, kind: 'free' | 'edge' | 'sky',
   const part = Math.min((to - walked[index - 1]) / Math.max(walked[index] - walked[index - 1], 1e-9), 1)
   for (let k = 0; k < 3; k++) probe[k] = path[index - 1][k] + part * (path[index][k] - path[index - 1][k])
   tell(unit(probe), turn, side, out)
+}
+
+/** What a descent's frame shows: the sky, or why there is none in it */
+export type DescentSight = 'sky' | 'hovers' | 'inner' | 'unlit' | 'dark'
+
+// Points of the frame asked across and down it: a sky too small to stand on one is looked for by its middle
+const SIGHT_ACROSS = 15
+const SIGHT_DOWN = 9
+const SKY_KEYS = ['starsBrightness', 'nebula', 'cosmicWeb', 'plasma', 'gridSky'] as const
+const shown = createDescentCamera()
+
+export function descentSight (state: DescentSettings & Pick<SimulationSettings, typeof SKY_KEYS[number] | 'cameraZoom'>, width: number, height: number): DescentSight {
+  if (!shown.lay(state)) return state.cameraFallFree > 0.5 ? 'inner' : 'hovers'
+  if (SKY_KEYS.every(key => state[key] <= 0)) return 'unlit'
+  const reach = 1 / Math.max(width, height, 1) / state.cameraZoom
+  for (let row = 0; row < SIGHT_DOWN; row++) {
+    for (let column = 0; column < SIGHT_ACROSS; column++) {
+      const x = (2 * (column + 0.5) / SIGHT_ACROSS - 1) * width * reach
+      const y = (2 * (row + 0.5) / SIGHT_DOWN - 1) * height * reach
+      if (fallSeen(shown.laid, x, y, 0, probe)) return 'sky'
+    }
+  }
+  // The sky's middle, by the camera's legs, as the frame sees it
+  stand(state)
+  skyShape(middle)
+  const { fallUp, fallNorth, fallEast } = camera.laid
+  const { laid } = shown
+  const [up, north, east] = [dot(middle, fallUp), dot(middle, fallNorth), dot(middle, fallEast)]
+  for (let k = 0; k < 3; k++) probe[k] = up * laid.fallUp[k] + north * laid.fallNorth[k] + east * laid.fallEast[k]
+  return probe[2] > 0 && Math.abs(probe[0]) < width * reach * probe[2] && Math.abs(probe[1]) < height * reach * probe[2] ? 'sky' : 'dark'
 }

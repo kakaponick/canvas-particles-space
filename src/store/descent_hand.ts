@@ -13,6 +13,7 @@ import { useParticleStore, type ParticleState } from './particle_store'
 import { cameraHome } from './preset_store'
 import { byHand, holdStep, recordAs, sealStep } from './setting_history'
 import { markUsed, useScenePointerStore } from './scene_pointer_store'
+import { useWorkspace } from './workspace_store'
 
 // Where a descent begins, Schwarzschild radii: the dark is 35 degrees across, all of it in the frame with the sky round it
 export const DESCENT_FROM = 8
@@ -25,12 +26,13 @@ const KEY_DEPTH = 0.4
 const FINE_KEY_DEPTH = 0.05
 const KEY_LOOK = 5
 const FINE_KEY_LOOK = 1
-// The seconds the way left and the look left fall e times in as they go to where the hand sent them
+// The seconds the way left and the look left fall e times in as they go to where the hand sent them, the look's over the
+// user's Descent Look Pace: a turn from the sky to the dark's edge as the camera lets go is over in a quarter of a second
 const DEPTH_SECONDS = 0.12
-const LOOK_SECONDS = 0.25
-// Going by itself: e-folds a second, the seconds it gathers way in, and the e-folds before the end it slows over
+const LOOK_SECONDS = 0.08
+// Going by itself: e-folds a second, times the user's Descent Pace, the seconds it gathers way in, and the e-folds before the end it slows over
 const PLAY_PACE = 0.4
-const PLAY_GATHERS = 1
+const PLAY_GATHERS = 0.5
 const PLAY_SLOWS = 0.8
 // The longest tick a frame counts, s: after a stall it does not leap
 const TICK_MOST = 0.05
@@ -109,7 +111,7 @@ export function stopDescent () {
 function writePlace (distance: number, share: number) {
   const state = settings()
   const { max } = SIMULATION_SETTING_SPECS.cameraFall
-  wrote.cameraFall = Math.min(grain(distance, 5), max)
+  wrote.cameraFall = Math.min(grain(distance, 9), max)
   aimOnSky({ ...state, cameraFall: wrote.cameraFall }, look, wantedLook, wantedTurn, halfHeight(), aim)
   const up = wrap(aim.look - state.cameraFallLook)
   const round = wrap(aim.turn - state.cameraFallTurn)
@@ -134,18 +136,22 @@ function tick (now: number) {
   tickAt = now
   const end = descentEnd(state)
   const way = goal - depth
+  const { hand } = useWorkspace.getState()
   if (plays !== 0) {
     playedFor += seconds
-    const pace = PLAY_PACE * Math.min(playedFor / PLAY_GATHERS, 1) * Math.min(Math.abs(way) / PLAY_SLOWS + 0.05, 1)
+    const pace = PLAY_PACE * hand.descent * Math.min(playedFor / PLAY_GATHERS, 1) * Math.min(Math.abs(way) / PLAY_SLOWS + 0.05, 1)
     depth += Math.sign(way) * Math.min(pace * seconds, Math.abs(way))
   } else depth += way * -Math.expm1(-seconds / DEPTH_SECONDS)
   if (Math.abs(goal - depth) < DEPTH_THERE) depth = goal
-  const looks = writePlace(distanceAt(depth, end), -Math.expm1(-seconds / LOOK_SECONDS))
+  const looks = writePlace(distanceAt(depth, end), -Math.expm1(-seconds * hand.look / LOOK_SECONDS))
   if (depth === goal && looks) {
     if (plays > 0) sayEnd(state)
     stopDescent()
   } else frame = requestAnimationFrame(tick)
 }
+
+const leastOf = (state: ParticleState) => descentLeast(descentEnd(state), state.cameraFallFree > 0.5)
+const depthOf = (state: ParticleState) => descentDepth(state.cameraFall, descentEnd(state))
 
 function sayEnd (state: ParticleState) {
   if (state.cameraFallFree <= 0.5) say('Nothing can hover deeper', 'Free fall goes inside')
@@ -166,7 +172,7 @@ function send (to: number, by = 0) {
       wantedTurn = state.cameraFallTurn
     }
   }
-  const least = descentDepth(descentLeast(end), end)
+  const least = descentDepth(leastOf(state), end)
   const most = descentDepth(SIMULATION_SETTING_SPECS.cameraFall.max, end)
   goal = Math.min(Math.max(to, least), most)
   if (to < least - DEPTH_THERE && by === 0) sayEnd(state)
@@ -196,7 +202,7 @@ function sealIfNew () {
 }
 
 // Where a hand's next step goes from: where its last is going, but where the camera is while it goes by itself
-const goalNow = () => frame ? (plays === 0 ? goal : depth) : descentDepth(settings().cameraFall, descentEnd(settings()))
+const goalNow = () => frame ? (plays === 0 ? goal : depth) : depthOf(settings())
 
 /** The wheel over the scene: up goes down to the hole */
 export function wheelDescent (pixels: number, pinch: boolean) {
@@ -223,7 +229,7 @@ export const sendDescent = (to: number) => send(to)
 /** Whether the camera hovers as low as one can, where the only way on is to fall */
 export const hoversLast = (state: ParticleState) => state.cameraFallFree <= 0.5 && atLast(state)
 /** Whether the camera stands at the end of its view */
-export const atLast = (state: ParticleState) => isDescending(state) && state.cameraFall <= descentLeast(descentEnd(state)) + 1e-3
+export const atLast = (state: ParticleState) => isDescending(state) && depthOf(state) <= descentDepth(leastOf(state), descentEnd(state)) + 0.01
 
 /** Goes down by itself to the end of the view, from where hovering ends on inside in free fall, and back up from the last of it; stops where it is while it goes */
 export function playDescent () {
@@ -238,7 +244,7 @@ export function playDescent () {
   }
   const state = settings()
   const end = descentEnd(state)
-  const least = descentDepth(descentLeast(end), end)
+  const least = descentDepth(leastOf(state), end)
   const down = descentDepth(state.cameraFall, end) > least + 0.05
   if (frame) stopDescent()
   send(down ? least : descentDepth(DESCENT_FROM, end), down ? 1 : -1)
@@ -250,7 +256,7 @@ export function setFreeFall (free: boolean) {
   const state = settings()
   if (state.cameraFallFree > 0.5 === free) return
   stopDescent()
-  const least = descentLeast(descentEnd(state, free))
+  const least = descentLeast(descentEnd(state, free), free)
   sealIfNew()
   write({ cameraFallFree: free ? 1 : 0, cameraFall: Math.max(state.cameraFall, least) })
   send(goalNow())
@@ -356,13 +362,15 @@ export function lightSky () {
 
 // A camera deeper than this falls into a sky that is a line, Schwarzschild radii
 const FALLS_FROM = 0.3
+// And one brought up to where it hovers sees a sky 13 degrees across, not its last point
+const RISES_TO = 0.002
 /** Out of where nothing hovers and the frame is black: into free fall, or up to where a camera has a view */
 export function rescueDescent (falls: boolean) {
   lightSky()
   if (falls) setFreeFall(true)
   const state = settings()
   const end = descentEnd(state)
-  send(descentDepth(falls ? Math.max(state.cameraFall, FALLS_FROM, descentLeast(end)) : descentLeast(end), end))
+  send(descentDepth(falls ? Math.max(state.cameraFall, FALLS_FROM, leastOf(state)) : end + RISES_TO, end))
   lookInDescent(falls ? 'edge' : 'sky')
 }
 

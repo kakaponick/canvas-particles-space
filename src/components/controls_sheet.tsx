@@ -12,8 +12,15 @@ import SliderControl from './controls/slider_control'
 
 const pace = (value: number) => `${value.toFixed(2)}×`
 
-// The switches of the hand: what each is called, and what it does in one line
-const SWITCHES: readonly { key: Exclude<keyof Hand, 'orbit' | 'zoom'>, label: string, hint: string }[] = [
+// The paces of the hand and its switches: what each is called, and what it does in one line
+type Pace = 'orbit' | 'zoom' | 'look' | 'descent'
+const PACES: readonly { key: Pace, label: string, hint: string }[] = [
+  { key: 'orbit', label: 'Turn Pace', hint: 'How far a drag turns the camera' },
+  { key: 'zoom', label: 'Zoom Pace', hint: 'How far the wheel or a pinch zooms' },
+  { key: 'look', label: 'Descent Look Pace', hint: 'How fast the camera turns itself down there' },
+  { key: 'descent', label: 'Descent Pace', hint: 'How fast Go down and Fall inside go' }
+]
+const SWITCHES: readonly { key: Exclude<keyof Hand, Pace>, label: string, hint: string }[] = [
   { key: 'invertOrbit', label: 'Invert Vertical Drag', hint: 'A drag up tips the camera down' },
   { key: 'invertZoom', label: 'Invert Zoom', hint: 'The wheel away from you zooms out' },
   { key: 'trackpad', label: 'Trackpad', hint: 'Two fingers slide the view; a pinch zooms' },
@@ -28,30 +35,21 @@ function HandSettings () {
     <section aria-labelledby="hand-heading" className="flex flex-col gap-1.5">
       <h3 id="hand-heading" className="text-micro font-semibold text-ink-2">Your hand on the scene</h3>
       <div className="grid gap-x-6 sm:grid-cols-2">
-        <SliderControl
-          id="hand-orbit"
-          label="Turn Pace"
-          value={hand.orbit}
-          min={HAND_PACE.min}
-          max={HAND_PACE.max}
-          step={HAND_PACE.step}
-          formatValue={pace}
-          resetValue={HAND.orbit}
-          description="How far a drag turns the camera"
-          onChange={orbit => setHand({ orbit })}
-        />
-        <SliderControl
-          id="hand-zoom"
-          label="Zoom Pace"
-          value={hand.zoom}
-          min={HAND_PACE.min}
-          max={HAND_PACE.max}
-          step={HAND_PACE.step}
-          formatValue={pace}
-          resetValue={HAND.zoom}
-          description="How far the wheel or a pinch zooms"
-          onChange={zoom => setHand({ zoom })}
-        />
+        {PACES.map(({ key, label, hint }) => (
+          <SliderControl
+            key={key}
+            id={`hand-${key}`}
+            label={label}
+            value={hand[key]}
+            min={HAND_PACE.min}
+            max={HAND_PACE.max}
+            step={HAND_PACE.step}
+            formatValue={pace}
+            resetValue={HAND[key]}
+            description={hint}
+            onChange={value => setHand({ [key]: value })}
+          />
+        ))}
         {SWITCHES.map(({ key, label, hint }) => (
           <SettingsRow
             key={key}

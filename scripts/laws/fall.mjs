@@ -295,8 +295,8 @@ export default function fall ({ law }, m) {
   })
 
   // The settings of a descent read with no scene (src/lib/descent_camera.ts)
-  const { createDescentCamera, descentDepth, descentEnd, descentLeast, descentSight, distanceAt } = m.descent_camera
-  const { aimOnSky } = m.descent_look
+  const { createDescentCamera, descentDepth, descentEnd, descentLeast, distanceAt } = m.descent_camera
+  const { aimOnSky, descentSight } = m.descent_look
   const settingsOf = given => ({
     cameraFall: 3, cameraFallFree: 0, cameraFallLook: 0, cameraFallTurn: 0, cameraYaw: 40, cameraPitch: 20, cameraRoll: 0, cameraLookYaw: 0, cameraLookPitch: 0,
     cameraZoom: 1, blackHoleSpin: 0, spinTilt: 0, spinAxis: 0, starsBrightness: 1, nebula: 1, cosmicWeb: 0, plasma: 0, gridSky: 0, ...given
@@ -318,6 +318,31 @@ export default function fall ({ law }, m) {
     }
   })
 
+  law('The sky over a hovering camera closes to a point at the end of its view, as the root of what is left, and the hand goes all the way', t => {
+    for (const [name, given] of DESCENTS) {
+      const end = descentEnd(settingsOf(given))
+      // The sky's size at `left` over the end, degrees across, counted over a frame round its middle
+      const across = left => {
+        const state = settingsOf({ ...given, cameraFall: end + left })
+        const to = { look: 0, turn: 0 }
+        aimOnSky(state, 'sky', 0, 0, 1e-9, to)
+        const camera = createDescentCamera()
+        camera.lay({ ...state, cameraFallLook: to.look, cameraFallTurn: to.turn })
+        const out = [0, 0, 0]
+        const reach = Math.tan(20 * Math.sqrt(left / 0.002) * Math.PI / 180)
+        let lit = 0
+        for (let i = 0; i < 100; i++) for (let k = 0; k < 100; k++) if (fallSeen(camera.laid, reach * (i - 49.5) / 50, reach * (k - 49.5) / 50, 0, out)) lit++
+        return 2 * Math.atan(reach * Math.sqrt(4 * lit / 1e4 / Math.PI)) * 180 / Math.PI
+      }
+      const near = across(1e-4)
+      t.within(`over ${name}, ${near.toFixed(3)} degrees across at 1e-4 r_s, and a tenth of it at a hundredth of that`, across(1e-6) / near, 0.1, 0.03)
+      t.below('and at the lowest a hand goes, a pixel or two of a frame 1920 wide', across(descentLeast(end, false) - end) / (90 / 1920), 4.5)
+      const depths = [3, 0.1, 0.0021, 0.002, 0.0019, 1e-4, 1e-7].map(left => descentDepth(end + left, end))
+      t.is('its depth is a scale of one way', depths.every((depth, k) => k === 0 || depth < depths[k - 1]) ? 1 : 0, 1)
+      depths.forEach((depth, k) => t.near('and back', distanceAt(depth, end), end + [3, 0.1, 0.0021, 0.002, 0.0019, 1e-4, 1e-7][k], 1e-9))
+    }
+  })
+
   law('The camera a hand takes down keeps some of the sky in its frame all the way', t => {
     for (const [name, given] of DESCENTS) {
       for (const cameraFallFree of [0, 1]) {
@@ -325,8 +350,8 @@ export default function fall ({ law }, m) {
         for (const [width, height] of [[1920, 1080], [390, 844]]) {
           const half = Math.atan(height / Math.max(width, height)) * 180 / Math.PI
           let black = 0
-          for (const left of [8, 4, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]) {
-            const state = settingsOf({ ...given, cameraFallFree, cameraFall: Math.max(end + left, descentLeast(end)) })
+          for (const left of [8, 4, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 1e-3, 1e-4, 1e-5, 1e-6, 0]) {
+            const state = settingsOf({ ...given, cameraFallFree, cameraFall: Math.max(end + left, descentLeast(end, cameraFallFree > 0.5)) })
             const to = { look: 0, turn: 0 }
             aimOnSky(state, 'free', 0, 0, half, to)
             if (descentSight({ ...state, cameraFallLook: to.look, cameraFallTurn: to.turn }, width, height) !== 'sky') black++
@@ -354,7 +379,7 @@ export default function fall ({ law }, m) {
       for (const [look, turn] of [[109, -24], [0, 130], [-60, 40]]) {
         const at = depth => aimed(settingsOf({ ...given, cameraFall: distanceAt(depth, end) }), look, turn)
         let before = null
-        for (let depth = 2; depth > descentDepth(descentLeast(end), end); depth -= 0.2) {
+        for (let depth = 2; depth > descentDepth(descentLeast(end, false), end); depth -= 0.2) {
           const now = at(depth)
           const turnedThere = aimed(settingsOf({ ...given, cameraFall: distanceAt(depth, end), cameraFallLook: now.look, cameraFallTurn: now.turn }), look, turn)
           trembles = Math.max(trembles, Math.abs(turnedThere.look - now.look), Math.abs(turnedThere.turn - now.turn))

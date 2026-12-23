@@ -32,17 +32,25 @@ function placeOf (state: ParticleState, end: number) {
   const { cameraFall: distance, cameraFallFree: free } = state
   if (distance <= end) return free > 0.5 ? 'Past the view\'s end' : 'Too deep to hover'
   if (distance < horizonOf(state)) return 'Inside the horizon'
-  if (free <= 0.5 && distance <= descentLeast(end) + 0.001) return 'As low as it can hover'
+  if (hoversLast(state)) return 'As low as it can hover'
   if (state.blackHoleSpin <= 0 && distance < 1.05) return 'Just above the horizon'
   if (state.blackHoleSpin <= 0 && distance < PHOTON_SPHERE) return 'Under the photon sphere'
   return 'Above the horizon'
+}
+
+// The distance as its slider writes it, with the digits that still tell it from where hovering ends
+function distanceSaid (state: ParticleState, end: number) {
+  const said = SIMULATION_SETTING_SPECS.cameraFall.format(state.cameraFall)
+  const left = state.cameraFall - end
+  if (state.cameraFallFree > 0.5 || left <= 0 || left >= 0.01) return said
+  return said.replace(/[\d.]+/, state.cameraFall.toFixed(Math.min(Math.ceil(-Math.log10(left)) + 1, 7)))
 }
 
 // The gauge's scale: the way down as the picture changes along it (descentDepth), 0 the farthest and 1 the view's end
 function scaleOf (state: ParticleState) {
   const end = descentEnd(state)
   const top = descentDepth(SIMULATION_SETTING_SPECS.cameraFall.max, end)
-  const foot = descentDepth(descentLeast(end), end)
+  const foot = descentDepth(descentLeast(end, state.cameraFallFree > 0.5), end)
   return { end, top, foot, at: (distance: number) => Math.min(Math.max((top - descentDepth(distance, end)) / (top - foot), 0), 1) }
 }
 
@@ -72,7 +80,7 @@ function Gauge () {
       // Beside a hole that spins hovering ends above the horizon
       if (name.current) name.current.textContent = scale.end > horizonOf(state) + 1e-3 ? 'Hovering ends' : 'Horizon'
       track.current.setAttribute('aria-valuenow', (100 * at).toFixed(1))
-      track.current.setAttribute('aria-valuetext', `${SIMULATION_SETTING_SPECS.cameraFall.format(state.cameraFall)}, ${placeOf(state, scale.end)}`)
+      track.current.setAttribute('aria-valuetext', `${distanceSaid(state, scale.end)}, ${placeOf(state, scale.end)}`)
     }
     write(useParticleStore.getState())
     return useParticleStore.subscribe(write)
@@ -129,8 +137,9 @@ function Readout () {
   useLayoutEffect(() => {
     const write = (state: ParticleState) => {
       if (!isDescending(state)) return
-      if (distance.current) distance.current.textContent = SIMULATION_SETTING_SPECS.cameraFall.format(state.cameraFall)
-      const words = placeOf(state, descentEnd(state))
+      const end = descentEnd(state)
+      if (distance.current) distance.current.textContent = distanceSaid(state, end)
+      const words = placeOf(state, end)
       if (place.current && place.current.textContent !== words) place.current.textContent = words
     }
     write(useParticleStore.getState())

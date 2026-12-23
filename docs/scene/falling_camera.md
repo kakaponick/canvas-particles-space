@@ -25,7 +25,7 @@ Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`, `cameraFallTurn`; `sr
 ## Round a hole that spins
 
 - **One frame for both ways to be there** (`fallSpunFrame`): a boost along the hole's own two light rays, then one east; Doran's rain (2000) falling, the static observer hovering. It divides by 0 at no horizon. The falling camera's azimuth in the coordinates that run through the horizon is a closed quadrature, so the sky winds as it goes.
-- **Where the camera's view ends**: hovering at the ergosphere, which over a pole is the horizon; falling at the second horizon, past which Kerr's inside is unstable. The frame is black from there.
+- **Where the camera's view ends**: hovering at the ergosphere, which over a pole is the horizon; falling at the second horizon, past which Kerr's inside is unstable. The frame is black from there. The sky over the ergosphere closes round the hole's own ray (up / gamma - beta east), where the ray's text takes 1 + east and 1 - beta by what is not near them, so floats hold it to a sky of a pixel.
 - **The dark is a rule, not a table** (`fallSpunAim`): the light that circles for ever with a ray's lambda has one radius and one K, a cubic's root; the ray's own K against it says dark or sky, and its slope on the picture the edge's share of a pixel.
 - **The way to the sky** (`fallSpunSky`): sixteen places of the radius's integral in the variable that opens the near double root, then the latitude as a point on the sphere, by the angle it goes. Good to 0.001 radian but within 0.05 r_s of a slow spin's second horizon.
 - **Three rays a pixel**: the sky's step along each side of the pixel gives the star's place, its size and its light.

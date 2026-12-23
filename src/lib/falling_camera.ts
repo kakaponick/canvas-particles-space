@@ -73,9 +73,8 @@ export function fallPlunge (k: number, u: number) {
   return 2 * carlsonRF(a * a, low * low, w * w)
 }
 
-// The nearest the horizon a hovering camera is drawn from, 1 - u: past it the sky is under a degree across, and a card's
-// floats no longer hold what is left of 1 - u
-const HOVERS_LEAST = 1e-5
+// The nearest the horizon a hovering camera is drawn from, 1 - u: past it the sky is under a pixel of a 4K frame
+const HOVERS_LEAST = 1e-8
 
 /**
  * What a camera 1 / u away counts a photon's E and P by, into `into`: E = into[0] + into[1] cos(psi), P = into[2] + into[3]

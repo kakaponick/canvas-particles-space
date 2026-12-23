@@ -458,7 +458,7 @@ export const SIMULATION_SETTING_SPECS = {
     cameraLookPitch: spoken(spec('Look Up', -89, 89, 1, deg(0), 'Camera looks above the hole; − = below', { default: 0 }), 'Camera Look Up'),
     // Ends: 0, off; 50, where the picture stops: the dark is 6 degrees across there, as from any camera so far. Round a
     // hole that spins a falling camera's view ends above 0, at the second horizon (fallSpunFrame). Its step
-    // is the nearest to the horizon a hovering camera is wanted at: the sky is 9 degrees across there
+    // is a sky 9 degrees across over the horizon; a hand goes finer, to where it is a point (descentLeast)
     cameraFall: curved(spoken(spec('Distance', 0, 50, 0.001, rs(3), 'To centre; 1 = horizon (no spin), 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Descent Distance'), 3),
     cameraFallFree: spoken(choice('Motion', DESCENTS, 'Free fall goes inside; hovering stops at 1', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Motion'),
     // Ends: ±180, its own range: a whole turn, straight up out of the hole at both
