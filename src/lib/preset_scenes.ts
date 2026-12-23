@@ -343,6 +343,36 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       particleBeam: 1.2
     }
   },
+  // The same round a hole that spins at 0.95, lowered beside its equator (knobs/camera.md, `blackHoleSpin`): the sky is an
+  // egg off to the side the turn comes from, which the camera looks at, wound round and flat where space comes toward it
+  {
+    id: 'sky-over-a-spinning-hole',
+    name: 'Sky over a Spinning Hole',
+    group: 'Light',
+    description: 'The sky closing to an egg over a camera hovering beside a fast-spinning hole',
+    sets: {
+      fieldEnabled: false,
+      blackHoleSpin: 0.95,
+      spinTilt: 59,
+      spinAxis: 90,
+      cameraFall: 1.035,
+      cameraFallLook: 109,
+      cameraRoll: 90,
+      cameraYaw: 149,
+      cameraPitch: -61,
+      starsBrightness: 3,
+      starDensity: 0.21,
+      nebula: 0.7,
+      nebulaFilaments: 0.8,
+      nebulaRoughness: 0.88,
+      nebulaLit: 1,
+      nebulaReach: 0,
+      nebulaDust: 4,
+      nebulaScatter: 2.5,
+      nebulaStarlight: '#ffd9b0',
+      particleBeam: 1.2
+    }
+  },
   // The sky from inside the hole (knobs/camera.md, "Falling into the hole"), 0.3 r_s from its middle: the look a little
   // above level puts the dark's edge at the foot of the frame and the sky squeezed over it, its gas's lines in bands from
   // blue to red, each fading as it reddens. The nebula and the stars of a setup the operator sent on 23.12.2026

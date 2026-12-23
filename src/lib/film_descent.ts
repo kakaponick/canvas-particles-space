@@ -4,14 +4,20 @@
 // degrees between 1.1 and 1. No still shows it, so the plan reads it off the law and tells the film
 import { trackValue, type FilmTrack } from './film_track'
 import { note, type PlanNote } from './plan_notes'
-import { fallEdge, fallFrame, fallSweep } from './falling_camera'
+import { cameraPose } from './camera_pose'
+import { createFallLaid, fallEdge, fallFrame, fallSeen, layFallView, type FallCamera } from './falling_camera'
+import { DEGREE } from './units'
 
 // Seconds between two readings, and the most readings of one stretch: a film may last an hour
 const READ_EVERY = 0.1
-const MOST_READINGS = 2000
-// Points of the frame read along the way to the hole, and the seconds each one's drift is read over
-const POINTS = 40
-const MOMENT = 1e-3
+const MOST_READINGS = 300
+// Points of the frame read across and down it, the seconds each one's drift is read over, the step on the picture (over the
+// focal length) that says how far the sky moves with a place on it, and how near the dark's edge none is read
+const ACROSS = 9
+const DOWN = 5
+const MOMENT = 1e-2
+const STEP = 1e-3
+const CLEAR = 0.03
 // The picture stops where it moves slower than this share of its pace on both sides, and that pace is this share of the
 // stretch's fastest at least
 const STOP_SHARE = 1 / 3
@@ -20,7 +26,6 @@ const STOP_COUNTS = 0.15
 const RUSH = 3
 // A camera whose every move is slower than this share of its own fastest rests there by its keys: a stop that is meant
 const RESTS = 0.05
-const DEGREE = Math.PI / 180
 const DESCENT_KEYS = ['cameraFall', 'cameraFallLook', 'cameraFallFree']
 
 interface DescentFilm {
@@ -33,59 +38,110 @@ interface DescentFilm {
 
 interface Reading { time: number, pace: number, edge: number, look: number }
 
-/** The picture's drift at every reading of a stretch, in frame's long sides a second; null while there is no descent */
+type Values = (key: string) => (time: number) => number
+
+// The camera of a moment laid as the scene lays it (layFall), from the film's own settings
+function createCamera (valueOf: Values) {
+  const [distance, falls, look, yaw, pitch, roll, lookYaw, lookPitch, spin, tilt, axis] = [
+    'cameraFall', 'cameraFallFree', 'cameraFallLook', 'cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraLookYaw', 'cameraLookPitch', 'blackHoleSpin', 'spinTilt', 'spinAxis'
+  ].map(valueOf)
+  const laid = { ...createFallLaid(), turn: new Float64Array(9) }
+  const pose = new Float64Array(12)
+  const camera: FallCamera = { roll: 0, lookYaw: 0, lookPitch: 0, spin: 0, spinRight: 0, spinUp: 0, spinToward: 0 }
+  return {
+    laid,
+    // The turn alone is asked for, so the point the camera circles is none
+    lay (time: number) {
+      camera.roll = roll(time) * DEGREE
+      camera.lookYaw = lookYaw(time) * DEGREE
+      camera.lookPitch = lookPitch(time) * DEGREE
+      cameraPose(yaw(time) * DEGREE, pitch(time) * DEGREE, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, pose)
+      for (let k = 0; k < 9; k++) laid.turn[k] = pose[k]
+      // Spin Tilt and Spin Axis in the scene (seeSpins of companion.ts), whose y runs down and z away
+      camera.spin = spin(time)
+      const right = -Math.sin(tilt(time) * DEGREE) * Math.sin(axis(time) * DEGREE)
+      const up = Math.sin(tilt(time) * DEGREE) * Math.cos(axis(time) * DEGREE)
+      const toward = Math.cos(tilt(time) * DEGREE)
+      camera.spinRight = pose[0] * right - pose[1] * up - pose[2] * toward
+      camera.spinUp = -(pose[3] * right - pose[4] * up - pose[5] * toward)
+      camera.spinToward = -(pose[6] * right - pose[7] * up - pose[8] * toward)
+      const far = distance(time)
+      laid.fallU = far > 0 ? 1 / far : 0
+      if (laid.fallU === 0) return false
+      layFallView(laid, { cameraFall: far, cameraFallFree: falls(time), cameraFallLook: look(time) }, camera)
+      return laid.fallEdge >= 0
+    }
+  }
+}
+
+const edgeFrame = new Float64Array(4)
+
+// Where the dark's edge stands from straight up, for how fast the camera's way moves it: round a spin too, whose edge moves
+// as a still hole's; inside the horizon, where nothing hovers, the falling camera's
+function edgeOf (u: number, free: boolean) {
+  fallFrame(edgeFrame, u, free || u >= 1)
+  return fallEdge(u, edgeFrame)
+}
+
+/** The picture's drift at every reading of a stretch, in frame's long sides a second; none while there is no descent */
 function readStretch (film: DescentFilm, from: number, to: number) {
-  const valueOf = (key: string) => {
+  const valueOf: Values = key => {
     const track = film.tracks.find(entry => entry.key === key && entry.target === 'settings')
     const still = Number((film.settings as Record<string, unknown>)[key])
-    return (time: number) => track ? trackValue(track, time) : still
+    return time => track ? trackValue(track, time) : still
   }
-  const distance = valueOf('cameraFall')
   const falls = valueOf('cameraFallFree')
   const look = valueOf('cameraFallLook')
-  const roll = valueOf('cameraRoll')
+  const { laid, lay } = createCamera(valueOf)
   const long = Math.max(film.width, film.height)
-  const frame = new Float64Array(4)
-  // The sky's angle seen `across` the frame from its middle, away from straight down, by the camera laid in `frame`
-  const sky = (across: number, u: number, turned: number) => {
-    const up = Math.PI - turned - Math.atan(across)
-    return Math.sign(up) * fallSweep(Math.max(Math.abs(Math.sin(up)), 1e-6), Math.cos(up), u, frame)
-  }
   const every = Math.max(READ_EVERY, (to - from) / MOST_READINGS)
   const readings: Reading[] = []
-  const before = new Float64Array(2 * POINTS)
+  const points = ACROSS * DOWN
+  // The scene's direction at each point, a step right of it and a step down, and whether it is the sky's
+  const before = new Float64Array(9 * points)
+  const seen = new Uint8Array(points)
+  const after = new Float64Array(3)
   for (let time = from + every / 2; time < to - MOMENT; time += every) {
-    const u0 = 1 / distance(time - MOMENT)
-    const u1 = 1 / distance(time + MOMENT)
+    if (!lay(time - MOMENT)) continue
+    const u0 = laid.fallU
+    const placeX = (index: number) => film.width / long * (2 * (index % ACROSS + 0.5) / ACROSS - 1)
+    const placeY = (index: number) => film.height / long * (2 * (Math.floor(index / ACROSS) + 0.5) / DOWN - 1)
+    for (let index = 0; index < points; index++) {
+      const x = placeX(index)
+      const y = placeY(index)
+      seen[index] = 1
+      for (let k = 0; k < 3 && seen[index] === 1; k++) {
+        if (fallSeen(laid, x + (k === 1 ? STEP : 0), y + (k === 2 ? STEP : 0), CLEAR, after)) before.set(after, 9 * index + 3 * k)
+        else seen[index] = 0
+      }
+    }
+    if (!lay(time + MOMENT)) continue
+    const drifts: number[] = []
+    for (let index = 0; index < points; index++) {
+      if (seen[index] === 0 || !fallSeen(laid, placeX(index), placeY(index), CLEAR, after)) continue
+      // The step on the picture that would show the sky's turn there: least squares over the direction's three parts
+      let [xx, xy, yy, xt, yt] = [0, 0, 0, 0, 0]
+      for (let k = 0; k < 3; k++) {
+        const here = before[9 * index + k]
+        const x = (before[9 * index + 3 + k] - here) / STEP
+        const y = (before[9 * index + 6 + k] - here) / STEP
+        const t = (after[k] - here) / (2 * MOMENT)
+        xx += x * x
+        xy += x * y
+        yy += y * y
+        xt += x * t
+        yt += y * t
+      }
+      const whole = Math.max(xx * yy - xy * xy, 1e-18)
+      drifts.push(Math.hypot(yy * xt - xy * yt, xx * yt - xy * xt) / whole)
+    }
+    // Their mean, but for a point where the sky winds up so that a hair of the way is all of its drift
+    const middle = drifts.sort((a, b) => a - b)[drifts.length >> 1] ?? 0
+    const plain = drifts.filter(drift => drift <= 3 * middle)
     const free = falls(time) > 0.5
-    if (!(u0 > 0 && u1 > 0 && Number.isFinite(u0 + u1))) continue
-    const turn = roll(time) * DEGREE
-    // Half the frame along the way to the hole, in the focal length, half the long side
-    const half = Math.min(film.width / Math.max(Math.abs(Math.sin(turn)), 1e-6), film.height / Math.max(Math.abs(Math.cos(turn)), 1e-6)) / long
-    const look0 = look(time - MOMENT) * DEGREE
-    const look1 = look(time + MOMENT) * DEGREE
-    if (!fallFrame(frame, u0, free)) continue
-    const edge0 = fallEdge(u0, frame)
-    const place = (index: number) => half * ((index + 0.5) / (POINTS / 2) - 1)
-    for (let index = 0; index < POINTS; index++) {
-      before[2 * index] = sky(place(index) - 1e-4, u0, look0)
-      before[2 * index + 1] = sky(place(index) + 1e-4, u0, look0)
-    }
-    if (!fallFrame(frame, u1, free)) continue
-    const edge1 = fallEdge(u1, frame)
-    let drift = 0
-    let seen = 0
-    for (let index = 0; index < POINTS; index++) {
-      const up = Math.abs(Math.PI - look0 - Math.atan(place(index)))
-      // Off the dark and its edge, where the sky goes round without end, and off straight up, where the angle turns over
-      if (up > Math.min(edge0, edge1) - 0.02 || up < 0.01) continue
-      const low = sky(place(index) - 1e-4, u1, look1)
-      const high = sky(place(index) + 1e-4, u1, look1)
-      const across = (high - low + before[2 * index + 1] - before[2 * index]) / 4e-4
-      drift += Math.abs((low + high - before[2 * index] - before[2 * index + 1]) / (4 * MOMENT) / across)
-      seen++
-    }
-    readings.push({ time, pace: seen > 0 ? drift / seen / 2 : 0, edge: Math.abs(edge1 - edge0), look: Math.abs(look1 - look0) })
+    readings.push({
+      time, pace: plain.length > 0 ? plain.reduce((sum, drift) => sum + drift, 0) / plain.length / 2 : 0, edge: Math.abs(edgeOf(laid.fallU, free) - edgeOf(u0, free)), look: Math.abs(look(time + MOMENT) - look(time - MOMENT))
+    })
   }
   return readings
 }

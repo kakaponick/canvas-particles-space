@@ -156,6 +156,28 @@ export function mirrorRows (m) {
     m.falling_camera.fallFrame(frame, u, falls > 0.5)
     return frame
   }
+  // The camera round a hole that spins, and the rays both sides of the rows below are handed: Distance r (r_s), the
+  // spin, the angle from its axis, falling (1) or hovering (0)
+  const fallSpunOf = ({ r, a, tilt, falls }) => {
+    const frame = new Array(m.falling_spin.SPUN_FRAME).fill(0)
+    return m.falling_spin.fallSpunFrame(frame, 1 / r, a, Math.cos(tilt), falls > 0.5) ? frame : null
+  }
+  const fallSpunUniforms = input => {
+    const [kappa, gamma, beta, azimuth, a, cosine, sine, r, sigma, delta] = fallSpunOf(input)
+    return { u_fallHole: [a, cosine, sine, r], u_fallSpun: [kappa, gamma, beta, azimuth], u_fallNorth: [0, 1, 0, sigma], u_fallEast: [0, 0, 1, delta] }
+  }
+  const fallSpunRays = ({ keep }) => [
+    [30, 0.9, 1.57, 0], [3, 0.9, 1.2, 0], [1.3, 0.998, 1.57, 0], [1.05, 0.6, 0.4, 0], [0.75, 0.9, 0.02, 0], [30, 0.9, 1.57, 1], [2, 0.3, 1.57, 1], [1, 0.9, 1, 1], [0.6, 0.9, 1.57, 1], [0.5, 0.998, 1.57, 1], [0.2, 0.5, 2, 1]
+  ].flatMap(([r, a, tilt, falls]) => {
+    const input = { r, a, tilt, falls }
+    const frame = fallSpunOf(input)
+    return [[0, 0], [0.4, 0.5], [0.4, 3.5], [0.9, 2], [1.3, 5], [1.6, 0], [1.6, 3.1], [2.1, 1], [2.5, 4]].flatMap(([psi, chi]) => {
+      const [up, north, east] = [Math.cos(psi), Math.sin(psi) * Math.sin(chi), Math.sin(psi) * Math.cos(chi)]
+      const ray = []
+      const lit = m.falling_spin.fallSpunAim(up, north, east, frame, ray)
+      return keep(ray, lit) ? [{ ...input, up, north, east }] : []
+    })
+  })
   const { DISC_CROSSINGS, discRadius, discRay, discRising, discShift } = m.disc_trace
   const { DISC_KERR_CROSSINGS, DISC_KERR_FLOATS, kerrDiscCrossings } = m.disc_kerr
   const { discHeat, discHeatPeak } = m.disc_heat
@@ -1578,6 +1600,48 @@ export function mirrorRows (m) {
       tolerance: 0.0002
     },
     {
+      name: 'fallSpunAim',
+      law: 'the ray a camera going down into a hole that spins sees along a way: how far short of the dark, its energy, its turn, Carter\'s K and its way in',
+      sides: [
+        glsl('composite of the falling camera', 'fallSpunAim', {
+          run: 'vec4 kept; vec4 moves; float open = fallSpunAim(vec3(up, north, east), kept, moves);',
+          gives: ['open', 'kept.w', 'kept.x', 'sqrt(kept.y)', 'moves.z'], uniforms: fallSpunUniforms
+        }),
+        ts('falling_spin.ts', 'fallSpunAim', input => {
+          const ray = []
+          m.falling_spin.fallSpunAim(input.up, input.north, input.east, fallSpunOf(input), ray)
+          return [ray[0], ray[1], ray[2], Math.sqrt(ray[3]), ray[7]]
+        })
+      ],
+      // Hovering and falling from far away to beside the ergosphere, the horizon and the second horizon, over a pole and
+      // over the equator; every ray that had an energy far away
+      inputs: fallSpunRays({ keep: ray => ray[1] > 0.02 }),
+      tolerance: 0.0001
+    },
+    {
+      name: 'fallSpunSky',
+      law: 'where the ray a camera going down into a hole that spins sees comes from',
+      sides: [
+        glsl('composite of the falling camera', 'fallSpunSky', {
+          run: 'vec4 kept; vec4 moves; float open = fallSpunAim(vec3(up, north, east), kept, moves); vec3 sky = fallSpunSky(open, kept, moves);',
+          gives: ['sky.x', 'sky.y', 'sky.z'], uniforms: fallSpunUniforms
+        }),
+        ts('falling_spin.ts', 'fallSpunSky', input => {
+          const frame = fallSpunOf(input)
+          const ray = []
+          const sky = [0, 0, 0]
+          m.falling_spin.fallSpunAim(input.up, input.north, input.east, frame, ray)
+          m.falling_spin.fallSpunSky(frame, ray, sky)
+          return sky
+        })
+      ],
+      // The same cameras' rays from the sky, those a hundredth short of the dark's edge and nearer left out: there a
+      // float's last digit turns a ray by more
+      inputs: fallSpunRays({ keep: (ray, lit) => lit && (Math.abs(ray[0]) > 0.01) }),
+      // Radians: a pixel of a 4K frame is some 0.0005
+      tolerance: 0.0003
+    },
+    {
       name: 'lineLight',
       law: 'the colour and the brightness of a line of one wavelength, which the falling camera sees shifted',
       sides: [
@@ -1709,7 +1773,7 @@ export function mirrorRows (m) {
       // comovingTimedPoints solves it, its time comovingLightTime's, the root by bisection
       sides: [
         glsl('step', 'retardedDelay', {
-          run: `imageGrowth = g; imageMass = 1.0; vec4 hole = vec4(0.0, 0.0, hz, 1000.0); vec3 eye = vec3(0.0, 0.0, 1000.0); vec3 at = vec3(px, py, pz); ` +
+          run: 'imageGrowth = g; imageMass = 1.0; vec4 hole = vec4(0.0, 0.0, hz, 1000.0); vec3 eye = vec3(0.0, 0.0, 1000.0); vec3 at = vec3(px, py, pz); ' +
             `vec3 from = at - vec3(0.0, 0.0, 1000.0); float unit = hz / ${SHADOW_RADII.toFixed(8)}; ` +
             'vec3 speed = from * (max(comoving(from).x, 0.000001) * imageGrowth * light / unit); vec2 kept = vec2(0.0); vec3 left; vec3 reached; ' +
             'vec2 delay = retardedDelay(at, speed, vec3(0.0), vec3(0.0), hole, eye, light, 0.0, 1.0, false, kept, false, -1.0, left, reached); ' +

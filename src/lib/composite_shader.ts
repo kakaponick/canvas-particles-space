@@ -20,6 +20,7 @@ import { SKY_ROWS, SKY_UNIFORMS, SKY_SENT, WEB_GLSL, SPACE_NOISE_GLSL, PLASMA_GL
 import { BODIES_ROWS, DISC_ROWS, NEUTRON_ROWS, NEUTRON_GLSL, DISC_LIGHT_GLSL, HORIZON_GLSL, OVAL_MAIN, BODIES_MAIN, DISC_MAIN } from './composite_bodies'
 import { PLANET_ROWS, PLANET_SENT, PLANET_UNIFORMS, PLANET_GLSL } from './composite_planet'
 import { FALL_ROWS, FALL_GLOBALS, FALL_GLSL, fallMain } from './falling_camera'
+import { FALL_SPUN_GLSL, FALL_SPUN_ROWS } from './falling_spin'
 import { LENS_ROWS, LENS_GLOBALS, LENS_GLSL, LENS_MAIN, ABSORB_MAIN } from './composite_lens'
 import { CRITICAL_IMPACT, SHADOW_RADII } from './units'
 import { RING_BEND_JOIN } from './ring_modes'
@@ -55,7 +56,7 @@ const LAYER_ROWS = {
 // Every packed uniform of the pass: each part's table is declared where its part's plain uniforms are, and
 // the renderer makes its uniforms from this one (rowUniforms in particle_renderer.ts)
 export const COMPOSITE_ROWS = {
-  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
+  ...LAYER_ROWS, ...LENS_ROWS, ...FALL_ROWS, ...FALL_SPUN_ROWS, ...DISC_ROWS, ...BODIES_ROWS, ...NEUTRON_ROWS, ...ECHO_ROWS, ...ECHO_MOVING_ROWS, ...PLANET_ROWS, ...SHOW_ROWS, ...SKY_ROWS, ...GRID_ROWS, ...FILM_ROWS
 }
 
 // The settings the pass reads as they are, by the store's keys: each is a float of its own, u_<key>, declared
@@ -110,6 +111,7 @@ ${SENT_GLSL}
 ${declareRows(LENS_ROWS)}
 #ifdef FALLING
 ${declareRows(FALL_ROWS)}
+${declareRows(FALL_SPUN_ROWS)}
 #endif
   // The Ray Traced lens is on (u_trace_camera, 1 / the camera's distance, is 0 with no lens)
 #define LENS_TRACED (u_trace_camera > 0.0)
@@ -308,6 +310,8 @@ ${CAMERA_WAVE_GLSL}
 
 #ifdef FALLING
 ${FALL_GLSL}
+
+${FALL_SPUN_GLSL}
 #endif
 
 #ifdef BLAST_ECHO

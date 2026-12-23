@@ -1,6 +1,6 @@
 # The camera that goes down into the hole
 
-Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to a hole that does not spin, hovering at each distance or in free fall from rest far away.
+Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_camera.ts`, whose header derives each law): the sky as a camera sees it on its way straight down to the hole, hovering at each distance or in free fall from rest far away; round a hole that spins by `src/lib/falling_spin.ts`.
 
 ## Its rays, dark and light
 
@@ -11,7 +11,9 @@ Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_came
 - **A star is a point**: the bend moves it and multiplies its light by its image's size over its own, and leaves its size on the picture. So a sky squeezed into a ring is many faint stars, not specks under a pixel.
 - **Colour**: a star's tint and the dust's starlight are black bodies of that colour's heat (`heatOfColor`), seen at g T; the nebula's two lines stand at another wavelength (`shiftedLine`), so overhead at the horizon they have gone into the infrared. What has no heat and no line (the web, the plasma, the grid) takes g^Beaming alone.
 
-`Reads:` Orbit Angle and Elevation as the sky's turn, the head and the roll (`layFall`); Redshift and Beaming; the hole's Size only as whether there is one.
+- **Look turns the head, so the sky with the hole**: the pass takes the camera's turn with Look in it (`fallTurn`), and what is overhead stays so whatever the camera looks at.
+
+`Reads:` Orbit Angle and Elevation as the sky's turn, the head and the roll (`layFall`); the spin and its axis as the camera sees them (`seeSpins`); Redshift and Beaming; the hole's Size only as whether there is one.
 
 `Changes with it:` a light new to the sky joins `SKY_LIT_MAIN` with a shift of its own, or `SKY_FAR_MAIN`. A thing of the scene drawn from the falling camera joins `fallMain`, along its own rays.
 
@@ -19,6 +21,18 @@ Descent (`cameraFall`, `cameraFallFree`, `cameraFallLook`; `src/lib/falling_came
 
 `Gated:` a variant of the composite of its own (`FALLING_VARIANT`), wanted alone, so no other frame carries it. While it compiles the scene's own camera shows.
 
+## Round a hole that spins
+
+- **One frame for both ways to be there** (`fallSpunFrame`): a boost along the hole's own two light rays, then one east; Doran's rain (2000) falling, the static observer hovering. It divides by 0 at no horizon. The falling camera's azimuth in the coordinates that run through the horizon is a closed quadrature, so the sky winds as it goes.
+- **Where the camera's view ends**: hovering at the ergosphere, which over a pole is the horizon; falling at the second horizon, past which Kerr's inside is unstable. The frame is black from there.
+- **The dark is a rule, not a table** (`fallSpunAim`): the light that circles for ever with a ray's lambda has one radius and one K, a cubic's root; the ray's own K against it says dark or sky, and its slope on the picture the edge's share of a pixel.
+- **The way to the sky** (`fallSpunSky`): sixteen places of the radius's integral in the variable that opens the near double root, then the latitude as a point on the sphere, by the angle it goes. Good to 0.001 radian but within 0.05 r_s of a slow spin's second horizon.
+- **Three rays a pixel**: the sky's step along each side of the pixel gives the star's place, its size and its light.
+
+`Checked:` `scripts/laws/fall.mjs` (each ray, its energy and the dark against the photon followed back in Kerr and Schild's coordinates from a camera whose legs are laid from the metric alone; the hovering camera's sky against the lens's Kerr ray; spin 0 against the still hole's), the mirror rows `fallSpunAim` and `fallSpunSky`.
+
+`Gated:` a branch of the same variant, `u_fallHole_spin` above 0.
+
 ## What it leaves out
 
-A first version, agreed with the operator (the yes and its facts over the module's code): the hole's spin, and everything but the sky, the field, discs, flows, stars in orbit, a second hole, the sheet, the title and a blast. They are stepped and not drawn.
+A first version, agreed with the operator (the yes and its facts over the module's code): everything but the sky, the field, discs, flows, stars in orbit, a second hole, the sheet, the title and a blast. They are stepped and not drawn.

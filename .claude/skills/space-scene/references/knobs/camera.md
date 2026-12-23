@@ -50,6 +50,14 @@ measured in").
 - The colour: a glowing gas has lines, which go through the rainbow and out of sight; dust (`nebulaReach` 0,
   `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue. Its light grows a
   thousandfold on the way: `particleBeam` 1.2 to 2 holds the frame, as an eye grown used to it.
-- Orbit Angle and Elevation choose which part of the sky lies overhead; Move, Pan and the hole's place do nothing.
+- `blackHoleSpin`: over the equator (the axis square to the way down: `spinTilt` 90 with the orbit at rest) the dark is
+  flat on the side whose space comes toward the camera, an egg at 0.95 as it closes, and the sky winds round it. Hovering
+  still ends at 1, above the horizon, and there the sky draws together 90 degrees off straight up, toward the side the
+  turn comes from: a look plane that holds that side (`spinAxis` -90 at `cameraRoll` 0) keeps it in the frame, `cameraFallLook`
+  88 at the end. Over a pole the dark is round and one hovers to the horizon.
+- Free fall round a spin ends at the second horizon, (1 - sqrt(1 - a^2)) / 2: 0.28 at 0.9, 0.34 at 0.95; black under it.
+  The bluest light stands on the dark's edge at the side the turn comes from, and grows without end as it nears.
+- Orbit Angle and Elevation choose which part of the sky lies overhead and, round a spin, how far from its axis the
+  camera goes down; Look turns the sky with the hole; Move, Pan and the hole's place do nothing.
 - Only the sky is drawn (Stars, Nebula, Cosmic Web, Plasma, Lensed Grid): particles, discs, orbiting stars, a second
-  hole, the title and a blast are not, and a spin does nothing.
+  hole, the title and a blast are not.

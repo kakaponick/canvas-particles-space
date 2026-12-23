@@ -33,10 +33,100 @@ function followed (psi, r0) {
   return null
 }
 
+// Round a hole that spins: Kerr and Schild's own coordinates, Cartesian and one through both horizons (lengths in M, the
+// spin along z), where the light's Hamiltonian is flat space's less 2 H (l . p)^2. The radius, f = 2 H and l at a place
+function kerrSchild ([x, y, z], a) {
+  const b = x * x + y * y + z * z - a * a
+  const r2 = 0.5 * (b + Math.sqrt(b * b + 4 * a * a * z * z))
+  const r = Math.sqrt(r2)
+  return { r, f: 2 * r * r2 / (r2 * r2 + a * a * z * z), l: [(r * x + a * y) / (r2 + a * a), (r * y - a * x) / (r2 + a * a), z / r] }
+}
+const plus = (one, two, times) => one.map((value, k) => value + times * two[k])
+const dot = (one, two) => one.reduce((sum, value, k) => sum + value * two[k], 0)
+const cross = (one, two) => [one[1] * two[2] - one[2] * two[1], one[2] * two[0] - one[0] * two[2], one[0] * two[1] - one[1] * two[0]]
+
+// The photon the camera at `r0`, `theta` and the azimuth `phi` sees along (up, north, east), followed back by Runge and
+// Kutta's fourth order: the direction it comes from and its energy there, null where it comes from no sky. The camera's
+// legs are laid here from the metric and its velocity alone: north against theta, east the gradient of the azimuth it
+// keeps (Doran's, falling) or the turn's own way (hovering), up what is left
+function kerrFollowed ({ a, r0, theta, phi, falls }, [up, north, east]) {
+  const [s, c, sp, cp] = [Math.sin(theta), Math.cos(theta), Math.sin(phi), Math.cos(phi)]
+  const from = [(r0 * cp - a * sp) * s, (r0 * sp + a * cp) * s, r0 * c]
+  const here = kerrSchild(from, a)
+  const l4 = [1, ...here.l]
+  const metric = (one, two) => -one[0] * two[0] + one[1] * two[1] + one[2] * two[2] + one[3] * two[3] + here.f * dot(l4, one) * dot(l4, two)
+  const unit = way => way.map(value => value / Math.sqrt(metric(way, way)))
+  // A step of r, of theta and of the azimuth
+  const byR = [0, s * cp, s * sp, c]
+  const byTheta = [0, (r0 * cp - a * sp) * c, (r0 * sp + a * cp) * c, -r0 * s]
+  const byPhi = [0, -from[1], from[0], 0]
+  const round = r0 * r0 + a * a
+  const fall = Math.sqrt(2 * r0 * round)
+  let still
+  if (falls) {
+    // dr = -sqrt(2 r (r^2 + a^2)) / Sigma of its own time, and as much time as leaves it the energy 1 of rest far away
+    const pace = -fall / (r0 * r0 + a * a * c * c)
+    const moves = plus(byR.map(value => pace * value), byPhi, pace * a / (round + fall))
+    const time = [1, 0, 0, 0]
+    still = plus(moves, time, (-1 - metric(moves, time)) / metric(time, time))
+  } else {
+    still = [1 / Math.sqrt(1 - here.f), 0, 0, 0]
+  }
+  const square = way => plus(way, still, metric(way, still))
+  const toNorth = unit(square(byTheta)).map(value => -value)
+  let toEast = square(byPhi)
+  if (falls) {
+    const steps = [byR, byTheta, byPhi].map(way => way.slice(1))
+    const size = dot(steps[0], cross(steps[1], steps[2]))
+    const slope = plus(cross(steps[0], steps[1]), cross(steps[1], steps[2]), -a / (round + fall)).map(value => value / size)
+    const along = here.f * dot(here.l, slope)
+    toEast = [along, ...plus(slope, here.l, -along)]
+  }
+  toEast = unit(toEast)
+  let toUp = square(byR)
+  toUp = plus(toUp, toNorth, -metric(toUp, toNorth))
+  toUp = unit(plus(toUp, toEast, -metric(toUp, toEast)))
+  // Its own way is against the look
+  const way = plus(plus(plus(still, toUp, -up), toNorth, -north), toEast, -east)
+  const along = here.f * dot(l4, way)
+  const pt = -way[0] + along
+  let p = plus(way.slice(1), here.l, along)
+  let q = from
+  const rate = (q, p) => {
+    const at = place => { const { f, l } = kerrSchild(place, a); const w = dot(l, p) - pt; return [f * w * w, f, l, w] }
+    const [, f, l, w] = at(q)
+    const pushed = [0, 1, 2].map(k => {
+      const h = 1e-5 * (1 + Math.abs(q[k]))
+      const beside = side => at(q.map((value, j) => value + (j === k ? side * h : 0)))[0]
+      return (beside(1) - beside(-1)) / (4 * h)
+    })
+    return [plus(p, l, -f * w), pushed]
+  }
+  const horizon = 1 + Math.sqrt(1 - a * a)
+  for (let n = 0; n < 6e4; n++) {
+    const { r } = kerrSchild(q, a)
+    if (r > 4e4) {
+      const [moves] = rate(q, p)
+      return { from: moves.map(value => -value / Math.hypot(...moves)), energy: -pt }
+    }
+    const h = -0.012 * Math.min(r, 2 * Math.abs(r - horizon) + 0.15 * r) / (Math.hypot(...p) + Math.abs(pt))
+    const one = rate(q, p)
+    const two = rate(plus(q, one[0], h / 2), plus(p, one[1], h / 2))
+    const three = rate(plus(q, two[0], h / 2), plus(p, two[1], h / 2))
+    const four = rate(plus(q, three[0], h), plus(p, three[1], h))
+    const step = k => one[k].map((value, j) => h / 6 * (value + 2 * two[k][j] + 2 * three[k][j] + four[k][j]))
+    q = plus(q, step(0), 1)
+    p = plus(p, step(1), 1)
+    if (!(Math.hypot(...p) < 1e5 * (1 + Math.abs(pt)))) return null
+  }
+  return null
+}
+
 const PLACES = [20, 3, 1.6, 1.5, 1.4, 1, 0.5, 0.1, 0.02]
 
 export default function fall ({ law }, m) {
-  const { fallFrame, fallSweep, fallEdge, fallDoublings, lineLight, heatOfColor, layFall, createFallLaid } = m.falling_camera
+  const { fallFrame, fallSweep, fallEdge, fallDoublings, fallSeen, lineLight, heatOfColor, layFall, createFallLaid } = m.falling_camera
+  const { SPUN_FRAME, fallSpunAim, fallSpunFrame, fallSpunSky } = m.falling_spin
   const { traceSweep } = m.lens_trace
   const { SHADOW_RADII } = m.units
   // What the camera r away counts a photon by, in free fall and hovering
@@ -57,7 +147,7 @@ export default function fall ({ law }, m) {
     for (const r of PLACES) {
       const edge = fallEdge(1 / r, falling(r))
       t.is(`from ${r} r_s a ray a thousandth short of the edge comes from the sky`, followed(edge - 0.001, r) === null ? 1 : 0, 0)
-      t.is(`and one a thousandth past it does not`, followed(edge + 0.001, r) === null ? 1 : 0, 1)
+      t.is('and one a thousandth past it does not', followed(edge + 0.001, r) === null ? 1 : 0, 1)
     }
     // At the horizon tan(psi / 2) = b_c; at the middle half of the view
     t.near('its edge at the horizon, 2 atan(b_c)', fallEdge(1, falling(1)), 2 * Math.atan(SHADOW_RADII), 1e-12)
@@ -121,18 +211,121 @@ export default function fall ({ law }, m) {
     }
   })
 
-  law('Look turns the falling camera from the hole to straight up, and its head from there', t => {
+  // The camera r (r_s) from the middle of a hole of spin a, `tilt` degrees from its axis, and what it sees along a way
+  const spun = (r, a, tilt, falls) => {
+    const frame = new Array(SPUN_FRAME).fill(0)
+    const stands = fallSpunFrame(frame, 1 / r, a, Math.cos(tilt * Math.PI / 180), falls)
+    return { frame, stands, a, r0: 2 * r, theta: tilt * Math.PI / 180, phi: frame[3], falls }
+  }
+  const spunSeen = (camera, way) => {
+    const ray = []
+    const from = [0, 0, 0]
+    if (!fallSpunAim(...way, camera.frame, ray)) return null
+    fallSpunSky(camera.frame, ray, from)
+    return { from, energy: ray[1] }
+  }
+  const wayOf = (psi, chi) => [Math.cos(psi), Math.sin(psi) * Math.sin(chi), Math.sin(psi) * Math.cos(chi)]
+  const apart = (one, two) => Math.hypot(...one.map((value, k) => value - two[k]))
+
+  law('Round a hole that spins the camera going down sees each ray come from where the photon followed back from it came from, hovering and falling, outside the horizon and inside', t => {
+    for (const [r, a, tilt, falls] of [
+      [6, 0.9, 90, false], [1.3, 0.9, 90, false], [1.05, 0.998, 90, false], [1, 0.9, 1, false],
+      [6, 0.9, 90, true], [1.5, 0.9, 60, true], [0.8, 0.9, 90, true], [0.6, 0.9, 90, true], [0.4, 0.9, 30, true], [0.6, 0.998, 90, true], [0.3, 0.5, 75, true]
+    ]) {
+      const camera = spun(r, a, tilt, falls)
+      const [s, c] = [Math.sin(camera.theta), Math.cos(camera.theta)]
+      let widest = 0
+      let shift = 0
+      let parted = 0
+      for (const [psi, chi] of [[0.02, 0], [0.5, 2], [1, 3.14], [1, 4], [1.4, 1], [1.7, 5], [2.1, 2.5], [2.6, 0.3]]) {
+        const seen = spunSeen(camera, wayOf(psi, chi))
+        const met = kerrFollowed(camera, wayOf(psi, chi))
+        if (!seen || !met) {
+          parted += seen || met ? 1 : 0
+          continue
+        }
+        const [x, y, z] = met.from
+        widest = Math.max(widest, apart(seen.from, [s * x + c * z, s * z - c * x, y]))
+        shift = Math.max(shift, Math.abs(seen.energy - met.energy))
+      }
+      if (r === 0.6 && a === 0.9) {
+        // Light all but at rest against the hole's own way out, which no sky sent: its turn is too great to have come in
+        for (const east of [-0.6, -0.63, -0.66, -0.7]) parted += (spunSeen(camera, [-Math.sqrt(1 - east * east), 0, east]) === null) === (kerrFollowed(camera, [-Math.sqrt(1 - east * east), 0, east]) === null) ? 0 : 1
+      }
+      const name = `${falls ? 'falling' : 'hovering'} ${r} r_s from spin ${a}, ${tilt} degrees from its axis`
+      t.is(`${name}, the rays one calls dark and the other sky`, parted, 0)
+      t.below(`${name}, the widest gap in radians`, widest, 2e-4)
+      t.below(`${name}, the widest gap of the light's energy`, shift, 1e-9)
+    }
+  })
+
+  law('The hovering camera round a hole that spins sees the lens\'s own sky, and at no spin the still hole\'s', t => {
+    for (const [a, tilt] of [[0.9, 90], [0.998, 50], [0.5, 120]]) {
+      const camera = spun(3, a, tilt, false)
+      for (const [psi, chi] of [[0.7, 1], [1.4, 4], [2, 0.2], [2, 3.3]]) {
+        const lens = [0, 0, 0]
+        // The lens counts from straight at the hole, its right the east and its ahead the way in
+        m.kerr_trace.kerrRay(Math.PI - psi, chi, a, camera.theta, 1 / 3, lens)
+        t.below(`3 r_s from spin ${a} at ${psi}, ${chi}, apart`, apart(spunSeen(camera, wayOf(psi, chi)).from, [-lens[2], lens[1], lens[0]]), 2e-4)
+      }
+    }
+    for (const falls of [false, true]) {
+      const camera = spun(1.6, 1e-6, 90, falls)
+      const frame = falls ? falling(1.6) : hovering(1.6)
+      for (const share of [0.2, 0.7, 0.95]) {
+        const psi = share * fallEdge(1 / 1.6, frame)
+        const sweep = fallSweep(Math.sin(psi), Math.cos(psi), 1 / 1.6, frame)
+        t.below(`at spin 0, ${falls ? 'falling' : 'hovering'}, ${share} of the way to the dark, apart`, apart(spunSeen(camera, wayOf(psi, 1)).from, wayOf(sweep, 1)), 1e-4)
+      }
+    }
+  })
+
+  law('No camera hovers inside the ergosphere, and none falls past the second horizon', t => {
+    t.is('over the equator of spin 0.9 one hovers at 1.001 r_s', spun(1.001, 0.9, 90, false).stands ? 1 : 0, 1)
+    t.is('and none at 0.999', spun(0.999, 0.9, 90, false).stands ? 1 : 0, 0)
+    // The horizon of spin 0.9 is at 0.718 r_s, the second at 0.282
+    t.is('over its pole one hovers at 0.72', spun(0.72, 0.9, 0, false).stands ? 1 : 0, 1)
+    t.is('and none at 0.717', spun(0.717, 0.9, 0, false).stands ? 1 : 0, 0)
+    t.is('one falls at 0.29', spun(0.29, 0.9, 90, true).stands ? 1 : 0, 1)
+    t.is('and none is drawn at 0.28', spun(0.28, 0.9, 90, true).stands ? 1 : 0, 0)
+    // Beside the ergosphere the sky draws together toward the side the turn comes from
+    const beside = spun(1.0005, 0.9, 90, false)
+    t.is('beside the ergosphere the sky lies against the turn', spunSeen(beside, [0.05, 0, -0.99875]) ? 1 : 0, 1)
+    t.is('and none of it straight up', spunSeen(beside, [1, 0, 0]) ? 1 : 0, 0)
+  })
+
+  law('Look turns the falling camera from the hole to straight up, the sky with the hole, and its head from there', t => {
     const colors = { starWarm: { r: 1, g: 0.8, b: 0.6 }, starCool: { r: 0.6, g: 0.8, b: 1 }, nebulaStarlight: { r: 0.6, g: 0.8, b: 1 } }
-    const up = (look, head = {}, shadow = 1) => {
-      const laid = { ...createFallLaid(), ...colors }
-      layFall(laid, { cameraFall: 0.5, cameraFallFree: 1, cameraFallLook: look, gravityRedshift: 1 }, { roll: 0, lookYaw: 0, lookPitch: 0, ...head }, shadow)
+    const lay = (look, head = {}, shadow = 1, distance = 0.5) => {
+      const camera = { roll: 0, lookYaw: 0, lookPitch: 0, spin: 0, spinRight: 0, spinUp: 0, spinToward: 0, ...head }
+      const turn = new Float64Array(12)
+      m.camera_pose.cameraPose(0.4, -0.3, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, turn)
+      const laid = { ...createFallLaid(), ...colors, turn }
+      layFall(laid, { cameraFall: distance, cameraFallFree: 1, cameraFallLook: look, gravityRedshift: 1 }, camera, shadow)
       return laid
     }
     const seen = (name, laid, x, y, z) => t.near(name, Math.hypot(laid.fallUp[0] - x, laid.fallUp[1] - y, laid.fallUp[2] - z), 0, 1e-12)
-    seen('looking at the hole, straight up is behind the camera', up(0), 0, 0, -1)
-    seen('looking level, straight up is the top of the picture', up(90), 0, -1, 0)
-    seen('looking straight up, it is ahead', up(180), 0, 0, 1)
-    seen('the head turned up 30 degrees from level sees it 60 off', up(90, { lookPitch: Math.PI / 6 }), 0, -Math.cos(Math.PI / 6), 0.5)
-    t.is('with no hole nothing falls', up(180, {}, 0).fallU, 0)
+    seen('looking at the hole, straight up is behind the camera', lay(0), 0, 0, -1)
+    seen('looking level, straight up is the top of the picture', lay(90), 0, -1, 0)
+    seen('looking straight up, it is ahead', lay(180), 0, 0, 1)
+    seen('the head turned up 30 degrees from level sees it 60 off', lay(90, { lookPitch: Math.PI / 6 }), 0, -Math.cos(Math.PI / 6), 0.5)
+    t.is('with no hole nothing falls', lay(180, {}, 0).fallU, 0)
+    // The scene's direction of a way the camera sees: its turn taken back
+    const scene = (laid, way) => [0, 1, 2].map(k => way[0] * laid.fallTurn[k] + way[1] * laid.fallTurn[3 + k] + way[2] * laid.fallTurn[6 + k])
+    const head = { roll: 0.7, lookYaw: 0.2, lookPitch: -0.1 }
+    for (const look of [40, 90, 180]) t.below(`whatever it looks at, the same of the sky is overhead (Look ${look})`, apart(scene(lay(look, head), lay(look, head).fallUp), scene(lay(0, head), lay(0, head).fallUp)), 1e-12)
+    // Far off, where nothing is bent, a turn of the look carries every star across the picture by as much
+    const star = [0, 0, 0]
+    const moved = [0, 0, 0]
+    fallSeen(lay(90, {}, 1, 1e7), 0, 0, 0.01, star)
+    fallSeen(lay(100, {}, 1, 1e7), 0, Math.tan(10 * Math.PI / 180), 0.01, moved)
+    t.below('a star 10 degrees lower on the picture once the camera looks 10 degrees higher', apart(star, moved), 2e-3)
+    // The spin's axis: one that points along the picture's up, seen level with the hole ahead, is the camera's north, and
+    // the turn goes to its right, as the lens has it
+    const spins = { spin: 0.9, spinUp: 0.9 }
+    const legs = lay(0, spins)
+    t.below('the north along the picture\'s up', apart(legs.fallNorth, [0, -1, 0]), 1e-12)
+    t.below('the east along its right', apart(legs.fallEast, [1, 0, 0]), 1e-12)
+    t.near('over a pole the legs are square and whole', Math.hypot(...lay(35, { spin: 0.9, spinToward: 0.9 }).fallEast), 1, 1e-12)
   })
 }

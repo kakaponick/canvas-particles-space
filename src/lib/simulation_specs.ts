@@ -456,10 +456,11 @@ export const SIMULATION_SETTING_SPECS = {
     cameraLookYaw: spoken(spec('Look Aside', -180, 180, 1, deg(0), 'Camera looks right of the hole; − = left', { default: 0 }), 'Camera Look Aside'),
     // Ends: ±89, a degree short of straight up and down, where the camera's up is lost (precision)
     cameraLookPitch: spoken(spec('Look Up', -89, 89, 1, deg(0), 'Camera looks above the hole; − = below', { default: 0 }), 'Camera Look Up'),
-    // Ends: 0, off; 50, where the picture stops: the dark is 6 degrees across there, as from any camera so far. Its step
+    // Ends: 0, off; 50, where the picture stops: the dark is 6 degrees across there, as from any camera so far. Round a
+    // hole that spins a falling camera's view ends above 0, at the second horizon (fallSpunFrame). Its step
     // is the nearest to the horizon a hovering camera is wanted at: the sky is 9 degrees across there
-    cameraFall: curved(spoken(spec('Distance', 0, 50, 0.001, rs(3), 'To the centre; 1 = horizon, 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Descent Distance'), 3),
-    cameraFallFree: spoken(choice('Motion', DESCENTS, 'Free fall goes inside; hovering ends at 1', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Motion'),
+    cameraFall: curved(spoken(spec('Distance', 0, 50, 0.001, rs(3), 'To centre; 1 = horizon (no spin), 0 = off', { default: 0, gate: ['blackHoleSize'] }), 'Descent Distance'), 3),
+    cameraFallFree: spoken(choice('Motion', DESCENTS, 'Free fall goes inside; hovering stops at 1', { default: 0, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Motion'),
     // Ends: its own range, straight down at the hole and straight up out of it
     cameraFallLook: spoken(spec('Look', 0, 180, 1, deg(0), '0 = at the hole, 180 = straight up', { default: 180, gate: ['cameraFall', 'blackHoleSize'] }), 'Descent Look'),
     // Ends: ±1 100, where the picture stops: the hole leaves the frame, half a 16:9 frame's long side across,

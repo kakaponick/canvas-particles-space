@@ -286,6 +286,11 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   // What it counts a photon's energy and its way in by (fallFrame)
   fallFrame: Float64Array
   fallEdge: number
+  // The camera's turn with Look in it, and, round a hole that spins, its frame (fallSpunFrame) and its north and east
+  fallTurn: Float64Array
+  fallSpun: Float64Array
+  fallNorth: Float64Array
+  fallEast: Float64Array
   fallRedshift: number
   fallWarm: number
   fallCool: number
@@ -3497,9 +3502,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       'feed', own.ringLit ? settings.companionRingFeed : 0,
       'base', settings.companionRingBase)
     put3(gl, u.pairDepth, 'throughSecond', settings.pairLensMain, 'throughMain', settings.pairLensCompanion, 'nearer', settings.pairNearer)
-    setUniform3f(gl, u.turnRight, settings.turn[0], settings.turn[1], settings.turn[2])
-    setUniform3f(gl, u.turnDown, settings.turn[3], settings.turn[4], settings.turn[5])
-    setUniform3f(gl, u.turnAhead, settings.turn[6], settings.turn[7], settings.turn[8])
+    const turn = settings.fallU > 0 ? settings.fallTurn : settings.turn
+    setUniform3f(gl, u.turnRight, turn[0], turn[1], turn[2])
+    setUniform3f(gl, u.turnDown, turn[3], turn[4], turn[5])
+    setUniform3f(gl, u.turnAhead, turn[6], turn[7], turn[8])
     // The sky's centre, moved from the middle of the screen toward the field's vanishing point by Sky Centre, the
     // focal length it is seen through, half the long side, and its sphere's radius, all CSS pixels
     placeSky(settings)
@@ -3514,6 +3520,16 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       const counts = settings.fallFrame
       put4(gl, u.fallFrame, 'energy', counts[0], 'energyUp', counts[1], 'inward', counts[2], 'inwardUp', counts[3])
       put2(gl, u.fallDust, 'kelvin', settings.fallDust, '', 0)
+      // Round a hole that spins; the spin 0 leaves the rest unread
+      const spun = settings.fallSpun
+      put4(gl, u.fallHole, 'spin', spun[4], 'cos', spun[5], 'sin', spun[6], 'r', spun[7])
+      if (spun[4] > 0) {
+        const north = settings.fallNorth
+        const east = settings.fallEast
+        put4(gl, u.fallSpun, 'kappa', spun[0], 'gamma', spun[1], 'beta', spun[2], 'azimuth', spun[3])
+        put4(gl, u.fallNorth, 'way.x', north[0], 'way.y', north[1], 'way.z', north[2], 'sigma', spun[8])
+        put4(gl, u.fallEast, 'way.x', east[0], 'way.y', east[1], 'way.z', east[2], 'delta', spun[9])
+      }
     }
     put4(gl, u.skyLens, 'centre.x', skyCentreX, 'centre.y', skyCentreY, 'focal', skyFocal, 'radius', skyRadius)
     // The main hole's direction through that camera, and the right and down square to it (composite_lens.ts),

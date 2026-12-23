@@ -1,5 +1,5 @@
-// The camera that goes down into the hole: what it sees of the sky on the way straight down to a hole that does not spin
-// (Schwarzschild), by either of the two ways to be there.
+// The camera that goes down into the hole: what it sees of the sky on the way straight down, by either of the two ways to
+// be there. Here round a hole that does not spin (Schwarzschild); falling_spin.ts has the one that does.
 // - Hovering, it is lowered as slowly as one likes, at rest at each distance, its engines or its rope holding it. All light
 //   reaches it bluer alike, 1 / sqrt(1 - r_s / r) times, and the dark closes over it: half of all it sees at the photon
 //   sphere, and at the horizon the whole sky is a point straight up. Nothing hovers at the horizon or inside, so there its
@@ -18,12 +18,11 @@
 //   the photon sphere's or the camera stands outside it; where it moves out it has turned at its nearest point, outside the
 //   photon sphere. Every other ray comes from the hole, and is dark (fallEdge).
 //
-// A simplification (the operator's yes of 23.12.2026: "a first version: a hole that does not spin, the stars and the
-// nebula"): the frame seen so holds the sky alone (the stars, the nebula, the web, the plasma, the Lensed Grid), and the
-// hole's spin is left out. The particles, the discs and flows, the orbiting stars, a second hole, the sheet, the blast and
-// the title are not drawn while the camera falls, at any distance. Nature's law for them needs each body's rays from the
-// falling camera, a solve a body in the step and in every line program; a spin's, Kerr's ray in the rain's frame (Doran
-// 2000), whose inside holds a second horizon.
+// A simplification (the operator's yes of 23.12.2026: "a first version: the stars and the nebula"): the frame seen so holds
+// the sky alone (the stars, the nebula, the web, the plasma, the Lensed Grid). The particles, the discs and flows, the
+// orbiting stars, a second hole, the sheet, the blast and the title are not drawn while the camera falls, at any distance.
+// Nature's law for them needs each body's rays from the falling camera, a solve a body in the step and in every line
+// program.
 
 import { CRITICAL_IMPACT, DEGREE, PHOTON_SPHERE } from './units'
 import { carlsonRF } from './quadrature'
@@ -34,6 +33,7 @@ import { SCREEN_GAMMA } from './shift_light'
 import { type SceneColor, createSceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
 import type { UniformRows } from './uniform_rows'
+import { fallSpunAim, fallSpunFrame, fallSpunSky, SPUN_FRAME, SPUN_RAY } from './falling_spin'
 
 // How near the photon sphere's impact parameter a ray is followed: at it the sweep has no end, so this is precision's
 const NEAR_CRITICAL = 1e-5
@@ -180,11 +180,21 @@ export const FALL_ROWS = {
 
 // What the composite is handed of the falling camera (CompositeSettings of particle_renderer.ts holds it): 1 / its
 // distance, 0 while it does not fall
-export interface FallLaid {
+export interface FallView {
   fallU: number
   fallUp: Float64Array
   fallFrame: Float64Array
   fallEdge: number
+  // The camera's turn in the scene, its rows right, down and ahead: the composite's own (`turn`) with Look in it
+  fallTurn: Float64Array
+  // Round a hole that spins (falling_spin.ts): the camera's frame, its spin 0 round one that does not, and its north and
+  // east in the camera's own
+  fallSpun: Float64Array
+  fallNorth: Float64Array
+  fallEast: Float64Array
+  turn: ArrayLike<number>
+}
+export interface FallLaid extends FallView {
   fallRedshift: number
   fallWarm: number
   fallCool: number
@@ -193,33 +203,125 @@ export interface FallLaid {
   starCool: SceneColor
   nebulaStarlight: SceneColor
 }
-export const createFallLaid = () => ({ fallU: 0, fallUp: new Float64Array(3), fallFrame: new Float64Array(4), fallEdge: 0, fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0 })
+export const createFallLaid = () => ({
+  fallU: 0, fallUp: new Float64Array(3), fallFrame: new Float64Array(4), fallEdge: 0, fallTurn: new Float64Array(9), fallSpun: new Float64Array(SPUN_FRAME),
+  fallNorth: new Float64Array(3), fallEast: new Float64Array(3), fallRedshift: 1, fallWarm: 0, fallCool: 0, fallDust: 0
+})
 
 const headPose = new Float64Array(12)
+const lookPose = new Float64Array(12)
+const looked = new Float64Array(9)
+
+// What layFall reads of the camera's record: its roll and its head (radians), and the hole's spin as it sees it before Look
+// turns it (seeSpins of companion.ts), along its right, up and back toward it
+export interface FallCamera {
+  roll: number
+  lookYaw: number
+  lookPitch: number
+  spin: number
+  spinRight: number
+  spinUp: number
+  spinToward: number
+}
 
 /**
  * Lays the falling camera of a frame, a stage of advance (scene.ts) calls it after the sky's: Fall Look turns the camera
- * from straight down (0) to straight up (180), then its head and its roll as the camera's own (`roll`, `lookYaw`,
- * `lookPitch`, radians). The camera's circle turns the sky round it, so Orbit Angle and Elevation choose over which side of
- * the hole it falls. None where there is no hole (`shadowRadius` 0)
+ * from straight down (0) to straight up (180), the sky with the hole, then its head and its roll as the camera's own. The
+ * camera's circle stands it over one side of the hole, so Orbit Angle and Elevation choose the sky overhead and, round a
+ * hole that spins, how far from the spin's axis it goes down. None where there is no hole (`shadowRadius` 0)
  */
-export function layFall (
-  composite: FallLaid, state: SimulationSettings, camera: { roll: number, lookYaw: number, lookPitch: number }, shadowRadius: number
-) {
+export function layFall (composite: FallLaid, state: SimulationSettings, camera: FallCamera, shadowRadius: number) {
   composite.fallU = state.cameraFall > 0 && shadowRadius > 0 ? 1 / state.cameraFall : 0
   if (composite.fallU === 0) return
-  cameraPose(0, 0, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, headPose)
-  // The hole lies as far below the middle of the picture as the camera looks up from it; the picture's y runs down
-  const look = state.cameraFallLook * DEGREE
-  const down = Math.sin(look)
-  const ahead = Math.cos(look)
-  for (let row = 0; row < 3; row++) composite.fallUp[row] = -(headPose[3 * row + 1] * down + headPose[3 * row + 2] * ahead)
-  // Where a hovering camera cannot be it sees nothing
-  composite.fallEdge = fallFrame(composite.fallFrame, composite.fallU, state.cameraFallFree > 0.5) ? fallEdge(composite.fallU, composite.fallFrame) : -1
+  layFallView(composite, state, camera)
   composite.fallRedshift = state.gravityRedshift
   composite.fallWarm = heatOfColor(composite.starWarm)
   composite.fallCool = heatOfColor(composite.starCool)
   composite.fallDust = heatOfColor(composite.nebulaStarlight)
+}
+
+/** Lays where the falling camera is, how it stands and what it counts light by: all of layFall but the colours */
+export function layFallView (composite: FallView, state: Pick<SimulationSettings, 'cameraFall' | 'cameraFallFree' | 'cameraFallLook'>, camera: FallCamera) {
+  const { fallUp, fallNorth, fallEast, fallTurn, turn } = composite
+  // Look comes before the head and the roll: what a direction the camera sees before it is seen as after it
+  cameraPose(0, 0, camera.roll, camera.lookYaw, camera.lookPitch, 0, 0, 0, 0, headPose)
+  cameraPose(0, 0, 0, 0, state.cameraFallLook * DEGREE, 0, 0, 0, 0, lookPose)
+  for (let row = 0; row < 3; row++) {
+    // Straight down is straight ahead before both; the picture's y runs down
+    let down = 0
+    for (let k = 0; k < 3; k++) down += headPose[3 * row + k] * lookPose[3 * k + 2]
+    fallUp[row] = -down
+    for (let column = 0; column < 3; column++) {
+      let sum = 0
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) sum += headPose[3 * row + k] * lookPose[3 * k + j] * headPose[3 * column + j]
+      looked[3 * row + column] = sum
+    }
+  }
+  for (let row = 0; row < 3; row++) {
+    for (let column = 0; column < 3; column++) {
+      fallTurn[3 * row + column] = looked[3 * row] * turn[column] + looked[3 * row + 1] * turn[3 + column] + looked[3 * row + 2] * turn[6 + column]
+    }
+  }
+  const falls = state.cameraFallFree > 0.5
+  if (camera.spin > 0) {
+    // The spin's axis as the camera sees it, and the north and the east the camera's legs are laid by; over a pole any do
+    const size = Math.hypot(camera.spinRight, camera.spinUp, camera.spinToward)
+    let cosine = 0
+    for (let row = 0; row < 3; row++) {
+      fallNorth[row] = (looked[3 * row] * camera.spinRight - looked[3 * row + 1] * camera.spinUp - looked[3 * row + 2] * camera.spinToward) / size
+      cosine += fallNorth[row] * fallUp[row]
+    }
+    cosine = Math.min(Math.max(cosine, -1), 1)
+    let across = 0
+    for (let row = 0; row < 3; row++) {
+      fallNorth[row] -= cosine * fallUp[row]
+      across += fallNorth[row] * fallNorth[row]
+    }
+    if (across < 1e-12) {
+      const least = Math.abs(fallUp[0]) < 0.6 ? 0 : 1
+      for (let row = 0; row < 3; row++) fallNorth[row] = (row === least ? 1 : 0) - fallUp[least] * fallUp[row]
+      across = 1 - fallUp[least] * fallUp[least]
+    }
+    for (let row = 0; row < 3; row++) fallNorth[row] /= Math.sqrt(across)
+    for (let row = 0; row < 3; row++) fallEast[row] = fallNorth[(row + 1) % 3] * fallUp[(row + 2) % 3] - fallNorth[(row + 2) % 3] * fallUp[(row + 1) % 3]
+    composite.fallEdge = fallSpunFrame(composite.fallSpun, composite.fallU, camera.spin, cosine, falls) ? 1 : -1
+  } else {
+    composite.fallSpun.fill(0)
+    // Where a hovering camera cannot be it sees nothing
+    composite.fallEdge = fallFrame(composite.fallFrame, composite.fallU, falls) ? fallEdge(composite.fallU, composite.fallFrame) : -1
+  }
+}
+
+const spunRay = new Float64Array(SPUN_RAY)
+const spunSky = new Float64Array(3)
+
+/**
+ * The scene's direction the camera `laid` sees at (x, y) of its picture, right and down of its middle over the focal length,
+ * into `out`; false where it sees the dark, or stands so near its edge, within `clear` of it, that the sky goes round
+ * without end. What the card draws for a pixel, for what reads the picture without one
+ */
+export function fallSeen (laid: FallView, x: number, y: number, clear: number, out: Float64Array | number[]) {
+  const { fallUp, fallNorth, fallEast, fallTurn, fallSpun, fallFrame, fallU } = laid
+  if (laid.fallEdge < 0) return false
+  const size = 1 / Math.sqrt(x * x + y * y + 1)
+  const view = [x * size, y * size, size]
+  const cosine = view[0] * fallUp[0] + view[1] * fallUp[1] + view[2] * fallUp[2]
+  const seen = [0, 0, 0]
+  if (fallSpun[4] > 0) {
+    const north = view[0] * fallNorth[0] + view[1] * fallNorth[1] + view[2] * fallNorth[2]
+    const east = view[0] * fallEast[0] + view[1] * fallEast[1] + view[2] * fallEast[2]
+    if (!fallSpunAim(cosine, north, east, fallSpun, spunRay) || Math.abs(spunRay[0]) < clear) return false
+    fallSpunSky(fallSpun, spunRay, spunSky)
+    for (let k = 0; k < 3; k++) seen[k] = spunSky[0] * fallUp[k] + spunSky[1] * fallNorth[k] + spunSky[2] * fallEast[k]
+  } else {
+    const side = view.map((part, k) => part - cosine * fallUp[k])
+    const sine = Math.max(Math.hypot(side[0], side[1], side[2]), 1e-9)
+    if (Math.atan2(sine, cosine) > laid.fallEdge - clear) return false
+    const sweep = fallSweep(sine, cosine, fallU, fallFrame)
+    for (let k = 0; k < 3; k++) seen[k] = Math.cos(sweep) * fallUp[k] + Math.sin(sweep) / sine * side[k]
+  }
+  for (let k = 0; k < 3; k++) out[k] = seen[0] * fallTurn[k] + seen[1] * fallTurn[3 + k] + seen[2] * fallTurn[6 + k]
+  return true
 }
 
 // What the sky's texts read of the falling camera (composite_sky.ts), before them in the pass
@@ -290,6 +392,44 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
     return inward > 0.0 ? away - near : away + near;
   }
 
+  // The sky through a pixel round a hole that does not spin: how much of the pixel it fills, its light's energy far away,
+  // and where its light comes from and how that moves with the pixel in the globals
+  float fallRoundSeen (vec2 frag, float px, out float energy) {
+    energy = 1.0;
+    // The ray's angle from straight up and the way it leaves it toward, from lengths
+    vec3 view = normalize(cameraRay(frag));
+    float cosine = dot(view, u_fall_up);
+    vec3 side = view - cosine * u_fall_up;
+    float sine = max(length(side), 0.000001);
+    side /= sine;
+    float psi = atan(sine, cosine);
+    // The dark's edge across a pixel of the screen
+    float pixelAngle = px * view.z / (u_skyLens_focal * u_pixelRatio);
+    float seen = clamp(0.5 + (u_fallLook_edge - psi) / pixelAngle, 0.0, 1.0);
+    if (seen <= 0.0) return 0.0;
+    // No nearer the edge than a tenth of a pixel, where the ray goes round the hole without end
+    psi = min(psi, u_fallLook_edge - 0.1 * pixelAngle);
+    vec2 at = vec2(sin(psi), cos(psi));
+    float sweep = fallSweep(at, u_fall_u);
+    // How fast the sweep grows with the angle, over a small step of it toward straight up
+    float stepBack = min(0.002, 0.25 * psi);
+    float slope = max((sweep - fallSweep(vec2(sin(psi - stepBack), cos(psi - stepBack)), u_fall_u)) / stepBack, 0.0001);
+    float round = sin(sweep);
+    vec3 turned = cross(u_fall_up, side);
+    lensLook = cos(sweep) * u_fall_up + round * side;
+    lensBehind = 1.0;
+    fallAlong = cos(sweep) * side - round * u_fall_up;
+    fallRound = turned;
+    // A step of the angle seen, on the picture (a perspective's), over what it is where the ray comes from
+    float widened = sine / (abs(round) < 0.0001 ? 0.0001 : round);
+    vec3 alongSeen = cosine * side - sine * u_fall_up;
+    fallAlongPx = u_skyLens_focal * (alongSeen.xy * view.z - view.xy * alongSeen.z) / (view.z * view.z * slope);
+    fallRoundPx = u_skyLens_focal * (turned.xy * view.z - view.xy * turned.z) / (view.z * view.z) * widened;
+    fallGain = abs(widened) / slope;
+    energy = u_fallFrame_energy + u_fallFrame_energyUp * at.y;
+    return seen;
+  }
+
   // A line's light, linear in the screen's primaries, and in w how bright it is to the eye (lineLight)
   vec4 lineLight (float nanometres) {
     vec2 x = (vec2(nanometres) - vec2(595.8, 446.8)) / vec2(33.33, 19.44);
@@ -310,38 +450,16 @@ export const FALL_GLSL = `  // Radians a ray that has turned nowhere sweeps betw
 
 // main, in the falling camera's variant of the pass: the sky alone, seen along the rays the camera's fall lets in. "sky"
 // the text of the lights that have a heat or a line of their own, "rest" of those whose colour has none
-export const fallMain = (sky: string, rest: string) => `    // The ray's angle from straight up and the way it leaves it toward, from lengths
-    vec3 view = normalize(cameraRay(frag));
-    float cosine = dot(view, u_fall_up);
-    vec3 side = view - cosine * u_fall_up;
-    float sine = max(length(side), 0.000001);
-    side /= sine;
-    float psi = atan(sine, cosine);
-    // The dark's edge across a pixel of the screen
-    float pixelAngle = px * view.z / (u_skyLens_focal * u_pixelRatio);
-    float seen = clamp(0.5 + (u_fallLook_edge - psi) / pixelAngle, 0.0, 1.0);
+export const fallMain = (sky: string, rest: string) => `    float energy = 1.0;
+    float seen = 0.0;
+    if (u_fallHole_spin > 0.0) {
+      if (u_fallLook_edge >= 0.0) seen = fallSpunSeen(frag, px, energy);
+    } else {
+      seen = fallRoundSeen(frag, px, energy);
+    }
     vec3 color = vec3(0.0);
     if (seen > 0.0) {
-      // No nearer the edge than a tenth of a pixel, where the ray goes round the hole without end
-      psi = min(psi, u_fallLook_edge - 0.1 * pixelAngle);
-      vec2 at = vec2(sin(psi), cos(psi));
-      float sweep = fallSweep(at, u_fall_u);
-      // How fast the sweep grows with the angle, over a small step of it toward straight up
-      float stepBack = min(0.002, 0.25 * psi);
-      float slope = max((sweep - fallSweep(vec2(sin(psi - stepBack), cos(psi - stepBack)), u_fall_u)) / stepBack, 0.0001);
-      float round = sin(sweep);
-      vec3 turned = cross(u_fall_up, side);
-      lensLook = cos(sweep) * u_fall_up + round * side;
-      lensBehind = 1.0;
-      fallAlong = cos(sweep) * side - round * u_fall_up;
-      fallRound = turned;
-      // A step of the angle seen, on the picture (a perspective's), over what it is where the ray comes from
-      float widened = sine / (abs(round) < 0.0001 ? 0.0001 : round);
-      vec3 alongSeen = cosine * side - sine * u_fall_up;
-      fallAlongPx = u_skyLens_focal * (alongSeen.xy * view.z - view.xy * alongSeen.z) / (view.z * view.z * slope);
-      fallRoundPx = u_skyLens_focal * (turned.xy * view.z - view.xy * turned.z) / (view.z * view.z) * widened;
-      fallGain = abs(widened) / slope;
-      fallShift = -u_fallLook_redshift * log2(max(u_fallFrame_energy + u_fallFrame_energyUp * at.y, 0.000001));
+      fallShift = -u_fallLook_redshift * log2(max(energy, 0.000001));
       fallHydrogen = shiftedLine(u_nebulaHydrogen, ${HYDROGEN_LINE.toFixed(1)}, fallShift);
       fallOxygen = shiftedLine(u_nebulaOxygen, ${OXYGEN_LINE.toFixed(1)}, fallShift);
       fallStarlight = u_nebulaStarlight * shiftedHeat(u_fallDust_kelvin, fallShift, u_particleBeam) / blackBodyLight(u_fallDust_kelvin);
