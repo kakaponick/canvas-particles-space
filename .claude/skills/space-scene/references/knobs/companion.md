@@ -57,6 +57,9 @@ plane's precession needs a spin on either hole and `companionPrecession` above 0
   `companionDistance` leaves 6, down to 7.7 and 11 as it reaches 0 (`companionSize` 0.8). Held high to the
   end, the sheet round the merger breaks into spikes. Frame it wide and plain: `blackHoleSize` 3.5, square
   cells (`gridCell` 3, `gridRings` 0), `cameraPitch` -60, no particles (`films/fourth_dimension/clips/03_ripple.js`).
+- A merger deepens the main well by the second hole's mass in a moment, and the sheet, lifted by that depth
+  (`gridLift`), rises with it: a camera low over it is under it from then on. At `blackHoleSize` 6 and
+  `companionSize` 0.8 `cameraPitch` -55 stays above through the ringing and -65 does not.
 - Crests seen while the pair still circles: two crests stand as far apart as light runs in half a turn, and a
   turn's time goes as the gap to the 1.5, so a wide pair sends long, low crests no lift raises without first
   folding the wells into needles. Bring the pair close instead, the Binary preset: `companionDistance` 2.2, a

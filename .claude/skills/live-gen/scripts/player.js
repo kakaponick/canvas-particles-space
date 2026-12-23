@@ -184,7 +184,8 @@ const add = stage => {
 }
 const taken = line => !line.includes(': REJECTED ')
 e.tell = (list, when = 'after') => {
-  if (when === 'after') { const lines = list.map(add); save(); return lines }
+  // (a film writes each frame only what its tracks move, so what is lit now stays lit)
+  if (when === 'after') { const lines = list.map(add); save(); if (e.playing) s.set(lightAhead(e.playing)); return lines }
   const queue = e.stages, plannedWas = planned
   e.stages = []; planned = read()
   const lines = list.map(add)
@@ -252,6 +253,22 @@ const listen = () => {
   on('keydown', v => { if (!v.ctrlKey && !v.metaKey && !v.target.closest?.('input,textarea,[contenteditable],[role="menu"],[role="dialog"]') && keys.has(v.key.toLowerCase())) hand() })
 }
 
+// What comes in with the stages of the next seconds stands lit by its slider's least from the moment it is told, too
+// faint to see, so its programs are built by the time it is shown: on a page that has not drawn them before a flow and
+// the sheet take the driver 23 s together, and a stage whose effect is not built plays without it (`unbuilt`)
+const AHEAD = 45
+const LIGHTS = { flowA: 0.01, flowB: 0.01, flowC: 0.01, nebula: 0.01, gridSheet: 0.01, gridSky: 0.01, gridLattice: 0.01, gridHorizon: 0.01, cosmicWeb: 0.01, fieldLines: 0.05 }
+let ahead = {}
+const lightAhead = stage => {
+  const lit = {}
+  let left = AHEAD
+  for (const next of e.stages) {
+    for (const [key, least] of Object.entries(LIGHTS)) if (!state[key] && !(key in stage.to) && goal(next.to[key] ?? 0) > 0) lit[key] = least
+    if ((left -= next.T) < 0) break
+  }
+  return ahead = lit
+}
+
 const run = async () => {
   const mine = e.turn = {}, on = () => e.turn === mine
   let wasHeld = false
@@ -264,16 +281,18 @@ const run = async () => {
       if (!flight || e.held || wasHeld) rest()
       const path = flyTo(stage, state.flowTrace > 0 || goal(stage.to.flowTrace ?? 0) > 0 || mayMerge({ ...state, ...(stage.to.companionSize !== undefined && { companionSize: goal(stage.to.companionSize) }) }))
       const tracks = e.held ? tracksOf(stage, state, STEERED.filter(key => key !== 'blackHoleSize')) : { ...tracksOf(stage, state, STEERED), ...path }
-      await play({ duration: stage.T, warmup: 0, settings: { ...state }, tracks, fade: 0 })
+      await play({ duration: stage.T, warmup: 0, settings: { ...state, ...lightAhead(stage) }, tracks, fade: 0 })
       let seen = !stage.name
       while (on() && !e.cut && !(!stage.name && e.stages.length)) {
         const t = s.film.liveTime(); if (!t?.running) break
         if (!seen && t.second > stage.T * 0.6 && !document.hidden) { seen = true; const { canvas, ...light } = await look(); Object.assign(rec, light, { fps: s.readout().fps }); e.shots.push({ name: stage.name, canvas }); if (e.shots.length > SHOTS) e.shots.shift() }
+        rec.unbuilt = Math.max(rec.unbuilt ?? 0, s.readout().compiling && t.second > stage.T / 2 ? s.readout().compiling : 0)
         await wait(40)
       }
       if (!on()) return
       const t = s.film.liveTime(), whole = !t?.running
       state = read()
+      for (const key of Object.keys(ahead)) state[key] = 0
       if (whole) for (const [key, v] of Object.entries(stage.to)) if (!STEERED.includes(key)) state[key] = goal(v)
       if (!e.held) flownTo(whole ? stage.T : t.second)
       wasHeld = e.held

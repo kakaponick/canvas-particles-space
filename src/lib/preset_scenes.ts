@@ -672,7 +672,9 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
   },
   // A pair that closes by its own waves at twice nature's rate (Peters' law): slowly at first, then the
   // chirp, the merger and the ringing of the hole it leaves, over the sheet. The gap is the pair's state:
-  // once merged it stays one hole until another preset has been applied
+  // once merged it stays one hole until another preset has been applied. The sheet is lifted by the main well's
+  // depth, which the merger makes 1.7 times deeper: at 65 degrees of tilt it rose past the camera there, which
+  // saw it from below from then on
   {
     id: 'merger',
     name: 'Merger',
@@ -681,7 +683,7 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
     sets: {
       fieldEnabled: false,
       cameraYaw: 0,
-      cameraPitch: -65,
+      cameraPitch: -55,
       blackHoleSize: 6,
       companionSize: 0.8,
       companionDistance: 5,

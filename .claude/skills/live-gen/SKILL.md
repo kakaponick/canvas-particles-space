@@ -27,7 +27,10 @@ ahead of them; `scripts/player.js` plays it and flies the camera.
 
    The show opens from the scene the user already has. The same line goes on with a show that a reload of the
    page interrupted.
-3. **The first dozen stages** (step 2), told at once, so the user waits for nothing.
+3. **The first dozen stages** (step 2), told at once, so the user waits for nothing. The first three move what the
+   page already shows, its light, its size and the camera: what is new to a page has its shaders built first, up to
+   half a minute after a landing changed them. The player starts on them as soon as a stage is told, and
+   `unbuilt` above 0 in `shown` is a stage that played without its effect: tell its event again later.
 
 Done when two `status()` calls name two different stages, the second one's `errors` is empty and `changed` of
 the stages in `shown` is above 0.3 (healthy neighbours differ by 0.36 to 3): the first seconds of a show look right in a show that is stuck.
