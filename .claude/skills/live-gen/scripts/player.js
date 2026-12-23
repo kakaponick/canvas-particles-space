@@ -75,9 +75,12 @@ const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null')
 const saved = kept && Date.now() - kept.at < LOST ? kept : null
 const old = window.liveGen
 const from = old ?? saved
-const e = { stages: [], told: [], barred: {}, handUntil: 0, ...(from && { stages: from.stages, told: from.told, barred: from.barred, handUntil: old?.handUntil ?? 0 }), now: null, idle: 0, log: [], errors: [], shots: [], k, flow, cam }
+// The stage it was in is played again: from its start after a reload, whose settings were kept there, or from where
+// the scene stands. Left out, what it was to leave behind (a star gone, a shadow back) would never come
+const broken = from?.playing?.name ? [old ? { ...from.playing, pre: {} } : from.playing] : []
+const e = { stages: [], told: [], barred: {}, handUntil: 0, ...(from && { stages: [...broken, ...from.stages], told: from.told.filter(name => name !== broken[0]?.name), barred: from.barred, handUntil: old?.handUntil ?? 0 }), now: null, idle: 0, log: [], errors: [], shots: [], k, flow, cam }
 let state = old || !saved ? read() : { ...read(), ...saved.state }
-const save = () => localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), state, stages: e.stages, told: e.told, barred: e.barred }))
+const save = () => localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), state, playing: e.playing, stages: e.stages, told: e.told, barred: e.barred }))
 
 // ---- The camera. It is a heavy thing of its own: the stages say only where it should come to, and it follows
 // through a lag and a critically damped spring, its speed carried from one stage into the next, so it never
