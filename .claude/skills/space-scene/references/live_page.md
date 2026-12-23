@@ -61,5 +61,7 @@ What a live film leaves on the page:
 - **Its seconds.** A wait for a second and a screenshot are two calls, the second landing a second or two
   later: judge a second by `space.mjs preview` at it, or on the page after `film.liveStop({ keep: true })`
   with that second's values set.
-- **Its settings.** A tab closed without `film.liveStop` keeps the film's settings, saved: on a page a live
-  film has played on, apply the Default preset (`space.preset.apply`) before judging anything.
+- **Its settings**, until `film.liveStop`: the page's own come back with it, and a page closed or reloaded
+  under the film opens with them, since a film in the scene is not written into the saved ones.
+
+An endless show on the user's page, told as it plays, is the `live-gen` skill.

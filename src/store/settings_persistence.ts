@@ -1,5 +1,6 @@
 // Keeps the current settings in this browser across reloads. Only what differs from the defaults is
 // stored, so a setting the visitor never touched keeps following the defaults of the page.
+import { useFilmStore } from './film_store'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { DEFAULT_PRESET, DEFAULT_PRESET_ID, isBuiltInPreset, usePresetStore } from './preset_store'
 import {
@@ -105,6 +106,11 @@ export function holdForComparison (hold: boolean) {
   compared = hold
 }
 
+// Whether what stands in the store is another's and not the viewer's: the film mode's, a comparison's, or that
+// of a film played in the page's own scene (film_in_scene.ts), which writes it every frame and puts the
+// viewer's back when it stops. A page closed or reloaded under such a film opens with the viewer's own
+const lent = () => held || compared || useFilmStore.getState().inScene
+
 // Applies the stored settings and keeps them up to date; call before the first render
 export function startSettingsPersistence () {
   restoreSettings()
@@ -112,7 +118,7 @@ export function startSettingsPersistence () {
   let saveTimer = 0
   let unsaved = false
   const saveIfNeeded = () => {
-    if (!unsaved) return
+    if (!unsaved || lent()) return
     unsaved = false
     saveSettings()
   }
@@ -135,10 +141,14 @@ export function startSettingsPersistence () {
   }
 
   useParticleStore.subscribe((state, previous) => {
-    if (!held && !compared && settingsChanged(state, previous)) scheduleSave()
+    if (!lent() && settingsChanged(state, previous)) scheduleSave()
   })
   usePresetStore.subscribe((state, previous) => {
     if (state.activeId !== previous.activeId) scheduleSave()
+  })
+  // The film in the scene over: what it leaves, the viewer's put back or its own kept, is the viewer's now
+  useFilmStore.subscribe((state, previous) => {
+    if (previous.inScene && !state.inScene) scheduleSave()
   })
   window.addEventListener('pagehide', saveNow)
   document.addEventListener('visibilitychange', () => {
