@@ -828,7 +828,8 @@ function SceneFps () {
 }
 
 // The preset in use, as a document's name stands in its window's bar, with a word once the setup was changed
-// from it; a press opens the presets, where it is saved. Looking round changes no setup
+// from it; a press opens the presets, where it is saved. Looking round changes no setup. It asks the bar for
+// its least width alone and grows to its name where there is room, so a long name folds nothing
 function PresetInUse () {
   const { name, changed } = usePresetInUse()
   const shown = useCardShown('presets')
@@ -840,7 +841,7 @@ function PresetInUse () {
       aria-label={`Preset in use: ${name}${changed ? ', changed' : ''}. Open the presets`}
       title={changed ? `${name}, changed since it was applied: the presets save it` : `The preset in use: ${name}`}
       onClick={event => useWorkspace.getState().show('presets', event.currentTarget.getBoundingClientRect().left, event.currentTarget)}
-      className="flex h-6 min-w-[4.5rem] shrink items-center gap-1.5 px-1.5 text-micro text-ink-2 transition-colors duration-100 hover:text-ink"
+      className="flex h-6 w-0 min-w-[4.5rem] max-w-max grow items-center gap-1.5 px-1.5 text-micro text-ink-2 transition-colors duration-100 hover:text-ink"
     >
       <span className="truncate font-medium text-ink">{name}</span>
       {changed && <span className="shrink-0">· changed</span>}
@@ -941,11 +942,13 @@ function Bar ({ whole }: { whole: boolean }) {
   const tools = useRef<HTMLDivElement>(null)
   // What stands in the room between the families and the tools and cannot be cut short: the bar folds for it
   const comparing = useHistory(state => state.comparing)
-  const fold = useFold(ref, comparing ?? '')
+  const fps = useParticleStore(state => state.fpsCounter)
+  const fold = useFold(ref, `${comparing ?? ''} ${fps}`)
   const roving = useRoving(tools)
   const named = fold === 0 || fold === 2
   // A film on show has its own full screen, of its stage, in its transport: the page's leaves the bar then
   const filmLoaded = useFilmStore(state => state.entry !== null)
+  const filmNote = useFilmStore(state => state.open && state.tweaking)
   return (
     <header
       ref={ref}
@@ -963,8 +966,9 @@ function Bar ({ whole }: { whole: boolean }) {
             {fold >= 2 ? <AllFamilies /> : <Families />}
           </nav>
           {/* The film the deck stands for, the preset on show in place of the settings, and the room between
-              the families and the bar's right end */}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 px-2 max-md:hidden">
+              the families and the bar's right end. It is never narrower than what it holds, which would lie
+              over the families unseen by the bar's measure; a film's title alone is cut short to fit */}
+          <div className={cn('flex flex-1 items-center justify-end gap-2 px-2 max-md:hidden', filmNote && 'min-w-0')}>
             <SceneFps />
             {/* Folded to its marks the bar has no room for a name: the Presets row of the menu says it */}
             {comparing ? <Comparing /> : fold < MOST_FOLDED && <PresetInUse />}

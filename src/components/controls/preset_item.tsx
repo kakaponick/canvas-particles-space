@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Save, Trash2 } from 'lucide-react'
+import { Copy, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const itemAction = cn(
@@ -16,13 +16,15 @@ interface PresetItemProps {
   active: boolean
   // The current setup differs from the active preset
   modified: boolean
-  // A built-in preset can be applied, never updated or deleted
+  // A built-in preset can be applied, never copied, updated or deleted
   builtIn: boolean
   // What the update saves into the preset: "the current settings"
   subject: string
   // Drawn after the name, such as a mark for a preset saved with the scene
   badge?: ReactNode
   onApply: () => void
+  // Puts the preset's settings, as saved, on the clipboard
+  onCopy: () => void
   onUpdate: () => void
   onDelete: () => void
   className?: string
@@ -32,8 +34,8 @@ interface PresetItemProps {
 // One preset, a row on the panel's grid: a filled mark and the ink's full weight say which one is on; a
 // click applies it; the active one says when the setup has moved away from it and offers to save the change
 // into it; deleting takes a second press, and the focus then moves to the neighbouring preset instead of
-// falling back to the page. The two actions keep their places at the row's end whether or not they are
-// there, and the second press stands in both, so the name never moves
+// falling back to the page. A saved preset's three actions (update, copy, delete) keep their places at the
+// row's end whether or not they are there, and the second press stands in all, so the name never moves
 function PresetItem ({
   id,
   name,
@@ -44,6 +46,7 @@ function PresetItem ({
   subject,
   badge,
   onApply,
+  onCopy,
   onUpdate,
   onDelete,
   className,
@@ -90,8 +93,8 @@ function PresetItem ({
         {changed && <span className="shrink-0 font-normal text-ink-2">changed</span>}
       </button>
 
-      {/* Two places, kept for every preset: a built-in one leaves them empty */}
-      <div className="flex w-12 shrink-0 items-stretch justify-end max-md:w-[5.5rem]">
+      {/* Three places, kept for every saved preset; a built-in one has no actions and gives its name the room */}
+      <div className={cn('flex shrink-0 items-stretch justify-end', !builtIn && 'w-[4.5rem] max-md:w-[8.25rem]')}>
         {!builtIn && confirming && (
           <button
             type="button"
@@ -133,6 +136,17 @@ function PresetItem ({
             className={itemAction}
           >
             <Save aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {!builtIn && !confirming && (
+          <button
+            type="button"
+            aria-label={`Copy the settings of ${name}`}
+            title="Copy its settings as text"
+            onClick={onCopy}
+            className={itemAction}
+          >
+            <Copy aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         )}
         {!builtIn && !confirming && (

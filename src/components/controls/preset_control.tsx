@@ -10,7 +10,7 @@ import {
 } from '../../store/preset_store'
 import type { SimulationPreset } from '../../lib/simulation_presets'
 import { changedFrom } from '../../hooks/use_preset_in_use'
-import { copySetupLink, exportSetup, pickSetupFile } from '../../store/setup_share'
+import { copyPresetSettings, copySetupLink, exportSetup, pickSetupFile } from '../../store/setup_share'
 import { applyPresetSaid } from '../deck/commands'
 import PresetItem, { PresetStorageAlert } from './preset_item'
 import PresetSaveForm from './preset_save_form'
@@ -138,6 +138,7 @@ function PresetControl () {
               // One step, whatever it moves: Ctrl+Z brings back the settings it replaced, and the line over the
               // scene says so
               onApply={() => applyPresetSaid(preset.id, preset.name, modified)}
+              onCopy={() => copyPresetSettings(preset)}
               onUpdate={() => updatePreset(preset.id)}
               onDelete={() => deletePreset(preset.id)}
               className="shrink-0"

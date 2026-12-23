@@ -2,7 +2,7 @@
 // back. What is written is what stands off the defaults alone, as a saved preset is (preset_store.ts), so it
 // stays short and follows the defaults where it says nothing; what is read is checked as a saved preset is
 // (readSimulationSettings), so a file from an older page, or one edited by hand, still opens.
-import { changedSimulationSettings, pickSimulationSettings, readSimulationSettings, type SimulationSettings } from '../lib/simulation_presets'
+import { changedSimulationSettings, pickSimulationSettings, readSimulationSettings, type SimulationPreset, type SimulationSettings } from '../lib/simulation_presets'
 import { ownSettings } from './own_settings'
 import { useParticleStore, type ParticleState } from './particle_store'
 import { DEFAULT_PRESET, activePresetOf, usePresetStore } from './preset_store'
@@ -54,6 +54,18 @@ export function setupLink () {
 export function copySetupLink () {
   navigator.clipboard.writeText(setupLink()).then(
     () => sayOverScene('Link copied', 'It opens the scene with these settings'),
+    () => sayOverScene('The browser kept the clipboard closed')
+  )
+}
+
+/**
+ * A preset's settings as it was saved, put on the clipboard as the text of a settings file: readable where it
+ * is pasted, its `settings` what window.space.set takes, and kept as a .json it opens by Load file
+ */
+export function copyPresetSettings ({ name, settings }: Readonly<SimulationPreset>) {
+  const file: SetupFile = { app: APP, setup: 1, name, settings: changed(settings) }
+  navigator.clipboard.writeText(JSON.stringify(file, null, 2)).then(
+    () => sayOverScene('Settings copied', name),
     () => sayOverScene('The browser kept the clipboard closed')
   )
 }

@@ -165,11 +165,11 @@ CLAUDE.md's "UX" says how a UI change is judged; here are the rules the deck kee
   `workspace_store.ts`), Single-key Shortcuts among them: off, `/`, `?`, H and `\` do nothing.
 - **A preset says what it shows, and a setup is passed on** (`preset_control.tsx`, `setup_share.ts`). Under
   the card's first line, which keeps no reset, a strip that stays as the list scrolls shows the preset under
-  the pointer or the focus, else the one in use: its still (`public/presets/<id>.webp`, as `docs/settings.md`
-  says; a saved one has none) beside its name and what it shows. Then, over the list: Save as; Copy link,
-  which carries what stands off the defaults after the address's `#` and, opened or put into the address
-  of the page as it stands, lays it over the page's own settings as one step; Save file, the same with the presets saved in this browser; Load file, one step,
-  its presets joining the saved.
+  the pointer or the focus, else the one in use: its still (`public/presets/<id>.webp`, `docs/settings.md`;
+  a saved one has none) beside its name and what it shows. Then, over the list: Save as; Copy link, which
+  carries what stands off the defaults after the address's `#` and, opened or put into the standing page's
+  address, lays it over the page's own settings as one step; Save file, the same with the saved presets;
+  Load file, one step, its presets joining the saved. A saved preset's row copies it as such a file's text.
 - **A film's timeline is a dock under its player** (`film_timeline.tsx`), opened and closed by the transport's
   Timeline button, which shows it open, or by T: a lane to each thing the film moves, named as its setting,
   with its value at the playhead and its keys at their seconds. A picked key shows its second, its value and
