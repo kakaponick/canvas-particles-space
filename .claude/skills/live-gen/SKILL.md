@@ -87,8 +87,9 @@ The show plays while you wait, so each tick writes more than the wait takes. Kee
 3. Tell stages until `left` is above 480, from the settings `plan().ends` gives.
 4. Schedule the wakeup for `left` minus 120 seconds.
 
-Done when `left` is above 480 and every line of `tell` is ok. A tick that finds `hidden` true tells nothing:
-the show stands while nobody sees the tab. `idle` above 0 is the seconds the viewer watched a still scene:
+Done when `left` is above 480 and every line of `tell` is ok. A tick that finds `hidden` true, or `fps` under
+10 with `visible` false in `preview_status` (the panel shows something else and the app slows the tab), tells
+nothing: the show stands while nobody sees the tab. `idle` above 0 is the seconds the viewer watched a still scene:
 tell more a tick.
 
 A page reloaded by a landing or a save has lost the player, and its evaluate says `liveGen is not defined`:

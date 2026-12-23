@@ -285,6 +285,10 @@ const lightAhead = stage => {
   return ahead = lit
 }
 
+// The hole back to the middle of the page over a stage: the cursor it followed before the show, or a hand, may have left
+// it by an edge, where a stage's events pass out of the frame
+const centred = stage => Object.fromEntries(['blackHoleX', 'blackHoleY'].filter(key => !(key in stage.to) && Math.abs(state[key] - 0.5) > 0.001).map(key => [key, [[0, state[key]], [stage.T, 0.5]]]))
+
 const run = async () => {
   const mine = e.turn = {}, on = () => e.turn === mine
   let wasHeld = false
@@ -296,7 +300,7 @@ const run = async () => {
       Object.assign(state, stage.pre); save()
       if (!flight || e.held || wasHeld) rest()
       const path = flyTo(stage, state.flowTrace > 0 || goal(stage.to.flowTrace ?? 0) > 0 || mayMerge({ ...state, ...(stage.to.companionSize !== undefined && { companionSize: goal(stage.to.companionSize) }) }))
-      const tracks = e.held ? tracksOf(stage, state, STEERED.filter(key => key !== 'blackHoleSize')) : { ...tracksOf(stage, state, STEERED), ...path }
+      const tracks = e.held ? tracksOf(stage, state, STEERED.filter(key => key !== 'blackHoleSize')) : { ...centred(stage), ...tracksOf(stage, state, STEERED), ...path }
       await play({ duration: stage.T, warmup: 0, settings: { ...state, ...lightAhead(stage) }, tracks, fade: 0 })
       let seen = !stage.name
       while (on() && !e.cut && !(!stage.name && e.stages.length)) {
