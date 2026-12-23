@@ -420,6 +420,93 @@ export default function pair ({ law, waiting }, m) {
     }
   })
 
+  // The hole two leave against a lone hole of its mass, spin and axis (the fits' own, off measure()), number by
+  // number over what a frame hands the card: a second hole still handed beside the grown one pulls the field and
+  // bends light with its mass twice, and the camera's climb out of two holes at one place, whose shared term goes
+  // as one over the gap (pairMetric), stood at -10.5 doublings from the frame they became one: every light drawn
+  // some 1e12 times too faint, a black picture for good (23.12.2026). What a merger has of its own stands
+  // apart: the wave of its ringing and of the pair, and the step's variant, a pair's text while the knob asks for one
+  const MERGER_OWN = ['composite.mergerStart', 'composite.mergerStep', 'composite.pairFrontSoft', 'composite.pairPitch', 'step.gates']
+  const numbersOf = (value, at, out, depth = 0) => {
+    if (typeof value === 'number' || typeof value === 'boolean') out.set(at, [Number(value), 1e-9])
+    else if (ArrayBuffer.isView(value)) for (let i = 0; i < value.length; i++) out.set(`${at}[${i}]`, [value[i], value instanceof Float32Array ? 1e-5 : 1e-9])
+    else if (value && typeof value === 'object' && depth < 5) for (const key of Object.keys(value)) numbersOf(value[key], `${at}.${key}`, out, depth + 1)
+    return out
+  }
+  const FLOW = m.flows.FLOW_KEYS[0]
+  const LEFT_SCENES = [
+    ['two equal holes in 3D, over the sheet, the lattice and the sky\'s grid', {}],
+    ['the camera nearer, turned and raised', { cameraYaw: 35, cameraPitch: -30, cameraMoveIn: 5 }],
+    ['the holes of spin 0.8 along the way they turned', { blackHoleSpin: 0.8, spinTilt: 180, companionOwnSpin: 0.8, companionSpinTilt: 180 }],
+    ['the holes of spin 0.8 in the plane they circled', { blackHoleSpin: 0.8, spinTilt: 90, spinAxis: 0, companionOwnSpin: 0.8, companionSpinTilt: 90, companionSpinAxis: 0 }],
+    ['held one by the Merger Clock', { companionDistance: 8, merger: 3 }],
+    ['space growing at Expansion 0.5', { expansion: 0.5 }],
+    ['space growing round a hole left with no spin', { expansion: 0.5, companionSpin: 0 }],
+    ['a flow that turned round the second hole, at Gravity Pace', { [FLOW.brightness]: 1, [FLOW.pair]: 1, flowGravity: 1 }],
+    ['a star that explodes after they met, its echo on the dust', { merger: 5, blast: 1, dustDepth: 3 }]
+  ]
+  law('The hole two leave is one hole to all a frame draws and pulls: every number handed the field\'s step, the composite, the flows, the sheet and the lattice is the one a lone hole of its mass and spin hands, the camera\'s climb, the lens and the pull among them, but for the merger\'s own wave', LEFT_SCENES, (t, [name, settings]) => {
+    const size = m.particle_store.useParticleStore.getState().blackHoleSize
+    const common = { cameraFloat: 0, ringdownAmplitude: 0, companionWaves: 0, gridSheet: 1, gridLattice: 1, gridSky: 0.5 }
+    const played = asked => {
+      const { scene, input } = sceneOf(m, { ...common, ...asked })
+      for (let frame = 0; frame < 4; frame++) scene.advance(1 / 60, input)
+      return scene
+    }
+    const left = played({ companionSize: 1, companionDistance: 0, ...settings })
+    const { growth, spin, since } = left.measure().pair
+    t.above(`${name}: the seconds since they met`, since, 0)
+    // The way the spin they leave points, as Spin Tilt and Spin Axis lay one: off the step's spin, the scene's y up and
+    // z toward the camera
+    const { spinRight, spinUp, spinToward } = left.frame.step
+    const tilt = spin > 0 ? Math.acos(Math.max(-1, Math.min(1, spinToward / Math.hypot(spinRight, spinUp, spinToward)))) / DEG : 0
+    const around = spin > 0 ? Math.atan2(-spinRight, spinUp) / DEG : 0
+    const lone = played({ ...settings, companionSize: 0, merger: 0, blackHoleSize: size * growth, blackHoleSpin: spin, spinTilt: tilt, spinAxis: around })
+    const got = new Map()
+    const want = new Map()
+    for (const part of ['step', 'composite', 'flows', 'grid', 'lattice']) {
+      numbersOf(left.frame[part], part, got)
+      numbersOf(lone.frame[part], part, want)
+    }
+    const apart = []
+    for (const [key, [value, share]] of want) {
+      const other = got.get(key)[0]
+      if (!(Object.is(value, other) || Math.abs(value - other) <= share * Math.max(1, Math.abs(value))) && !MERGER_OWN.includes(key)) apart.push(`${key} ${other} for ${value}`)
+    }
+    t.within(`${name}: the camera's climb, doublings`, left.frame.composite.cameraClimb, lone.frame.composite.cameraClimb, 1e-9)
+    t.is(`${name}: of the ${want.size} numbers a frame hands, those that are not the lone hole's`, apart.slice(0, 20).join(', ') || 'none', 'none')
+  })
+
+  // Each hole's radius as the field's step and the lens are handed it goes as its mass (r_s = 2 G M / c^2): in the main
+  // hole's before it grew, their sum is what the frame pulls and bends light by
+  law('As two close into one, what the frame pulls and bends light by goes from the two\'s whole mass to the mass of the hole they leave and is never more: the main hole grows by no more than the second one loses, from their shadows touching to their horizons meeting, and the second is gone as they meet', [0.25, 0.9, 1, 3], (t, size) => {
+    const { SHADOW_RADII } = m.units
+    const touching = 1 + size
+    const meeting = m.companion.horizonGap(size, 0, 0) / SHADOW_RADII
+    const remnant = (1 + size) * m.merger_fits.finalMass(Math.max(size, 1 / size), 0, 0)
+    let most = 0
+    let least = Infinity
+    let rises = 0
+    let before = Infinity
+    // From the shadows touching to a hundredth past the horizons' meeting, the pair standing at each gap
+    for (let place = 0; place <= 20; place++) {
+      const gap = touching - (touching - meeting) * place / 20 * 1.01
+      const { scene, input } = sceneOf(m, { cameraFloat: 0, blackHoleSize: 4, companionSize: size, companionDistance: gap, companionSpeed: 0, ringdownAmplitude: 0, companionWaves: 0 })
+      for (let frame = 0; frame < 2; frame++) scene.advance(1 / 60, input)
+      const { step } = scene.frame
+      const { growth } = scene.measure().pair
+      const mass = (step.holeRadius + step.companionRadius) * growth / step.holeRadius
+      most = Math.max(most, mass)
+      least = Math.min(least, mass)
+      rises = Math.max(rises, mass - before)
+      before = mass
+      if (gap <= meeting) t.is(`Size ${size}, past the meeting: the second hole's radius, CSS pixels`, step.companionRadius, 0)
+    }
+    t.within(`Size ${size}: the most the two weigh, main holes, against their whole`, most, 1 + size, 1e-9)
+    t.within(`Size ${size}: the least, against the hole they leave`, least, remnant, 1e-9)
+    t.below(`Size ${size}: the most their mass rises over a twentieth of the overlap, main holes`, rises, 1e-9)
+  })
+
   // Lousto, Zlochower, Dotti and Volonteri's kick (2012, PRD 85 084015, eq. 12), transcribed here from the
   // paper on its own, in km/s: q the lighter's mass over the heavier's, the spins (a/M) of the heavier and the
   // lighter as vectors, the orbit's axis and the line from the lighter to the heavier at the peak, which the

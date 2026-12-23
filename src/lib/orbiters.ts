@@ -2904,10 +2904,10 @@ export function stepTheStars (
   // Clock of a far camera's clock. The
   // second hole pulls them by the same law from where it stands off the main one, round its own spin, in
   // their unit, the Schwarzschild radius of the main hole as it has grown, at its full size as they are;
-  // its mass is what the main one has not taken of it yet, so the two weigh together what the pair weighs
-  // less what its waves have carried away, all the way into one (leaveMass). It takes them at its own
-  // surface of no return, which no planet in the main hole's stead moves. Each is a row of the bodies' list
-  // (StarBody), the main one at the stars' origin, its Schwarzschild radius its mass
+  // its mass, and with it its Schwarzschild radius, is what the main one has not taken of it yet (`pair.left`),
+  // so the two weigh together what the pair weighs less what its waves have carried away, all the way into one
+  // (leaveMass). It takes them at its own surface of no return, which no planet in the main hole's stead moves.
+  // Each is a row of the bodies' list (StarBody), the main one at the stars' origin
   const starUnit = SHADOW_RADII / pair.growth
   const first = starBodies[0]
   first.mass = massShare * lighter * holeGrowth
@@ -2920,11 +2920,11 @@ export function stepTheStars (
   first.spinY = -settings.spinUp
   first.spinZ = -settings.spinToward
   const second = starBodies[1]
-  second.mass = pair.companion * (1 - pair.merged) / pair.growth
+  second.mass = pair.left / pair.growth
   second.x = (companionSceneX - mainSceneX) * starUnit
   second.y = (companionSceneY - mainSceneY) * starUnit
   second.z = (companionSceneZ - mainSceneZ) * starUnit
-  second.radius = pair.companion / pair.growth
+  second.radius = second.mass
   second.taken = secondTaken * second.radius
   second.spinX = settings.companionSpinRight
   second.spinY = -settings.companionSpinUp
@@ -2997,11 +2997,10 @@ export function stepTheStars (
   frame.orbitUnit = shadowRadius / SHADOW_RADII
 }
 
-// The pair as the stars take it (Pair of companion.ts): its growth, the second hole's size and how much of it has merged
+// The pair as the stars take it (Pair of companion.ts): its growth and what the second hole still holds of its mass
 export interface StarsPair {
   growth: number
-  companion: number
-  merged: number
+  left: number
 }
 
 // The world's speed of light as the stars take it (World of units.ts)

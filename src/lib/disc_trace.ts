@@ -259,7 +259,7 @@ export interface TracedDiscLaid {
 // composite; discAxis is the scene's scratch for the disc's axis, heatScratch its black body's colour
 export function layTracedDisc (
   composite: TracedDiscLaid, flows: readonly FlowSettings[], state: SimulationSettings, settings: { ride: number },
-  massShare: number, companionRadius: number, spin: number, spinTilt: number, spinAxis: number, discAxis: Float64Array,
+  massShare: number, placeRadius: number, spin: number, spinTilt: number, spinAxis: number, discAxis: Float64Array,
   heatScratch: SceneColor
 ): void {
   // The traced disc takes the flows that lie in the main hole's equator: round the main hole, with no Tilt
@@ -274,7 +274,8 @@ export function layTracedDisc (
   for (let slot = 0; slot < FLOW_KEYS.length; slot++) {
     const keys = FLOW_KEYS[slot]
     const flow = flows[slot]
-    const around = companionRadius > 0 ? state[keys.pair] : -1
+    // A flow that turned round the second hole or the centre keeps the plane it lay in once the two are one (layFlows)
+    const around = placeRadius > 0 ? state[keys.pair] : -1
     const traced = traceShare > 0 && flow.brightness > 0 && flow.count > 0 && around <= -1 && state[keys.tilt] === 0 && state[keys.face] === 0 && !(settings.ride > 0)
     flow.traced = traced ? traceShare : 0
     if (!traced) continue

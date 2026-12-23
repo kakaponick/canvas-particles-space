@@ -54,6 +54,7 @@ import { CLOCK_VECTORS, PAIR_CLOCK, clockOn } from './pair_clock'
 import { CRITICAL_IMPACT, SHADOW_RADII, grownHorizon, shellPace, type World } from './units'
 import { FADED, type BlastFrame } from './blast'
 import { closingSpan, type Pair } from './companion'
+import { cameraAt } from './lens_trace'
 import type { SimulationSettings } from './simulation_presets'
 
 // The card's ray: a step of at most 0.3 radian round the hole, no more than the angle the ray has turned from
@@ -1624,24 +1625,24 @@ export interface EchoSeen {
   centreScale: number
   holeSeen: boolean
   cameraU: number
-  companionHere: boolean
-  companionU: number
+  companionScale: number
+  companionSlant: number
 }
 
 // The light echo on the sheet of dust, and the pair's clock it is seen by, laid on the composite
 export function layDustEcho (
   p: EchoParts, clocks: EchoClocks, twoHoles: { pairTime: number, secondSpin: number },
-  flown: { horizon: number, massShare: number, companionRadius: number }, camera: EchoCamera,
+  flown: { horizon: number, massShare: number, pairUnit: number }, camera: EchoCamera,
   pulls: { spinShare: number, secondShare: number, skyOnly: boolean }, sights: EchoSeen, faces: { frontScale: number }
 ): void {
   const { blast, echoLined, pair, settings, world, pose, pairPlane, spins, sceneClock } = p
   const { viewportWidth, viewportHeight, shortSide, explosionReach, state } = clocks
   const { pairTime, secondSpin } = twoHoles
-  const { horizon, massShare, companionRadius } = flown
+  const { horizon, massShare, pairUnit } = flown
   const { spinRight, spinUp, spinToward, spin, seenRight, seenUp, seenToward, companionSpin } = camera
   const { spinShare, secondShare, skyOnly } = pulls
   const {
-    composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionHere, companionU
+    composite, holeX, holeY, holeScale, centreX, centreY, centreScale, holeSeen, cameraU, companionScale, companionSlant
   } = sights
   const { frontScale } = faces
   // The light echo on the sheet of dust (blast_echo.ts). Round one hole the blast stands at it, and its rays
@@ -1671,16 +1672,19 @@ export function layDustEcho (
   let grownEcho = false
   let dustDark = false
   // A pair whose two had merged when the star exploded, or that the Merger Clock holds one, is one hole to the
-  // blast's light; one that merges while the light runs keeps its clock (F27)
-  const echoPair = companionRadius > 0 && companionHere && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
+  // blast's light; one that merges while the light runs keeps its clock (F27), and with it the second hole's whole
+  // mass, as its light met it, whatever of it the main hole has taken since (`pair.companion`, never `pair.left`)
+  const secondRadius = pair.companion * pairUnit
+  const echoPair = secondRadius > 0 && companionScale > 0 && holeSeen && state.merger <= 0 && (pair.since < 0 || state.blast > pair.since)
   // A camera past the growth's horizon of a shrinking space (skyOnly, F41) stands in the past region, where all, light
   // too, moves in: neither the blast's light nor its dust's gets there, so the dust gives it no echo and no flare
   if (state.blast > 0 && skyOnly) dustDark = true
-  else if (state.blast > 0 && (companionRadius === 0 || echoPair) && centreScale > 0) {
+  else if (state.blast > 0 && (secondRadius === 0 || pair.since >= 0 || echoPair) && centreScale > 0) {
     let around = 0
     if (echoPair) {
       const mass = composite.traceU > 0 ? composite.traceU / cameraU : massShare
-      const secondSize = companionRadius / horizon
+      const secondSize = secondRadius / horizon
+      const companionU = cameraAt(secondRadius * companionScale / CRITICAL_IMPACT / companionSlant, settings.focal)
       composite.echoPair = 1
       composite.echoMainFar = 1 / cameraU
       composite.echoMainSize = mass

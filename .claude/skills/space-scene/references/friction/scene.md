@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on a law of the scene and what a change to it met, newest first.
 
+### A law of two holes held while they stood apart, black from the frame they became one (2026-12-23)
+- Missing: a check that plays each preset and a merger past their own events and reads the frame's light, so a picture
+  that goes black is named before the operator sees it (the `Merger` preset's still is drawn before its two meet).
+- Where: `layCameraClimb` in `src/lib/pair_metric.ts`, `scripts/preset_stills.mjs`; the habit: what reads a second hole
+  takes the mass it still holds (`left` of `Pair`, `src/lib/companion.ts`), and a law of two is read past their merger
+  too, against a lone hole ("The hole two leave is one hole", `scripts/laws/pair.mjs`).
+
 ### A finding's cause named from one factor of a stroke's light (2026-12-16)
 - Missing: `measure({ list })` handing a region's strokes with each factor of their light (opacity, gain, the two
   stretches, the shift), so a bead is named by its factor and not guessed from a still.

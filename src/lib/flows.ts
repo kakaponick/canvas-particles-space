@@ -1129,7 +1129,7 @@ export function layFlows (
   frame: FlowsLaid, settings: StepSettings, state: SimulationSettings, hole: Spring2D, ringEnergy: RingEnergy, orbitTuning: OrbitTuning,
   equator: ArrayLike<number>, pairPlane: ArrayLike<number>, flowLeaned: Float64Array, flowBase: Float64Array, flowAxis: Float64Array,
   flowOrbits: Float64Array, shortSide: number, dt: number, shadowRadius: number, horizon: number, massShare: number,
-  kickedX: number, kickedY: number, kickedZ: number, companionRadius: number, pivot: number, spin: number, spinTilt: number,
+  kickedX: number, kickedY: number, kickedZ: number, companionRadius: number, placeRadius: number, pivot: number, spin: number, spinTilt: number,
   spinAxis: number, companionSpin: number, companionSpinTilt: number, companionSpinAxis: number, lighter: number, aloneGrowth: number,
   ringFed: boolean, seenTurn: ArrayLike<number>, holeX: number, holeY: number, holeScale: number, companionScale: number,
   centreX: number, centreY: number, centreScale: number
@@ -1138,7 +1138,10 @@ export function layFlows (
   // through the camera's turn (none straight on), at the size the hole has now; without a hole they keep
   // the lattice's stand-in for its radius. Around moves a flow to the centre a pair turns about and on to
   // the second hole, whose radii it then takes, its plane leaning toward the pair's orbit by Pair Plane as
-  // it goes; Face Camera leans it toward the camera's own plane. Their clocks run with the scene
+  // it goes; Face Camera leans it toward the camera's own plane. The hole at the second one's place grows from the
+  // second to the one the two leave as they overlap (`placeRadius`, layKick), and the flow's radii, pace and shift
+  // with it; once they are one (`companionRadius` 0) every flow turns round that hole, in the plane it lay in.
+  // Their clocks run with the scene
   const flowUnit = shadowRadius > 0 ? horizon : state.gridLatticeUnit * shortSide
   // A flow measured in metres (its Metres above the lowest) takes its radius from Frame Size instead, so it
   // keeps its true size whatever the hole does: CSS pixels in one radius, held where float arithmetic holds
@@ -1158,14 +1161,14 @@ export function layFlows (
     const ownUnit = inMetres ? Math.min(Math.max(pixelsPerMetre * Math.pow(10, state[keys.metres]), shortSide * MIN_METRE_UNIT), shortSide * MAX_METRE_UNIT) : flowUnit
     const pace = state.flowGravity
     const around = companionRadius > 0 ? state[keys.pair] : -1
-    const paceUnit = around > 0 ? ownUnit + (companionRadius - ownUnit) * around : ownUnit
-    const towardPair = around <= -1 ? 0 : Math.min(around + 1, 1)
+    const paceUnit = around > 0 ? ownUnit + (placeRadius - ownUnit) * around : ownUnit
+    const towardPair = placeRadius > 0 ? Math.min(Math.max(state[keys.pair] + 1, 0), 1) : 0
     leanPlane(flowLeaned, equator, pairPlane[6], pairPlane[7], pairPlane[8], state.flowPairPlane * towardPair)
     leanPlane(flowBase, flowLeaned, seenTurn[6], seenTurn[7], seenTurn[8], state[keys.face])
     turnFlow(flow, flowBase, equator, seenTurn, state[keys.tilt] * DEGREE, state[keys.node] * DEGREE)
     // Its light is shifted round the hole it turns about, the main one or the second (the second's radius
     // reached as Around reaches it)
-    flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (companionRadius - flowUnit) * around : 0) : 0
+    flow.hole = shadowRadius > 0 ? flowUnit + (around > 0 ? (placeRadius - flowUnit) * around : 0) : 0
     // Round a spinning hole its gas is the traced disc's (flowLight), and Gravity Pace's path runs on its circles
     // (layPath): on Kerr's circle in the equator whose last stable orbit is that of its tilt round the spin of the
     // hole it turns about (the second's once Around is past halfway to it, as its radius mostly is), the axis it
@@ -1202,7 +1205,7 @@ export function layFlows (
       // Round the main body it is that body's mass, a planet's own; round the second hole its own, a hole's
       // mass its size. Round a lone hole in a growing space it is the comoving camera's lighter hole the step pulls
       // with (F41), whose growth, H r_s / c, is the path's (E38: layPath takes its grown well)
-      const paceMass = around > 0 ? massShare + (companionRadius / horizon - massShare) * around : massShare * lighter
+      const paceMass = around > 0 ? massShare + (placeRadius / horizon - massShare) * around : massShare * lighter
       const schwarzschild = horizon / SHADOW_RADII
       const laid = layPath(
         flow, state[keys.from], state[keys.to], state[keys.spread], paceUnit / schwarzschild, paceMass, schwarzschild / settings.light / REFERENCE_FPS,
@@ -1240,7 +1243,7 @@ export function layFlows (
       flow.x = centreX + (settings.companionX - centreX) * around
       flow.y = centreY + (settings.companionY - centreY) * around
       seenScale = centreScale + (companionScale - centreScale) * around
-      if (!inMetres) flow.unit = ownUnit + (companionRadius - ownUnit) * around
+      if (!inMetres) flow.unit = ownUnit + (placeRadius - ownUnit) * around
     }
     flow.depth = seenScale > 0 ? settings.focal / seenScale : -1
     // Particles on Sheet lays the flow from its place in the scene: where its centre stands from the main

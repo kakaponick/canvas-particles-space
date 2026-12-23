@@ -78,6 +78,12 @@ export interface Pair {
   // How much the main hole has grown by taking the companion in: 1 apart, (1 + its size) times `remnant` when
   // merged (leaveMass)
   growth: number
+  // What the companion still holds of its mass, and so its radius: its size apart, less what the main hole has
+  // taken as the two overlap, none once they are one, when `growth` holds all of it. Whatever a hole's mass
+  // draws or pulls reads this one (companionRadius of layKick, the stars' second body), never `companion`: a
+  // second hole kept whole beside the grown one pulls and bends light with its mass twice, and the two at one
+  // place have no metric of two
+  left: number
   // The mass of the hole the two leave, in their own whole mass: 1 less the share their waves carry away, as
   // the fit SEOBNRv5HM's merger-ringdown takes gives it for their mass ratio and spins (finalMass)
   remnant: number
@@ -143,7 +149,7 @@ export interface Pair {
 
 export function createPair (): Pair {
   return {
-    phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
+    phase: 0, askedPhase: 0, gap: 0, asked: -1, mergedAt: -1, since: -1, companion: 0, growth: 1, left: 0, remnant: 1, kickX: 0, kickY: 0, kickZ: 0, massOff: 0, spinOffX: 0, spinOffY: 0, spinOffZ: 0, mainX: 0, mainY: 0, companionX: 0, companionY: 0, omega: 0, wave: 0,
     merged: 0, symmetry: 0, mergedPhase: 0, mergedTurn: 1, ringPitch: 1, ringLength: 1, spin: 0, spinX: 0, spinY: 0, spinZ: 1,
     carried: Float64Array.from({ length: CARRIED.length }, (_, k) => k % 4 === 0 ? 1 : 0), stepFrom: 0, closing: 0, top: Infinity, meet: 2, floor: 0,
     mainVX: 0, mainVY: 0, companionVX: 0, companionVY: 0
@@ -358,6 +364,7 @@ export function stepPair (
     pair.gap = distance
     pair.asked = -1
     pair.companion = 0
+    pair.left = 0
     pair.growth = 1
     pair.remnant = 1
     pair.mainX = 0
@@ -437,6 +444,7 @@ export function stepPair (
   const merged = merge * merge * (3 - 2 * merge)
   pair.companion = size
   pair.merged = merged
+  pair.left = size * (1 - merged)
   // One hole stands where their centre is
   if (merge >= 1) distance = 0
 
@@ -501,7 +509,7 @@ export function stepPair (
  * as the ringing reads them (scene.ts), and from the frame they are one, where numerical relativity holds it,
  * what NRSur7dq4Remnant's mass adds to that (`pair.massOff`, kickPair), so the hole drawn, its pull and its
  * ringing have one mass. The main hole grows toward it as the two overlap (`pair.merged`): from 1 to that,
- * while the second hole's own mass goes from whole to none. The waves' kick is kickPair's.
+ * while the second hole's own mass goes from whole to none (`pair.left`). The waves' kick is kickPair's.
  */
 export function leaveMass (pair: Pair, ratio: number, chi1: number, chi2: number) {
   pair.remnant = finalMass(ratio, chi1, chi2) + pair.massOff
@@ -1365,13 +1373,16 @@ export function stepTwoHoles (
 
 // What a frame lays of the pair's lengths and the kick (Flown of scene.ts holds it): CSS pixels to a radius of
 // the main hole before it grew, how far the kick has carried the hole the two leave, CSS pixels along the scene's
-// x, y and z, and the second hole's radius, CSS pixels
+// x, y and z, the second hole's radius by the mass it still holds, 0 with none and once the two are one, and the
+// radius of the hole that stands at the second one's place, its own whole one apart and the one the two leave once
+// they are one, 0 with no second hole, CSS pixels
 export interface KickLaid {
   pairUnit: number
   kickedX: number
   kickedY: number
   kickedZ: number
   companionRadius: number
+  placeRadius: number
 }
 
 /**
@@ -1391,12 +1402,16 @@ export function layKick (laid: KickLaid, pair: Pair, horizon: number, sinceMerge
   const kickedX = pair.kickX * kicked
   const kickedY = pair.kickY * kicked
   const kickedZ = pair.kickZ * kicked
-  const companionRadius = pair.companion * pairUnit
+  const companionRadius = pair.left * pairUnit
+  const placeRadius = pair.companion > 0
+    ? (pair.companion + ((1 + pair.companion) * pair.remnant - pair.companion) * pair.merged) * pairUnit
+    : 0
   laid.pairUnit = pairUnit
   laid.kickedX = kickedX
   laid.kickedY = kickedY
   laid.kickedZ = kickedZ
   laid.companionRadius = companionRadius
+  laid.placeRadius = placeRadius
 }
 
 // What a frame lays of the holes' spins as the camera sees them (Camera of scene.ts holds it): the spin along

@@ -869,7 +869,8 @@ function createSceneParts (seed: number, input: SceneInput) {
       kickedX: 0,
       kickedY: 0,
       kickedZ: 0,
-      companionRadius: 0
+      companionRadius: 0,
+      placeRadius: 0
     },
     camera: {
       yaw: 0,
@@ -1017,6 +1018,7 @@ interface Flown {
   kickedY: number
   kickedZ: number
   companionRadius: number
+  placeRadius: number
 }
 interface Camera {
   yaw: number
@@ -1824,7 +1826,7 @@ function stepFlows (
   } = p
   const { shortSide, dt, state } = clocks
   const { shadowRadius } = twoHoles
-  const { horizon, massShare, kickedX, kickedY, kickedZ, companionRadius } = flown
+  const { horizon, massShare, kickedX, kickedY, kickedZ, companionRadius, placeRadius } = flown
   const { pivot, spin, spinTilt, spinAxis, companionSpin, companionSpinTilt, companionSpinAxis } = camera
   const { lighter, aloneGrowth } = pulls
   const { ringFed } = swirls
@@ -1832,7 +1834,7 @@ function stepFlows (
   // The flows, by their own module (flows.ts)
   layFlows(
     frame, settings, state, hole, ringEnergy, orbitTuning, equator, pairPlane, flowLeaned, flowBase, flowAxis, flowOrbits, shortSide, dt,
-    shadowRadius, horizon, massShare, kickedX, kickedY, kickedZ, companionRadius, pivot, spin, spinTilt, spinAxis, companionSpin,
+    shadowRadius, horizon, massShare, kickedX, kickedY, kickedZ, companionRadius, placeRadius, pivot, spin, spinTilt, spinAxis, companionSpin,
     companionSpinTilt, companionSpinAxis, lighter, aloneGrowth, ringFed, seenTurn, holeX, holeY, holeScale, companionScale, centreX, centreY,
     centreScale
   )
@@ -1880,7 +1882,7 @@ function layLens (
 ): void {
   const { own, ringEnergy, pair, shadowShape, settings, world, pose, discAxis, frame } = p
   const { animationTime, dt, pixelRatio, state, reducedMotion } = clocks
-  const { horizon, planetAt, starAt, massShare, companionRadius } = flown
+  const { horizon, planetAt, starAt, massShare, companionRadius, placeRadius } = flown
   const { spin, spinTilt, spinAxis } = camera
   const { lighter, lensHorizon } = pulls
   const { ringFed } = swirls
@@ -1888,7 +1890,7 @@ function layLens (
   const { ringPower } = fronts
   const { cameraZoom } = zoomed
   const lensShare = layLensTrace(composite, state, settings, sights, animationTime, horizon, lighter, lensHorizon)
-  layTracedDisc(composite, frame.flows, state, settings, massShare, companionRadius, spin, spinTilt, spinAxis, discAxis, heatScratch)
+  layTracedDisc(composite, frame.flows, state, settings, massShare, placeRadius, spin, spinTilt, spinAxis, discAxis, heatScratch)
   layStretch(composite, state, settings, sights, shadowShape, horizon, starAt, planetAt, spin, spinTilt, spinAxis)
   // A white hole's surface in the shadow, the show's (composite_show.ts)
   layWhiteHole(composite, state, horizon)
