@@ -20,7 +20,7 @@ what it sets.
     lines), `Tidal Disruption`, `Star Rosette` (the orbiting stars' precession), `Traced Disc` (`flowTrace`),
     `Spiral Galaxy` (three flows, two of them arms).
   - Light: `Einstein Ring` (the lens over a nebula, the camera circling), `Reflection Nebula` (dust lit by the
-    stars inside it, behind a swarm of orbiting stars), `Photon Ring` (close up, fed by infall),
+    stars inside it, alone), `Photon Ring` (close up, fed by infall),
     `Light Front` (a train of flashes and their photons), `Bent Light` (the traced path, the spin's axis and the
     drag's rings round a neutron star in its well), `Warp Flight` (a flight near light's speed).
   - Space: `Gravity Well` (matter on the sheet), `Curved Space` (the lensed grid, drawn in), `Space Lattice`,

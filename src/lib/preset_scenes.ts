@@ -294,39 +294,25 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       vignette: 0.3
     }
   },
-  // A reflection nebula (knobs/nebula.md): no gas glows, dust alone scatters the light of the stars inside it, as round
-  // the Pleiades. The frame the operator took from a live show on 23.12.2026: the bright cloud over the hole's right
-  // shoulder, a second star's cloud bent round below it, forty stars on long tilted orbits
+  // A reflection nebula (knobs/nebula.md) and nothing before it: no gas glows, dust alone scatters the light of the stars
+  // inside it, as round the Pleiades. The nebula the operator took from a live show on 23.12.2026, its bright cloud over
+  // the frame's right shoulder and the others' climbing toward it from below
   {
     id: 'reflection-nebula',
     name: 'Reflection Nebula',
     group: 'Light',
-    description: 'A blue haze of dust lit by the stars inside it, a swarm of stars on long orbits before it',
+    description: 'A blue haze of dust lit by the stars inside it, with nothing before it',
     sets: {
       fieldEnabled: false,
-      blackHoleSize: 6.5,
-      cameraYaw: -124,
-      cameraPitch: -19,
-      nebula: 0.9,
+      blackHoleSize: 0,
+      cameraYaw: -112,
+      cameraPitch: -15,
+      nebula: 1,
       nebulaSize: 24,
       nebulaLit: 1,
       nebulaReach: 0,
       nebulaDust: 5,
-      nebulaScatter: 2.5,
-      starsBrightness: 3,
-      orbitCount: 40,
-      orbitBrightness: 0.6,
-      orbitSize: 7,
-      orbitSizeSpread: 1,
-      orbitEccentricity: 0.65,
-      orbitInclination: 60,
-      orbitRetrograde: 0.3,
-      orbitTrail: 2,
-      orbitStarSize: 4,
-      bloom: 1.2,
-      bloomThreshold: 0.2,
-      vignette: 0.4,
-      gradeContrast: 1.12
+      nebulaScatter: 2.5
     }
   },
   // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of
