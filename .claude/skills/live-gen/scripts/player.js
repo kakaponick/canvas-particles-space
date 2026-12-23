@@ -88,13 +88,17 @@ const POSE = ['cameraYaw', 'cameraPitch', 'cameraRoll', 'cameraZoom', 'cameraMov
 const STEERED = ['see', 'cameraPitch', 'cameraRoll', 'cameraZoom', 'cameraSpin', 'blackHoleSize']
 // The camera's home, half the page's long side from the hole (three-d.md)
 const home = () => 50 * Math.max(innerWidth, innerHeight) / Math.min(innerWidth, innerHeight)
+// Its moves are counted in radii of the hole as it stands, and a merger grows that by the second hole's mass in a
+// moment: the hole two left is flown by its grown radius, and two that may still merge from home, by the lens
+const grown = () => s.measure({}).pair.growth
+const mayMerge = settings => settings.companionSize > 0 && s.measure({}).pair.since < 0
 let flight = null
 const rest = () => {
-  const v = s.get([...POSE, 'blackHoleSize']), hole = Math.max(0.3, v.blackHoleSize)
-  const x = { pitch: v.cameraPitch, roll: v.cameraRoll, zoom: Math.log(v.cameraZoom), size: Math.log(hole), dist: Math.log(Math.max(2.4 * hole, home() - v.cameraMoveIn * hole)), spin: v.cameraSpin, right: v.cameraMoveRight * hole, up: v.cameraMoveUp * hole }
+  const v = s.get([...POSE, 'blackHoleSize']), hole = Math.max(0.3, v.blackHoleSize), unit = hole * grown()
+  const x = { pitch: v.cameraPitch, roll: v.cameraRoll, zoom: Math.log(v.cameraZoom), size: Math.log(hole), dist: Math.log(Math.max(2.4 * unit, home() - v.cameraMoveIn * unit)), spin: v.cameraSpin, right: v.cameraMoveRight * unit, up: v.cameraMoveUp * unit }
   flight = { x, u: { ...x }, v: Object.fromEntries(Object.keys(x).map(c => [c, 0])), aim: { ...x }, way: Math.sign(x.spin) || 1, legs: flight?.legs ?? 0 }
 }
-const flyTo = (stage, traced) => {
+const flyTo = (stage, byLens) => {
   const { aim } = flight, to = key => stage.to[key] === undefined ? undefined : goal(stage.to[key])
   // A hand's slide off the hole is let go
   aim.right = 0; aim.up = 0
@@ -103,8 +107,8 @@ const flyTo = (stage, traced) => {
   if (to('blackHoleSize') !== undefined) aim.size = Math.log(Math.max(0.3, to('blackHoleSize')))
   // `see`: how many of the hole's radii reach from the middle to the page's nearer edge. The traced disc is
   // darker the nearer the camera, so it is brought closer by the lens; all else by the camera itself
-  const hole = Math.exp(aim.size), see = to('see')
-  if (see !== undefined) aim.zoom = Math.log(traced ? Math.max(1, 50 / (hole * see)) : to('cameraZoom') ?? 1)
+  const growth = grown(), hole = Math.exp(aim.size) * growth, see = to('see')
+  if (see !== undefined) aim.zoom = Math.log(byLens ? Math.max(1, 50 / (hole * see)) : to('cameraZoom') ?? 1)
   else if (to('cameraZoom') !== undefined) aim.zoom = Math.log(to('cameraZoom'))
   if (see !== undefined) aim.dist = Math.log(hole * see * home() / 50 * Math.exp(aim.zoom))
   aim.dist = Math.max(aim.dist, Math.log(2.6 * hole))
@@ -115,9 +119,9 @@ const flyTo = (stage, traced) => {
   flight.path = []
   for (let i = 0; i <= steps; i++) {
     if (i % 6 === 0 || i === steps) {
-      const at = +(i * dt).toFixed(3), size = Math.exp(x.size), put = (key, value) => keys[key].push([at, +value.toFixed(5), 'linear'])
+      const at = +(i * dt).toFixed(3), size = Math.exp(x.size), unit = size * growth, put = (key, value) => keys[key].push([at, +value.toFixed(5), 'linear'])
       put('cameraPitch', x.pitch); put('cameraRoll', x.roll); put('cameraZoom', Math.max(1, Math.exp(x.zoom))); put('cameraSpin', x.spin); put('blackHoleSize', size)
-      put('cameraMoveIn', (home() - Math.max(Math.exp(x.dist), 2.3 * size)) / size); put('cameraMoveRight', x.right / size); put('cameraMoveUp', x.up / size)
+      put('cameraMoveIn', (home() - Math.max(Math.exp(x.dist), 2.3 * unit)) / unit); put('cameraMoveRight', x.right / unit); put('cameraMoveUp', x.up / unit)
       flight.path.push({ at, x: { ...x }, u: { ...u }, v: { ...v } })
     }
     if (i === steps) break
@@ -258,7 +262,7 @@ const run = async () => {
     try {
       Object.assign(state, stage.pre); save()
       if (!flight || e.held || wasHeld) rest()
-      const path = flyTo(stage, state.flowTrace > 0 || goal(stage.to.flowTrace ?? 0) > 0)
+      const path = flyTo(stage, state.flowTrace > 0 || goal(stage.to.flowTrace ?? 0) > 0 || mayMerge({ ...state, ...(stage.to.companionSize !== undefined && { companionSize: goal(stage.to.companionSize) }) }))
       const tracks = e.held ? tracksOf(stage, state, STEERED.filter(key => key !== 'blackHoleSize')) : { ...tracksOf(stage, state, STEERED), ...path }
       await play({ duration: stage.T, warmup: 0, settings: { ...state }, tracks, fade: 0 })
       let seen = !stage.name
