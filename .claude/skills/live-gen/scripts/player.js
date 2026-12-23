@@ -11,6 +11,7 @@
 //   status()             where the show is, the seconds left, what was shown since the last call
 //   plan()               the settings the queue ends in, apart from the defaults, and every name told
 //   sheet()              the stages shown since the last sheet as one picture, sent to sheet.mjs
+//   was(name, second)    the settings the page had at a second of a stage shown in the last fifteen minutes, apart from the defaults
 //   bar(key, why)        keeps an effect out of the show: its stages leave the queue and new ones are REJECTED
 //   stop()               ends the show and puts the settings from before it back
 //   flow(letter, look), cam(see, pitch, spin, roll), k(kelvin)   short forms for writing stages
@@ -229,7 +230,19 @@ e.status = () => {
   const t = s.film.liveTime(), { fps, hidden, paused, compiling } = s.readout()
   return { now: e.now, left: Math.round(e.stages.reduce((sum, x) => sum + x.T, 0) + (e.now && t ? t.duration - t.second : 0)), queued: e.stages.length, idle: Math.round(e.idle), hand: Math.max(0, Math.round(e.handUntil - clock())), hidden, paused, fps, compiling, errors: e.errors.splice(0), shown: e.log.splice(0) }
 }
-e.plan = () => ({ ends: Object.fromEntries(Object.entries(planned).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[key]))), told: e.told, barred: e.barred })
+const apart = settings => Object.fromEntries(Object.entries(settings).filter(([key, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[key])))
+e.plan = () => ({ ends: apart(planned), told: e.told, barred: e.barred })
+// What the page had each second, so a frame the viewer liked can be set up again after the show has gone on
+const PAST = 900
+const past = old?.past ?? []
+e.past = past
+let keptAt = 0
+const keep = (name, second) => {
+  if (clock() - keptAt < 1) return
+  keptAt = clock(); past.push({ name, second: +second.toFixed(1), set: apart(read()) })
+  if (past.length > PAST) past.shift()
+}
+e.was = (name, second = 0) => past.filter(x => x.name === name).sort((a, b) => Math.abs(a.second - second) - Math.abs(b.second - second))[0] ?? [...new Set(past.map(x => x.name))]
 
 // ---- Playing
 const play = (film, second = 0) => { e.film = film; return s.film.live(film, { loop: false, from: second }) }
@@ -285,6 +298,7 @@ const run = async () => {
       let seen = !stage.name
       while (on() && !e.cut && !(!stage.name && e.stages.length)) {
         const t = s.film.liveTime(); if (!t?.running) break
+        if (stage.name) keep(stage.name, t.second)
         if (!seen && t.second > stage.T * 0.6 && !document.hidden) { seen = true; const { canvas, ...light } = await look(); Object.assign(rec, light, { fps: s.readout().fps }); e.shots.push({ name: stage.name, canvas }); if (e.shots.length > SHOTS) e.shots.shift() }
         rec.unbuilt = Math.max(rec.unbuilt ?? 0, s.readout().compiling && t.second > stage.T / 2 ? s.readout().compiling : 0)
         await wait(40)

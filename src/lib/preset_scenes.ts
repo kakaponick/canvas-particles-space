@@ -1,4 +1,4 @@
-// The scenes that come with the page beside its reference presets (preset_store.ts): twenty-five setups, one
+// The scenes that come with the page beside its reference presets (preset_store.ts): twenty-six setups, one
 // to a thing the engine draws, so that the list of presets reads as what the scene can do. Each is the
 // Default preset with the settings written here over it and the hole held at its place (no following of the
 // cursor), so a scene says only what it turns.
@@ -292,6 +292,41 @@ export const SCENE_PRESETS: readonly ScenePreset[] = [
       starCell: 14,
       starsSize: 2,
       vignette: 0.3
+    }
+  },
+  // A reflection nebula (knobs/nebula.md): no gas glows, dust alone scatters the light of the stars inside it, as round
+  // the Pleiades. The frame the operator took from a live show on 23.12.2026: the bright cloud over the hole's right
+  // shoulder, a second star's cloud bent round below it, forty stars on long tilted orbits
+  {
+    id: 'reflection-nebula',
+    name: 'Reflection Nebula',
+    group: 'Light',
+    description: 'A blue haze of dust lit by the stars inside it, a swarm of stars on long orbits before it',
+    sets: {
+      fieldEnabled: false,
+      blackHoleSize: 6.5,
+      cameraYaw: -124,
+      cameraPitch: -19,
+      nebula: 0.9,
+      nebulaSize: 24,
+      nebulaLit: 1,
+      nebulaReach: 0,
+      nebulaDust: 5,
+      nebulaScatter: 2.5,
+      starsBrightness: 3,
+      orbitCount: 40,
+      orbitBrightness: 0.6,
+      orbitSize: 7,
+      orbitSizeSpread: 1,
+      orbitEccentricity: 0.65,
+      orbitInclination: 60,
+      orbitRetrograde: 0.3,
+      orbitTrail: 2,
+      orbitStarSize: 4,
+      bloom: 1.2,
+      bloomThreshold: 0.2,
+      vignette: 0.4,
+      gradeContrast: 1.12
     }
   },
   // The photon ring close up, where the horizon takes more of the flight: a stronger pull feeds it, the light of

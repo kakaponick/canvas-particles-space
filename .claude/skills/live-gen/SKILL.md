@@ -103,6 +103,7 @@ Their word goes first, and the scene answers before you do.
 | A wish («горячее», «покажи звезду») | `tell([one or two stages], 'now')`: it cuts in from this very moment, unseen as a cut, and the queue goes on behind it. `'instead'` drops the queue, where it would undo the wish. Then one line of reply |
 | A taste («динамичнее», «плавнее») | The same at once on the screen, and in every stage from then on |
 | Something looks wrong | Replace it on the screen first (`'now'`), then find the cause in the stage's own numbers: a value of yours is corrected and said so. A defect of the scene goes to a subagent that finds and fixes it, with the screenshot and the stage's settings, and `liveGen.bar(key, why)` keeps the effect out until its fix has landed |
+| A frame of the show is to be kept (a screenshot, «это в пресеты») | Before anything else, `liveGen.was(name, second)` of the stage it shows: the settings the page had then, the user's own camera among them. How far a nebula had drifted is not in them: with `nebulaDrift` 0, a preview of `cameraYaw` over the whole turn finds its place anew. Tell the next stages first: the queue runs on while you work |
 | They turn the camera | Nothing: the camera is theirs until two minutes after the last touch, and the scene goes on |
 | «стоп» | Step 5 |
 

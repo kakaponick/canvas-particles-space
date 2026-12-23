@@ -363,7 +363,7 @@ src/
 │   ├── texture_units.ts         # The renderer's texture units, each by name
 │   ├── simulation_specs.ts      # Name, range, unit and meaning of every setting
 │   ├── simulation_presets.ts    # Named snapshots of the settings
-│   ├── preset_scenes.ts         # The twenty-five scenes among the built-in presets, as what each sets
+│   ├── preset_scenes.ts         # The twenty-six scenes among the built-in presets, as what each sets
 │   ├── setting_gates.ts         # What a setting needs to act, read off its spec's gate and mode
 │   ├── opening.ts               # The page's opening: the film films/opening over the page's own settings
 │   ├── orbiters.ts              # Stars in real orbits around the black hole
