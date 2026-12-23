@@ -36,8 +36,17 @@ measured in").
 - `cameraFallLook` 180 looks straight up, 0 at the hole. The dark's edge, the brightest place, stands hovering at
   45 degrees at 3, 90 at 1.5, 135 at 1.1 and 159 at 1.02, in free fall at 24 at 3, 42 at 1, 53 at 0.5 and 72 at
   0.1: a look near it puts it across the frame.
-- A descent as a shot: `cameraFall` from 9 to 1.5 looking near the hole, then to 1.001 in a third of that time as
-  `cameraFallLook` turns to 180. `cameraRoll` 90 puts the hole at the right of the frame, -90 at the left.
+- A descent as a shot goes by the dark's edge, not by the distance: from 1.1 to 1 the dark closes over 45 degrees, so
+  an even distance rushes at the end, and a distance and a look keyed apart stop and jerk. These keys close the dark
+  steadily with the look on its edge, slower into the point (hovering, 15 s; for another length scale the seconds of
+  both tracks alike). `cameraRoll` 90 puts the hole at the right of the frame, -90 at the left.
+
+  ```json
+  { "duration": 15, "warmup": 0, "preset": "Above the Horizon", "settings": { "cameraRoll": 90 }, "tracks": {
+    "cameraFall": [[0, 9], [1, 7.2568], [2, 4.5128], [3, 2.9709], [4, 2.2363], [5, 1.8411], [6, 1.5908], [7, 1.4114], [8, 1.2724], [9, 1.1601], [10, 1.0774], [11, 1.0329], [12, 1.0121], [13, 1.0021], [14.2, 1]],
+    "cameraFallLook": [[0, 13.8], [1, 17.4], [2, 28.6], [3, 46.1], [4, 67.6], [5, 89.9], [6, 111.5], [7, 131.8], [8, 150.3], [9, 165.8], [10, 175.6], [11, 179.1], [12, 179.9], [14, 180]] } }
+  ```
+
 - The colour: a glowing gas has lines, which go through the rainbow and out of sight; dust (`nebulaReach` 0,
   `nebulaLit` 1) lit by a warm `nebulaStarlight` turns from gold through white to blue. Its light grows a
   thousandfold on the way: `particleBeam` 1.2 to 2 holds the frame, as an eye grown used to it.
