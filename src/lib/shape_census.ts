@@ -111,9 +111,11 @@ export function createShapeCensus (gl: WebGL2RenderingContext, programs: ShapePr
   }
 
   // A shape's numbers as the step takes them (u_shape), and its places when they changed. True when the step
-  // may claim particles, as the shape comes to hold more of them or a morph moves
+  // may claim particles, as the shape comes to hold more of them or a morph moves. A program without the shape's
+  // text (a variant of step_gates.ts, which the page steps with while the driver compiles the shape's own) holds
+  // nothing, whatever the scene lays: so the first step that can claim is told the shape held none before it
   function send (target: ShapeTarget) {
-    if (shape.held <= 0) {
+    if (shape.held <= 0 || target.shape === null) {
       if (target.heldSent !== 0) {
         shapeNumbers.fill(0)
         gl.uniform4fv(target.shape, shapeNumbers)

@@ -4,6 +4,13 @@
 // turns each gate on alone, after frames enough for a pair to move and a shape to form.
 import { sceneOf } from './stand_in.mjs'
 
+// A card for the shape's census, which draws nothing: every program links, and one is asked for its numbers by
+// name, a program made here without the shape's text answering none (the driver's word for a uniform it left out)
+function censusCard () {
+  const answers = { getProgramParameter: () => true, getUniformLocation: (program, name) => (program.shapeless ? null : name) }
+  return new Proxy(answers, { get: (held, name) => held[name] ?? (/^[A-Z]/.test(String(name)) ? 0 : () => ({})) })
+}
+
 export default function gates ({ law }, m) {
   const { STEP_PAIR, STEP_GROW, STEP_SPIN, STEP_SHEET, STEP_SHAPE, GATE_ZEROS, stepGatesOf } = m.step_gates
   const { STEP_SLOTS, STEP_VECTOR_COUNT, fillStepNumbers } = m.field_step
@@ -59,5 +66,19 @@ export default function gates ({ law }, m) {
         }
       }
     }
+  })
+
+  // The page steps with the last variant while the driver compiles the shape's (frameFor in field_feedback.ts)
+  law('A shape turned on while the page still steps with a variant without its text claims in the first step its own variant takes, as one turned on under that variant does, and once', t => {
+    const card = censusCard()
+    const build = () => ({ program: {}, vertex: {}, fragment: {} })
+    const claimsOver = programs => {
+      const census = m.shape_census.createShapeCensus(card, { census: build(), rows: build(), tally: build() })
+      const targets = { without: census.ready({ shapeless: true }), own: census.ready({}) }
+      census.use({ ...m.step_shape.createShapeStep(), held: 0.6, share: 0.6 })
+      return programs.map(name => census.send(targets[name])).join(' ')
+    }
+    t.is('claims, step by step, under its own variant from the first', claimsOver(['own', 'own', 'own']), 'true false false')
+    t.is('claims after two steps of a variant without it', claimsOver(['without', 'without', 'own', 'own']), 'false false true false')
   })
 }

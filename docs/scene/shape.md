@@ -20,6 +20,7 @@ How far the shape reaches a particle (`shapeSpot`) is reckoned where the particl
 
 - The shape reaches it by all of it over its box, thinning with the distance from the box to none at Reach, in the shape's height.
 - A particle is claimed in the step in which Shape times Shape Share passes its own number over that reach, or a morph passes its share of the way (`shape_heldBefore` and `shape_morphBefore` of `u_shape` hold the step before's). One not reached at the step before while the shape held stays the field's while it holds, so a flight runs on through a shape and the shape is no sink.
+- A step run by a variant without the shape's text, which the page takes while the driver compiles the shape's own, claims nothing and leaves the shape as holding none (`send` in `shape_census.ts`), so a shape turned on on the page gathers from the first step of its own variant.
 - The claim lives in the record's second float of `look` (`CLAIMED` plus the rank; 0 is the field's, which rebirth, a newborn and a particle let go write), so a particle keeps its place however it moves; its pulse pace is its own number instead (`ownPulse`).
 
 ## Its rank is its spot's, counted
