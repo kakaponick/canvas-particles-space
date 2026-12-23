@@ -79,8 +79,10 @@ export const SHEET_ROWS = {
 // are sent them
 export const RIDE_ROWS = {
   // The share of the way a particle is laid on the sheet (0 = none), the half thickness of the slab whose
-  // particles ride
-  ride: ['share', 'slab', '', ''],
+  // particles ride, the share of the riders behind the holes that is seen through the lens (Sheet Through Lens, as
+  // the sheet's own lines take it), and how far out what stands at the main hole is seen, in its shadow's radii (1 a
+  // hole; a star's or a planet's surface), within which it hides the riders behind it
+  ride: ['share', 'slab', 'lensed', 'body'],
   // The share of the slab the ride fades over, the slab's half thickness on the side the well goes down as a
   // multiple of the other's, the share of the sheet's waves the riders go with, the most of a stroke nearer
   // than the near plane that is cut there rather than dropped
@@ -291,6 +293,13 @@ ${SHEET_GLSL}
     float depth = sheetDepth(at);
     if (u_rideShape_wave > 0.0) depth += u_rideShape_wave * sheetWave(at);
     return sheetSeen(at, depth);
+  }
+
+  // The share of what rides the sheet "away" from the camera that is seen through the lens, the nearer hole "nearer"
+  // from it: Sheet Through Lens's behind that hole, as the sheet's own lines take it, and none before it. The sheet
+  // already stands where light passing the hole is seen, so what is read through the lens again is bent twice
+  float ridersThrough (float away, float nearer) {
+    return away > nearer ? u_ride_lensed : 0.0;
   }
 
   // Where a ridden stroke from "a" to "b" (the sheet camera's space) crosses the near plane: 0 while both

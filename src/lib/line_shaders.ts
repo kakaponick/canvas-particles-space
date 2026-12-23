@@ -217,6 +217,17 @@ const SIDE_GLSL = `${declareRows(SIDE_ROWS)}
   uniform float u_seen;       // the share of a line's light, in the screen's numbers, the camera's own climb out of the holes' wells gives all it sees (sendSides)
   varying float v_front;      // the share of a piece drawn in front of the holes, the rest seen through the lens
   varying vec2 v_cut;         // where a particle's stroke crosses the boundary (the field's alone; none here)
+  // A sector of a piece's image round a hole's ring (roundCuts), which the fragment shader carries back through the
+  // rays (roundCover of stroke_shaders.ts): the piece's two ends from the hole's centre on the picture before the rays
+  // move it, and at two places of it how far it stands from the centre, where its image does (below 0 the second
+  // image's, on the far side), how far the place moves for a step of the image and its share of the piece. A step of
+  // 0 is a piece drawn as the quad of its own capsule (pieceCorner); of one laid on the sheet the first then holds the
+  // two holes' centres in the layer and the last, in z and w, the radius each hides it within, 0 for one that does not.
+  // The four corners of a quad work out the same twelve numbers, so they are varyings as any other, never flat: Chrome
+  // on Direct3D 11 draws a program with a flat one at 1.6 times the stars' time and 1.9 times a flow's
+  varying vec4 v_roundPath;
+  varying vec4 v_roundFirst;
+  varying vec4 v_roundLast;
 ${SLICES_GLSL}
 ${BEHIND_GLSL}
   // The camera the images are seen by, BEHIND_GLSL's: the field's (u_sideLens), the static one where a program is
@@ -244,6 +255,29 @@ ${BEHIND_GLSL}
     return 1.0 - behindShare(away, at, u_sideMain, u_sideSecond, vec4(u_side_depth, u_side_reach, u_side_letGo, u_sideShape_curve), sideOutlines());
   }
 
+  // The way from a hole's centre to a place "stands" from it on the picture, the way imageShift moves it along
+  vec2 wayFrom (vec2 stands) {
+    float offset = length(stands);
+    return offset > 0.0001 ? stands / offset : vec2(1.0, 0.0);
+  }
+
+  // A way on the picture turned by an angle
+  vec2 turnedBy (vec2 way, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return vec2(way.x * c - way.y * s, way.x * s + way.y * c);
+  }
+
+  // How far round a hole's centre the way to one place turns to the way to another, less than half a turn
+  float turnBetween (vec2 first, vec2 last) {
+    return atan(first.x * last.y - first.y * last.x, dot(first, last));
+  }
+
+  // The way from the hole's centre one side of a sector stands (roundSlice): its first for "toLast" 0, its last for 1
+  vec2 roundWay (vec4 sector, float toLast) {
+    return turnedBy(sector.xy, (toLast * 2.0 - 1.0) * sector.z);
+  }
+
   // A piece of a line at one of its images (Ray Image; docs/scene/front.md, "The image"): in "moved" the way
   // the holes' rays move its two ends (xy the first's, zw the last's), "from" and "to" on the picture, "away"
   // from the camera (x the first's, y the last's), and in "shape" the rays' map of the picture beside the end
@@ -252,9 +286,8 @@ ${BEHIND_GLSL}
   // whose product is the light the image holds as a multiple of the line's own (imageGain): along the line
   // from the hole's centre, how far the image moves for a step of the end outward, at the end itself
   // (imageShift's stretch), and across it, the image's distance from the centre over the end's, which grows
-  // without end as the end nears the centre: held to the image's distance over "least", and to 1 where that
-  // is under 1 (a line wider than its image stands from the centre keeps its width). The second image stands
-  // on the far side of the centre, so its map turns the picture round.
+  // without end as the end nears the centre: a line that passes so near is drawn in sectors, which read no such map
+  // (roundCuts). The second image stands on the far side of the centre, so its map turns the picture round.
   // The primary image is moved by every hole, Ray Image's share "image" of the way, its map that share of the
   // way from none. The second ("other") is the ray the other way round the hole the piece's last end stands
   // nearer in that hole's own radii (imagedBy), as a particle's is (stroke in step_stroke.ts). Comes back the
@@ -270,14 +303,21 @@ ${BEHIND_GLSL}
   // Every solve is one call in one loop, so the card's compiler writes imageShift out once
   // (docs/step_cost.md, "Kerr's law written out once"): each end by each hole that images it, this
   // corner's end by the hole whose image it is with its stretch. The ends are solved with no seed, so two
-  // pieces of a line meet at one place
-  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, float least, vec4 main, vec4 second, vec3 eye, vec4 spin, vec4 kerr, vec4 secondKerr, out vec4 moved, out vec4 shape, out vec4 ray) {
+  // pieces of a line meet at one place.
+  // For a sector of a piece's image round the ring ("sector", roundSlice; its last number 0 for none) both ends come
+  // with their stretch by the hole the sector is cut round: "maps" is how far each end's image stands from that
+  // hole's centre along the end's own way from it (below 0 the second image's) and the image's stretch there, the
+  // first end's, then the last's, and "ray" is turned round the centre to the way this corner stands (roundWay), as
+  // the light of each part of the ring leaves the body toward that part. Nothing of a sector is torn
+  float pieceImage (vec2 from, vec2 to, vec2 away, float own, bool other, float image, vec4 main, vec4 second, vec3 eye, vec4 spin, vec4 kerr, vec4 secondKerr, vec4 sector, out vec4 moved, out vec4 shape, out vec4 ray, out vec4 maps) {
     moved = vec4(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
     ray = vec4(0.0);
+    maps = vec4(0.0);
     float near = rayNear(main, second, image);
     if (near <= 0.0) return other ? 0.0 : 1.0;
-    int which = imagedBy(to, away.y, main, second, eye);
+    bool sectored = sector.w > 0.5;
+    int which = sectored ? int(sector.w - 0.5) : imagedBy(to, away.y, main, second, eye);
     vec4 hole = which == 0 ? main : second;
     bool last = own > 0.5;
     vec2 end = last ? to : from;
@@ -292,13 +332,20 @@ ${BEHIND_GLSL}
       int by = other ? which : k / 2;
       bool atLast = k != 2 * (k / 2);
       bool mapped = by == which && atLast == last;
+      bool solved = mapped || (sectored && by == which);
       float seed = 0.0;
       float stretch;
       // The way the light leaves the line
       vec3 leaving;
-      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin.xy : spin.zw, other, seed, mapped, stretch, leaving);
+      vec2 move = imageShift(atLast ? to : from, atLast ? away.y : away.x, by == 0 ? main : second, eye, by == 0 ? spin.xy : spin.zw, other, seed, solved, stretch, leaving);
       if (atLast) moved.zw += move;
       else moved.xy += move;
+      if (sectored && by == which) {
+        vec2 stands = (atLast ? to : from) - hole.xy;
+        vec2 seen = vec2(dot(stands + move, wayFrom(stands)), stretch * imageSpread(seed));
+        if (atLast) maps.zw = seen;
+        else maps.xy = seen;
+      }
       if (mapped) {
         ownMove = move;
         // (the camera that moves with the growth sees the line as wide as Kottler's measure leaves it: imageSpread)
@@ -307,14 +354,26 @@ ${BEHIND_GLSL}
       }
     }
     vec4 spun = which == 0 ? kerr : secondKerr;
+    if (sectored) {
+      vec2 toward = roundWay(sector, own);
+      vec2 stands = wayFrom(across);
+      ray.xy = toward * dot(ray.xy, stands) + vec2(-toward.y, toward.x) * dot(ray.xy, vec2(-stands.y, stands.x));
+      ownMove = toward * dot(ownMove, stands);
+      end = hole.xy + toward * offset;
+    }
     if (spun.w > 0.0) ray.xyz = kerrLeaving(end, last ? away.y : away.x, end + ownMove, hole, eye, spun, ray.xyz);
+    if (sectored) {
+      ray.w = other ? 1.0 : near;
+      if (other) return near;
+      moved *= near;
+      vec2 stood = vec2(length(from - hole.xy), length(to - hole.xy));
+      maps = mix(vec4(stood.x, 1.0, stood.y, 1.0), maps, near);
+      return 1.0;
+    }
     // A step outward goes along the line from the centre by the image's stretch there; a step across the
-    // line from the centre turns round it with the image, by no more than carries "least" as far as the
-    // image stands from the centre, or than the line's own where that is the more
+    // line from the centre turns round it with the image
     vec2 radial = outward * ownStretch;
-    float reach = dot(across + ownMove, outward);
-    float most = max(abs(reach) / least, 1.0);
-    float turned = clamp(reach / max(offset, 0.0001), -most, most);
+    float turned = dot(across + ownMove, outward) / max(offset, 0.0001);
     vec2 beside = vec2(-outward.y, outward.x);
     shape = vec4(radial * outward.x + turned * beside * beside.x, radial * outward.y + turned * beside * beside.y);
     ray.w = other ? 1.0 : near;
@@ -385,6 +444,223 @@ ${BEHIND_GLSL}
       share.x = reach.x;
     }
     return true;
+  }
+
+  // A line that passes a hole's centre on the picture nearer than its width takes to turn ROUND_FROM round it. Its
+  // image is no straight strip there: the rays keep each point of the line on its way from the centre, so the width of
+  // a line that runs at the centre lies round the ring, and one the centre lies under is the whole ring. Drawn as the
+  // quad of a capsule (pieceCorner) that width stands off the ring along its tangent, spikes and flat wedges up to 0.58
+  // of the ring's radius long. Such a piece is drawn in sectors of its image, each a quad over that part of the ring
+  // whose pixels are carried back through the rays to the line itself (roundCover of stroke_shaders.ts), so the
+  // image bends as the rays bend it. Under ROUND_FROM a strip laid straight stands off its arc by 0.21% of its
+  // distance from the centre at most
+  const float ROUND_FROM = 0.25 * SLICE_TURN;
+  const float WHOLE_TURN = 6.2831853;
+
+  // What a piece asks where its width goes round the ring: the slices of its path before the part that does (x), the
+  // sectors of that part (y; 0 for a piece whose width does not) and the slices past it (z); in w the turn its width
+  // takes past its path's, a whole turn or more where the centre lies under the line; and in "core" the shares of the
+  // piece's picture the part lies between. The part reaches as far from the centre as the width turns ROUND_FROM, or
+  // twice as far as the line passes it, so the path past it turns a twelfth of a turn at most and is cut as
+  // pieceSlice cuts one, in two slices at most each side
+  vec4 roundCuts (bool other, float image, vec4 main, vec4 second, vec3 eye, vec2 from, vec2 to, vec2 away, float width, out vec2 core) {
+    core = vec2(0.0, 1.0);
+    if (rayNear(main, second, image) <= 0.0 || min(away.x, away.y) <= 0.0) return vec4(0.0);
+    vec4 hole = imagedBy(to, away.y, main, second, eye) == 0 ? main : second;
+    if (!other && max(away.x, away.y) <= hole.w * (1.0 - hole.z / eye.z)) return vec4(0.0);
+    vec2 first = from - hole.xy;
+    vec2 path = to - from;
+    float len = length(path);
+    vec2 along = len > 0.0001 ? path / len : wayFrom(vec2(-first.y, first.x));
+    // Where its first end stands along the line from the line's nearest place to the centre, and how far that is
+    float start = dot(first, along);
+    float beside = abs(first.x * along.y - first.y * along.x);
+    float reach = 0.5 * width;
+    float nearest = length(vec2(beside, max(max(start, -start - len), 0.0)));
+    float window = reach / sin(ROUND_FROM);
+    if (nearest >= window) return vec4(0.0);
+    window = max(window, 2.0 * beside);
+    float open = sqrt(max(window * window - beside * beside, 0.0));
+    float lead = -open - start;
+    float tail = start + len - open;
+    if (lead > reach) core.x = lead / len;
+    if (tail > reach) core.y = 1.0 - tail / len;
+    vec2 coreFirst = first + path * core.x;
+    vec2 coreLast = first + path * core.y;
+    vec4 cuts = vec4(0.0);
+    if (core.x > 0.0) cuts.x = min(slicesAsked(abs(turnBetween(first, coreFirst))), 2.0);
+    if (core.y < 1.0) cuts.z = min(slicesAsked(abs(turnBetween(coreLast, first + path))), 2.0);
+    // (with a pixel past its half width, over which its edge is blurred)
+    cuts.w = nearest > reach + 1.0 ? 2.0 * asin((reach + 1.0) / nearest) : WHOLE_TURN;
+    float turn = min(abs(turnBetween(coreFirst, coreLast)) + cuts.w, WHOLE_TURN);
+    cuts.y = clamp(ceil(turn / SLICE_TURN - 0.0001), 1.0, MOST_SLICES - cuts.x - cuts.z);
+    return cuts;
+  }
+
+  // The place "along" of the way from one end of a piece's picture to the other, its distance from the camera and its
+  // share of the piece's path in the scene (as pieceSlice reads them)
+  vec4 pieceAt (vec2 from, vec2 to, vec2 away, float along) {
+    float depth = 1.0 / mix(1.0 / away.x, 1.0 / away.y, along);
+    return vec4(mix(from, to, along), depth, along * depth / away.y);
+  }
+
+  // Slice "slice" of the slices "given" a piece is cut into whose width goes round the ring (roundCuts: "cuts",
+  // "core"): the slices of its path either side of the part that does, drawn as pieceSlice's, and the sectors of that
+  // part, even turns round the hole's centre. Given fewer than it asks the sectors
+  // are wider, which costs pixels and not the image of a piece as short as a star's stretch, and given fewer than a
+  // sector past the path's slices the whole piece is drawn in sectors.
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 23.12.2026: a sector solves the
+  // rays at two places of its stretch of the line and reads between them (roundCover), and a trail past its flow's
+  // spares (FLOW_SPARES, ORBIT_SPARES in flows.ts) is given fewer sectors than it asks. What it leaves out: the rays'
+  // own bend between the two places, so a long piece's image is thicker or thinner along a way from the centre than
+  // nature's. Where it stops holding, by a piece's length on the picture (4 to 30 px wide, from 29 r_s, against the
+  // rays followed directly): up to 20 px fewer sectors cost under 0.1 px; at 40 px one or two leave 0.4 to 0.8 px, at
+  // 80 px 1.0 to 2.4 and at 160 px 2.6 to 6.5; all it asks leave under 0.9 px up to 80 and up to 2.0 at 160. What
+  // nature's law would cost: a solve of the rays for every pixel of the image, unmeasured, or short of it every spare
+  // a trail can ask, 132 a particle: 12 more read 45 us a frame at 4 000 particles, one run, none of them asked (RTX
+  // 3070, 1080p, bench.mjs passes), so by proportion 0.45 ms there and 3.4 at 30 000, an estimate
+  // "from", "to" and "away" go out as the slice's ends, a sector's the two places of the line its rays are solved at:
+  // the ends of the stretch of the line that part of the ring images. "share" is how far along the piece's path the
+  // light of its two sides is read. "sector" is the way its middle stands from the centre, half its turn, below 0
+  // where the path goes round the other way, and 1 plus the hole it is cut round; for a slice of the path 1 at each
+  // end that is a joint of two slices, and 0. "path" is the part's two ends from the hole's centre and "places" where
+  // along it the two places stand
+  bool roundSlice (float slice, float given, vec4 cuts, vec2 core, bool other, float image, vec4 main, vec4 second, vec3 eye, float width, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share, out vec4 sector, out vec4 path, out vec2 places) {
+    share = vec2(0.0, 1.0);
+    sector = vec4(0.0);
+    path = vec4(0.0);
+    places = vec2(0.0, 1.0);
+    if (slice >= given) return false;
+    // Too few for both: a slice of the path each side first, then none
+    vec2 sides = given > cuts.x + cuts.z + 0.5 ? cuts.xz : min(cuts.xz, vec2(1.0));
+    bool whole = given < sides.x + sides.y + 0.5;
+    if (whole) sides = vec2(0.0);
+    float lead = sides.x;
+    float sectors = given - sides.x - sides.y;
+    vec2 held = whole ? vec2(0.0, 1.0) : core;
+    if (slice < lead || slice >= lead + sectors) {
+      bool ahead = slice < lead;
+      vec4 a = pieceAt(from, to, away, ahead ? 0.0 : held.y);
+      vec4 b = pieceAt(from, to, away, ahead ? held.x : 1.0);
+      from = a.xy;
+      to = b.xy;
+      away = vec2(a.z, b.z);
+      vec2 within;
+      bool drawn = pieceSlice(ahead ? slice : slice - lead - sectors, ahead ? lead : sides.y, other, image, main, second, eye, from, to, away, within);
+      share = mix(a.ww, b.ww, within);
+      sector.xy = vec2(within.x > 0.0 ? 1.0 : 0.0, within.y < 1.0 ? 1.0 : 0.0);
+      return drawn;
+    }
+    int which = imagedBy(to, away.y, main, second, eye);
+    vec2 centre = which == 0 ? main.xy : second.xy;
+    path = vec4(mix(from, to, held.x) - centre, mix(from, to, held.y) - centre);
+    vec2 delta = path.zw - path.xy;
+    float len = length(delta);
+    vec2 along = len > 0.0001 ? delta / len : wayFrom(vec2(-path.y, path.x));
+    float start = dot(path.xy, along);
+    // The side of the centre the line passes on
+    vec2 aside = vec2(-along.y, along.x);
+    float beside = dot(path.xy, aside);
+    if (beside < 0.0) {
+      aside = -aside;
+      beside = -beside;
+    }
+    float reach = 0.5 * width;
+    float swept = turnBetween(path.xy, path.zw);
+    float turn = min(abs(swept) + cuts.w, WHOLE_TURN);
+    float each = turn / sectors;
+    float sense = swept < 0.0 ? -1.0 : 1.0;
+    sector = vec4(turnedBy(wayFrom(path.xy), 0.5 * swept + sense * (each * (slice - lead + 0.5) - 0.5 * turn)), 0.5 * sense * each, 1.0 + float(which));
+    // The stretch of the line each side of the sector images: along the way "k" of it aside and "c" along the line
+    // the line's width lies from the one to the other of its edges, its middle between them
+    vec4 bounds = vec4(0.0);
+    vec2 read = vec2(0.0);
+    vec2 facings = vec2(0.0);
+    for (int j = 0; j < 2; j++) {
+      vec2 toward = roundWay(sector, float(j));
+      float k = dot(toward, aside);
+      float c = dot(toward, along);
+      float part = max(abs(k), 0.000001);
+      bool facing = k > 0.0;
+      float farthest = facing ? (beside + reach) / part : reach > beside ? (reach - beside) / part : 1000000.0;
+      float soonest = facing ? max(beside - reach, 0.0) / part : 0.0;
+      float middle = facing ? beside / part : 0.5 * farthest;
+      vec3 stands = clamp(vec3(soonest, farthest, middle) * c, vec3(start), vec3(start + len));
+      if (j == 0) {
+        bounds.xy = stands.xy;
+        read.x = stands.z;
+        facings.x = facing ? 1.0 : -1.0;
+      } else {
+        bounds.zw = stands.xy;
+        read.y = stands.z;
+        facings.y = facing ? 1.0 : -1.0;
+      }
+    }
+    float low = min(min(bounds.x, bounds.y), min(bounds.z, bounds.w));
+    float high = max(max(bounds.x, bounds.y), max(bounds.z, bounds.w));
+    // A sector the line's own way lies in reaches its end that way
+    bool wide = each >= 0.5 * WHOLE_TURN;
+    if (wide || (facings.x * facings.y < 0.0 && dot(sector.xy, along) > 0.0)) high = start + len;
+    if (wide || (facings.x * facings.y < 0.0 && dot(sector.xy, along) < 0.0)) low = start;
+    float span = max(len, 0.0001);
+    places = (read.x <= read.y ? vec2(low, high) : vec2(high, low)) - start;
+    places = clamp(places / span, 0.0, 1.0);
+    vec2 reads = clamp((read - start) / span, 0.0, 1.0);
+    vec4 a = pieceAt(from, to, away, mix(held.x, held.y, places.x));
+    vec4 b = pieceAt(from, to, away, mix(held.x, held.y, places.y));
+    share = vec2(pieceAt(from, to, away, mix(held.x, held.y, reads.x)).w, pieceAt(from, to, away, mix(held.x, held.y, reads.y)).w);
+    from = a.xy;
+    to = b.xy;
+    away = vec2(a.z, b.z);
+    return true;
+  }
+
+  // A corner of the quad a sector of a piece's image is drawn in (roundSlice), in the layer's pixels: over the part of
+  // the ring between its two sides, from the nearest to the farthest from the centre the line's width is seen there by
+  // the rays' map at the sector's two places ("from", "to", "moved" and "maps" pieceImage's). "toLast" is the side of
+  // the sector the corner stands at and "side" the edge toward the centre (-1) or away from it (1). "lie" comes back
+  // where it stands from the hole's centre (as another hole moves it), and "first" and "last" the map at the two
+  // places as roundCover reads it
+  vec2 roundCorner (vec2 centre, vec4 sector, vec4 path, vec2 places, vec2 from, vec2 to, vec4 moved, vec4 maps, float width, float toLast, float side, out vec2 lie, out vec4 first, out vec4 last) {
+    vec2 stands = toLast > 0.5 ? to - centre : from - centre;
+    vec2 stood = vec2(length(from - centre), length(to - centre));
+    vec2 most = max(abs(maps.yw), vec2(0.000001));
+    // (the second image of a place close behind the hole moves out as the place does, its step below 0 there)
+    first = vec4(stood.x, maps.x, (maps.y < 0.0 ? -1.0 : 1.0) / most.x, places.x);
+    last = vec4(stood.y, maps.z, (maps.w < 0.0 ? -1.0 : 1.0) / most.y, places.y);
+    // How far from the centre the line's width reaches between the sector's sides: no nearer than its nearest place
+    // less its half width, no farther than its farther end, nor than its far edge on the side nearer the line's own way
+    float reach = 0.5 * width;
+    vec2 delta = path.zw - path.xy;
+    float len2 = dot(delta, delta);
+    float at = len2 > 0.00000001 ? clamp(-dot(path.xy, delta) / len2, 0.0, 1.0) : 0.0;
+    float low = max(length(path.xy + delta * at) - reach, 0.0);
+    float high = max(length(path.xy), length(path.zw)) + reach;
+    float turn = abs(sector.z);
+    bool wide = turn >= 0.25 * WHOLE_TURN;
+    if (!wide && len2 > 0.00000001) {
+      vec2 aside = vec2(-delta.y, delta.x) * inversesqrt(len2);
+      float beside = dot(path.xy, aside);
+      vec2 k = vec2(dot(roundWay(sector, 0.0), aside), dot(roundWay(sector, 1.0), aside)) * (beside < 0.0 ? -1.0 : 1.0);
+      beside = abs(beside);
+      float least = min(abs(k.x), abs(k.y));
+      if (k.x * k.y > 0.0 && least > 0.000001) high = min(high, (k.x > 0.0 ? beside + reach : max(reach - beside, high * least)) / least);
+    }
+    // Where the image of those stands from the centre by the map at either place, with the pixel its edge is blurred
+    // over and what the two maps' bend leaves between them (roundCover)
+    vec4 seen = vec4(maps.x + (vec2(low, high) - stood.x) * maps.y, maps.z + (vec2(low, high) - stood.y) * maps.w) * (maps.x < 0.0 ? -1.0 : 1.0);
+    float blur = 0.5 + ${STROKE_REACH} + 0.125 * abs((last.z - first.z) * (maps.z - maps.x)) * max(most.x, most.y);
+    float inner = max(min(min(seen.x, seen.y), min(seen.z, seen.w)) - blur, 0.0);
+    float outer = max(max(seen.x, seen.y), max(seen.z, seen.w)) + blur;
+    vec2 way = maps.x < 0.0 ? -sector.xy : sector.xy;
+    vec2 around = vec2(-way.y, way.x) * (sector.z < 0.0 ? -1.0 : 1.0);
+    float bottom = (wide ? outer : inner) * cos(turn);
+    float wideness = wide ? outer : outer * sin(turn) + blur;
+    lie = way * (side < 0.0 ? bottom : outer) + around * ((toLast * 2.0 - 1.0) * wideness);
+    // Another hole's rays move this side of the ring beside its own
+    vec2 own = toLast > 0.5 ? moved.zw : moved.xy;
+    vec2 beside = own - wayFrom(stands) * (toLast > 0.5 ? maps.z - stood.y : maps.x - stood.x);
+    return centre + beside + lie;
   }
 
   // A corner of the quad a piece is drawn in, in the layer's pixels: the piece runs from "first" to "last"
@@ -462,11 +738,11 @@ ${BEHIND_GLSL}
   // and the ray this corner's end's light leaves along there (pieceImage's "ray"; round a spinning hole Kerr's, "kerr"
   // the main hole's spin and "secondKerr" the second's).
   // Comes back the share of its light the piece is drawn with, 0 for one not drawn.
-  // The rays stretch a line's width no farther than a twelfth of a turn round its hole's centre, as a piece
-  // is drawn no farther round it than a sixth (rayTorn): "least" is its half width over the tangent of that,
-  // and what an end nearer the centre sweeps round the ring past it is not drawn
-  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, float width, vec4 kerr, vec4 secondKerr, out vec4 moved, out vec2 front, out vec4 shape, out vec4 ray) {
+  // A line the rays carry farther round its hole's centre than ROUND_FROM is drawn in sectors ("sector" roundSlice's,
+  // "maps" pieceImage's), the map beside an end unread
+  float pieceSide (vec2 from, vec2 to, vec2 away, float own, float imaged, vec4 kerr, vec4 secondKerr, vec4 sector, out vec4 moved, out vec2 front, out vec4 shape, out vec4 ray, out vec4 maps) {
     moved = vec4(0.0);
+    maps = vec4(0.0);
     front = vec2(0.0);
     shape = vec4(1.0, 0.0, 0.0, 1.0);
     ray = vec4(0.0);
@@ -475,7 +751,7 @@ ${BEHIND_GLSL}
     vec4 spin = sideOutlines();
     float image = u_sideEye_rayImage * imaged;
     float near = rayNear(u_sideMain, u_sideSecond, image);
-    float lit = pieceImage(from, to, away, own, other, image, max(0.8660254 * width, 0.25), u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, kerr, secondKerr, moved, shape, ray);
+    float lit = pieceImage(from, to, away, own, other, image, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), spin, kerr, secondKerr, sector, moved, shape, ray, maps);
     // A second image stands in front of the holes whole, and so does what Ray Image takes whole
     front = vec2(1.0);
     if (!other && near < 1.0) {
@@ -488,19 +764,51 @@ ${BEHIND_GLSL}
   }
 
   // How far a piece's path turns round the centre where its image sweeps at the image "other" names (pieceTurn),
-  // "imaged" as pieceSide takes it
-  float turnSide (bool other, float imaged, vec2 from, vec2 to, vec2 away) {
+  // "imaged" as pieceSide takes it; one whose width goes round the ring counts the turn whose slices are the slices
+  // and sectors it asks (roundCuts)
+  float turnSide (bool other, float imaged, float width, vec2 from, vec2 to, vec2 away) {
     if (u_side_on <= 0.0) return 0.0;
+    vec2 core;
+    vec4 cuts = roundCuts(other, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away, width, core);
+    if (cuts.y > 0.0) return (cuts.x + cuts.y + cuts.z - 0.001) * SLICE_TURN;
     return pieceTurn(other, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away);
   }
 
-  // Slice "slice" of the slices "given" a piece is cut into (pieceSlice, at the image this draw is of,
-  // u_second), "imaged" as pieceSide takes it: false for one past them, and the piece's whole where nothing is
-  // moved
-  bool sliceSide (float slice, float given, float imaged, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share) {
+  // Slice "slice" of the slices "given" a piece is cut into (pieceSlice, or roundSlice where its width goes round the
+  // ring, at the image this draw is of, u_second), "imaged" as pieceSide takes it: false for one past them, and the
+  // piece's whole where nothing is moved. "sector", "path" and "places" are roundSlice's, "sector" for a slice 1 at each
+  // end that is a joint of two slices, and 0 in its last number
+  bool sliceSide (float slice, float given, float imaged, float width, inout vec2 from, inout vec2 to, inout vec2 away, out vec2 share, out vec4 sector, out vec4 path, out vec2 places) {
     share = vec2(0.0, 1.0);
+    sector = vec4(0.0);
+    path = vec4(0.0);
+    places = vec2(0.0, 1.0);
     if (u_side_on <= 0.0) return slice < 0.5;
-    return pieceSlice(slice, given, u_second > 0.0, u_sideEye_rayImage * imaged, u_sideMain, u_sideSecond, vec3(u_sideEye_vanish, u_sideEye_focal), from, to, away, share);
+    bool other = u_second > 0.0;
+    float image = u_sideEye_rayImage * imaged;
+    vec3 eye = vec3(u_sideEye_vanish, u_sideEye_focal);
+    vec2 core;
+    vec4 cuts = roundCuts(other, image, u_sideMain, u_sideSecond, eye, from, to, away, width, core);
+    if (cuts.y > 0.0) return roundSlice(slice, given, cuts, core, other, image, u_sideMain, u_sideSecond, eye, width, from, to, away, share, sector, path, places);
+    bool drawn = pieceSlice(slice, given, other, image, u_sideMain, u_sideSecond, eye, from, to, away, share);
+    sector.xy = vec2(share.x > 0.0 ? 1.0 : 0.0, share.y < 1.0 ? 1.0 : 0.0);
+    return drawn;
+  }
+
+  // A corner of a slice as the line programs draw it: a sector's quad (roundCorner), or the piece's own capsule's
+  // (pieceCorner; "shape" its map beside this end), whose joints "sector" names. "lie" is what the fragment shader
+  // measures the capsule by, for a sector the corner's place from the hole's centre and the line's half width, and
+  // "light" the share of its light a pixel takes
+  vec2 sideCorner (vec2 from, vec2 to, vec4 moved, vec4 maps, vec4 shape, vec4 sector, vec4 path, vec2 places, float width, float toLast, float side, out vec4 lie, out float light) {
+    v_roundPath = path;
+    v_roundFirst = vec4(0.0);
+    v_roundLast = vec4(0.0);
+    if (sector.w > 0.5) {
+      light = 1.0;
+      lie = vec4(0.0, 0.0, 0.0, 0.5 * width);
+      return roundCorner(sector.w < 1.5 ? u_sideMain_centre : u_sideSecond_centre, sector, path, places, from, to, moved, maps, width, toLast, side, lie.xy, v_roundFirst, v_roundLast);
+    }
+    return pieceCorner(from + moved.xy, to + moved.zw, to - from, toLast, side, width, shape, toLast > 0.5 ? sector.y : sector.x, lie, light);
   }
 `
 
@@ -742,6 +1050,9 @@ ${framed ? `      seen += seenFramed(u_turnX_to * frame.x + u_turnY_to * frame.y
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
+    v_roundPath = vec4(0.0);
+    v_roundFirst = vec4(0.0);
+    v_roundLast = vec4(0.0);
     // The stretch this quad draws and its slice (pieceSlice): its own quad its first slice, of those its trail's
     // share gives it where the rays sweep its image (u_cuts 1); a spare, FLOW_SEGMENTS an instance, the one it
     // finds by the trails' sums (spareOf, u_cuts 3), leaving at once past them, its stretch read from the ring.
@@ -804,7 +1115,10 @@ ${framed ? `      frameAt = more.yzw;
     // the slices given it; and how far along the stretch its end lies
     vec2 away = vec2(awayOf(from), awayOf(to));
     vec2 slice;
-    if (!sliceSide(sliceAt, slices, 1.0, first, last, away, slice)) {
+    vec4 sector;
+    vec4 path;
+    vec2 places;
+    if (!sliceSide(sliceAt, slices, 1.0, width, first, last, away, slice, sector, path, places)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -813,7 +1127,8 @@ ${framed ? `      frameAt = more.yzw;
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(first, last, away, toLast, 1.0, width, ${framed ? 'starKerr(false), starKerr(true)' : 'vec4(0.0), vec4(0.0)'}, moved, front, shape, ray);
+    vec4 maps;
+    float lit = pieceSide(first, last, away, toLast, 1.0, ${framed ? 'starKerr(false), starKerr(true)' : 'vec4(0.0), vec4(0.0)'}, sector, moved, front, shape, ray, maps);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
@@ -833,11 +1148,10 @@ ${framed ? `    vec2 frameZ = unpackHalf2x16(frameAt.y);
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
     // The line as the rays carry it there, from its own way on the picture; one thinner than a pixel is drawn
-    // a pixel wide and dimmed by the area it would cover. An end inside the stretch is a joint of its slices
+    // a pixel wide and dimmed by the area it would cover
     vec4 lie;
     float light;
-    float joint = (toLast > 0.5 ? slice.y < 1.0 : slice.x > 0.0) ? 1.0 : 0.0;
-    vec2 pixel = pieceCorner(first + moved.xy, last + moved.zw, last - first, toLast, position.y, width, shape, joint, lie, light);
+    vec2 pixel = sideCorner(first, last, moved, maps, shape, sector, path, places, width, toLast, position.y, lie, light);
 
     v_ends = lie.xy;
     v_across = lie.z;
@@ -887,8 +1201,8 @@ ${ORBIT_GLSL}
           vec2 last;
           stretchEnds(from, to, first, last);
           vec2 away = vec2(awayOf(from.xyz * u_orbit_unit), awayOf(to.xyz * u_orbit_unit));
-          primary[p] = turnSide(false, 1.0, first, last, away);
-          second[p] = turnSide(true, 1.0, first, last, away);
+          primary[p] = turnSide(false, 1.0, u_orbit_width * u_zoom_zoom, first, last, away);
+          second[p] = turnSide(true, 1.0, u_orbit_width * u_zoom_zoom, first, last, away);
         }
       }
       asks += vec2(slicesAsked(primary[p]), slicesAsked(second[p])) - 1.0;
@@ -969,6 +1283,9 @@ ${DENT_GLSL}
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
+    v_roundPath = vec4(0.0);
+    v_roundFirst = vec4(0.0);
+    v_roundLast = vec4(0.0);
 
     // The lines stay where they are in the scene while the black hole moves through them
     float axis = a_latticeLine.w;
@@ -1476,7 +1793,7 @@ ${DISC_SHIFT_GLSL}
         vec4 to = trailPoint(newer);
         bool drawn = u_turnY_depth >= 0.0 && newer.life == older.life && present(newer.age, newer.band) > 0.0 && min(from.z, to.z) > u_style_fadeTo;
         float imaged = drawn && from.w + to.w <= 0.0 ? 1.0 : 0.0;
-        float turned = turnSide(image > 0, imaged, from.xy, to.xy, vec2(from.z, to.z));
+        float turned = turnSide(image > 0, imaged, u_place_width * u_zoom_zoom, from.xy, to.xy, vec2(from.z, to.z));
         turnsAt[image * PIECE_COUNT + k - 1] = turned;
         if (image > 0) asks.y += slicesAsked(turned) - 1.0;
         else asks.x += slicesAsked(turned) - 1.0;
@@ -1503,6 +1820,9 @@ ${DISC_SHIFT_GLSL}
     v_across = 0.0;
     v_halfWidth = 0.0;
     v_color = vec4(0.0);
+    v_roundPath = vec4(0.0);
+    v_roundFirst = vec4(0.0);
+    v_roundLast = vec4(0.0);
     v_turns0 = vec4(0.0);
     v_turns1 = vec4(0.0);
     v_turns2 = vec4(0.0);
@@ -1631,7 +1951,10 @@ ${DISC_SHIFT_GLSL}
     // how far along the piece its end lies
     vec2 away = vec2(awayOlder, awayNewer);
     vec2 cut;
-    if (!sliceSide(slice, slices, imaged, start, finish, away, cut)) {
+    vec4 sector;
+    vec4 path;
+    vec2 places;
+    if (!sliceSide(slice, slices, imaged, width, start, finish, away, cut, sector, path, places)) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
@@ -1640,10 +1963,19 @@ ${DISC_SHIFT_GLSL}
     vec2 front;
     vec4 shape;
     vec4 ray;
-    float lit = pieceSide(start, finish, away, toNewer, imaged, width, flowHoleKerr(0, u_turnX_to, u_turnY_to), flowHoleKerr(1, u_turnX_to, u_turnY_to), moved, front, shape, ray);
+    vec4 maps;
+    float lit = pieceSide(start, finish, away, toNewer, imaged, flowHoleKerr(0, u_turnX_to, u_turnY_to), flowHoleKerr(1, u_turnX_to, u_turnY_to), sector, moved, front, shape, ray, maps);
     if (lit <= 0.0) {
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
+    }
+    // What is laid on the sheet is drawn over the picture where the sheet lays it, as the field's matter there is
+    // (stroke in step_stroke.ts): Sheet Through Lens's share of what lies behind the nearer hole goes to the lens
+    bool laidOver = imaged < 0.5 && u_side_on > 0.0;
+    if (laidOver) {
+      float nearer = u_sideMain_radius > 0.0 ? u_sideMain_away : u_sideSecond_away;
+      if (u_sideSecond_radius > 0.0) nearer = min(nearer, u_sideSecond_away);
+      front = 1.0 - vec2(ridersThrough(away.x, nearer), ridersThrough(away.y, nearer));
     }
     float frontOlder = front.x > own ? 1.0 : 0.0;
     float frontNewer = front.y > own ? 1.0 : 0.0;
@@ -1652,11 +1984,20 @@ ${DISC_SHIFT_GLSL}
     // The image's light is its area's in front of the holes; behind them the lens's own reading holds it
     shape = mix(vec4(1.0, 0.0, 0.0, 1.0), shape, v_front);
     // The line as the rays carry it there, from its own way on the picture; one thinner than a pixel is drawn
-    // a pixel wide and dimmed by the area it would cover. An end inside the piece is a joint of its slices
+    // a pixel wide and dimmed by the area it would cover
     vec4 lie;
     float light;
-    float joint = (toNewer > 0.5 ? cut.y < 1.0 : cut.x > 0.0) ? 1.0 : 0.0;
-    vec2 pixel = pieceCorner(start + moved.xy, finish + moved.zw, finish - start, toNewer, a_flowCorner.y, width, shape, joint, lie, light);
+    vec2 pixel = sideCorner(start, finish, moved, maps, shape, sector, path, places, width, toNewer, a_flowCorner.y, lie, light);
+    // and the rest is hidden, pixel by pixel, where the piece passes behind a hole, its middle told as the sheet's
+    // own lines are (gridFragmentShaderSource)
+    if (laidOver && frontOlder + frontNewer > 0.0) {
+      vec4 outlines = sideOutlines();
+      vec2 middle = 0.5 * (start + finish);
+      float depth = 0.5 * (away.x + away.y);
+      v_roundPath = vec4(u_sideMain_centre, u_sideSecond_centre);
+      if (u_sideMain_radius > 0.0 && depth > u_sideMain_away) v_roundLast.z = max(shadowToward(middle - u_sideMain_centre, u_sideMain_radius, outlines.xy), u_sideMain_radius * u_ride_body);
+      if (u_sideSecond_radius > 0.0 && depth > u_sideSecond_away) v_roundLast.w = shadowToward(middle - u_sideSecond_centre, u_sideSecond_radius, outlines.zw);
+    }
 
     float lightOwn = lit * u_light_brightness * mix(u_style_dimmest, 1.0, seed.w) * mix(lightOlder, lightNewer, share) * smoothstep(u_style_fadeTo, u_style_fadeFrom, nearest);
     v_ends = lie.xy;

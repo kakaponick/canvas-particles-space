@@ -2639,11 +2639,11 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     setUniform1f(gl, u.second, 0)
     const riding = step.ride > 0 && !onMap
     if (riding) {
-      put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), '', 0, '', 0)
+      put4(gl, u.ride, 'share', step.ride, 'slab', Math.max(step.rideDepth, 0.001), 'lensed', step.rideLensed, 'body', step.rideBody)
       put4(gl, u.rideShape, 'soft', step.sheet.rideSoft, 'far', step.sheet.rideFar, 'wave', step.sheet.rideWave, 'cut', step.sheet.rideCut)
       sendSheet(setSheetUniform, u, step.sheet)
     } else {
-      put4(gl, u.ride, 'share', 0, 'slab', 1, '', 0, '', 0)
+      put4(gl, u.ride, 'share', 0, 'slab', 1, 'lensed', 0, 'body', 1)
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, flowSeedBuffer)
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, flowIndexBuffer)

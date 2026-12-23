@@ -118,16 +118,16 @@ not need, which leave at once (a build whose extra slices left at the shader's f
 against 2 745 and 2 735); 128 stars' traces 968 and 996 (789 and 804), 1.23. A trail cut once a frame and its 36
 spares handed to the pieces that ask (F39's first part, 13.12.2026, against `66422c94~1`, two runs each,
 alternated): the flow 6 396 and 6 389 (2 756 and 2 774 before F24; F24 6 228 and 6 255), every slice within a
-twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now** (F39,
-13.12.2026, against master `b94ce99d` and `66422c94~1`, two runs each, alternated), the spares drawn for the trails
-that ask alone, the asks summed across the flow: the flow 3 881 and 3 874 (master 6 359 and 6 286; before F24
-2 771 and 2 750), the asks' sums 92 and 92 and the flow's table 75 and 75 beside it (`passes` names them by their
-first attribute, `a_sum0` and `a_turns0`), 4 048 and 4 041 in all, 0.64 of master; the preset's trails ask
-91 700 spares at the primary image and 177 000 at the second, of the 360 000 an image a flow of 30 000 draws. **Now**
-for the stars (F39's orbits, 13.12.2026, against master `410ecd24`, two runs each, alternated), their traces cut the
-flows' way, a trail of twelve stretches: 128 stars at Trail 10, 754 and 782 µs with the sums' 27 and 27 and the
-table's 16 and 16 (master 1 350 and 1 029; 3 755 and 900 in two runs before it, the base's own scatter), and seen 10
-degrees above their plane at Orbit Size 3, 1 053 and 1 095 (master 1 140 and 1 102); 797 before F24.
+twenty-fourth of a turn on the preset; 118 us a spare (4: 3 434 and 3 463; 8: 3 904 and 3 933). **Now**, the spares
+drawn for the trails that ask alone, the asks summed across the flow, and a line's width round a hole's ring in
+sectors (23.12.2026, against master `45c30de0`, two runs each, alternated): the flow 14 075 and 14 074 by `--rate 60`
+(master 12 144 and 12 136), 1.16 of it, the asks' sums 88 and the flow's table 72 beside it (`passes` names them by
+their first attribute, `a_sum0` and `a_turns0`), and 4 000 of it at the free rate 2 029 and 2 032 (1 787 and 1 776);
+the preset's trails ask 97 280 spares at the primary image and 186 315 at the second, of the 360 000 an image a flow
+of 30 000 draws, and 326 465 and 567 285 at Size 10. The stars' traces, cut the flows' way, a trail of twelve
+stretches: 128 stars at Trail 10, 802 and 787 with the sums' 27 and the table's 16 (865 and 800), 48 at Star Size 8
+three degrees from edge on 132 and 136 (131 and 115), and 128 seen 10 degrees above their plane at Orbit Size 3,
+1 053 and 1 095 before the sectors.
 
 ```
 node scripts/bench.mjs passes <before> <after> <before> <after> --readback 8 --readback-passes sheet,photons --set '{"gridSheet":0.35,"gridFront":1,"gridFrontX":-10,"gridFrontY":1.5,"gridFrontRun":14,"gridFrontPhotons":1}'
@@ -162,7 +162,8 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '<Traced D
   solves its piece's two ends and reads its own end's stretch off that solve (F23): the third solve, a step away,
   was 0.04 of a flow's pass.
 
-**Open.** The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
+**Open.** Which landing since F39 took the preset's flow as strokes from 3 881 us to master `45c30de0`'s 12 140 is
+not read. The grid program's compile went from 0.9 to 2.0 s with Kerr's equator in its text (`lab.mjs shaders` on
 RTX; 3.8 s while each vertex halved its ring), the step's 11.7 to 13.6 s within that run's noise.
 
 ## Where a width's frame time ends it

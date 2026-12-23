@@ -8,9 +8,12 @@ import { fill4 } from './gl_uniforms'
 // The floats u_ride takes
 export const RIDE_FLOATS = RIDE_ROWS.ride.length
 
-/** Writes u_ride into `out`: the share of the field on the sheet (0: none), the half thickness of the riders' slab. */
-export function fillRide (out: Float32Array, share: number, slab: number) {
-  fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, '', 0, '', 0)
+/**
+ * Writes u_ride into `out`: the share of the field on the sheet (0: none), the half thickness of the riders' slab, the
+ * share of the riders behind the holes seen through the lens, and what stands at the main hole, in its shadow's radii.
+ */
+export function fillRide (out: Float32Array, share: number, slab: number, lensed: number, body: number) {
+  fill4(out, RIDE_ROWS.ride, 'share', share, 'slab', slab, 'lensed', lensed, 'body', body)
 }
 
 export const SHEET_STEP_GLSL = `  // The main hole's equator in the scene (placeSheet in space_grid.ts): the two directions a place on the

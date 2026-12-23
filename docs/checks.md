@@ -97,7 +97,9 @@ says how to run it and read what it prints. What each pass costs now: `docs/fram
   opcodes gained and lost. The counts are the same at every run, so a gate, a dormant branch or a reshape is
   read here in minutes, before any bench; it takes no turn (it draws and links nothing). It keeps master's
   results by their text's hash: a cached side's seconds are its own run's load, so two trees' seconds are read
-  off their HLSL (`--keep`) run through fxc at the same moment. It cannot tell time: what a count costs a frame
+  off their HLSL (`--keep`) run through fxc at the same moment. It shows nothing of a `flat` varying, which
+  Chrome on Direct3D 11 draws every triangle of a program slower for (1.6 to 1.9 times a line's pass): numbers the
+  corners agree on are handed on unflat. It cannot tell time: what a count costs a frame
   and a compile's seconds are the card's, so a compile is judged by `measure.mjs`'s "page: drawing" of both
   builds, in turn.
 - **Checks take turns across the machine** (`scripts/turn.mjs`): `bench.mjs`, `lab.mjs` and the film

@@ -381,7 +381,7 @@ export function stepField (gl, opts = {}) {
   gl.uniform1i(at('u_lightTime'), units.lightTime)
   gl.uniform1i(at('u_gasMeans'), units.gasMeans)
   gl.uniform1i(at('u_jetTable'), units.jetTable)
-  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0))
+  gl.uniform4fv(at('u_ride'), packedNumbers(step.RIDE_FLOATS, step.fillRide, opts.sheet ? 1 : 0, 0, 0, 1))
   // The main hole's well on the sheet: its throat one radius out (Well Width 1), as deep as a radius; and the
   // equator the sheet's places run along in the scene (--equator), the plane across the line of flight a hole
   // with no spin lays otherwise, which a change of the flight pushes nothing of

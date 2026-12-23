@@ -7,6 +7,12 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   text defines against `readout()`'s), and stopping before the run with the build it needs.
 - Where: `scripts/step_pair.mjs` (the habit in its header: a page built with `VITE_STEP_WHOLE=1`).
 
+### A pass at twice its time that its assembly does not explain (2026-12-23)
+- Missing: `lab.mjs hlsl` naming the varyings a program declares `flat`, whose cost none of its counts show.
+- Where: `scripts/lab.mjs`, `scripts/lab/hlsl_compile.mjs`; the habit, with the rule in `docs/checks.md`: a dearer
+  pass is told apart by throwaway builds timed in one turn (`bench.mjs passes <before> <a> <b> <after>`), the new
+  code unused in one and its varyings gone in the next.
+
 ### A cold page's seconds, and every scene's step variant against the whole text, read by scratch scripts (2026-12-16)
 - Missing: `bench.mjs cold [<dist> ...] [--headed]`, a fresh profile's seconds from navigation to `fps > 0` and
   `compiling === 0` (`bench.mjs`, `measure.mjs` and `light.mjs` waited 180 s for a first frame, shorter

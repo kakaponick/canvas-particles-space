@@ -47,9 +47,14 @@ Changes with it: light on the sheet is laid by the same measure (`sheetRadius` i
 
 `stroke` lays both ends where the surface is over them (`underneath`, `laidOn`), cut at the sheet camera's near plane; its light is its move across the screen, its climb out of the well and its Doppler shift seen from the sheet's camera.
 
+- **The lens leaves it alone, as it leaves the sheet's lines.** The sheet stands where light passing the hole is seen, so its matter read through the lens again would be bent twice: the disc's far side would hang off it as a crescent past an empty gap the lines run through, its mirror image an arc under the well. It is drawn over the picture where the sheet lays it (`stroke`), and Sheet Through Lens (`gridLensed`) gives the lens its share of what lies behind the nearer hole, each particle by its own number (`ridersThrough`, one text with the flows).
+- A hole hides the stretch of a stroke that passes behind it within its shadow, or within a star's or a planet's surface in its stead (`hiddenWithin` in `behind_glsl.ts`, `rideBody`); a stroke that runs in on one side and out on the other is drawn as two, the last in the place of a second image, which nothing on the sheet has. The lines keep farther off, by Hole Clearing.
+
+Checked: `pnpm test` ("What rides the sheet is drawn where the sheet lays it", `scripts/laws/sheet_matter.mjs`).
+
 ## The flows on the sheet
 
-The flows are laid on the sheet from their places in the scene: one within Ride Depth (`gridRideDepth`) of the equator is dropped onto it along the way it faces, by the ride share, falling to 0 at the slab's edge, blending its two places before they are seen (`laidOn` in the flow vertex shader); their paths know nothing of it.
+The flows are laid on the sheet from their places in the scene: one within Ride Depth (`gridRideDepth`) of the equator is dropped onto it along the way it faces, by the ride share, falling to 0 at the slab's edge, blending its two places before they are seen (`laidOn` in the flow vertex shader); their paths know nothing of it. The lens takes of them what it takes of the field's matter there, and a hole hides the rest pixel by pixel, a piece behind it told by its middle as the lines' are.
 
 ## One GLSL text for the sheet
 

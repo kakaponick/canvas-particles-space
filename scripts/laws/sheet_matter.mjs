@@ -352,4 +352,64 @@ export default function sheetMatter ({ law }, m) {
       t.near(`${what}: the last stable orbit the step is handed, r_s, against Kerr's in that equator`, step.sheetLastOrbit, lastOrbit(-along * step.orbitSense, 1), 1e-12)
     }
   })
+
+  // What the lens and the holes take of a stroke laid on the sheet: the field's (stroke of step_stroke.ts) and the
+  // flows' pieces (line_shaders.ts) read one text
+  const laidText = cutFunction(m.field_step.fieldStepVertexShaderSource(m.webgl_shaders.RIDE_GLSL, m.webgl_shaders.BEHIND_GLSL), 'hiddenWithin', ['ridersThrough', 'u_ride_lensed', 'u_ride']).text
+  law('What rides the sheet is drawn where the sheet lays it, as the sheet\'s own lines are: none of it is seen through the lens but Sheet Through Lens\'s share of what lies behind the nearer hole, with the sheet drawn or not, and a hole, a planet or a star hides the stretch of a stroke that passes behind it within its shadow or its surface, to a thousandth of the stroke, and no other', t => {
+    for (const [what, settings, lensed, body] of [
+      ['Particles on Sheet alone', {}, 0, 1], ['Sheet Through Lens 0.3, no lines drawn', { gridLensed: 0.3, gridSheet: 0 }, 0.3, 1],
+      ['Sheet Through Lens 1 with its lines', { gridLensed: 1, gridSheet: 1 }, 1, 1], ['a star seen 1.6 radii out', { neutronSurface: 1.6 }, 0, 1.6],
+      ['a planet seen 2.5 radii out', { planet: 1, planetSurface: 2.5 }, 0, 2.5]
+    ]) {
+      const frame = frameOf(m, { gridRide: 1, ...settings })
+      t.near(`${what}: the share of the riders behind the hole the step gives the lens`, frame.step.rideLensed, lensed, 1e-6)
+      if (settings.gridSheet > 0) t.near(`${what}: the share of the lines it gives it`, frame.grid.lensed, lensed, 1e-6)
+      t.near(`${what}: how far out what stands at the hole hides them, in its shadow's radii`, frame.step.rideBody, body, 1e-6)
+    }
+    const numbers = new Float32Array(m.field_step.RIDE_FLOATS)
+    m.field_step.fillRide(numbers, 1, 40, 0.3, 1.6)
+    const laid = readGlsl(laidText, { ...CARD, uniforms: { u_ride: [...numbers] } })
+    const [before, beside, past] = laid({}, '', ['ridersThrough(99.9, 100.0)', 'ridersThrough(100.0, 100.0)', 'ridersThrough(5000.0, 100.0)'])
+    t.near('the share given the lens of what is nearer than the hole', before, 0, 0)
+    t.near('of what is as far as it', beside, 0, 0)
+    t.near('of what is farther, however far', past, 0.3, 1e-6)
+    // Strokes round a hole at (30, -20) of a shadow 54 px in radius, 1 000 px from the camera, against the same
+    // strokes read point by point: hidden where the point is behind the hole and within what stands there
+    const hole = { x: 30, y: -20, radius: 54, away: 1000 }
+    let seed = 11
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const POINTS = 4000
+    let worst = 0
+    let hides = 0
+    let two = 0
+    for (let i = 0; i < 400; i++) {
+      const surface = i % 2 ? 1 : 1.6
+      const long = [3, 30, 200][i % 3]
+      const turn = 2 * Math.PI * random()
+      const from = { x: hole.x + 260 * (random() - 0.5), y: hole.y + 260 * (random() - 0.5), away: 1000 + 200 * (random() - 0.3) }
+      const to = { x: from.x + long * Math.cos(turn), y: from.y + long * Math.sin(turn), away: from.away + long * (random() - 0.5) }
+      const [first, last] = laid({ ax: from.x, ay: from.y, az: from.away, bx: to.x, by: to.y, bz: to.away, hx: hole.x, hy: hole.y, hz: hole.radius, hw: hole.away, surface },
+        'vec2 hidden = hiddenWithin(vec2(ax, ay), vec2(bx, by), vec2(az, bz), vec4(hx, hy, hz, hw), vec2(0.0), surface);', ['hidden.x', 'hidden.y'])
+      let count = 0
+      let enters = 1
+      let leaves = 0
+      for (let k = 0; k <= POINTS; k++) {
+        const share = k / POINTS
+        const at = name => from[name] + share * (to[name] - from[name])
+        if (at('away') <= hole.away || Math.hypot(at('x') - hole.x, at('y') - hole.y) >= hole.radius * surface) continue
+        count++
+        enters = Math.min(enters, share)
+        leaves = Math.max(leaves, share)
+      }
+      if (count > 0) hides++
+      if (count > 0 && enters > 0 && leaves < 1) two++
+      // The stretch hidden begins and ends where the points say, a stroke that is not hidden hides none
+      worst = Math.max(worst, Math.abs(Math.max(last - first, 0) - count / POINTS))
+      if (count > 2) worst = Math.max(worst, Math.abs(first - enters), Math.abs(last - leaves))
+    }
+    t.above('strokes of the 400 a hole hides some of', hides, 60)
+    t.above('of them, strokes that run in on one side and out on the other', two, 10)
+    t.below('the widest gap between the stretch hidden and the points that are, a share of the stroke', worst, 0.001)
+  })
 }

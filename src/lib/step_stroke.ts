@@ -22,7 +22,10 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
   // of its own (secondStroke, secondLight), each with the light its area holds, the second's of a place behind the
   // camera too, which draws nothing else (seenStroke: "away" below 0). What a shape holds is laid
   // on the screen where the shape has it, and what lives on the sheet on a diagram's surface: the rays move
-  // neither
+  // neither. The sheet already stands where light passing the hole is seen, so read through the lens its matter
+  // would be bent twice: it is drawn over the picture where the sheet lays it, hidden where it passes behind a hole
+  // (hiddenWithin), but for Sheet Through Lens's share of what lies behind the nearer hole, which the lens reads as it
+  // reads that share of the sheet's lines, each particle wholly on one side by its own number
   void stroke (Stepped did) {
     vec2 start = did.start;
     vec2 end = did.end;
@@ -263,6 +266,10 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
         float image = i == 0 ? near.x : near.y;
         // An end that is the image's whole is in front whatever the lens would take of it
         float share = 0.0;
+#if STEP_SHEET
+        if (did.sheetLaid) share = ridersThrough(i == 0 ? away.x : away.y, s_frontAway);
+        else
+#endif
         if (image < 1.0 && !behindCamera) share = behindShare(i == 0 ? away.x : away.y, i == 0 ? start : end, mainHole, secondHole, band, spin) * (1.0 - image);
         if (i == 0) behind.x = share;
         else behind.y = share;
@@ -334,6 +341,39 @@ export const STROKE_GLSL = `  // The stroke of a particle, as its loop handed it
       float after = behind.y - ownSide;
       front = before < 0.0;
       if (front != (after < 0.0)) cut = clamp(before / (before - after), 0.001, 0.999);
+#if STEP_SHEET
+      // What rides the sheet over the picture is hidden where it passes behind a hole. A stroke that runs in on one
+      // side and out on the other is drawn as two, the last in the second image's place, which nothing on the sheet
+      // has.
+      // A simplification, the operator's yes under the standing word of 09.12.2026, taken 23.12.2026: at Ray Image 0,
+      // which draws no second strokes, such a stroke is drawn as the longer of its two ends alone. What it leaves out:
+      // the shorter end, under half the stroke, with its light. Where it stops holding: at Ray Image 0 only, for a
+      // stroke longer than its way behind the shadow, which one L px long is within L^2 / (8 R) px of the outline of a
+      // shadow R px in radius (0.2 px for 10 px at 54) and anywhere can be at L over 2 R. What nature's law would cost:
+      // the second strokes' draw of the whole field there too, 6 us a frame at 22 000 particles on the sheet (the stamp
+      // 27.1 and 27.2 us with it, 21.0 and 21.5 without; RTX 3070, 1080p, bench.mjs passes). Behind two holes: hiddenWithin
+      if (did.sheetLaid && front && cut == 0.0) {
+        vec2 hidden = hiddenWithin(start, end, away, mainHole, spin.xy, u_ride_body);
+        if (secondHole.z > 0.0) {
+          vec2 other = hiddenWithin(start, end, away, secondHole, spin.zw, 1.0);
+          hidden = vec2(min(hidden.x, other.x), max(hidden.y, other.y));
+        }
+        if (hidden.y > hidden.x) {
+          float past = 1.0 - hidden.y;
+          bool lastAlone = hidden.x <= 0.0 || (s_rayImage <= 0.0 && past > hidden.x);
+          vec2 entry = mix(start, end, hidden.x);
+          vec2 leave = mix(start, end, hidden.y);
+          if (!lastAlone && past > 0.0 && s_rayImage > 0.0) {
+            secondStroke = vec4(leave, end);
+            secondLight = vec3(opacity * past, did.hot ? s_discKelvin * exp2(did.heat + seenShift) : seenShift * s_particleDopplerTint, lineWidth);
+          }
+          opacity *= lastAlone ? past : hidden.x;
+          if (opacity <= 0.0) return;
+          if (lastAlone) start = leave;
+          else end = entry;
+        }
+      }
+#endif
       // The image's light is its area's, as the lens's own is for what it reads behind the holes, shifted along
       // its own ray, laid as the rays lay the body's disc, each pixel of it as bright as the body (imageShape); a
       // stroke that crosses to the layer behind keeps the body's width and its cut, its light the image's

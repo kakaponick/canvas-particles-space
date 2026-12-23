@@ -921,14 +921,14 @@ export function createFieldFeedback<Target> (
     // Particles on Sheet: the surface and the pose it is seen through, which the matter on it is drawn on
     const sheet = settings.sheet
     if (settings.ride > 0) {
-      fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001))
+      fillRide(rideNumbers, settings.ride, Math.max(settings.rideDepth, 0.001), settings.rideLensed, settings.rideBody)
       gl.uniform4fv(u.ride, rideNumbers)
       gl.uniform4f(u.rideShape, sheet.rideSoft, sheet.rideFar, sheet.rideWave, sheet.rideCut)
       gl.uniform3fv(u.equator, sheet.equator)
       sendSheet(setUniform4, u, sheet)
       target.rideOff = false
     } else if (!target.rideOff) {
-      fillRide(rideNumbers, 0, 1)
+      fillRide(rideNumbers, 0, 1, 0, 1)
       gl.uniform4fv(u.ride, rideNumbers)
       target.rideOff = true
     }

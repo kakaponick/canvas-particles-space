@@ -368,16 +368,109 @@ export const lineFragmentShaderSource = `#version 300 es
   in vec4 v_color;
   in float v_front;
   in vec2 v_cut;
+  // A sector of a piece's image round a hole's ring, read by roundCover; 0 in v_roundFirst.z for a capsule. v_ends is
+  // then the pixel's place from the hole's centre and v_halfWidth the line's own. A capsule laid on the sheet behind a
+  // hole has the holes' centres in the first and in the last, z and w, the radius each hides it within
+  in vec4 v_roundPath;
+  in vec4 v_roundFirst;
+  in vec4 v_roundLast;
   // What lies behind the black holes, which the lens reads, and what stands in front of them: one
   // draw writes each stroke into the two targets at its shares, a whole stroke into one and nothing into
   // the other, which the brighter-of-two blend leaves as it was
   layout(location = 0) out vec4 behind;
   layout(location = 1) out vec4 before;
 
+  // Where the way from a hole's centre along the unit "way" lies within "reach" of a place "at" from it: from x to y,
+  // y below x where it does not
+  vec2 wayPast (vec2 way, vec2 at, float reach) {
+    float middle = dot(way, at);
+    float beside = way.x * at.y - way.y * at.x;
+    float open = reach * reach - beside * beside;
+    return open > 0.0 ? middle + vec2(-1.0, 1.0) * sqrt(open) : vec2(1000000.0, -1000000.0);
+  }
+
+  // Where that way crosses the band between two places along a direction it goes "slant" of, from x to y
+  vec2 wayAcross (float slant, float first, float last) {
+    vec2 at = vec2(first, last) / (abs(slant) > 0.000001 ? slant : 0.000001);
+    return vec2(min(at.x, at.y), max(at.x, at.y));
+  }
+
+  // How long a stretch of that way, from the centre on, lies within "reach" of a line from "path.xy" to "path.zw":
+  // within its two ends' discs and the band between them, whose stretches meet
+  float wayWithin (vec2 way, vec4 path, float reach) {
+    vec2 first = wayPast(way, path.xy, reach);
+    vec2 last = wayPast(way, path.zw, reach);
+    vec2 held = vec2(min(first.x, last.x), max(first.y, last.y));
+    vec2 delta = path.zw - path.xy;
+    float len = length(delta);
+    if (len > 0.0001) {
+      vec2 along = delta / len;
+      vec2 aside = vec2(-along.y, along.x);
+      float beside = dot(path.xy, aside);
+      vec2 wide = wayAcross(dot(way, aside), beside - reach, beside + reach);
+      vec2 span = wayAcross(dot(way, along), dot(path.xy, along), dot(path.zw, along));
+      vec2 body = vec2(max(wide.x, span.x), min(wide.y, span.y));
+      if (body.y > body.x) held = vec2(min(held.x, body.x), max(held.y, body.y));
+    }
+    return max(held.y - max(held.x, 0.0), 0.0);
+  }
+
+  // How much of the pixel "at", from a hole's centre, the image of a line covers whose width the rays carry round the
+  // ring (roundCuts of line_shaders.ts). A hole's rays keep each point on its way from the centre, so the pixel shows
+  // the place on its own way (the way opposite, for the second image) that stands as far from the centre as the rays
+  // carry to it, and is lit where that place lies within "reach" of the line, from "path.xy" to "path.zw". "first" and
+  // "last" hold the rays' map at two places of the line: how far each stands from the centre, where its image does
+  // (below 0 the second image's), how far the place moves for a step of its image, and its share of the line. Between
+  // them the distance is read by both, each to its share of the way, with half the bend between their two steps,
+  // which a map of an even bend has exactly; the share is that of the line's nearest place, found in four rounds.
+  // The edge is blurred over a pixel and an image thinner than one is drawn a pixel wide at the share of the pixel it
+  // covers, by how far the place moves for a step of the pixel across the edge: along the way from the centre by the
+  // map, round it by the place's distance over the image's. The two images of a line the centre lies under meet on
+  // the ring, each drawn whole half a pixel past it, where the brighter of the two is kept, so no dark seam parts them
+  float roundCover (vec2 at, vec4 path, vec4 first, vec4 last, float reach) {
+    float stands = max(length(at), 0.0001);
+    bool mirrored = first.y < 0.0;
+    vec2 way = (mirrored ? -at : at) / stands;
+    float seen = mirrored ? -stands : stands;
+    vec2 delta = path.zw - path.xy;
+    float len2 = dot(delta, delta);
+    vec2 by = vec2(first.x + (seen - first.y) * first.z, last.x + (seen - last.y) * last.z);
+    float gap = last.y - first.y;
+    float bend = 0.5 * (last.z - first.z) * gap;
+    float span = last.w - first.w;
+    float share = abs(gap) > 0.5 ? clamp((seen - first.y) / gap, 0.0, 1.0) : 0.5;
+    float from = 0.0;
+    float along = 0.0;
+    for (int i = 0; i < 4; i++) {
+      from = mix(by.x, by.y, share) + bend * share * (1.0 - share);
+      along = len2 > 0.00000001 ? clamp(dot(way * from - path.xy, delta) / len2, 0.0, 1.0) : 0.0;
+      share = abs(span) > 0.000001 ? clamp((along - first.w) / span, 0.0, 1.0) : 0.5;
+    }
+    float slope = max(abs(mix(first.z, last.z, share)), 0.000001);
+    vec2 off = way * from - path.xy - delta * along;
+    float away = length(off);
+    vec2 across = away > 0.0001 ? off / away : len2 > 0.00000001 ? vec2(-delta.y, delta.x) * inversesqrt(len2) : way;
+    float grain = max(length(vec2(dot(across, way) * slope, (across.x * way.y - across.y * way.x) * from / stands)), 0.000001);
+    float shown = reach / grain;
+    // Beside the ring itself, where the way ends at the centre and a pixel may span the whole line, the image is as
+    // thick as the stretch of the way past the centre the line covers
+    float thick = wayWithin(way, path, reach) / slope;
+    float light = min(min(2.0 * shown, 1.0), mix(1.0, thick, clamp(2.0 - from / slope, 0.0, 1.0)));
+    return clamp(max(shown, 0.5) + 0.5 - away / grain, 0.0, 1.0) * light * clamp(1.5 - 0.5 * light + from / slope, 0.0, 1.0);
+  }
+
   void main () {
     // Distance to the segment: past either end it is measured from the end point, which rounds the cap
     float beyondEnds = max(0.0, -min(v_ends.x, v_ends.y));
-    float coverage = clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
+    float coverage = v_roundFirst.z != 0.0
+      ? roundCover(v_ends, v_roundPath, v_roundFirst, v_roundLast, v_halfWidth)
+      : clamp(v_halfWidth + 0.5 - length(vec2(beyondEnds, v_across)), 0.0, 1.0);
+    if (v_roundFirst.z == 0.0 && v_roundLast.z + v_roundLast.w > 0.0) {
+      // Rows stay top-down in the layers, so the pixel is where the vertex shader measured the centres
+      vec2 apart = vec2(distance(gl_FragCoord.xy, v_roundPath.xy), distance(gl_FragCoord.xy, v_roundPath.zw));
+      coverage *= v_roundLast.z > 0.0 ? clamp(apart.x - v_roundLast.z + 0.5, 0.0, 1.0) : 1.0;
+      coverage *= v_roundLast.w > 0.0 ? clamp(apart.y - v_roundLast.w + 0.5, 0.0, 1.0) : 1.0;
+    }
     // Premultiplied, the form the brighter-of-two blend compares
     float alpha = v_color.a * coverage;
     vec4 light = vec4(v_color.rgb * alpha, alpha);

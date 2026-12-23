@@ -119,8 +119,8 @@ camera"):
 
 - The surface: `gridSheet` 0.85, `gridRings` 40 with `gridSpokes` 24 and `gridCell` 4, the textbook's
   drawing; `gridSpan` 0.6 with `gridFade` 0.3 ends the sheet before its near side runs under the hole.
-- The gate: `gridRide` 1 and `lensingEnabled` false (the lens bends the sky round the hole, not the sheet).
-  The flight's knobs (`baseSpeed`, `gravityInertia`, `orbitalStrength` beyond its sign, `fieldAtHole`) leave
+- The gate: `gridRide` 1. The lens bends the sky round the hole, not the sheet or its riders; the films
+  above turn it off (`lensingEnabled` false) for a sky as still as the diagram. The flight's knobs (`baseSpeed`, `gravityInertia`, `orbitalStrength` beyond its sign, `fieldAtHole`) leave
   matter on the sheet as it is.
 - The disc reaches `gridRideReach` radii: 9 keeps it on a sheet of `gridSpan` 0.6 at `blackHoleSize` 8.
   `particleSize` and `particleSizeMin` both 2 and `depthFade` 0 draw every particle beyond the hole's depth
@@ -149,8 +149,8 @@ above at `cameraPitch` 0:
 The stream lies on one side of the mouth because matter near the last stable orbit moves at half the speed
 of light: at the default Doppler and Beaming its side coming toward the camera is bright and the other
 nearly dark, and it fades down the wall as Redshift takes its light and Far Clock slows it
-(knobs/space-grid.md, "Particles on the sheet"). A flow on the sheet needs `gridRide` 1 and
-`lensingEnabled` false and nothing else of the setup: it is said, so it has no far end to come back from.
+(knobs/space-grid.md, "Particles on the sheet"). A flow on the sheet needs `gridRide` 1
+and nothing else of the setup: it is said, so it has no far end to come back from.
 
 From any side:
 

@@ -11,7 +11,7 @@ camera"), straight on through `gridRings` alone.
 Keys: the sheet `gridSheet`, `gridDepth`; rings and spokes `gridRings`, `gridSpokes`,
 `gridRingSpacing`; lines `gridLine`, `gridLineNear`, `gridClearing`, `gridClearingEdge`; reach `gridSpan`,
 `gridFade`; the well's shape `gridWellShape`, `gridLift`, `gridWellWidth`, `neutronSurface`,
-`gridWell2Bottom`; through the lens `gridLensed`; the throat's light `gridThroatGlow`, `gridThroatCurve`,
+`gridWell2Bottom`; through the lens `gridLensed` (its riders too); the throat's light `gridThroatGlow`, `gridThroatCurve`,
 `gridLight`, `gridLightReach`, `gridLightColor`; waves `gridWaveLift`, `gridWaveOrbit`.
 
 - The sheet is the main hole's equator (the plane matter, the flows and the orbiting stars follow), its well's
@@ -44,8 +44,8 @@ Keys: the sheet `gridSheet`, `gridDepth`; rings and spokes `gridRings`, `gridSpo
 
 ## Particles on the sheet: matter that lives in the equator
 
-Needs `lensingEnabled` false (the lens bends the sky round the hole, not the sheet) and the sheet's setup of
-craft/field.md, "On the sheet".
+Needs the sheet's setup of craft/field.md, "On the sheet". The lens bends the sky round the hole, not the sheet
+or what rides it (`gridLensed` gives it a share of both), so `lensingEnabled` is the sky's alone.
 
 Keys: `gridRide`, `gridRideOrbit`, `gridRideReach`; what moves it `gravityStrength`, `gravityRelativity`,
 `fieldViscosity`, `fieldOrbitScatter`, the sign of `orbitalStrength`; its light `lightEnergy`,

@@ -155,6 +155,18 @@ function leftBehind (file) {
   seen.last = now
   return seen.standing > STALE_MS
 }
+// Takes away a file another process left, and says whether it is gone. The waiters see it left at the same moment
+// and all take it away, and Windows refuses every one but the first (EPERM, EBUSY) while its name is pending
+// deletion: a refusal is no failure of the waiter's job, which looks again at its next look
+function takeAway (file) {
+  try {
+    fs.rmSync(file, { force: true })
+    return true
+  } catch (error) {
+    if (error.code !== 'EPERM' && error.code !== 'EBUSY') throw error
+    return false
+  }
+}
 // Whether a line `say` was told means its job is in the machine's queue: a wait begun (told once, at its start)
 // or a file left behind taken away while it still waits. land.mjs holds a check's clock while it waits so
 const QUEUED = [/^waiting for .*: (one check or film at a time on this machine|nothing starts beside a measurement)$/, /: taken away$/]
@@ -218,7 +230,7 @@ function gettingReady (say) {
       continue
     }
     if (alive(pid)) say(`the file of a job getting ready, process ${pid}, ${LEFT}: taken away`)
-    fs.rmSync(file, { force: true })
+    takeAway(file)
   }
   return others
 }
@@ -256,7 +268,7 @@ function ahead (mine, say) {
     if (name >= mine.name) break
     const [, pid, kind] = name.split('-')
     if (!alive(Number(pid))) {
-      fs.rmSync(path.join(QUEUE, name), { force: true })
+      takeAway(path.join(QUEUE, name))
       continue
     }
     if (!WAITS_FOR[mine.kind].includes(kind)) continue
@@ -269,7 +281,7 @@ function ahead (mine, say) {
     }
     if (read.beats && leftBehind(file)) {
       say(`the ticket of ${read.text} (process ${pid}), ${LEFT}: taken away`)
-      fs.rmSync(file, { force: true })
+      takeAway(file)
       continue
     }
     return { pid: Number(pid), what: read.text, kind }
@@ -288,6 +300,7 @@ export async function takeTurn (what, say = text => console.error(text), { alone
   place = null
   let told = false
   let refused = 0
+  let kept = 0
   try {
     for (;;) {
       const first = ahead(mine, say)
@@ -316,7 +329,9 @@ export async function takeTurn (what, say = text => console.error(text), { alone
       if (!other || other.left) {
         // Left behind by a process that ended without giving it back
         if (other) say(`the turn's file, of ${other.what} (process ${other.pid}), ${other.left}: taken away`)
-        fs.rmSync(HELD, { force: true })
+        if (takeAway(HELD)) kept = 0
+        else if (++kept < EPERM_TRIES) await sleep(POLL_MS)
+        else throw new Error(`${HELD} was left behind and cannot be taken away`)
         continue
       }
       if (!told) say(`waiting for ${other.what} (process ${other.pid}) to finish: one check or film at a time on this machine`)

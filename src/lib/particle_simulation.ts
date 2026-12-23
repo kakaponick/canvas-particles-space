@@ -280,6 +280,10 @@ export interface StepSettings extends Record<StepCopy, number> {
   // it is laid out this frame (space_grid.ts)
   ride: number
   rideDepth: number
+  // The share of what rides the sheet behind the holes that is seen through the lens (Sheet Through Lens), and how
+  // far out what stands at the main hole is seen, in its shadow's radii (1 a hole), within which it hides the rest
+  rideLensed: number
+  rideBody: number
   sheet: GridSettings
   // The share of the field a shape holds this step (`held` of ShapeStep in step_shape.ts, which the scene
   // copies here): its matter follows the shape's loop and none of the laws', which the laws' shortcuts ask
@@ -1607,6 +1611,8 @@ export function createStepSettings (state: StepCopied, ringEnergy: RingEnergy | 
     companionSpinTurn: 0,
     ride: 0,
     rideDepth: 0,
+    rideLensed: 0,
+    rideBody: 1,
     sheet: createGridSettings(),
     shapeHeld: 0,
     orbitSense: 1,

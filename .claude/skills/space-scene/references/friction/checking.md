@@ -2,6 +2,13 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on laws in Node but the mirrors, the labs, stills read for numbers, the ends of sliders, newest first.
 
+### A change's stills at a dozen angles, before and after (2026-12-23)
+- Missing: `space.mjs still` and `preview` holding one turn for all the films of a call: each film asks for its own,
+  so ten stills of two builds wait in the queue twenty times.
+- Where: `.claude/skills/space-scene/scripts/space.mjs`, `mcp/space_mcp.mjs`; the habit: one film of a second a
+  setup, its cameras and knobs held (`"hold"`), drawn as one contact sheet a build (`SPACE_DIST=<dist>`,
+  `space.mjs preview <film> <out.jpg> 0.9,1.9,...`), a full still only of the setups that differ.
+
 ### A preset's stills read at one window shape and one moment (2026-12-16)
 - Missing: a still command that shoots a preset at the window shapes the operator uses (16:9 and 2.45:1) and
   at several moments after it is applied, so a cut the frame's edge or a passing moment hides is seen: Jet

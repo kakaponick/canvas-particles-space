@@ -881,6 +881,8 @@ export function laySheetBeforeStep (
   // the camera moves
   settings.ride = onSheet ? state.gridRide : 0
   settings.rideDepth = state.gridRideDepth * horizon
+  settings.rideLensed = state.gridLensed
+  settings.rideBody = Math.max(state.neutronSurface, planetAt, 1)
   grid.rideSoft = state.gridRideSoft
   grid.rideFar = state.gridRideFar
   grid.rideWave = state.gridRideWave

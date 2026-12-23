@@ -60,8 +60,10 @@ export const PIECE_SLICES = 4
 // is taken as recommended), 13.12.2026, F39 of docs/physics_plan.md: FLOW_SPARES a particle. What it leaves out:
 // a flow whose trails ask more than FLOW_SPARES spares a particle at an image draws each trail with its share of
 // them, every piece at least as finely as a star's stretch where the share reaches that. Where it stops holding:
-// past what a disc seen edge on asks; the Traced Disc preset asks 3.1 a particle at the primary image and 5.9 at
-// the second at its own pitch, 4.2 and 8.3 at 0.5 degrees from edge on. What nature's law would cost: a draw
+// past what a thin disc seen edge on asks; the Traced Disc preset's flow asks 3.2 a particle at the primary image and
+// 6.2 at the second at its own pitch, 6.0 and 11.5 a degree from edge on, and more as it is wider, by the sectors of its
+// width round the ring (roundCuts, whose own simplification stands over roundSlice): at Size 3 5.1 and 9.3, and 8.0 and
+// 15.1 a degree from edge on; at Size 10 10.9 and 18.9; at Size 30 27.6 and 45.1. What nature's law would cost: a draw
 // of every particle's 132 spares, some 118 us a frame each on the preset (RTX 3070, 1080p), every one of them
 // drawn whether asked or not, since WebGL2 has no draw whose count the card finds
 export const FLOW_SPARES = 12
@@ -84,7 +86,9 @@ export const FLOW_TURN_FLOATS = 28
 // share, every stretch at least as finely as PIECE_SLICES where the share reaches that. Where it stops holding:
 // traces asking more than one spare a stretch at an image in all; 128 stars at Trail 10 and Orbit Size 3 seen 10
 // degrees above their plane ask 0.07 a stretch at the primary image and 0.13 at the second (5 134 and 9 755 of 76 800,
-// lab.mjs at 720p), 16 at Trail 3 0.29 and 0.54. What nature's law would cost: every stretch's eleven spares drawn,
+// lab.mjs at 720p), 16 at Trail 3 0.29 and 0.54. A trace seen near edge on asks the sectors of its width round the
+// ring too (roundCuts): 48 stars 3 degrees from it ask 0.18 and 0.23 a stretch at Star Size 8, 0.64 and 1.09 at 40, 3.1
+// and 3.9 at 100, where its sectors are wider and its image the same to a fifth of a pixel. What nature's law would cost: every stretch's eleven spares drawn,
 // some 65 us a frame for each spare a stretch at 128 stars and Trail 10 (RTX 3070, 1080p: F24's three more quads a stretch took 179 and 192), whether asked or not,
 // since WebGL2 has no draw whose count the card finds
 export const ORBIT_SPARES = 12

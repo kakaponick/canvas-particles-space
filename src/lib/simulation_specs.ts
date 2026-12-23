@@ -1559,7 +1559,7 @@ export const SIMULATION_SETTING_SPECS = {
     // outside every frame round the smallest hole
     gridWellWidth: curved(spoken(spec('Well Width', 1, 1100, 0.05, times(2), '1 = the real well · higher: wider bowl', { default: 1, real: 1, gate: ['gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Well Width'), 4),
     gridWell2Bottom: spoken(spec('Second Well Reach', 0, 1, 0.01, share(0), 'Second well reaches its hole · 0 = own', { default: 1, gate: ['companionSize', 'gridSheet|gridRide|gridFrontPhotons|gridBeams|lightPath|lightPathStraight|spinAxisLine|dragRings|fieldLines'] }), 'Sheet Second Well Reach'),
-    gridLensed: spoken(spec('Sheet Through Lens', 0, 1, 0.01, share(0), 'Sheet behind the holes seen through lens', { default: 0, gate: ['gridSheet'] }), 'Sheet Through Lens'),
+    gridLensed: spoken(spec('Sheet Through Lens', 0, 1, 0.01, share(0), 'Sheet behind the holes seen through lens', { default: 0, gate: ['gridSheet|gridRide'] }), 'Sheet Through Lens'),
     // Ends: 0.01, precision: at 0 the fade's two ends meet and smoothstep divides by nothing, so the step above
     // none; 1, its own range: faded over the whole slab
     gridRideSoft: spoken(spec('Ride Edge', 0.01, 1, 0.01, share(0), 'Share of the slab the ride fades over', { default: 1, gate: ['gridRide'] }), 'Sheet Ride Edge'),

@@ -126,6 +126,39 @@ export const BEHIND_GLSL = `  uniform sampler2D u_behindShape;  // a spinning ma
     return max(min(one, two), max(one, two) * reached);
   }
 
+  // The stretch of a stroke laid on the sheet that a hole hides, shares of the way from its one end "from" to its other
+  // "to" (y below x: none of it): what lies behind the hole ("away" from the camera past the hole's own distance, in
+  // the measure of hole.w) and is seen within its shadow, a spinning one's outline ("spin" as shadowToward reads it),
+  // or within a surface seen "body" of the shadow's radii out. The sheet is a diagram drawn over the picture, so what
+  // rides it is drawn over the holes where it is nearer than they are and hidden by them where it is not, as the
+  // sheet's own lines are (gridFragmentShaderSource).
+  // A simplification, the operator's yes under the standing word of 09.12.2026, taken 23.12.2026: behind two holes a
+  // stroke is hidden from the first place either hides to the last (stroke in step_stroke.ts joins the two stretches).
+  // What it leaves out: the bit of the stroke seen between the two shadows, with its light. Where it stops holding:
+  // where one frame's stroke reaches behind both, so is longer than the gap between their outlines on the picture (the
+  // pair close, or one hole seen past the other's edge); the bit lost is no longer than the gap. What nature's law
+  // would cost: a third stroke a particle, its draw of the whole field some 6 us a frame at 22 000 particles, an
+  // estimate from the second strokes' (the stamp 27.1 us with them, 21.0 without: RTX 3070, 1080p), and seven floats
+  // more a record, unmeasured
+  vec2 hiddenWithin (vec2 from, vec2 to, vec2 away, vec4 hole, vec2 spin, float body) {
+    vec2 none = vec2(1.0, 0.0);
+    if (hole.z <= 0.0 || max(away.x, away.y) <= hole.w) return none;
+    vec2 first = from - hole.xy;
+    vec2 path = to - from;
+    float len2 = max(dot(path, path), 0.000001);
+    float middle = -dot(first, path) / len2;
+    vec2 nearest = first + path * clamp(middle, 0.0, 1.0);
+    float radius = max(shadowToward(nearest, hole.z, spin), hole.z * body);
+    float beside = first.x * path.y - first.y * path.x;
+    float open = radius * radius - (dot(path, path) > 0.000001 ? beside * beside / len2 : dot(first, first));
+    if (open <= 0.0) return none;
+    vec2 span = clamp(middle + vec2(-1.0, 1.0) * sqrt(open / len2), 0.0, 1.0);
+    // The part of a stroke that crosses the hole's distance nearer than the hole is in front of it
+    if (away.x < hole.w) span.x = max(span.x, (hole.w - away.x) / (away.y - away.x));
+    if (away.y < hole.w) span.y = min(span.y, (hole.w - away.x) / (away.y - away.x));
+    return span;
+  }
+
   // ---- Ray Image: where a hole's rays show what stands near it (ray_image.ts holds the law) ----
   // Lengths are in Schwarzschild radii. What the weak field adds to the straight projection of a point "far"
   // from the hole whose direction from it stands at the angle of this sine and cosine from the camera's way,
