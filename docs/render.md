@@ -19,7 +19,8 @@ texture, program or per-particle value joins one: `docs/render_adding.md`.
    does the lens, the blast's light, the title and the film look and lays the front layers over the holes;
    the space sheet is drawn over it while it is on. The blast's echo tables (`prepareEcho`,
    `prepareMovingEcho`) and the coarse grid of the camera's rays (`drawEchoGrid`) are drawn before it, a table
-   only when what it holds has moved.
+   only when what it holds has moved. So are the nebula's maps of the sky (`prepareNebula`, `nebula_map.ts`), when a
+   setting they are laid from has moved: whole in a frame drawn whole, a tile a frame on the page.
 
 ## Invariants
 

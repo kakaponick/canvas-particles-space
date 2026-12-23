@@ -13,7 +13,7 @@ film({
     // It opens straight down the flight, held still: the page's own view, 40 degrees round, would show the
     // column from the side before the caption says the scene reads flat
     cameraYaw: 0, cameraPitch: 0, cameraFloat: 0,
-    blackHoleSize: 7, starsBrightness: 1.8, starDensity: 0.2, nebula: 0.45, nebulaScale: 300,
+    blackHoleSize: 7, starsBrightness: 1.8, starDensity: 0.2, nebula: 0.45, nebulaSize: 18,
     numParticles: 40000, baseSpeed: 0.104, baseBrightness: 1.6
   }
 })

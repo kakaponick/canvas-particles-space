@@ -5,8 +5,9 @@
 // while, the arithmetic and the built-in functions, and a 2D or 3D sampler a uniform is handed as a table (table
 // below), read by texture2D or texture as a card reads a texture of linear filtering clamped at its edges; a table
 // of words (a usampler2D's, the lines' table) is read a texel at a time by texelFetch at an ivec2, as the words it
-// holds, which uintBitsToFloat takes back to the floats whose bits they are. What it
-// does not read (a struct, a matrix, a cube's sampler, the bitwise operators, a built-in
+// holds, which uintBitsToFloat takes back to the floats whose bits they are. A uint and a uvec wrap at 32 bits as a
+// card's do, with ^, &, |, << and >> (the nebula's hash, nebulaCorner of nebula.ts). What it
+// does not read (a struct, a matrix, a built-in
 // function of ints, as min of two) it says by name and stops: a law that needs one is read once the reader has it,
 // or is written with what it reads (a float's floor for an int's min, a division for a shift). A function's
 // body is read when it is first called, so a whole program's main runs with the effects it leaves off unread
@@ -58,7 +59,8 @@ export const CARD = { single: true, direct3d: true }
  * A 3D sampler's table has `depth` such layers one after another, as texImage3D takes them; bytes of a texture
  * of normalized bytes (RGBA8) are handed as the numbers the card reads them as, each byte over 255. With `words`
  * the numbers are 32-bit unsigned words (a Uint32Array, sent as RGBA32UI and its kin), a usampler2D's, which only
- * texelFetch reads.
+ * texelFetch reads. A cube's table has a `depth` of 6, its faces in GL's order (+x, -x, +y, -y, +z, -z), square, which
+ * textureCube reads inside the face a direction meets, its edges clamped where a card reads on into the next.
  */
 export const table = (width, height, data, { channels = 1, half = false, depth = 0, words = false } = {}) => ({ table: true, width, height, depth, data, channels, half, words })
 
@@ -67,21 +69,30 @@ class Int {
     this.value = value
   }
 }
+// A uint, 0 to 2^32 - 1; a uvec is a Uint32Array of them
+class Uint {
+  constructor (value) {
+    this.value = value >>> 0
+  }
+}
 
-const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4'])
+const TYPES = new Set(['void', 'float', 'int', 'uint', 'bool', 'vec2', 'vec3', 'vec4', 'ivec2', 'ivec3', 'ivec4', 'uvec2', 'uvec3', 'uvec4'])
 // A sampler is a uniform's type alone: a table handed over, which texture2D and texture read; the lines' table is
 // words (usampler2D, TABLE_GLSL in line_shaders.ts), a table of `words` texelFetch reads (Gravity Pace's paths, pathRead)
-const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D'])
+const SAMPLERS = new Set(['sampler2D', 'sampler3D', 'usampler2D', 'samplerCube'])
 const QUALIFIERS = new Set(['const', 'uniform', 'in', 'out', 'inout', 'attribute', 'varying', 'highp', 'mediump', 'lowp', 'flat', 'smooth', 'centroid'])
-const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'samplerCube', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
+const UNREAD = new Set(['struct', 'mat2', 'mat3', 'mat4', 'bvec2', 'bvec3', 'bvec4', 'switch', 'do'])
 // A vector of ints is kept as a vector of whole numbers, made whole where it is made (ivec2 of floats cuts them
 // toward 0, as GLSL does)
 const INT_SIZES = { ivec2: 2, ivec3: 3, ivec4: 4 }
+const UINT_SIZES = { uvec2: 2, uvec3: 3, uvec4: 4 }
 const SIZES = { vec2: 2, vec3: 3, vec4: 4, ...INT_SIZES }
 const PLACES = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 }
-const BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '>': 4, '<=': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
-const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/='])
-const TOKEN = /\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)|(\d+)u?|([A-Za-z_]\w*)|(\+\+|--|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|\/=|[-+*/%<>=!?:;,.(){}[\]]))/y
+const BINARY = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 }
+const COMPARES = new Set(['==', '!=', '<', '>', '<=', '>='])
+const BITWISE = new Set(['|', '^', '&', '<<', '>>'])
+const ASSIGNS = new Set(['=', '+=', '-=', '*=', '/=', '^='])
+const TOKEN = /\s*(?:(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)|(\d+u?)|([A-Za-z_]\w*)|(\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|\/=|\^=|[-+*/%<>=!?:;,.(){}[\]^&|]))/y
 
 // A text as its tokens, no #define put in
 function lex (source) {
@@ -96,7 +107,7 @@ function lex (source) {
     }
     const [, float, int, word, mark] = match
     if (float !== undefined) found.push({ kind: 'float', value: Number(float) })
-    else if (int !== undefined) found.push({ kind: 'int', value: Number(int) })
+    else if (int !== undefined) found.push(int.endsWith('u') ? { kind: 'uint', value: Number(int.slice(0, -1)) } : { kind: 'int', value: Number(int) })
     else if (mark !== undefined) found.push({ kind: 'mark', text: mark })
     else found.push({ kind: 'word', text: word })
   }
@@ -165,7 +176,7 @@ function tokens (text, macros = new Map()) {
 function parser (list) {
   let at = 0
   const peek = (ahead = 0) => list[at + ahead]
-  const is = (text, ahead = 0) => peek(ahead) !== undefined && peek(ahead).kind !== 'float' && peek(ahead).kind !== 'int' && peek(ahead).text === text
+  const is = (text, ahead = 0) => peek(ahead) !== undefined && peek(ahead).text === text
   const accept = text => (is(text) ? (at++, true) : false)
   const said = token => (token === undefined ? 'the end of the text' : token.text ?? String(token.value))
   const expect = text => {
@@ -184,6 +195,7 @@ function parser (list) {
     if (token === undefined) throw new Error('the text ends in the middle of an expression')
     if (token.kind === 'float') return (at++, { kind: 'number', value: token.value })
     if (token.kind === 'int') return (at++, { kind: 'number', value: new Int(token.value) })
+    if (token.kind === 'uint') return (at++, { kind: 'number', value: new Uint(token.value) })
     if (accept('(')) {
       const inside = expression()
       expect(')')
@@ -369,7 +381,7 @@ function parser (list) {
         if (accept(';')) continue
         expect('{')
         // A function's body is read when it is first called: a program's whole main calls functions whose
-        // effect the run leaves off, and what of them the reader does not read (a matrix in the nebula's noise)
+        // effect the run leaves off, and what of them the reader does not read (a struct, a matrix)
         // stops a run only once it is called
         const start = at
         for (let depth = 1; depth > 0; at++) {
@@ -505,6 +517,15 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       return round(round(flat(layer, part) * (1 - deep)) + round(flat(layer + 1, part) * deep))
     })
   }
+  // textureCube: the face of a cube's table a direction meets, and the place on it (table above)
+  function sampleCube (given, way) {
+    if (!given || !given.table || given.depth !== 6) throw new Error('the text reads a cube it was handed no table of 6 faces for')
+    const [x, y, z] = way
+    const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)]
+    const [face, s, t, along] = ax >= ay && ax >= az ? [x > 0 ? 0 : 1, x > 0 ? -z : z, -y, ax] : ay >= az ? [y > 0 ? 2 : 3, x, y > 0 ? z : -z, ay] : [z > 0 ? 4 : 5, z > 0 ? x : -x, -y, az]
+    const size = given.width * given.height * given.channels
+    return sample({ ...given, depth: 0, data: given.data.slice(face * size, (face + 1) * size) }, [round(0.5 * (s / along + 1)), round(0.5 * (t / along + 1))])
+  }
   // texelFetch: the texel at the whole place `at` (an ivec2, from the table's first point) of a 2D table, as it is
   // held, with no filtering: a table of words gives its words, which only uintBitsToFloat or a comparison reads. A
   // place outside the table, which a card reads as it likes, stops the run
@@ -529,8 +550,11 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
   }
 
   const isVector = value => value instanceof Float64Array
-  const kept = value => (isVector(value) ? value.slice() : Array.isArray(value) ? value.map(kept) : value)
-  const empty = type => (type === 'float' ? 0 : type === 'int' || type === 'uint' ? new Int(0) : type === 'bool' ? false : new Float64Array(SIZES[type]))
+  // A uvec, and a uint or a uvec
+  const isWords = value => value instanceof Uint32Array
+  const isWhole = value => value instanceof Uint || isWords(value)
+  const kept = value => (isVector(value) || isWords(value) ? value.slice() : Array.isArray(value) ? value.map(kept) : value)
+  const empty = type => (type === 'float' ? 0 : type === 'int' ? new Int(0) : type === 'uint' ? new Uint(0) : type === 'bool' ? false : UINT_SIZES[type] ? new Uint32Array(UINT_SIZES[type]) : new Float64Array(SIZES[type]))
   const float = (value, what) => {
     if (typeof value !== 'number') throw new Error(`${what} takes a float`)
     return value
@@ -572,18 +596,20 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     normalize: a => both((part, size) => part / size)(a, BUILT.length(a)),
     cross: (a, b) => Float64Array.from([round(round(a[1] * b[2]) - round(a[2] * b[1])), round(round(a[2] * b[0]) - round(a[0] * b[2])), round(round(a[0] * b[1]) - round(a[1] * b[0]))]),
     texture2D: sample,
+    textureCube: sampleCube,
     texture: sample,
     texelFetch: fetchTexel,
     uintBitsToFloat: value => (isVector(value) ? value.map(fromBits) : fromBits(plain(value))),
-    float: value => (value instanceof Int ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
-    int: value => (value instanceof Int ? value : new Int(Math.trunc(value))),
-    bool: value => (value instanceof Int ? value.value !== 0 : Boolean(value))
+    float: value => (value instanceof Int || value instanceof Uint ? value.value : value === true ? 1 : value === false ? 0 : float(value, 'float()')),
+    int: value => (value instanceof Int ? value : value instanceof Uint ? new Int(value.value | 0) : new Int(Math.trunc(value))),
+    uint: value => (value instanceof Uint ? value : new Uint(Math.trunc(plain(value)))),
+    bool: value => (value instanceof Int || value instanceof Uint ? value.value !== 0 : Boolean(value))
   }
   for (const [type, size] of Object.entries(SIZES)) {
     BUILT[type] = (...parts) => {
       const flat = []
       for (const part of parts) {
-        if (isVector(part)) for (let i = 0; i < part.length; i++) flat.push(part[i])
+        if (isVector(part) || isWords(part)) for (let i = 0; i < part.length; i++) flat.push(part[i])
         else flat.push(BUILT.float(part))
       }
       if (flat.length === 1) return new Float64Array(size).fill(flat[0])
@@ -597,9 +623,32 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     const made = BUILT[type]
     BUILT[type] = (...parts) => made(...parts).map(Math.trunc)
   }
+  // A uvec takes a negative whole number to its 32 bits, as GLSL's does
+  for (const type of Object.keys(UINT_SIZES)) {
+    const made = BUILT[type.replace('u', 'i')]
+    BUILT[type] = (...parts) => Uint32Array.from(made(...parts), part => part >>> 0)
+  }
+  // Two uints' sign, wrapped at 32 bits; a uint beside a uvec goes to each part
+  const WHOLE = {
+    '+': (a, b) => a + b, '-': (a, b) => a - b, '*': Math.imul, '/': (a, b) => Math.trunc(a / b), '%': (a, b) => a % b,
+    '^': (a, b) => a ^ b, '&': (a, b) => a & b, '|': (a, b) => a | b, '<<': (a, b) => a << b, '>>': (a, b) => a >>> b
+  }
+  function whole (mark, a, b) {
+    const wide = isWords(a)
+    const other = isWords(b)
+    if (!wide && !other) return new Uint(WHOLE[mark](plain(a), plain(b)))
+    const out = new Uint32Array(wide ? a.length : b.length)
+    for (let i = 0; i < out.length; i++) out[i] = WHOLE[mark](wide ? a[i] : plain(a), other ? b[i] : plain(b)) >>> 0
+    return out
+  }
 
   // The four signs between two values: ints stay ints, a float beside a vector goes to each part
   function arithmetic (mark, a, b) {
+    if (isWhole(a) || isWhole(b)) return whole(mark, a, b)
+    if (BITWISE.has(mark)) {
+      if (!(a instanceof Int && b instanceof Int)) throw new Error(`"${mark}" of what is no int`)
+      return new Int(mark === '>>' ? a.value >> b.value : WHOLE[mark](a.value, b.value) | 0)
+    }
     if (typeof a === 'number' && typeof b === 'number') return round(mark === '+' ? a + b : mark === '-' ? a - b : mark === '*' ? a * b : a / b)
     if (a instanceof Int && b instanceof Int) {
       const value = mark === '+' ? a.value + b.value : mark === '-' ? a.value - b.value : mark === '*' ? a.value * b.value : mark === '/' ? Math.trunc(a.value / b.value) : a.value % b.value
@@ -608,7 +657,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     if (a instanceof Int || b instanceof Int || typeof a === 'boolean' || typeof b === 'boolean') throw new Error(`"${mark}" between an int or a bool and a float: GLSL has no such sum`)
     return (mark === '+' ? add : mark === '-' ? less : mark === '*' ? times : both((x, y) => x / y))(a, b)
   }
-  const plain = value => (value instanceof Int ? value.value : value)
+  const plain = value => (value instanceof Int || value instanceof Uint ? value.value : value)
   const compared = (mark, a, b) => {
     const x = plain(a)
     const y = plain(b)
@@ -638,6 +687,14 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
     return at
   }
 
+  // The parts `at` of a vector: a float or a uint, or a vector of its kind
+  const partOf = (of, at) => {
+    if (at.length === 1) return isWords(of) ? new Uint(of[at[0]]) : of[at[0]]
+    const parts = isWords(of) ? new Uint32Array(at.length) : new Float64Array(at.length)
+    for (let i = 0; i < at.length; i++) parts[i] = of[at[i]]
+    return parts
+  }
+
   // Where a value is kept, as what reads it and what writes it: a name, a part of a vector, a place of an array
   function place (tree, scopes) {
     if (tree.kind === 'name') {
@@ -648,8 +705,8 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       const of = place(tree.of, scopes)
       const at = tree.at ?? (tree.at = places(tree.name))
       return {
-        get: () => (at.length === 1 ? of.get()[at[0]] : Float64Array.from(at, i => of.get()[i])),
-        set: value => at.forEach((i, n) => { of.get()[i] = at.length === 1 ? value : value[n] })
+        get: () => partOf(of.get(), at),
+        set: value => at.forEach((i, n) => { of.get()[i] = at.length === 1 ? plain(value) : value[n] })
       }
     }
     if (tree.kind === 'index') {
@@ -691,10 +748,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
       case 'part': {
         const of = value(tree.of, scopes)
         const at = tree.at ?? (tree.at = places(tree.name))
-        if (at.length === 1) return of[at[0]]
-        const parts = new Float64Array(at.length)
-        for (let i = 0; i < at.length; i++) parts[i] = of[at[i]]
-        return parts
+        return partOf(of, at)
       }
       case 'index': return value(tree.of, scopes)[plain(value(tree.index, scopes))]
       case 'call': return call(tree, scopes)
@@ -710,7 +764,7 @@ export function readGlsl (text, { single = false, direct3d: polynomials = false,
         if (tree.mark === '||') return value(tree.left, scopes) || value(tree.right, scopes)
         const a = value(tree.left, scopes)
         const b = value(tree.right, scopes)
-        return BINARY[tree.mark] <= 4 ? compared(tree.mark, a, b) : arithmetic(tree.mark, a, b)
+        return COMPARES.has(tree.mark) ? compared(tree.mark, a, b) : arithmetic(tree.mark, a, b)
       }
       case 'assign': {
         const to = place(tree.to, scopes)

@@ -20,6 +20,7 @@ node scripts/bench.mjs passes <before> <after> <before> <after> --set '{}' --set
 | The defaults | 300.5 and 359.4 | 12.12.2026, `--rate 60` |
 | The defaults, the integrated card read back | 2 300 to 2 700 | 10.12.2026 |
 | The sky on (`{"skyLight":1}`) | 430.4 (403.1 to 480.0) | 12.12.2026, three runs |
+| The nebula at its defaults (`{"nebula":1}`) | 221.6 and 442.0, the defaults of the same runs 343.7 and 415.4: within the card's scatter | 23.12.2026, `--rate 60` |
 | A struck hole ringing at Wobble Size 0.1, Ringdown Clock held at 0.3 s | 476.1 (452.2 to 493.3) | 13.12.2026, three runs |
 | A struck hole's wave out (Ringdown Clock 0.5 s, Sheet 1) | 355 to 358 | 10.12.2026 |
 | A merger's wave out, the merged hole's lens and oval | 833 to 854 | 10.12.2026 |
@@ -46,6 +47,10 @@ scene's pace, which is why those rows hold it.
   runs still costs it: a neutron star's face behind `u_neutron > 0` cost the default scene 61 µs (2.4%, the
   integrated card), and as a variant of its own nothing (**A neutron star's surface as physics gives it**). Long
   code for a rare scene goes into a variant (`VARIANT_SOURCES` in `particle_renderer.ts`), which `prepare` starts.
+- **The nebula is two reads of a cube map**, near and far, whatever its clouds, its stars and their detail: they are
+  marched into the maps when a setting they are laid from moves (`nebula_map.ts`), 0.29 s of the card a laying at the
+  defaults and 0.39 at the worst, which the page spreads over some two hundred frames, a tile a frame. A film
+  whose track moves such a setting lays them whole on every frame.
 - **Constants that stay constants.** Twenty-five numbers made uniforms cost the composite 14% in a scene that draws
   none of their effects; the nineteen kept read within the control's spread. Two stay constants, each with a
   comment: the power of the planet's air toward its rim (2.5), and the square of a star's brightness, the pass's

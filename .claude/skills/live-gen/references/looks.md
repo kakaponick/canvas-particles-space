@@ -98,6 +98,18 @@ to: { flowA: 2.2, flowB: 2.2, blackHoleSize: 1, lensingFormed: 0, ringFormed: 0,
 pre: { cosmicWebCell: 28, cosmicWebFill: 0.7, cosmicWebGalaxies: 32 },
 to: { cosmicWeb: 1.4, bloom: 1, starsBrightness: 0.3, ...cam(50, 20, 8, 8) }
 
+// Nebula: glowing gas, teal round the stars inside it and red beyond them. Away: nebula: 0
+pre: { nebulaSize: 20, nebulaSparseness: 0.5, nebulaLit: 0.6, nebulaReach: 0.8, nebulaDust: 3, nebulaScatter: 1 },
+to: { nebula: 1, ...cam(6, -20, 9, 8) }
+
+// Blue haze: dust lit by cooler stars. Away: nebula: 0
+pre: { nebulaSize: 24, nebulaSparseness: 0.5, nebulaLit: 1, nebulaReach: 0, nebulaDust: 5, nebulaScatter: 2.5 },
+to: { nebula: 1, ...cam(7, 15, 9, -8) }
+
+// Dark clouds before glowing gas. Away: nebula: 0
+pre: { nebulaSize: 20, nebulaSparseness: 0.35, nebulaLit: 0.6, nebulaReach: 1.2, nebulaDust: 15, nebulaScatter: 1 },
+to: { nebula: 1, ...cam(8, -35, 9, 10) }
+
 // Earth: a planet lit from the side. Away: planet: 0
 pre: { planetSurface: 2, planetMass: 0, planetSunX: 1.2, planetSunY: 0.4, planetHaze: 0.8, planetNight: 0.06, planetSpin: 12, planetLatitude: 25 },
 to: { planet: 1, blackHoleSize: 9, ...cam(4.5, 0, 8, 8) }
@@ -121,5 +133,7 @@ next stage's `pre`. A supernova is `blast`, over a star that goes out as it star
 - **A subject lost in the middle of the page**: `see` of twice what it spans or less.
 - **The camera inside the matter**, a dark gap where the disc was: `see` of at least a third of its `From`.
 - **The sheet a thin beam**: `gridDepth` over 2 with `gridRings`. Depth 0.8 to 1.4, or the plain cells.
+- **A nebula that stays a blur**: a number of its clouds, gas, dust or stars in `to`, which lays its sky anew on every
+  frame it moves. Those go in `pre`, while `nebula` is 0; `to` moves `nebula`, its colours, its drift and the camera.
 - **A scene that hops**: a flow's `Count`, `starDensity`, `starCell` and the like take effect at once. Change them while
   their brightness is 0.

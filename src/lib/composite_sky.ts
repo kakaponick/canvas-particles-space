@@ -6,6 +6,7 @@ import { declareRows, declareSent, type UniformRows } from './uniform_rows'
 import { WEB_STARS, fillWebStars } from './cosmic_clock'
 import { readSceneColor, type SceneColor } from './scene_color'
 import type { SimulationSettings } from './simulation_presets'
+import { LINES_DIMMED, SCREEN_DIMMED } from './nebula'
 import { DEGREE } from './units'
 
 // The sky's packed uniforms (uniform_rows.ts): a row's components in the order they are packed
@@ -38,25 +39,16 @@ export const SKY_ROWS = {
   // The primordial plasma: its wall's radius round the sky's centre and how far past it the plasma is hottest, CSS pixels; its
   // mottles' size in CSS pixels and their share of its light
   plasmaShape: ['radius', 'depth', 'grain', 'mottle'],
-  // The nebula's clouds: CSS pixels across, the level they start at and the width of their edge, how hard the slower
-  // noise bends them
-  nebulaShape: ['scale', 'level', 'edge', 'warp'],
-  // The nebula's look: how much denser the middle of a cloud is, its grain, how far the thickest cloud turns to the core colour,
-  // and the thickness that starts at
-  nebulaLook: ['contrast', 'grain', 'core', 'coreFrom'],
-  // The two levels of a noise the nebula's patches of the second colour turn over between; they are Patch Size
-  // (u_nebulaPatch) of its clouds across
-  nebulaTone: ['low', 'high'],
-  // The nebula's layers of noise: how many (the last by its fraction), each this many times finer, with this share of
-  // the light of the one before, and the size of the curling noise as a share of the clouds'
-  nebulaNoise: ['layers', 'finer', 'fainter', 'curl'],
-  // The nebula's grain: its size as a multiple of the finest layer's fineness, and what brings the layers' sum to the
-  // span three halving layers have
-  nebulaNorm: ['grain', 'sum']
+  // The nebula: the share of its dust there (all of it from a Brightness of a quarter up), and the light a blast's front
+  // leaves in it as it passes, with how fast that falls (a rate for exp2)
+  nebulaDust: ['share', 'flash', 'flashRate'],
+  // How far each shell of the nebula has turned past the camera: the turn from its own axes to the scene's, a quaternion
+  nebulaNearTurn: ['turn.x', 'turn.y', 'turn.z', 'turn.w'],
+  nebulaFarTurn: ['turn.x', 'turn.y', 'turn.z', 'turn.w']
 } as const satisfies UniformRows
 
 // The settings the sky reads as they are, by the store's keys (COMPOSITE_SENT of composite_shader.ts)
-export const SKY_SENT = ['starCell', 'starDensity', 'starFlare', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall', 'nebulaPatch'] as const
+export const SKY_SENT = ['starCell', 'starDensity', 'starFlare', 'cosmicWebSuper', 'plasmaBoil', 'plasmaWall'] as const
 
 // The sky's uniforms, which only its text reads: its rows, the settings it reads as they are, the stars', the
 // cosmic web's, the primordial plasma's and the nebula's
@@ -70,11 +62,12 @@ ${declareSent(SKY_SENT)}
   uniform float u_plasma;          // brightness of the primordial plasma beyond the last scattering surface (0: none)
   uniform vec3 u_plasmaColor;      // the plasma at the wall, as it is seen there
   uniform vec3 u_plasmaHot;        // the plasma where it is hottest
-  uniform float u_nebula;          // the nebula's brightness; 0 turns it off
-  uniform vec3 u_nebulaColor;
-  uniform vec3 u_nebulaColorDeep;
-  uniform vec3 u_nebulaColorCore;
-  uniform vec3 u_nebulaSpace;      // the sky's clouds: CSS pixels of space they have been read further along so far`
+  uniform float u_nebula;          // 1 while there is a nebula; 0 turns it off
+  uniform vec3 u_nebulaHydrogen;   // the light of each kind a map holds, by its colour and the nebula's brightness, in light
+  uniform vec3 u_nebulaOxygen;
+  uniform vec3 u_nebulaStarlight;
+  uniform samplerCube u_nebulaNear; // the near clouds and the far (nebula_map.ts): hydrogen's light, oxygen's, the light dust scatters, the dust's depth
+  uniform samplerCube u_nebulaFar;`
 
 export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how near the place is to a wall between two cells and to a
   // corner where three meet, each as a bell of the half width w (the corner half again as wide). The wall is
@@ -153,7 +146,7 @@ export const WEB_GLSL = `  // A Voronoi foam at a place of it, in its cells: how
     return u_webColor * light * WEB_GAIN;
   }`
 
-export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for the sky round the camera
+export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for the primordial plasma
   float hash13 (vec3 p) {
     vec3 p3 = fract(p * 0.1031);
     p3 += dot(p3, p3.zyx + 31.32);
@@ -175,25 +168,7 @@ export const SPACE_NOISE_GLSL = `  // The value noise of a place in space, for t
     ) - 0.5);
   }
 
-  vec3 hash33 (vec3 p) {
-    vec3 p3 = fract(p * vec3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yxz + 33.33);
-    return fract((p3.xxy + p3.yxx) * p3.zyx);
-  }
-
-  // Three value noises of a place in space at the cost of one, for the nebula's wisps: each corner of the
-  // cell draws three numbers. Spread as valueNoise3 is
-  vec3 valueNoise33 (vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    vec3 u = f * f * (3.0 - 2.0 * f);
-    vec2 e = vec2(1.0, 0.0);
-    return 0.5 + 1.1602 * (mix(
-      mix(mix(hash33(i), hash33(i + e.xyy), u.x), mix(hash33(i + e.yxy), hash33(i + e.xxy), u.x), u.y),
-      mix(mix(hash33(i + e.yyx), hash33(i + e.xyx), u.x), mix(hash33(i + e.yxx), hash33(i + e.xxx), u.x), u.y),
-      u.z
-    ) - 0.5);
-  }`
+`
 
 export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture, from the sky's centre: nothing inside the wall, the
   // surface of last scattering, where the young universe's light was let go; past it, looking further is
@@ -234,57 +209,26 @@ export const PLASMA_GLSL = `  // The primordial plasma at a point of the picture
     return clear * stars;
   }`
 
-export const NEBULA_GLSL = `  // The nebula: clouds made as the blast's dust is, with every number its own. The noise is read
-  // through a slower one that bends it into wisps (u_nebulaShape_warp), sharpened into clouds from a level
-  // (yz), made denser in the middle (u_nebulaLook_contrast) and grained (y). Its colour turns to the second one in
-  // patches (u_nebulaPatch) and to the core colour where the cloud is thickest (u_nebulaLook_core, u_nebulaLook_coreFrom). This is
-  // that light, from the noise of the clouds, of their grain and of the patches
-  vec3 nebulaShade (float n, float grain, float tone) {
-    float cloud = smoothstep(u_nebulaShape_level, u_nebulaShape_level + u_nebulaShape_edge, n);
-    float density = cloud * (1.0 - u_nebulaLook_contrast + u_nebulaLook_contrast * cloud) * (1.0 - u_nebulaLook_grain + u_nebulaLook_grain * grain);
-    float other = smoothstep(u_nebulaTone_low, u_nebulaTone_high, tone);
-    vec3 tint = mix(u_nebulaColor, u_nebulaColorDeep, other);
-    if (u_nebulaLook_core > 0.0) tint = mix(tint, u_nebulaColorCore, u_nebulaLook_core * smoothstep(u_nebulaLook_coreFrom, 1.0, cloud));
-    return tint * density;
+export const NEBULA_GLSL = `  // A direction of the scene in a shell's own axes, "turn" the quaternion from those to the scene's
+  vec3 nebulaWay (vec3 way, vec4 turn) {
+    return way + 2.0 * cross(cross(way, turn.xyz) + turn.w * way, turn.xyz);
   }
 
-  // The layers of noise the nebula's clouds are made of (Detail, u_nebulaNoise_layers), read at p, a place in
-  // space, which they leave at the finest layer's place: each u_nebulaNoise_finer times finer and turned in
-  // space, so no axis of the noise's cells shows, each with u_nebulaNoise_fainter of the light of the one
-  // before, the last by the fraction of Detail it stands for, so Detail moves smoothly along a track. Three
-  // whole layers, the default, are read in a loop of a fixed length
-  float nebulaLayers3 (inout vec3 p) {
-    mat3 turn = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
-    float n = 0.0;
-    float amplitude = 0.5;
-    if (u_nebulaNoise_layers == 3.0) {
-      for (int i = 0; i < 3; i++) {
-        n += amplitude * valueNoise3(p);
-        p = turn * p * u_nebulaNoise_finer + 11.7;
-        amplitude *= u_nebulaNoise_fainter;
-      }
-      return n;
+  // The nebula where the sky is seen along "way" (nebula.ts): the light of its two shells, the far one's dimmed by the
+  // near one's dust, and in "through" the share of the light behind them they let by, less blue than red. The
+  // light front of a blast, "since" seconds past here (below 0, not yet), is scattered by the dust it reaches
+  vec3 nebulaLight (vec3 way, float since, out vec3 through) {
+    vec4 near = textureCube(u_nebulaNear, nebulaWay(way, u_nebulaNearTurn_turn));
+    vec4 far = textureCube(u_nebulaFar, nebulaWay(way, u_nebulaFarTurn_turn));
+    float depth = near.a * u_nebulaDust_share;
+    vec3 light = near.rgb + far.rgb * exp(-depth * vec3(${LINES_DIMMED.map(times => times.toFixed(4)).join(', ')}));
+    depth += far.a * u_nebulaDust_share;
+    through = exp(-depth * vec3(${SCREEN_DIMMED.map(times => times.toFixed(4)).join(', ')}));
+    vec3 color = light.r * u_nebulaHydrogen + light.g * u_nebulaOxygen + light.b * u_nebulaStarlight;
+    if (u_nebulaDust_flash > 0.0 && u_lightPowerNow > 0.0 && since >= 0.0) {
+      color += screenLight(u_colorLight) * (1.0 - through) * (u_nebulaDust_flash * exp2(since * u_nebulaDust_flashRate));
     }
-    for (int i = 0; i < NEBULA_LAYERS; i++) {
-      float share = clamp(u_nebulaNoise_layers - float(i), 0.0, 1.0);
-      if (share <= 0.0) break;
-      n += amplitude * share * valueNoise3(p);
-      p = turn * p * u_nebulaNoise_finer + 11.7;
-      amplitude *= u_nebulaNoise_fainter;
-    }
-    return n;
-  }
-
-  // The nebula, on the sphere of the sky: clouds made of a noise of space, read where a direction meets the
-  // sky's sphere, as many CSS pixels round as the focal length unless Sky Size sets it, so they are the same
-  // size and grain in every direction. The layers' sum is brought to the span three halving layers have
-  // (u_nebulaNorm_sum), so Sparseness cuts the clouds at the same level
-  vec3 nebulaSphere (vec3 onSphere) {
-    vec3 p = onSphere / u_nebulaShape_scale;
-    p += u_nebulaShape_warp * (valueNoise33(p * u_nebulaNoise_curl + 3.1) - 0.5);
-    float n = nebulaLayers3(p);
-    mat3 turn = mat3(0.0, 0.8, 0.6, -0.8, 0.36, -0.48, -0.6, -0.48, 0.64);
-    return nebulaShade(n * u_nebulaNorm_sum, clamp(valueNoise3(p * u_nebulaNorm_grain), 0.0, 1.0), valueNoise3(turn * onSphere / max(u_nebulaPatch * u_nebulaShape_scale, 1.0) + 23.0));
+    return color;
   }`
 
 export const SKY_GLSL = `  // The sky is infinitely far round the scene, and the camera turns inside it: the stars and the nebula lie
@@ -396,27 +340,25 @@ export const STARS_GLSL = `  // The light of a star, by the key of its cell, the
 
 // main: the sky's light where the bent ray comes from, each part's look made light (screenLight) and added to
 // what the main takes bluer by the camera's own climb (emitted, climbed in composite_shader.ts)
-export const SKY_MAIN = `    if (u_backgroundStars > 0.0) {
+export const SKY_MAIN = `    // The nebula lies before the rest of the sky, whose light its dust dims and reddens (skyThrough), and is read where
+    // the bent ray comes from as the stars are. Its light is light already
+    vec3 skyThrough = vec3(1.0);
+    if (u_nebula > 0.0) emitted += nebulaLight(bentRay(cssPx), lit, skyThrough);
+    if (u_backgroundStars > 0.0) {
       // The flare belongs to the light front, not to the dust echo, so hiding the echo keeps it
       float flare = u_lightPowerNow > 0.0 && lit >= 0.0 ? u_starFlare * exp2(lit * u_starFlareRate) : 0.0;
-      emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA);
-    }
-    if (u_nebula > 0.0) {
-      // Behind the stars and read where the bent ray comes from, like them, on the sky's sphere, and drifting
-      // on its own through space (u_nebulaSpace, which the main thread moves along the scene's right and down,
-      // or the camera's by Drift Follows Camera)
-      emitted += screenLight(nebulaSphere(normalize(bentRay(cssPx)) * u_skyLens_radius + u_nebulaSpace) * u_nebula);
+      emitted += sphereStar(cssPx, flare) * pow(u_backgroundStars, SCREEN_GAMMA) * skyThrough;
     }
     if (u_web > 0.0) {
       // On the screen round the sky's centre, under the grid, read where the bent ray lands, as the stars are:
       // light from behind the holes passes them, and their lenses bend it. Inside the plasma's wall, while it
       // stands, as it stood when its light left (webSeen), which multiplies its light
       float seen = u_plasma > 0.0 ? webSeen(length(cssPx - u_skyLens_centre)) : 1.0;
-      if (seen > 0.0) emitted += screenLight(cosmicWeb(cssPx - u_skyLens_centre) * u_web) * seen;
+      if (seen > 0.0) emitted += screenLight(cosmicWeb(cssPx - u_skyLens_centre) * u_web) * seen * skyThrough;
     }
     if (u_plasma > 0.0) {
       // Round the sky's centre too, the wall the cosmic web lies within
-      emitted += screenLight(primordialPlasma(cssPx - u_skyLens_centre) * u_plasma);
+      emitted += screenLight(primordialPlasma(cssPx - u_skyLens_centre) * u_plasma) * skyThrough;
     }`
 
 // A background star's light falls as exp(-d * d / spread), d in CSS pixels: at a Star Size of 1.55 the
@@ -440,13 +382,12 @@ export interface SkyLaid {
   plasmaDepth: number
   plasmaColor: SceneColor
   plasmaHot: SceneColor
-  nebulaColor: SceneColor
-  nebulaColorDeep: SceneColor
-  nebulaColorCore: SceneColor
+  nebulaShare: number
+  nebulaHydrogen: SceneColor
+  nebulaOxygen: SceneColor
+  nebulaStarlight: SceneColor
   turn: Float32Array
-  nebulaSpaceX: number
-  nebulaSpaceY: number
-  nebulaSpaceZ: number
+  nebulaTurn: Float64Array
   starSpread: number
   starWarm: SceneColor
   starCool: SceneColor
@@ -457,20 +398,76 @@ export interface WebStarsHeld {
   webStarsAge: number
 }
 
+// Brightness's unit: at 1 a cloud lit through and through by its own star stands near the screen's white
+export const NEBULA_GAIN = 2.4
+
+/**
+ * Turns the nebula's two shells past the camera by a frame of `dt` seconds of its drift. `turn` holds a quaternion each,
+ * from the shell's axes to the scene's. The near clouds cross the middle of the view at Drift Speed, the way Drift
+ * Direction gives along the scene's right and up, or the camera's by Drift Follows Camera (`camera`, the camera's turn);
+ * the far ones, Depth times as far, that much slower, as clouds passed in flight do.
+ *
+ * A simplification (the operator's standing word, 09.12.2026, taken 23.12.2026): a flight carries clouds from the point
+ * it heads for to the point behind it, and turning them past the camera leaves that out. It parts from a flight's toward
+ * those two points, square to which, where Drift Direction is seen, the two are one; and round the axis they turn
+ * about, 90 degrees off the drift, clouds circle a point where a flight's would pass it. Nature's law, the gas marched
+ * anew from each place the camera has come to, would cost the maps' whole laying a frame, 0.3 s (docs/composite_cost.md)
+ */
+export function nebulaDrifted (
+  turn: Float64Array, state: Pick<SimulationSettings, 'nebulaDrift' | 'nebulaDriftAngle' | 'nebulaDriftFollow' | 'nebulaDepth'>, camera: ArrayLike<number>,
+  focal: number, dt: number
+) {
+  const angle = state.nebulaDrift / Math.max(focal, 1) * dt
+  if (angle === 0) return
+  // The axis clouds straight ahead move about to go that way: ahead x the way they go, x right and y down
+  const follow = state.nebulaDriftFollow
+  const right = Math.sin(state.nebulaDriftAngle * DEGREE)
+  const down = Math.cos(state.nebulaDriftAngle * DEGREE)
+  const x = (1 - follow) * right + follow * (right * camera[0] + down * camera[3])
+  const y = (1 - follow) * down + follow * (right * camera[1] + down * camera[4])
+  const z = follow * (right * camera[2] + down * camera[5])
+  const size = Math.sqrt(x * x + y * y + z * z)
+  if (size === 0) return
+  for (let shell = 0; shell < 2; shell++) {
+    const half = 0.5 * angle * size / (shell > 0 ? Math.max(state.nebulaDepth, 1) : 1)
+    const s = Math.sin(half) / size
+    const w = Math.cos(half)
+    const at = 4 * shell
+    const qx = turn[at]
+    const qy = turn[at + 1]
+    const qz = turn[at + 2]
+    const qw = turn[at + 3]
+    // This frame's turn after all those before it, held to length 1
+    const nx = w * qx + s * (x * qw + y * qz - z * qy)
+    const ny = w * qy + s * (y * qw + z * qx - x * qz)
+    const nz = w * qz + s * (z * qw + x * qy - y * qx)
+    const nw = w * qw - s * (x * qx + y * qy + z * qz)
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw)
+    turn[at] = nx / length
+    turn[at + 1] = ny / length
+    turn[at + 2] = nz / length
+    turn[at + 3] = nw / length
+  }
+}
+
 /**
  * Lays a frame's sky: `vanishX` and `vanishY` the field's vanishing point, `shortSide` CSS pixels, `dt` the
- * frame's length in seconds, `nebulaSpace` the way the clouds have come through space, carried from frame to frame.
+ * frame's length in seconds, `focal` the focal length the sky is seen through, CSS pixels.
+ * `composite.nebulaTurn`, how far each shell of the nebula has turned (nebulaDrifted), is carried from frame to frame.
  */
 export function laySky (
-  composite: SkyLaid, held: WebStarsHeld, nebulaSpace: number[], state: SimulationSettings,
-  vanishX: number, vanishY: number, shortSide: number, dt: number
+  composite: SkyLaid, held: WebStarsHeld, state: SimulationSettings,
+  vanishX: number, vanishY: number, shortSide: number, focal: number, dt: number
 ) {
   // Sky Light dims the whole sky together: the stars, the nebula, the cosmic web and the plasma
   composite.backgroundStars = state.skyLight * state.starsBrightness
   // The field's vanishing point, which Sky Center moves the sky's centre toward
   composite.skyVanishX = vanishX
   composite.skyVanishY = vanishY
+  // The nebula's brightness, a screen's number as every look's is, and its dust, there whole from a quarter of it up,
+  // so a nebula that fades in brings its dust with it
   composite.nebula = state.skyLight * state.nebula
+  composite.nebulaShare = Math.min(4 * state.nebula, 1)
   // The cosmic web is part of the sky too
   composite.web = state.skyLight * state.cosmicWeb
   composite.webCell = state.cosmicWebCell / 100 * shortSide
@@ -488,22 +485,10 @@ export function laySky (
   composite.plasmaDepth = state.plasmaDepth / 100 * shortSide
   readSceneColor(composite.plasmaColor, state.plasmaColor)
   readSceneColor(composite.plasmaHot, state.plasmaHotColor)
-  readSceneColor(composite.nebulaColor, state.nebulaColor)
-  readSceneColor(composite.nebulaColorDeep, state.nebulaColorDeep)
-  readSceneColor(composite.nebulaColorCore, state.nebulaColorCore)
-  // The sky's clouds are read further along through space by the drift, CSS pixels a second, along the
-  // scene's own right and down or, by Drift Follows Camera, along the camera's, kept as the way they have
-  // come so the camera's turn moves them on from where they are
-  const driftX = -state.nebulaDrift * Math.cos(state.nebulaDriftAngle * DEGREE)
-  const driftY = state.nebulaDrift * Math.sin(state.nebulaDriftAngle * DEGREE)
-  const driftFollow = state.nebulaDriftFollow
-  const driftTurn = composite.turn
-  nebulaSpace[0] += (driftX * (1 - driftFollow + driftFollow * driftTurn[0]) + driftY * driftFollow * driftTurn[3]) * dt
-  nebulaSpace[1] += (driftX * driftFollow * driftTurn[1] + driftY * (1 - driftFollow + driftFollow * driftTurn[4])) * dt
-  nebulaSpace[2] += (driftX * driftFollow * driftTurn[2] + driftY * driftFollow * driftTurn[5]) * dt
-  composite.nebulaSpaceX = nebulaSpace[0]
-  composite.nebulaSpaceY = nebulaSpace[1]
-  composite.nebulaSpaceZ = nebulaSpace[2]
+  readSceneColor(composite.nebulaHydrogen, state.nebulaHydrogen)
+  readSceneColor(composite.nebulaOxygen, state.nebulaOxygen)
+  readSceneColor(composite.nebulaStarlight, state.nebulaStarlight)
+  nebulaDrifted(composite.nebulaTurn, state, composite.turn, focal, dt)
   const starSize = state.starsSize / STAR_SIZE
   composite.starSpread = STAR_SPREAD * starSize * starSize
   readSceneColor(composite.starWarm, state.starsColorWarm)

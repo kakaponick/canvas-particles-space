@@ -150,8 +150,8 @@ film({
     ringBrightness: 1.2, ringGlow: 0.8, ringColor: '#fff2dc', ringColorApproaching: '#bfe3ff',
     ringColorReceding: '#ff6a2a', ringFeed: 1.5, flowRingFeed: 1, flowRingFlicker: 0.6,
     // The sky: stars with a little blue, hydrogen red and oxygen teal behind them
-    starsBrightness: 2, starDensity: 0.2, nebula: 0.5, nebulaScale: 380,
-    nebulaColor: '#8a1f1c', nebulaColorDeep: '#14606e', nebulaColorCore: '#ffd9a0',
+    starsBrightness: 2, starDensity: 0.2, nebula: 0.5, nebulaSize: 22.5,
+    nebulaHydrogen: '#8a1f1c', nebulaOxygen: '#14606e', nebulaStarlight: '#ffd9a0',
     bloom: 0.9, bloomThreshold: 0.5, bloomReach: 0.05,
     // Strokes near the camera cross the frame instead of fading out
     flowNearFade: 0.14, flowNearGone: 0.03, flowTrailFade: 1.2, flowDimmest: 0.45,

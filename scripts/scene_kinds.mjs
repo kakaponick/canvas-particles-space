@@ -57,6 +57,7 @@ const LAWS = {
     'photon_program.ts', 'marks_program.ts'
   ],
   'the universe\'s clock: how far light has come, the age and the stars made by then': ['cosmic_clock.ts'],
+  'a nebula: its turbulent gas, its dust and the stars that light both, and the maps of the sky they are laid into, built (gl_program.ts) and sent (gl_uniforms.ts) from the ground': ['nebula.ts', 'nebula_map.ts'],
   'the state in numbers: the world, the pair, the stars and the field, measured': ['scene_measure.ts']
 }
 

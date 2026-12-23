@@ -30,8 +30,8 @@ film({
       { r: 255, g: 130, b: 80, percent: 15 }
     ],
     // The sky: hydrogen red and oxygen teal over bright stars
-    starsBrightness: 2, nebula: 0.6, nebulaScale: 420,
-    nebulaColor: '#b3202a', nebulaColorDeep: '#127a7a', nebulaColorCore: '#ffcf8a',
+    starsBrightness: 2, nebula: 0.6, nebulaSize: 25,
+    nebulaHydrogen: '#b3202a', nebulaOxygen: '#127a7a', nebulaStarlight: '#ffcf8a',
     blackHoleSize: 7, ringBrightness: 2, ringGlow: 1,
     bloom: 0.9, bloomThreshold: 0.6, bloomReach: 0.05,
     // The disc's three flows, dark until the disc shot: a gold ring, a cyan fall winding in, a white fan of

@@ -1061,41 +1061,40 @@ function SettingsBody () {
         </SettingsSection>
 
         <SettingsSection id="nebula">
-          {/* How bright, the clouds' size and fill, then its colours and how far the thickest cloud takes the third */}
+          {/* How bright, the clouds' size and fill, what lights and darkens them, then the colours of its three lights */}
           <SettingSlider field="nebula" />
-          <SettingSlider field="nebulaScale" />
+          <SettingSlider field="nebulaSize" />
           <SettingSlider field="nebulaSparseness" />
+          <SettingsGroup label="Light">
+            <SettingSlider field="nebulaLit" />
+            <SettingSlider field="nebulaReach" />
+            <SettingSlider field="nebulaDust" />
+          </SettingsGroup>
           <SettingsGroup label="Colors">
-            <SettingColor field="nebulaColor" />
-            <SettingColor field="nebulaColorDeep" />
-            <SettingColor field="nebulaColorCore" />
-            <SettingSlider field="nebulaCore" />
+            <SettingColor field="nebulaHydrogen" />
+            <SettingColor field="nebulaOxygen" />
+            <SettingColor field="nebulaStarlight" />
           </SettingsGroup>
           <SettingsFine>
-            {/* The second colour's patches and where the core colour starts, the clouds' look, their drift, then the layers of noise they are made of */}
-            <SettingsGroup label="Colors">
-              <SettingSlider field="nebulaPatch" />
-              <SettingSlider field="nebulaPatchShare" />
-              <SettingSlider field="nebulaPatchSoftness" />
-              <SettingSlider field="nebulaCoreFrom" />
+            {/* The gas's turbulence, the light of its dust and of its stars, how deep the clouds lie, their drift, then a blast's light in them */}
+            <SettingsGroup label="Gas">
+              <SettingSlider field="nebulaMach" />
+              <SettingSlider field="nebulaFilaments" />
+              <SettingSlider field="nebulaRoughness" />
             </SettingsGroup>
-            <SettingsGroup label="Clouds">
-              <SettingSlider field="nebulaEdge" />
-              <SettingSlider field="nebulaWarp" />
-              <SettingSlider field="nebulaContrast" />
-              <SettingSlider field="nebulaGrain" />
+            <SettingsGroup label="Light">
+              <SettingSlider field="nebulaScatter" />
+              <SettingSlider field="nebulaStars" />
             </SettingsGroup>
             <SettingsGroup label="Drift">
+              <SettingSlider field="nebulaDepth" />
               <SettingSlider field="nebulaDrift" />
               <SettingSlider field="nebulaDriftAngle" />
               <SettingSlider field="nebulaDriftFollow" />
             </SettingsGroup>
-            <SettingsGroup label="Noise">
-              <SettingSlider field="nebulaDetail" />
-              <SettingSlider field="nebulaLacunarity" />
-              <SettingSlider field="nebulaRoughness" />
-              <SettingSlider field="nebulaCurlSize" />
-              <SettingSlider field="nebulaGrainSize" />
+            <SettingsGroup label="Blast">
+              <SettingSlider field="nebulaFlash" />
+              <SettingSlider field="nebulaFlashDecay" />
             </SettingsGroup>
           </SettingsFine>
         </SettingsSection>

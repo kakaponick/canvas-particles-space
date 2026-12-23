@@ -20,7 +20,7 @@ A list only where there is something to hold; no line over 1 000 characters and 
 | a particle's light; what the composite adds | [scene/light.md](scene/light.md) | One shift of light; A particle's light adds; What the composite draws adds in light |
 | matter in orbit, its gas and its jets | [scene/orbit.md](scene/orbit.md) | Matter in orbit is a gas, whose collisions are its viscosity; Matter in orbit is lit as a disc's gas; Matter in orbit is born at its age; The jets' field is a GRMHD simulation's; A disc's gas is what its hole holds |
 | the field born and made anew | [scene/birth.md](scene/birth.md) | What leaves the field is made anew; The field is born as the stream; Each draw of chance is a stream of its own |
-| the scene's places and sky; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The cosmic web; The primordial plasma |
+| the scene's places and sky; the nebula; the cosmic web; the primordial plasma | [scene/sky.md](scene/sky.md) | The scene's places and sky; The nebula; The cosmic web; The primordial plasma |
 | the zoom and pan | [scene/zoom.md](scene/zoom.md) | The zoom |
 | what stands in front of the holes (the front layers) | [scene/front.md](scene/front.md) | Sides; The band; The image; One draw for both layers; The composite |
 | the lens (Ray Traced, Kerr, Horizon Grid); the white hole | [scene/lens.md](scene/lens.md) | The lens; The White Hole |

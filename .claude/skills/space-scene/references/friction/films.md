@@ -2,6 +2,11 @@
 
 Entries of the friction log (friction.md gives their shape and when one is due) on previews, the film mode, reels, voices and the live page, newest first.
 
+### Seven stills lost to a pipe after half an hour's wait (2026-12-23)
+- Missing: `space.mjs` and the film server going on when nobody reads what they print: a `| head -3` closed the pipe
+  on the "waiting for" lines, and each run died as its turn came, with no picture and no word.
+- Where: `.claude/skills/space-scene/scripts/space.mjs` (the habit, in its header), `scripts/turn.mjs`.
+
 ### Where an orbiting star stands, read off stills (2026-12-13)
 - Missing: `measure()`'s stars giving each star's place and its angle round the hole from the camera's line,
   and a film's check printing them at the seconds it is asked for.
@@ -11,11 +16,6 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Missing: one turn for every job of a line, or a still sheet of chosen seconds at the film's own size.
 - Where: the header of `.claude/skills/space-scene/scripts/space.mjs` (the habit: one preview of every
   second to read, and a single job for a frame wanted at full size).
-
-### One key's gates waited for the machine's turn still by still (2026-12-13)
-- Missing: `gates.mjs` drawing its stills in one turn (one browser, the stills one after another).
-- Where: `scripts/gates.mjs` (the habit in its header: start it first, in the background, with no limit under
-  an hour and a half on a busy machine).
 
 ### A film whose subject is a stroke's length, reviewed on shrunk sheets (2026-12-13)
 - Missing: a sheet that holds a crop of a frame at its own size beside the tiles (the place a film's subject

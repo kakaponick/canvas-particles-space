@@ -37,8 +37,8 @@ the shadow keeps its size and the Einstein ring, which goes as the root of the d
 - `lensingAbsorption` 0, nature's: at its default the sky inside the ring is darkened into a black disc half
   the ring wide, which passes for the lens's own work. The lens keeps a cloud's brightness, so inside the
   ring stands the sky's second picture, turned over, and a frame is dark only where that sky is.
-- A thin sky with one cloud behind the hole (`nebulaSparseness` 0.8, the seed and the camera chosen at the
-  film's own size) is drawn out into a ring: wider than the frame from far off, its inner edge two walls of
+- A thin sky with one cloud behind the hole (`nebulaSparseness` 0.7, the camera turned until one stands
+  there) is drawn out into a ring: wider than the frame from far off, its inner edge two walls of
   light at the frame's sides, and whole round the hole from close by.
 - A subject at the hole holds with the shadow: a traced disc as a band on Kepler's circles (`flowAFrom`
   equal to `flowATo`, `flowGravity` 1, `flowTraceHeat` 1), its stroke kept thin under the zoom

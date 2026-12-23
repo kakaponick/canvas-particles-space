@@ -916,8 +916,12 @@ async function handle (message) {
       try {
         // The browser is at hand before the turn is taken, so the turn is held for the drawing alone. The
         // tools that draw take the machine's turn; the ones that only read the page answer at once
-        await getStudio(say)
-        if (DRAWS.test(params?.name ?? '')) release = await takeTurn(params.name, say)
+        // A client that holds the turn itself for a run of drawings (SPACE_TURN_HELD, gates.mjs) is drawn for at once:
+        // a wait for the turn it holds would never end
+        const draws = DRAWS.test(params?.name ?? '')
+        if (draws && process.env.SPACE_TURN_HELD) studio ?? await openStudio()
+        else await getStudio(say)
+        if (draws && !process.env.SPACE_TURN_HELD) release = await takeTurn(params.name, say)
         reply(await runTool(params?.name, params?.arguments ?? {}, report))
       } catch (error) {
         reply({ content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }], isError: true })

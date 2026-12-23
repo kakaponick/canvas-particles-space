@@ -24,17 +24,13 @@ film({
     particleSize: 5,
     baseBrightness: 0.5,
     nebula: 1.2,
-    nebulaScale: 900,
+    nebulaSize: 53.5,
     nebulaSparseness: 0,
-    nebulaEdge: 0.6,
-    nebulaContrast: 0,
-    nebulaGrain: 0.1,
-    nebulaWarp: 1.5,
-    // The clouds drift until their dark gap stands behind the cube, and the haze reaches every edge
+    // The clouds drift on to the part of the sky seen here, and their haze reaches every edge
     nebulaDrift: 60,
     nebulaDriftAngle: -35,
-    nebulaColor: '#2b46d6',
-    nebulaColorDeep: '#0f5fa8',
+    nebulaHydrogen: '#2b46d6',
+    nebulaOxygen: '#0f5fa8',
     starsBrightness: 1.8,
     starDensity: 0.25,
     colorPalette: [

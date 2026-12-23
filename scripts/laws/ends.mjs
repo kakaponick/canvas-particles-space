@@ -200,12 +200,9 @@ export default function ends ({ law }, m) {
     }
   }
 
-  law('The nebula\'s noise is no finer than a pixel at the tops of Layer Scale, Curl Size, Grain Size and Curl, at its defaults, and finer a step past each', t => {
-    // composite_sky.ts: nebulaSphere and nebulaLayers3, the curl's noise valueNoise33, spread 1.1602 times
-    cloudCells(t, {
-      scale: defaults.nebulaScale, finer: defaults.nebulaLacunarity, layers: defaults.nebulaDetail, curlSize: defaults.nebulaCurlSize, spread: 1.1602,
-      fineness: specs.nebulaLacunarity, curlSizeSpec: specs.nebulaCurlSize, grainSize: specs.nebulaGrainSize, curl: specs.nebulaWarp
-    })
+  law('Nebula Drift Speed\'s top moves a cloud of the default Cloud Size half its width in a 60 Hz frame of 1080p', t => {
+    // composite_sky.ts: nebulaDrifted, the near clouds' turn; half the long side is the focal length
+    t.within('half a cloud over a frame\'s way', 0.5 * defaults.nebulaSize * Math.PI / 180 * 960 * 60 / specs.nebulaDrift.max, 1, 0.01)
   })
 
   law('The blast\'s dust is no finer than a pixel at the tops of Layer Fineness, Curl Size, Grain Size and Curl, at its defaults, and finer a step past each', t => {

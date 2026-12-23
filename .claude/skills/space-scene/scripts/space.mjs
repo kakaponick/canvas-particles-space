@@ -14,6 +14,7 @@
 // A film is a .json file, a script that plays it forward (a .js file), or a film's folder (films/waltz,
 // whose meta.json names its file). "--input <file.json>" anywhere on the line is what a script reads as input.
 // check writes the JSON a script comes to when it is given a place.
+// What it prints is read whole or sent to a file: piped into head, a run dies as the pipe closes, before it draws.
 // Several jobs of one command may follow one another on one line (check a.js b.js, preview a.js a.jpg -
 // b.js b.jpg -); the browser is then started once, where each call starts its own (about a second), but
 // each job still takes the machine's turn by itself, and other agents' drawing comes between them: the

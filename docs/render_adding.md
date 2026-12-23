@@ -55,8 +55,9 @@ is bound as it is made (the bloom's, when the view's size changes), and a pass t
 and draws another sets its base and top level. All 32 a context is sure of are taken, so a new texture a program
 reads gets its unit where two tables of one format no pass draws into become one texture (the jets' motion and
 energy, two bands of one; a neutron star's lean, the last row of the merger's table; the Sheet Marks' table,
-rows below the pair's clock's); a texture no shader reads (`copyTarget`'s) is made on `make`, which no sampler
-points at, and left unbound. A texture the field's step or a line program reads is sent before the step, not in
+rows below the pair's clock's). A unit holds a texture of each target at once, so a cube map or an array takes
+the number of a flat texture that no program reading it reads too (`CUBE_UNITS`, `ARRAY_UNITS`). A texture no
+shader reads (`copyTarget`'s) is made on `make`, which no sampler points at, and left unbound. A texture the field's step or a line program reads is sent before the step, not in
 the composite pass alone, which a frame that is not shown skips. `node scripts/lab.mjs units` reads the unit
 every texture is on at every draw.
 

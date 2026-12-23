@@ -15,7 +15,7 @@ Keys: `gradeExposure`, `gradeContrast`, `gradePivot`; `gradeSaturation`, `gradeT
   pivot): lower `gradePivot` toward 1.5% (a level of light) to brighten them instead, or give the light back with `gradeExposure`.
 - `gradeShadows` lifts the hole's shadow with the sky: keep it very dark, or the shadow reads grey.
 - A calm film is told of a step of `gradeExposure` or `gradeContrast`.
-- Bands: a slow dark gradient (a nebula with `nebulaGrain` 0, a glow's wide skirt, the vignette, a sky
+- Bands: a slow dark gradient (a nebula at a low `nebulaMach`, a glow's wide skirt, the vignette, a sky
   `gradeShadows` lifted) shows as contours in the video whatever the page does, since the encoder smooths away
   any noise under about two levels, a dither included. `filmGrain` 0.04 breaks them (at 1080p, quality high, a
   nebula under a vignette: the share of its pixels in runs of 12 px and more of one value fell from 0.74 with

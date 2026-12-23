@@ -103,7 +103,7 @@ export const SETTINGS_CATEGORY_RUNS: readonly (readonly SettingsCategory[])[] = 
   ],
   [
     { id: 'stars', title: 'Background Stars', icon: Star, help: 'The sky color and the stars far behind', on: state => state.starsBrightness > 0, turn: { key: 'starsBrightness', on: 1 } },
-    { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Glowing clouds behind the stars', on: state => state.nebula > 0, turn: { key: 'nebula', on: 1 } },
+    { id: 'nebula', title: 'Nebula', icon: Cloud, help: 'Clouds of gas and dust, lit by the stars inside them', on: state => state.nebula > 0, turn: { key: 'nebula', on: 1 } },
     { id: 'web', title: 'Cosmic Web', icon: Network, help: 'Galaxies strung along filaments', on: state => state.cosmicWeb > 0, turn: { key: 'cosmicWeb', on: 1 } },
     { id: 'plasma', title: 'Primordial Plasma', icon: Flame, help: 'The young universe glowing beyond it all', on: state => state.plasma > 0, turn: { key: 'plasma', on: 1 } }
   ],

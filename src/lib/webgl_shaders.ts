@@ -30,7 +30,7 @@ export { SIDE_ROWS, ORBIT_ROWS, LATTICE_ROWS, FLOW_ROWS, orbitVertexShaderSource
 } from './line_shaders'
 export { GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS, gridVertexShaderSource, gridFragmentShaderSource } from './grid_shaders'
 export {
-  NEBULA_LAYERS, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT,
+  STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT,
   compositeVertexShaderSource, compositeFragmentShaderSource, compositeDiscFragmentShaderSource, compositeStarFragmentShaderSource,
   compositeDiscStarFragmentShaderSource, compositeEchoFragmentShaderSource, compositeMovingEchoFragmentShaderSource, compositeVariantSource
 } from './composite_shader'

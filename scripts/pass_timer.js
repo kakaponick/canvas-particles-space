@@ -28,6 +28,8 @@
     ['orbits', /u_orbitFrom/],
     ['composite', /u_frontImage/],
     ['echo table', /u_echoTableShape/],
+    ['nebula sky', /u_nebulaReachMaps/],
+    ['nebula reach', /u_nebulaPass\b/],
     ['echo sheet table', /u_sheetNormal/],
     ['sheet', /a_gridLine/],
     ['lattice', /a_latticeLine/],

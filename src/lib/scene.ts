@@ -435,8 +435,8 @@ function createSceneParts (seed: number, input: SceneInput) {
   // other's, so with one seed a change of Orbit Count leaves the field's births as they were
   const streams = createStreams(seed, SCENE_STREAMS)
   const ringEnergy = createRingEnergy()
-  // CSS pixels of space the sky's clouds have been read further along so far
-  const nebulaSpace = [0, 0, 0]
+  // How far the nebula's two shells have turned past the camera, a quaternion each (nebulaDrifted in composite_sky.ts)
+  const nebulaTurn = Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1)
   // The particles as they are born; once sent to the graphics card they are stepped there
   const field = createParticleField()
   const orbiters = createOrbiters(streams.stars, streams.starColours)
@@ -728,12 +728,11 @@ function createSceneParts (seed: number, input: SceneInput) {
       plasmaDepth: 1,
       plasmaColor: createSceneColor(),
       plasmaHot: createSceneColor(),
-      nebulaColor: createSceneColor(),
-      nebulaColorDeep: createSceneColor(),
-      nebulaColorCore: createSceneColor(),
-      nebulaSpaceX: 0,
-      nebulaSpaceY: 0,
-      nebulaSpaceZ: 0,
+      nebulaShare: 0,
+      nebulaHydrogen: createSceneColor(),
+      nebulaOxygen: createSceneColor(),
+      nebulaStarlight: createSceneColor(),
+      nebulaTurn,
       starWarm: createSceneColor(),
       starCool: createSceneColor(),
       starSpread: STAR_SPREAD,
@@ -976,7 +975,7 @@ function createSceneParts (seed: number, input: SceneInput) {
     handed, held, jetHeld, own, jetPair, shapes, pointer, hole, photonTrace, fieldTrace,
     marksView, marksWork, starTurn, blast, titleLife, ringTiming, mergerRing, struck, ringNow, mergerFits, merged,
     mergerAsked, mergerFrom, kickAsked, kickFrom, pairOval, holeShape, struckShape, struckQuad, sheetLaid, ringRead,
-    echoLined, streams, ringEnergy, nebulaSpace, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
+    echoLined, streams, ringEnergy, nebulaTurn, field, orbiters, orbitTuning, starIndexTable, starBodies, pair,
     shadowShape, einsteinRatioAt, companionShape, companionRatioAt, starLean, spawn, settings, world, view, pose,
     equator, pairPlane, holeMotion, climbPair, climbPlace, climbMetric, flowLeaned, flowBase, lonePlane,
     spins, turned, discAxis, flowAxis, flowOrbits, sceneClock, seen, background, frameRest, frame, sheetAsked, made
@@ -1132,7 +1131,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const parts = createSceneParts(seed, input)
   const {
     handed, held, jetHeld, own, shapes, pointer, hole, photonTrace, fieldTrace,
-    marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaSpace, field,
+    marksView, blast, titleLife, ringTiming, mergerRing, sheetLaid, streams, ringEnergy, nebulaTurn, field,
     orbiters, orbitTuning, pair, shadowShape, companionShape, starLean, spawn, settings, world, view, pose, equator,
     pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned, seen, background, frame
   } = parts
@@ -1365,7 +1364,7 @@ export function createScene (gl: WebGL2RenderingContext, seed: number, input: Sc
   const carried = [
     own, hole, pointer, blast, titleLife, ringTiming, mergerRing, streams, ringEnergy, orbiters, orbitTuning, pair, shadowShape,
     companionShape, starLean, spawn, settings, world, view, pose, equator, pairPlane, holeMotion, flowLeaned, flowBase, lonePlane, spins, turned,
-    seen, background, frame, nebulaSpace, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
+    seen, background, frame, nebulaTurn, photonTrace, fieldTrace, marksView, shapes.shown, sheetLaid
   ]
 
   function save (into: SceneCopy | null = null): SceneCopy | null {
@@ -1938,7 +1937,7 @@ function layWaves (
   zoomed: Made<Zoomed, 'zoomed'>, faces: Made<Faces, 'faces'>
 ): void {
   const {
-    own, blast, mergerRing, struck, merged, holeShape, struckShape, struckQuad, nebulaSpace, pair, settings, world,
+    own, blast, mergerRing, struck, merged, holeShape, struckShape, struckQuad, pair, settings, world,
     equator, frame, sheetAsked, sheetLaid
   } = p
   const { viewportWidth, viewportHeight, animationTime, shortSide, explosionReach, dt, state, reducedMotion } = clocks
@@ -1960,7 +1959,7 @@ function layWaves (
     viewportWidth, viewportHeight
   )
   // The sky: the stars, the nebula, the cosmic web and the plasma (composite_sky.ts)
-  laySky(composite, own, nebulaSpace, state, settings.vanishX, settings.vanishY, shortSide, dt)
+  laySky(composite, own, state, settings.vanishX, settings.vanishY, shortSide, Math.max(viewportWidth, viewportHeight) / 2, dt)
   readSceneColor(composite.colorFlash, state.colorFlash)
   readSceneColor(composite.colorLight, state.colorLight)
   readSceneColor(composite.colorDust, state.colorDust)

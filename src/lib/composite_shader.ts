@@ -25,10 +25,8 @@ import { RING_BEND_JOIN } from './ring_modes'
 import { CAMERA_WAVE_GLSL, CAMERA_WAVE_VECTORS } from './camera_wave'
 import { SHIFT_GLSL } from './shift_light'
 
-// The most layers of noise a nebula is made of (the top of Nebula Detail), the most stars a cell of the sky
-// holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
+// The most stars a cell of the sky holds and the most rings of neighbouring cells a star is drawn from (the tops of Stars per Cell and Star
 // Neighbours): the composite shader's loops stop there
-export const NEBULA_LAYERS = 8
 export const STARS_PER_CELL = 4
 export const STAR_RINGS = 2
 
@@ -183,7 +181,6 @@ ${FILM_UNIFORMS}
   // Halvings that find the node the Lensed Grid's pull brings to a point; a straight line across the last
   // one leaves it well under a pixel off
   const int GRID_PULL_STEPS = 8;
-  const int NEBULA_LAYERS = ${NEBULA_LAYERS};
   const int STARS_PER_CELL = ${STARS_PER_CELL};
   const int STAR_RINGS = ${STAR_RINGS};
   // Nature's constants (units.ts), in Schwarzschild radii: the impact parameter of the photon sphere, under
@@ -408,7 +405,9 @@ ${DISC_MAIN}
 #ifdef NEUTRON_STAR
     if (u_neutron_light > 0.0) color = neutronStar(color, seenFromHole(frag), px);
 #endif
+#ifndef NO_PLANET
     if (u_planet_light > 0.0) color = planetBody(color, seenFromHole(frag), px);
+#endif
     if (u_front_on > 0.0) {
       vec2 frontPx = layerPoint(u_front_waves > 0.0 ? frag + waveMoved * u_front_waves : frag);
       vec3 front = fringedInFront(frontPx, screen);
@@ -444,8 +443,13 @@ export const compositeEchoFragmentShaderSource = '#define BLAST_ECHO\n' + compos
 export const compositeMovingEchoFragmentShaderSource = '#define BLAST_ECHO\n#define ECHO_MOVING\n' + compositeFragmentShaderSource
 
 // The composite's text for a variant, the sum of its parts: 1 the traced disc, 2 the neutron star, 4 the echo,
-// 8 the echo's pair moving or spinning, which only a variant with the echo takes
+// 8 the echo's pair moving or spinning, which only a variant with the echo takes.
+// A simplification (the operator's standing word, 09.12.2026, taken 23.12.2026): the one with every part, a disc traced
+// round a neutron star beside a second hole that moves while a blast's echo is out, reads the 16 samplers a shader may
+// without a planet's map, so a planet asked for in that star's place is left out and the star shows (NO_PLANET). It
+// stops holding there alone: with any of the four parts off the planet is drawn. Drawing it there takes a pass of its
+// own over the frame, or its map laid into a texture the variant reads already
 export function compositeVariantSource (variant: number) {
-  return (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
+  return (variant === 15 ? '#define NO_PLANET\n' : '') + (variant & 1 ? '#define TRACED_DISC\n' : '') + (variant & 2 ? '#define NEUTRON_STAR\n' : '') +
     (variant & 4 ? '#define BLAST_ECHO\n' : '') + (variant & 8 ? '#define ECHO_MOVING\n' : '') + compositeFragmentShaderSource
 }

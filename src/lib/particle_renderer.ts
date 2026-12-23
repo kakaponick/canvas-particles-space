@@ -14,7 +14,7 @@ import {
   gridVertexShaderSource, gridFragmentShaderSource, GRID_LINE_ROWS, GRID_LIGHT_ROWS, GRID_GHOST_ROWS
 } from './grid_shaders'
 import {
-  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, NEBULA_LAYERS, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
+  compositeVertexShaderSource, compositeFragmentShaderSource, compositeVariantSource, STARS_PER_CELL, STAR_RINGS, COMPOSITE_ROWS, COMPOSITE_SENT, TITLE_SENT
 } from './composite_shader'
 import {
   bloomBrightFragmentShaderSource, bloomDownFragmentShaderSource, bloomUpFragmentShaderSource, finishFragmentShaderSource, finishGrainFragmentShaderSource, BLOOM_ROWS, FINISH_ROWS
@@ -40,7 +40,10 @@ import { SHADOW_SAMPLES, type ShadowShape } from './kerr_shadow'
 import { RAY_IMAGE_ROWS, RAY_IMAGE_SIDE, rayImageTable } from './ray_image'
 import { LIGHT_TIME_COLUMNS, LIGHT_TIME_HEIGHT, lightTimeTable } from './light_time'
 import { LEAN_CELLS, type StarLean } from './star_surface'
-import { TEXTURE_UNITS } from './texture_units'
+import { CUBE_UNITS, TEXTURE_UNITS } from './texture_units'
+import { NEBULA_LAID } from './nebula'
+import { NEBULA_GAIN } from './composite_sky'
+import { createNebulaCube, createNebulaMaps, startNebulaPrograms, type NebulaMaps, type NebulaPrograms } from './nebula_map'
 import { cameraPose, POSE_SLOTS, seenSpin } from './camera_pose'
 import {
   getUniform, getUniforms, put2, put3, put4, rowUniforms, setUniform1f, setUniform2f, setUniform3f, setUniform4f,
@@ -124,10 +127,6 @@ export function trailRate (trailFade: number) {
 
 // Rows of the stars there are the ring is first given room for, about ten seconds of them
 const FIRST_TRACE_ROWS = 640
-// The levels of the nebula's noise its clouds start at with Sparseness 0 (haze everywhere) and 1 (a few
-// thin wisps), the same span the blast's dust takes
-const NEBULA_LEVEL_LOW = 0.2
-const NEBULA_LEVEL_HIGH = 0.62
 
 // The output is opaque and fully redrawn every frame, so the context skips alpha, depth and MSAA
 const CONTEXT_ATTRIBUTES: WebGLContextAttributes = {
@@ -165,9 +164,7 @@ export const COMPOSITE_COPIES = [
   'remnantWhiteness', 'remnantDeep', 'remnantDim', 'starsPlacement', 'starsPerCell', 'starsNeighbors',
   'starsCellWarp', 'starsSkyEven', 'skyCenter', 'skySize', 'cosmicWebWidth', 'cosmicWebGalaxies', 'cosmicWebSize',
   'cosmicWebFill', 'cosmicWebClusters', 'cosmicWebVoids', 'cosmicWebSuperContrast', 'plasmaGrain', 'plasmaMottle',
-  'nebulaScale', 'nebulaSparseness', 'nebulaEdge', 'nebulaWarp', 'nebulaContrast', 'nebulaGrain', 'nebulaPatchShare',
-  'nebulaPatchSoftness', 'nebulaCore', 'nebulaCoreFrom', 'nebulaDetail', 'nebulaLacunarity', 'nebulaRoughness',
-  'nebulaCurlSize', 'nebulaGrainSize', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay',
+  ...NEBULA_LAID, 'nebulaFlash', 'nebulaFlashDecay', 'starsTwinkle', 'starsTwinkleSpeed', 'starsFaintest', 'starFlareDecay',
   'vignetteStart', 'vignetteEnd', 'filmKnee', 'gridSkyHaze', 'gridSkyHazeSpan', 'gridSkySphere', 'gridSkySlant',
   'gridSkyDecades'
 ] as const
@@ -444,15 +441,15 @@ export interface CompositeSettings extends Record<CompositeCopy, number> {
   skyVanishX: number
   skyVanishY: number
   backgroundStars: number
-  // The nebula's brightness (0 turns it off) and its colours
+  // The nebula's brightness (0 turns it off), the share of its dust there is, and the colours of its three lights:
+  // hydrogen's, oxygen's and the starlight its dust scatters
   nebula: number
-  nebulaColor: SceneColor
-  nebulaColorDeep: SceneColor
-  nebulaColorCore: SceneColor
-  // The CSS pixels of space the sky's clouds have been read further along so far
-  nebulaSpaceX: number
-  nebulaSpaceY: number
-  nebulaSpaceZ: number
+  nebulaShare: number
+  nebulaHydrogen: SceneColor
+  nebulaOxygen: SceneColor
+  nebulaStarlight: SceneColor
+  // How far its two shells have turned past the camera, a quaternion each (nebulaDrifted in composite_sky.ts)
+  nebulaTurn: Float64Array
   // A background star: the two colours its tint lies between and the spread of its bell of light (the square
   // of its radius, CSS pixels)
   starWarm: SceneColor
@@ -1145,7 +1142,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     'titlePull', 'titleSwirl', 'titleReach', 'titleCapture', 'titleScale',
     'titleGrain', 'titleBurn', 'titleFall', 'dustShockNow', 'dustDrift',
     'titleWinkRest', 'starFlareRate',
-    'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'nebula', 'nebulaColor', 'nebulaColorDeep', 'nebulaColorCore', 'nebulaSpace', 'gridPull', 'gridColor',
+    'web', 'webHole', 'webColor', 'plasma', 'plasmaColor', 'plasmaHot', 'gridCell', 'orbits', 'nebula', 'nebulaHydrogen', 'nebulaOxygen', 'nebulaStarlight', 'gridPull', 'gridColor',
     'colorFlash', 'colorLight', 'colorDust', 'colorTitle', 'colorEmber', 'neutronSpin', 'neutronMagnet',
     'planetX', 'planetY', 'planetZ', 'planetHazeColor',
     'cameraZoom', 'zoomCenter', 'shake', 'letterbox'
@@ -1233,6 +1230,8 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoSheetTable'), TEXTURE_UNITS.echoSheet)
     gl.uniform1i(gl.getUniformLocation(program, 'u_echoGridTable'), TEXTURE_UNITS.echoGrid)
     gl.uniform1i(gl.getUniformLocation(program, 'u_clockTable'), TEXTURE_UNITS.clockTable)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaNear'), CUBE_UNITS.nebulaNear)
+    gl.uniform1i(gl.getUniformLocation(program, 'u_nebulaFar'), CUBE_UNITS.nebulaFar)
   }
   bindCompositeTextures(compositeProgram)
 
@@ -1265,6 +1264,12 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
   let whole = 0
   // The parts the last frame left out while the driver compiled their programs (compiling)
   let leftOut = 0
+  // The nebula's maps (nebula_map.ts), made by the first frame that shows one: until then its two units hold a black
+  // texel, its programs are compiling or not started, and nothing of it is kept on the card
+  const nebulaCubes = [createNebulaCube(gl, CUBE_UNITS.nebulaNear), createNebulaCube(gl, CUBE_UNITS.nebulaFar)]
+  let nebulaBuilds: NebulaPrograms | null = null
+  let nebulaMaps: NebulaMaps | null = null
+  let nebulaFailed = false
   // The blast's light round a pair (echoTable in blast_echo.ts, F13): a texel an angle and a distance round the
   // blast, how much later than its distance at c its light gets there, in 32-bit floats read between their
   // points. Its pass traces it while the echo is drawn round a pair, when the pair's shape it is traced for
@@ -1575,6 +1580,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     return true
   }
   function startSmall () {
+    if (!nebulaBuilds && !nebulaMaps && !nebulaFailed) nebulaBuilds = startNebulaPrograms(gl)
     if (!echoTableBuild && echoTableProgram === undefined) echoTableBuild = startProgram(gl, compositeVertexShaderSource, echoTableFragmentShaderSource, position)
     if (photonBuilds.length === 0 && photonDrawersLeft() === 3) {
       const build = startPhotonProgram(gl)
@@ -1619,7 +1625,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     for (const build of photonBuilds) count(build)
     for (const build of echoSheetBuilds) count(build)
     for (const { build } of flowPrograms) count(build)
-    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild]) count(build)
+    for (const build of [echoTableBuild, marksBuild, brightestBuild, orbitFramedBuild, echoFrontMarchBuild, echoFrontScatterBuild, nebulaBuilds?.reach ?? null, nebulaBuilds?.sky ?? null]) count(build)
     // and the variants of the field's step its frames take (expectSteps)
     return left + field.waiting(stepsExpected)
   }
@@ -3187,6 +3193,35 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     }
   }
 
+  // The nebula's maps brought to the frame's settings (nebula_map.ts), made by the first frame that shows a nebula, whose
+  // programs prepare or that frame starts: on the page the sky stands without it while the driver compiles them. Leaves
+  // the screen bound
+  function prepareNebula (settings: CompositeSettings) {
+    if (settings.nebula <= 0 || nebulaFailed) return
+    if (!nebulaMaps) {
+      const started = !nebulaBuilds
+      nebulaBuilds ??= startNebulaPrograms(gl)
+      if (!whole && (started || !programDone(gl, nebulaBuilds.reach, parallelCompile) || !programDone(gl, nebulaBuilds.sky, parallelCompile))) {
+        leftOut++
+        return
+      }
+      const reach = nebulaBuilds.reach && finishProgram(gl, nebulaBuilds.reach)
+      const sky = nebulaBuilds.sky && finishProgram(gl, nebulaBuilds.sky)
+      nebulaBuilds = null
+      if (!reach || !sky) {
+        if (reach) gl.deleteProgram(reach)
+        if (sky) gl.deleteProgram(sky)
+        nebulaFailed = true
+        return
+      }
+      nebulaMaps = createNebulaMaps(gl, reach, sky)
+      for (const cube of nebulaCubes) gl.deleteTexture(cube)
+      nebulaCubes.length = 0
+    }
+    nebulaMaps.lay(settings, whole > 0)
+    gl.viewport(0, 0, width, height)
+  }
+
   // `kneed`: whether the composite takes the film's knee; a finished frame's is the finish's, after its bloom and grade
   function composite (settings: CompositeSettings, title: TitleSettings, background: readonly [number, number, number], kneed: boolean) {
     // The program with the traced disc while the disc is traced, and with the neutron star while one is drawn
@@ -3468,43 +3503,18 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       sendHoleFrame(gl, u.companionAhead, u.companionRight, u.companionDown, settings.companionX - skyCentreX, settings.companionY - skyCentreY, skyFocal)
     }
     setUniform1f(gl, u.backgroundStars, settings.backgroundStars)
-    setUniform1f(gl, u.nebula, settings.nebula)
-    if (settings.nebula > 0) {
-      setUniform3f(gl, u.nebulaColor, settings.nebulaColor.r, settings.nebulaColor.g, settings.nebulaColor.b)
-      setUniform3f(gl, u.nebulaColorDeep, settings.nebulaColorDeep.r, settings.nebulaColorDeep.g, settings.nebulaColorDeep.b)
-      setUniform3f(gl, u.nebulaColorCore, settings.nebulaColorCore.r, settings.nebulaColorCore.g, settings.nebulaColorCore.b)
-      // Sparseness slides the level the clouds start at across the noise, which spans 0..0.875 around 0.44
-      put4(gl, u.nebulaShape,
-        'scale', Math.max(settings.nebulaScale, 1),
-        'level', NEBULA_LEVEL_LOW + (NEBULA_LEVEL_HIGH - NEBULA_LEVEL_LOW) * settings.nebulaSparseness,
-        'edge', Math.max(settings.nebulaEdge, 0.001),
-        'warp', settings.nebulaWarp)
-      put4(gl, u.nebulaLook,
-        'contrast', settings.nebulaContrast,
-        'grain', settings.nebulaGrain,
-        'core', settings.nebulaCore,
-        'coreFrom', Math.min(settings.nebulaCoreFrom, 0.999))
-      // The share of the sky the second colour takes moves the level its patches turn at from above the noise
-      // to below it
-      const soft = Math.max(settings.nebulaPatchSoftness, 0.001)
-      const middle = 1 + soft / 2 - settings.nebulaPatchShare * (1 + soft)
-      put2(gl, u.nebulaTone, 'low', middle - soft / 2, 'high', middle + soft / 2)
-      setUniform3f(gl, u.nebulaSpace, settings.nebulaSpaceX, settings.nebulaSpaceY, settings.nebulaSpaceZ)
-      // Its layers, and what brings their sum to the 0.875 of three halving ones, the span Sparseness is cut in
-      const layers = Math.min(Math.max(settings.nebulaDetail, 1), NEBULA_LAYERS)
-      const roughness = Math.min(Math.max(settings.nebulaRoughness, 0), 1)
-      let sum = 0
-      let amplitude = 0.5
-      for (let layer = 0; layer < NEBULA_LAYERS && layers > layer; layer++) {
-        sum += amplitude * Math.min(layers - layer, 1)
-        amplitude *= roughness
-      }
-      put4(gl, u.nebulaNoise,
-        'layers', layers,
-        'finer', Math.max(settings.nebulaLacunarity, 1.01),
-        'fainter', roughness,
-        'curl', Math.max(settings.nebulaCurlSize, 0.01))
-      put2(gl, u.nebulaNorm, 'grain', Math.max(settings.nebulaGrainSize, 0.01), 'sum', 0.875 / sum)
+    // The nebula once its maps are laid (prepareNebula): each of its lights by its colour and its brightness, as light
+    const nebulaShown = settings.nebula > 0 && nebulaMaps !== null
+    setUniform1f(gl, u.nebula, nebulaShown ? 1 : 0)
+    if (nebulaShown) {
+      const gain = NEBULA_GAIN * settings.nebula ** SCREEN_GAMMA
+      const { nebulaHydrogen: hydrogen, nebulaOxygen: oxygen, nebulaStarlight: starlight, nebulaTurn: turn } = settings
+      setUniform3f(gl, u.nebulaHydrogen, gain * hydrogen.r ** SCREEN_GAMMA, gain * hydrogen.g ** SCREEN_GAMMA, gain * hydrogen.b ** SCREEN_GAMMA)
+      setUniform3f(gl, u.nebulaOxygen, gain * oxygen.r ** SCREEN_GAMMA, gain * oxygen.g ** SCREEN_GAMMA, gain * oxygen.b ** SCREEN_GAMMA)
+      setUniform3f(gl, u.nebulaStarlight, gain * starlight.r ** SCREEN_GAMMA, gain * starlight.g ** SCREEN_GAMMA, gain * starlight.b ** SCREEN_GAMMA)
+      put3(gl, u.nebulaDust, 'share', settings.nebulaShare, 'flash', settings.nebulaFlash, 'flashRate', decayRate(Math.max(settings.nebulaFlashDecay, 0.003)))
+      put4(gl, u.nebulaNearTurn, 'turn.x', turn[0], 'turn.y', turn[1], 'turn.z', turn[2], 'turn.w', turn[3])
+      put4(gl, u.nebulaFarTurn, 'turn.x', turn[4], 'turn.y', turn[5], 'turn.z', turn[6], 'turn.w', turn[7])
     }
     if (settings.backgroundStars > 0) {
       const warm = settings.starWarm
@@ -3981,6 +3991,7 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
     const bloomed = frame.bloom.strength > 0
     const finished = bloomed || frame.grade.on
     prepareEcho(frame.composite)
+    prepareNebula(frame.composite)
     if (finished) {
       if (!finishSized) sizeFinish()
       gl.bindFramebuffer(gl.FRAMEBUFFER, finishFrameBuffer)
@@ -4472,6 +4483,10 @@ export function createParticleRenderer (gl: WebGL2RenderingContext, built: Rende
       if (program) gl.deleteProgram(program)
       dropProgram(gl, build)
     }
+    nebulaMaps?.dispose()
+    for (const cube of nebulaCubes) gl.deleteTexture(cube)
+    dropProgram(gl, nebulaBuilds?.reach ?? null)
+    dropProgram(gl, nebulaBuilds?.sky ?? null)
     if (echoTableProgram) gl.deleteProgram(echoTableProgram)
     dropProgram(gl, echoTableBuild)
     for (let pass = 0; pass < 2; pass++) {

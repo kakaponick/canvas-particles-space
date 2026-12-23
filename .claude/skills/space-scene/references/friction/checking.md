@@ -9,6 +9,14 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
   setup, its cameras and knobs held (`"hold"`), drawn as one contact sheet a build (`SPACE_DIST=<dist>`,
   `space.mjs preview <film> <out.jpg> 0.9,1.9,...`), a full still only of the setups that differ.
 
+### A sky's look chosen with no turn of the card (2026-12-23)
+- Missing: a command that draws a full-screen pass's GLSL in Node, over the machine's cores, as `glsl_run.mjs` runs a
+  function of it: the nebula's look was found on a second text of its shader written in JavaScript, some 40 s a sheet
+  of nine, while the card's queue stood at an hour.
+- Where: `scripts/mirrors/glsl_run.mjs`, `src/lib/nebula.ts`; the habit: the passes' numbers (`layNebulaShell`,
+  `gasWidth`) bundled with esbuild and the shader's functions written after them line by line, their noise held
+  against `readGlsl`'s before a picture is believed.
+
 ### A preset's stills read at one window shape and one moment (2026-12-16)
 - Missing: a still command that shoots a preset at the window shapes the operator uses (16:9 and 2.45:1) and
   at several moments after it is applied, so a cut the frame's edge or a passing moment hides is seen: Jet
@@ -164,7 +172,8 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 
 ### A subject's laws run by a word other subjects share (2026-12-11)
 - Missing: a subject's laws alone (`node scripts/laws.mjs --subject rays`), and the run saying how many laws
-  its words name before the first runs.
+  its words name before the first runs. A word names too few as well: "nebula" ran eight of its subject's nine, and
+  the ninth stood broken until `pnpm test`.
 - Where: `scripts/laws.mjs` (the habit, in its header).
 
 ### The past's program held to the same bytes (2026-12-11)

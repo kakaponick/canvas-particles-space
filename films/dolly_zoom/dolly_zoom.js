@@ -88,8 +88,8 @@ film({
     // not traced (friction/scene.md)
     flowA: 1, flowACount: 40000, flowAFrom: 3.7, flowATo: 3.7, flowASpread: 5, flowALife: 40, flowATrail: 3,
     flowASize: FAR_STROKE, flowAThick: 0, flowTrace: 1, flowGravity: 1, flowTraceHeat: 1, discKelvin: 6500,
-    // A thin sky, standing still, with one cloud behind the hole at this seed and this camera
-    nebula: 1.6, nebulaSparseness: 0.8, nebulaScale: 330, nebulaDrift: 0, starCell: 14, starsSize: 2, starsBrightness: 2.5,
+    // A thin sky, standing still, a few clouds round their stars
+    nebula: 1.6, nebulaSparseness: 0.8, nebulaSize: 19.5, nebulaDrift: 0, starCell: 14, starsSize: 2, starsBrightness: 2.5,
     letterbox: BAR, filmGrain: 0.04
   }
 })

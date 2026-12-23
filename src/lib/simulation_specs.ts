@@ -1835,7 +1835,7 @@ export const SIMULATION_SETTING_SPECS = {
     // Ends: 0, the frame's own focal length, half its long side; 24 960, a pixel: the stars stand Star Spacing
     // apart on the sphere (26 px), which the frame shows the focal length / this as wide, under a CSS pixel past
     // 24 960 in a 1080p frame (focal 960 px), where the stars run into an even grain (scripts/laws/ends.mjs)
-    skySize: curved(spec('Sky Size', 0, 24960, 10, px(0), 'Sphere radius; 0 = the focal length', { default: 0, words: value => value > 0 ? undefined : 'focal', gate: ['starsBrightness|nebula|cosmicWeb|plasma|gridSky'] }), 3),
+    skySize: curved(spec('Sky Size', 0, 24960, 10, px(0), 'Sphere radius; 0 = the focal length', { default: 0, words: value => value > 0 ? undefined : 'focal', gate: ['starsBrightness|gridSky'] }), 3),
     skyLight: spec('Sky Light', 0, 1, 0.01, share(0), 'Share of the sky\'s light let through', { default: 1 }),
     // Ends: 0, none; 61, ten times its white point (6.03..6.14, the default supernova at Blast Clock 0.4)
     starFlare: curved(spoken(spec('Flare', 0, 61, 0.1, times(1), 'Star flash as the light front passes', { default: 3, gate: ['starsBrightness', 'blast', 'skyLight'] }), 'Stars Flare'), 3),
@@ -1844,56 +1844,41 @@ export const SIMULATION_SETTING_SPECS = {
     starFlareDecay: curved(spoken(spec('Flare Decay', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: stars stay flared longer', { default: 0.18, gate: ['starsBrightness', 'blast', 'starFlare', 'skyLight'] }), 'Stars Flare Decay'), 5)
   }),
   ...within('nebula', {
-    // Ends: 0, off; 76, ten times its white point (7.57..7.71, the default scene)
-    nebula: curved(spoken(spec('Brightness', 0, 76, 0.01, times(2), 'Glowing clouds behind the stars; 0 = off', { default: 0, gate: ['skyLight'] }), 'Nebula Brightness'), 2),
-    // Ends: 1, a pixel: a cloud a CSS pixel across is a new value at every pixel, the least the renderer draws
-    // (max(nebulaScale, 1)); 2 400, the frame's reach: a cloud past the corner of a 4K screen (2 203 px from
-    // its middle) is wider than every picture
-    nebulaScale: curved(spoken(spec('Cloud Size', 1, 2400, 1, px(0), 'Size of the nebula\'s clouds', { default: 220, gate: ['nebula', 'skyLight'] }), 'Nebula Cloud Size'), 3),
-    nebulaSparseness: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner clouds', { default: 0.55, gate: ['nebula', 'skyLight'] }), 'Nebula Sparseness'),
-    // Ends: 0.01, precision: the step above none, since a cloud's rise is divided by it (smoothstep); 1, where
-    // the picture stops: 1.98 moves the frame 2% as much as the default to 1 does (a 1080p still)
-    nebulaEdge: spoken(spec('Cloud Edges', 0.01, 1, 0.01, plain(2), 'Higher: softer cloud edges', { default: 0.22, gate: ['nebula', 'skyLight'] }), 'Nebula Cloud Edges'),
-    // Ends: 0, none: round blotches; 35.8, a pixel: past it the curl carries two neighbouring pixels a whole cell
-    // of the finest layer apart where its noise is steepest (1.74 a cell), at the defaults (Cloud Size 220 px,
-    // Curl Size 0.8, Layer Scale 2.1, Detail 3), and the wisps break into grain (scripts/laws/ends.mjs)
-    nebulaWarp: curved(spoken(spec('Curl', 0, 35.8, 0.05, plain(2), 'Higher: clouds curl into wisps', { default: 0.9, gate: ['nebula', 'skyLight'] }), 'Nebula Curl'), 2),
-    nebulaContrast: spoken(spec('Cloud Contrast', 0, 1, 0.01, share(0), 'Higher: thick clouds outshine haze', { default: 0.55, gate: ['nebula', 'skyLight'] }), 'Nebula Cloud Contrast'),
-    nebulaGrain: spoken(spec('Grain', 0, 1, 0.01, share(0), 'Fine grain over the clouds', { default: 0.3, gate: ['nebula', 'skyLight'] }), 'Nebula Grain'),
-    // Ends: 0, still; 72 000, the frame rate: half the largest cloud (Cloud Size's 2 400 px) in a 60 Hz frame,
-    // past which no cloud's drift reads as one
-    nebulaDrift: curved(spoken(spec('Drift Speed', 0, 72000, 0.5, pxPerSecond(1), 'How fast the clouds drift; 0 = still', { default: 10, gate: ['nebula', 'skyLight'] }), 'Nebula Drift Speed'), 5),
+    // Ends: 0, off; 4, where the picture stops: its clouds are white but at their rims
+    nebula: curved(spoken(spec('Brightness', 0, 4, 0.01, times(2), 'Clouds of gas and dust; 0 = off', { default: 0, gate: ['skyLight'] }), 'Nebula Brightness'), 2),
+    // Ends: 4, the map's precision: a cloud 45 of its texels across (NEBULA_FACE in nebula.ts), its layers of noise
+    // four; 60, where the picture stops: a frame of 90 degrees stands inside one cloud, and wider ones are its haze
+    nebulaSize: curved(spoken(spec('Cloud Size', 4, 60, 0.5, deg(1), 'Width of a near cloud on the sky', { default: 20, gate: ['nebula', 'skyLight'] }), 'Nebula Cloud Size'), 2),
+    nebulaSparseness: spoken(spec('Sparseness', 0, 1, 0.01, share(0), 'Higher: fewer, thinner clouds', { default: 0.5, gate: ['nebula', 'skyLight'] }), 'Nebula Sparseness'),
+    // Ends: nature's range: 1, warm gas a star has lit, stirred as fast as its sound; 20, the coldest giant clouds
+    nebulaMach: spoken(spec('Turbulence', 1, 20, 0.1, plain(1), 'Its Mach number; higher: denser knots', { default: 6, gate: ['nebula', 'skyLight'] }), 'Nebula Turbulence'),
+    nebulaFilaments: spoken(spec('Filaments', 0, 1, 0.01, share(0), 'Share of the gas in thin sheets', { default: 0.45, gate: ['nebula', 'skyLight'] }), 'Nebula Filaments'),
+    // Ends: nature's range with room: 1, as much at every size (a spectrum of k^-3), 0.5, k^-5, smoother than any cloud
+    // measured (some k^-3 to k^-4)
+    nebulaRoughness: spoken(spec('Roughness', 0.5, 1, 0.01, share(0), 'Higher: finer detail; 79% = real', { default: 0.79, real: 0.79, gate: ['nebula', 'skyLight'] }), 'Nebula Roughness'),
+    nebulaLit: spoken(spec('Lit Share', 0, 1, 0.01, share(0), 'Clouds with a star inside; 0 = dark', { default: 0.6, gate: ['nebula', 'skyLight'] }), 'Nebula Lit Share'),
+    // Ends: 0, none: stars too cool to make gas glow; 1.6, where the picture stops: a star's light goes past its
+    // neighbours' (2.6 clouds apart), and all the gas glows
+    nebulaReach: spoken(spec('Star Reach', 0, 1.6, 0.01, plain(2), 'How far its gas glows, in clouds; 0 = none', { default: 0.8, gate: ['nebula', 'nebulaLit', 'skyLight'] }), 'Nebula Star Reach'),
+    // Ends: 0, none; 30, nature's: the depth of the darkest globules (Barnard 68, some 30 magnitudes)
+    nebulaDust: curved(spoken(spec('Dust', 0, 30, 0.1, plain(1), 'Its depth through a cloud; 0 = clear gas', { default: 3, gate: ['nebula', 'skyLight'] }), 'Nebula Dust'), 2),
+    // Ends: 0, none; 10, where the picture stops: the dust round a star white well past its glow
+    nebulaScatter: curved(spoken(spec('Dust Light', 0, 10, 0.05, times(2), 'Starlight its dust scatters', { default: 1, gate: ['nebula', 'nebulaDust', 'skyLight'] }), 'Nebula Dust Light'), 2),
+    // Ends: 0, none; 10, where the picture stops: a star's glow white as wide as its hollow
+    nebulaStars: curved(spoken(spec('Star Glow', 0, 10, 0.05, times(2), 'The stars inside, as seen; 0 = hidden', { default: 1, gate: ['nebula', 'nebulaLit', 'skyLight'] }), 'Nebula Star Glow'), 2),
+    // Ends: 1, its own range: all clouds one distance away; 5, the map's precision: the far clouds at the default Cloud
+    // Size as small as its bottom, 4 degrees
+    nebulaDepth: spoken(spec('Depth', 1, 5, 0.05, times(2), 'How much farther the far clouds lie', { default: 1.8, gate: ['nebula', 'skyLight'] }), 'Nebula Depth'),
+    // Ends: 0, still; 10 000, the frame rate: half a cloud of the default Cloud Size in a 60 Hz frame of 1080p, past
+    // which no cloud's drift reads as one (scripts/laws/ends.mjs)
+    nebulaDrift: curved(spoken(spec('Drift Speed', 0, 10000, 0.5, pxPerSecond(1), 'How fast the near clouds drift; 0 = still', { default: 6, gate: ['nebula', 'skyLight'] }), 'Nebula Drift Speed'), 4),
     nebulaDriftAngle: spoken(spec('Drift Direction', -180, 180, 1, deg(0), 'Drift way; 0° = right · 90° = up', { default: -143, gate: ['nebula', 'nebulaDrift', 'skyLight'] }), 'Nebula Drift Direction'),
-    // Ends: 0, a pixel: patches a CSS pixel across, the least the renderer draws (max(Patch × Cloud Size, 1)),
-    // the colour turning pixel by pixel; 20, where the picture stops: 39.5 draws as 20 does (a 1080p still)
-    nebulaPatch: curved(spoken(spec('Patch Size', 0, 20, 0.1, times(1), 'Second color patches, in clouds across', { default: 3, gate: ['nebula', 'skyLight'] }), 'Nebula Patch Size'), 2),
-    nebulaPatchShare: spoken(spec('Patch Share', 0, 1, 0.01, share(0), 'Share of sky in the second color', { default: 0.5, gate: ['nebula', 'skyLight'] }), 'Nebula Patch Share'),
-    // Ends: 0.01, precision: the step above none, since the turn is divided by it (smoothstep); 1, its own
-    // range: the turn spans the patches' whole noise, 0 to 1, and wider no patch is wholly either colour
-    nebulaPatchSoftness: spoken(spec('Patch Softness', 0.01, 1, 0.01, plain(2), 'Higher: softer turn between colors', { default: 0.4, gate: ['nebula', 'skyLight'] }), 'Nebula Patch Softness'),
-    nebulaCore: spoken(spec('Core Glow', 0, 1, 0.01, share(0), 'Thickest clouds turn Core Color; 0 = off', { default: 0, gate: ['nebula', 'skyLight'] }), 'Nebula Core Glow'),
-    // Ends: 0, its own range: from the thinnest cloud; 0.99, precision: the core colour's ramp runs from here
-    // to the thickest cloud, 1, and a ramp of no width divides by none: the step below 1
-    nebulaCoreFrom: spoken(spec('Core From', 0, 0.99, 0.01, share(0), 'Cloud thickness the core color starts at', { default: 0.6, gate: ['nebula', 'nebulaCore', 'skyLight'] }), 'Nebula Core From'),
     nebulaDriftFollow: spoken(spec('Drift Follows Camera', 0, 1, 0.01, share(0), 'Drift on screen (1) or in space (0)', { default: 0, gate: ['nebula', 'nebulaDrift', 'skyLight'] }), 'Nebula Drift Follows Camera'),
-    // Ends: 1, its own range: one layer, the first; 8, frame time: the composite shader's loop stops at
-    // NEBULA_LAYERS, each layer a noise more at every pixel
-    nebulaDetail: spoken(spec('Detail', 1, 8, 0.1, plain(1), 'Layers of noise the clouds are made of', { default: 3, gate: ['nebula', 'skyLight'] }), 'Nebula Detail'),
-    // Ends: 1, its own range: each layer as fine as the one before (the renderer keeps 1.01); 14.8, a pixel: the
-    // finest of Detail's three layers has cells Cloud Size / this^2 across, under a pixel past 14.8 at the default
-    // Cloud Size (220 px; scripts/laws/ends.mjs)
-    nebulaLacunarity: curved(spoken(spec('Layer Scale', 1, 14.8, 0.05, times(2), 'Each layer this many times finer', { default: 2.1, gate: ['nebula', 'skyLight'] }), 'Nebula Layer Scale'), 2),
-    // Ends: 0 and 1, its own range: a share of the light of the layer before, none of it to all of it
-    nebulaRoughness: spoken(spec('Roughness', 0, 1, 0.01, share(0), 'Higher: fine layers show more', { default: 0.5, gate: ['nebula', 'skyLight'] }), 'Nebula Roughness'),
-    // Ends: 0, its own range: the curling noise as coarse as it goes, one shift of the whole sky (the renderer
-    // keeps a hundredth); 220, a pixel: the curl's cells are Cloud Size / this across, under a pixel past 220 at
-    // the default Cloud Size (220 px; scripts/laws/ends.mjs)
-    nebulaCurlSize: curved(spoken(spec('Curl Size', 0, 220, 0.05, times(2), 'Higher: finer, tighter curls', { default: 0.8, gate: ['nebula', 'nebulaWarp', 'skyLight'] }), 'Nebula Curl Size'), 4),
-    // Ends: 0, its own range: the grain as coarse as it goes, near one value across the sky (the renderer keeps a
-    // hundredth); 23.75, a pixel: the grain is read at the finest layer's place, its cells Cloud Size / (Layer
-    // Scale^Detail × this) across, under a pixel past 23.75 at the defaults (220 px, 2.1, 3;
-    // scripts/laws/ends.mjs)
-    nebulaGrainSize: curved(spoken(spec('Grain Size', 0, 23.75, 0.05, times(2), 'Higher: finer grain', { default: 1.7, gate: ['nebula', 'nebulaGrain', 'skyLight'] }), 'Nebula Grain Size'), 2)
+    // Ends: 0, none; 20, where the picture stops: the dust white as the front passes
+    nebulaFlash: curved(spoken(spec('Blast Flash', 0, 20, 0.1, times(1), 'Its dust lit as the light front passes', { default: 1, gate: ['nebula', 'nebulaDust', 'blast', 'skyLight'] }), 'Nebula Blast Flash'), 2),
+    // Ends: 0.003, where the picture stops: the flash falls under a 255th of itself by the next 60 Hz frame; 3 600, the
+    // longest film
+    nebulaFlashDecay: curved(spoken(spec('Flash Decay', 0.003, LONGEST_FILM, 0.001, seconds(2), 'Higher: its dust stays lit longer', { default: 1.2, gate: ['nebula', 'nebulaDust', 'nebulaFlash', 'blast', 'skyLight'] }), 'Nebula Flash Decay'), 5)
   }),
   ...within('web', {
     // Ends: 0, off; 1.6, ten times its white point (0.153..0.157, the default scene)
@@ -2113,9 +2098,9 @@ export const SIMULATION_COLOR_SPECS = {
     starsColorCool: color('Cool Tint', '#bfd9ff', 'Color of the coolest background stars', 'Star Cool Tint', ['starsBrightness', 'skyLight'])
   }),
   ...tinted('nebula', {
-    nebulaColor: color('Color', '#1c8c78', 'Main color of the nebula', 'Nebula Color', ['nebula', 'skyLight']),
-    nebulaColorDeep: color('Second Color', '#2a4fb0', 'Color of the nebula\'s other patches', 'Nebula Second Color', ['nebula', 'skyLight']),
-    nebulaColorCore: color('Core Color', '#d8e88a', 'Color of the thickest clouds', 'Nebula Core Color', ['nebula', 'skyLight', 'nebulaCore'])
+    nebulaHydrogen: color('Hydrogen', '#ff5468', 'Gas lit as far as a star shines', 'Nebula Hydrogen Color', ['nebula', 'nebulaLit', 'nebulaReach', 'skyLight']),
+    nebulaOxygen: color('Oxygen', '#48d8c0', 'Gas that glows nearest the hot stars', 'Nebula Oxygen Color', ['nebula', 'nebulaLit', 'nebulaReach', 'skyLight']),
+    nebulaStarlight: color('Starlight', '#a9c4ff', 'The stars inside and the dust they light', 'Nebula Starlight Color', ['nebula', 'skyLight'])
   }),
   ...tinted('web', {
     cosmicWebColor: color('Web Color', '#ffe6c8', 'Colour of the cosmic web\'s galaxies', 'Cosmic Web Color', ['cosmicWeb', 'skyLight'])

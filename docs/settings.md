@@ -26,7 +26,7 @@ the scene as an agent" keeps the rules.
   pixels (times `u_pixelRatio`) or a half is taken where the GLSL reads it. So such a slider is written in its
   spec, its description, its row, the knobs map (`.claude/skills/space-scene/references/knobs/`), the copy list
   and its reading in the shader, and nowhere else. A copy the renderer packs into a row of its part beside
-  numbers worked out (`ringLine`, `nebulaShape`) is a key of the rest of `COMPOSITE_COPIES` (`TITLE_COPIES`)
+  numbers worked out (`ringLine`, `nebulaDust`) is a key of the rest of `COMPOSITE_COPIES` (`TITLE_COPIES`)
   with that row's line; a slider the frame takes unchanged is its key in `FRAME_COPIES`. A number worked out
   from several, or from one by more than a copy, keeps a name of its own, and the `frame` literal of
   `scene.ts` holds only those, at rest.

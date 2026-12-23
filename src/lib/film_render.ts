@@ -1212,6 +1212,23 @@ export function stillSize (options: PreviewOptions, width: number, height: numbe
   return { width: shrunk, height: Math.max(1, Math.round(height * shrunk / width)) }
 }
 
+// A picture halved until it is under twice `width` wide, each pixel the mean of four, so what is left to shrink misses
+// none: a browser takes a few pixels of a picture ten times the size, whatever smoothing it is asked for (Chrome 159),
+// and thin strokes come out as dots
+function halved (tile: HTMLCanvasElement, width: number) {
+  let from = tile
+  while (from.width >= 2 * width) {
+    const half = document.createElement('canvas')
+    half.width = Math.max(1, Math.round(from.width / 2))
+    half.height = Math.max(1, Math.round(from.height / 2))
+    const ctx = half.getContext('2d', { alpha: false })
+    if (!ctx) fail('A 2D canvas is not available')
+    ctx.drawImage(from, 0, 0, half.width, half.height)
+    from = half
+  }
+  return from
+}
+
 // One picture of frames side by side, each with its label in the corner unless it is a still, read back as
 // a JPEG. A tile is drawn at the sheet's tile size, so a still can be shrunk on the way
 export function createSheet (tileWidth: number, tileHeight: number, columns: number, rows: number, still = false) {
@@ -1225,10 +1242,10 @@ export function createSheet (tileWidth: number, tileHeight: number, columns: num
   ctx.font = `600 ${labelSize}px system-ui, sans-serif`
   ctx.textBaseline = 'top'
   return {
-    place (slot: number, tile: CanvasImageSource, label: string) {
+    place (slot: number, tile: HTMLCanvasElement, label: string) {
       const x = (slot % columns) * tileWidth
       const y = Math.floor(slot / columns) * tileHeight
-      ctx.drawImage(tile, x, y, tileWidth, tileHeight)
+      ctx.drawImage(halved(tile, tileWidth), x, y, tileWidth, tileHeight)
       if (still) return
       ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
       ctx.fillRect(x, y, ctx.measureText(label).width + labelSize * 0.8, labelSize * 1.5)

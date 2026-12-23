@@ -77,8 +77,8 @@ film({
     ringBrightness: 2, ringGlow: 0.8, ringDoppler: 0.2,
     bloom: 1.1, bloomThreshold: 0.5, bloomReach: 0.05,
     // The sky: hydrogen red and oxygen teal over bright stars, the lensed grid a box of blue lines
-    starsBrightness: 2, nebula: 0.5, nebulaScale: 420, nebulaColor: '#a8281a', nebulaColorDeep: '#127a7a',
-    nebulaColorCore: '#ffcf8a', gridSky: 0.3, gridColor: '#4a86ff',
+    starsBrightness: 2, nebula: 0.5, nebulaSize: 25, nebulaHydrogen: '#a8281a', nebulaOxygen: '#127a7a',
+    nebulaStarlight: '#ffcf8a', gridSky: 0.3, gridColor: '#4a86ff',
     // A ring of matter round each hole, in its colour; the third flow is the matter in transit, dark until
     // a transfer sends it across
     flowPairPlane: 1,

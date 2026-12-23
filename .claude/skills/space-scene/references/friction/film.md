@@ -18,9 +18,9 @@ Entries of the friction log (friction.md gives their shape and when one is due) 
 - Where: `spinAxisLength` (knobs/sheet-marks.md gives the pan meanwhile); films/yarn at 17.8 and 25.5 s.
 
 ### A sky chosen on a 720p tracer was another sky at 1080p (2026-12-13)
-- Missing: a sky sized by the frame (a share of its short side), so a tracer shows the film's sky; `nebulaScale`
-  and `starCell` count pixels.
-- Where: `nebulaScale`, `starCell`; knobs/nebula.md; SKILL.md, "The tracer"; `films/dolly_zoom`.
+- Missing: a star grid sized by the frame, as the nebula's clouds are, so a tracer shows the film's stars;
+  `starCell` counts pixels.
+- Where: `starCell`; SKILL.md, "The tracer"; `films/dolly_zoom`.
 
 ### A traced disc held through a zoom stood in blocks (2026-12-13)
 - Missing: the traced disc drawn at the zoom's own resolution, as the lens's sky is; the zoom magnifies the

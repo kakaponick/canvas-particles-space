@@ -10,11 +10,12 @@
 //   node scripts/gates.mjs --entry fieldEnabled  only the settings whose gate names this key
 //   node scripts/gates.mjs --shut                only the shut side (the one inert is told from)
 //   node scripts/gates.mjs --json <file>         every frame's hash and verdict, whole
+//   node scripts/gates.mjs --kept <file>         each still's hash kept there as it is drawn and read back by the next run
+//                                                on the same build: a run cut short in a long queue goes on from there
 //
 // A frame is a still of a film of 3 s at 640x360, drawn at 2 s through the space server (mcp/space_mcp.mjs,
-// which takes its turn on the machine as every preview does, each still its own: one key's 39 stills waited 28
-// turns, 37 minutes, while films landed, so start it first, in the background, with no limit under an hour and
-// a half) from this checkout's dist/; one seed draws the
+// for which this script holds the machine's turn itself, TURN_MS of stills at a time and then behind whoever waits:
+// start it in the background) from this checkout's dist/; one seed draws the
 // same bytes every time, so two frames are compared by the hash of the JPEG the server returns. A JPEG at 0.9
 // can round a difference of a level or two in a smooth region away: a shut gate is held to "no difference
 // the eye could find", which is what an agent told `inert` needs.
@@ -41,6 +42,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { takeTurn } from './turn.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
@@ -53,6 +55,7 @@ const flag = name => {
 const onlyKeys = flag('--keys')?.split(',').map(key => key.trim()).filter(Boolean)
 const onlyEntry = flag('--entry')
 const written = flag('--json')
+const keptIn = flag('--kept')
 const shutOnly = args.includes('--shut')
 
 // The value that opens a gate's key where its default leaves it shut, and makes what stands behind it seen
@@ -69,7 +72,6 @@ const OPEN = {
   shapeShare: 1,
   shapeA: 'O',
   shapeMorph: 0.5,
-  nebulaCore: 0.8,
   gridBeamRun: 20,
   planetHaze: 0.6,
   gridFrontGhost: 0.6,
@@ -275,7 +277,7 @@ if (keys.length === 0) {
 }
 
 // The space server, as space.mjs drives it
-const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] })
+const server = spawn(process.execPath, [path.join(root, 'mcp', 'space_mcp.mjs')], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, SPACE_TURN_HELD: '1' } })
 const waiting = new Map()
 let nextId = 1
 readline.createInterface({ input: server.stdout }).on('line', line => {
@@ -290,24 +292,50 @@ const call = (method, params) => new Promise((resolve, reject) => {
   server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
 })
 
-const drawn = new Map()
+// The build, by the names its page loads its scripts under, which change with their text
+const build = createHash('sha1').update(fs.readFileSync(path.join(process.env.SPACE_DIST ?? path.join(root, 'dist'), 'index.html'))).digest('hex')
+const readKept = () => {
+  try {
+    const kept = JSON.parse(fs.readFileSync(keptIn, 'utf8'))
+    return kept.build === build ? kept.drawn : []
+  } catch {
+    // None kept yet
+    return []
+  }
+}
+const drawn = new Map(keptIn ? readKept() : [])
 let stills = 0
+// The machine's turn, held over some fifty stills: the wait for each on its own came to ten times the drawing
+const TURN_MS = 3 * 60 * 1000
+let turn = null
+function giveTurn () {
+  turn?.release()
+  turn = null
+}
 async function frame (settings) {
   const film = { duration: 3, width: 640, height: 360, settings }
   const name = JSON.stringify(settings, Object.keys(settings).sort())
   if (drawn.has(name)) return drawn.get(name)
+  turn ??= { release: await takeTurn('gates.mjs'), from: Date.now() }
   const reply = await call('tools/call', { name: 'space_preview', arguments: { film, at: [2], still: true } })
   if (reply.error) throw new Error(reply.error.message)
+  if (Date.now() - turn.from > TURN_MS) giveTurn()
   const image = reply.result.content.find(part => part.type === 'image')
   if (reply.result.isError || !image) throw new Error(reply.result.content.map(part => part.text).join('\n'))
   stills++
   const hash = createHash('sha1').update(image.data).digest('hex').slice(0, 12)
   drawn.set(name, hash)
+  if (keptIn) fs.writeFileSync(keptIn, JSON.stringify({ build, drawn: [...drawn] }))
   return hash
 }
 
 const report = []
 const failures = []
+// Said as it is found too, so a run cut short has told what it saw
+function failed (line) {
+  failures.push(line)
+  process.stderr.write(`${line}\n`)
+}
 const at = (group, end) => Object.fromEntries(group.map(key => [key, factsOf(key).ends[end]]))
 
 // Shut: each entry with the rest open, the group at its defaults, its lowest, its highest
@@ -325,11 +353,13 @@ async function shut (label, scene, group) {
     return
   }
   report.push({ key: group[0], side: 'shut', by: label, same: false })
-  failures.push(`SHUT ${group[0]}: draws with ${label} (${low === rest ? '' : 'lowest '}${high === rest ? '' : 'highest'})`.replace(' )', ')'))
+  failed(`SHUT ${group[0]}: draws with ${label} (${low === rest ? '' : 'lowest '}${high === rest ? '' : 'highest'})`.replace(' )', ')'))
 }
 
 try {
   await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'gates', version: '1' } })
+  // The browser opens while others draw, before the turn is asked for
+  await call('tools/call', { name: 'space_guide', arguments: {} })
   // Settings with the same gate share their scenes
   const groups = new Map()
   for (const key of keys) {
@@ -352,11 +382,12 @@ try {
       const [lowest, highest] = factsOf(key).ends
       const acts = await frame({ ...scene, [key]: highest }) !== rest || await frame({ ...scene, [key]: lowest }) !== rest
       report.push({ key, side: 'open', same: !acts })
-      if (!acts) failures.push(`OPEN ${key}: nothing at either end with ${gate.join(', ')} open`)
+      if (!acts) failed(`OPEN ${key}: nothing at either end with ${gate.join(', ')} open`)
     }
     process.stderr.write(`${report.length} verdicts, ${stills} stills\n`)
   }
 } finally {
+  giveTurn()
   server.stdin.end()
   await Promise.race([new Promise(resolve => server.once('exit', resolve)), sleep(10000)])
 }

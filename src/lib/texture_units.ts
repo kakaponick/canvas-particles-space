@@ -95,6 +95,19 @@ export const TEXTURE_UNITS = {
 
 export type TextureUnit = keyof typeof TEXTURE_UNITS
 
+// A unit holds a texture of each kind apart, so a cube and an array have places of their own beside the 2D texture of
+// the same unit, bound once as those are. No program may read two kinds on one unit: these are the census of a
+// shape's, which the field's step alone reads, never the composite or the nebula's passes
+export const CUBE_UNITS = {
+  // The nebula's near clouds and its far ones, each a cube of the sky (nebula_map.ts), which the composite reads
+  nebulaNear: TEXTURE_UNITS.shapeCensus,
+  nebulaFar: TEXTURE_UNITS.shapeRows
+} as const
+export const ARRAY_UNITS = {
+  // How far the light of each of the nebula's stars goes, a layer to a star (nebula_map.ts), which its cubes are laid from
+  nebulaReach: TEXTURE_UNITS.shapeTally
+} as const
+
 // The units that hold a number another holds too: none, or tsc stops here and names them
 type Units = typeof TEXTURE_UNITS
 type Twice = { [A in TextureUnit]: { [B in TextureUnit]: A extends B ? never : Units[A] extends Units[B] ? A : never }[TextureUnit] }[TextureUnit]

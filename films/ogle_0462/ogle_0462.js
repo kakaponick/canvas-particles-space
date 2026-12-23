@@ -11,7 +11,7 @@ film({
   settings: {
     blackHoleSize: 3, blackHoleX: 0.1, blackHoleY: 0.58, followFrequency: 4,
     starDensity: 0.7, starCell: 14, starsSize: 1.8, starsBrightness: 3.5, starsColorWarm: '#ffcf9a',
-    nebula: 0.45, nebulaSparseness: 0.45, nebulaDrift: 0, nebulaColor: '#5a3a26', nebulaColorDeep: '#24140e',
+    nebula: 0.45, nebulaSparseness: 0.45, nebulaDrift: 0, nebulaReach: 0, nebulaDust: 6, nebulaStarlight: '#d8a071',
     baseBrightness: 0.3, baseSpeed: 0.024, ringBrightness: 0.6, ringGlow: 0.2, cameraCutZoom: 0.3
   }
 })
